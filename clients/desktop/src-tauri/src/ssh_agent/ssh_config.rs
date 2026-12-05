@@ -16,7 +16,7 @@ use std::{
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use ssh_encoding::Decode;
+use ssh_encoding::{Decode, Decoder};
 
 use super::store::{valid_vault_id, write_private};
 
@@ -392,7 +392,8 @@ fn is_our_include(keyword: &str, args: &str, home: &Path) -> bool {
 }
 
 fn pub_line(blob: &[u8]) -> io::Result<String> {
-    let algo = String::decode(&mut &blob[..])
+    let algo = Decoder::from_bytes(blob)
+        .and_then(|mut d| String::decode(&mut d))
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "public key"))?;
     if !algo.bytes().all(|b| b.is_ascii_graphic()) {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "public key"));

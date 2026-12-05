@@ -20,13 +20,13 @@ name = "bramble_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.4", features = [] }
+tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
 # macos-private-api is what allows a transparent window, which the spotlight panel needs so
 # the native blur behind its webview shows through. It rules out the Mac App Store; Bramble
 # ships direct downloads, so that is not a channel being given up. See docs/desktop-port.md.
-tauri = { version = "2.12.5", features = ["macos-private-api", "tray-icon", "image-png"] }
+tauri = { version = "2.13.0", features = ["macos-private-api", "tray-icon", "image-png"] }
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
@@ -44,15 +44,15 @@ vault-crypto = { path = "../../../packages/core-rust", default-features = false,
 # behind an element within the same page, and the desktop behind a transparent window is not
 # in that compositing tree. This inserts the native view (NSVisualEffectView / Acrylic) that
 # can. No Linux implementation exists, where it degrades to an opaque panel.
-window-vibrancy = "0.8.0"
+window-vibrancy = "0.8.1"
 # The spotlight hotkey. Registering it needs no extra OS permission on macOS; typing INTO
 # another app later will (Accessibility), but that is auto-type's problem, not this one.
-tauri-plugin-global-shortcut = "2.3.2"
-sha2 = "0.10.9"
+tauri-plugin-global-shortcut = "2.4.1"
+sha2 = "0.11.3"
 # 2FA codes for the quick-access panel's copy (src/totp.rs). Both already in the tree.
-hmac = "0.12.1"
-sha1 = "0.10.7"
-getrandom = "0.3.4"
+hmac = "0.13.0"
+sha1 = "0.11.0"
+getrandom = "0.4.3"
 base64 = "0.23.1"
 # Backup uploads run here, not in the webview: no S3 endpoint or WebDAV server grants CORS to
 # `tauri://localhost`, and the credentials live in the OS credential store on this side. Already
@@ -71,28 +71,28 @@ bytes = "1"
 # has taken the last one. Already in the tree via tauri.
 tokio = { version = "1", features = ["sync", "net", "time", "io-util", "rt"] }
 # One formatted timestamp: SigV4's `YYYYMMDDTHHMMSSZ`. Already in the tree via tauri.
-chrono = "0.4"
+time = "0.3"
 # Backup credentials are the only plaintext provider secrets in this process, and they are
 # handled while the vault may be locked; zeroize keeps freed copies from lingering.
-zeroize = { version = "1.8", features = ["derive"] }
+zeroize = { version = "1.9", features = ["derive"] }
 sys-locale = "0.3"
 # The SSH agent (src/ssh_agent): the OpenSSH key container, its bcrypt-pbkdf decryption and the
 # agent's wire encodings. Not its `rsa` feature, which pins rsa 0.9 and RUSTSEC-2023-0071.
-ssh-key = { version = "0.6.7", default-features = false, features = ["std", "ecdsa", "ed25519", "p256", "p384", "p521", "encryption"] }
+ssh-key = { version = "0.7.0", default-features = false, features = ["std", "ecdsa", "ed25519", "p256", "p384", "p521", "encryption"] }
 # RSA signatures for the agent, used directly: 0.10 is the first release with the Marvin fix.
 rsa = { version = "0.10", features = ["pkcs1v15"] }
 # SSH keys pasted as SEC1 or PKCS#8 PEM. p256 is already in the tree via vault-crypto; p384 and
 # p521 are the larger curves SSH uses.
-p256 = "0.13"
-p384 = "0.13"
-p521 = "0.13"
+p256 = "0.14"
+p384 = "0.14"
+p521 = "0.14"
 # Ed25519 SSH keys stored as PKCS#8, which is what a CXF import writes. Already in the tree via
 # vault-crypto.
-ed25519-dalek = { version = "2", default-features = false, features = ["pkcs8", "zeroize"] }
+ed25519-dalek = { version = "3", default-features = false, features = ["pkcs8", "zeroize"] }
 # The traits ssh-key signs and encodes through, which it does not re-export. Already in the tree
 # via ssh-key.
-signature = "2"
-ssh-encoding = { version = "0.2", features = ["alloc"] }
+signature = "3"
+ssh-encoding = { version = "0.4", features = ["alloc"] }
 # Updating the app in place. Desktop-gated as the plugin's own docs show, so a future mobile
 # target does not try to build an updater that has no meaning there.
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
@@ -101,12 +101,12 @@ tauri-plugin-updater = "2.14.1"
 # of its own. See src/update_log.rs.
 sigsum = "0.4.0"
 # Only for relaunching after an update lands.
-tauri-plugin-process = "2.3.1"
+tauri-plugin-process = "2.4.0"
 
 # Starting at login. Not on macOS, which writes its own launch agent so System Settings can name
 # the app (#138); see autostart.rs.
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-tauri-plugin-autostart = "2.5.1"
+tauri-plugin-autostart = "2.7.0"
 # Opening the app while it runs in the background shows its window rather than starting a second
 # copy over the same vault files (#164). macOS already does this for an app bundle.
 tauri-plugin-single-instance = "2.5.5"
@@ -131,24 +131,26 @@ plist = "1.10"
 # per-platform and their deps do not cross-compile, so each target picks its own: the
 # secret-service one pulls dbus, which has no business in a macOS build.
 [target.'cfg(target_os = "macos")'.dependencies]
-keyring = { version = "3.6.3", features = ["apple-native"] }
+keyring-core = "1"
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
 # Writing and reading the launch agent's plist. Already in the tree via tauri.
 plist = "1.10"
 # Pinning the quick-access panel's window appearance. Already in the tree via tauri.
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAppearance", "NSResponder", "NSWindow"] }
 # Touch ID unlock: the access-controlled keychain item (security-framework, core-foundation) and
-# the LAContext prompt (objc2, block2, objc2-foundation). All already in the tree via keyring and
-# tauri. See src/biometric_macos.rs.
+# the LAContext prompt (objc2, block2, objc2-foundation). All already in the tree via the keychain
+# store and tauri. See src/biometric_macos.rs.
 # OSX_10_15 is what makes the item, and every search for it, use the data protection keychain;
 # without it macOS falls back to the login keychain, which has no biometric access control.
 security-framework = { version = "3.7", features = ["OSX_10_15"] }
 core-foundation = "0.10"
-objc2 = { version = "0.6.4", features = ["exception"] }
+objc2 = { version = "0.6.5", features = ["exception"] }
 block2 = "0.6.2"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-keyring = { version = "3.6.3", features = ["windows-native"] }
+keyring-core = "1"
+windows-native-keyring-store = "1"
 # The browser link's transport. Windows has no unix sockets, so it is a named pipe, and a pipe
 # handle opened without FILE_FLAG_OVERLAPPED serializes its I/O: a parked read would block the
 # concurrent write that both `socket::serve_session` and the proxy depend on. interprocess is
@@ -157,13 +159,13 @@ keyring = { version = "3.6.3", features = ["windows-native"] }
 interprocess = "2.4"
 # The native-messaging host registration. Windows browsers are told where the manifest is by a
 # registry value rather than finding the file themselves; see src/manifest.rs.
-winreg = "0.55"
+winreg = "0.56"
 # Windows Hello unlock: KeyCredentialManager signs the challenge whose signature wraps the VEK.
-# Already in the tree via tauri. See src/biometric_windows.rs.
+# Newer than the release tauri builds on, so its own copy. See src/biometric_windows.rs.
 # UI_ViewManagement: the system text size, for Settings' Text size (src/display.rs).
 # Networking_WindowsWebServices + System_LibraryLoader: security keys through webauthn.dll, loaded
 # at run time (src/security_key/windows.rs).
-windows = { version = "0.62.2", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "UI_ViewManagement", "Win32_Foundation", "Win32_Networking_WindowsWebServices", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.101", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "UI_ViewManagement", "Win32_Foundation", "Win32_Networking_WindowsWebServices", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
 # Building the pipe's DACL. `SecurityDescriptor::deserialize` takes the SDDL string form, and
 # widestring is how interprocess spells the UTF-16 it wants; the version tracks its own.
 widestring = "1"
@@ -174,7 +176,7 @@ widestring = "1"
 # which keyring cannot do. It addresses one credential at a time by name, and an uninstall has to
 # find names it was never told, since a backup secret is keyed by vault and target id. See
 # `secure_store::purge_all`.
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Security_Authorization",
@@ -194,17 +196,13 @@ vault-crypto = { path = "../../../packages/core-rust", default-features = false,
     "webrtc-native",
 ] }
 # Both Linux backends, chosen at RUNTIME (see secure_store::tier): Secret Service where a
-# session bus offers one, else kernel keyutils, which needs no daemon and works headless. Not the
-# crate's `linux-native-sync-persistent` combo, which writes to keyutils AND Secret Service and
-# fails the write if the latter is absent, so it cannot cover the case this is here for.
-keyring = { version = "3.6.3", features = [
-    "sync-secret-service",
-    "linux-native",
-    "crypto-rust",
-] }
+# session bus offers one, else kernel keyutils, which needs no daemon and works headless.
+keyring-core = "1"
+dbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }
+linux-keyutils-keyring-store = "1"
 # The GNOME text size through the desktop portal, for Settings' Text size (src/display.rs).
-# Already in the tree via tauri-plugin-single-instance.
-zbus = "5.9"
+# Newer than the 5.x tauri's plugins build on, so its own copy.
+zbus = "6.6"
 
 # The native-messaging host Chrome spawns. Its own bin rather than a mode of the app binary:
 # the browser starts it on every launch, so it must not carry Tauri's startup cost, and
@@ -232,5 +230,10 @@ update-log-test = []
 # KeePassXC database (64 MiB, 106 rounds) costs ~51s unoptimised against ~3s optimised, which
 # made `tauri dev` look broken and dominated `cargo test`. Only dependencies are affected, so
 # this crate still compiles fast, and release output is unchanged.
+# authenticator with its RustCrypto backend on the same crates as the rest of the app; see the
+# note at the top of that copy's Cargo.toml.
+[patch.crates-io]
+authenticator = { path = "../vendor/authenticator" }
+
 [profile.dev.package."*"]
 opt-level = 2

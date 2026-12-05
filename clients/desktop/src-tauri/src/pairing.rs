@@ -258,7 +258,7 @@ fn restrict(p: &Path) -> Res<()> {
 }
 
 #[cfg_attr(test, allow(dead_code))]
-fn entry() -> Res<keyring::Entry> {
+fn entry() -> Res<keyring_core::Entry> {
     crate::secure_store::entry(KEYCHAIN_ACCOUNT)
 }
 
@@ -286,7 +286,7 @@ fn read_raw() -> Res<Option<String>> {
     {
         match entry()?.get_password() {
             Ok(raw) => Ok(Some(raw)),
-            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(keyring_core::Error::NoEntry) => Ok(None),
             Err(e) => Err(format!("credential store read: {e}")),
         }
     }

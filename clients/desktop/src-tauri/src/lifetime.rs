@@ -191,13 +191,8 @@ pub fn install_tray(app: &AppHandle) -> tauri::Result<()> {
     // the shape is therefore drawn in whichever of the two variants the theme calls for, and
     // `set_tray_theme` swaps it when the theme changes.
     match Image::from_bytes(tray_icon_bytes(false)) {
-        Ok(icon) => {
-            builder = builder.icon(icon);
-            #[cfg(target_os = "macos")]
-            {
-                builder = builder.icon_as_template(true);
-            }
-        }
+        // A template image on macOS; drawn as it is everywhere else.
+        Ok(icon) => builder = builder.icon_templated(icon),
         // Better a tray with the default icon than no tray at all: without one there is no
         // way back to a closed window.
         Err(e) => log::warn!("tray icon unavailable, falling back: {e}"),

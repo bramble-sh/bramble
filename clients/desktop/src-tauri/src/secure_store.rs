@@ -14,9 +14,11 @@
 
 use std::{
     collections::HashMap,
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
     time::{Duration, Instant},
 };
+
+use keyring_core::CredentialStore;
 
 use serde::Serialize;
 use zeroize::Zeroizing;
@@ -58,34 +60,54 @@ static TIER: OnceLock<Tier> = OnceLock::new();
 /// builder in the picture, so every arm of that match returned, leaving `builder` with nothing
 /// to infer a type from: E0282, and a macOS build that could not compile at all while Linux was
 /// fine. The tiers only branch on Linux, so that is the only place a match belongs.
-#[cfg(not(target_os = "linux"))]
-fn entry_for(tier: Tier, account: &str) -> Res<keyring::Entry> {
+#[cfg(any(target_os = "macos", windows))]
+fn entry_for(tier: Tier, account: &str) -> Res<keyring_core::Entry> {
     match tier {
         Tier::None => Err("no credential store on this system".into()),
         // Keychain or Credential Manager: the same store either way, so the tier picks nothing.
-        Tier::Os | Tier::Kernel => keyring::Entry::new(SERVICE, account)
-            .map_err(|e| format!("credential store unavailable: {e}")),
+        Tier::Os | Tier::Kernel => os_entry(SERVICE, account),
     }
 }
 
+/// An entry in the platform's own store: the login keychain, or Credential Manager. Both stores
+/// name an item exactly as keyring 3 did (service and account; `account.service`), so what that
+/// version wrote reads back.
+#[cfg(any(target_os = "macos", windows))]
+pub fn os_entry(service: &str, account: &str) -> Res<keyring_core::Entry> {
+    #[cfg(target_os = "macos")]
+    let store = apple_native_keyring_store::keychain::Store::new();
+    #[cfg(windows)]
+    let store = windows_native_keyring_store::Store::new();
+    let store: Arc<CredentialStore> = store.map_err(unavailable)?;
+    keyring_core::Entry::new_in_store(&store, service, account).map_err(unavailable)
+}
+
+/// Each call makes its store, as keyring 3 connected per operation, so no session-bus
+/// connection outlives the call that needed it.
 #[cfg(target_os = "linux")]
-fn entry_for(tier: Tier, account: &str) -> Res<keyring::Entry> {
-    let builder = match tier {
-        Tier::Os => keyring::secret_service::default_credential_builder(),
-        Tier::Kernel => keyring::keyutils::default_credential_builder(),
+fn entry_for(tier: Tier, account: &str) -> Res<keyring_core::Entry> {
+    let store: Arc<CredentialStore> = match tier {
+        Tier::Os => dbus_secret_service_keyring_store::Store::new().map_err(unavailable)?,
+        // keyring 3 described a key as `keyring-rs:{user}@{service}`; this store defaults to a
+        // `keyring:` prefix, under which the keys already there would not be found.
+        Tier::Kernel => linux_keyutils_keyring_store::Store::new_with_configuration(
+            &HashMap::from([("prefix", "keyring-rs:")]),
+        )
+        .map_err(unavailable)?,
         Tier::None => return Err("no credential store on this system".into()),
     };
-    let credential = builder
-        .build(None, SERVICE, account)
-        .map_err(|e| format!("credential store unavailable: {e}"))?;
-    Ok(keyring::Entry::new_with_credential(credential))
+    keyring_core::Entry::new_in_store(&store, SERVICE, account).map_err(unavailable)
+}
+
+fn unavailable(e: keyring_core::Error) -> String {
+    format!("credential store unavailable: {e}")
 }
 
 /// Does this backend answer at all? Reads a name that is never written, so nothing is created:
 /// "no such entry" is the healthy response, and anything else means the store is not usable.
 fn probes_ok(tier: Tier) -> bool {
     match entry_for(tier, PROBE).map(|e| e.get_password()) {
-        Ok(Ok(_)) | Ok(Err(keyring::Error::NoEntry)) => true,
+        Ok(Ok(_)) | Ok(Err(keyring_core::Error::NoEntry)) => true,
         _ => false,
     }
 }
@@ -132,7 +154,7 @@ fn ttl_for(account: &str) -> Option<Duration> {
 type Entry = (Option<Zeroizing<String>>, Instant);
 static CACHE: Mutex<Option<HashMap<String, Entry>>> = Mutex::new(None);
 
-pub fn entry(account: &str) -> Res<keyring::Entry> {
+pub fn entry(account: &str) -> Res<keyring_core::Entry> {
     entry_for(tier(), account)
 }
 
@@ -170,7 +192,7 @@ pub fn read(account: &str) -> Res<Option<String>> {
     #[cfg(not(test))]
     let found = match entry(account)?.get_password() {
         Ok(raw) => Some(raw),
-        Err(keyring::Error::NoEntry) => None,
+        Err(keyring_core::Error::NoEntry) => None,
         Err(e) => return Err(format!("credential store read: {e}")),
     };
     remember(account, found.clone());
@@ -189,7 +211,7 @@ pub fn write(account: &str, value: &str) -> Res<()> {
 pub fn erase(account: &str) -> Res<()> {
     #[cfg(not(test))]
     match entry(account)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => {}
+        Ok(()) | Err(keyring_core::Error::NoEntry) => {}
         Err(e) => return Err(format!("credential store delete: {e}")),
     }
     remember(account, None);

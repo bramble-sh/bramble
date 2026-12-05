@@ -103,68 +103,70 @@ mod platform {
 
 #[cfg(target_os = "linux")]
 mod platform {
-    use zbus::{
-        blocking::{Connection, Proxy},
-        zvariant::{OwnedValue, Value},
-    };
+    use futures_util::StreamExt;
+    use zbus::{Connection, OwnedVariant, Proxy, Variant};
 
     const NAMESPACE: &str = "org.gnome.desktop.interface";
     const KEY: &str = "text-scaling-factor";
 
-    fn settings(connection: &Connection) -> zbus::Result<Proxy<'_>> {
+    async fn settings(connection: &Connection) -> zbus::Result<Proxy<'_>> {
         Proxy::new(
             connection,
             "org.freedesktop.portal.Desktop",
             "/org/freedesktop/portal/desktop",
             "org.freedesktop.portal.Settings",
         )
+        .await
     }
 
     /// The older `Read` wraps the value in a second variant.
-    fn number(value: &Value) -> Option<f64> {
+    fn number(value: &Variant) -> Option<f64> {
         match value {
-            Value::F64(n) => Some(*n),
-            Value::Value(inner) => number(inner),
+            Variant::F64(n) => Some(*n),
+            Variant::Variant(inner) => number(inner),
             _ => None,
         }
     }
 
+    /// zbus 6 is async only; its own executor runs the one call, as its blocking API did.
     pub fn text_scale() -> f64 {
-        let read = || -> Option<f64> {
-            let connection = Connection::session().ok()?;
-            let proxy = settings(&connection).ok()?;
-            let value: OwnedValue = proxy
-                .call("ReadOne", &(NAMESPACE, KEY))
-                .or_else(|_| proxy.call("Read", &(NAMESPACE, KEY)))
-                .ok()?;
+        let read = async {
+            let connection = Connection::session().await.ok()?;
+            let proxy = settings(&connection).await.ok()?;
+            let value: OwnedVariant = match proxy.call("ReadOne", &(NAMESPACE, KEY)).await {
+                Ok(value) => value,
+                Err(_) => proxy.call("Read", &(NAMESPACE, KEY)).await.ok()?,
+            };
             number(&value)
         };
-        read().unwrap_or(1.0)
+        zbus::block_on(read).unwrap_or(1.0)
     }
 
     pub fn watch(report: impl Fn(f64) + Send + Sync + 'static) {
         std::thread::spawn(move || {
-            let Ok(connection) = Connection::session() else {
-                return;
-            };
-            let Ok(proxy) = settings(&connection) else {
-                return;
-            };
-            let Ok(changes) = proxy.receive_signal("SettingChanged") else {
-                return;
-            };
-            for message in changes {
-                let Ok((namespace, key, value)) =
-                    message.body().deserialize::<(String, String, OwnedValue)>()
-                else {
-                    continue;
+            zbus::block_on(async move {
+                let Ok(connection) = Connection::session().await else {
+                    return;
                 };
-                if namespace == NAMESPACE && key == KEY {
-                    if let Some(scale) = number(&value) {
-                        report(scale);
+                let Ok(proxy) = settings(&connection).await else {
+                    return;
+                };
+                let Ok(mut changes) = proxy.receive_signal("SettingChanged").await else {
+                    return;
+                };
+                while let Some(message) = changes.next().await {
+                    let Ok((namespace, key, value)) =
+                        message.body().deserialize::<(String, String, OwnedVariant)>()
+                    else {
+                        continue;
+                    };
+                    if namespace == NAMESPACE && key == KEY {
+                        if let Some(scale) = number(&value) {
+                            report(scale);
+                        }
                     }
                 }
-            }
+            });
         });
     }
 }

@@ -141,7 +141,16 @@ pub use crate::net::HttpReply;
 
 /// `YYYYMMDDTHHMMSSZ`, the stamp SigV4 signs over and sends as `x-amz-date`.
 fn amz_date() -> String {
-    chrono::Utc::now().format("%Y%m%dT%H%M%SZ").to_string()
+    let now = time::OffsetDateTime::now_utc();
+    format!(
+        "{:04}{:02}{:02}T{:02}{:02}{:02}Z",
+        now.year(),
+        u8::from(now.month()),
+        now.day(),
+        now.hour(),
+        now.minute(),
+        now.second()
+    )
 }
 
 /// The credentials a request will actually use, once it is settled where they came from. Held in
