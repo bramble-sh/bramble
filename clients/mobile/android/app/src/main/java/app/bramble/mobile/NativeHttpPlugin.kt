@@ -141,7 +141,7 @@ class NativeHttpPlugin : Plugin() {
         // No call limit: a large download can outlast any fixed one, and the read timeout already
         // catches a download that stops moving.
         enqueue(call, url, method, headersOf(call), null, 0L, callLimit = false) { response ->
-            val body = response.body ?: throw IOException("The host sent no body")
+            val body = response.body
             val digest = MessageDigest.getInstance("SHA-256")
             DigestInputStream(body.byteStream(), digest).use { input ->
                 file.outputStream().use { output -> input.copyTo(output, 1 shl 16) }
@@ -163,7 +163,7 @@ class NativeHttpPlugin : Plugin() {
         answer: (Response) -> JSObject = { response ->
             JSObject()
                 .put("status", response.code)
-                .put("body", Base64.encodeToString(response.body?.bytes() ?: ByteArray(0), Base64.NO_WRAP))
+                .put("body", Base64.encodeToString(response.body.bytes(), Base64.NO_WRAP))
         },
     ) {
         // Keeps the process running if Bramble is left mid-request. See TransferService.
