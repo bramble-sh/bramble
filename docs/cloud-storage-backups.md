@@ -492,8 +492,8 @@ Three tiers, tried in order, per target, at save time:
 
 1. **The OS credential store** (macOS Keychain, Windows Credential Manager, and
    on Linux Secret Service: gnome-keyring, KWallet, or KeePassXC's integration).
-2. **The kernel keyring** (`keyutils`, the `keyring` crate's `linux-native`
-   backend). Linux only, and the answer for the sessions that have no Secret
+2. **The kernel keyring** (`keyutils`, through `linux-keyutils-keyring-store`).
+   Linux only, and the answer for the sessions that have no Secret
    Service on the bus: minimal window managers, headless machines. Better than
    holding the secret in our own process: it lives in kernel memory, is never
    swapped, survives an app restart within the login session, and is cleared at
