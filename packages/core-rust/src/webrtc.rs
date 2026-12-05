@@ -26,17 +26,13 @@ use std::time::Duration;
 use serde::Deserialize;
 use tokio::runtime::{Builder, Runtime};
 
-use ::webrtc::api::setting_engine::SettingEngine;
-use ::webrtc::api::APIBuilder;
-use ::webrtc::data_channel::data_channel_message::DataChannelMessage;
-use ::webrtc::data_channel::RTCDataChannel;
-use ::webrtc::ice_transport::ice_candidate::{RTCIceCandidate, RTCIceCandidateInit};
-use ::webrtc::ice_transport::ice_connection_state::RTCIceConnectionState;
-use ::webrtc::ice_transport::ice_server::RTCIceServer;
-use ::webrtc::peer_connection::configuration::RTCConfiguration;
-use ::webrtc::peer_connection::peer_connection_state::RTCPeerConnectionState;
-use ::webrtc::peer_connection::sdp::session_description::RTCSessionDescription;
-use ::webrtc::peer_connection::RTCPeerConnection;
+use ::webrtc::data_channel::{DataChannel, DataChannelEvent};
+use ::webrtc::peer_connection::{
+    PeerConnection, PeerConnectionBuilder, PeerConnectionEventHandler, RTCConfigurationBuilder,
+    RTCIceCandidateInit, RTCIceConnectionState, RTCIceGatheringState, RTCIceServer,
+    RTCPeerConnectionIceEvent, RTCPeerConnectionState, RTCSessionDescription, SettingEngineBuilder,
+};
+use rtc_ice::mdns::MulticastDnsMode;
 
 use crate::CryptoError;
 
@@ -80,11 +76,12 @@ fn runtime() -> &'static Runtime {
 /// a bad state) must fail the call, so sync reconnects, rather than park the thread forever.
 const CALL_DEADLINE: Duration = Duration::from_secs(15);
 
-/// Block on a webrtc-rs future for at most `deadline`, naming the call in either error.
+/// Block on a webrtc-rs future for at most `deadline`, naming the call in either error. Inside
+/// the runtime, so the connection's driver task is spawned onto it.
 fn within<T>(
     deadline: Duration,
     what: &str,
-    fut: impl Future<Output = Result<T, ::webrtc::Error>>,
+    fut: impl Future<Output = Result<T, ::webrtc::error::Error>>,
 ) -> Result<T, CryptoError> {
     runtime()
         .block_on(async { tokio::time::timeout(deadline, fut).await })
@@ -93,11 +90,11 @@ fn within<T>(
 }
 
 struct PeerHandle {
-    pc: Arc<RTCPeerConnection>,
+    pc: Arc<dyn PeerConnection>,
     observer: Arc<dyn WebRtcObserver>,
     // The data channel: created here on the initiator, captured in on_data_channel on the
     // responder. Holds None until then.
-    channel: Mutex<Option<Arc<RTCDataChannel>>>,
+    channel: Mutex<Option<Arc<dyn DataChannel>>>,
     // The locally created offer/answer, awaiting set_local_description (which applies the
     // exact description we made rather than re-parsing the SDP string).
     pending_local: Mutex<Option<RTCSessionDescription>>,
@@ -167,111 +164,115 @@ fn parse_ice_servers(json: &str) -> Result<Vec<RTCIceServer>, CryptoError> {
             },
             username: s.username.unwrap_or_default(),
             credential: s.credential.unwrap_or_default(),
+            ..Default::default()
         })
         .filter(|s| !s.urls.is_empty())
         .collect())
 }
 
-// ---- data channel wiring (shared by initiator + responder) ----
+// ---- connection and channel events ----
 
-fn wire_data_channel(peer: u32, observer: &Arc<dyn WebRtcObserver>, dc: &Arc<RTCDataChannel>) {
-    let on_open_obs = observer.clone();
-    dc.on_open(Box::new(move || {
-        Box::pin(async move { on_open_obs.on_data_channel_open(peer) })
-    }));
-    let on_msg_obs = observer.clone();
-    dc.on_message(Box::new(move |msg: DataChannelMessage| {
-        let obs = on_msg_obs.clone();
-        Box::pin(async move {
-            obs.on_message(peer, String::from_utf8_lossy(&msg.data).into_owned())
-        })
-    }));
+/// A channel reports its events through `poll`, which queues them, so nothing is lost when the
+/// loop starts after the channel exists.
+fn watch_data_channel(peer: u32, observer: &Arc<dyn WebRtcObserver>, dc: Arc<dyn DataChannel>) {
+    let obs = observer.clone();
+    runtime().spawn(async move {
+        while let Some(event) = dc.poll().await {
+            match event {
+                DataChannelEvent::OnOpen => obs.on_data_channel_open(peer),
+                DataChannelEvent::OnMessage(msg) => {
+                    obs.on_message(peer, String::from_utf8_lossy(&msg.data).into_owned())
+                }
+                DataChannelEvent::OnClose => break,
+                _ => {}
+            }
+        }
+    });
+}
+
+struct Events {
+    peer: u32,
+    observer: Arc<dyn WebRtcObserver>,
+}
+
+#[async_trait::async_trait]
+impl PeerConnectionEventHandler for Events {
+    async fn on_ice_candidate(&self, event: RTCPeerConnectionIceEvent) {
+        if let Ok(init) = event.candidate.to_json() {
+            if let Ok(json) = serde_json::to_string(&init) {
+                self.observer.on_ice_candidate(self.peer, json);
+            }
+        }
+    }
+
+    async fn on_ice_gathering_state_change(&self, state: RTCIceGatheringState) {
+        if state == RTCIceGatheringState::Complete {
+            self.observer.on_ice_gathering_complete(self.peer);
+        }
+    }
+
+    async fn on_connection_state_change(&self, state: RTCPeerConnectionState) {
+        self.observer.on_connection_state(self.peer, state.to_string());
+    }
+
+    async fn on_ice_connection_state_change(&self, state: RTCIceConnectionState) {
+        self.observer
+            .on_ice_connection_state(self.peer, state.to_string());
+    }
+
+    // Responder: the remote created the channel. The webview hears of it before its first event.
+    async fn on_data_channel(&self, dc: Arc<dyn DataChannel>) {
+        if let Ok(handle) = get_peer(self.peer) {
+            *handle.channel.lock().unwrap() = Some(dc.clone());
+        }
+        self.observer.on_data_channel(self.peer);
+        watch_data_channel(self.peer, &self.observer, dc);
+    }
 }
 
 // ---- core (binding-agnostic) ----
-
-/// webrtc-rs's DTLS takes rustls's process-wide crypto provider, which rustls infers only when
-/// exactly one backend is compiled in. A host that also links aws-lc-rs (the desktop app does,
-/// through its HTTP client) has two, and the DTLS task panicked right after ICE connected, so no
-/// channel ever opened. Install ring, the backend DTLS is built with, unless the host chose one.
-fn ensure_crypto_provider() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-    });
-}
 
 fn create_peer_core(
     ice_servers_json: String,
     observer: Arc<dyn WebRtcObserver>,
 ) -> Result<u32, CryptoError> {
-    ensure_crypto_provider();
     let ice_servers = parse_ice_servers(&ice_servers_json)?;
-    let pc = within(CALL_DEADLINE, "new peer connection", async move {
-        // Disable mDNS: iOS multicast needs a special entitlement, so a .local candidate
-        // can't be resolved on device anyway. Raw-IP host candidates interop with the
-        // browser and reach it via host/STUN/TURN; this just avoids binding a multicast
-        // socket that would error during gathering.
-        let mut se = SettingEngine::default();
-        se.set_ice_multicast_dns_mode(::webrtc::ice::mdns::MulticastDnsMode::Disabled);
-        let api = APIBuilder::new().with_setting_engine(se).build();
-        api.new_peer_connection(RTCConfiguration {
-            ice_servers,
-            ..Default::default()
-        })
-        .await
-    });
-    let pc = Arc::new(pc?);
 
-    // Reserve the handle id up front so the callbacks below can carry it.
+    // Reserve the handle id up front so the events can carry it.
     let id = {
         let mut reg = registry().lock().unwrap();
         let id = reg.next;
         reg.next = reg.next.wrapping_add(1).max(1);
         id
     };
+    let events = Arc::new(Events {
+        peer: id,
+        observer: observer.clone(),
+    });
 
-    let cand_obs = observer.clone();
-    pc.on_ice_candidate(Box::new(move |cand: Option<RTCIceCandidate>| {
-        let obs = cand_obs.clone();
-        Box::pin(async move {
-            match cand {
-                Some(c) => {
-                    if let Ok(init) = c.to_json() {
-                        if let Ok(json) = serde_json::to_string(&init) {
-                            obs.on_ice_candidate(id, json);
-                        }
-                    }
-                }
-                None => obs.on_ice_gathering_complete(id),
-            }
-        })
-    }));
-
-    let conn_obs = observer.clone();
-    pc.on_peer_connection_state_change(Box::new(move |s: RTCPeerConnectionState| {
-        let obs = conn_obs.clone();
-        Box::pin(async move { obs.on_connection_state(id, s.to_string()) })
-    }));
-
-    let ice_obs = observer.clone();
-    pc.on_ice_connection_state_change(Box::new(move |s: RTCIceConnectionState| {
-        let obs = ice_obs.clone();
-        Box::pin(async move { obs.on_ice_connection_state(id, s.to_string()) })
-    }));
-
-    // Responder: the remote creates the channel; capture + wire it, then notify JS.
-    let dc_obs = observer.clone();
-    pc.on_data_channel(Box::new(move |dc: Arc<RTCDataChannel>| {
-        let obs = dc_obs.clone();
-        Box::pin(async move {
-            wire_data_channel(id, &obs, &dc);
-            if let Ok(handle) = get_peer(id) {
-                *handle.channel.lock().unwrap() = Some(dc);
-            }
-            obs.on_data_channel(id);
-        })
-    }));
+    let pc = within(CALL_DEADLINE, "new peer connection", async move {
+        // Disable mDNS: iOS multicast needs a special entitlement, so a .local candidate
+        // can't be resolved on device anyway. Raw-IP host candidates interop with the
+        // browser and reach it via host/STUN/TURN; this just avoids binding a multicast
+        // socket that would error during gathering.
+        let settings = SettingEngineBuilder::new()
+            .with_multicast_dns_mode(MulticastDnsMode::Disabled)
+            .build();
+        PeerConnectionBuilder::new()
+            .with_configuration(
+                RTCConfigurationBuilder::new()
+                    .with_ice_servers(ice_servers)
+                    .build(),
+            )
+            .with_setting_engine(settings)
+            .with_handler(events)
+            // A wildcard binds one socket per interface of its family: host candidates on every
+            // network, as before.
+            .with_udp_addrs(vec!["0.0.0.0:0".to_owned(), "[::]:0".to_owned()])
+            .build()
+            .await
+            .map(|pc| Arc::new(pc) as Arc<dyn PeerConnection>)
+    })?;
 
     registry().lock().unwrap().peers.insert(
         id,
@@ -292,8 +293,8 @@ fn create_data_channel_core(peer: u32, label: String) -> Result<(), CryptoError>
         "create data channel",
         handle.pc.create_data_channel(&label, None),
     )?;
-    wire_data_channel(peer, &handle.observer, &dc);
-    *handle.channel.lock().unwrap() = Some(dc);
+    *handle.channel.lock().unwrap() = Some(dc.clone());
+    watch_data_channel(peer, &handle.observer, dc);
     Ok(())
 }
 
@@ -367,13 +368,13 @@ fn send_core(peer: u32, data: String) -> Result<(), CryptoError> {
         .unwrap()
         .clone()
         .ok_or_else(|| ce("no data channel".into()))?;
-    within(CALL_DEADLINE, "send", dc.send_text(data)).map(|_| ())
+    within(CALL_DEADLINE, "send", async move { dc.send_text(&data).await })
 }
 
 fn close_core(peer: u32) {
     if let Some(handle) = registry().lock().unwrap().peers.remove(&peer) {
         // Fire-and-forget: the transport's close() is synchronous. The spawned task holds
-        // the last Arc until close completes, then drops the peer (and its callbacks).
+        // the last Arc until close completes, then drops the peer (and its events).
         runtime().spawn(async move {
             let _ = handle.pc.close().await;
         });
@@ -479,7 +480,7 @@ mod tests {
     #[test]
     fn a_call_that_never_settles_fails_at_the_deadline() {
         let started = std::time::Instant::now();
-        let never = std::future::pending::<Result<(), ::webrtc::Error>>();
+        let never = std::future::pending::<Result<(), ::webrtc::error::Error>>();
         let err = within(Duration::from_millis(50), "probe", never).unwrap_err();
         assert_eq!(msg(err), "probe: timed out");
         assert!(started.elapsed() < Duration::from_secs(2));
@@ -489,7 +490,7 @@ mod tests {
     fn a_settled_call_passes_its_result_through() {
         assert_eq!(within(CALL_DEADLINE, "probe", async { Ok(7) }).unwrap(), 7);
         let err = within::<()>(CALL_DEADLINE, "probe", async {
-            Err(::webrtc::Error::ErrConnectionClosed)
+            Err(::webrtc::error::Error::ErrConnectionClosed)
         })
         .unwrap_err();
         assert!(msg(err).starts_with("probe: "));
