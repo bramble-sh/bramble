@@ -12,6 +12,10 @@
 //! natively. The two layers are thin: each maps `CryptoError` to its host's error type
 //! and (for the few struct-returning calls) serializes the result.
 
+// The file-scrub build (`scrub-wasm` alone) exports only `scrub`; the vault core it compiles
+// alongside is dead there.
+#![cfg_attr(not(any(feature = "wasm", feature = "native")), allow(dead_code))]
+
 use std::sync::{Mutex, OnceLock};
 
 use aes_gcm::{

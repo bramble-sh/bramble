@@ -240,6 +240,7 @@ pub fn passkey_import_pkcs8_core(pkcs8_b64: &str) -> Result<PasskeyImportResult,
 
 /// Starts the id of every unlock key Bramble holds for its own browser extension, so the extension
 /// can tell, from the rawId alone, that its master password is the only way back in without one.
+#[cfg_attr(not(any(feature = "ffi", feature = "native")), allow(dead_code))]
 pub const UNLOCK_CREDENTIAL_ID_PREFIX: [u8; 4] = *b"BRMU";
 
 /// Mint a new passkey for `rp_id`. ES256 (COSE -7) only for now.
@@ -253,6 +254,7 @@ pub fn passkey_make_credential_core(
 }
 
 /// Mint the browser extension's unlock key: a passkey whose id carries the unlock prefix.
+#[cfg_attr(not(any(feature = "ffi", feature = "native")), allow(dead_code))]
 pub fn passkey_make_unlock_credential_core(
     rp_id: &str,
     user_verified: bool,

@@ -1,8 +1,8 @@
 //! The macOS AutoFill extension's copy of the vault, written where its sandbox can read it (the
 //! App Group container), plus the identities the OS lists. See docs/macos-credential-provider.md.
 
-// macOS AutoFill: Windows builds the module and calls none of it.
-#![cfg_attr(windows, allow(dead_code))]
+// macOS AutoFill: Windows and Linux build the module and call none of it.
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 use std::{
     fs,
