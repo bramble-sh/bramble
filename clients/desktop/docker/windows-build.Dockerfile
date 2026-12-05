@@ -63,7 +63,7 @@ ENV RUSTUP_HOME=/opt/rustup \
     CARGO_HOME=/opt/cargo \
     PATH=/opt/cargo/bin:/usr/local/bin:$PATH
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-      | sh -s -- -y --no-modify-path --default-toolchain 1.95.0 --profile minimal \
+      | sh -s -- -y --no-modify-path --default-toolchain 1.100.1 --profile minimal \
     && rustup target add x86_64-pc-windows-msvc \
     && cargo install --locked cargo-xwin --version 0.23.1 \
     && rm -rf /opt/cargo/registry \

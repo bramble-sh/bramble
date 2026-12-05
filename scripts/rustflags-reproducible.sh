@@ -10,7 +10,7 @@
 # placeholders. std paths are already remapped by rustc to /rustc/<hash>/.
 #
 # Cargo's `trim-paths` profile option would express this declaratively, but it is
-# still nightly-only as of Cargo 1.95, hence doing it via RUSTFLAGS.
+# still nightly-only as of Cargo 1.100, hence doing it via RUSTFLAGS.
 set -euo pipefail
 
 # std paths need care. A toolchain WITHOUT the rust-src component (a plain CI install)

@@ -35,7 +35,7 @@ jobs:
       # wasm32-unknown-unknown target. Replaces `dtolnay/rust-toolchain@stable`,
       # which silently installed whatever the latest stable was instead of
       # honouring the toolchain file → broke CI reproducibility on any local
-      # change that depended on a 1.95-specific behaviour.
+      # change that depended on a toolchain-specific behaviour.
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
 

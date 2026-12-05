@@ -26,8 +26,8 @@ Pinned toolchain versions, all enforced in CI:
 | Tool | Version | Source of truth |
 |------|---------|-----------------|
 | Node | 24 | `.github/workflows/ci.yml` |
-| pnpm | 10.33.0 | `packageManager` in `package.json` |
-| Rust | 1.95.0, with `rustfmt`, `clippy`, `wasm32-unknown-unknown` | `rust-toolchain.toml` |
+| pnpm | 10.34.9 | `packageManager` in `package.json` |
+| Rust | 1.100.1, with `rustfmt`, `clippy`, `wasm32-unknown-unknown` | `rust-toolchain.toml` |
 | wasm-pack | 0.13.1 | `.github/workflows/ci.yml` |
 
 ```sh

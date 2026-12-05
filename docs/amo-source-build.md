@@ -10,8 +10,8 @@ this file is the human-readable build recipe, and it ships inside that archive.
 ## Toolchain
 
 - **Node.js 24**
-- **pnpm 10.33.0**, pinned by `packageManager` in the root `package.json`; `corepack enable` selects it.
-- **Rust 1.95.0** with the `wasm32-unknown-unknown` target, pinned by `rust-toolchain.toml`, so
+- **pnpm 10.34.9**, pinned by `packageManager` in the root `package.json`; `corepack enable` selects it.
+- **Rust 1.100.1** with the `wasm32-unknown-unknown` target, pinned by `rust-toolchain.toml`, so
   `rustup` picks the exact toolchain automatically inside the repo.
 - **wasm-pack 0.13.1**, used by `pnpm run wasm:build` to compile the crate.
 
