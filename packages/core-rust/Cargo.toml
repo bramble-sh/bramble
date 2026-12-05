@@ -28,7 +28,7 @@ wasm = [
     "dep:wasm-bindgen",
     "dep:js-sys",
     "dep:serde-wasm-bindgen",
-    "getrandom/js",
+    "getrandom/wasm_js",
     "dep:snow",
     "dep:k256",
 ]
@@ -45,7 +45,7 @@ scrub = ["dep:crc32fast", "dep:lopdf"]
 # The extension's scrub-only WASM (pnpm wasm:build:scrub): the scrubber and nothing else, built
 # with --no-default-features so it carries none of the vault crypto. lopdf's wasm_js picks
 # getrandom 0.4's browser backend.
-scrub-wasm = ["scrub", "dep:wasm-bindgen", "dep:js-sys", "getrandom/js", "lopdf/wasm_js"]
+scrub-wasm = ["scrub", "dep:wasm-bindgen", "dep:js-sys", "getrandom/wasm_js", "lopdf/wasm_js"]
 # Native FFI binding layer: uniffi -> Swift + Kotlin for the iOS autofill credential
 # provider and Lockdown-Mode-safe (JIT-free) main-app crypto. Inherits snow/k256 from
 # `native` so sync handshake + nostr run natively on device (no WASM under Lockdown Mode).
@@ -62,14 +62,14 @@ webrtc = ["ffi", "webrtc-native"]
 
 [dependencies]
 # --- vault crypto core (compiled into both binding layers) ---
-argon2 = "0.5"
-aes-gcm = "0.10"
-hmac = "0.12"
-hkdf = "0.12"
-sha2 = "0.10"
-zeroize = { version = "1.8", features = ["derive"] }
-getrandom = "0.2"
-base64 = "0.22"
+argon2 = "0.6"
+aes-gcm = "0.11"
+hmac = "0.13"
+hkdf = "0.13"
+sha2 = "0.11"
+zeroize = { version = "1.9", features = ["derive"] }
+getrandom = "0.4"
+base64 = "0.23"
 serde = { version = "1", features = ["derive"] }
 
 # --- WASM binding layer (optional) ---
@@ -91,43 +91,42 @@ tokio = { version = "1", default-features = false, features = ["rt-multi-thread"
 serde_json = { version = "1", optional = true }
 
 # --- Sync roster-auth handshake (Noise). default-resolver = pure Rust, wasm-clean ---
-snow = { version = "0.9", optional = true }
+snow = { version = "0.10", optional = true }
 # --- Nostr event signing (BIP340 schnorr / secp256k1) for sync signaling ---
-k256 = { version = "0.13", default-features = false, features = ["schnorr", "alloc"], optional = true }
+k256 = { version = "0.14", default-features = false, features = ["schnorr", "alloc"], optional = true }
 
 # --- WebAuthn passkey authenticator, provider role (both layers). EC keygen +
 # ECDSA signing (p256), COSE_Key encoding (coset), attestation-object CBOR
 # (ciborium). All pure-Rust and sync, so no async runtime enters the wasm/ffi
 # builds. See docs/passkey-provider.md. ---
-p256 = "0.13"
-coset = "0.3"
+p256 = "0.14"
+coset = "0.4"
 ciborium = "0.2"
 
 # --- Roster entry signing (Ed25519 device keys) for authenticated sync-roster
 # mutations (Item A), both layers. from_bytes seed keygen (no rng feature needed;
 # getrandom above supplies the seed). See docs/p2p-sync-revocation-hardening.md. ---
-ed25519-dalek = { version = "2", default-features = false, features = ["alloc", "zeroize", "pkcs8"] }
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "zeroize", "pkcs8"] }
 # Named directly only to turn on its `zeroize`: dalek's `pkcs8` feature is exactly
 # ["ed25519/pkcs8"] and does not forward zeroize, so without this the 32-byte seed inside
 # `KeypairBytes` is not wiped on drop when importing an Ed25519 passkey.
-ed25519 = { version = "2", default-features = false, features = ["alloc", "pkcs8", "zeroize"] }
+ed25519 = { version = "3", default-features = false, features = ["alloc", "pkcs8", "zeroize"] }
 # --- CPace for pairing (ristretto255): the joiner and inviter prove the master password inside the
 # enrollment session. Already in the tree through ed25519-dalek; named for the ristretto API.
 # See docs/p2p-sync-revocation-hardening.md, "Pairing proves the password". ---
-curve25519-dalek = { version = "4", default-features = false, features = ["alloc", "zeroize"] }
+curve25519-dalek = { version = "5", default-features = false, features = ["alloc", "zeroize"] }
 
 # --- KDBX4 import (both layers: import runs in the main app) ---
-aes = "0.8"
-cbc = { version = "0.1", features = ["alloc"] }
-chacha20 = "0.9"
+aes = "0.9"
+cbc = { version = "0.2", features = ["alloc"] }
+chacha20 = "0.10"
 flate2 = "1"        # default backend is pure-Rust miniz_oxide -> wasm-clean
-quick-xml = "0.37"
+quick-xml = "0.42"
 
 # --- Attachment metadata scrubbing (`scrub`) ---
 crc32fast = { version = "1", optional = true }
-# 0.42: the newest whose aes/cbc/sha2 majors match the crate's, and the first with nesting-depth
-# limits (RUSTSEC-2026-0187).
-lopdf = { version = "0.42", default-features = false, optional = true }
+# Shares the crate's aes/cbc/sha2 majors; nesting-depth limits since 0.42 (RUSTSEC-2026-0187).
+lopdf = { version = "0.48", default-features = false, optional = true }
 
 # Host-only: build.rs parses packages/core/src/flags.json to generate feature-flag constants; not
 # shipped in the binary.

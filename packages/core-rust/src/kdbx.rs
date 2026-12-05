@@ -1,14 +1,13 @@
 //! KDBX4 import and export: KeePass databases, attachments included, in WASM and natively.
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
-use cbc::cipher::BlockEncryptMut;
-use cbc::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
+use cbc::cipher::{block_padding::Pkcs7, Block, BlockModeDecrypt, BlockModeEncrypt, KeyIvInit};
 use chacha20::cipher::StreamCipher;
 use chacha20::ChaCha20;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 use serde::Deserialize;
@@ -360,6 +359,15 @@ fn decode_hex32(hex: &[u8]) -> Option<[u8; 32]> {
     Some(out)
 }
 
+/// quick-xml reports `&amp;`, `&#x41;` and the like as events of their own. Resolve one the way
+/// text was unescaped before it split them out: the five predefined entities and character
+/// references, anything else refused.
+fn resolve_ref(r: &quick_xml::events::BytesRef) -> Option<String> {
+    quick_xml::escape::unescape(&format!("&{};", &**r))
+        .ok()
+        .map(|c| c.into_owned())
+}
+
 /// Parse a KeePass XML key file's `<Data>` value (v2.0 hex, v1.0 base64).
 /// Returns None if the bytes don't look like an XML key file.
 fn parse_xml_keyfile(bytes: &[u8]) -> Option<[u8; 32]> {
@@ -376,12 +384,20 @@ fn parse_xml_keyfile(bytes: &[u8]) -> Option<[u8; 32]> {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => match e.name().as_ref() {
-                b"Version" => in_version = true,
-                b"Data" => in_data = true,
+                "Version" => in_version = true,
+                "Data" => in_data = true,
                 _ => {}
             },
             Ok(Event::Text(t)) => {
-                let txt = t.unescape().ok()?.into_owned();
+                let txt = t.into_inner();
+                if in_version {
+                    version.push_str(txt.trim());
+                } else if in_data {
+                    data.push_str(&txt);
+                }
+            }
+            Ok(Event::GeneralRef(r)) => {
+                let txt = resolve_ref(&r)?;
                 if in_version {
                     version.push_str(txt.trim());
                 } else if in_data {
@@ -389,8 +405,8 @@ fn parse_xml_keyfile(bytes: &[u8]) -> Option<[u8; 32]> {
                 }
             }
             Ok(Event::End(e)) => match e.name().as_ref() {
-                b"Version" => in_version = false,
-                b"Data" => in_data = false,
+                "Version" => in_version = false,
+                "Data" => in_data = false,
                 _ => {}
             },
             Ok(Event::Eof) => break,
@@ -591,7 +607,7 @@ fn open_payload(file: &[u8], password: &str, keyfile: Option<&[u8]>) -> Res<Zero
         let dec = Aes256CbcDec::new_from_slices(keys.cipher_key.as_slice(), &enc_iv)
             .map_err(|_| KdbxError::Corrupt("AES key/iv"))?;
         Zeroizing::new(
-            dec.decrypt_padded_vec_mut::<Pkcs7>(&ciphertext)
+            dec.decrypt_padded_vec::<Pkcs7>(&ciphertext)
                 .map_err(|_| KdbxError::Corrupt("AES unpad"))?,
         )
     } else if cipher == CIPHER_CHACHA20 {
@@ -625,8 +641,8 @@ fn push_binary_ref(
     let index = value
         .attributes()
         .flatten()
-        .find(|a| a.key.as_ref() == b"Ref")
-        .and_then(|a| std::str::from_utf8(&a.value).ok()?.parse::<u32>().ok())
+        .find(|a| a.key.as_ref() == "Ref")
+        .and_then(|a| a.value.parse::<u32>().ok())
         .ok_or(KdbxError::Corrupt("attachment reference"))?;
     if let Some(frame) = entry_stack.last_mut() {
         frame.1.push(OutBinary {
@@ -663,6 +679,24 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
         GroupName,
         Tags,
     }
+    fn push_text(
+        mode: &Mode,
+        txt: &str,
+        cur_key: &mut String,
+        cur_val: &mut String,
+        group_names: &mut [String],
+    ) {
+        match mode {
+            Mode::Key => cur_key.push_str(txt),
+            Mode::Value | Mode::Tags => cur_val.push_str(txt),
+            Mode::GroupName => {
+                if let Some(n) = group_names.last_mut() {
+                    n.push_str(txt);
+                }
+            }
+            Mode::None => {}
+        }
+    }
     let mut mode = Mode::None;
     let mut protected = false;
     let mut cur_key = String::new();
@@ -671,56 +705,61 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => match e.name().as_ref() {
-                b"Group" => group_names.push(String::new()),
-                b"Entry" => entry_stack.push((Vec::new(), Vec::new())),
-                b"Binary" if !entry_stack.is_empty() => in_binary = true,
-                b"Value" if in_binary => {
+                "Group" => group_names.push(String::new()),
+                "Entry" => entry_stack.push((Vec::new(), Vec::new())),
+                "Binary" if !entry_stack.is_empty() => in_binary = true,
+                "Value" if in_binary => {
                     push_binary_ref(&e, &cur_key, &mut entry_stack)?;
                     mode = Mode::None;
                 }
-                b"History" => history_depth += 1,
+                "History" => history_depth += 1,
                 // Only an entry's own <Tags>; the Meta block has one too.
-                b"Tags" if !entry_stack.is_empty() => {
+                "Tags" if !entry_stack.is_empty() => {
                     mode = Mode::Tags;
                     cur_val.clear();
                 }
                 // A group's <Name> only counts outside an Entry.
-                b"Name" if entry_stack.is_empty() => mode = Mode::GroupName,
-                b"Key" => {
+                "Name" if entry_stack.is_empty() => {
+                    mode = Mode::GroupName;
+                    if let Some(n) = group_names.last_mut() {
+                        n.clear();
+                    }
+                }
+                "Key" => {
                     mode = Mode::Key;
                     cur_key.clear();
                 }
-                b"Value" => {
+                "Value" => {
                     mode = Mode::Value;
                     cur_val.clear();
                     protected = e
                         .attributes()
                         .flatten()
-                        .any(|a| a.key.as_ref() == b"Protected" && a.value.as_ref() == b"True");
+                        .any(|a| a.key.as_ref() == "Protected" && a.value.as_ref() == "True");
                 }
                 _ => {}
             },
-            Ok(Event::Text(t)) => {
-                let txt = t.unescape().map_err(|_| KdbxError::Corrupt("xml unescape"))?.into_owned();
-                match mode {
-                    Mode::Key => cur_key = txt,
-                    Mode::Value | Mode::Tags => cur_val = txt,
-                    Mode::GroupName => {
-                        if let Some(n) = group_names.last_mut() {
-                            *n = txt;
-                        }
-                    }
-                    Mode::None => {}
-                }
+            // An element's text arrives in pieces around its entity references, so each piece
+            // appends to the buffer its start tag cleared.
+            Ok(Event::Text(t)) => push_text(
+                &mode,
+                &t.into_inner(),
+                &mut cur_key,
+                &mut cur_val,
+                &mut group_names,
+            ),
+            Ok(Event::GeneralRef(r)) => {
+                let txt = resolve_ref(&r).ok_or(KdbxError::Corrupt("xml unescape"))?;
+                push_text(&mode, &txt, &mut cur_key, &mut cur_val, &mut group_names);
             }
             // `<Value Ref="0"/>`, the way KeePass writes an entry's reference to an attachment.
-            Ok(Event::Empty(e)) if in_binary && e.name().as_ref() == b"Value" => {
+            Ok(Event::Empty(e)) if in_binary && e.name().as_ref() == "Value" => {
                 push_binary_ref(&e, &cur_key, &mut entry_stack)?;
             }
             Ok(Event::End(e)) => match e.name().as_ref() {
-                b"Binary" => in_binary = false,
-                b"Value" if in_binary => {}
-                b"Value" => {
+                "Binary" => in_binary = false,
+                "Value" if in_binary => {}
+                "Value" => {
                     let value = if protected && !cur_val.is_empty() {
                         let mut raw = B64.decode(cur_val.as_bytes()).map_err(|_| KdbxError::Corrupt("b64"))?;
                         stream.apply_keystream(&mut raw);
@@ -737,8 +776,8 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
                     }
                     mode = Mode::None;
                 }
-                b"Key" | b"Name" => mode = Mode::None,
-                b"Tags" => {
+                "Key" | "Name" => mode = Mode::None,
+                "Tags" => {
                     if mode == Mode::Tags {
                         if let Some(frame) = entry_stack.last_mut() {
                             if !cur_val.is_empty() {
@@ -752,11 +791,11 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
                         mode = Mode::None;
                     }
                 }
-                b"History" => history_depth = history_depth.saturating_sub(1),
-                b"Group" => {
+                "History" => history_depth = history_depth.saturating_sub(1),
+                "Group" => {
                     group_names.pop();
                 }
-                b"Entry" => {
+                "Entry" => {
                     if let Some((mut frame, binaries)) = entry_stack.pop() {
                         // Emit only top-level entries: not History, not Recycle Bin.
                         let in_recycle = group_names.iter().any(|n| n == RECYCLE_BIN);
@@ -978,8 +1017,8 @@ impl BlockSink {
 
     fn encrypt(&mut self, mut plain: Zeroizing<Vec<u8>>) {
         for b in plain.chunks_exact_mut(16) {
-            self.enc
-                .encrypt_block_mut(cbc::cipher::generic_array::GenericArray::from_mut_slice(b));
+            let block: &mut Block<Aes256CbcEnc> = b.try_into().expect("chunks_exact_mut(16)");
+            self.enc.encrypt_block(block);
         }
         self.block.extend_from_slice(&plain);
         while self.block.len() >= BLOCK_SIZE {

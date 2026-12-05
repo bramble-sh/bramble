@@ -55,7 +55,7 @@ fn seal(key: &[u8], aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, CryptoError
     let ct = Aes256Gcm::new_from_slice(key)
         .map_err(|_| super::err("key must be 32 bytes"))?
         .encrypt(
-            Nonce::from_slice(&nonce),
+            (&nonce).into(),
             Payload {
                 msg: plaintext,
                 aad,
@@ -74,9 +74,10 @@ fn open(key: &[u8], aad: &[u8], sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, Cry
         return Err(super::err("not a sealed mailbox message"));
     }
     let (nonce, ct) = sealed[1..].split_at(NONCE_LEN);
+    let nonce = Nonce::try_from(nonce).map_err(|_| super::err("not a sealed mailbox message"))?;
     Aes256Gcm::new_from_slice(key)
         .map_err(|_| super::err("key must be 32 bytes"))?
-        .decrypt(Nonce::from_slice(nonce), Payload { msg: ct, aad })
+        .decrypt(&nonce, Payload { msg: ct, aad })
         .map(Zeroizing::new)
         .map_err(|_| super::err("mailbox open failed"))
 }

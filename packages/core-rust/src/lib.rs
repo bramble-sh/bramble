@@ -20,7 +20,7 @@ use std::sync::{Mutex, OnceLock};
 
 use aes_gcm::{
     aead::{Aead, KeyInit},
-    Aes256Gcm, Nonce,
+    Aes256Gcm,
 };
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
@@ -162,7 +162,7 @@ fn err(msg: impl Into<String>) -> CryptoError {
 }
 
 fn random_bytes(buf: &mut [u8]) -> Result<(), CryptoError> {
-    getrandom::getrandom(buf).map_err(|e| err(format!("rng: {e}")))
+    getrandom::fill(buf).map_err(|e| err(format!("rng: {e}")))
 }
 
 fn b64_decode(s: &str) -> Result<Vec<u8>, CryptoError> {
@@ -212,7 +212,7 @@ fn derive_kek_hkdf(hmac_secret: &[u8]) -> Result<Zeroizing<[u8; KEY_LEN]>, Crypt
 fn aes_encrypt(key: &[u8], iv: &[u8; IV_LEN], plaintext: &[u8]) -> Result<Vec<u8>, CryptoError> {
     Aes256Gcm::new_from_slice(key)
         .map_err(|_| err("key must be 32 bytes"))?
-        .encrypt(Nonce::from_slice(iv), plaintext)
+        .encrypt(iv.into(), plaintext)
         .map_err(|e| err(format!("aes encrypt: {e}")))
 }
 
@@ -223,7 +223,7 @@ fn aes_decrypt(
 ) -> Result<Zeroizing<Vec<u8>>, CryptoError> {
     Aes256Gcm::new_from_slice(key)
         .map_err(|_| err("key must be 32 bytes"))?
-        .decrypt(Nonce::from_slice(iv), ct)
+        .decrypt(iv.into(), ct)
         .map(Zeroizing::new)
         .map_err(|e| err(format!("aes decrypt: {e}")))
 }
@@ -250,7 +250,8 @@ fn load_vek(bytes: &[u8]) -> Result<(), CryptoError> {
 /// Verifier domain: HMAC-SHA256(KEK, magic_version || slot_id). Compared in
 /// constant time on unlock to reject wrong credentials before the AES-GCM unwrap.
 fn compute_verifier(kek: &[u8], magic_version: &[u8], slot_id: &[u8]) -> Vec<u8> {
-    let mut mac = <HmacSha256 as Mac>::new_from_slice(kek).expect("hmac accepts any key length");
+    let mut mac =
+        <HmacSha256 as KeyInit>::new_from_slice(kek).expect("hmac accepts any key length");
     mac.update(magic_version);
     mac.update(slot_id);
     mac.finalize().into_bytes().to_vec()
@@ -1594,7 +1595,7 @@ mod tests {
         let mut wrapped = aes_encrypt(kek.as_slice(), &wrap_iv, &vek).unwrap();
         wrapped[0] ^= 0x01;
         let cipher = Aes256Gcm::new_from_slice(kek.as_slice()).unwrap();
-        let result = cipher.decrypt(Nonce::from_slice(&wrap_iv), wrapped.as_slice());
+        let result = cipher.decrypt((&wrap_iv).into(), wrapped.as_slice());
         assert!(
             result.is_err(),
             "AES-GCM should reject a flipped ciphertext bit"

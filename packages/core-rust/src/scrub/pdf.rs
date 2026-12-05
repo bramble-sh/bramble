@@ -146,8 +146,13 @@ pub(crate) fn plan(src: &[u8]) -> Result<Planned, KeptReason> {
     if is_signed(&doc) {
         return Err(KeptReason::Signed);
     }
-    // The parser skips an object it can't read and carries on; a rewrite would then drop it.
-    if doc.objects.len() > MAX_OBJECTS || !every_listed_object_loaded(&doc) {
+    // The parser skips an object it can't read and carries on; a rewrite would then drop it. A
+    // cross-reference table it had to repair is a guess (objects can be missing or come from an
+    // older revision), and a rewrite would keep the guess.
+    if doc.xref_recovery.is_some()
+        || doc.objects.len() > MAX_OBJECTS
+        || !every_listed_object_loaded(&doc)
+    {
         return Err(KeptReason::Unreadable);
     }
 
@@ -618,10 +623,7 @@ mod tests {
         );
         assert_eq!(a.get_pages().len(), b.get_pages().len());
         for ((_, pa), (_, pb)) in a.get_pages().iter().zip(b.get_pages().iter()) {
-            assert_eq!(
-                a.get_page_content(*pa).unwrap(),
-                b.get_page_content(*pb).unwrap()
-            );
+            assert_eq!(a.get_page_content(*pa), b.get_page_content(*pb));
         }
     }
 
@@ -927,7 +929,7 @@ mod tests {
         assert!(!doc.objects.contains_key(&orphan));
         assert!(doc.catalog().is_ok());
         let page = *doc.get_pages().values().next().unwrap();
-        assert!(doc.get_page_content(page).unwrap().starts_with(CONTENT));
+        assert!(doc.get_page_content(page).starts_with(CONTENT));
         // Everything left is reachable from the trailer: the loaded cross-reference stream isn't.
         assert!(doc
             .objects

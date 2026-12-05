@@ -11,10 +11,10 @@
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use ciborium::Value;
 use coset::{iana, CborSerializable, CoseKeyBuilder};
-use hmac::Mac;
+use hmac::{KeyInit, Mac};
 use p256::ecdsa::{signature::Signer, Signature, SigningKey};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
-use p256::pkcs8::{der::Decode, DecodePrivateKey, EncodePublicKey, PrivateKeyInfo};
+use p256::elliptic_curve::sec1::ToSec1Point;
+use p256::pkcs8::{der::Decode, DecodePrivateKey, EncodePublicKey, PrivateKeyInfoRef};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
@@ -156,7 +156,7 @@ pub const COSE_EDDSA: i32 = -8;
 
 /// Keep minted and imported passkeys on one canonical ES256 COSE representation.
 fn encode_public_key_cose(public: &p256::PublicKey) -> Result<Vec<u8>, CryptoError> {
-    let point = public.to_encoded_point(false);
+    let point = public.to_sec1_point(false);
     let x = point
         .x()
         .ok_or_else(|| err("p256: missing x"))?
@@ -205,7 +205,7 @@ pub fn passkey_import_pkcs8_core(pkcs8_b64: &str) -> Result<PasskeyImportResult,
     // Fixed message: b64_decode names the offending byte and its offset, which is key material.
     let pkcs8_der =
         Zeroizing::new(b64_decode(pkcs8_b64).map_err(|_| err("passkey key is not valid base64"))?);
-    let info = PrivateKeyInfo::from_der(pkcs8_der.as_slice())
+    let info = PrivateKeyInfoRef::from_der(pkcs8_der.as_slice())
         .map_err(|_| err("passkey key is not a PKCS#8 private key"))?;
 
     let (private_key, public_key_cose, alg) =
@@ -341,7 +341,7 @@ pub fn passkey_prf_eval_core(
             .chain_update(&input)
             .finalize();
         let mut mac =
-            <HmacSha256 as Mac>::new_from_slice(&secret).expect("hmac accepts any key length");
+            <HmacSha256 as KeyInit>::new_from_slice(&secret).expect("hmac accepts any key length");
         mac.update(&salt);
         Ok(B64.encode(mac.finalize().into_bytes()))
     };
@@ -431,7 +431,7 @@ mod tests {
         let imported = passkey_import_pkcs8_core(&B64.encode(pkcs8.as_bytes())).unwrap();
         assert_eq!(B64.decode(&imported.private_key).unwrap(), scalar);
 
-        let public_point = original.public_key().to_encoded_point(false);
+        let public_point = original.public_key().to_sec1_point(false);
         let cose = CoseKey::from_slice(&B64.decode(&imported.public_key_cose).unwrap()).unwrap();
         assert_eq!(cose.kty, KeyType::Assigned(iana::KeyType::EC2));
         assert_eq!(cose.alg, Some(Algorithm::Assigned(iana::Algorithm::ES256)));

@@ -10,6 +10,7 @@
 //! exports are thin base64 wrappers.
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use k256::schnorr::signature::hazmat::PrehashSigner;
 use k256::schnorr::{Signature, SigningKey, VerifyingKey};
 use serde::Serialize;
 
@@ -21,31 +22,30 @@ use wasm_bindgen::prelude::*;
 
 fn generate() -> Result<([u8; 32], [u8; 32]), String> {
     let mut secret = [0u8; 32];
-    getrandom::getrandom(&mut secret).map_err(|e| format!("rng: {e}"))?;
-    let sk = SigningKey::from_bytes(&secret).map_err(|e| format!("key: {e}"))?;
+    getrandom::fill(&mut secret).map_err(|e| format!("rng: {e}"))?;
+    let sk = SigningKey::from_slice(&secret).map_err(|e| format!("key: {e}"))?;
     let pubkey: [u8; 32] = sk.verifying_key().to_bytes().into();
     Ok((secret, pubkey))
 }
 
 fn public_from_secret(secret: &[u8]) -> Result<[u8; 32], String> {
-    let sk = SigningKey::from_bytes(secret).map_err(|e| format!("key: {e}"))?;
+    let sk = SigningKey::from_slice(secret).map_err(|e| format!("key: {e}"))?;
     Ok(sk.verifying_key().to_bytes().into())
 }
 
 fn sign(secret: &[u8], msg: &[u8]) -> Result<[u8; 64], String> {
-    let sk = SigningKey::from_bytes(secret).map_err(|e| format!("key: {e}"))?;
+    let sk = SigningKey::from_slice(secret).map_err(|e| format!("key: {e}"))?;
     let id: &[u8; 32] = msg
         .try_into()
         .map_err(|_| "sign: message must be 32 bytes".to_string())?;
-    // Not `Signer::try_sign`, which hashes first: NIP-01 signs the event id itself.
-    let sig = sk
-        .sign_prehash_with_aux_rand(id, &[0u8; 32])
-        .map_err(|e| format!("sign: {e}"))?;
-    Ok(sig.to_bytes())
+    // Not `Signer::try_sign`, which hashes first: NIP-01 signs the event id itself. The first
+    // attempt uses all-zero aux randomness, the value this always signed with.
+    let sig = sk.sign_prehash(id).map_err(|e| format!("sign: {e}"))?;
+    Ok(sig.to_bytes().into())
 }
 
 fn verify(pubkey: &[u8], msg: &[u8], sig: &[u8]) -> Result<bool, String> {
-    let vk = VerifyingKey::from_bytes(pubkey).map_err(|e| format!("pubkey: {e}"))?;
+    let vk = VerifyingKey::from_slice(pubkey).map_err(|e| format!("pubkey: {e}"))?;
     // k256's Signature::try_from panics on a wrong-length slice, so length-check first.
     if sig.len() != 64 {
         return Ok(false);

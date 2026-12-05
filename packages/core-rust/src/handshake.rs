@@ -133,8 +133,8 @@ pub(crate) fn gen_keypair() -> Result<(Vec<u8>, Vec<u8>), String> {
 fn start_initiator(local_priv: &[u8], remote_pub: &[u8]) -> Result<(u32, Vec<u8>), String> {
     let mut hs = Builder::new(params()?)
         .local_private_key(local_priv)
-        .remote_public_key(remote_pub)
-        .build_initiator()
+        .and_then(|b| b.remote_public_key(remote_pub))
+        .and_then(|b| b.build_initiator())
         .map_err(|e| format!("build initiator: {e}"))?;
     let mut buf = vec![0u8; 1024];
     let n = hs
@@ -149,8 +149,8 @@ fn start_initiator(local_priv: &[u8], remote_pub: &[u8]) -> Result<(u32, Vec<u8>
 fn start_responder(local_priv: &[u8], remote_pub: &[u8]) -> Result<u32, String> {
     let hs = Builder::new(params()?)
         .local_private_key(local_priv)
-        .remote_public_key(remote_pub)
-        .build_responder()
+        .and_then(|b| b.remote_public_key(remote_pub))
+        .and_then(|b| b.build_responder())
         .map_err(|e| format!("build responder: {e}"))?;
     let mut reg = registry().lock().unwrap();
     Ok(insert_session(&mut reg, Session::Handshake(Box::new(hs))))
@@ -273,14 +273,19 @@ fn enroll_params() -> Result<NoiseParams, String> {
         .map_err(|e| format!("noise params: {e}"))
 }
 
+fn psk_bytes(psk: &[u8]) -> Result<&[u8; 32], &'static str> {
+    psk.try_into().map_err(|_| "psk must be 32 bytes")
+}
+
 pub(crate) fn enroll_start_initiator(
     local_priv: &[u8],
     psk: &[u8],
 ) -> Result<(u32, Vec<u8>), String> {
+    let psk = psk_bytes(psk).map_err(|e| format!("build enroll initiator: {e}"))?;
     let mut hs = Builder::new(enroll_params()?)
         .local_private_key(local_priv)
-        .psk(3, psk)
-        .build_initiator()
+        .and_then(|b| b.psk(3, psk))
+        .and_then(|b| b.build_initiator())
         .map_err(|e| format!("build enroll initiator: {e}"))?;
     let mut buf = vec![0u8; 1024];
     let n = hs
@@ -293,10 +298,11 @@ pub(crate) fn enroll_start_initiator(
 }
 
 pub(crate) fn enroll_start_responder(local_priv: &[u8], psk: &[u8]) -> Result<u32, String> {
+    let psk = psk_bytes(psk).map_err(|e| format!("build enroll responder: {e}"))?;
     let hs = Builder::new(enroll_params()?)
         .local_private_key(local_priv)
-        .psk(3, psk)
-        .build_responder()
+        .and_then(|b| b.psk(3, psk))
+        .and_then(|b| b.build_responder())
         .map_err(|e| format!("build enroll responder: {e}"))?;
     let mut reg = registry().lock().unwrap();
     Ok(insert_session(&mut reg, Session::Handshake(Box::new(hs))))
@@ -316,7 +322,7 @@ fn link_params() -> Result<NoiseParams, String> {
 fn link_start_initiator(local_priv: &[u8]) -> Result<(u32, Vec<u8>), String> {
     let mut hs = Builder::new(link_params()?)
         .local_private_key(local_priv)
-        .build_initiator()
+        .and_then(|b| b.build_initiator())
         .map_err(|e| format!("build link initiator: {e}"))?;
     let mut buf = vec![0u8; 1024];
     let n = hs
@@ -330,7 +336,7 @@ fn link_start_initiator(local_priv: &[u8]) -> Result<(u32, Vec<u8>), String> {
 fn link_start_responder(local_priv: &[u8]) -> Result<u32, String> {
     let hs = Builder::new(link_params()?)
         .local_private_key(local_priv)
-        .build_responder()
+        .and_then(|b| b.build_responder())
         .map_err(|e| format!("build link responder: {e}"))?;
     let mut reg = registry().lock().unwrap();
     Ok(insert_session(&mut reg, Session::Handshake(Box::new(hs))))
@@ -710,8 +716,8 @@ mod tests {
         let (_, remote) = gen_keypair().unwrap();
         let hs = snow::Builder::new(params().unwrap())
             .local_private_key(&local)
-            .remote_public_key(&remote)
-            .build_responder()
+            .and_then(|b| b.remote_public_key(&remote))
+            .and_then(|b| b.build_responder())
             .unwrap();
         Session::Handshake(Box::new(hs))
     }
@@ -721,13 +727,13 @@ mod tests {
         let (b_priv, b_pub) = gen_keypair().unwrap();
         let mut init = snow::Builder::new(params().unwrap())
             .local_private_key(&a_priv)
-            .remote_public_key(&b_pub)
-            .build_initiator()
+            .and_then(|b| b.remote_public_key(&b_pub))
+            .and_then(|b| b.build_initiator())
             .unwrap();
         let mut resp = snow::Builder::new(params().unwrap())
             .local_private_key(&b_priv)
-            .remote_public_key(&a_pub)
-            .build_responder()
+            .and_then(|b| b.remote_public_key(&a_pub))
+            .and_then(|b| b.build_responder())
             .unwrap();
         let (mut m, mut out) = (vec![0u8; 1024], vec![0u8; 1024]);
         let n = init.write_message(&[], &mut m).unwrap();
