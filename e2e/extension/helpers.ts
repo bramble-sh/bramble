@@ -406,6 +406,8 @@ export async function cornerSpills(page: Page): Promise<string[]> {
 
 /** Click a corner-prompt button by its `data-tp-action`. */
 export async function clickCornerAction(page: Page, action: string) {
+	// The card drops consent clicks in its first 500 ms on screen. Wait that out.
+	await page.waitForTimeout(600);
 	await clickCornerElement(page, `[data-tp-action="${action}"]`);
 }
 

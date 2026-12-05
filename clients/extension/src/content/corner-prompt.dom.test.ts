@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Anti-clickjacking on the passkey card: a page could fade or cover the card while it sits under
-// the cursor, turning an ordinary click into consent to sign in or save a passkey.
+// Anti-clickjacking on the corner card: a page could fade, cover or move the card under the
+// cursor, turning an ordinary click into consent to save, update or use a passkey.
 
 const h = vi.hoisted(() => ({ legible: true, sent: [] as unknown[] }));
 
@@ -119,6 +119,7 @@ describe("save card username", () => {
 
 	function card(payload: CornerPromptPayload = save) {
 		const root = mount(payload);
+		vi.advanceTimersByTime(1000);
 		const box = root.querySelector<HTMLInputElement>("#tp-username");
 		const frame = root.querySelector<HTMLIFrameElement>("iframe.tp-field");
 		if (!box || !frame) throw new Error("card has no Username box");
@@ -332,6 +333,102 @@ describe("update card with two logins for the site", () => {
 	});
 });
 
+describe("save and update consent", () => {
+	const login = { hostname: "example.com", promptId: "p8" };
+	const save = {
+		...login,
+		kind: "save-login" as const,
+		locked: false,
+		username: "alice",
+		password: "pw",
+	};
+	const update = {
+		...login,
+		kind: "update-login" as const,
+		locked: false,
+		candidates: [{ id: "e1", name: "Example", username: "alice" }],
+		newPassword: "pw2",
+	};
+
+	it.each([
+		["save", save],
+		["save-unlock-first", { ...save, locked: true }],
+		["update", update],
+		["save-new", update],
+	])("ignores an early or hidden %s click", async (action, payload) => {
+		const root = mount(payload);
+		const click = async () => {
+			root.querySelector<HTMLElement>(`[data-tp-action="${action}"]`)?.click();
+			await vi.advanceTimersByTimeAsync(0);
+		};
+
+		await click();
+		vi.advanceTimersByTime(1000);
+		h.legible = false;
+		await click();
+		expect(h.sent).toEqual([]);
+		expect(document.getElementById("bramble-corner-prompt")).not.toBeNull();
+
+		h.legible = true;
+		await click();
+		expect(h.sent).toHaveLength(1);
+		expect(document.getElementById("bramble-corner-prompt")).toBeNull();
+	});
+
+	const clickSave = async (root: ShadowRoot) => {
+		root.querySelector<HTMLElement>('[data-tp-action="save"]')?.click();
+		await vi.advanceTimersByTimeAsync(0);
+	};
+
+	it("waits again once a hidden card is shown", async () => {
+		const root = mount(save);
+		vi.advanceTimersByTime(1000);
+		h.legible = false;
+		vi.advanceTimersToNextFrame();
+		h.legible = true;
+		await clickSave(root);
+		expect(h.sent).toEqual([]);
+
+		vi.advanceTimersByTime(600);
+		await clickSave(root);
+		expect(h.sent).toHaveLength(1);
+	});
+
+	it("waits again once the card moves", async () => {
+		const root = mount(save);
+		vi.advanceTimersByTime(1000);
+		const host = document.getElementById("bramble-corner-prompt") as HTMLElement;
+		vi.spyOn(host, "getBoundingClientRect").mockReturnValue({
+			x: 0,
+			y: 300,
+			left: 0,
+			top: 300,
+			right: 320,
+			bottom: 500,
+			width: 320,
+			height: 200,
+			toJSON: () => ({}),
+		} as DOMRect);
+		vi.advanceTimersToNextFrame();
+		await clickSave(root);
+		expect(h.sent).toEqual([]);
+
+		vi.advanceTimersByTime(600);
+		await clickSave(root);
+		expect(h.sent).toHaveLength(1);
+	});
+
+	it("stops watching once the card is answered", () => {
+		const raf = vi.spyOn(globalThis, "requestAnimationFrame");
+		const root = mount(save);
+		vi.advanceTimersByTime(100);
+		root.querySelector<HTMLElement>('[data-tp-action="dismiss"]')?.click();
+		raf.mockClear();
+		vi.advanceTimersByTime(100);
+		expect(raf).not.toHaveBeenCalled();
+	});
+});
+
 describe("save card survives the page replacing its body", () => {
 	const save = {
 		kind: "save-login" as const,
@@ -355,6 +452,22 @@ describe("save card survives the page replacing its body", () => {
 		document.body.innerHTML = "<h1>Welcome</h1>";
 		await flush();
 		expect(document.querySelector(CARD)).not.toBeNull();
+	});
+
+	it("waits again before taking a save once it is put back", async () => {
+		const root = mount(save);
+		const click = async () => {
+			root.querySelector<HTMLElement>('[data-tp-action="save"]')?.click();
+			await flush();
+		};
+		vi.advanceTimersByTime(1000);
+		await swapBody();
+		await click();
+		expect(h.sent).toEqual([]);
+
+		vi.advanceTimersByTime(600);
+		await click();
+		expect(h.sent).toHaveLength(1);
 	});
 
 	it("stays gone once the user has answered", async () => {

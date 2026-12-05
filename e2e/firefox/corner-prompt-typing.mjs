@@ -167,6 +167,8 @@ try {
 	);
 	check("the page cannot read the box", !reached.includes("carol"), reached);
 	check("nor write into it", (await typed(tab)) === "carol", await typed(tab));
+	// The card drops a Save in its first 500 ms on screen.
+	await sleep(600);
 	await firefox.click(tab, state.save.x, state.save.y);
 	await waitFor(() => firefox.evaluate(tab, `!${HOST}`), "the card to close");
 
