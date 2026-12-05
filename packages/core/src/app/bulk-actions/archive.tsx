@@ -11,44 +11,57 @@ import type { BulkAction, BulkActionDialogProps } from "./types";
  * parameterized by which way it runs. Both are registered, and each greys itself out
  * for a selection already on that side.
  */
-function dialogFor(archived: boolean) {
-	return function ArchiveDialog({ open, onClose, onDone, ids, entries }: BulkActionDialogProps) {
-		const { setEntriesArchived } = useVault();
-		// Only the entries this actually moves, so the count matches what happens: a mixed
-		// selection run through "Archive" leaves the already-archived ones alone.
-		const moving = entries.filter((e) => (e.archivedAt !== undefined) !== archived).length;
+function ArchiveDialog({
+	archived,
+	open,
+	onClose,
+	onDone,
+	ids,
+	entries,
+}: BulkActionDialogProps & { archived: boolean }) {
+	const { setEntriesArchived } = useVault();
+	// Only the entries this actually moves, so the count matches what happens: a mixed
+	// selection run through "Archive" leaves the already-archived ones alone.
+	const moving = entries.filter((e) => (e.archivedAt !== undefined) !== archived).length;
 
-		return (
-			<ConfirmDialog
-				open={open}
-				onClose={onClose}
-				title={
-					archived ? (
-						<Plural value={moving} one="Archive # entry?" other="Archive # entries?" />
-					) : (
-						<Plural value={moving} one="Restore # entry?" other="Restore # entries?" />
-					)
-				}
-				confirmLabel={archived ? <Trans>Archive</Trans> : <Trans>Restore</Trans>}
-				busyLabel={archived ? <Trans>Archiving…</Trans> : <Trans>Restoring…</Trans>}
-				onConfirm={async () => {
-					await setEntriesArchived(ids, archived);
-					onDone();
-				}}
-			>
-				<p className="text-sm text-muted-foreground">
-					{archived ? (
-						<Trans>
-							They stay in your vault and in exports, but leave the list and are never offered for
-							autofill. You can restore them at any time.
-						</Trans>
-					) : (
-						<Trans>They return to the list and become available for autofill again.</Trans>
-					)}
-				</p>
-			</ConfirmDialog>
-		);
-	};
+	return (
+		<ConfirmDialog
+			open={open}
+			onClose={onClose}
+			title={
+				archived ? (
+					<Plural value={moving} one="Archive # entry?" other="Archive # entries?" />
+				) : (
+					<Plural value={moving} one="Restore # entry?" other="Restore # entries?" />
+				)
+			}
+			confirmLabel={archived ? <Trans>Archive</Trans> : <Trans>Restore</Trans>}
+			busyLabel={archived ? <Trans>Archiving…</Trans> : <Trans>Restoring…</Trans>}
+			onConfirm={async () => {
+				await setEntriesArchived(ids, archived);
+				onDone();
+			}}
+		>
+			<p className="text-sm text-muted-foreground">
+				{archived ? (
+					<Trans>
+						They stay in your vault and in exports, but leave the list and are never offered for
+						autofill. You can restore them at any time.
+					</Trans>
+				) : (
+					<Trans>They return to the list and become available for autofill again.</Trans>
+				)}
+			</p>
+		</ConfirmDialog>
+	);
+}
+
+function ArchiveSelected(props: BulkActionDialogProps) {
+	return <ArchiveDialog archived {...props} />;
+}
+
+function RestoreSelected(props: BulkActionDialogProps) {
+	return <ArchiveDialog archived={false} {...props} />;
 }
 
 export const archiveAction: BulkAction = {
@@ -59,7 +72,7 @@ export const archiveAction: BulkAction = {
 	icon: Archive,
 	// Nothing to archive in a selection that is already entirely archived.
 	isEnabled: (entries) => entries.some((e) => e.archivedAt === undefined),
-	Dialog: dialogFor(true),
+	Dialog: ArchiveSelected,
 };
 
 export const restoreAction: BulkAction = {
@@ -69,5 +82,5 @@ export const restoreAction: BulkAction = {
 	},
 	icon: ArchiveRestore,
 	isEnabled: (entries) => entries.some((e) => e.archivedAt !== undefined),
-	Dialog: dialogFor(false),
+	Dialog: RestoreSelected,
 };

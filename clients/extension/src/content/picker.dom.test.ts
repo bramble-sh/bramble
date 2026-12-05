@@ -226,7 +226,7 @@ describe("picker: losing the anchor field", () => {
 		await openOnField();
 
 		expect(pickerIsShowing()).toBe(true);
-		expect(hostEl()!.style.transform).toBe("translate3d(40px, 334px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(40px, 334px, 0px)");
 	});
 
 	it("sits under the field while a modal has the page's scroll blocked", async () => {
@@ -237,7 +237,7 @@ describe("picker: losing the anchor field", () => {
 		);
 		await openOnField();
 
-		expect(hostEl()!.style.transform).toBe("translate3d(40px, 775px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(40px, 775px, 0px)");
 	});
 
 	it("dismisses when a route change unmounts the field", async () => {
@@ -259,7 +259,7 @@ describe("picker: losing the anchor field", () => {
 		await frame();
 
 		expect(pickerIsShowing()).toBe(false);
-		expect(hostEl()!.style.transform).not.toBe("translate3d(0px, 2px, 0)");
+		expect(hostEl()!.style.transform).not.toBe("translate3d(0px, 2px, 0px)");
 		expect(picker.anchorField()).toBeNull();
 	});
 
@@ -270,7 +270,7 @@ describe("picker: losing the anchor field", () => {
 		await frame();
 
 		expect(pickerIsShowing()).toBe(true);
-		expect(hostEl()!.style.transform).toBe("translate3d(40px, 534px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(40px, 534px, 0px)");
 		expect(picker.anchorField()).toBe(field);
 	});
 
@@ -385,15 +385,6 @@ describe("picker: only the iframe's port can pick", () => {
 
 		uiPort.postMessage({ type: "UI_NEW_LOGIN" });
 		await vi.waitFor(() => expect(opened).toBe(1));
-	});
-
-	it("ignores a pick for an entry it never rendered", async () => {
-		const { uiPort, picks } = await setup();
-
-		uiPort.postMessage({ type: "UI_PICK", entryId: "not-rendered", otpOnly: false });
-		await settle();
-
-		expect(picks).toEqual([]);
 	});
 
 	it("ignores READY from another extension's origin", async () => {

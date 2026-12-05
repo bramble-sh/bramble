@@ -224,7 +224,7 @@ describe("Bengali", () => {
 	});
 });
 
-describe("Portuguese", () => {
+describe("Portuguese street and house number", () => {
 	it("reads the street beside the house number as the street's name", () => {
 		expect(
 			slotsOf(field("r", "Rua") + field("n", "Número da residência") + field("c", "Cidade")),

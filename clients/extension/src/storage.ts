@@ -325,10 +325,10 @@ export const extensionStorage: StorageAdapter = {
 	// it could hand the UI a pre-reap registry. (runMigration uses api.storage.local directly, so
 	// this can't recurse.)
 	/** Read a plaintext metadata value from chrome.storage.local. */
-	async getMeta(key) {
+	async getMeta<T>(key: string) {
 		await ensureMigrated();
 		const result = await api.storage.local.get(key);
-		return result[key];
+		return result[key] as T | undefined;
 	},
 
 	/** Write a plaintext metadata value to chrome.storage.local. */

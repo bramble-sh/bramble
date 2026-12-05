@@ -5,4 +5,5 @@ import { linguiMacroPlugin } from "../../scripts/vite-lingui.mjs";
 // same way the platform builds do (shared helper).
 export default defineConfig({
 	plugins: [linguiMacroPlugin()],
+	test: { setupFiles: ["src/test/happy-dom-shims.ts"] },
 });

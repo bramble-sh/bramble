@@ -268,10 +268,13 @@ describe("VaultHome overview cards", () => {
 
 // Search doesn't match passwords, so this is how to find the login a Reused badge is about.
 describe("VaultHome same-password list", () => {
-	// A scroller with a height, so the virtualizer mounts the rows these tests open menus on.
+	// A scroller with a height, so the virtualizer mounts the rows these tests open menus on. It
+	// sizes the scroller by its client box and each row by its offset box.
 	beforeEach(() => {
 		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(600);
 		vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(400);
+		vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
 	});
 	afterEach(() => vi.restoreAllMocks());
 

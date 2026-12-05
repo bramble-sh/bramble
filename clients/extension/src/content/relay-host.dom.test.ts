@@ -79,7 +79,7 @@ describe("hosting a descendant's picker", () => {
 	it("parks the host just under the relayed rect", () => {
 		showRelayHost(ANCHOR);
 
-		expect(hostEl()!.style.transform).toBe("translate3d(24px, 354px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(24px, 354px, 0px)");
 	});
 
 	it("parks from the containing block's origin, not the document's", () => {
@@ -91,7 +91,7 @@ describe("hosting a descendant's picker", () => {
 		showRelayHost(ANCHOR);
 		origin.mockRestore();
 
-		expect(hostEl()!.style.transform).toBe("translate3d(24px, 795px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(24px, 795px, 0px)");
 	});
 
 	it("tells the UI each time it moves the host, and not when it stays put", () => {
@@ -117,7 +117,7 @@ describe("hosting a descendant's picker", () => {
 		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, y: 400 } });
 
 		expect(document.body.querySelectorAll("div[id^='tp-']")).toHaveLength(1);
-		expect(hostEl()!.style.transform).toBe("translate3d(24px, 434px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(24px, 434px, 0px)");
 	});
 
 	it("replaces the host when a different relay takes over", () => {

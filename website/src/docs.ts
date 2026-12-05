@@ -25,6 +25,7 @@ export function updatedOn(doc: Doc): Date {
 		const status = gateStatus(doc.data.since, doc.data.sinceOn);
 		if (status.state === "all") dates.push(...status.shipped.map((r) => r.date));
 	}
+	// biome-ignore lint/complexity/useMathMinMax: the latest Date itself, which Math.max would make a number
 	return dates.filter((d) => d !== undefined).reduce((a, b) => (b > a ? b : a));
 }
 

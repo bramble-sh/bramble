@@ -44,7 +44,9 @@ const canNativeMessage = (): boolean => {
 	}
 };
 
-const NATIVE_MESSAGING = { permissions: ["nativeMessaging"] };
+const NATIVE_MESSAGING: { permissions: chrome.runtime.ManifestPermission[] } = {
+	permissions: ["nativeMessaging"],
+};
 
 /**
  * Whether the permission is ours to ask for, rather than one we already hold.

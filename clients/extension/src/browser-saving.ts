@@ -7,7 +7,9 @@ import type { DefaultPasswordManager } from "@core/adapters/shell";
 import { api } from "./platform-api";
 
 /** Optional, so installing or updating never asks for it. */
-export const PRIVACY = { permissions: ["privacy"] };
+export const PRIVACY: { permissions: chrome.runtime.ManifestPermission[] } = {
+	permissions: ["privacy"],
+};
 
 /** The promise form both browsers implement; @types/chrome only has the callback one. */
 interface BrowserSetting {

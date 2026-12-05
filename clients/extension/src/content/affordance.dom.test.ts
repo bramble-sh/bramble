@@ -124,7 +124,7 @@ describe("affordance: the in-field mark", () => {
 		// Closed: the page gets null, which is what keeps the entry name unreadable.
 		expect(host.shadowRoot).toBeNull();
 		expect(host.style.display).toBe("block");
-		expect(host.style.transform).toBe("translate3d(10px, 20px, 0)");
+		expect(host.style.transform).toBe("translate3d(10px, 20px, 0px)");
 		expect(host.style.width).toBe("200px");
 		expect(host.style.height).toBe("40px");
 		expect(part(".mark", field)).toBeTruthy();
@@ -142,7 +142,7 @@ describe("affordance: the in-field mark", () => {
 			{ field: pass, count: 2 },
 		]);
 		expect(markHosts()).toHaveLength(2);
-		expect(hostOf(pass).style.transform).toBe("translate3d(10px, 80px, 0)");
+		expect(hostOf(pass).style.transform).toBe("translate3d(10px, 80px, 0px)");
 		expect(user.getAttribute("aria-haspopup")).toBe("listbox");
 		expect(pass.getAttribute("aria-haspopup")).toBe("listbox");
 
@@ -466,7 +466,7 @@ describe("affordance: the in-field mark", () => {
 		boxes.set(field, box(10, 120, 200, 40));
 		now += 400;
 		vi.advanceTimersByTime(400);
-		expect(hostOf(field).style.transform).toBe("translate3d(10px, 120px, 0)");
+		expect(hostOf(field).style.transform).toBe("translate3d(10px, 120px, 0px)");
 		expect(frames).toHaveLength(1);
 	});
 
