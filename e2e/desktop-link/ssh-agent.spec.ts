@@ -51,7 +51,8 @@ test("the SSH agent signs for ssh after an unlock, and Cancel refuses", async ({
 			await click(/^SSH key/);
 			await fill("input[name=name]", "Deploy");
 			await fill("textarea[name=privateKey]", ${JSON.stringify(privateKey)});
-			await fill("textarea[name=hosts]", "localhost");
+			await click(/^Add host$/);
+			await fill('input[name="hosts.0.value"]', "localhost");
 			await click(/^Save SSH key$/);
 			await waitFor(() => text().includes("Deploy"));
 		`);
