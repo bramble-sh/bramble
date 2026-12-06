@@ -127,6 +127,18 @@ tempfile = "3"
 [target.'cfg(unix)'.dev-dependencies]
 plist = "1.10"
 
+# The credential library the released app stored its secrets through, so tests can prove those
+# read back through this one on the real stores (secure_store::keyring3_compat). Same features
+# per platform as that release.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+keyring3 = { package = "keyring", version = "3.6.3", features = ["apple-native"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+keyring3 = { package = "keyring", version = "3.6.3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+keyring3 = { package = "keyring", version = "3.6.3", features = ["sync-secret-service", "linux-native", "crypto-rust"] }
+
 # The pairing private key lives in the OS credential store, not a file. Backends are
 # per-platform and their deps do not cross-compile, so each target picks its own: the
 # secret-service one pulls dbus, which has no business in a macOS build.

@@ -476,3 +476,143 @@ mod tests_windows {
         );
     }
 }
+
+/// What the released app stored through keyring 3, read back through this version on the real
+/// store, and the other way round. An item this version names even slightly differently would
+/// look, to everyone who updates, like a lost pairing and lost backup credentials; one going back
+/// a version would lose whatever this one wrote.
+///
+/// Windows and Linux run this in every `cargo test`. macOS only runs it inside a throwaway
+/// keychain (`pnpm test:keychain-compat` makes one under a scratch home), because a plain run would
+/// write to the login keychain that holds this Mac's real Bramble secrets.
+#[cfg(test)]
+mod keyring3_compat {
+    use super::*;
+
+    /// Not ASCII, so an encoding difference between the versions shows up as a mismatch.
+    const OLD: &str = "written by keyring 3 · ключ 🔑";
+    const NEW: &str = "written by keyring-core · ключ 🔑";
+
+    fn account(case: &str) -> String {
+        format!("compat-test-{case}-{}", std::process::id())
+    }
+
+    /// The entry the released app built for `account` on this tier.
+    #[cfg(any(target_os = "macos", windows))]
+    fn old_entry(_tier: Tier, account: &str) -> keyring3::Entry {
+        keyring3::Entry::new(SERVICE, account).expect("keyring 3 builds an entry")
+    }
+
+    #[cfg(target_os = "linux")]
+    fn old_entry(tier: Tier, account: &str) -> keyring3::Entry {
+        let builder = match tier {
+            Tier::Os => keyring3::secret_service::default_credential_builder(),
+            Tier::Kernel => keyring3::keyutils::default_credential_builder(),
+            Tier::None => unreachable!("no store to compare"),
+        };
+        let credential = builder
+            .build(None, SERVICE, account)
+            .expect("keyring 3 builds a credential");
+        keyring3::Entry::new_with_credential(credential)
+    }
+
+    fn new_entry(tier: Tier, account: &str) -> keyring_core::Entry {
+        entry_for(tier, account).expect("this version builds an entry")
+    }
+
+    fn gone_for_old(tier: Tier, account: &str) -> bool {
+        matches!(
+            old_entry(tier, account).get_password(),
+            Err(keyring3::Error::NoEntry)
+        )
+    }
+
+    /// Both directions on one store. Each case cleans up through both versions before it asserts,
+    /// so a failure leaves nothing behind in a real store.
+    fn compatible(tier: Tier) {
+        let _g = crate::pairing::test_lock();
+
+        // An item the released app wrote: read, overwritten in place, and deleted by this one.
+        let a = account("old-first");
+        old_entry(tier, &a).set_password(OLD).expect("keyring 3 writes");
+        let read = new_entry(tier, &a).get_password();
+        let overwrote = new_entry(tier, &a).set_password(NEW);
+        let old_sees = old_entry(tier, &a).get_password();
+        let deleted = new_entry(tier, &a).delete_credential();
+        let gone = gone_for_old(tier, &a);
+        let _ = old_entry(tier, &a).delete_credential();
+        assert_eq!(read.expect("this version reads keyring 3's item"), OLD);
+        overwrote.expect("this version overwrites keyring 3's item");
+        assert_eq!(
+            old_sees.expect("the overwrite landed on the same item"),
+            NEW,
+            "this version wrote a second item beside keyring 3's"
+        );
+        deleted.expect("this version deletes keyring 3's item");
+        assert!(gone, "keyring 3's item survived this version's delete");
+
+        // An item this version wrote, as found by the released app after a downgrade.
+        let b = account("new-first");
+        new_entry(tier, &b).set_password(NEW).expect("this version writes");
+        let read = old_entry(tier, &b).get_password();
+        let deleted = old_entry(tier, &b).delete_credential();
+        let gone = matches!(
+            new_entry(tier, &b).get_password(),
+            Err(keyring_core::Error::NoEntry)
+        );
+        let _ = new_entry(tier, &b).delete_credential();
+        assert_eq!(read.expect("keyring 3 reads this version's item"), NEW);
+        deleted.expect("keyring 3 deletes this version's item");
+        assert!(gone, "this version's item survived keyring 3's delete");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn credential_manager_items_cross_versions() {
+        compatible(Tier::Os);
+    }
+
+    /// Kernel keyutils is there on any Linux, and is where keyring 4's new default name prefix
+    /// would have lost every key. CI insists on it; a developer box without it says so and passes.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn keyutils_items_cross_versions() {
+        if !probes_ok(Tier::Kernel) {
+            assert!(std::env::var_os("CI").is_none(), "no kernel keyring on CI");
+            eprintln!("keyring3_compat: no kernel keyring here; skipped");
+            return;
+        }
+        compatible(Tier::Kernel);
+    }
+
+    /// Only where a Secret Service is on the session bus, which CI runners have not.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn secret_service_items_cross_versions() {
+        if !probes_ok(Tier::Os) {
+            eprintln!("keyring3_compat: no Secret Service on this bus; skipped");
+            return;
+        }
+        compatible(Tier::Os);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn keychain_items_cross_versions() {
+        let Some(scratch) = std::env::var_os("BRAMBLE_SCRATCH_KEYCHAIN") else {
+            eprintln!("keyring3_compat: run through `pnpm test:keychain-compat`; skipped");
+            return;
+        };
+        // Belt and braces: the default keychain must be the throwaway one, never login's.
+        let out = std::process::Command::new("security")
+            .args(["default-keychain", "-d", "user"])
+            .output()
+            .expect("security runs");
+        let default = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            default.contains(&*scratch.to_string_lossy()),
+            "default keychain is {default}, not the scratch one; refusing to write"
+        );
+        compatible(Tier::Os);
+    }
+}
