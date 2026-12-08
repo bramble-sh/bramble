@@ -94,7 +94,9 @@ To add time, choose **Add time** on the Mailbox card or **Buy more time** on the
 
 Auto-renew is off unless you turn it on, and it works with cards only. On [bramble.sh/account](https://bramble.sh/account), choose **Credit/Debit card**, turn on **Renew automatically**, then choose **Continue to Stripe**. Stripe saves your card with the purchase.
 
-Each renewal buys the same number of months, 7 days before your paid time ends, and can be refunded within 14 days like any purchase. Under **Auto-renew** on the account page you can:
+With more than 7 days of paid time left, you can also turn it on without buying anything: turn on **Auto-renew** on the account page and save a card at Stripe. Nothing is charged until the first renewal.
+
+Each renewal buys the same number of months, 7 days before your paid time ends. Under **Auto-renew** on the account page you can:
 
 - Change how many months each renewal buys, in **Each renewal buys**.
 - Pay with a different card: choose **Use another card**.
@@ -109,13 +111,15 @@ From 14 days before your paid time ends, the vault list says how auto-renew is d
 | Renews on (date) for (amount) plus tax | Auto-renew is on. **Manage auto-renew** opens the account page. |
 | Your card couldn't be charged. Bramble tries again before your time ends. | The charge failed. Bramble tries up to twice more, 3 days apart. To use another card, choose **Manage auto-renew**. |
 | Your card needs attention | Your bank wants to confirm the payment, or the card no longer works. Choose **Save a card** and save it again: the renewal is charged once it's saved. |
-| Auto-renew stopped: your card was declined | Bramble stopped trying and deleted the card at Stripe. Buy time as usual, or turn auto-renew on again. |
+| Auto-renew stopped: your card was declined | Bramble stopped trying and deleted the card at Stripe. Buy time as usual. To renew automatically again, turn on **Renew automatically** when you pay by card. |
 
 On iPhone and iPad, the vault list shows nothing while auto-renew is on, and otherwise only the date your time ends.
 
 ## Refunds and deleting your account
 
 Purchases can be refunded for 14 days, less the days since you bought them, on [bramble.sh/account](https://bramble.sh/account). The time refunded comes off the account.
+
+A renewal counts its days from when the time it buys begins, so one refunded before then comes back in full. Any refund turns auto-renew off, so the card isn't charged again for the time it took back.
 
 To delete the account, choose **Delete account** on the same page. Paid time is lost and it can't be undone. Your vault isn't affected.
 
