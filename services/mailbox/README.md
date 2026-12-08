@@ -179,7 +179,8 @@ hosted mailbox. Its billing is the sandbox billing Worker, which credits this ma
 
 To use it, deploy the website's sandbox build with `pnpm --filter website deploy:sandbox` (the
 account page at `https://sandbox.bramble-website-chc.pages.dev`, against both sandbox Workers; or
-run it locally with `dev:sandbox`) and build an app with `--mode sandbox` (for
+run it locally: the account page under any `astro dev` uses the sandbox Workers, and `dev:sandbox`
+also shows the flagged pages) and build an app with `--mode sandbox` (for
 example `pnpm --filter @vault/platform-extension exec vite build --mode sandbox`, or
 `vite --mode sandbox` for the mobile and desktop dev servers): its hosted mailbox and account page
 are then the sandbox's. A release build can't reach either address.

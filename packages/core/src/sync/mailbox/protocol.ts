@@ -175,10 +175,10 @@ export type MailboxErrorCode = z.infer<typeof MailboxErrorCodeSchema>;
  */
 const SANDBOX = import.meta.env?.MODE === "sandbox";
 
+/** The hosted mailbox's sandbox, where accounts are bought with Stripe test cards. */
+export const SANDBOX_MAILBOX_URL = "https://mailbox-sandbox.bramble.sh";
 /** Bramble's hosted mailbox. */
-export const HOSTED_MAILBOX_URL = SANDBOX
-	? "https://mailbox-sandbox.bramble.sh"
-	: "https://mailbox.bramble.sh";
+export const HOSTED_MAILBOX_URL = SANDBOX ? SANDBOX_MAILBOX_URL : "https://mailbox.bramble.sh";
 /** Where a hosted account is opened and paid for (docs/mailbox-service.md, "Buying from the apps"). */
 export const ACCOUNT_PAGE_URL = SANDBOX
 	? "https://sandbox.bramble-website-chc.pages.dev/account"

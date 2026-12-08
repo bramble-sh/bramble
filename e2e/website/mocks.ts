@@ -84,7 +84,9 @@ export async function mockServices(context: BrowserContext, number: string): Pro
 		});
 	};
 
-	await context.route("https://billing.bramble.sh/**", async (route, req) => {
+	// The real services, refused: a page that called them would be opening and charging real accounts.
+	await context.route(/^https:\/\/(billing|mailbox)\.bramble\.sh\//, (route) => route.abort());
+	await context.route("https://billing-sandbox.bramble.sh/**", async (route, req) => {
 		const { pathname } = new URL(req.url());
 		const out: Reply =
 			pathname === "/v1/challenge"
@@ -110,7 +112,7 @@ export async function mockServices(context: BrowserContext, number: string): Pro
 													: { code: 404, body: { error: "not_found" } };
 		await reply(route, req, out);
 	});
-	await context.route("https://mailbox.bramble.sh/**", async (route, req) =>
+	await context.route("https://mailbox-sandbox.bramble.sh/**", async (route, req) =>
 		reply(route, req, await services.status()),
 	);
 	await context.route("https://pay.bramble.sh/**", (route) =>
