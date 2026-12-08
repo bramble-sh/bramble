@@ -31,7 +31,7 @@ const vendors = [
 		name: "Stripe",
 		use: "Card payments for the mailbox, and working out sales tax",
 		limits:
-			"It is never given your account number: a payment carries a random reference, deleted once the payment arrives. We never see your card, and don't keep your email. For a Bitcoin or Monero payment, it gets only your country (and province in Canada) and the amount.",
+			"It is never given your account number: a payment carries a random reference, deleted once the payment arrives. We never see your card, and don't keep your email. With auto-renew on, Stripe keeps your card until you turn it off. For a Bitcoin or Monero payment, it gets only your country (and province in Canada) and the amount.",
 		policy: "https://stripe.com/privacy",
 	},
 	{
@@ -112,7 +112,7 @@ const yours = [
 	title="Privacy Policy"
 	description="Bramble is a local-first password manager. It stores everything encrypted on your device. Its network use is limited to optional, off-by-default features you control (a password breach check, peer-to-peer sync between your own devices, a mailbox that holds encrypted changes for devices that are never online together, encrypted backups to a storage provider you choose, and email aliases from a provider you already use), plus an update check in the desktop and mobile apps that you can turn off."
 	path="/privacy"
-	meta="Effective date: 4 December 2026"
+	meta="Effective date: 8 December 2026"
 >
 	<p class="lead">
 		<strong>The short version:</strong> Bramble is a local-first password manager, available as a
@@ -449,7 +449,7 @@ const yours = [
 			payment server keeps its invoices for the same purpose; once a payment arrives, nothing there
 			names an account.
 		</li>
-		<li data-ff="autorenew">
+		<li>
 			<strong>Auto-renew, if you turn it on.</strong> It's off unless you switch it on for an
 			account, and only for cards. While it's on, Stripe keeps your card and its billing address on
 			a customer record that holds no account number. Stripe's checkout puts the email and name you

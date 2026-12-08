@@ -17,24 +17,9 @@ const PAID = {
 };
 
 let services: Services;
-test.beforeEach(async ({ context, page }) => {
+test.beforeEach(async ({ context }) => {
 	services = await mockServices(context, NUMBER);
 	services.status = () => ({ code: 200, body: PAID });
-	// Behind a website flag until billing serves it.
-	await page.goto("/?ff=autorenew");
-});
-
-test("without its flag, nothing of it shows, billing is never asked, and a card goes straight to Stripe", async ({
-	page,
-}) => {
-	await page.goto("/?ff=");
-	await open(page);
-	await expect(page.getByText("Paid through")).toBeVisible();
-	await expect(page.getByRole("heading", { name: "Auto-renew" })).toBeHidden();
-	expect(callsTo("/v1/renewal")).toEqual([]);
-	await page.getByRole("button", { name: "Credit/Debit card" }).click();
-	await page.waitForURL(/checkout\.stripe\.com/);
-	expect(bodyOf("/v1/checkout").renew).toBeUndefined();
 });
 test.afterEach(() => {
 	for (const url of services.all) expect(url).not.toContain(DIGITS);
@@ -86,7 +71,7 @@ test("with Renew automatically on, the purchase saves the card", async ({ page }
 });
 
 test("Cancel closes the card step, and a coin's step replaces it", async ({ page }) => {
-	await page.goto("/?ff=autorenew,crypto");
+	await page.goto("/?ff=crypto");
 	await open(page);
 	await page.getByRole("button", { name: "Credit/Debit card" }).click();
 	await expect(renewWithCard(page)).toBeVisible();

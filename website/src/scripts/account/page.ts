@@ -161,11 +161,8 @@ export function start(
 		}
 	}
 
-	/** Behind the `autorenew` website flag until billing serves it: hidden, it asks billing nothing. */
-	const renewalOffered = () => getComputedStyle(part("renewal")).display !== "none";
-
 	async function loadRenewal() {
-		if (!number || !renewalOffered()) return;
+		if (!number) return;
 		try {
 			renewal = await api.renewal(number);
 			paintRenewal();
@@ -466,8 +463,8 @@ export function start(
 		const method = button.dataset.pay as PaymentMethod;
 		button.addEventListener("click", () => {
 			if (method === "card") {
-				// Auto-renew is offered here only where it's on offer and not on already.
-				if (!renewalOffered() || renewal.state !== "off") return void checkout(method, button);
+				// Auto-renew is offered here only while it's off.
+				if (renewal.state !== "off") return void checkout(method, button);
 				coin = null;
 				where.hidden = true;
 				cardRenew.setAttribute("aria-checked", "false");

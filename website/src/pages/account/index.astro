@@ -192,43 +192,40 @@ import Layout from "@/layouts/Layout.astro";
 				</p>
 			</div>
 
-			<!-- Behind the autorenew flag: `contents`, so it takes no room when the flag hides it, and the
-			     script can tell. Its body shows once auto-renew exists, to manage it. -->
-			<div data-account="renewal" data-ff="autorenew" class="contents">
-				<div data-account="renewal-body" hidden class="mb-10 space-y-3">
-					<div class="flex items-center justify-between gap-4">
-						<h2 id="renewal-heading" class="text-xl font-semibold">Auto-renew</h2>
-						<Switch data-account="renewal-switch" aria-labelledby="renewal-heading" />
-					</div>
-					<p class="text-sm text-muted-foreground">
-						With auto-renew on, Stripe keeps your card and we keep a link between it and this account
-						until you turn it off.
-					</p>
-					<p data-account="renewal-state" role="status" class="text-sm"></p>
-					<div data-account="renewal-months-row" class="space-y-1">
-						<label for="renewal-months" class="block text-sm font-medium">Each renewal buys</label>
-						<select
-							id="renewal-months"
-							data-account="renewal-months"
-							class="w-40 rounded-md border bg-background px-3 py-2"
-						>
-							<option value="6">6 months</option>
-							<option value="12" selected>12 months</option>
-							<option value="24">24 months</option>
-							<option value="36">36 months</option>
-						</select>
-					</div>
-					<div class="flex flex-wrap gap-2">
-						<Button data-account="renewal-save" type="button" hidden>Save a card</Button>
-						<Button data-account="renewal-replace" type="button" variant="outline" hidden>
-							Use another card
-						</Button>
-					</div>
-					<p class="text-sm text-muted-foreground">
-						Cards only. It renews 7 days before your paid time ends, and each renewal can be refunded
-						within 14 days, like any purchase.
-					</p>
+			<!-- Shown once auto-renew exists, to manage it. -->
+			<div data-account="renewal-body" hidden class="mb-10 space-y-3">
+				<div class="flex items-center justify-between gap-4">
+					<h2 id="renewal-heading" class="text-xl font-semibold">Auto-renew</h2>
+					<Switch data-account="renewal-switch" aria-labelledby="renewal-heading" />
 				</div>
+				<p class="text-sm text-muted-foreground">
+					With auto-renew on, Stripe keeps your card and we keep a link between it and this account
+					until you turn it off.
+				</p>
+				<p data-account="renewal-state" role="status" class="text-sm"></p>
+				<div data-account="renewal-months-row" class="space-y-1">
+					<label for="renewal-months" class="block text-sm font-medium">Each renewal buys</label>
+					<select
+						id="renewal-months"
+						data-account="renewal-months"
+						class="w-40 rounded-md border bg-background px-3 py-2"
+					>
+						<option value="6">6 months</option>
+						<option value="12" selected>12 months</option>
+						<option value="24">24 months</option>
+						<option value="36">36 months</option>
+					</select>
+				</div>
+				<div class="flex flex-wrap gap-2">
+					<Button data-account="renewal-save" type="button" hidden>Save a card</Button>
+					<Button data-account="renewal-replace" type="button" variant="outline" hidden>
+						Use another card
+					</Button>
+				</div>
+				<p class="text-sm text-muted-foreground">
+					Cards only. It renews 7 days before your paid time ends, and each renewal can be refunded
+					within 14 days, like any purchase.
+				</p>
 			</div>
 
 			<div class="space-y-3">

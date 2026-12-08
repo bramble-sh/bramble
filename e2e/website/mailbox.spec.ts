@@ -80,16 +80,12 @@ test("the still timeline says the mailbox's copy is deleted", async ({ page }) =
 	await expect(page.locator("figure.night").getByText("Deleted on delivery")).toBeVisible();
 });
 
-test("auto-renew is mentioned only once its flag is on", async ({ page }) => {
+test("the page says auto-renew is opt-in", async ({ page }) => {
 	await page.goto("/mailbox");
-	const line = page.getByText("Auto-renew is optional");
-	const question = page.getByRole("button", { name: "Does it renew on its own?", exact: true });
-	await expect(line).toBeHidden();
-	await expect(question).toBeHidden();
-
-	await page.goto("/mailbox?ff=autorenew");
-	await expect(line).toBeVisible();
-	await expect(question).toBeVisible();
+	await expect(page.getByText("Auto-renew is optional and opt-in.")).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Does it renew on its own?", exact: true }),
+	).toBeVisible();
 });
 
 test("a link to a question opens its answer", async ({ page }) => {

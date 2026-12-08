@@ -819,13 +819,12 @@ it and this account until you turn it off."
   access to SetupIntents and PaymentMethods, and the webhook adds `payment_intent.succeeded`.
 - **As built.** Billing's `renewals.ts`, `/v1/checkout` with `renew`, and the routes `/v1/renewal`,
   `/v1/renewal/start`, `/v1/renewal/months` and `/v1/renewal/stop` (each opened with the number). A purchase clears a
-  `stopped` state on the account. The account page's section and the privacy policy's paragraph are
-  behind the website flag `autorenew` until billing is deployed with it. The apps' paid-time card
-  (`MailboxExpiryCard`) shows each state; on iOS, auto-renew on shows no card and the others show
-  the plain one, since the iOS app names no price and no website. Launching: deploy the mailbox
-  (migration 0004) and billing (migration 0003, the Stripe key's permissions and webhook event),
-  then drop the flag, move the policy's effective date, and add auto-renew to the mailbox help
-  article.
+  `stopped` state on the account. The account page offers it once a card is chosen and manages it
+  in its own section; the privacy policy and the mailbox help article describe it. The apps'
+  paid-time card (`MailboxExpiryCard`) shows each state; on iOS, auto-renew on shows no card and the
+  others show the plain one, since the iOS app names no price and no website. Launched 8 December
+  2026, after the mailbox (migration 0004) and billing (migration 0003, the Stripe key's
+  permissions and webhook event) were deployed.
 
 ### Crypto: BTCPay Server
 
