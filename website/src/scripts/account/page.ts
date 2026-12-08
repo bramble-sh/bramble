@@ -88,6 +88,20 @@ export function renewalLine(renewal: RenewalStatus, paidThrough: number, now = D
 	}
 }
 
+/** What "Refund" asks before it refunds: what comes back, the days kept, and auto-renew going off. */
+export function refundQuestion(
+	amount: string,
+	paidFor: number,
+	refundDays: number,
+	renewing: boolean,
+): string {
+	const days =
+		paidFor === 0
+			? `All ${refundDays} days come off the account.`
+			: `You pay for ${paidFor} ${paidFor === 1 ? "day" : "days"}, and the other ${refundDays} come off the account.`;
+	return `Refund ${amount}? ${days}${renewing ? " Auto-renew turns off." : ""}`;
+}
+
 export const usedLine = (status: AccountStatusResponse): string =>
 	`${formatStorage(status.usedBytes, navigator.language)} of ${formatStorage(status.quotaBytes, navigator.language)} used`;
 
@@ -174,7 +188,10 @@ export function start(
 	function paintRenewal() {
 		const { state } = renewal;
 		if (renewal.months) renewalMonths.value = String(renewal.months);
-		part("renewal-body").hidden = state === "off" && !renewalStopped;
+		// Off, the switch saves a card without buying, while a renewal is over 7 days away; nearer,
+		// choosing a card to buy time offers it.
+		const offered = paidThrough - RENEW_LEAD_MS > Date.now();
+		part("renewal-body").hidden = state === "off" && !renewalStopped && !offered;
 		part("renewal-state").textContent =
 			renewalLine(renewal, paidThrough) +
 			(renewalStopped && state === "off" ? " Your card was deleted at Stripe." : "");
@@ -266,9 +283,15 @@ export function start(
 		const yes = slot<HTMLButtonElement>("yes");
 		slot("label").textContent = `${purchase.day}: ${purchase.days} days`;
 		const paidFor = purchase.days - purchase.refundDays;
-		slot("question").textContent =
-			`Refund ${money(purchase.refundAmount, purchase.currency)}? You pay for ${paidFor} ${paidFor === 1 ? "day" : "days"}, and the other ${purchase.refundDays} come off the account.`;
 		const asking = (on: boolean) => {
+			// Asked when shown, so it knows whether auto-renew is on now.
+			if (on)
+				slot("question").textContent = refundQuestion(
+					money(purchase.refundAmount, purchase.currency),
+					paidFor,
+					purchase.refundDays,
+					renewal.state !== "off",
+				);
 			refund.hidden = on;
 			confirm.hidden = !on;
 		};
@@ -279,16 +302,23 @@ export function start(
 			busy = true;
 			yes.disabled = true;
 			showError(null);
+			// Billing turns auto-renew off first, even if Stripe then fails the refund.
+			const renewing = renewal.state !== "off";
 			try {
 				const refunded = await api.refund(number, purchase.id);
 				const message = part("refund-message");
 				message.textContent = `Refunded ${money(refunded.amount, refunded.currency)}. ${refunded.days} days came off the account.`;
 				message.hidden = false;
-				await Promise.all([loadPurchases(), refresh()]);
+				await Promise.all([loadPurchases(), refresh(), loadRenewal()]);
 			} catch (err) {
 				showError(messageFor(err));
 				asking(false);
+				await loadRenewal();
 			} finally {
+				if (renewing && renewal.state === "off") {
+					renewalStopped = true;
+					paintRenewal();
+				}
 				busy = false;
 				yes.disabled = false;
 			}

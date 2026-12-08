@@ -1,7 +1,9 @@
 // Auto-renew on the account page (docs/mailbox-service.md, "Auto-renew"): offered once Credit/Debit
 // card is chosen, as a switch off by default with the trade-off beside it, so the purchase saves the
-// card; once it's on, its own section: when and for how much it renews, the months, another card,
-// and a switch to turn it off. Billing and Stripe are faked in mocks.ts.
+// card; and, with over 7 days of paid time left, as its own section's switch, which saves a card
+// without buying. Once it's on, that section says when and for how much it renews, with the months,
+// another card, and the switch to turn it off. A refund turns it off. Billing and Stripe are faked in
+// mocks.ts.
 
 import { expect, type Page, test } from "@playwright/test";
 import { mockServices, type Services } from "./mocks";
@@ -35,12 +37,15 @@ async function open(page: Page) {
 	await page.getByRole("button", { name: "Yes, it's mine" }).click();
 }
 
-test("off, it has no section: choosing a card offers it, off, with what it keeps", async ({
+test("off, with time to spare, its section offers it, and so does choosing a card", async ({
 	page,
 }) => {
 	await open(page);
 	await expect(page.getByText("Paid through")).toBeVisible();
-	await expect(page.getByRole("heading", { name: "Auto-renew" })).toBeHidden();
+	await expect(page.getByRole("heading", { name: "Auto-renew" })).toBeVisible();
+	await expect(autoRenew(page)).not.toBeChecked();
+	await expect(page.getByText("Auto-renew is off.", { exact: true })).toBeVisible();
+	await expect(page.getByLabel("Each renewal buys")).toBeHidden();
 	await page.getByRole("button", { name: "Credit/Debit card" }).click();
 	await expect(renewWithCard(page)).not.toBeChecked();
 	await expect(
@@ -53,6 +58,23 @@ test("off, it has no section: choosing a card offers it, off, with what it keeps
 	const body = bodyOf("/v1/checkout");
 	expect(body.renew).toBe(false);
 	expect(body.months).toBe(6);
+});
+
+test("off, its switch saves a card at Stripe without buying anything", async ({ page }) => {
+	await open(page);
+	await autoRenew(page).click();
+	await page.waitForURL(/checkout\.stripe\.com/);
+	expect(bodyOf("/v1/renewal/start").months).toBe(12);
+	expect(callsTo("/v1/checkout")).toEqual([]);
+});
+
+test("with 7 days or less left, it's offered only on buying by card", async ({ page }) => {
+	services.status = () => ({ code: 200, body: { ...PAID, paidThrough: Date.now() + 5 * DAY } });
+	await open(page);
+	await expect(page.getByText("Paid through")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Auto-renew" })).toBeHidden();
+	await page.getByRole("button", { name: "Credit/Debit card" }).click();
+	await expect(renewWithCard(page)).toBeVisible();
 });
 
 test("with Renew automatically on, the purchase saves the card", async ({ page }) => {
@@ -163,4 +185,69 @@ test("a failed card save says so and stays", async ({ page }) => {
 	).toBeVisible();
 	await expect(page.getByRole("button", { name: "Save a card" })).toBeEnabled();
 	await expect(autoRenew(page)).toBeChecked();
+});
+
+test("refunding says auto-renew turns off, then the section says the card went", async ({
+	page,
+}) => {
+	services.renewal = () => ({ code: 200, body: { state: "on", months: 12 } });
+	let listed = [
+		{
+			id: "r1",
+			day: "2027-05-02",
+			days: 365,
+			refundDays: 365,
+			refundAmount: 2520,
+			currency: "usd",
+		},
+	];
+	services.purchases = () => ({ code: 200, body: { purchases: listed } });
+	services.refund = () => {
+		listed = [];
+		services.renewal = () => ({ code: 200, body: { state: "off" } });
+		return { code: 200, body: { days: 365, amount: 2520, currency: "usd" } };
+	};
+	await open(page);
+	await expect(autoRenew(page)).toBeChecked();
+	await page.getByRole("button", { name: "Refund", exact: true }).click();
+	await expect(
+		page.getByText(
+			/^Refund (US)?\$25\.20\? All 365 days come off the account\. Auto-renew turns off\.$/,
+		),
+	).toBeVisible();
+	await page.getByRole("button", { name: "Yes, refund" }).click();
+	await expect(page.getByText("Auto-renew is off. Your card was deleted at Stripe.")).toBeVisible();
+	await expect(autoRenew(page)).not.toBeChecked();
+});
+
+test("a refund Stripe fails still shows auto-renew off, as billing turned it off first", async ({
+	page,
+}) => {
+	services.renewal = () => ({ code: 200, body: { state: "on", months: 12 } });
+	services.purchases = () => ({
+		code: 200,
+		body: {
+			purchases: [
+				{
+					id: "p1",
+					day: "2027-05-02",
+					days: 184,
+					refundDays: 171,
+					refundAmount: 1260,
+					currency: "usd",
+				},
+			],
+		},
+	});
+	services.refund = () => {
+		services.renewal = () => ({ code: 200, body: { state: "off" } });
+		return { code: 502, body: { error: "payment_provider" } };
+	};
+	await open(page);
+	await page.getByRole("button", { name: "Refund", exact: true }).click();
+	await page.getByRole("button", { name: "Yes, refund" }).click();
+	await expect(
+		page.getByText("The payment provider didn't answer. Try again shortly."),
+	).toBeVisible();
+	await expect(page.getByText("Auto-renew is off. Your card was deleted at Stripe.")).toBeVisible();
 });

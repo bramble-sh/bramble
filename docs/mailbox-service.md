@@ -764,8 +764,9 @@ it and this account until you turn it off."
     sealed under billing's key as the refund window's PaymentIntent is; the months each renewal
     buys; the country and province the card's billing address gave, for tax; the state; and the
     current period's reference.
-  - Turning it off, a dispute on any of its charges, deleting the account, or giving up after
-    failures deletes the Customer at Stripe (which takes the card with it) and the row, at once.
+  - Turning it off, a refund of any purchase, a dispute on any of its charges, deleting the
+    account, or giving up after failures deletes the Customer at Stripe (which takes the card with
+    it) and the row, at once.
     The account is then back under the 120-day rule from its last payment.
 - **Turning it on.** Choosing Credit/Debit card on the account page offers it first, as a switch
   ("Renew automatically"), off, with the trade-off beside it; each renewal then buys the months of
@@ -775,7 +776,10 @@ it and this account until you turn it off."
   need none. The paid webhook records the sale, then reads the card and its address from the
   PaymentIntent and writes the row. Once auto-renew exists, the page shows its own section to manage
   it; a card saved there (another card, or one to replace a card that failed) goes through Checkout
-  in setup mode, which charges nothing unless the paid time ends within 7 days.
+  in setup mode, which charges nothing unless the paid time ends within 7 days. The section also
+  shows, switched off, on an account with more than 7 days of paid time left, so someone who already
+  paid can turn it on without buying: the switch saves a card the same way, for 12 months a renewal
+  until they change it, and nothing is charged until the renewal is due.
 - **Renewing.** Billing's daily cron reads each row's paid-through date over the Accounts RPC.
   From 7 days before it, it charges one renewal:
   1. A `refs` row for a new reference holds the account, the days, and the tax Stripe Tax
@@ -789,8 +793,12 @@ it and this account until you turn it off."
 
   Buying by hand meanwhile moves the paid-through date, so the renewal waits for the new one. A
   frozen account (an open dispute) is not charged.
-- **Refunds and disputes.** A renewal is a purchase: refundable for 14 days, less the days since,
-  and disputable as any other. A dispute on one also turns auto-renew off.
+- **Refunds and disputes.** A renewal is a purchase: refundable for 14 days and disputable as any
+  other. Charged 7 days early, it counts its used days from when the time it buys begins (the
+  purchase keeps `renewal_start`, the paid-through it extended), so a renewal refunded before then
+  comes back in full. Any refund turns auto-renew off before Stripe is asked for the money: left on,
+  a refund that brings the paid time within 7 days of ending would be charged again by the next daily
+  run. A dispute on any purchase also turns it off.
 - **Failed charges.** Nothing is lost by one: past its paid time an account only collects, and
   nothing waiting is deleted. Stripe's decline code sorts a failure into one of three kinds:
 
