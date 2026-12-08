@@ -77,9 +77,10 @@ Problems the spike hit, each handled below:
   or three seconds; a phone case made it worse.
 - **Two real wrong-PIN answers on Android**, which did cost two tries (restored by entering the PIN
   correctly on the Mac). The first spike build read the PIN field at the moment the key touched
-  the phone, so the likeliest cause is a PIN read while still being typed. Unproven.
-- **yubikit-android 3.2.0+ needs compileSdk 37**; the app builds against 36 with AGP 8.13. 3.1.0
-  builds against 36.
+  the phone, so the likeliest cause is a PIN read while still being typed. Unproven; 3.3.0's fix
+  for requests re-sent while polling over NFC (below) is the other candidate.
+- **yubikit-android 3.2.0+ needs compileSdk 37**; the app builds against 36 with AGP 8.13. The
+  spike built against platform 37.0 on that same AGP without trouble.
 
 ## Approaches
 
@@ -95,14 +96,26 @@ Associated Domains capability. iOS draws its own sheet and asks for the PIN itse
 
 | | Approach | Trade-offs |
 | --- | --- | --- |
-| A | **yubikit-android** (`android` + `fido`, Apache-2.0) | Yubico's maintained CTAP2 client, NFC and USB transports, both PIN protocols, PRF. Spiked. Defaults to Yubico's USB vendor id, which one setting opens to any vendor; Yubico does not promise other brands work. 3.2.0+ needs compileSdk 37. |
+| A | **yubikit-android** (`android` + `fido`, Apache-2.0) | Yubico's maintained CTAP2 client, NFC and USB transports, both PIN protocols, PRF. Spiked (3.2.1). Defaults to Yubico's USB vendor id, which one setting opens to any vendor; Yubico does not promise other brands work. 3.2.0+ needs compileSdk 37. |
 | B | Our own CTAP2 client in Kotlin over `IsoDep` and `UsbDeviceConnection` | No dependency, but we would own APDU chaining, CTAPHID framing, both PIN protocols and the hmac-secret encryption: the same security-sensitive code the desktop design declined to own. |
 | C | Our Rust core (authenticator-rs) with a Kotlin transport shim | One CTAP client for desktop and Android, but authenticator-rs has no pluggable transport for Android's NFC and USB APIs; adding one is a fork. |
 | D | Credential Manager / FIDO2 API | Lives in Google Play Services. Ruled out. |
 
-**Picked: A**, at 3.1.0 unless the build moves to compileSdk 37 first (3.1.0 builds against 36;
-the builder checks it has the same PRF client as the 3.2.1 the spike ran). The plugin talks to it
-through one Kotlin class, so B stays a local swap.
+**Picked: A, at 3.3.0**, with the Android app's `compileSdkVersion` moving to 37 (`targetSdk`
+and `minSdk` stay where they are, so no phone loses the app and no runtime behaviour changes).
+3.1.0 builds against 36 and has no published vulnerability (checked 2026-12-07: Yubico's
+advisories, GitHub's database and OSV, for it and moshi, okio, slf4j, jspecify and the Kotlin
+standard library), but the releases after it fixed security-relevant faults without advisories,
+all on the path where Bramble reads whatever device is held to the phone:
+
+- 3.2.1 bounds TLV and CBOR lengths before allocating, so a hostile tag or USB device cannot make
+  the app allocate its way into a crash.
+- 3.3.0 turns malformed or endless responses into an exception instead of an unchecked error or a
+  read that never ends.
+- 3.3.0 stops `NFCCTAP_GETRESPONSE` polls from re-sending the request.
+
+The dependency check is repeated on each bump. The plugin talks to yubikit through one Kotlin
+class, so B stays a local swap.
 
 ## Design
 
@@ -215,5 +228,6 @@ and Android's USB prompt. New strings go through Lingui extract, translate and c
 ## Left to the builder
 
 - Exact copy for the hold lines and the add notes.
-- yubikit 3.1.0 against 36, or compileSdk 37 with a newer AGP and the latest yubikit.
+- Whether AGP 8.13 against platform 37 stays warning-only in the full app build, or AGP has to move
+  first (yubikit itself builds with AGP 9.3).
 - How long a request waits for a key (desktop and browsers use about two minutes).
