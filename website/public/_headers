@@ -7,6 +7,10 @@
   Content-Type: application/json
   Access-Control-Allow-Origin: *
 
+# Lets the Bramble iOS app use security keys and passkeys for bramble.sh.
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+
 # The desktop update channel. The site default is max-age=14400, and four hours of apps being
 # told there is nothing new is four hours a security fix does not reach anyone who opened the app.
 /desktop/*
