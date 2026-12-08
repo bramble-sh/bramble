@@ -34,7 +34,15 @@ keywords:
   - This device doesn't trust the mailbox's certificate
   - https
   - certificate
-updatedDate: 2026-11-30
+  - auto-renew
+  - Renew automatically
+  - renewal
+  - Manage auto-renew
+  - Save a card
+  - Your card needs attention
+  - "Your card couldn't be charged"
+  - "Auto-renew stopped: your card was declined"
+updatedDate: 2026-12-08
 ---
 
 Your devices sync directly with each other, so a change travels only while two of them are unlocked and online together. The mailbox removes that wait: each device leaves its changes in the mailbox, and the others collect them whenever they're next unlocked.
@@ -81,6 +89,29 @@ From 14 days before your time ends, the vault list shows **Mailbox time ends** w
 After that, nothing waiting in the mailbox is deleted early, and your devices keep collecting it. They just can't leave new changes there, so they go back to syncing only when they're online together.
 
 To add time, choose **Add time** on the Mailbox card or **Buy more time** on the vault list. On iPhone and iPad, buy it at [bramble.sh/account](https://bramble.sh/account).
+
+## Renew automatically
+
+Auto-renew is off unless you turn it on, and it works with cards only. On [bramble.sh/account](https://bramble.sh/account), choose **Credit/Debit card**, turn on **Renew automatically**, then choose **Continue to Stripe**. Stripe saves your card with the purchase.
+
+Each renewal buys the same number of months, 7 days before your paid time ends, and can be refunded within 14 days like any purchase. Under **Auto-renew** on the account page you can:
+
+- Change how many months each renewal buys, in **Each renewal buys**.
+- Pay with a different card: choose **Use another card**.
+- Stop it: turn off **Auto-renew**. Your card is deleted at Stripe straight away.
+
+While auto-renew is on, Stripe keeps your card and Bramble keeps a link between it and your account. The [privacy policy](/privacy) has the details.
+
+From 14 days before your paid time ends, the vault list says how auto-renew is doing:
+
+| The vault list says | What it means |
+| --- | --- |
+| Renews on (date) for (amount) plus tax | Auto-renew is on. **Manage auto-renew** opens the account page. |
+| Your card couldn't be charged. Bramble tries again before your time ends. | The charge failed. Bramble tries up to twice more, 3 days apart. To use another card, choose **Manage auto-renew**. |
+| Your card needs attention | Your bank wants to confirm the payment, or the card no longer works. Choose **Save a card** and save it again: the renewal is charged once it's saved. |
+| Auto-renew stopped: your card was declined | Bramble stopped trying and deleted the card at Stripe. Buy time as usual, or turn auto-renew on again. |
+
+On iPhone and iPad, the vault list shows nothing while auto-renew is on, and otherwise only the date your time ends.
 
 ## Refunds and deleting your account
 
