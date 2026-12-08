@@ -10,6 +10,7 @@ import {
 	endPaddingInUse,
 	endPaddingWide,
 	type FieldEndStyle,
+	isLightInk,
 	markBaseInset,
 	markMetrics,
 	reservedAtEnd,
@@ -78,6 +79,8 @@ let ownUi: ((node: Node) => boolean) | null = null;
 // count rides a badge at its bottom-right rather than inside the disc.
 const BERRY_SVG = `<svg class="glyph" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.73C13.22 3.73 14.42 3.33 14.78 3.45C15.14 3.57 15.87 4.59 16.86 5.31C17.85 6.03 19.05 6.41 19.27 6.72C19.5 7.02 19.49 8.28 19.86 9.44C20.24 10.6 20.99 11.62 20.99 12C20.99 12.38 20.24 13.4 19.86 14.56C19.49 15.72 19.5 16.98 19.27 17.28C19.05 17.59 17.85 17.97 16.86 18.69C15.87 19.41 15.14 20.43 14.78 20.55C14.42 20.67 13.22 20.27 12 20.27C10.78 20.27 9.58 20.67 9.22 20.55C8.86 20.43 8.13 19.41 7.14 18.69C6.15 17.97 4.95 17.59 4.73 17.28C4.5 16.98 4.51 15.72 4.14 14.56C3.76 13.4 3.01 12.38 3.01 12C3.01 11.62 3.76 10.6 4.14 9.44C4.51 8.28 4.5 7.02 4.73 6.72C4.95 6.41 6.15 6.03 7.14 5.31C8.13 4.59 8.86 3.57 9.22 3.45C9.58 3.33 10.78 3.73 12 3.73Z"/><path fill-rule="evenodd" d="M12 2.04C13.16 2.04 14.33 1.52 15.3 1.84C16.27 2.15 16.92 3.26 17.85 3.94C18.79 4.62 20.04 4.9 20.64 5.72C21.24 6.55 21.11 7.82 21.47 8.92C21.83 10.03 22.68 10.98 22.68 12C22.68 13.02 21.83 13.97 21.47 15.08C21.11 16.18 21.24 17.45 20.64 18.28C20.04 19.1 18.79 19.38 17.85 20.06C16.92 20.74 16.27 21.85 15.3 22.16C14.33 22.48 13.16 21.96 12 21.96C10.84 21.96 9.67 22.48 8.7 22.16C7.73 21.85 7.08 20.74 6.15 20.06C5.21 19.38 3.96 19.1 3.36 18.28C2.76 17.45 2.89 16.18 2.53 15.08C2.17 13.97 1.32 13.02 1.32 12C1.32 10.98 2.17 10.03 2.53 8.92C2.89 7.82 2.76 6.55 3.36 5.72C3.96 4.9 5.21 4.62 6.15 3.94C7.08 3.26 7.73 2.15 8.7 1.84C9.67 1.52 10.84 2.04 12 2.04ZM12 2.88C13.26 2.88 14.36 2.42 15.04 2.64C15.72 2.87 16.34 3.88 17.36 4.62C18.38 5.36 19.54 5.64 19.96 6.22C20.38 6.8 20.28 7.98 20.67 9.18C21.06 10.38 21.84 11.28 21.84 12C21.84 12.72 21.06 13.62 20.67 14.82C20.28 16.02 20.38 17.2 19.96 17.78C19.54 18.36 18.38 18.64 17.36 19.38C16.34 20.12 15.72 21.13 15.04 21.36C14.36 21.58 13.26 21.12 12 21.12C10.74 21.12 9.64 21.58 8.96 21.36C8.28 21.13 7.66 20.12 6.64 19.38C5.62 18.64 4.46 18.36 4.04 17.78C3.62 17.2 3.72 16.02 3.33 14.82C2.94 13.62 2.16 12.72 2.16 12C2.16 11.28 2.94 10.38 3.33 9.18C3.72 7.98 3.62 6.8 4.04 6.22C4.46 5.64 5.62 5.36 6.64 4.62C7.66 3.88 8.28 2.87 8.96 2.64C9.64 2.42 10.74 2.88 12 2.88Z"/><path d="M11.03 1.2L12 0.4L12.97 1.2ZM17.56 2.69L18.82 2.62L19.14 3.83ZM21.97 7.74L23.03 8.42L22.57 9.59ZM22.57 14.41L23.03 15.58L21.97 16.26ZM19.14 20.17L18.82 21.38L17.56 21.31ZM12.97 22.8L12 23.6L11.03 22.8ZM6.44 21.31L5.18 21.38L4.86 20.17ZM2.03 16.26L0.97 15.58L1.43 14.41ZM1.43 9.59L0.97 8.42L2.03 7.74ZM4.86 3.83L5.18 2.62L6.44 2.69Z"/></svg>`;
 
+/** Fewer than this and there is no badge: one entry is what the mark itself says. */
+const COUNT_MIN = 2;
 /** More than this and the badge shows "9+". */
 const COUNT_MAX = 9;
 
@@ -822,25 +825,17 @@ function showHint(field: HTMLInputElement, text: string): void {
 	hintShownCb?.();
 }
 
-/** The badge on the icon: how many entries this field would show. `0` draws nothing. */
+/** The badge on the icon: how many entries this field would show, once there is a choice. */
 function drawCount(ui: MarkUi, n: number): void {
 	const text = n > COUNT_MAX ? `${COUNT_MAX}+` : String(n);
-	if (n > 0) ui.count.dataset.tpText = text;
+	if (n >= COUNT_MIN) ui.count.dataset.tpText = text;
 	else ui.count.removeAttribute("data-tp-text");
 	// The count is `aria-hidden` inside the button, so put it in the accessible name too: a
 	// screen-reader user should know how many entries the mark offers before opening it.
 	ui.button.setAttribute(
 		"aria-label",
-		n > 0 ? `${t("autofillShowMenu")} (${text})` : t("autofillShowMenu"),
+		n >= COUNT_MIN ? `${t("autofillShowMenu")} (${text})` : t("autofillShowMenu"),
 	);
-}
-
-/** True for a light `rgb()`/`rgba()` colour: a field drawn in light text sits on a dark fill. */
-function isLightInk(color: string): boolean {
-	const m = color.match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/);
-	if (!m) return false;
-	const [r, g, b] = [m[1], m[2], m[3]].map((v) => Number(v) / 255);
-	return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 0.5;
 }
 
 function setVar(host: HTMLElement, name: string, value: string): void {

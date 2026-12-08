@@ -305,10 +305,14 @@ password manager has a login for the field, is not in the page and can't be dete
 can overlap there.
 
 The mark is the Bramble app icon drawn in the field's own ink at full strength, so it stays legible
-on a light or a dark field. A badge at its bottom-right carries the number of entries the field
-would list (cards or one-time codes on those fields, logins otherwise), capped at `9+`, in the
-opposite of the ink with a ring of it, so it reads apart from the icon. A generated password, an
-alias, or a locked vault has no entry count and draws no badge.
+on a light or a dark field. When the field would list two or more entries (cards or one-time codes
+on those fields, logins otherwise), a badge at its bottom-right carries the number, capped at `9+`.
+One entry is what the mark already says, so it draws no badge, and nor does a generated password,
+an alias, or a locked vault, which have no entry count. The badge is filled with the ink and ringed
+and numbered in black or white, whichever contrasts more with the ink by WCAG's ratio, so it reads
+apart from the icon. The ink is read in the colour space the page wrote it in: a computed colour
+stays `oklch()`, `lab()` or `color()` rather than becoming `rgb()`, and reading only `rgb()` drew a
+white number on Tailwind's near-white `oklch(0.97 0 0)`.
 
 The entry name is never a tooltip under the input. On a pick, the mark grows a small chip to its
 left with the entry name, holds it for 2s, then scrolls it into the berry over another 2s and hides.

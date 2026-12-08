@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markBaseInset, markMetrics, reservedAtEnd } from "./mark";
+import { isLightInk, markBaseInset, markMetrics, reservedAtEnd } from "./mark";
 
 describe("markMetrics", () => {
 	it("grows the icon with the field, between 16 and 28px", () => {
@@ -111,5 +111,44 @@ describe("markBaseInset", () => {
 	it("keeps half a narrow field for the text, and sits over the end instead", () => {
 		// 120px with 44px reserved would leave 42px of text beside the mark: too little.
 		expect(markBaseInset(120, 42, 44)).toBe(markMetrics(42).inset);
+	});
+});
+
+describe("isLightInk", () => {
+	it("reads a colour in the space the page wrote it in", () => {
+		// What Chromium 151 and Firefox 161 return for a field in Tailwind's neutral-100 and -900.
+		expect(isLightInk("oklch(0.97 0 0)")).toBe(true);
+		expect(isLightInk("oklch(0.205 0 0)")).toBe(false);
+		expect(isLightInk("oklab(0.9 0 5.36442e-8)")).toBe(true);
+		expect(isLightInk("lab(96.5 0 0)")).toBe(true);
+		expect(isLightInk("lch(30 20 40)")).toBe(false);
+		expect(isLightInk("color(srgb 0.960587 0.960587 0.960587)")).toBe(true);
+		expect(isLightInk("color(display-p3 1 1 1)")).toBe(true);
+		expect(isLightInk("color(srgb-linear 0.05 0.05 0.05)")).toBe(false);
+		expect(isLightInk("color(xyz-d65 0.5 0.5 0.5)")).toBe(true);
+		expect(isLightInk("color(xyz-d50 0.05 0.05 0.05)")).toBe(false);
+	});
+
+	it("reads rgb(), alpha, percentages and missing channels", () => {
+		expect(isLightInk("rgb(245, 245, 245)")).toBe(true);
+		expect(isLightInk("rgb(17, 17, 17)")).toBe(false);
+		expect(isLightInk("rgba(245, 245, 245, 0.5)")).toBe(true);
+		expect(isLightInk("oklch(0.97 0 0 / 0.5)")).toBe(true);
+		expect(isLightInk("oklch(50% 0 0)")).toBe(false);
+		// `none` is zero: no red leaves a light cyan.
+		expect(isLightInk("oklch(0.97 0 none)")).toBe(true);
+		expect(isLightInk("color(srgb none 1 1)")).toBe(true);
+	});
+
+	it("is light where black contrasts more than white", () => {
+		// Red: black 5.3:1, white 4:1. Blue: white 8.6:1.
+		expect(isLightInk("rgb(255, 0, 0)")).toBe(true);
+		expect(isLightInk("rgb(0, 0, 255)")).toBe(false);
+	});
+
+	it("takes a colour it can't read for dark, the usual ink", () => {
+		expect(isLightInk("")).toBe(false);
+		expect(isLightInk("color-mix(in srgb, white, black)")).toBe(false);
+		expect(isLightInk("oklch(bright 0 0)")).toBe(false);
 	});
 });

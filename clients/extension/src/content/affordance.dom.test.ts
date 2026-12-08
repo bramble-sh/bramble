@@ -156,7 +156,7 @@ describe("affordance: the in-field mark", () => {
 		expect(user.hasAttribute("aria-expanded")).toBe(false);
 	});
 
-	it("draws the number of entries on the badge, capped at 9+", () => {
+	it("draws the number of entries on the badge from two, capped at 9+", () => {
 		const field = input();
 		mod.affordance.show(field, { count: 3 });
 		expect(part(".count", field).getAttribute("data-tp-text")).toBe("3");
@@ -164,14 +164,32 @@ describe("affordance: the in-field mark", () => {
 		mod.affordance.show(field, { count: 12 });
 		expect(part(".count", field).getAttribute("data-tp-text")).toBe("9+");
 
-		// A suggestion/alias or a locked vault has no entry count, so the icon has no badge.
+		// One entry is what the mark itself says, so the icon has no badge.
+		mod.affordance.show(field, { count: 1 });
+		expect(part(".count", field).hasAttribute("data-tp-text")).toBe(false);
+		// Nor does a suggestion/alias or a locked vault, which have no entry count.
 		mod.affordance.show(field, { count: 0 });
 		expect(part(".count", field).hasAttribute("data-tp-text")).toBe(false);
 		// The count rides the button's name, which says what a click does: open the menu.
 		mod.affordance.show(field, { count: 3 });
 		expect(part(".mark", field).getAttribute("aria-label")).toBe("autofillShowMenu (3)");
+		mod.affordance.show(field, { count: 1 });
+		expect(part(".mark", field).getAttribute("aria-label")).toBe("autofillShowMenu");
 		mod.affordance.show(field, { count: 0 });
 		expect(part(".mark", field).getAttribute("aria-label")).toBe("autofillShowMenu");
+	});
+
+	it("writes the badge's number in whichever of black and white reads on the field's ink", () => {
+		const field = input();
+		// Tailwind's neutral-100: a computed colour keeps the space the page wrote it in.
+		field.style.color = "oklch(0.97 0 0)";
+		mod.affordance.show(field, { count: 2 });
+		expect(hostOf(field).style.getPropertyValue("--mark-ink")).toBe("oklch(0.97 0 0)");
+		expect(hostOf(field).style.getPropertyValue("--mark-on-ink")).toBe("#000");
+
+		field.style.color = "oklch(0.205 0 0)";
+		mod.affordance.show(field, { count: 2 });
+		expect(hostOf(field).style.getPropertyValue("--mark-on-ink")).toBe("#fff");
 	});
 
 	it("puts only the mark of the field the user is in in the accessibility tree", () => {

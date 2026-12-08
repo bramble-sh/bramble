@@ -113,16 +113,20 @@ export async function selectVault(page: Page, name: RegExp, password = STRONG_PW
 
 /** Add the saved login the autofill specs match against (alice@example.com on example.com),
  * through the unlocked popup's own UI. */
-export async function seedExampleLogin(popup: Page, url = "https://example.com") {
+export async function seedExampleLogin(
+	popup: Page,
+	url = "https://example.com",
+	name = "Example Login",
+) {
 	await popup.getByRole("button", { name: /Add New/i }).click();
 	await popup.getByRole("button", { name: /Add a new login/i }).click();
-	await popup.getByLabel("Name", { exact: true }).fill("Example Login");
+	await popup.getByLabel("Name", { exact: true }).fill(name);
 	await popup.getByRole("button", { name: /Add URL/i }).click();
 	await popup.getByLabel("Website URL", { exact: true }).fill(url);
 	await popup.getByLabel("Username or email", { exact: true }).fill("alice@example.com");
 	await popup.getByLabel("Password", { exact: true }).fill("s3cr3t-pw-01");
 	await popup.getByRole("button", { name: /Save Login/i }).click();
-	await expect(popup.getByText("Example Login")).toBeVisible();
+	await expect(popup.getByText(name)).toBeVisible();
 }
 
 /**
