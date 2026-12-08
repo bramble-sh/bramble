@@ -39,6 +39,7 @@
 		B100000000000000000B000A /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000A0006 /* ScreenCapture.swift */; };
 		B100000000000000000B000B /* DisplaySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000A0007 /* DisplaySettings.swift */; };
 		B100000000000000000B000C /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000A0008 /* SceneDelegate.swift */; };
+		B100000000000000000B000D /* SecurityKeyPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000A0009 /* SecurityKeyPlugin.swift */; };
 		DA77030FEB0F1014AA5F80D0 /* BrambleConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 364AE8F9F5FF147BF36A0FDE /* BrambleConstants.swift */; };
 		F640023DF2FD4BE8BBD9503A /* vault_crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB4181B60FCE1FC26E8FAE8C /* vault_crypto.swift */; };
 /* End PBXBuildFile section */
@@ -96,6 +97,7 @@
 		B100000000000000000A0006 /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
 		B100000000000000000A0007 /* DisplaySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplaySettings.swift; sourceTree = "<group>"; };
 		B100000000000000000A0008 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		B100000000000000000A0009 /* SecurityKeyPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityKeyPlugin.swift; sourceTree = "<group>"; };
 		DB4181B60FCE1FC26E8FAE8C /* vault_crypto.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = vault_crypto.swift; sourceTree = "<group>"; };
 		B100000000000000000B0005 /* vault_crypto.autofill.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = vault_crypto.autofill.swift; sourceTree = "<group>"; };
 		FF834C57F536934CFEE77A5F /* CredentialProviderViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CredentialProviderViewController.swift; sourceTree = "<group>"; };
@@ -204,6 +206,7 @@
 				B100000000000000000A0005 /* NativeHttp.swift */,
 				B100000000000000000A0006 /* ScreenCapture.swift */,
 				B100000000000000000A0007 /* DisplaySettings.swift */,
+				B100000000000000000A0009 /* SecurityKeyPlugin.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -350,6 +353,7 @@
 				B100000000000000000B0009 /* NativeHttp.swift in Sources */,
 				B100000000000000000B000A /* ScreenCapture.swift in Sources */,
 				B100000000000000000B000B /* DisplaySettings.swift in Sources */,
+				B100000000000000000B000D /* SecurityKeyPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -3,7 +3,10 @@ apply plugin: 'kotlin-android'
 
 android {
     namespace = "app.bramble.mobile"
-    compileSdk = rootProject.ext.compileSdkVersion
+    // yubikit 3.2+ (security keys) is built against API 37 and says so in its AAR metadata, which
+    // only the app module checks. The platform installs as android-37.0, which `compileSdk = 37`
+    // doesn't find under AGP 8.13. Libraries stay on compileSdkVersion. targetSdk is unchanged.
+    compileSdkVersion rootProject.ext.appCompileSdkVersion
     // Match the Java 21 source/target the Capacitor template sets in capacitor.build.gradle.
     kotlinOptions {
         jvmTarget = '21'
@@ -61,6 +64,11 @@ dependencies {
     // its own client instead. Square, not Google: no Play Services (verified, its only transitive
     // dep is okio + kotlin-stdlib).
     implementation "com.squareup.okhttp3:okhttp:$okhttpVersion"
+    // Security keys over NFC and USB (SecurityKeyPlugin). Yubico's, but any vendor's FIDO2 key
+    // works through it. No Play Services: its only transitive deps are slf4j, moshi, okio and
+    // kotlin-stdlib. See docs/security-keys-mobile.md.
+    implementation "com.yubico.yubikit:android:$yubikitVersion"
+    implementation "com.yubico.yubikit:fido:$yubikitVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

@@ -17,10 +17,10 @@ describe("can()", () => {
 	});
 
 	it("offers Tap to unlock wherever either kind of key works", () => {
-		// Touch ID / Windows Hello as a slot is the browsers' only: the desktop app keeps its own
-		// OS-gated unlock, and mobile webviews have no PRF. Key-only unlock follows the same split,
-		// for a different reason on desktop: its AutoFill extension unlocks with the password slot.
-		// See docs/security-keys-desktop-firefox.md.
+		// Touch ID / Windows Hello as a slot is the browsers' only: the desktop and mobile apps keep
+		// their own OS-gated unlock. Key-only unlock follows the same split, for a different reason:
+		// their AutoFill extensions unlock with the password slot or that OS-gated unlock.
+		// See docs/security-keys-desktop-firefox.md and docs/security-keys-mobile.md.
 		const browsersOnly: Record<Target, boolean> = {
 			chromium: true,
 			firefox: true,
@@ -35,13 +35,15 @@ describe("can()", () => {
 	});
 
 	it("resolves a per-target capability that varies within a surface", () => {
-		// `securityKeys`: both browsers (Firefox has PRF for keys since 135, 152 on a Mac), not
-		// mobile, whose webviews have no PRF. See docs/security-keys-desktop-firefox.md.
+		// `securityKeys`: both browsers (Firefox has PRF for keys since 135, 152 on a Mac).
+		// See docs/security-keys-desktop-firefox.md.
 		expect(can("securityKeys", "chromium")).toBe(true);
 		expect(can("securityKeys", "firefox")).toBe(true);
-		// The desktop app reaches the key natively (src-tauri/src/security_key).
+		// The desktop and mobile apps reach the key natively (src-tauri/src/security_key, the
+		// SecurityKey plugin). See docs/security-keys-mobile.md.
 		expect(can("securityKeys", "desktop")).toBe(true);
-		expect(can("securityKeys", "android")).toBe(false);
+		expect(can("securityKeys", "android")).toBe(true);
+		expect(can("securityKeys", "ios")).toBe(true);
 		// `saveCapture`: android yes, iOS no (no save surface).
 		expect(can("saveCapture", "android")).toBe(true);
 		expect(can("saveCapture", "ios")).toBe(false);

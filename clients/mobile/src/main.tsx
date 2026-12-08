@@ -24,6 +24,7 @@ import { startOpenedCopySweeps } from "./adapters/file-presenter";
 import { sweepSealSpools } from "./adapters/file-sealer";
 import { mobileFiles } from "./adapters/files";
 import { mobileHttp } from "./adapters/http";
+import { installSecurityKeys } from "./adapters/security-key";
 import { mobileShell, mobileTarget, registerOpenSetup, resolveAppVersion } from "./adapters/shell";
 import { mobileStorage } from "./adapters/storage";
 import { startAutoLock } from "./auto-lock";
@@ -175,8 +176,14 @@ void (async () => {
 	deviceLocale = await Device.getLanguageTag()
 		.then((r) => r.value)
 		.catch(() => undefined);
+	// Security keys reach the key through the native plugin; installed before the first render,
+	// which reads it. On Android, where Bramble asks for the key's PIN, the screens get a PIN field.
+	const securityKeyPin = await installSecurityKeys().catch((e) => {
+		console.error("[unlock] security keys unavailable:", e);
+		return undefined;
+	});
 	createRoot(root).render(
-		<PlatformProvider platform={platform}>
+		<PlatformProvider platform={{ ...platform, securityKeyPin }}>
 			<Root />
 		</PlatformProvider>,
 	);

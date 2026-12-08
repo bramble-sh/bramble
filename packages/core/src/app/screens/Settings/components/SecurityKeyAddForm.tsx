@@ -15,9 +15,10 @@ import { securityKeyErrorText, useKeyStatus } from "../../../hooks/useSecurityKe
 const MIN_PIN_LENGTH = 4;
 
 /**
- * Adding a security key in the desktop app: a name, the key's PIN typed right here, and one
- * touch. A key with no PIN yet is given one first. Where Windows asks for the PIN in its own
- * dialog, there is no PIN field. See docs/security-keys-desktop-firefox.md, section 6.
+ * Adding a security key in the desktop and mobile apps: a name, the key's PIN typed right here,
+ * and a touch (or, on a phone, the key held to it). A key with no PIN yet is given one first.
+ * Where Windows or iOS asks for the PIN in its own dialog, there is no PIN field. See
+ * docs/security-keys-desktop-firefox.md, section 6, and docs/security-keys-mobile.md.
  */
 export function SecurityKeyAddForm({
 	onDone,
@@ -27,7 +28,7 @@ export function SecurityKeyAddForm({
 	onCancel: () => void;
 }) {
 	const { registerWebauthnKey } = useVault();
-	const keyPin = usePlatform().securityKeyPin;
+	const { securityKeyPin: keyPin, target } = usePlatform();
 	const status = useKeyStatus(keyPin);
 	const { t } = useLingui();
 	const [label, setLabel] = useState("");
@@ -97,9 +98,14 @@ export function SecurityKeyAddForm({
 				disabled={busy}
 			/>
 			{!keyPin && (
-				// Windows can't read the secret while it adds the key, so it asks again for the read.
+				// Windows and iOS can't read the secret while they add the key, so they ask again for
+				// the read.
 				<p className="text-xs text-muted-foreground">
-					<Trans>Windows asks for your key's PIN and a touch, twice.</Trans>
+					{target === "ios" ? (
+						<Trans>Your iPhone asks for your key's PIN and a tap, twice.</Trans>
+					) : (
+						<Trans>Windows asks for your key's PIN and a touch, twice.</Trans>
+					)}
 				</p>
 			)}
 			{notice && <p className="text-xs">{notice}</p>}

@@ -2564,6 +2564,14 @@ msgstr "비공개 키 숨기기"
 msgid "Hide value"
 msgstr "값 숨기기"
 
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Hold the key still until it's done"
+msgstr "완료될 때까지 키를 움직이지 마세요."
+
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Hold your key to the back of your phone, or plug it in"
+msgstr "키를 휴대폰 뒷면에 대거나 연결하세요."
+
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Holds {passkeys} passkeys"
 msgstr "패스키 {passkeys}개 보유"
@@ -2958,6 +2966,10 @@ msgstr "들여보내기"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Let it in if it's yours."
 msgstr "본인 것이라면 들여보내세요."
+
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Lift your key, then hold it to the phone again"
+msgstr "키를 들어 올린 후 휴대폰에 다시 갖다 대세요"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Light"
@@ -4878,6 +4890,10 @@ msgstr "태그"
 msgid "Take a backup first, from Backups, so you have a copy that still opens."
 msgstr "먼저 백업에서 백업을 만들어 계속 열 수 있는 사본을 확보하십시오."
 
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Take your key away or unplug it, then try again."
+msgstr "키를 떼거나 분리한 다음 다시 시도하세요."
+
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 msgid "Tap to confirm"
 msgstr "탭하여 확인"
@@ -5776,8 +5792,8 @@ msgid "Unnamed device"
 msgstr "이름 없는 기기"
 
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
-msgid "Unplug your key, plug it back in, and try again."
-msgstr "보안 키를 분리했다가 다시 연결한 후 다시 시도하십시오."
+#~ msgid "Unplug your key, plug it back in, and try again."
+#~ msgstr "보안 키를 분리했다가 다시 연결한 후 다시 시도하십시오."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Unsigned"
@@ -6256,6 +6272,10 @@ msgstr "비상 코드가 더 이상 작동하지 않게 됩니다. 새 코드는
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Your home folder's path is too long for the agent's socket."
 msgstr "에이전트 소켓에 사용하기에는 홈 폴더 경로가 너무 깁니다."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Your iPhone asks for your key's PIN and a tap, twice."
+msgstr "iPhone이 키의 PIN과 탭을 두 번 요청합니다."
 
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 msgid "Your key didn't answer in time. Try again."

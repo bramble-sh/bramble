@@ -16,7 +16,7 @@ export function SecuritySection() {
 		<Section icon={<Lock className="w-4 h-4 text-primary" />} title={t`Security`}>
 			<MasterPasswordSection />
 			{/* Wherever a platform key or a security key can be added: the browsers, and the desktop
-			    app for security keys. Mobile's biometric cache takes its place on phones. */}
+			    and mobile apps for security keys, beside their own biometric unlock. */}
 			{canWebauthnUnlock && <TapToUnlockSection />}
 			<BiometricSection />
 			<BrowserUnlockKeysSection />

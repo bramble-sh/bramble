@@ -27,8 +27,9 @@ describe("useWebauthnUnlock", () => {
 	it("is offered where a platform key or a security key can be added", () => {
 		expect(offered("chromium")).toBe(true);
 		expect(offered("firefox")).toBe(true);
-		expect(offered("android")).toBe(false);
-		expect(offered("ios")).toBe(false);
+		// The phones add security keys through their native plugin, under the shared rpID.
+		expect(offered("android")).toBe(true);
+		expect(offered("ios")).toBe(true);
 	});
 
 	it("is not offered where no rpID can be claimed, whatever the target allows", () => {

@@ -81,15 +81,17 @@ export const CAPABILITIES = {
 	cloudBackup: { extension: true, mobile: true, desktop: true },
 	// EXTERNAL security keys (YubiKey) as an unlock slot. Firefox registers them under the shared
 	// rpID (its own origin is refused), and has PRF for keys from 135 (152 and macOS 26.4 on a Mac).
-	// The desktop app talks to the key natively (src-tauri/src/security_key). Mobile webviews have
-	// no `prf`. See docs/security-keys-desktop-firefox.md.
-	securityKeys: { chromium: true, firefox: true, android: false, ios: false, desktop: true },
+	// The desktop and mobile apps talk to the key natively (src-tauri/src/security_key, the
+	// SecurityKey plugin: AuthenticationServices on iOS 26.4+, yubikit on Android), and hide it where
+	// they can't. See docs/security-keys-desktop-firefox.md and docs/security-keys-mobile.md.
+	securityKeys: { chromium: true, firefox: true, android: true, ios: true, desktop: true },
 	// Touch ID / Windows Hello as an unlock slot. Browsers only: the desktop app keeps its own
 	// OS-gated unlock (docs/desktop-biometric-unlock.md). Tap to unlock shows wherever this or
 	// securityKeys is on (useWebauthnUnlock); Firefox needs an explicit rpID, see docs/security-keys.md.
 	platformKeys: { chromium: true, firefox: true, android: false, ios: false, desktop: false },
-	// Turning the master password off, leaving keys as the only way in. Off on desktop because its
-	// AutoFill extension unlocks with the password slot; see docs/security-keys-desktop-firefox.md.
+	// Turning the master password off, leaving keys as the only way in. Off in the apps because
+	// their AutoFill extensions unlock with the password slot (or the phone's biometric cache); see
+	// docs/security-keys-desktop-firefox.md and docs/security-keys-mobile.md.
 	keyOnlyUnlock: { chromium: true, firefox: true, android: false, ios: false, desktop: false },
 	// Corner-prompt / Android autofill save; no iOS save surface. Desktop has no page of
 	// its own to capture from; the extension keeps doing this even once the two are paired.

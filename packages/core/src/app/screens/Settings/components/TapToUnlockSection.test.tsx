@@ -212,8 +212,8 @@ describe("TapToUnlockSection on desktop", () => {
 		return { adapter, send: (st: SecurityKeyStatus) => act(() => listener?.(st)) };
 	}
 
-	async function mountDesktop(keyPin?: SecurityKeyPinAdapter) {
-		const platform = { target: "desktop", securityKeyPin: keyPin } as unknown as Platform;
+	async function mountDesktop(keyPin?: SecurityKeyPinAdapter, target = "desktop") {
+		const platform = { target, securityKeyPin: keyPin } as unknown as Platform;
 		await act(async () => {
 			render(
 				<I18nProvider i18n={i18n}>
@@ -333,6 +333,57 @@ describe("TapToUnlockSection on desktop", () => {
 		await mountDesktop(undefined);
 		fireEvent.click(screen.getByRole("button", { name: "Add" }));
 		expect(screen.getByText("Windows asks for your key's PIN and a touch, twice.")).toBeTruthy();
+	});
+
+	it("says an iPhone asks twice too, in its own words", async () => {
+		await mountDesktop(undefined, "ios");
+		fireEvent.click(screen.getByRole("button", { name: "Add" }));
+		expect(screen.queryByLabelText("Security key PIN")).toBeNull();
+		expect(screen.getByText("Your iPhone asks for your key's PIN and a tap, twice.")).toBeTruthy();
+		expect(screen.queryByText(/Windows asks/)).toBeNull();
+	});
+
+	it("on a phone, asks for the key held to it or plugged in, and held still after a slip", async () => {
+		const key = fakeKeyPin();
+		let finish = () => {};
+		registerWebauthnKey.mockImplementationOnce(
+			() =>
+				new Promise<void>((resolve) => {
+					finish = resolve;
+				}),
+		);
+		await mountDesktop(key.adapter, "android");
+		fireEvent.click(screen.getByRole("button", { name: "Add" }));
+		type("Security key PIN", "1234");
+		await addKey();
+		await key.send({ state: "hold" });
+		expect(screen.getByText("Hold your key to the back of your phone, or plug it in")).toBeTruthy();
+		await key.send({ state: "hold-still" });
+		expect(screen.getByText("Hold the key still until it's done")).toBeTruthy();
+		await act(async () => finish());
+	});
+
+	it("on a phone, asks for a second tap to read a key just added over NFC", async () => {
+		// NFC gives a key one touch per tap: the add spends it, so its secret needs a tap of its own.
+		const key = fakeKeyPin();
+		let finish = () => {};
+		registerWebauthnKey.mockImplementationOnce(
+			() =>
+				new Promise<void>((resolve) => {
+					finish = resolve;
+				}),
+		);
+		await mountDesktop(key.adapter, "android");
+		fireEvent.click(screen.getByRole("button", { name: "Add" }));
+		type("Security key PIN", "1234");
+		await addKey();
+		await key.send({ state: "hold-again" });
+		// In the warning colour: easy to miss, and the add waits on it.
+		expect(screen.getByRole("status").className).toContain("text-warning");
+		expect(screen.getByText("Lift your key, then hold it to the phone again")).toBeTruthy();
+		await key.send({ state: "hold" });
+		expect(screen.getByRole("status").className).not.toContain("text-warning");
+		await act(async () => finish());
 	});
 
 	it("says nothing about Windows where Bramble asks for the PIN", async () => {

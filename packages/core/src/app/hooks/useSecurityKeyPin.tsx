@@ -90,7 +90,7 @@ export function securityKeyErrorText(e: unknown, during: "add" | "unlock"): stri
 		case "blocked":
 			return i18n._(msg`This key's PIN is blocked. Reset the key to use it again.`);
 		case "auth-blocked":
-			return i18n._(msg`Unplug your key, plug it back in, and try again.`);
+			return i18n._(msg`Take your key away or unplug it, then try again.`);
 		case "not-set":
 			return i18n._(msg`This key has no PIN yet.`);
 		case "required":

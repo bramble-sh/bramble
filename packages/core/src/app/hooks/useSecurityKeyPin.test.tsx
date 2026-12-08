@@ -131,8 +131,10 @@ describe("securityKeyErrorText", () => {
 		expect(text(new SecurityKeyError("blocked", "x"))).toBe(
 			"This key's PIN is blocked. Reset the key to use it again.",
 		);
+		// The same words for a key plugged in and one held to a phone: either way the key has to
+		// lose power before it takes a PIN again.
 		expect(text(new SecurityKeyError("auth-blocked", "x"))).toBe(
-			"Unplug your key, plug it back in, and try again.",
+			"Take your key away or unplug it, then try again.",
 		);
 	});
 

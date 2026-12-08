@@ -396,5 +396,6 @@ public class BiometricBridgeViewController: CAPBridgeViewController {
 		bridge?.registerPluginInstance(NativeHttpPlugin())
 		bridge?.registerPluginInstance(ScreenCapturePlugin())
 		bridge?.registerPluginInstance(DisplaySettingsPlugin())
+		bridge?.registerPluginInstance(SecurityKeyPlugin())
 	}
 }

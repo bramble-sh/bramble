@@ -2732,6 +2732,14 @@ msgstr "Ocultar clave privada"
 msgid "Hide value"
 msgstr "Ocultar valor"
 
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Hold the key still until it's done"
+msgstr "Mantenga la llave quieta hasta que termine."
+
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Hold your key to the back of your phone, or plug it in"
+msgstr "Sostenga la llave contra la parte trasera del teléfono o conéctela."
+
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Holds {passkeys} passkeys"
 msgstr "Contiene {passkeys} llaves de acceso"
@@ -3167,6 +3175,10 @@ msgstr "Permitir acceso"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Let it in if it's yours."
 msgstr "Deje que entre si es suyo."
+
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Lift your key, then hold it to the phone again"
+msgstr "Levante su llave y vuelva a acercarla al teléfono"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Light"
@@ -5199,6 +5211,10 @@ msgstr "Etiquetas"
 msgid "Take a backup first, from Backups, so you have a copy that still opens."
 msgstr "Realice primero una copia de seguridad, desde Backups, para tener una copia que aún se abra."
 
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Take your key away or unplug it, then try again."
+msgstr "Aleje la llave o desconéctela e inténtelo de nuevo."
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #~ msgid "Tap a security key to unlock instead of typing the master password."
 #~ msgstr "Toque una llave de seguridad para desbloquear en lugar de escribir la contraseña maestra."
@@ -6194,8 +6210,8 @@ msgid "Unnamed device"
 msgstr "Dispositivo sin nombre"
 
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
-msgid "Unplug your key, plug it back in, and try again."
-msgstr "Desconecte su llave, vuelva a conectarla e inténtelo de nuevo."
+#~ msgid "Unplug your key, plug it back in, and try again."
+#~ msgstr "Desconecte su llave, vuelva a conectarla e inténtelo de nuevo."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Unsigned"
@@ -6690,6 +6706,10 @@ msgstr "Su código de emergencia deja de funcionar. Se muestra uno nuevo una sol
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Your home folder's path is too long for the agent's socket."
 msgstr "La ruta de su carpeta de inicio es demasiado larga para el socket del agente."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Your iPhone asks for your key's PIN and a tap, twice."
+msgstr "Su iPhone solicita el PIN de la llave y un toque, dos veces."
 
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 msgid "Your key didn't answer in time. Try again."

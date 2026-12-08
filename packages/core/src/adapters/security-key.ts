@@ -1,14 +1,26 @@
 /**
  * A security key's PIN typed into Bramble itself, for a platform that talks to the key directly
- * and so has no OS or browser dialog to ask for it: the desktop app on macOS and Linux. The PIN
- * goes with the request; this adapter only says what the key needs next and whether one is
- * plugged in. Absent everywhere else. See docs/security-keys-desktop-firefox.md.
+ * and so has no OS or browser dialog to ask for it: the desktop app on macOS and Linux, and the
+ * Android app. The PIN goes with the request; this adapter only says what the key needs next and
+ * whether one is plugged in. Absent everywhere else. See docs/security-keys-desktop-firefox.md and
+ * docs/security-keys-mobile.md.
  */
 
 /** What the key needs from the user right now. */
 export interface SecurityKeyStatus {
-	/** "touch-again": a second touch while a key is added, which most keys want for its secret. */
-	state: "insert" | "touch" | "touch-again" | "choose" | "done";
+	/** "touch-again": a second touch while a key is added, which most keys want for its secret.
+	 * "hold": a phone's "insert", where the key can also be held to it over NFC. "hold-still": the
+	 * phone lost the key mid-request and waits for it again. "hold-again": an NFC tap is one touch,
+	 * which adding the key spent, so its secret needs another tap. */
+	state:
+		| "insert"
+		| "hold"
+		| "hold-still"
+		| "hold-again"
+		| "touch"
+		| "touch-again"
+		| "choose"
+		| "done";
 }
 
 export interface SecurityKeyPinAdapter {
