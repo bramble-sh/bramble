@@ -175,16 +175,20 @@ Kotlin, the plugin's only yubikit-facing class wrapping `WebAuthnClient`. The PI
 request from Bramble's own field, so it is fixed when the user presses the button, never read at
 the moment the key arrives.
 
-- **Discovery** runs only while a request is in flight: NFC reader mode on the bridge activity, and
-  USB through `UsbManager` with any vendor (`setDeviceFilter(DeviceFilter())`). Android asks once
-  per plug-in whether Bramble may use the key; refusing ends the request as a cancel.
-- **Add:** make the credential with the PIN and the exclude list, then read its secret in the same
-  session. Over NFC both happen in one hold (about 2.7 s), and user presence is the tap itself;
-  over USB the read needs a second touch (`touch-again`). If NFC drops between the two, the plugin
-  keeps the new credential id and the next tap does the read only.
+- **Discovery** runs only while a request is in flight: NFC reader mode on the bridge activity
+  (skipping Android's NDEF read, which slowed every tap), and USB through `UsbManager` with any
+  vendor's HID device. Android asks once per plug-in whether Bramble may use the key. Reader mode
+  stays on until the key leaves the phone: ended while the key is still there, Android hands its
+  NDEF record (a yubico.com link) to the system, which offers to open it.
+- **Add:** make the credential with the PIN and the exclude list, then read its secret. An NFC tap
+  is one touch, and the add spends it (the YubiKey answered the read in the same tap with
+  `PIN_AUTH_BLOCKED`), so over NFC the read takes a second tap (`hold-again`: "Lift your key, then
+  hold it to the phone again", in the warning colour). Over USB the read needs a second touch
+  (`touch-again`). The plugin keeps the new credential id, so the second tap does the read only.
 - **Unlock:** one assertion with each slot's salt (PRF `evalByCredential`), one tap or touch.
-- **NFC drops:** a `TagLostException` shows `hold-still` and waits for the next tap with the same
-  request. Before sending the PIN again it reads the key's PIN retry counter (no PIN needed); if
+- **NFC drops:** any `IOException` in the chain (Android's `TagLostException`, or its bare
+  "Transceive failed") shows `hold-still` and waits for the next tap with the same request. One
+  NFC command waits at most 5 s for the key's answer, so a half-slipped tap counts as a drop. Before sending the PIN again it reads the key's PIN retry counter (no PIN needed); if
   the count fell since the request began, the PIN was wrong, and the request stops with `PinWrong`
   instead of trying again.
 - **PIN errors** map from yubikit: `AuthInvalidClientError` (PIN) → `PinWrong` with its
@@ -206,7 +210,8 @@ Shared with desktop wherever it already exists.
   into **Security key PIN**, as on desktop, then shows "Hold your key to the back of the phone, or
   plug it in"; a USB key plugged in switches the field by itself. iOS opens its sheet. With
   biometric unlock on, the biometric prompt still comes first.
-- `KeyStatusLine` gains the `hold` and `hold-still` lines.
+- `KeyStatusLine` gains the `hold`, `hold-still` and `hold-again` lines. `PinAuthBlocked` reads
+  "Take your key away or unplug it, then try again." on every target.
 
 ### 6. Help and translations
 
@@ -218,16 +223,19 @@ and Android's USB prompt. New strings go through Lingui extract, translate and c
 
 - TypeScript: the mobile adapter against a mocked plugin, as `biometric.test.ts` does (the error
   mapping, the rpID, `support: "none"` installing nothing).
-- Kotlin unit tests, pure JVM: the request maps, the CTAP-error-to-code mapping, and the TagLost
-  rule (retry only when the PIN counter held).
+- Kotlin unit tests, pure JVM: the request maps, the CTAP-error-to-code mapping, what counts as a
+  drop, and the retry rule (only when the PIN counter held).
 - Device matrix before release, on an iPhone (iOS 26.4+) and an Android phone, NFC and USB-C each:
   add, unlock, a second key and unlock with either, remove, the same key twice, one wrong PIN,
   cancel, lock mid-request, an NFC drop mid-add, and a key with no PIN. On Android also a second
   brand of key over USB and NFC before the help article names other brands.
 
-## Left to the builder
+## Settled while building
 
-- Exact copy for the hold lines and the add notes.
-- Whether AGP 8.13 against platform 37 stays warning-only in the full app build, or AGP has to move
-  first (yubikit itself builds with AGP 9.3).
-- How long a request waits for a key (desktop and browsers use about two minutes).
+- AGP 8.13 against platform 37 stays warning-only. The app module compiles against
+  `'android-37.0'` (the platform's directory name; `compileSdk = 37` doesn't find it); libraries
+  stay on 36.
+- A request waits two minutes for a key, as on desktop and in browsers.
+- Device runs (2026-12-08, YubiKey 5C NFC 5.7.4): iPhone 16 Plus on iOS 27.2.1 and Pixel 8 on
+  Android 17, each over NFC and USB-C: add, unlock, the same key twice, cancel, and on Android an
+  NFC drop. Still owed: a second key, remove, lock mid-request, a key with no PIN, a second brand.
