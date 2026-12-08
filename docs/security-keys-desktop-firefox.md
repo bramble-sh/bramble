@@ -52,7 +52,8 @@ Non-goals:
 - **NFC and Bluetooth keys on desktop.** USB only for now.
 - **One-tap registration.** It needs `hmac-secret-mc` (YubiKey firmware 5.8+). The code already
   takes a secret at create when one comes back.
-- Mobile. Its webviews have no PRF.
+- Mobile. Its webviews have no PRF; the apps get keys natively, see
+  [security-keys-mobile.md](security-keys-mobile.md).
 - **"Unlock with a key only" on desktop.** On a Mac, the AutoFill extension unlocks a vault on its
   own with the password slot or Touch ID (`mirrorForProvider`, `CredentialProviderViewController`),
   and passkeys need that unlock even while the app is open

@@ -14,6 +14,7 @@ comments point here instead of repeating it.
 | [auth-and-unlock.md](auth-and-unlock.md) | Unlock flows, the slot-policy invariant (always one primary method), verify-without-unlock, error sanitization |
 | [security-keys.md](security-keys.md) | WebAuthn PRF / hmac-secret unlock, two-ceremony registration, one-prompt unlock across keys |
 | [security-keys-desktop-firefox.md](security-keys-desktop-firefox.md) | Design: security-key unlock in Firefox and the desktop app (authenticator-rs on macOS and Linux, Windows' WebAuthn API), the YubiKey spike that proved it, and new keys always using their PIN so they keep unlocking |
+| [security-keys-mobile.md](security-keys-mobile.md) | Design: security-key unlock in the iOS app (AuthenticationServices, iOS 26.4+) and the Android app (yubikit-android over NFC and USB, no Play Services), and the device spikes that proved both |
 | [totp.md](totp.md) | Stored authenticator keys: accepted input shapes and the "only digits reach the page" model |
 | [totp-uri-handler.md](totp-uri-handler.md) | Appearing in iOS's and macOS's "Set Up Codes In" and Android's chooser by handling inbound `otpauth://` URIs (macOS planned), and why an arriving URI is both untrusted and a secret |
 | [recovery-codes.md](recovery-codes.md) | High-entropy offline recovery codes (the UI's emergency code): format, entropy, normalization |
