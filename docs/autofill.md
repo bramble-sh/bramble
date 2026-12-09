@@ -1089,22 +1089,28 @@ A content script cannot use `runtime.getURL()` for this: under `use_dynamic_url`
 that returns a per-session GUID origin while the document reports the static
 `chrome-extension://<id>`. `ext-origin.ts` accepts both, since both are ours.
 
-Four checks carry the security of the relayed path, all in `relay-client.ts`:
+Three checks carry the security of the relayed path, all in `relay-client.ts`:
 
-1. The UI window is pinned from a probe reply on one of our origins, and never
+1. The UI window is pinned from an announcement on one of our origins, and never
    rebinds.
-2. Summaries are posted to that pinned window with an exact `targetOrigin`, never
-   `"*"`.
-3. An inbound message is honoured only when `event.source` **and** `event.origin`
-   both match the pinned peer.
-4. A pick must name an entry we actually rendered.
+2. That window is handed a private `MessageChannel` port, posted with an exact
+   `targetOrigin`, and nothing is sent or taken until the UI acknowledges on that
+   port. Rows, keys and picks then travel only over it.
+3. A pick must name an entry we actually rendered.
 
-Check 4 exists because the UI document is reachable by anything in the tab, so it
-is treated as untrusted plumbing rather than a trusted peer. A page that posts rows
-into it can relabel what is on screen (which it could equally do with its own DOM),
-but it cannot name an entry we did not offer, cannot make a pick reach us from
-anywhere but the pinned window, and cannot produce a pick at all without a genuine
-user click inside the UI document.
+Check 2 is the same port hand-over the local picker uses, and for the same reason.
+The field's page script shares the field frame's window and hears the UI's
+announcement too, so a window message from that frame is indistinguishable from one
+from our content script: matching `event.source` and `event.origin` proves nothing.
+A port it never held does. The UI takes the first port offered for its relay id; if
+page script wins that race, the content script never gets the acknowledgement on its
+own port, so it never sends rows and never hears a pick: a dead picker, never a fill.
+After two seconds the frame falls back to drawing its own picker, as it does when
+no host comes up.
+
+Check 3 stays because the UI document is reachable by anything in the tab. A page
+that drives it can relabel what is on screen (which it could equally do with its own
+DOM), but it cannot name an entry we did not offer.
 
 The anti-clickjacking guard moves with the element. Because the pick never passes
 through the top frame, `pickIsTrustworthy()` cannot run at pick time, so

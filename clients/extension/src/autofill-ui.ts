@@ -58,10 +58,11 @@ type Inbound =
 // Page origin (from the iframe src): READY is pinned to it, and only the content script's
 // UI_CONNECT is taken from it. The page shares that window, so everything after rides the port.
 const PARENT_ORIGIN = new URLSearchParams(location.search).get("parentOrigin") ?? "";
-let parentPort: MessagePort | null = null;
+// Rows, keys and picks travel only over this port, in both modes. The first UI_CONNECT wins it.
+let port: MessagePort | null = null;
 // Relayed mode: our element is hosted by the top frame but the field lives in some
-// other frame, which answers our probe and becomes the peer we exchange rows and picks
-// with. The host frame only ever gets our height. See docs/autofill.md.
+// other frame, whose content script hands us the port once it has pinned our announcement.
+// The host frame only ever gets our height. See docs/autofill.md.
 const RELAY_ID = new URLSearchParams(location.search).get("relayId") ?? "";
 const RELAYED = RELAY_ID.length > 0;
 const HERE = "tp-ui-here";
@@ -72,7 +73,6 @@ const ANNOUNCE_INTERVAL_MS = 100;
 const ANNOUNCE_ATTEMPTS = 25;
 const MAX_FRAME_DEPTH = 8;
 const MAX_FRAMES_VISITED = 128;
-let peer: { win: Window; origin: string } | null = null;
 
 let otpOnly = false;
 // Navigable rows in render order: an optional leading "suggest a password" row,
@@ -87,19 +87,14 @@ let highlight = -1;
 let settledAt = performance.now();
 
 function post(message: unknown): void {
-	if (RELAYED) {
-		// Pinned to the peer's exact origin, so rows reach that frame and nothing else.
-		if (peer) peer.win.postMessage(message, peer.origin);
-		return;
-	}
-	parentPort?.postMessage(message);
+	port?.postMessage(message);
 }
 
-/** Our rendered height, always to the frame that owns our element (never the peer). */
+/** Our rendered height, always to the frame that owns our element (never the field's frame). */
 function postHeight(height: number): void {
 	const message = { type: "UI_RESIZE", height };
 	if (!RELAYED) {
-		parentPort?.postMessage(message);
+		port?.postMessage(message);
 		return;
 	}
 	if (!PARENT_ORIGIN) return;
@@ -1148,35 +1143,29 @@ document.addEventListener("mousedown", (e) => {
 	}
 });
 
-const CONTENT_TYPES = new Set(["RENDER_MATCHES", "RENDER_LOCKED", "UI_MAX_HEIGHT", "UI_KEY"]);
-
 window.addEventListener("message", (e) => {
-	if (RELAYED) {
-		// Adopt whoever sends us rows as the peer we answer. Anything in the tab can
-		// post here, so this binding is not a trust decision: the peer re-checks our
-		// origin, our source, and that a picked id is one it actually rendered.
-		const type = (e.data as { type?: string } | undefined)?.type;
-		// The host frame (our parent) sends only geometry: a move resets the click guard, and the
-		// gap cap limits the list. Neither may become the peer, or picks would go to the host
-		// instead of the frame that owns the field.
-		if (e.source === window.parent && (type === "UI_MOVED" || type === "UI_MAX_HEIGHT")) {
-			if (type === "UI_MOVED") settledAt = performance.now();
-			else handleInbound(e.data as Inbound | undefined);
-			return;
-		}
-		if (!e.source || !type || !CONTENT_TYPES.has(type)) return;
-		peer = { win: e.source as Window, origin: e.origin };
-		handleInbound(e.data as Inbound | undefined);
+	const data = e.data as { type?: string; relayId?: unknown } | undefined;
+	// Relayed: the host frame (our parent) sends only geometry over the window. A move resets the
+	// click guard and the gap cap limits the list; neither can fill anything.
+	if (RELAYED && e.source === window.parent) {
+		if (data?.type === "UI_MOVED") settledAt = performance.now();
+		else if (data?.type === "UI_MAX_HEIGHT") handleInbound(data as Inbound);
 		return;
 	}
 	// First port wins. If the page races the content script to it, our answers go to the
 	// page's port and the content script never hears a pick: a dead picker, never a fill.
-	if (parentPort || e.source !== window.parent) return;
-	if (PARENT_ORIGIN && e.origin !== PARENT_ORIGIN) return;
-	if ((e.data as { type?: string } | undefined)?.type !== "UI_CONNECT" || !e.ports[0]) return;
-	parentPort = e.ports[0];
-	parentPort.onmessage = (m) => handleInbound(m.data as Inbound | undefined);
-	parentPort.postMessage({ type: "UI_CONNECTED" });
+	// The relayed field's frame is not our parent, so there only the relay id is checked; the
+	// content script still waits for UI_CONNECTED on its own port before it trusts us.
+	if (port || data?.type !== "UI_CONNECT" || !e.ports[0]) return;
+	if (RELAYED) {
+		if (data.relayId !== RELAY_ID) return;
+	} else {
+		if (e.source !== window.parent) return;
+		if (PARENT_ORIGIN && e.origin !== PARENT_ORIGIN) return;
+	}
+	port = e.ports[0];
+	port.onmessage = (m) => handleInbound(m.data as Inbound | undefined);
+	port.postMessage({ type: "UI_CONNECTED" });
 });
 
 function handleInbound(msg: Inbound | undefined): void {
@@ -1301,12 +1290,11 @@ function announce(): void {
 }
 
 if (RELAYED) {
-	// Stop as soon as a peer starts talking to us; otherwise give the field's frame a
-	// short window to come up.
+	// Stop once a port arrives; otherwise give the field's frame a short window to come up.
 	let left = ANNOUNCE_ATTEMPTS;
 	announce();
 	const timer = setInterval(() => {
-		if (peer || --left <= 0) {
+		if (port || --left <= 0) {
 			clearInterval(timer);
 			return;
 		}

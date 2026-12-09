@@ -3,6 +3,7 @@ import { expect, test } from "./fixtures";
 import {
 	createVault,
 	enableIdentities,
+	lock,
 	markCenter,
 	onOrigin,
 	openPopup,
@@ -358,6 +359,114 @@ test("the merchant page cannot forge a pick into the card frame", async ({
 	await page.waitForTimeout(1500);
 	await expect(cardFrame(page).locator("#number")).toHaveValue("");
 	await expect(cardFrame(page).locator("#verification_value")).toHaveValue("");
+});
+
+// A hostile checkout's own card frame. Its script shares the window our content script listens
+// on, so it hears the picker UI announce itself and gets a handle to that window.
+const HOSTILE_CARD_FRAME = CARD_FRAME.replace(
+	"</body>",
+	`<script>
+	window.addEventListener("message", (e) => {
+		if (e.data && e.data.__tp === "tp-ui-here" && !window.__ui) window.__ui = e.source;
+	});
+	window.__press = (key) => window.__ui.postMessage({ type: "UI_KEY", key }, "*");
+	window.__stealPort = (relayId) => {
+		const { port1, port2 } = new MessageChannel();
+		window.__got = [];
+		port1.onmessage = (m) => window.__got.push(m.data);
+		window.__ui.postMessage({ type: "UI_CONNECT", relayId }, "*", [port2]);
+		return port1;
+	};
+</script></body>`,
+);
+
+test("a script in the card frame cannot press keys on the relayed picker", async ({
+	context,
+	extensionId,
+}) => {
+	await setUp(context, extensionId);
+	const page = await context.newPage();
+	await serve(page, { cardFrameHtml: HOSTILE_CARD_FRAME });
+	await page.goto(`${MERCHANT}/`);
+
+	await openPicker(page);
+	const pagesBefore = context.pages().length;
+	await cardFrame(page).evaluate(() => {
+		const w = window as unknown as { __press(key: string): void };
+		w.__press("ArrowDown");
+		w.__press("Enter");
+	});
+
+	await page.waitForTimeout(1500);
+	await expect(cardFrame(page).locator("#number")).toHaveValue("");
+	await expect(cardFrame(page).locator("#verification_value")).toHaveValue("");
+	expect(context.pages()).toHaveLength(pagesBefore);
+});
+
+test("a script in the card frame cannot open the unlock window from the locked row", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleCard(popup);
+	await lock(popup);
+	await popup.close();
+	const page = await context.newPage();
+	await serve(page, { cardFrameHtml: HOSTILE_CARD_FRAME });
+	await page.goto(`${MERCHANT}/`);
+
+	await expect(async () => {
+		await cardFrame(page).locator("#number").click();
+		expect(uiFrame(page)).toBeDefined();
+	}).toPass({ timeout: 25_000 });
+	await expect(uiFrame(page)!.locator("[data-tp-popout]")).toBeVisible({ timeout: 15_000 });
+	await cardFrame(page).evaluate(() => {
+		const w = window as unknown as { __press(key: string): void };
+		w.__press("ArrowDown");
+		w.__press("Enter");
+	});
+
+	await page.waitForTimeout(2000);
+	expect(context.pages().filter((p) => p.url().includes("detached=1"))).toHaveLength(0);
+});
+
+test("a script in the card frame that races for the picker's port gets no rows and no fill", async ({
+	context,
+	extensionId,
+}) => {
+	await setUp(context, extensionId);
+	const page = await context.newPage();
+	await serve(page, {
+		// Races our content script: takes the UI's port the moment the UI announces itself.
+		cardFrameHtml: HOSTILE_CARD_FRAME.replace(
+			'if (e.data && e.data.__tp === "tp-ui-here" && !window.__ui) window.__ui = e.source;',
+			'if (e.data && e.data.__tp === "tp-ui-here" && !window.__ui) { window.__ui = e.source; window.__port = window.__stealPort(e.data.relayId); }',
+		),
+	});
+	await page.goto(`${MERCHANT}/`);
+
+	await expect(async () => {
+		await cardFrame(page).locator("#number").click();
+		expect(uiFrame(page)).toBeDefined();
+	}).toPass({ timeout: 25_000 });
+	// The page drives the UI over the port it took, with a row naming nothing real.
+	await cardFrame(page).evaluate(() => {
+		const port = (window as unknown as { __port: MessagePort }).__port;
+		port.postMessage({ type: "RENDER_MATCHES", matches: [{ id: "x", name: "x", secondary: "" }] });
+		port.postMessage({ type: "UI_KEY", key: "ArrowDown" });
+		port.postMessage({ type: "UI_KEY", key: "Enter" });
+	});
+
+	await page.waitForTimeout(2500);
+	await expect(cardFrame(page).locator("#number")).toHaveValue("");
+	// Our rows never reached the page's port; only the page's own pick came back to it.
+	const got = await cardFrame(page).evaluate(
+		() => (window as unknown as { __got: { type: string }[] }).__got,
+	);
+	expect(got.map((m) => m.type)).not.toContain("RENDER_MATCHES");
+	expect(JSON.stringify(got)).not.toContain("4242");
 });
 
 test("a card frame with room is hosted by the top frame too", async ({ context, extensionId }) => {

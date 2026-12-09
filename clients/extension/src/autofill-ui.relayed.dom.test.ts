@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Relayed mode: the top frame hosts our element, but the pick goes straight to the field's frame
 // and never passes the content script's early-click guard. So this document keeps it: a click is
@@ -40,18 +40,104 @@ history.replaceState(
 	"",
 	"/autofill-ui.html?relayId=relay-1&parentOrigin=https%3A%2F%2Fmerchant.example",
 );
-// jsdom's top window is its own parent and peer, so this sees everything we post.
-const posted: unknown[] = [];
+// jsdom's top window is its own parent, so this sees everything posted on the window.
+const onWindow: unknown[] = [];
 vi.spyOn(window, "postMessage").mockImplementation(((m: unknown) => {
-	posted.push(m);
+	onWindow.push(m);
 }) as typeof window.postMessage);
 await import("./autofill-ui");
 document.addEventListener = addEventListener;
 
-/** A message from the field's frame (the peer) or, for UI_MOVED, the host frame. */
-function deliver(data: unknown, origin = FIELD_ORIGIN): void {
-	window.dispatchEvent(new MessageEvent("message", { data, origin, source: window }));
+/** A window message from the field's frame, which in a real tab its page script shares. */
+function fromField(data: unknown, ports: MessagePort[] = []): void {
+	const e = new MessageEvent("message", { data, origin: FIELD_ORIGIN, source: null });
+	Object.defineProperty(e, "ports", { value: ports });
+	window.dispatchEvent(e);
 }
+
+/** A window message from the host frame, which jsdom makes our parent. */
+function fromHost(data: unknown): void {
+	window.dispatchEvent(
+		new MessageEvent("message", { data, origin: "https://merchant.example", source: window }),
+	);
+}
+
+function connect(relayId = "relay-1"): { port: MessagePort; received: unknown[] } {
+	const { port1, port2 } = new MessageChannel();
+	const received: unknown[] = [];
+	port1.onmessage = (e) => received.push(e.data);
+	fromField({ type: "UI_CONNECT", relayId }, [port2]);
+	return { port: port1, received };
+}
+
+const settle = () => new Promise((r) => setTimeout(r, 20));
+const isPick = (m: unknown) => (m as { type?: string }).type === "UI_PICK";
+
+// The port the UI adopted, kept for the cases after the hand-over.
+let adopted: { port: MessagePort; received: unknown[] } | null = null;
+afterAll(() => adopted?.port.close());
+
+// Page script shares the field's frame window and hears the UI's announcement, so a window
+// message from that frame proves nothing. Only the port the content script hands over may drive
+// the picker; anything else gets a dead picker, never a pick.
+describe("autofill-ui relayed: who may drive the picker", () => {
+	it("ignores rows and keys posted on the window", async () => {
+		fromField({ type: "RENDER_MATCHES", matches: [MATCH] });
+		fromField({ type: "UI_KEY", key: "ArrowDown" });
+		fromField({ type: "UI_KEY", key: "Enter" });
+		fromHost({ type: "RENDER_MATCHES", matches: [MATCH] });
+		fromHost({ type: "UI_KEY", key: "Enter" });
+		await settle();
+
+		expect(document.querySelector("[data-entry-id]")).toBeNull();
+		expect(onWindow.filter(isPick)).toEqual([]);
+	});
+
+	it("ignores a port offered for another relay", async () => {
+		const { port, received } = connect("relay-2");
+		port.postMessage({ type: "RENDER_MATCHES", matches: [MATCH] });
+		await settle();
+
+		expect(received).toEqual([]);
+		expect(document.querySelector("[data-entry-id]")).toBeNull();
+		port.close();
+	});
+
+	it("takes rows and keys over the port it is handed, and answers there", async () => {
+		const { port, received } = connect();
+		port.postMessage({ type: "RENDER_MATCHES", matches: [MATCH] });
+		port.postMessage({ type: "UI_KEY", key: "ArrowDown" });
+		port.postMessage({ type: "UI_KEY", key: "Enter" });
+
+		await vi.waitFor(() =>
+			expect(received).toContainEqual({ type: "UI_PICK", entryId: MATCH.id, otpOnly: false }),
+		);
+		expect(received[0]).toEqual({ type: "UI_CONNECTED" });
+		expect(onWindow.filter(isPick)).toEqual([]);
+		adopted = { port, received };
+	});
+
+	it("does not let a second port take the channel over", async () => {
+		const { port, received } = connect();
+		port.postMessage({ type: "RENDER_MATCHES", matches: [MATCH] });
+		port.postMessage({ type: "UI_KEY", key: "ArrowDown" });
+		port.postMessage({ type: "UI_KEY", key: "Enter" });
+		await settle();
+
+		expect(received).toEqual([]);
+		port.close();
+	});
+
+	it("ignores keys posted on the window once connected", async () => {
+		const before = adopted!.received.filter(isPick).length;
+		fromField({ type: "UI_KEY", key: "ArrowDown" });
+		fromField({ type: "UI_KEY", key: "Enter" });
+		await settle();
+
+		expect(adopted!.received.filter(isPick)).toHaveLength(before);
+		expect(onWindow.filter(isPick)).toEqual([]);
+	});
+});
 
 function clickRow(): void {
 	const row = document.querySelector("[data-entry-id]");
@@ -69,52 +155,60 @@ function clickRow(): void {
 	);
 }
 
-const picks = () => posted.filter((m) => (m as { type?: string }).type === "UI_PICK");
-
 describe("autofill-ui relayed: a click waits for the picker to sit still", () => {
+	let since = 0;
+	const picks = () => adopted!.received.slice(since).filter(isPick);
+
 	beforeEach(async () => {
-		posted.length = 0;
+		if (!adopted) throw new Error("the hand-over case did not leave a port");
 		document.body.innerHTML = "";
 		clock = 10_000;
-		deliver({ type: "RENDER_MATCHES", matches: [MATCH] });
+		adopted.port.postMessage({ type: "RENDER_MATCHES", matches: [MATCH] });
 		await vi.waitFor(() => expect(document.querySelector("[data-entry-id]")).not.toBeNull());
+		since = adopted.received.length;
 		reportVisible(true);
 	});
 
-	it("refuses a click just after the rows appear", () => {
+	it("refuses a click just after the rows appear", async () => {
 		clock += 100;
 		clickRow();
+		await settle();
 
 		expect(picks()).toEqual([]);
 		// Early, not hidden: the keyboard hint is for an obscured picker.
 		expect(document.querySelector(".tp-hint")).toBeNull();
 	});
 
-	it("takes a click once the rows have sat still", () => {
+	it("takes a click once the rows have sat still", async () => {
 		clock += 600;
 		clickRow();
 
-		expect(picks()).toEqual([
-			{ type: "UI_PICK", entryId: MATCH.id, otpOnly: false, pointer: true },
-		]);
+		await vi.waitFor(() =>
+			expect(picks()).toEqual([
+				{ type: "UI_PICK", entryId: MATCH.id, otpOnly: false, pointer: true },
+			]),
+		);
 	});
 
-	it("refuses a click just after the host frame moves it, then takes one", () => {
+	it("refuses a click just after the host frame moves it, then takes one", async () => {
 		clock += 600;
-		deliver({ type: "UI_MOVED" }, "https://merchant.example");
+		fromHost({ type: "UI_MOVED" });
 		clock += 100;
 		clickRow();
+		await settle();
 		expect(picks()).toEqual([]);
 
 		clock += 500;
 		clickRow();
-		expect(picks()).toHaveLength(1);
+		await vi.waitFor(() => expect(picks()).toHaveLength(1));
 	});
 
-	it("does not hold keyboard picks to it", () => {
-		deliver({ type: "UI_KEY", key: "ArrowDown" });
-		deliver({ type: "UI_KEY", key: "Enter" });
+	it("does not hold keyboard picks to it", async () => {
+		adopted!.port.postMessage({ type: "UI_KEY", key: "ArrowDown" });
+		adopted!.port.postMessage({ type: "UI_KEY", key: "Enter" });
 
-		expect(picks()).toEqual([{ type: "UI_PICK", entryId: MATCH.id, otpOnly: false }]);
+		await vi.waitFor(() =>
+			expect(picks()).toEqual([{ type: "UI_PICK", entryId: MATCH.id, otpOnly: false }]),
+		);
 	});
 });
