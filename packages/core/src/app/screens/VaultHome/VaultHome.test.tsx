@@ -78,8 +78,6 @@ function setup() {
 					onDeleteEntry={async () => {}}
 					onUseEntry={() => {}}
 					tags={[]}
-					statsCollapsed
-					onToggleStats={() => {}}
 				/>
 			</PlatformProvider>
 		</I18nProvider>,
@@ -93,7 +91,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("butto
 describe("VaultHome selection mode", () => {
 	it("starts out of selection mode, behind the header button", () => {
 		setup();
-		expect(screen.getByText("Items (3)")).toBeTruthy();
+		expect(screen.getByLabelText("Select items")).toBeTruthy();
 		expect(screen.queryByText("0 selected")).toBeNull();
 	});
 
@@ -101,7 +99,7 @@ describe("VaultHome selection mode", () => {
 		setup();
 		enterSelectMode();
 		expect(screen.getByText("0 selected")).toBeTruthy();
-		expect(screen.queryByText("Items (3)")).toBeNull();
+		expect(screen.queryByLabelText("Select items")).toBeNull();
 	});
 
 	it("selects and deselects every filtered entry", () => {
@@ -120,7 +118,7 @@ describe("VaultHome selection mode", () => {
 		enterSelectMode();
 		click("Select all");
 		click("Deselect all");
-		expect(screen.queryByText("Items (3)")).toBeNull();
+		expect(screen.queryByLabelText("Select items")).toBeNull();
 		expect(screen.getByText("0 selected")).toBeTruthy();
 	});
 
@@ -128,7 +126,7 @@ describe("VaultHome selection mode", () => {
 		setup();
 		enterSelectMode();
 		click("Done selecting");
-		expect(screen.getByText("Items (3)")).toBeTruthy();
+		expect(screen.getByLabelText("Select items")).toBeTruthy();
 	});
 });
 
@@ -175,15 +173,14 @@ describe("VaultHome bulk actions", () => {
 		fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
 		click("Delete");
 		await vi.waitFor(() => expect(screen.getByText("0 selected")).toBeTruthy());
-		expect(screen.queryByText("Items (3)")).toBeNull();
+		expect(screen.queryByLabelText("Select items")).toBeNull();
 	});
 });
 
-// The Overview cards filter the list by what they count, and a collapsed Overview lifts the filter.
-describe("VaultHome overview cards", () => {
-	function overview(
+// The status bar counts the logins at risk, and its count narrows the list to them.
+describe("VaultHome at-risk count", () => {
+	function bar(
 		search: Partial<typeof DEFAULT_SEARCH> = {},
-		statsCollapsed = false,
 		items = [
 			item("bank", { health: "breached" }),
 			item("mail", { health: "strong" }),
@@ -205,64 +202,62 @@ describe("VaultHome overview cards", () => {
 						onDeleteEntry={async () => {}}
 						onUseEntry={() => {}}
 						tags={[]}
-						statsCollapsed={statsCollapsed}
-						onToggleStats={() => {}}
 					/>
 				</PlatformProvider>
 			</I18nProvider>,
 		);
 		return onSearchChange;
 	}
-	const card = (name: RegExp) => screen.getByRole("button", { name });
+	const atRisk = () => screen.queryByRole("button", { name: /at risk/ });
 
-	it("filters to a card's items, and Total Items goes back to all of them", () => {
-		const onSearchChange = overview();
-		fireEvent.click(card(/At Risk/));
+	const showAll = () => screen.queryByRole("button", { name: "Show all items" });
+
+	it("narrows the list to the logins at risk, and back to everything", () => {
+		const onSearchChange = bar();
+		fireEvent.click(atRisk() as HTMLElement);
 		expect(onSearchChange).toHaveBeenLastCalledWith({ health: "atRisk", samePassword: undefined });
-		fireEvent.click(card(/Strong/));
-		expect(onSearchChange).toHaveBeenLastCalledWith({ health: "strong", samePassword: undefined });
-		fireEvent.click(card(/Total Items/));
-		expect(onSearchChange).toHaveBeenLastCalledWith({ health: "all", samePassword: undefined });
-	});
-
-	it("marks the selected card, with Total Items selected when nothing is filtered", () => {
-		overview();
-		expect(card(/Total Items/).getAttribute("aria-pressed")).toBe("true");
-		expect(card(/At Risk/).getAttribute("aria-pressed")).toBe("false");
 		cleanup();
-		overview({ health: "atRisk" });
-		expect(card(/At Risk/).getAttribute("aria-pressed")).toBe("true");
-		expect(screen.getByText("Items (1)")).toBeTruthy();
+		// Narrowed, the count says what is listed and the button says how to go back.
+		const again = bar({ health: "atRisk" });
+		expect(screen.getByText("1 at risk")).toBeTruthy();
+		expect(atRisk()).toBeNull();
+		fireEvent.click(showAll() as HTMLElement);
+		expect(again).toHaveBeenLastCalledWith({ health: "all", samePassword: undefined });
 	});
 
-	it("disables a card with nothing to show, unless it is the one selected", () => {
-		overview({}, false, [item("mail", { health: "strong" })]);
-		expect((card(/At Risk/) as HTMLButtonElement).disabled).toBe(true);
+	it("counts the items listed", () => {
+		bar();
+		expect(screen.getByText("3 items")).toBeTruthy();
+	});
+
+	it("stays out of a vault with nothing at risk, unless the list is narrowed to it", () => {
+		bar({}, [item("mail", { health: "strong" })]);
+		expect(atRisk()).toBeNull();
 		cleanup();
-		overview({ health: "atRisk" }, false, [item("mail", { health: "strong" })]);
-		expect((card(/At Risk/) as HTMLButtonElement).disabled).toBe(false);
+		bar({ health: "atRisk" }, [item("mail", { health: "strong" })]);
+		expect(showAll()).toBeTruthy();
+		expect(screen.getByText("No logins at risk.")).toBeTruthy();
 	});
 
-	it("counts reused passwords as At Risk (#210)", () => {
-		overview({ health: "atRisk" }, false, [item("forum", { health: "reused" }), item("mail")]);
-		expect(card(/At Risk/).textContent).toContain("1");
-		expect(screen.getByText("Items (1)")).toBeTruthy();
+	it("counts reused passwords as at risk (#210)", () => {
+		bar({}, [item("forum", { health: "reused" }), item("mail")]);
+		expect(atRisk()?.textContent).toContain("1 at risk");
 	});
 
-	// #294: Strong counted every login not breached or reused, test / letr0237 included.
-	it("counts weak passwords as At Risk, and only strong ones as Strong", () => {
-		overview({}, false, [
+	// #294: weak passwords are at risk too.
+	it("counts weak passwords as at risk", () => {
+		bar({}, [
 			item("game", { health: "weak" }),
 			item("mail", { health: "strong" }),
 			item("unscored"),
 		]);
-		expect(card(/At Risk/).textContent).toContain("1");
-		expect(card(/Strong/).textContent).toContain("1");
+		expect(atRisk()?.textContent).toContain("1 at risk");
 	});
 
-	it("lifts the filter while the Overview is collapsed", () => {
-		overview({ health: "atRisk" }, true);
-		expect(screen.getByText("Items (3)")).toBeTruthy();
+	// The Overview's Strong card is gone, so a filter kept from it would hide items with no way back.
+	it("ignores a Strong filter kept from the old Overview", () => {
+		bar({ health: "strong" }, [item("game", { health: "weak" })]);
+		expect(screen.queryByText("No items found matching your search.")).toBeNull();
 	});
 });
 
@@ -275,12 +270,17 @@ describe("VaultHome same-password list", () => {
 	});
 	afterEach(() => vi.restoreAllMocks());
 
-	function list(search: Partial<typeof DEFAULT_SEARCH>, items: VaultListItem[]) {
+	function list(
+		search: Partial<typeof DEFAULT_SEARCH>,
+		items: VaultListItem[],
+		currentId?: string,
+	) {
 		const onSearchChange = vi.fn();
 		render(
 			<I18nProvider i18n={i18n}>
 				<PlatformProvider platform={platform}>
 					<VaultHome
+						currentId={currentId}
 						items={items}
 						entries={[]}
 						search={{ ...DEFAULT_SEARCH, ...search }}
@@ -291,8 +291,6 @@ describe("VaultHome same-password list", () => {
 						onDeleteEntry={async () => {}}
 						onUseEntry={() => {}}
 						tags={[]}
-						statsCollapsed={false}
-						onToggleStats={() => {}}
 					/>
 				</PlatformProvider>
 			</I18nProvider>,
@@ -326,10 +324,64 @@ describe("VaultHome same-password list", () => {
 		expect(screen.getByText("Show same password")).toBeTruthy();
 	});
 
+	// Two panes: the entry open on the right is marked in the list on the left.
+	it("marks the row of the entry open beside it, and only that one", () => {
+		list({}, shared, "game");
+		const current = screen
+			.getAllByRole("button")
+			.filter((b) => b.getAttribute("aria-current") === "true");
+		expect(current.map((b) => b.getAttribute("aria-label"))).toEqual(["Open game"]);
+	});
+
 	it("lists the group under its own heading, with a way back to everything", () => {
 		const onSearchChange = list({ samePassword: "forum" }, shared);
 		expect(screen.getByText("Same password (2)")).toBeTruthy();
 		fireEvent.click(screen.getByLabelText("Show all items"));
 		expect(onSearchChange).toHaveBeenLastCalledWith({ samePassword: undefined });
+	});
+});
+
+describe("VaultHome with nothing in the vault", () => {
+	function empty(props: { emptyVault?: React.ReactNode; archived?: boolean }) {
+		render(
+			<I18nProvider i18n={i18n}>
+				<PlatformProvider platform={platform}>
+					<VaultHome
+						items={[]}
+						entries={[]}
+						search={{ ...DEFAULT_SEARCH, archived: props.archived ?? false }}
+						onSearchChange={() => {}}
+						onCreate={() => {}}
+						onSelectEntry={() => {}}
+						onEditEntry={() => {}}
+						onDeleteEntry={async () => {}}
+						onUseEntry={() => {}}
+						tags={[]}
+						emptyVault={props.emptyVault}
+					/>
+				</PlatformProvider>
+			</I18nProvider>,
+		);
+	}
+
+	it("shows the ways to fill it in the list's place", () => {
+		empty({ emptyVault: <p>ways to fill it</p> });
+		expect(screen.getByText("ways to fill it")).toBeTruthy();
+		expect(screen.queryByText("Nothing here yet.")).toBeNull();
+		// Nothing to sort or select.
+		expect(screen.queryByLabelText("Select items")).toBeNull();
+	});
+
+	it("only says it's empty when they are beside the list (two panes)", () => {
+		empty({});
+		expect(screen.getByText("Nothing here yet.")).toBeTruthy();
+	});
+
+	it("keeps the archive's own message in the archive", () => {
+		empty({ emptyVault: <p>ways to fill it</p>, archived: true });
+		expect(screen.queryByText("ways to fill it")).toBeNull();
+		expect(screen.getByText(/Nothing is archived/)).toBeTruthy();
+		// The archive toggle stays, the way out of it.
+		expect(screen.getByLabelText("Show archived items")).toBeTruthy();
 	});
 });

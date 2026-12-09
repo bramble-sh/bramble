@@ -1,7 +1,8 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useLayoutEffect } from "react";
 import { useSyncedSettings } from "../../hooks/synced-settings";
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import { nextFreeColor, parseVaultColor, type VaultColor } from "../../vault/vault-colors";
+import { pendingFirstColor, setPendingFirstColor } from "../first-vault-color";
 import { type PaletteId, parsePaletteId } from "../palettes";
 import { useTheme } from "./useTheme";
 
@@ -27,6 +28,7 @@ export const VAULT_PALETTE_KEY = "vault.palette";
  *
  * The colour is kept the same way, except that a vault with none gets one once this device has a
  * second vault, so a single-vault install looks as it did (docs/multiple-vaults.md "Vault colours").
+ * A first vault given a colour on the welcome screen takes it when it first opens.
  * The palette is kept the same way too, and only ever taken from sync: it is written there first.
  */
 export function useVaultIdentitySync(): void {
@@ -62,8 +64,13 @@ export function useVaultIdentitySync(): void {
 	useEffect(() => {
 		if (!synced.ready || local === undefined) return;
 		if (remoteColor === undefined) {
-			if (!several) return;
-			const color = localColor ?? nextFreeColor(othersColors.split(","));
+			// The first vault, opening for the first time, in the colour picked for it on the welcome
+			// screen (first-vault-color.ts). Taken once: a later vault doesn't inherit it.
+			const picked = several ? undefined : pendingFirstColor();
+			if (picked) setPendingFirstColor(undefined);
+			const own = localColor ?? picked;
+			if (!several && !own) return;
+			const color = own ?? nextFreeColor(othersColors.split(","));
 			void synced
 				.set(VAULT_COLOR_KEY, color)
 				.then(() => recolor(color))
@@ -142,11 +149,18 @@ export function useVaultPalette(): PaletteId {
  * no vault of its own. Mounted once, at the app's root.
  */
 export function useShowVaultPalette(): void {
-	const { ready } = useVaultRegistry();
+	const { ready, activeId, vaults } = useVaultRegistry();
 	const palette = useVaultPalette();
-	const { showPalette } = useTheme();
+	const { showPalette, showTint } = useTheme();
+	const color =
+		parseVaultColor(vaults.find((v) => v.id === activeId)?.color) ??
+		(vaults.length === 0 ? pendingFirstColor() : undefined);
 	// Until the list has loaded, the palette last drawn stands (ThemeProvider's `remember`).
 	useEffect(() => {
 		if (ready) showPalette(palette);
 	}, [ready, palette, showPalette]);
+	// The tint follows the shown vault's colour, the same way.
+	useLayoutEffect(() => {
+		if (ready) showTint(color);
+	}, [ready, color, showTint]);
 }

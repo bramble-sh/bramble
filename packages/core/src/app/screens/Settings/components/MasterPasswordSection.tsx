@@ -171,13 +171,7 @@ export function MasterPasswordSection() {
 	};
 
 	return (
-		<div
-			ref={highlightRef}
-			className={cn(
-				"space-y-4",
-				highlighted && "rounded-lg border border-primary/40 bg-primary/5 p-3",
-			)}
-		>
+		<div ref={highlightRef} className={cn("space-y-4", highlighted && "rounded-xl bg-muted p-3")}>
 			{highlighted && (
 				<p className="text-xs text-primary">
 					{hasPasswordSlot ? (
@@ -210,13 +204,12 @@ export function MasterPasswordSection() {
 			</Row>
 
 			{hasPasswordSlot && formMode !== "change" && (
-				<div className="ml-12 mt-2 flex items-center justify-between gap-3 text-xs rounded-md border border-border/40 pl-3 pr-1.5 py-1.5">
-					<span className="truncate text-muted-foreground">
+				<div className="flex items-center justify-between gap-3">
+					<p className="text-sm font-medium">
 						<Trans>Change your master password</Trans>
-					</span>
+					</p>
 					<Button
 						variant="secondary"
-						size="none"
 						onClick={() => {
 							reset();
 							setFormError(null);
@@ -224,7 +217,8 @@ export function MasterPasswordSection() {
 							setWithRecoveryCode(unlockedWithRecoveryCode && hasRecoveryCode);
 							setFormMode("change");
 						}}
-						className="rounded-md px-2.5 py-1 text-xs"
+						size="sm"
+						className="shrink-0"
 					>
 						<Trans>Change</Trans>
 					</Button>
@@ -232,36 +226,36 @@ export function MasterPasswordSection() {
 			)}
 
 			{explainsOff && !hasWebauthnKey && (
-				<p className="text-xs text-muted-foreground pl-12">
+				<p className="-mt-2 text-xs text-muted-foreground">
 					<Trans>Add a key under Tap to unlock before you can turn off the master password.</Trans>
 				</p>
 			)}
 			{explainsOff && onlyHeldByBramble && (
-				<p className="text-xs text-muted-foreground pl-12">
+				<p className="-mt-2 text-xs text-muted-foreground">
 					<Trans>
 						Add a key outside Bramble Desktop before you can turn off the master password.
 					</Trans>
 				</p>
 			)}
 			{explainsOff && hasWebauthnKey && !onlyHeldByBramble && inSyncGroup && (
-				<p className="text-xs text-muted-foreground pl-12">
+				<p className="-mt-2 text-xs text-muted-foreground">
 					<Trans>Pairing devices needs a master password</Trans>
 				</p>
 			)}
 
 			{pwSuccess && !formMode && (
-				<p className="text-xs text-primary pl-12">
+				<p className="text-xs text-primary">
 					{pwSuccess === "changed" ? t`Master password updated.` : t`Master password set.`}
 				</p>
 			)}
 			{pwSuccess === "changed" && othersOld && !formMode && (
-				<p className="text-xs text-muted-foreground pl-12">
+				<p className="text-xs text-muted-foreground">
 					{t`Your other devices still use the old master password. Change it there too.`}
 				</p>
 			)}
 
 			{formMode && (
-				<form className="ml-12 space-y-3 pt-1" onSubmit={handleSubmit(onSubmit)} noValidate>
+				<form className="space-y-3 pt-1" onSubmit={handleSubmit(onSubmit)} noValidate>
 					{formError && (
 						<div
 							ref={formErrorRef}

@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
-import { addLogin, lock, popupUrl, unlock } from "../extension/helpers";
+import { addLogin, lock, popupUrl, toVaultList, unlock } from "../extension/helpers";
 import {
-	back,
 	CONFLICT,
 	type Edit,
 	editEntry,
@@ -68,7 +67,7 @@ async function pairWithSharedLogin(ext: Peer & { extensionId: string }, mobile: 
 		timeout: 90_000,
 	});
 
-	await back(ext.page);
+	await toVaultList(ext.page);
 	await addLogin(ext.page, NAME);
 	await expect(mobile.page.getByText(NAME)).toBeVisible({ timeout: 90_000 });
 }

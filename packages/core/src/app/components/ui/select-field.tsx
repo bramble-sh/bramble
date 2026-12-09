@@ -10,8 +10,8 @@ interface SelectFieldProps extends Omit<ComponentProps<"select">, "id"> {
 }
 
 /**
- * Outlined fieldset/legend field (like TextField) for native <select>. The label
- * always floats since a select always has a value, so the legend notch stays open.
+ * A filled field (like TextField) for a native <select>. A select always has a value, so its
+ * label always sits small in the top of the field.
  */
 export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(function SelectField(
 	{ label, error, className, disabled, children, ...props },
@@ -21,7 +21,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
 	const invalid = Boolean(error);
 	return (
 		<div>
-			<div className="relative">
+			<div className="relative isolate">
 				<select
 					ref={ref}
 					id={id}
@@ -29,7 +29,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
 					aria-invalid={invalid || undefined}
 					className={cn(
 						"peer relative block w-full appearance-none bg-transparent",
-						"px-3 pt-3 pb-3 pr-[calc(8px_+_28px*var(--icon-scale))] text-sm text-foreground cursor-pointer",
+						"px-3.5 pt-[1.1rem] pb-[0.3rem] pr-[calc(8px_+_28px*var(--icon-scale))] text-sm text-foreground cursor-pointer",
 						"outline-none",
 						"disabled:opacity-50 disabled:cursor-not-allowed",
 						className,
@@ -38,19 +38,19 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
 				>
 					{children}
 				</select>
-				<FieldOutline label={label} invalid={invalid} notch="always" />
+				<FieldOutline invalid={invalid} />
 				<label
 					htmlFor={id}
 					className={cn(
-						"pointer-events-none absolute left-3 top-0 -translate-y-1/2 origin-[0]",
-						"whitespace-nowrap truncate max-w-[calc((100%_-_24px)/0.75)]",
-						"text-sm scale-75",
-						invalid ? "text-destructive" : "text-muted-foreground peer-focus:text-primary",
+						"pointer-events-none absolute left-3.5 top-[0.25rem] origin-[0]",
+						"whitespace-nowrap truncate max-w-[calc((100%_-_56px)/0.72)]",
+						"text-sm scale-[0.72]",
+						invalid ? "text-destructive" : "text-muted-foreground",
 					)}
 				>
 					{label}
 				</label>
-				<ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+				<ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
 			</div>
 			{error && <p className="text-xs text-destructive mt-1">{error}</p>}
 		</div>

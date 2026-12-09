@@ -377,30 +377,39 @@ the fill without a second thing to explain.
 ### The menu's look
 
 The menu and the save card draw in the colours the popup draws with: Settings > Appearance's
-**Mode** (light, dark, or System, which follows the OS) and the open vault's **Colors** palette.
-The popup's root hands both to `shell.shareColors`, which keeps them in extension storage as
-`display.colors`, as `shareTextSize` keeps `display.textSize`. Everything that draws over pages
-reads the key itself and follows changes, including an OS scheme change under System:
-`content/theme-colors.ts` for the shadow menu and the save card, and twins in `autofill-ui.ts`
-(the iframe menu) and `corner-field.ts` (the card's Username box). `paintColors` sets the
-`.tp-dark` class and lays the palette's colours for that scheme over Bramble's: card and card text
-for the surface and ink, then muted text, border, primary and destructive. Only hex values reach a
-declaration, as palettes are hex only. With nothing stored, it is Bramble's colours under the OS
-scheme.
+**Mode** (light, dark, or System, which follows the OS), the open vault's **Colors** palette, and
+the open vault's colour as the tint. The popup's root hands all three to `shell.shareColors`, which
+keeps them in extension storage as `display.colors`, as `shareTextSize` keeps `display.textSize`.
+Everything that draws over pages reads the key itself and follows changes, including an OS scheme
+change under System: `content/theme-colors.ts` for the shadow menu and the save card, and twins in
+`autofill-ui.ts` (the iframe menu) and `corner-field.ts` (the card's Username box). `paintColors`
+sets the `.tp-dark` class, a `.tp-tint-*` class for the vault's colour, and lays the palette's
+colours for that scheme over Bramble's: card and card text for the surface and ink, then muted
+text, border, primary and destructive. Only hex values reach a declaration, as palettes are hex
+only. With nothing stored, it is Bramble's colours under the OS scheme, in Bramble's own tint.
 
-Bramble's colours are the theme's popover tokens, kept once in `content/html/theme-tokens.ts` and
-shared by the menu's and the card's stylesheets. The iframe menu and the Username box can't import
+Bramble's colours are the app's popover tokens (`packages/core/src/styles/theme.css`), kept once in
+`content/html/theme-tokens.ts` and shared by the menu's and the card's stylesheets;
+`theme-tokens.test.ts` holds them to the app's. The iframe menu and the Username box can't import
 it, so they carry the block verbatim, and `template-parity.test.ts` holds those copies, and the
-three `paintColors`, equal.
+three `paintColors`, equal. The tint marks only a few things, as in the app: the bar on the row the
+keys are on, links ("New login", "Not now", "Show") and focus rings.
 
-The rest of the menu is fixed: 8px corners (4px on the rows inside), the system font, and a coloured avatar per entry with
-white initials. Its shadow is small and mostly under the card, since the iframe renderer clips
-anything past its own box. The avatar takes one of nine colours, picked from the entry's name by
-`hueFor`, so an entry keeps its colour from site to site. The colours are classes (`.tp-hue-0` to
-`.tp-hue-8`), not a `style` attribute: a page's CSP `style-src` can block an inline style in the
-shadow renderer. Both menu renderers carry the same stylesheet (`autofill-ui.ts` and
-`content/html/dropdown-styles.ts`), and `template-parity.test.ts` holds `hueFor` and the colour
-classes equal in both.
+The rest of the menu is fixed and follows the app: 20px corners (14px on the rows inside), the
+system font, and a round tile per entry with its initials, in the same soft colour the app's list
+gives that entry. `iconFor` picks one of 64 tones from the name exactly as the app's
+`entryIconIndex` does, so an entry keeps its colour from the app to every site. The tones are
+classes (`.tp-ic-0` to `.tp-ic-63`), not a `style` attribute: a page's CSP `style-src` can block an
+inline style in the shadow renderer. Both menu renderers carry the same stylesheet (`autofill-ui.ts`
+and `content/html/dropdown-styles.ts`); `menu-styles-parity.test.ts` holds every rule they share to
+the same declarations, and `template-parity.test.ts` holds `iconFor` and the tones equal in both and
+to the app's. The iframe menu's shadow is drawn by its frame (`picker.ts`, `relay-host.ts`), since a
+frame cut to the menu's box would show a shadow drawn inside it only in the round corners.
+
+The font stays the system's on pages, never the app's bundled Inter: a page's own `@font-face` can
+claim any family name and learn which characters the UI draws (`page-fonts.test.ts`). The save card
+is the app's dialog in the same terms: a bold title with a close button, filled fields with a 3:1
+edge, and a footer of a tinted text button beside a black pill, with "More" on the left.
 
 For a while (#252) the menu sampled the anchor field instead: its corner radius, background, text
 and border colours, and font, so it would look part of each form. It was taken out. A field's
@@ -411,7 +420,7 @@ Settings -> General -> **Dropdown rows** chooses the row layout independently of
 opened. **Comfortable** (the default) gives the entry title the full row, wrapping to a second line
 when it needs one, with the username on the next line; a distinguishing suffix such as "Dad" or
 "Mom" is not the part that gets clipped. **Compact** puts the name and username on one line with a
-30px monogram and 54px rows for density. The comfortable row keeps the 40px avatar, on any field
+28px monogram and 54px rows for density. The comfortable row keeps the 36px avatar, on any field
 height: the density is the setting, never the field's. The keyboard legend is deliberately
 gone: the arrow/Enter path still works, and the shortcut is documented in Settings rather than as
 `↑↓ ⏎ esc` chrome in the menu. A fresh open gets a 160ms unfold; a filtered re-render does not, so

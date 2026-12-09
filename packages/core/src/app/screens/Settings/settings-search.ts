@@ -5,6 +5,10 @@ import { z } from "zod";
 const SETTINGS_TABS = ["general", "security", "backups", "aliases", "sync", "about"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
+/** The Sync tab's pages: the tab itself lists them, one row each. */
+export const SYNC_PAGES = ["devices", "mailbox", "desktop", "browsers"] as const;
+export type SyncPage = (typeof SYNC_PAGES)[number];
+
 const SETTINGS_HIGHLIGHTS = ["master-password", "recovery-code"] as const;
 export type SettingsHighlight = (typeof SETTINGS_HIGHLIGHTS)[number];
 
@@ -15,6 +19,8 @@ export const settingsSearchSchema = z.object({
 	tab: z.enum(SETTINGS_TABS).default("general").catch("general"),
 	// A row to draw the eye to, e.g. the master password after a recovery-code unlock.
 	highlight: z.enum(SETTINGS_HIGHLIGHTS).optional().catch(undefined),
+	// One of the Sync tab's pages, open in place of its list.
+	page: z.enum(SYNC_PAGES).optional().catch(undefined),
 });
 
 /** The highlighted Settings row, and a setter that swaps it without stacking history. */

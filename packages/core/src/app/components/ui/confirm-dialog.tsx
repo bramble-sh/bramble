@@ -46,11 +46,11 @@ export function ConfirmDialog({
 	return (
 		<Modal open={open} onClose={() => !busy && onClose()}>
 			<div className="p-5 space-y-3">
-				<h3 className="text-base">{title}</h3>
+				<h3 className="text-lg leading-snug">{title}</h3>
 				{children}
 				{error && <p className="text-sm text-destructive">{error}</p>}
 				<div className="flex flex-wrap items-center justify-end gap-2 pt-1 text-large:*:grow">
-					<Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>
+					<Button variant="text" size="sm" onClick={onClose} disabled={busy}>
 						<Trans>Cancel</Trans>
 					</Button>
 					<Button

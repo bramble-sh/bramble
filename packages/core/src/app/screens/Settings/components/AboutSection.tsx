@@ -8,7 +8,7 @@ import { REPO_URL } from "../../../repo";
 import { storeReviewUrl } from "../../../review-nudge";
 import { Section } from "./primitives";
 
-const linkClass = "text-primary hover:underline";
+const linkClass = "text-tint-ink font-medium hover:underline";
 
 // Taps on the version that open the dev flag panel, and how long the run may take. The panel's
 // keyboard shortcut cannot be pressed on a phone, and the panel is the only way to arm a
@@ -52,7 +52,7 @@ export function AboutSection() {
 					variant="link"
 					size="none"
 					onClick={onVersionTap}
-					className="text-foreground hover:text-foreground cursor-default"
+					className="text-sm font-normal text-foreground hover:text-foreground cursor-default"
 				>
 					{shell.version}
 				</Button>

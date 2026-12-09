@@ -52,7 +52,7 @@ export function UpdatesSection() {
 		if (!shell.updatesManagedExternally?.()) return null;
 		return (
 			<Section icon={<RefreshCw className="w-4 h-4 text-primary" />} title={t`Updates`}>
-				<p className="text-sm text-muted-foreground">
+				<p className="text-xs text-muted-foreground leading-snug">
 					<Trans>
 						This copy of Bramble is kept up to date by your system's package manager. Updating your
 						system updates Bramble with it.

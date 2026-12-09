@@ -1,10 +1,13 @@
 import { type Browser, chromium, type Page } from "@playwright/test";
 import {
 	createVault,
+	deviceRows,
 	enterCode,
 	expect,
+	expectPaired,
 	gotoSync,
 	invite,
+	PHONE_SIZE,
 	PW,
 	pairingCodeField,
 	test,
@@ -20,7 +23,7 @@ import {
 const MOBILE_URL = process.env.MOBILE_APP_URL ?? "http://localhost:5199";
 
 async function openApp(browser: Browser): Promise<Page> {
-	const page = await (await browser.newContext()).newPage();
+	const page = await (await browser.newContext({ viewport: PHONE_SIZE })).newPage();
 	await page.goto(MOBILE_URL, { waitUntil: "domcontentloaded" });
 	await page.locator("#root").waitFor();
 	return page;
@@ -37,9 +40,9 @@ async function join(inviter: Page, joiner: Page, code: string): Promise<void> {
 	});
 }
 
-/** A second code, once a device has joined and the button reads "Add another device". */
+/** A second code, once a device has joined. */
 async function inviteAgain(page: Page): Promise<string> {
-	await page.getByRole("button", { name: /^Add another device$/i }).click();
+	await page.getByRole("button", { name: /^Add a device$/i }).click();
 	await page.locator('input[type="password"]').first().fill(PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
 	await expect(pairingCodeField(page)).toBeVisible();
@@ -74,21 +77,19 @@ test("a phone that deletes its vault and joins again is listed once, by its name
 
 		const phone = await openApp(browser);
 		await join(inviter, phone, await invite(inviter));
-		await expect(inviter.getByText("Synced · 2 devices")).toBeVisible({ timeout: 90_000 });
+		await expectPaired(inviter, 2);
 		// This device sorts first, so the phone is the second row.
-		await inviter
-			.getByRole("button", { name: /^Rename / })
-			.nth(1)
-			.click();
+		await deviceRows(inviter).nth(1).click();
+		await inviter.getByRole("menuitem", { name: "Rename" }).click();
 		await inviter.getByLabel("Device name").fill("Laptop");
 		await inviter.getByLabel("Device name").press("Enter");
-		await expect(inviter.getByRole("button", { name: "Rename Laptop" })).toBeVisible();
+		await expect(inviter.getByRole("button", { name: "Options for Laptop" })).toBeVisible();
 
 		await deleteVault(phone);
 		await join(inviter, phone, await inviteAgain(inviter));
 
-		await expect(inviter.getByText("Synced · 2 devices")).toBeVisible({ timeout: 90_000 });
-		await expect(inviter.getByRole("button", { name: "Rename Laptop" })).toBeVisible({
+		await expectPaired(inviter, 2);
+		await expect(inviter.getByRole("button", { name: "Options for Laptop" })).toBeVisible({
 			timeout: 90_000,
 		});
 		await gotoSync(phone);

@@ -603,13 +603,18 @@ plaintext, and a conflict loser still drops its rows like any other edit.
 
 ## Device management & revocation
 
-The Settings "Device sync" panel (shared `SyncConnectSection`, so extension + mobile get it) is
-state-aware: not-in-a-group shows add/join; in-a-group shows a status dot, the **devices list**
-(label, key fingerprint, added date, a "this device" marker keyed by public key), a per-device
-**remove**, **Disconnect** (leave the group, go offline-only), and a demoted "Add another device".
-Source of truth is the persisted `sync.group` roster.
+Settings → Sync lists the ways a vault syncs (Devices, Mailbox, and the desktop link: Desktop app
+in the extension, Browsers in the desktop app), each a row with a line of status and a page of its
+own (`screens/Settings/sync/`, the `page` search param). The Devices page (shared
+`SyncConnectSection`, so every platform gets it) draws nothing until the group is read, then is
+state-aware: not-in-a-group shows one line, Add a device and, on the extension, Join a device
+(setup's join, since joining makes a vault of its own); in-a-group shows any waiting device as a
+card, a status line with Sync now, the **devices list** (label, key fingerprint, added date, a
+"this device" marker keyed by public key, Rename and Remove in a ⋯ menu), Add a device, Advanced
+(the relays, the sync log, Pair again) and **Stop syncing this device** (leave the group, go
+offline-only). Source of truth is the persisted `sync.group` roster.
 
-- **Remove (revoke), built.** A trash icon on each non-"this device" row → confirm →
+- **Remove (revoke), built.** Remove in each non-"this device" row's menu → confirm →
   `useVault.removeDevice(id)` → a roster `revoked` tombstone (`revokeDevice`) persisted to
   `sync.group`. The roster CRDT already drops revoked ids from `devices` (`mergeRosters` /
   `activeDevices`), and roster-sync auth checks membership in `devices`, so a revoked key is

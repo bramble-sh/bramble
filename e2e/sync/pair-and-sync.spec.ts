@@ -1,6 +1,15 @@
 import type { Page } from "@playwright/test";
-import { popupUrl } from "../extension/helpers";
-import { createVault, enterCode, expect, gotoSync, invite, test, useLocalRelay } from "./fixtures";
+import { popupUrl, toVaultList } from "../extension/helpers";
+import {
+	createVault,
+	enterCode,
+	expect,
+	expectPaired,
+	gotoSync,
+	invite,
+	test,
+	useLocalRelay,
+} from "./fixtures";
 
 // Two real peers — the browser extension and the mobile app — pairing over WebRTC through a local
 // signaling relay, then merging a vault. Closes the gap e2e/README.md flagged as "a further step".
@@ -35,13 +44,10 @@ async function gotoAliases(page: Page): Promise<void> {
 	await tab.click();
 }
 
-/** Back to the vault list, so a later action can reach the entry UI. */
+/** Back to the vault list, so a later action can reach the entry UI. Back follows history, which
+ * from Settings can be one of Sync's pages, so this goes by the header's ring. */
 async function leaveSettings(page: Page): Promise<void> {
-	await page
-		.getByRole("button", { name: /^(Back|Go back)/i })
-		.first()
-		.click();
-	await expect(page.getByRole("button", { name: /Add New/i })).toBeVisible();
+	await toVaultList(page);
 }
 
 /**
@@ -120,8 +126,8 @@ test("the extension and the mobile app pair over a real relay and share a vault"
 	await expect(mobile.page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible({
 		timeout: 90_000,
 	});
-	// And the inviter's roster gains the peer.
-	await expect(ext.page.getByText(/THIS DEVICE/i)).toBeVisible();
+	// And the inviter's roster gains the peer: two devices, this one and the phone.
+	await expectPaired(ext.page, 2);
 
 	// --- the payoff: the joiner can actually READ the inviter's data ---
 	// Decrypted with the key it was handed, which is the outcome issue #27 destroys: slots and

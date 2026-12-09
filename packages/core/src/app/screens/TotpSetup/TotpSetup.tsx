@@ -1,7 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { AlertTriangle, KeyRound, type LucideIcon, Search, ShieldCheck } from "lucide-react";
+import { AlertTriangle, KeyRound, type LucideIcon, Search } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { ParsedTotp, QrScanFailure } from "../../../util/totp";
+import { RowTile } from "../../components/list-row";
 import { TotpCode } from "../../components/TotpCode";
 import { Button } from "../../components/ui/button";
 import { InlineConfirm } from "../../components/ui/inline-confirm";
@@ -80,19 +81,14 @@ export function TotpSetup({
 
 	return (
 		<main className="flex-1 min-h-0 flex flex-col w-full max-w-5xl mx-auto px-4 py-5">
-			<div className="mb-4 flex items-start gap-3">
-				<div className="icon-sized shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-					<ShieldCheck className="w-5 h-5 text-primary" />
-				</div>
-				<div className="min-w-0">
-					<h2 className="text-base">
-						<Trans>Add 2FA code</Trans>
-					</h2>
-					{about && <p className="text-sm text-muted-foreground truncate">{about}</p>}
-				</div>
+			<div className="mb-4 min-w-0">
+				<h2 className="font-heading text-2xl leading-tight">
+					<Trans>Add 2FA code</Trans>
+				</h2>
+				{about && <p className="mt-0.5 text-sm text-muted-foreground truncate">{about}</p>}
 			</div>
 
-			<section className="mb-4 rounded-lg border border-border/50 bg-card/50 px-4 py-3 space-y-1">
+			<section className="mb-4 rounded-lg bg-input-background px-4 py-3 space-y-1 forced-colors:border">
 				<p className="text-xs text-muted-foreground">
 					<Trans>Current code</Trans>
 				</p>
@@ -136,7 +132,7 @@ export function TotpSetup({
 							)
 						) : suggested.length > 0 ? (
 							<>
-								<p className="mb-2 px-1 text-xs font-medium text-muted-foreground">
+								<p className="mb-1.5 px-2 text-xs italic text-muted-foreground">
 									<Trans>Suggested</Trans>
 								</p>
 								<TargetList targets={suggested} busy={busy} onAdd={add} />
@@ -197,18 +193,19 @@ function TargetList({
 }) {
 	const { t } = useLingui();
 	return (
-		<ul className="space-y-1">
+		<ul className="border-t border-border">
 			{targets.map((target) => (
-				<li
-					key={target.id}
-					className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-border/50 bg-card/50"
-				>
-					<span className="icon-sized shrink-0 w-9 h-9 rounded-lg bg-muted flex items-center justify-center text-xs text-muted-foreground">
+				<li key={target.id} className="flex items-center gap-3 border-b border-border px-2 py-2.5">
+					<RowTile name={target.name}>
 						{target.initials ?? <target.icon className="w-4 h-4" />}
-					</span>
+					</RowTile>
 					<span className="min-w-0 flex-1">
-						<span className="block truncate text-sm">{target.name}</span>
-						<span className="block truncate text-xs text-muted-foreground">{target.secondary}</span>
+						<span className="block truncate text-base font-semibold leading-tight">
+							{target.name}
+						</span>
+						<span className="block truncate text-xs leading-snug text-muted-foreground">
+							{target.secondary}
+						</span>
 					</span>
 					{/* Asked here, not after: replacing loses a key that presumably still works. The
 					    question shows only where it fits beside the buttons without pushing the name out. */}
@@ -286,10 +283,10 @@ export function TotpSetupFailure({
 
 	return (
 		<main className="flex-1 min-h-0 flex flex-col items-center justify-center w-full max-w-md mx-auto px-6 text-center">
-			<div className="icon-sized w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
-				<KeyRound className="w-6 h-6 text-destructive" />
+			<div className="icon-sized size-14 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
+				<KeyRound className="size-7 text-destructive" />
 			</div>
-			<h2 className="text-base mb-2">
+			<h2 className="font-heading text-2xl leading-tight mb-2">
 				<Trans>Can't save this code</Trans>
 			</h2>
 			<p className="text-sm text-muted-foreground mb-6">{explain()}</p>

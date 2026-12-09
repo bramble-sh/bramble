@@ -129,7 +129,7 @@ export const NotesField = forwardRef<HTMLTextAreaElement, TextAreaProps>(functio
 				<Button
 					variant="ghost"
 					size="none"
-					className={cn(tool, "ml-auto", preview !== null && "bg-accent text-foreground")}
+					className={cn(tool, "ml-auto", preview !== null && "bg-muted text-foreground")}
 					aria-label={t`Preview`}
 					title={t`Preview`}
 					aria-pressed={preview !== null}

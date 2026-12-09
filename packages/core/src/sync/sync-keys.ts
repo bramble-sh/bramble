@@ -2,8 +2,9 @@ import type { StorageAdapter } from "../adapters/storage";
 import { parseRegistry, VAULT_REGISTRY_KEY } from "../vault/vault-registry";
 import { withSyncGroupLock } from "./group-lock";
 import type { RosterPayload } from "./roster";
+import { isRelayUrl } from "./transport/relay-url";
 
-// Per-vault sync metadata keys. Ten of the twelve `sync.*` keys belong to one vault's sync
+// Per-vault sync metadata keys. Eleven of the thirteen `sync.*` keys belong to one vault's sync
 // identity (its group + this device's roster membership); `sync.relay` / `sync.iceUrl` are
 // device-global endpoints and are NOT namespaced. Every vault's sync value is stored under a
 // key namespaced by its id (`<base>:<vaultId>`). See docs/multiple-vaults.md.
@@ -12,6 +13,7 @@ import type { RosterPayload } from "./roster";
 export const PER_VAULT_SYNC_KEYS = [
 	"sync.group",
 	"sync.lastSyncedAt",
+	"sync.stopped",
 	"sync.deviceId",
 	"sync.deviceKeypair",
 	"sync.signingKey",
@@ -123,6 +125,28 @@ export function recoverHeldGroup(
  */
 export function syncKeyFor(flatKey: string, vaultId: string): string {
 	return `${flatKey}:${vaultId}`;
+}
+
+/** Why this device's sync of a vault didn't start: the relay address can't be a relay, or
+ * something else, which the log says. Stored under `sync.stopped` until a start succeeds. */
+export type SyncStopped = "relay" | "failed";
+
+/** What's stored under `sync.stopped`, or null for anything else. */
+export function readSyncStopped(value: unknown): SyncStopped | null {
+	return value === "relay" || value === "failed" ? value : null;
+}
+
+/** Record how a sync start went for the Devices page: cleared once one starts, else why not.
+ * `relayUrl` is the address it started with. */
+export function noteSyncStart(
+	storage: Pick<StorageAdapter, "setMeta" | "removeMeta">,
+	vaultId: string,
+	relayUrl: string,
+	started: boolean,
+): Promise<void> {
+	const key = syncKeyFor("sync.stopped", vaultId);
+	if (started) return storage.removeMeta(key);
+	return storage.setMeta<SyncStopped>(key, isRelayUrl(relayUrl) ? "failed" : "relay");
 }
 
 interface SyncGroup {

@@ -38,7 +38,15 @@ afterEach(cleanup);
 function mount() {
 	render(
 		<I18nProvider i18n={i18n}>
-			<PlatformProvider platform={{ shell: { openSetup: h.openSetup } } as unknown as Platform}>
+			<PlatformProvider
+				platform={
+					{
+						shell: { openSetup: h.openSetup },
+						// No sync kept for either vault.
+						storage: { getMeta: async () => undefined },
+					} as unknown as Platform
+				}
+			>
 				<ToastProvider>
 					<VaultSwitcher />
 				</ToastProvider>
@@ -48,11 +56,17 @@ function mount() {
 	fireEvent.click(screen.getByTestId("active-vault-label"));
 }
 
-it("shows the open vault's name, and lists every vault with that one marked", () => {
+it("shows the open vault's name, and lists every vault with that one marked", async () => {
 	mount();
 	expect(screen.getByTestId("active-vault-label").textContent).toBe("Personal");
 	const items = screen.getAllByRole("menuitem").map((i) => i.textContent);
-	expect(items).toEqual(["Personal", "Vault 2", "Add a vault"]);
+	expect(items).toEqual([
+		expect.stringContaining("Personal"),
+		expect.stringContaining("Vault 2"),
+		"Add a vault",
+	]);
+	// Each with its sync under its name.
+	expect(await screen.findAllByText("This device only")).toHaveLength(2);
 	expect(screen.getByRole("menuitem", { name: /Personal/ }).getAttribute("aria-current")).toBe(
 		"true",
 	);

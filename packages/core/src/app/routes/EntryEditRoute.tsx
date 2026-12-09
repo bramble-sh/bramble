@@ -41,8 +41,6 @@ export function EntryEditRoute() {
 	}, [readOnly, navigate, entryId]);
 	if (!entry || readOnly) return null;
 
-	const mode = getEntryMode(entry.type);
-
 	const handleSave = async (edited: EntryData) => {
 		const before = opened?.data ?? entry;
 		// The form returns each field it edits, cleared ones included; everything else the opened
@@ -74,7 +72,6 @@ export function EntryEditRoute() {
 				}
 				draftValues={draft?.values}
 				registerDraft={registerDraft}
-				submitLabel={`Update ${mode.label}`}
 				onBack={back ?? (() => navigate({ to: "/vault/$entryId", params: { entryId } }))}
 				onSave={handleSave}
 			/>

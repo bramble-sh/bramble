@@ -48,7 +48,7 @@ export interface VaultRegistryValue {
 	/** Clear the active selection so the picker is shown again (e.g. "switch vault"). */
 	clearSelection: () => void;
 	/** Register a new empty vault record and select it; returns its id. The blob is written separately. */
-	createRecord: (label?: string) => Promise<string>;
+	createRecord: (label?: string, color?: VaultColor) => Promise<string>;
 	// rename/remove take no target id: they only ever act on the active vault, so a vault
 	// can never rename or delete another vault.
 	/** Rename the active vault (write-through to storage). */
@@ -163,7 +163,7 @@ export function VaultRegistryProvider({
 	);
 
 	const createRecord = useCallback(
-		async (label = "") => {
+		async (label = "", color?: VaultColor) => {
 			const id = crypto.randomUUID();
 			// Fresh: another window's delete or add since this render would otherwise be undone, or
 			// its number handed out twice.
@@ -172,7 +172,9 @@ export function VaultRegistryProvider({
 			// the vault itself: at worst a new user sees one What's new card.
 			if (current.vaults.length === 0)
 				await markFreshInstall(storage, shell.version ?? "").catch(() => {});
-			await persist(addVault(current, { id, label, createdAt: Date.now() }));
+			await persist(
+				addVault(current, { id, label, createdAt: Date.now(), ...(color && { color }) }),
+			);
 			setActiveId(id);
 			return id;
 		},

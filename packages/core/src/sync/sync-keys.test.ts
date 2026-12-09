@@ -1,12 +1,55 @@
 import { describe, expect, it } from "vitest";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
-import { holdGroup, returnGroup, syncKeyFor, vaultSyncGroups } from "./sync-keys";
+import {
+	holdGroup,
+	noteSyncStart,
+	readSyncStopped,
+	returnGroup,
+	syncKeyFor,
+	vaultSyncGroups,
+} from "./sync-keys";
 
 describe("syncKeyFor", () => {
 	it("namespaces every vault's sync key by id", () => {
 		expect(syncKeyFor("sync.group", "a")).toBe("sync.group:a");
 		expect(syncKeyFor("sync.deviceKeypair", "a")).toBe("sync.deviceKeypair:a");
 		expect(syncKeyFor("sync.deviceId", "b")).toBe("sync.deviceId:b");
+	});
+});
+
+describe("noting how a sync start went", () => {
+	const store = () => {
+		const meta: Record<string, unknown> = {};
+		return {
+			meta,
+			setMeta: async <T>(k: string, v: T) => {
+				meta[k] = v;
+			},
+			removeMeta: async (k: string) => {
+				delete meta[k];
+			},
+		};
+	};
+
+	it("blames the relay address when it can't be a relay, and anything else otherwise", async () => {
+		const s = store();
+		await noteSyncStart(s, "a", "relay.example.com", false);
+		await noteSyncStart(s, "b", "wss://relay.example.com", false);
+		expect(s.meta).toEqual({ "sync.stopped:a": "relay", "sync.stopped:b": "failed" });
+	});
+
+	it("clears it once a start succeeds, for that vault only", async () => {
+		const s = store();
+		await noteSyncStart(s, "a", "nope", false);
+		await noteSyncStart(s, "b", "nope", false);
+		await noteSyncStart(s, "a", "wss://relay.example.com", true);
+		expect(s.meta).toEqual({ "sync.stopped:b": "relay" });
+	});
+
+	it("reads back only what it writes", () => {
+		expect(readSyncStopped("relay")).toBe("relay");
+		expect(readSyncStopped("failed")).toBe("failed");
+		for (const v of [undefined, null, "", "Relay", 1, {}]) expect(readSyncStopped(v)).toBeNull();
 	});
 });
 

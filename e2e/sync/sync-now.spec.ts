@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, gotoSync, pairWithPhone, test } from "./fixtures";
+import { expect, expectPaired, gotoSync, openAdvanced, pairWithPhone, test } from "./fixtures";
 
 // Issue #230: "Sync now" restarts sync without a lock and unlock, and the log says when each line
 // happened and which device it means. Unit tests pin each host's restart; only this proves a
@@ -9,6 +9,8 @@ import { expect, gotoSync, pairWithPhone, test } from "./fixtures";
 const syncedLines = (page: Page) => page.getByText(/^synced with \S{8} \(.+\) ✅$/);
 
 async function syncNowFindsThePeerAgain(page: Page): Promise<void> {
+	// The log sits under the Devices page's Advanced.
+	await openAdvanced(page);
 	const synced = syncedLines(page);
 	await expect(synced.first()).toBeVisible({ timeout: 90_000 });
 	const before = await synced.count();
@@ -25,7 +27,7 @@ async function syncNowFindsThePeerAgain(page: Page): Promise<void> {
 
 test("Sync now finds the other device again, and the log names it", async ({ ext, mobile }) => {
 	await pairWithPhone(ext, mobile);
-	await expect(ext.page.getByText("Synced · 2 devices")).toBeVisible({ timeout: 90_000 });
+	await expectPaired(ext.page, 2);
 	await syncNowFindsThePeerAgain(ext.page);
 
 	await gotoSync(mobile.page);

@@ -7,7 +7,7 @@ import { displayLabel } from "../../vault/vault-registry";
 import { useVaultTransfer } from "../hooks/useVaultTransfer";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
-import { Modal } from "./ui/modal";
+import { Modal, ModalHeader } from "./ui/modal";
 import { VaultChoiceList } from "./VaultChoiceList";
 
 /** Move entries into another vault, or copy them with "Keep a copy" ticked. */
@@ -56,14 +56,18 @@ export function MoveEntriesDialog({
 
 	return (
 		<Modal open={open} onClose={() => !busy && onClose()} className="max-w-sm">
-			<div className="p-5 space-y-4">
-				<h2 className="text-base font-medium">
-					{keep ? (
-						<Plural value={count} one="Copy # entry to" other="Copy # entries to" />
-					) : (
-						<Plural value={count} one="Move # entry to" other="Move # entries to" />
-					)}
-				</h2>
+			<div className="px-4.5 pt-4 pb-4.5 space-y-3">
+				<ModalHeader
+					title={
+						keep ? (
+							<Plural value={count} one="Copy # entry to" other="Copy # entries to" />
+						) : (
+							<Plural value={count} one="Move # entry to" other="Move # entries to" />
+						)
+					}
+					onClose={onClose}
+					disabled={busy}
+				/>
 				<VaultChoiceList
 					exclude={activeId}
 					disabled={busy || blocked}
@@ -87,7 +91,13 @@ export function MoveEntriesDialog({
 				)}
 				{error && <p className="text-xs text-destructive">{error}</p>}
 				<div className="flex justify-end">
-					<Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>
+					<Button
+						variant="text"
+						size="none"
+						onClick={onClose}
+						disabled={busy}
+						className="py-1 text-base"
+					>
 						<Trans>Cancel</Trans>
 					</Button>
 				</div>

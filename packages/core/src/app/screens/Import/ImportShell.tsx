@@ -1,5 +1,5 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { ArrowLeft, ArrowLeftRight, Check, Loader2, ShieldCheck, Upload } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Loader2, ShieldCheck, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fileSource } from "../../../backup/restore";
 import { usePlatform } from "../../../context/PlatformContext";
@@ -27,7 +27,10 @@ import { splitAlreadyImported } from "../../../vault/entry-identity";
 import { plaintextSize } from "../../../vault/file-mutations";
 import { importTag } from "../../../vault/tags";
 import { FilePickerRow } from "../../components/FilePickerRow";
+import { DoneMark } from "../../components/GlyphHeader";
+import { LIST_ROW, RowTile } from "../../components/list-row";
 import { Button } from "../../components/ui/button";
+import { cn } from "../../components/ui/utils";
 import { VaultChoiceList } from "../../components/VaultChoiceList";
 import { useCanAddFiles } from "../../hooks/useCanAddFiles";
 import { Header } from "./components/Header";
@@ -272,7 +275,7 @@ export function ImportShell({
 		return (
 			<Shell onClose={onClose}>
 				<Header subtitle={t`You need a vault before you can import into it`} />
-				<div className="rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm p-6 text-center space-y-4">
+				<div className="text-center space-y-4">
 					<p className="text-sm text-muted-foreground">
 						<Trans>Set up your {shell.appName} vault first, then come back to import.</Trans>
 					</p>
@@ -294,11 +297,9 @@ export function ImportShell({
 	if (imported !== null) {
 		return (
 			<Shell onClose={onClose}>
-				<div className="rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm p-8 text-center space-y-3">
-					<div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-linear-to-br from-primary to-primary/80">
-						<Check className="w-7 h-7 text-primary-foreground" />
-					</div>
-					<h1 className="text-2xl">
+				<div className="text-center space-y-3">
+					<DoneMark />
+					<h1 className="font-heading text-2xl leading-tight">
 						{imported > 0 ? (
 							<Trans>Imported {imported} items</Trans>
 						) : (
@@ -509,14 +510,14 @@ export function ImportShell({
 		return (
 			<Shell onClose={onClose}>
 				<Header subtitle={t`Review what we found in your ${provider.label} export`} />
-				<div className="rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-					<div className="p-4 space-y-3">
+				<div>
+					<div className="space-y-3">
 						<div className="flex items-center gap-2.5">
-							<ShieldCheck className="w-5 h-5 text-primary shrink-0" />
-							<p className="text-sm">
+							<ShieldCheck className="w-5 h-5 text-tint-ink shrink-0" />
+							<p className="text-base">
 								{result.imported.length > 0 ? (
 									<Trans>
-										<span className="text-base">{result.imported.length}</span> items ready to
+										<span className="font-semibold">{result.imported.length}</span> items ready to
 										import
 									</Trans>
 								) : (
@@ -599,9 +600,9 @@ export function ImportShell({
 						)}
 						{error && <p className="text-xs text-destructive">{error}</p>}
 					</div>
-					<div className="p-4 bg-muted/30 border-t border-border/50 flex items-center justify-between gap-3">
+					<div className="mt-5 pt-4 border-t border-border flex items-center justify-between gap-3">
 						<Button
-							variant="secondary"
+							variant="text"
 							size="none"
 							onClick={() => {
 								release();
@@ -611,14 +612,15 @@ export function ImportShell({
 								setError(null);
 							}}
 							disabled={busy}
-							className="px-4 py-2 text-sm hover:bg-background/50"
+							className="gap-1.5 px-2 py-1 text-sm"
 						>
 							<ArrowLeft className="w-3.5 h-3.5" />
 							<Trans>Choose another file</Trans>
 						</Button>
 						<Button
 							variant="primary"
-							size="md"
+							size="none"
+							className="px-4 py-2 text-sm font-semibold"
 							onClick={runImport}
 							disabled={busy || (result.imported.length === 0 && attachments.length === 0)}
 						>
@@ -671,7 +673,7 @@ export function ImportShell({
 						: t`Bring your logins, cards and notes over from another manager`
 				}
 			/>
-			<div className="space-y-2.5">
+			<div className="border-t border-border">
 				{providers.map((p) =>
 					p.viaSystem ? (
 						<button
@@ -679,24 +681,27 @@ export function ImportShell({
 							type="button"
 							disabled={busy || exchangeBlocked !== null}
 							onClick={() => void onSystemTransfer(p)}
-							className="w-full flex items-center gap-3 p-4 rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm text-left hover:border-border hover:bg-card/80 active:scale-[0.99] transition-all disabled:opacity-60"
+							className={cn(LIST_ROW, "disabled:opacity-60 disabled:cursor-default")}
 						>
-							<div className="icon-sized flex items-center justify-center w-10 h-10 rounded-lg bg-linear-to-br from-primary/20 to-primary/10 shrink-0">
-								<ArrowLeftRight className="w-4 h-4 text-primary" />
-							</div>
+							<RowTile>
+								<ArrowLeftRight className="w-4 h-4" />
+							</RowTile>
 							<div className="min-w-0 flex-1">
-								<p className="text-sm">{p.label}</p>
-								<p className="text-xs text-muted-foreground">{exchangeBlocked ?? p.blurb}</p>
+								<p className="text-base font-semibold leading-tight">{p.label}</p>
+								<p className="text-xs leading-snug text-muted-foreground">
+									{exchangeBlocked ?? p.blurb}
+								</p>
 							</div>
 						</button>
 					) : (
 						<FilePickerRow
 							key={p.id}
 							accept={p.accept}
-							icon={<span className="text-sm text-primary">{p.label.charAt(0)}</span>}
+							icon={p.label.charAt(0).toUpperCase()}
+							iconName={p.label}
 							title={p.label}
 							subtitle={p.blurb}
-							trailing={<Upload className="w-4 h-4 text-muted-foreground shrink-0" />}
+							trailing={<Upload className="flex-none w-4 h-4 text-muted-foreground" />}
 							onPick={(file) => onFile(p, file)}
 						/>
 					),

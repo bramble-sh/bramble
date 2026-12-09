@@ -6,6 +6,8 @@ import { KeyRound } from "lucide-react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../context/PlatformContext";
 import type { Target } from "../../flags";
+import { TEXT_SIZE_KEY } from "../display";
+import { DisplayProvider } from "../hooks/useDisplay";
 import { EntryRow } from "./EntryRow";
 
 afterEach(cleanup);
@@ -111,6 +113,47 @@ describe("EntryRow risk badge", () => {
 });
 
 // The badge can't find the other login, and search doesn't match passwords.
+// WebKit and Blink break at <wbr> even inside nowrap: a long email beside a badge ran onto three
+// lines over the next row instead of ending in "…".
+describe("EntryRow address line", () => {
+	const wbrs = () => document.querySelectorAll("[data-entry-row] p wbr").length;
+	const mountAt = (textSize?: string) => {
+		if (textSize) localStorage.setItem(TEXT_SIZE_KEY, textSize);
+		const platform = { ...platformFor("ios"), shell: {} } as unknown as Platform;
+		render(
+			<I18nProvider i18n={i18n}>
+				<PlatformProvider platform={platform}>
+					<DisplayProvider>
+						<EntryRow
+							id="e1"
+							name="Netflix"
+							secondary="someone.long@example.com"
+							risk="reused"
+							icon={KeyRound}
+							copyItems={[]}
+							onSelect={() => {}}
+							onEdit={() => {}}
+							onDelete={async () => {}}
+						/>
+					</DisplayProvider>
+				</PlatformProvider>
+			</I18nProvider>,
+		);
+	};
+	afterEach(() => localStorage.clear());
+
+	it("stays one line at the default size, with no break points", () => {
+		mountAt();
+		expect(screen.getByText("someone.long@example.com")).toBeTruthy();
+		expect(wbrs()).toBe(0);
+	});
+
+	it("breaks where an address reads naturally once larger text lets it wrap", () => {
+		mountAt("1.5");
+		expect(wbrs()).toBeGreaterThan(0);
+	});
+});
+
 describe("EntryRow same-password menu item", () => {
 	it("lists the logins sharing the password", () => {
 		const onShowReused = vi.fn();

@@ -8,9 +8,11 @@ interface ToggleProps {
 }
 
 /**
- * Switch-style toggle button. The knob keeps an even 2px gap to the track on every side. Windows
- * contrast themes drop background colours, which took the knob and the fill with them and left on
- * and off looking the same: there the knob and an "on" fill are drawn in the theme's own colours.
+ * A switch. Off is an outlined track with a small grey knob; on, the track fills with the tint
+ * (its deep shade in light mode, with a white knob; the pastel in dark mode, with a knob in the
+ * page colour) and the knob grows. Every pair clears 3:1. Windows contrast themes drop background
+ * colours, which would leave on and off looking the same: there the knob and an "on" fill are
+ * drawn in the theme's own colours.
  */
 export function Toggle({ checked, onChange, label, disabled = false }: ToggleProps) {
 	return (
@@ -21,19 +23,19 @@ export function Toggle({ checked, onChange, label, disabled = false }: TogglePro
 			aria-label={label}
 			aria-pressed={checked}
 			className={cn(
-				"relative shrink-0 w-11 h-6 rounded-full border transition-all disabled:opacity-40 disabled:cursor-not-allowed",
-				"forced-colors:border-[ButtonText]",
+				"relative shrink-0 w-[46px] h-[28px] rounded-full transition-[background-color,box-shadow] duration-150 disabled:opacity-40 disabled:cursor-not-allowed",
+				"forced-colors:border forced-colors:border-[ButtonText]",
 				checked
-					? "bg-primary border-primary/20 forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:border-[Highlight]"
-					: "bg-muted border-input-border",
+					? "bg-tint-ink dark:bg-tint forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:border-[Highlight]"
+					: "shadow-[inset_0_0_0_1.5px_var(--input-border)]",
 			)}
 		>
 			<span
 				className={cn(
-					"absolute top-1/2 -translate-y-1/2 size-4.5 rounded-full bg-card shadow-sm transition-all forced-colors:forced-color-adjust-none",
+					"absolute top-1/2 -translate-y-1/2 rounded-full transition-all duration-150 forced-colors:forced-color-adjust-none",
 					checked
-						? "left-5.5 dark:bg-primary-foreground forced-colors:bg-[HighlightText]"
-						: "left-0.5 dark:bg-card-foreground forced-colors:bg-[ButtonText]",
+						? "left-[20px] size-[24px] bg-white shadow-sm dark:left-[22px] dark:size-[20px] dark:bg-background dark:shadow-none forced-colors:bg-[HighlightText]"
+						: "left-[6px] size-[16px] bg-muted-foreground forced-colors:bg-[ButtonText]",
 				)}
 			/>
 		</button>

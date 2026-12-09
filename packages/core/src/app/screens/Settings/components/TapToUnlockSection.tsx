@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Fingerprint, KeyRound, Zap } from "lucide-react";
+import { Fingerprint, KeyRound, Tag, Zap } from "lucide-react";
 import { useCallback, useState } from "react";
 import { SecurityKeyError } from "../../../../adapters/security-key";
 import { useCan } from "../../../../context/PlatformContext";
@@ -11,6 +11,8 @@ import { displayLabel } from "../../../../vault/vault-registry";
 import type { WebauthnKeyKind } from "../../../../vault/webauthn-ceremony";
 import { Button } from "../../../components/ui/button";
 import { InlineConfirm } from "../../../components/ui/inline-confirm";
+import { Modal, ModalHeader } from "../../../components/ui/modal";
+import { TextField } from "../../../components/ui/text-field";
 import { Toggle } from "../../../components/ui/toggle";
 import { securityKeyErrorText } from "../../../hooks/useSecurityKeyPin";
 import { useWebauthnHandoff, type WebauthnHandoff } from "../../../hooks/useWebauthnHandoff";
@@ -75,6 +77,13 @@ export function TapToUnlockSection() {
 	);
 	const { mustHandOff, handOff } = useWebauthnHandoff(onResume);
 
+	const closeAdd = () => {
+		if (busy !== null) return;
+		setAdding(false);
+		setLabel("");
+		setError(null);
+	};
+
 	const handleAdd = (kind: WebauthnKeyKind) => {
 		const named = label.trim() || (kind === "platform" ? defaultPlatformName() : t`Security key`);
 		if (mustHandOff) {
@@ -115,26 +124,24 @@ export function TapToUnlockSection() {
 							: t`Use Touch ID or Windows Hello instead of typing your master password.`
 				}
 			>
-				{!adding ? (
-					<Button
-						variant="secondary"
-						size="sm"
-						onClick={() => {
-							setError(null);
-							setAdding(true);
-						}}
-					>
-						<Trans>Add</Trans>
-					</Button>
-				) : null}
+				<Button
+					variant="secondary"
+					size="sm"
+					onClick={() => {
+						setError(null);
+						setAdding(true);
+					}}
+				>
+					<Trans>Add</Trans>
+				</Button>
 			</Row>
 
 			{webauthnKeys.length > 0 && (
-				<ul className="ml-12 mt-2 space-y-1.5">
+				<ul className="mt-2 space-y-1.5">
 					{webauthnKeys.map((k) => (
 						<li
 							key={k.slotIdB64}
-							className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs rounded-md border border-border/40 px-3 py-1.5"
+							className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs rounded-lg bg-muted px-3 py-2"
 						>
 							<span className="flex items-center gap-2 min-w-0">
 								{k.kind === "platform" ? (
@@ -205,54 +212,35 @@ export function TapToUnlockSection() {
 				</div>
 			)}
 
-			{adding && !canPlatformKeys && (
-				<SecurityKeyAddForm onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />
-			)}
+			{/* The form in a dialog: a Esc or a click outside would leave a key mid-touch, so only its
+			    own Cancel and close end it, and they also stop the key's request. */}
+			<Modal
+				open={adding && !canPlatformKeys}
+				onClose={() => {}}
+				dismissable={false}
+				className="max-w-sm"
+			>
+				<div className="px-4.5 pt-4 pb-4.5">
+					<SecurityKeyAddForm onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />
+				</div>
+			</Modal>
 
-			{adding && canPlatformKeys && (
-				<div className="ml-12 mt-3 space-y-2">
-					<input
-						type="text"
-						autoFocus
-						value={label}
-						onChange={(e) => setLabel(e.target.value)}
-						placeholder={t`Name this key (optional)`}
-						className="w-full px-3 py-1.5 text-xs rounded-lg border border-input-border bg-transparent focus:outline-none focus:border-primary"
+			<Modal open={adding && canPlatformKeys} onClose={closeAdd} className="max-w-sm">
+				<div className="px-4.5 pt-4 pb-4.5 space-y-3">
+					<ModalHeader
+						title={<Trans>Tap to unlock</Trans>}
+						onClose={closeAdd}
 						disabled={busy !== null}
 					/>
-					<div className="flex flex-wrap gap-2">
-						<Button
-							variant="primary"
-							size="sm"
-							onClick={() => handleAdd("platform")}
-							disabled={busy !== null}
-						>
-							{busy === "platform" ? t`Confirm on your device…` : t`This device`}
-						</Button>
-						{canSecurityKeys && (
-							<Button
-								variant="secondary"
-								size="sm"
-								onClick={() => handleAdd("securityKey")}
-								disabled={busy !== null}
-							>
-								{busy === "securityKey" ? t`Tap your key…` : t`Security key`}
-							</Button>
-						)}
-						<Button
-							variant="secondary"
-							size="sm"
-							onClick={() => {
-								setAdding(false);
-								setLabel("");
-								setError(null);
-							}}
-							disabled={busy !== null}
-						>
-							<Trans>Cancel</Trans>
-						</Button>
-					</div>
-					<p className="text-[0.6875rem] text-muted-foreground">
+					<TextField
+						label={t`Name this key (optional)`}
+						autoFocus
+						startAdornment={<Tag className="w-4 h-4" />}
+						value={label}
+						onChange={(e) => setLabel(e.target.value)}
+						disabled={busy !== null}
+					/>
+					<p className="text-xs text-muted-foreground">
 						{canSecurityKeys ? (
 							<Trans>
 								Registering with this device takes one tap. A security key takes two: one to create
@@ -262,10 +250,42 @@ export function TapToUnlockSection() {
 							<Trans>Registering with this device takes one tap.</Trans>
 						)}
 					</p>
+					{error && <p className="text-xs text-destructive">{error}</p>}
+					<div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+						<Button
+							variant="text"
+							size="none"
+							onClick={closeAdd}
+							disabled={busy !== null}
+							className="px-2 py-1 text-base"
+						>
+							<Trans>Cancel</Trans>
+						</Button>
+						{canSecurityKeys && (
+							<Button
+								variant="secondary"
+								size="none"
+								onClick={() => handleAdd("securityKey")}
+								disabled={busy !== null}
+								className="px-4 py-1.5 text-sm font-semibold"
+							>
+								{busy === "securityKey" ? t`Tap your key…` : t`Security key`}
+							</Button>
+						)}
+						<Button
+							variant="primary"
+							size="none"
+							onClick={() => handleAdd("platform")}
+							disabled={busy !== null}
+							className="px-4 py-1.5 text-sm font-semibold"
+						>
+							{busy === "platform" ? t`Confirm on your device…` : t`This device`}
+						</Button>
+					</div>
 				</div>
-			)}
+			</Modal>
 
-			{error && <p className="ml-12 mt-2 text-xs text-destructive">{error}</p>}
+			{error && !adding && <p className="mt-2 text-xs text-destructive">{error}</p>}
 		</>
 	);
 }

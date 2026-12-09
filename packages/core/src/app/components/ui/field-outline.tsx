@@ -1,86 +1,34 @@
-import type { ReactNode } from "react";
 import { cn } from "./utils";
 
+/** Field scale. `sm` is for dense panels and `search` for the list's search, a slim pill;
+ * everything else stays on the default. */
+export type FieldSize = "md" | "sm" | "search";
+
 /**
- * How the legend opens the notch the floating label sits in.
+ * The filled box behind a field: the fill, a 1px edge at 3:1 against the page, and a 2px ring in
+ * the tint while the control in it has focus. Shared by every field control so the treatment can't
+ * drift between them. It sits behind the control (`-z-10`), so the field's wrapper must be
+ * `isolate`, or the fill would slide under the surface the field is on.
  *
- * - `input`: keyed to the INPUT's focus, not the group's `:focus-within`. An adornment button
- *   (the password reveal) also lives in the group, so `focus-within` notched the border while
- *   the label, which keys off the input, stayed centred: a gap in the border with nothing in
- *   it. Do not "simplify" this back.
- * - `textarea`: the same, keyed to the TEXTAREA's focus: a reveal button or the notes toolbar
- *   sits in the group.
- * - `always`: a select always has a value, so the notch never closes and needs no transition.
+ * It must come after the control, as its sibling: focus reaches it through `peer-focus`. A
+ * composite field whose control is nested deeper passes `group-focus-within` classes instead.
  */
-export type FieldNotch = "input" | "textarea" | "always";
-
-/** Field scale. `sm` is for dense panels; everything else stays on the default. */
-export type FieldSize = "md" | "sm";
-
-// The notch has to be exactly as wide as the label that sits in it, so this tracks the label's
-// text size times the 0.75 it floats at: 14px and 12px respectively.
-const LEGEND_TEXT: Record<FieldSize, string> = {
-	md: "text-[0.66rem]",
-	sm: "text-[0.5625rem]",
-};
-
-const NOTCH: Record<FieldNotch, string[]> = {
-	input: [
-		"group-has-[input:focus]:max-w-full",
-		"group-has-[input:not(:placeholder-shown)]:max-w-full",
-	],
-	textarea: [
-		"group-has-[textarea:focus]:max-w-full",
-		"group-has-[textarea:not(:placeholder-shown)]:max-w-full",
-	],
-	always: [],
-};
-
-/**
- * The notched outline behind a floating-label field: the border, plus a legend that opens to
- * make room for the label. Shared by every field control so the border treatment can't drift
- * between them (it had, in four copies).
- */
-export function FieldOutline({
-	label,
-	invalid,
-	notch,
-	size = "md",
-	className,
-}: {
-	label: ReactNode;
-	invalid?: boolean;
-	notch: FieldNotch;
-	size?: FieldSize;
-	/**
-	 * Extra border classes, for a composite field whose input is not this outline's `peer`.
-	 * The chip editor nests its input inside a scrolling row, so `peer-focus` can never
-	 * reach it and the field needs `group-focus-within` instead. Everything with a plain
-	 * input leaves this alone.
-	 */
-	className?: string;
-}) {
+export function FieldOutline({ invalid, className }: { invalid?: boolean; className?: string }) {
 	return (
-		<fieldset
+		<div
 			aria-hidden
 			className={cn(
-				"pointer-events-none absolute inset-0 rounded-md border border-input-border px-2 m-0 transition-colors",
-				"peer-focus:border-primary",
-				invalid && "border-destructive peer-focus:border-destructive",
+				"pointer-events-none absolute inset-0 -z-10 rounded-lg border border-input-border bg-input-background transition-[border-color,box-shadow] duration-150",
+				"peer-focus:border-tint-ink peer-focus:ring-1 peer-focus:ring-tint-ink",
+				"forced-colors:border-[CanvasText]",
+				invalid && "border-destructive peer-focus:border-destructive peer-focus:ring-destructive",
 				className,
 			)}
-		>
-			<legend
-				className={cn(
-					"block invisible h-0 overflow-hidden whitespace-nowrap",
-					LEGEND_TEXT[size],
-					notch === "always"
-						? "max-w-full"
-						: ["max-w-[0.01px]", "transition-[max-width] duration-150", ...NOTCH[notch]],
-				)}
-			>
-				<span className="px-1">{label}</span>
-			</legend>
-		</fieldset>
+		/>
 	);
 }
+
+/** The same look drawn on a plain input or textarea, for a field that needs its placeholder (a
+ *  code's format, an example) and so can't float its label the way TextField does. */
+export const FIELD_BOX =
+	"block w-full rounded-lg border border-input-border bg-input-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-[border-color,box-shadow] duration-150 focus:border-tint-ink focus:ring-1 focus:ring-tint-ink disabled:opacity-50 forced-colors:border-[CanvasText]";

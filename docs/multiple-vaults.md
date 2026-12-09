@@ -273,10 +273,12 @@ again. Keeping it open for a way back would mean two keys held at once, which mo
 
 ## Vault colours
 
-Each vault can have one of eight colours (berry, leaf, sky, honey, rust, teal, rose, slate). The
-Bramble ring in the header takes it, and so do the vault's avatar in the picker, the header menu and
-the Move dialog. The point is never saving to the wrong vault, so it is a plain colour on the
-ring, with no glow or gradient.
+Each vault can have one of eight colours (berry, leaf, sky, honey, rust, teal, rose, slate), or
+black and white (`mono`) for someone who wants no colour at all: then the tint is the text colour,
+black on light and white on dark; the picker lists it last. The colour shows where vaults are
+chosen: the vault's ring in the picker, the header menu and the Move dialog. Inside a vault it tints
+links and switches; the Bramble ring in the header, like every other Bramble mark, is in the text
+colour (2026-12-07, at the user's ask). It is a plain colour on the ring, with no glow or gradient.
 
 The colour is stored exactly like the name: a synced setting (`vault.color`, a colour key, not a
 hex value, so the theme can tune the shades for light and dark), cached on the registry record
@@ -284,7 +286,7 @@ hex value, so the theme can tune the shades for light and dark), cached on the r
 cached values in step whenever the vault is open. An unknown or malformed value reads as no colour.
 
 A vault with no colour gets one once this device has a second vault: the first colour no other
-vault here uses, published as the synced setting the next time it is open. So a single-vault
+vault here uses (never black and white, which is only ever chosen), published as the synced setting the next time it is open. So a single-vault
 install looks as it did, and a vault keeps the same colour on every device. It is picked in
 Settings, under the vault's name.
 

@@ -1,10 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useNavigate } from "@tanstack/react-router";
 import {
 	CloudDownload,
 	Download,
 	ExternalLink,
 	FileLock2,
 	Loader2,
+	Monitor,
 	Paperclip,
 	Trash2,
 } from "lucide-react";
@@ -24,7 +26,7 @@ import {
 } from "../../vault/file-mutations";
 import { Button } from "../components/ui/button";
 import { InlineConfirm } from "../components/ui/inline-confirm";
-import { useCanAddFiles } from "../hooks/useCanAddFiles";
+import { useAddFiles, useCanAddFiles } from "../hooks/useCanAddFiles";
 import { useDeviceNames } from "../hooks/useDeviceNames";
 import { usePopOut } from "../hooks/usePopOut";
 
@@ -36,17 +38,17 @@ import { usePopOut } from "../hooks/usePopOut";
  */
 export function AttachmentsDetail({ entryId }: { entryId: string }) {
 	const { files, canAttachFiles } = useVaultState();
-	const canAdd = useCanAddFiles();
+	// Where adding waits on the desktop link (Firefox), the section stays and says so.
+	const { canAdd, needsLink } = useAddFiles();
 	const mine = useMemo(() => files.filter((f) => f.entryId === entryId), [files, entryId]);
 	// Nothing to poll where the platform has no files: the rows aren't drawn.
 	const { held, status } = useArrivals(canAttachFiles ? mine : NO_FILES);
-	if (!canAttachFiles || (!canAdd && mine.length === 0)) return null;
+	if (!canAttachFiles || (!canAdd && !needsLink && mine.length === 0)) return null;
 	return (
-		<div className="pt-3 border-t border-border/50 space-y-2">
-			<div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-				<Paperclip className="w-3.5 h-3.5" />
+		<div className="space-y-1.5">
+			<p className="text-xs text-muted-foreground">
 				<Trans>Attachments</Trans>
-			</div>
+			</p>
 			{mine.map((record) => (
 				<AttachmentRow
 					key={record.id}
@@ -55,8 +57,23 @@ export function AttachmentsDetail({ entryId }: { entryId: string }) {
 					status={status[record.hash]}
 				/>
 			))}
-			{canAdd && <AttachButton entryId={entryId} />}
+			{canAdd ? <AttachButton entryId={entryId} /> : needsLink && <LinkFirstButton />}
 		</div>
+	);
+}
+
+/** Where only a linked desktop app can carry a file to the other devices: the way to the link. */
+function LinkFirstButton() {
+	const navigate = useNavigate();
+	return (
+		<button
+			type="button"
+			onClick={() => void navigate({ to: "/settings", search: { tab: "sync", page: "desktop" } })}
+			className="inline-flex items-center gap-1.5 py-1 rounded-md text-sm font-medium text-tint-ink cursor-pointer transition-opacity hover:opacity-80"
+		>
+			<Monitor className="w-4 h-4" />
+			<Trans>Link the desktop app to attach files</Trans>
+		</button>
 	);
 }
 
@@ -191,7 +208,7 @@ function AttachmentRow({
 	}, [describeFile, record]);
 
 	return (
-		<div className="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-border/50 bg-card/40">
+		<div data-attachment-row="" className="flex items-center gap-2.5 py-1">
 			<FileLock2 className="w-4 h-4 text-muted-foreground shrink-0" />
 			<div className="min-w-0 flex-1">
 				<p className="text-sm truncate">
@@ -414,8 +431,8 @@ function AttachButton({ entryId }: { entryId: string }) {
 			<Trans>Attach a file</Trans>
 		</>
 	);
-	const frame = `flex w-full items-center justify-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border/60 text-sm text-muted-foreground transition-colors ${
-		busy ? "opacity-60" : "cursor-pointer hover:border-border hover:text-foreground"
+	const frame = `inline-flex items-center gap-1.5 py-1 rounded-md text-sm font-medium text-tint-ink transition-opacity ${
+		busy ? "opacity-60" : "cursor-pointer hover:opacity-80"
 	}`;
 
 	return (

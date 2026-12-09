@@ -1,19 +1,22 @@
 import { Trans } from "@lingui/react/macro";
-import { Check } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { OptionsScreen } from "../adapters/shell";
 import { usePlatform } from "../context/PlatformContext";
 import { useVault, VaultProvider } from "../hooks/useVault";
 import { useVaultRegistry, VaultRegistryProvider } from "../hooks/useVaultRegistry";
+import { nextFreeColor } from "../vault/vault-colors";
 import { useHydrateDevFlags } from "./components/DevFlagsModal";
+import { DoneMark } from "./components/GlyphHeader";
 import { RecoveryCodeDisplay } from "./components/RecoveryCodeDisplay";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { pendingFirstColor, setPendingFirstColor } from "./first-vault-color";
 import { DisplayProvider } from "./hooks/useDisplay";
 import { ThemeProvider } from "./hooks/useTheme";
 import { LocaleGate } from "./LocaleGate";
 import { RestoreShell } from "./screens/Restore/RestoreShell";
 import { initialSetupMode } from "./screens/VaultSetup/types";
 import { VaultSetup, type VaultSetupMode } from "./screens/VaultSetup/VaultSetup";
+import { showTint } from "./tint";
 
 // Lazy: the import pipeline + parsers (kdbx/csv) are heavy, so load them on demand. RestoreShell,
 // by contrast, only decodes a .bramble blob with deps already in this bundle, so it's imported
@@ -25,12 +28,28 @@ const ImportShell = lazy(() =>
 // `onComplete` lets a single-window host (mobile) return to its main UI instead of
 // the "close this tab" terminal screen. When omitted (the extension's options tab),
 // the terminal done screen is shown as before.
-function SetupShell({ onComplete, mobile }: { onComplete?: () => void; mobile?: boolean }) {
+function SetupShell({
+	onComplete,
+	mobile,
+	initialMode,
+}: {
+	onComplete?: () => void;
+	mobile?: boolean;
+	/** The tab to open on: "join" from the welcome screen's link. */
+	initialMode?: VaultSetupMode;
+}) {
 	const { shell } = usePlatform();
 	const { createVault, startJoin, joining, joinError } = useVault();
 	const { vaults } = useVaultRegistry();
 	const adding = vaults.length > 0;
-	const [mode, setMode] = useState<VaultSetupMode>(() => initialSetupMode(location.search));
+	const [mode, setMode] = useState<VaultSetupMode>(
+		() => initialMode ?? initialSetupMode(location.search),
+	);
+	// Setting up the first vault in the colour picked for it on the welcome screen.
+	useEffect(() => {
+		const color = adding ? undefined : pendingFirstColor();
+		if (color) showTint(color);
+	}, [adding]);
 	// The pairing SAS for a join in progress, raised by the sync host once the channel is
 	// authenticated and cleared when the join settles either way (so a retry never shows a stale
 	// number). Held here rather than in VaultProvider: the setup screen is its only consumer.
@@ -57,8 +76,8 @@ function SetupShell({ onComplete, mobile }: { onComplete?: () => void; mobile?: 
 
 	if (recoveryCode) {
 		return (
-			<div className="min-h-screen bg-linear-to-br from-background via-background to-primary/5 flex items-center justify-center p-6">
-				<div className="w-full max-w-xl rounded-xl border border-border bg-card/50 backdrop-blur-sm p-6">
+			<div className="min-h-screen bg-background flex items-center justify-center p-6">
+				<div className="w-full max-w-md">
 					<RecoveryCodeDisplay
 						code={recoveryCode}
 						onContinue={() => {
@@ -74,12 +93,10 @@ function SetupShell({ onComplete, mobile }: { onComplete?: () => void; mobile?: 
 
 	if (done) {
 		return (
-			<div className="min-h-screen bg-linear-to-br from-background via-background to-primary/5 flex items-center justify-center p-6">
-				<div className="w-full max-w-xl text-center">
-					<div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-linear-to-br from-primary to-primary/80 mb-4">
-						<Check className="w-9 h-9 text-primary-foreground" />
-					</div>
-					<h1 className="text-2xl mb-2">
+			<div className="min-h-screen bg-background flex items-center justify-center p-6">
+				<div className="w-full max-w-xl text-center space-y-3">
+					<DoneMark />
+					<h1 className="font-heading text-2xl leading-tight">
 						{done === "created" ? (
 							<Trans>Vault ready</Trans>
 						) : done === "added" ? (
@@ -108,14 +125,17 @@ function SetupShell({ onComplete, mobile }: { onComplete?: () => void; mobile?: 
 			mode={mode}
 			onModeChange={setMode}
 			adding={adding}
+			vaultCount={vaults.length}
+			newColor={adding ? nextFreeColor(vaults.map((v) => v.color)) : undefined}
 			// Back to the main app, but only when there's one to return to (adding a vault on a
 			// single-window host). First run has no back target; the extension closes the tab instead.
 			onBack={adding && onComplete ? onComplete : undefined}
-			onCreate={async (password, label) => {
-				setRecoveryCode(await createVault(password, label));
+			onCreate={async (password, label, color) => {
+				setRecoveryCode(await createVault(password, label, color));
 			}}
 			onJoin={async (pairingCode, unlock) => {
 				await startJoin(pairingCode, unlock);
+				setPendingFirstColor(undefined);
 				if (onComplete) onComplete();
 				else setDone("opened");
 			}}
@@ -124,6 +144,7 @@ function SetupShell({ onComplete, mobile }: { onComplete?: () => void; mobile?: 
 			joinSas={joinSas}
 			joinSasEmoji={joinSasEmoji}
 			onRestore={({ addedNew }) => {
+				setPendingFirstColor(undefined);
 				if (onComplete) onComplete();
 				else setDone(addedNew ? "added" : "opened");
 			}}
@@ -165,7 +186,11 @@ export default function OptionsApp({
 								) : active === "restore" ? (
 									<RestoreShell onClose={onComplete} />
 								) : (
-									<SetupShell onComplete={onComplete} mobile={mobile} />
+									<SetupShell
+										onComplete={onComplete}
+										mobile={mobile}
+										initialMode={active === "join" ? "join" : undefined}
+									/>
 								)}
 							</VaultProvider>
 						</VaultRegistryProvider>

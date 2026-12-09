@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { PasswordGenerator } from "./PasswordGenerator";
-import { Modal } from "./ui/modal";
+import { Modal, ModalHeader } from "./ui/modal";
 
 interface PasswordGeneratorModalProps {
 	open: boolean;
@@ -27,10 +27,8 @@ export function PasswordGeneratorModal({
 }: PasswordGeneratorModalProps) {
 	return (
 		<Modal open={open} onClose={onClose}>
-			<div className="p-5 space-y-4">
-				<h3 className="text-base">
-					<Trans>Generate password</Trans>
-				</h3>
+			<div className="p-5 pt-4 space-y-3">
+				<ModalHeader as="h3" title={<Trans>Generate password</Trans>} onClose={onClose} />
 				<PasswordGenerator
 					onUse={(value) => {
 						onUse(value);

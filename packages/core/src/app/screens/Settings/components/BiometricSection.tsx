@@ -157,7 +157,7 @@ export function BiometricSection() {
 					disabled={busy || !biometricAvailable}
 				/>
 			</Row>
-			{error && <p className="ml-12 text-xs text-destructive">{error}</p>}
+			{error && <p className="text-xs text-destructive">{error}</p>}
 			{/* Sits under the gate it modifies, and only while that gate is on and a biometric is
 			    enrolled: anywhere else it is a switch over nothing, which read as two settings
 			    contradicting each other. */}

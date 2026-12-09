@@ -284,7 +284,8 @@ and a comment in the source says so because adding one looks obviously right.
 
 **Phase 5: UI (done).** `DesktopLinkSection.tsx` keeps its visibility (the adapter is already there
 for every Chromium user, so no section appears or disappears) and gains two states. Ungranted shows
-"Allow and continue" INSTEAD of the code field, because offering the code first walks the user into
+Link with "Your browser asks for permission first." (it was "Allow and continue" until the Sync tab
+was split into pages), which asks for the permission INSTEAD of offering the code field, because offering the code first walks the user into
 a pairing that cannot complete. Paired-but-revoked shows "Permission needed" rather than reading as
 disconnected: the keys are intact, so it is one grant away from working, and calling it
 disconnected would push the user into re-pairing and a trip to the desktop app for a fresh code.

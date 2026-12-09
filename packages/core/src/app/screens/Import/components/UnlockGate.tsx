@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { LockIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { PasswordField } from "../../../components/ui/password-field";
@@ -27,12 +28,10 @@ export function UnlockGate({ onUnlock }: { onUnlock: (pw: string) => Promise<voi
 	return (
 		<Shell>
 			<Header subtitle={t`Unlock your vault to import into it`} />
-			<form
-				onSubmit={submit}
-				className="rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm p-6 space-y-4"
-			>
+			<form onSubmit={submit} className="space-y-3">
 				<PasswordField
 					label={t`Master password`}
+					startAdornment={<LockIcon className="w-4 h-4" />}
 					autoFocus
 					value={password}
 					onChange={(e) => setPassword(e.target.value)}
@@ -44,7 +43,7 @@ export function UnlockGate({ onUnlock }: { onUnlock: (pw: string) => Promise<voi
 					size="none"
 					fullWidth
 					disabled={busy || !password}
-					className="px-5 py-2.5 text-sm"
+					className="mt-1 py-2.5 text-base font-semibold"
 				>
 					{busy ? t`Unlocking…` : t`Unlock`}
 				</Button>

@@ -1,6 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
-import { useEffect } from "react";
+import { X } from "lucide-react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { Button } from "./button";
 import { cn } from "./utils";
 
 interface ModalProps {
@@ -15,7 +17,15 @@ interface ModalProps {
 	children: React.ReactNode;
 }
 
-/** Centered modal with a blurred backdrop. No focus-trap; Esc + backdrop dismiss when `dismissable`. */
+const FOCUSABLE =
+	'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * A modal over a dimmed, blurred screen: centred, or a sheet from the bottom on a phone. Focus
+ * moves into it as it opens (to a field marked autoFocus, else the first control), Tab and
+ * Shift+Tab stay inside it, and it goes back to what opened it on close. Esc and the backdrop
+ * dismiss it when `dismissable`. A heading in it is drawn as a screen title.
+ */
 export function Modal({
 	open,
 	onClose,
@@ -25,14 +35,54 @@ export function Modal({
 	children,
 }: ModalProps) {
 	const { t } = useLingui();
+	const dialog = useRef<HTMLDivElement>(null);
+	const close = useRef(onClose);
 	useEffect(() => {
-		if (!open || !dismissable) return;
+		close.current = onClose;
+	});
+
+	useEffect(() => {
+		if (!open) return;
+		const el = dialog.current;
+		if (!el) return;
+		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		// After the children's own effects, so a field that focused itself keeps focus.
+		const frame = requestAnimationFrame(() => {
+			if (el.contains(document.activeElement)) return;
+			(el.querySelector<HTMLElement>(FOCUSABLE) ?? el).focus();
+		});
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") onClose();
+			if (e.key === "Escape" && dismissable) {
+				close.current();
+				return;
+			}
+			if (e.key !== "Tab") return;
+			const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+				(n) => n.offsetParent !== null || n === document.activeElement,
+			);
+			if (items.length === 0) {
+				e.preventDefault();
+				el.focus();
+				return;
+			}
+			const first = items[0] as HTMLElement;
+			const last = items[items.length - 1] as HTMLElement;
+			const at = document.activeElement;
+			if (e.shiftKey && (at === first || !el.contains(at))) {
+				e.preventDefault();
+				last.focus();
+			} else if (!e.shiftKey && (at === last || !el.contains(at))) {
+				e.preventDefault();
+				first.focus();
+			}
 		};
 		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [open, dismissable, onClose]);
+		return () => {
+			cancelAnimationFrame(frame);
+			window.removeEventListener("keydown", onKey);
+			if (opener?.isConnected) opener.focus();
+		};
+	}, [open, dismissable]);
 
 	// Lock page scroll while open so the dimmed page behind can't move.
 	useEffect(() => {
@@ -48,7 +98,7 @@ export function Modal({
 	// Portal to <body> so the fixed overlay is viewport-relative (not trapped by an
 	// ancestor's containing block / stacking context) and dims the whole page.
 	return createPortal(
-		<div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+		<div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-coarse:max-sm:items-end pointer-coarse:max-sm:p-0">
 			<button
 				type="button"
 				aria-label={t`Close`}
@@ -57,10 +107,15 @@ export function Modal({
 				className={cn("absolute inset-0", backdropClassName)}
 			/>
 			<div
+				ref={dialog}
 				role="dialog"
 				aria-modal="true"
+				tabIndex={-1}
 				className={cn(
-					"relative w-full max-w-md rounded-xl border border-border bg-card shadow-xl",
+					"relative w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl shadow-black/30 outline-none",
+					"[&_h2]:font-heading [&_h3:first-child]:font-heading",
+					// A sheet on a phone: full width, from the bottom, clear of the home indicator.
+					"pointer-coarse:max-sm:max-w-none pointer-coarse:max-sm:rounded-b-none pointer-coarse:max-sm:border-x-0 pointer-coarse:max-sm:border-b-0 pointer-coarse:max-sm:pb-[env(safe-area-inset-bottom)]",
 					// Never taller than the viewport (popup windows are short), scroll
 					// the body instead of clipping the title/actions off-screen.
 					"max-h-[calc(100vh-2rem)] overflow-y-auto",
@@ -71,5 +126,36 @@ export function Modal({
 			</div>
 		</div>,
 		document.body,
+	);
+}
+
+/** A dialog's title row, as the app's dialogs have it: the title, and an X that closes. */
+export function ModalHeader({
+	title,
+	onClose,
+	disabled,
+	as: Heading = "h2",
+}: {
+	title: ReactNode;
+	onClose: () => void;
+	/** While something can't be stopped halfway. */
+	disabled?: boolean;
+	as?: "h2" | "h3";
+}) {
+	const { t } = useLingui();
+	return (
+		<div className="flex items-center justify-between gap-2">
+			<Heading className="text-lg">{title}</Heading>
+			<Button
+				variant="ghost"
+				size="none"
+				onClick={onClose}
+				disabled={disabled}
+				className="-mr-2 p-1.5"
+				aria-label={t`Close`}
+			>
+				<X className="w-4 h-4" />
+			</Button>
+		</div>
 	);
 }

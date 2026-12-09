@@ -53,10 +53,7 @@ export function KdbxUnlock({
 	return (
 		<Shell>
 			<Header subtitle={t`Enter the password for your ${providerLabel} database`} />
-			<form
-				onSubmit={submit}
-				className="rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm p-6 space-y-4"
-			>
+			<form onSubmit={submit} className="space-y-4">
 				<PasswordField
 					label={passwordLabel}
 					autoFocus
@@ -66,7 +63,7 @@ export function KdbxUnlock({
 				/>
 				{allowKeyfile && (
 					<label className="flex flex-col gap-3">
-						<span className="text-sm">
+						<span className="text-xs text-muted-foreground">
 							<Trans>Key file (optional)</Trans>
 						</span>
 						<input
@@ -74,17 +71,17 @@ export function KdbxUnlock({
 							// Keep the vault unlocked while the OS picker backgrounds the app (mobile).
 							onClick={() => shell.notifyFilePickerOpening?.()}
 							onChange={(e) => setKeyfile(e.currentTarget.files?.[0] ?? null)}
-							className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-background/50 file:px-3 file:py-1.5 file:text-sm hover:file:bg-background/80"
+							className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-full file:border file:border-border file:bg-transparent file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-foreground hover:file:bg-muted"
 						/>
 					</label>
 				)}
-				<div className="flex items-center justify-between gap-3">
+				<div className="pt-1 flex items-center justify-between gap-3">
 					<Button
-						variant="secondary"
+						variant="text"
 						size="none"
 						onClick={onBack}
 						disabled={busy}
-						className="px-4 py-2 text-sm hover:bg-background/50"
+						className="gap-1.5 px-2 py-1 text-sm"
 					>
 						<ArrowLeft className="w-3.5 h-3.5" />
 						<Trans>Back</Trans>
@@ -92,7 +89,8 @@ export function KdbxUnlock({
 					<Button
 						type="submit"
 						variant="primary"
-						size="md"
+						size="none"
+						className="px-4 py-2 text-sm font-semibold"
 						disabled={busy || (!password && !keyfile)}
 					>
 						{busy ? (

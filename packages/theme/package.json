@@ -5,13 +5,19 @@
 	"type": "module",
 	"license": "GPL-3.0-only",
 	"author": "Webvana Inc.",
-	"description": "Shared Bramble design tokens (Tailwind v4 theme layer) for the extension, mobile app, and website.",
+	"description": "Bramble's shared look (Tailwind v4 theme layer and its typefaces) for the apps, the extension and the website.",
 	"exports": {
 		"./theme.css": "./theme.css",
-		"./palettes/*.json": "./palettes/*.json"
+		"./palettes/*.json": "./palettes/*.json",
+		"./fonts.css": "./fonts.css",
+		"./fonts/*": "./fonts/*",
+		"./bramble-glyph.png": "./bramble-glyph.png"
 	},
 	"files": [
 		"theme.css",
+		"fonts.css",
+		"fonts",
+		"bramble-glyph.png",
 		"palettes"
 	]
 }

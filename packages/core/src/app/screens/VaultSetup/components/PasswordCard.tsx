@@ -1,13 +1,16 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Shield } from "lucide-react";
+import { LockIcon, Tag } from "lucide-react";
 import { useState } from "react";
-import type { UseFormReturn } from "react-hook-form";
+import { type UseFormReturn, useController } from "react-hook-form";
 import { useMasterPasswordWarning } from "../../../../hooks/usePasswordStrength";
 import { masterPasswordHardError } from "../../../../util/password-strength";
+import type { VaultColor } from "../../../../vault/vault-colors";
 import { Button } from "../../../components/ui/button";
 import { PasswordField } from "../../../components/ui/password-field";
 import { PasswordStrengthMeter } from "../../../components/ui/password-strength-meter";
+import { TextField } from "../../../components/ui/text-field";
 import { WeakPasswordNotice } from "../../../components/ui/weak-password-notice";
+import { VaultColorPicker } from "../../../components/VaultColorPicker";
 import type { VaultSetupFormValues } from "../types";
 
 interface PasswordCardProps {
@@ -15,126 +18,108 @@ interface PasswordCardProps {
 	busy: boolean;
 	submitError: string | null;
 	onSubmit: (values: VaultSetupFormValues) => Promise<void>;
-	/** Compact/mobile presentation: column footer, full-width button, larger heading. */
-	mobile?: boolean;
-	/** Show an optional vault-name field (when adding a parallel vault). */
+	/** Show the vault's name and colour (when adding a parallel vault). */
 	showName?: boolean;
+	/** The colour shown as picked until another is. */
+	defaultColor?: VaultColor;
 }
 
-/** Master-password form card for creating a vault; gates weak passwords behind an explicit opt-in.
- * Opening an existing vault is the separate "Restore from backup" flow, not this card. */
+/** The master-password form for creating a vault; gates weak passwords behind an explicit opt-in.
+ * Opening an existing vault is the separate "Restore from backup" flow, not this form. */
 export function PasswordCard({
 	form,
 	busy,
 	submitError,
 	onSubmit,
-	mobile,
 	showName,
+	defaultColor,
 }: PasswordCardProps) {
 	const { t } = useLingui();
 	const {
 		register,
 		handleSubmit,
 		watch,
+		control,
 		formState: { errors },
 	} = form;
 	const pw = watch("masterPassword");
+	const color = useController({ control, name: "color" });
 	// Weak (but allowed) passwords warn + require an explicit opt-in before creation.
 	const weakWarning = useMasterPasswordWarning(pw ?? "");
 	const [acceptedWeak, setAcceptedWeak] = useState(false);
 	const blockedByWeak = !!weakWarning && !acceptedWeak;
+	const lock = <LockIcon className="w-4 h-4" />;
 
 	return (
-		<form onSubmit={handleSubmit(onSubmit)}>
-			<div className="rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-				<div className="px-5 py-3 border-b border-border/50">
-					<h3 className={`flex items-center gap-2 ${mobile ? "text-base" : "text-sm"}`}>
-						<Shield className="w-4 h-4 text-primary" />
-						<Trans>Master password</Trans>
-					</h3>
-				</div>
-				<div className="p-5 space-y-4">
-					{showName && (
-						<div>
-							<label htmlFor="vault-name" className="block text-sm mb-1.5">
-								<Trans>Vault name</Trans>
-							</label>
-							<input
-								id="vault-name"
-								type="text"
-								placeholder={t`Optional (e.g. Work)`}
-								autoComplete="off"
-								className="w-full px-3 py-2 text-sm rounded-lg border border-input-border bg-transparent focus:outline-none focus:border-primary"
-								{...register("label")}
-							/>
-						</div>
-					)}
-					<div>
-						<PasswordField
-							label={t`Master password`}
-							error={errors.masterPassword?.message}
-							{...register("masterPassword", {
-								required: t`Choose a master password`,
-								// Only the hard floor (too short) blocks creation; weakness is a warning below.
-								validate: masterPasswordHardError,
-							})}
-						/>
-						<PasswordStrengthMeter value={pw ?? ""} />
-					</div>
-					<PasswordField
-						label={t`Confirm master password`}
-						error={errors.confirmPassword?.message}
-						{...register("confirmPassword", {
-							required: t`Re-enter the password`,
-							validate: (v) => v === pw || t`passwords don't match`,
-						})}
+		<form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+			{showName && (
+				<>
+					<TextField
+						label={t`Vault name, such as Work`}
+						type="text"
+						autoComplete="off"
+						startAdornment={<Tag className="w-4 h-4" />}
+						{...register("label")}
 					/>
-					{weakWarning && (
-						<WeakPasswordNotice
-							message={weakWarning}
-							accepted={acceptedWeak}
-							onAccept={setAcceptedWeak}
+					<div className="space-y-2 pb-1">
+						<p className="text-xs text-muted-foreground">{t`Color`}</p>
+						<VaultColorPicker
+							value={color.field.value ?? defaultColor}
+							onChange={(c) => c && color.field.onChange(c)}
 						/>
-					)}
-					<NoRecoveryWarning />
-				</div>
-
-				<div
-					className={`px-5 py-4 bg-muted/30 border-t border-border/50 flex gap-3 ${
-						mobile ? "flex-col items-stretch" : "items-center justify-end"
-					}`}
-				>
-					{submitError && (
-						<p
-							className={`text-destructive ${mobile ? "text-sm" : "flex-1 text-xs truncate"}`}
-							title={submitError}
-						>
-							{submitError}
-						</p>
-					)}
-					<Button
-						type="submit"
-						variant="primary"
-						size={mobile ? "lg" : "md"}
-						fullWidth={mobile}
-						disabled={busy || blockedByWeak}
-					>
-						{busy ? <Trans>Creating…</Trans> : <Trans>Create vault</Trans>}
-					</Button>
-				</div>
+					</div>
+				</>
+			)}
+			<div>
+				<PasswordField
+					label={t`Master password`}
+					startAdornment={lock}
+					error={errors.masterPassword?.message}
+					{...register("masterPassword", {
+						required: t`Choose a master password`,
+						// Only the hard floor (too short) blocks creation; weakness is a warning below.
+						validate: masterPasswordHardError,
+					})}
+				/>
+				<PasswordStrengthMeter value={pw ?? ""} />
 			</div>
+			<PasswordField
+				label={t`Confirm master password`}
+				startAdornment={lock}
+				error={errors.confirmPassword?.message}
+				{...register("confirmPassword", {
+					required: t`Re-enter the password`,
+					validate: (v) => v === pw || t`passwords don't match`,
+				})}
+			/>
+			{weakWarning && (
+				<WeakPasswordNotice
+					message={weakWarning}
+					accepted={acceptedWeak}
+					onAccept={setAcceptedWeak}
+				/>
+			)}
+			<p className="text-xs text-muted-foreground">
+				<Trans>
+					Remember this password, then save the emergency code on the next screen. They're the only
+					ways into your vault.
+				</Trans>
+			</p>
+			{submitError && (
+				<p role="alert" className="text-sm text-destructive">
+					{submitError}
+				</p>
+			)}
+			<Button
+				type="submit"
+				variant="primary"
+				size="none"
+				fullWidth
+				disabled={busy || blockedByWeak}
+				className="mt-1 py-2.5 text-base font-semibold"
+			>
+				{busy ? <Trans>Creating…</Trans> : <Trans>Create vault</Trans>}
+			</Button>
 		</form>
-	);
-}
-
-function NoRecoveryWarning() {
-	return (
-		<div className="rounded-md p-3 bg-destructive/5 border border-destructive/30 text-xs text-muted-foreground">
-			<span className="text-destructive">⚠</span>{" "}
-			<Trans>
-				Remember this password, then save the emergency code on the next screen. They're the only
-				ways into your vault.
-			</Trans>
-		</div>
 	);
 }

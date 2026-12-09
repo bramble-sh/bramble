@@ -41,7 +41,12 @@ test("coming back to the app returns to the screen it left", async ({ mobile }) 
 	await expect(unlockButton(page)).toBeVisible();
 	await unlock(page);
 
-	await expect(page.getByRole("heading", { name: /Device sync/i })).toBeVisible();
+	// Back on Settings > Sync > Devices, whose back leads to the Sync tab's list.
+	await expect(page.getByRole("heading", { name: "Devices" })).toBeVisible();
+	await page
+		.getByRole("button", { name: /^(Back|Go back)/i })
+		.first()
+		.click();
 	await expect(sections(page).getByRole("button", { name: "Sync" })).toHaveAttribute(
 		"aria-current",
 		"true",

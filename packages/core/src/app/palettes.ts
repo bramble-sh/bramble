@@ -5,6 +5,7 @@ import catppuccinFrappe from "@vault/theme/palettes/catppuccin-frappe.json";
 import catppuccinMacchiato from "@vault/theme/palettes/catppuccin-macchiato.json";
 import catppuccinMocha from "@vault/theme/palettes/catppuccin-mocha.json";
 import { z } from "zod";
+import type { VaultColor } from "../vault/vault-colors";
 
 /** The tokens a palette may set: the theme.css colors the UI actually draws with. */
 export const PALETTE_TOKENS = [
@@ -50,12 +51,13 @@ export type Palette = z.infer<typeof paletteSchema>;
 export type PaletteColors = NonNullable<Palette["light"]>;
 
 /** The colours the app draws with, handed to what it draws outside its own window (the extension's
- *  autofill menu): the Theme setting, and the palette's colours for each scheme. A scheme the
- *  palette leaves to Bramble has none. */
+ *  autofill menu): the Theme setting, the palette's colours for each scheme, and the shown vault's
+ *  tint. A scheme the palette leaves to Bramble has none, as a vault with no colour has no tint. */
 export interface SharedColors {
 	mode: "light" | "dark" | "system";
 	light?: PaletteColors;
 	dark?: PaletteColors;
+	tint?: VaultColor;
 }
 
 export const PALETTES = {
@@ -103,6 +105,18 @@ export function applyPalette(id: PaletteId, dark: boolean): void {
 	const { style } = document.documentElement;
 	for (const token of PALETTE_TOKENS) {
 		const value = set?.[token];
+		if (value) style.setProperty(`--${token}`, value);
+		else style.removeProperty(`--${token}`);
+	}
+	// A palette's accent is its tint: the links, switches and focus ring are drawn in it, rather than
+	// in the vault colour's pastel beside the palette's own colours.
+	const accent = set?.accent;
+	const onAccent = set?.["accent-foreground"];
+	for (const [token, value] of [
+		["tint", accent],
+		["tint-ink", accent],
+		["on-tint", onAccent],
+	] as const) {
 		if (value) style.setProperty(`--${token}`, value);
 		else style.removeProperty(`--${token}`);
 	}

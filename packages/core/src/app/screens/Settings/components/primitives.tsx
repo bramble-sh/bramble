@@ -1,50 +1,45 @@
 interface SectionProps {
-	icon: React.ReactNode;
+	icon?: React.ReactNode;
 	title: string;
 	children: React.ReactNode;
 }
 
-/** Titled card container for a group of Settings rows. */
-export function Section({ icon, title, children }: SectionProps) {
+/**
+ * A group of Settings rows under its name, in small italic type: no card around it, no icon. A
+ * group whose rows all render themselves away (a platform without the feature) goes with them.
+ */
+export function Section({ title, children }: SectionProps) {
 	return (
-		<div className="rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-			<div className="px-4 py-3 border-b border-border/50">
-				<h3 className="text-sm flex items-center gap-2">
-					{icon}
-					{title}
-				</h3>
-			</div>
-			<div className="p-4 space-y-4">{children}</div>
-		</div>
+		<section className="has-[>div:empty]:hidden">
+			<h3 className="font-heading font-normal italic text-sm text-muted-foreground pt-5 pb-2">
+				{title}
+			</h3>
+			<div className="space-y-4">{children}</div>
+		</section>
 	);
 }
 
 interface RowProps {
-	icon: React.ReactNode;
+	icon?: React.ReactNode;
 	title: string;
 	subtitle: string;
 	children: React.ReactNode;
 }
 
 /**
- * Label/subtitle row with a right-aligned control slot. When large text leaves the label too little
- * room beside the control, the control moves under it and a select (the `w-44` wrapper) takes the
- * full width; the decorative icon goes, to give the words its width.
+ * The setting and its one-line reason at left, its switch, value or button at right. When large
+ * text leaves the words too little room beside the control, the control moves under them and a
+ * select (the `w-40` wrapper) takes the full width. `icon` is accepted but not drawn.
  */
-export function Row({ icon, title, subtitle, children }: RowProps) {
+export function Row({ title, subtitle, children }: RowProps) {
 	return (
 		<div className="@container">
 			<div className="flex items-center justify-between gap-3 @max-[19rem]:flex-col @max-[19rem]:items-stretch">
-				<div className="flex items-start gap-3 min-w-0">
-					<div className="icon-sized flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10 shrink-0 @max-[19rem]:hidden">
-						{icon}
-					</div>
-					<div className="min-w-0">
-						<p className="text-sm">{title}</p>
-						<p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>
-					</div>
+				<div className="min-w-0">
+					<p className="text-sm font-medium">{title}</p>
+					<p className="text-xs text-muted-foreground mt-0.5 leading-snug">{subtitle}</p>
 				</div>
-				<div className="shrink-0 @max-[19rem]:[&>.w-44]:w-full">{children}</div>
+				<div className="shrink-0 @max-[19rem]:[&>.w-40]:w-full">{children}</div>
 			</div>
 		</div>
 	);
@@ -60,7 +55,7 @@ interface RowGroupProps {
 export function RowGroup({ label, children }: RowGroupProps) {
 	return (
 		<div className="space-y-4">
-			<h4 className="text-2xs uppercase tracking-wide text-muted-foreground">{label}</h4>
+			<h4 className="text-xs font-semibold text-muted-foreground">{label}</h4>
 			{children}
 		</div>
 	);

@@ -106,7 +106,6 @@ export function DataSection() {
 					</Row>
 				)}
 			</RowGroup>
-			<hr className="border-t border-border/50" />
 			<RowGroup label={t`Other vendors`}>
 				<Row
 					icon={<Upload className="w-4 h-4 text-primary" />}

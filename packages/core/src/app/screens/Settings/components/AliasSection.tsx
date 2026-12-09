@@ -287,7 +287,7 @@ export function AliasSection() {
 						href={descriptor.keyUrl}
 						target="_blank"
 						rel="noreferrer"
-						className="mt-1.5 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+						className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-tint-ink hover:underline"
 					>
 						{provider === "duckduckgo" ? (
 							<Trans>Open Email Protection settings</Trans>

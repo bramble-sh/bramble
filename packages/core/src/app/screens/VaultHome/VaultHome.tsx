@@ -1,13 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
-import {
-	ChevronDown,
-	ListChecks,
-	type LucideIcon,
-	TrendingDown,
-	TrendingUp,
-	X,
-} from "lucide-react";
+import { ListChecks, type LucideIcon, X } from "lucide-react";
 import {
 	type ReactNode,
 	useCallback,
@@ -18,13 +11,14 @@ import {
 	useState,
 } from "react";
 import type { Entry, EntryType } from "../../../hooks/useVault";
+import type { VaultSyncSummary } from "../../../vault/sync-summary";
 import { AddDropdown } from "../../components/AddDropdown";
 import { EntryRow } from "../../components/EntryRow";
 import { Button } from "../../components/ui/button";
-import { cn } from "../../components/ui/utils";
 import type { CopyItem } from "../../entry-modes/types";
 import { useTextLarge, useTextScale } from "../../hooks/useDisplay";
 import { SelectionBar } from "./SelectionBar";
+import { StatusBar } from "./StatusBar";
 import {
 	allSelected,
 	EMPTY_SELECTION,
@@ -120,9 +114,6 @@ interface VaultHomeProps {
 	onFillEntry?: (id: string) => void;
 	/** The vault's tag vocabulary, for the search bar's `#` suggestions. */
 	tags: string[];
-	/** Home stats row: collapsed state + toggle, both persisted in prefs. */
-	statsCollapsed: boolean;
-	onToggleStats: () => void;
 	/** A card under the list: the store-review ask or the default-password-manager offer. A slot
 	 * rather than a component so the list screen keeps knowing nothing about either. */
 	nudge?: ReactNode;
@@ -130,9 +121,16 @@ interface VaultHomeProps {
 	initialScrollOffset?: number;
 	/** The list's offset as it unmounts. */
 	onLeave?: (offset: number) => void;
+	/** The vault's sync, for the status bar. */
+	sync?: VaultSyncSummary;
+	/** The entry open beside the list (two panes), marked as the current row. */
+	currentId?: string;
+	/** In the list's place while the vault has nothing in it: the ways to fill it, in one pane. In
+	 * two they fill the right pane, and the list only says it's empty. */
+	emptyVault?: ReactNode;
 }
 
-/** Vault list screen with search, password-health stats, and the entry rows. */
+/** Vault list screen: search, type tabs and filters, the entry rows, and the status bar. */
 export function VaultHome({
 	items,
 	search,
@@ -149,16 +147,17 @@ export function VaultHome({
 	onUseEntry,
 	onFillEntry,
 	tags,
-	statsCollapsed,
-	onToggleStats,
 	nudge,
 	initialScrollOffset,
 	onLeave,
+	sync,
+	currentId,
+	emptyVault,
 }: VaultHomeProps) {
 	const { t } = useLingui();
-	// A collapsed Overview hides the cards, so it lifts their filter too: the list is never
-	// narrowed by a control that isn't on screen.
-	const health: HealthFilter = statsCollapsed ? "all" : search.health;
+	// Only "at risk" has a control now (the status bar's count); a "strong" filter kept from the old
+	// Overview cards would narrow the list with nothing on screen to lift it.
+	const health: HealthFilter = search.health === "atRisk" ? "atRisk" : "all";
 	const filtered = useMemo(
 		() => filterAndSortEntries(items, { ...search, health }, matchedIds),
 		[items, search, health, matchedIds],
@@ -210,7 +209,7 @@ export function VaultHome({
 		[entries, selected],
 	);
 
-	// Every stat describes the LIVE vault. An archived entry is one the user has put out
+	// The counts describe the LIVE vault. An archived entry is one the user has put out
 	// of use, so counting it would inflate "Total Items" and, worse, keep a breached
 	// password in "At Risk" long after they dealt with it by archiving the account.
 	const live = useMemo(() => items.filter((item) => !item.archived), [items]);
@@ -220,16 +219,8 @@ export function VaultHome({
 		() => items.filter((i) => i.hasFiles && i.archived === search.archived).length,
 		[items, search.archived],
 	);
-	// "At Risk" / "Strong" are password-health stats, so they count logins only.
-	const { atRisk, strong } = useMemo(() => {
-		let atRisk = 0;
-		let strong = 0;
-		for (const item of live) {
-			if (isAtRisk(item)) atRisk += 1;
-			else if (item.health === "strong") strong += 1;
-		}
-		return { atRisk, strong };
-	}, [live]);
+	// Password health counts logins only.
+	const atRisk = useMemo(() => live.filter(isAtRisk).length, [live]);
 	// The whole group, so every other filter is lifted: a narrower list would hide the very login
 	// this is for finding.
 	const onShowReused = useCallback(
@@ -311,267 +302,172 @@ export function VaultHome({
 		[rowVirtualizer],
 	);
 
+	const showingAtRisk = health === "atRisk";
+	const toggleAtRisk = () => selectHealth(showingAtRisk ? "all" : "atRisk");
+	const selectButton = (
+		// The only way into selection mode on a pointer surface; touch also has long-press. Nothing
+		// to select in an empty list.
+		<Button
+			variant="ghost"
+			size="none"
+			onClick={() => setSelectMode(true)}
+			disabled={filtered.length === 0}
+			aria-label={t`Select items`}
+			title={t`Select items`}
+			className="p-1.5 pointer-coarse:p-3 text-muted-foreground hover:text-foreground"
+		>
+			<ListChecks className="w-4 h-4" />
+		</Button>
+	);
+
 	return (
 		<main
 			ref={mainRef}
 			data-scroll-restoration-id={large ? VAULT_LIST_SCROLL_ID : undefined}
-			className="flex-1 min-h-0 flex flex-col w-full max-w-5xl mx-auto px-4 py-5 text-large:overflow-y-auto text-large:pt-0"
+			className="flex-1 min-h-0 flex flex-col w-full max-w-5xl mx-auto text-large:overflow-y-auto"
 		>
-			{/* The top padding, as a block that scrolls away: padding on the scroller would also
-			    hold the sticky list header that far below its top edge. */}
-			<div aria-hidden className="hidden text-large:block shrink-0 h-5" />
-			<VaultSearchBar
-				search={search}
-				onChange={onSearchChange}
-				archivedCount={archivedCount}
-				attachedCount={attachedCount}
-				tags={tags}
-				trailing={<AddDropdown onCreate={onCreate} />}
-			/>
-
-			<button
-				type="button"
-				onClick={onToggleStats}
-				aria-expanded={!statsCollapsed}
-				className="mb-3 flex w-full items-center justify-between px-1 py-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-			>
-				<Trans>Overview</Trans>
-				<ChevronDown
-					className={`w-4 h-4 transition-transform duration-200 ${statsCollapsed ? "" : "rotate-180"}`}
+			{/* Stays in view while the screen scrolls as one (large text), with the selection
+			    actions in it. */}
+			<div className="shrink-0 px-4 pt-1.5 text-large:sticky text-large:top-0 text-large:z-20 text-large:bg-background">
+				<VaultSearchBar
+					search={search}
+					onChange={onSearchChange}
+					archivedCount={archivedCount}
+					attachedCount={attachedCount}
+					tags={tags}
+					trailing={<AddDropdown onCreate={onCreate} />}
+					// Kept while a filter is on, or there would be no way to turn it off.
+					empty={items.length === 0 && !search.archived && !search.attachments}
+					selectButton={selectButton}
+					selecting={
+						selectMode ? (
+							<SelectionBar
+								selectedEntries={selectedEntries}
+								hiddenCount={hiddenSelectedCount(selected, filtered)}
+								allVisibleSelected={allSelected(selected, filtered)}
+								onSelectAll={() => setSelected((prev) => selectAll(prev, filtered))}
+								onDeselectAll={() => setSelected(EMPTY_SELECTION)}
+								onExit={exitSelection}
+								// Clears the selection but stays in selection mode: finishing one action
+								// is usually the middle of a cleanup pass, not the end of it.
+								onActionDone={() => setSelected(EMPTY_SELECTION)}
+							/>
+						) : undefined
+					}
 				/>
-			</button>
-
-			{!statsCollapsed && (
-				// Three across until large text leaves a card too narrow for its label, then one per line.
-				<div className="@container mb-5">
-					<div className="grid grid-cols-3 gap-3 @max-[18rem]:grid-cols-1 @max-[18rem]:gap-2">
-						<StatCard
-							label={t`Total Items`}
-							count={live.length}
-							selected={health === "all"}
-							onSelect={() => selectHealth("all")}
-						/>
-						<StatCard
-							label={t`At Risk`}
-							icon={<TrendingDown className="w-3 h-3 text-destructive" />}
-							count={atRisk}
-							tone="destructive"
-							selected={health === "atRisk"}
-							onSelect={() => selectHealth("atRisk")}
-						/>
-						<StatCard
-							label={t`Strong`}
-							icon={<TrendingUp className="w-3 h-3 text-primary" />}
-							count={strong}
-							tone="primary"
-							selected={health === "strong"}
-							onSelect={() => selectHealth("strong")}
-						/>
-					</div>
-				</div>
-			)}
-
-			<div className="flex-1 min-h-0 flex flex-col rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden text-large:flex-none text-large:overflow-clip">
-				{/* Stays in view while the screen scrolls as one (large text), with the selection
-				    actions in it. */}
-				<div className="shrink-0 text-large:sticky text-large:top-0 text-large:z-20 text-large:bg-background">
-					{selectMode ? (
-						<SelectionBar
-							selectedEntries={selectedEntries}
-							hiddenCount={hiddenSelectedCount(selected, filtered)}
-							allVisibleSelected={allSelected(selected, filtered)}
-							onSelectAll={() => setSelected((prev) => selectAll(prev, filtered))}
-							onDeselectAll={() => setSelected(EMPTY_SELECTION)}
-							onExit={exitSelection}
-							// Clears the selection but stays in selection mode: finishing one action
-							// is usually the middle of a cleanup pass, not the end of it.
-							onActionDone={() => setSelected(EMPTY_SELECTION)}
-						/>
-					) : (
-						// No vertical padding on touch: the icon button already carries 14px of its own to
-						// reach a 44px tap target, and the row's height is that button. Stacking the
-						// container's 8px on top made a header that says "Items (12)" 60px tall.
-						<div className="shrink-0 px-4 py-2 pointer-coarse:py-0 border-b border-border/50 flex items-center justify-between gap-3">
-							{search.samePassword === undefined ? (
-								<h3 className="text-sm">
-									<Trans>Items ({filtered.length})</Trans>
-								</h3>
-							) : (
-								<div className="flex items-center gap-1 min-w-0">
-									<h3 className="text-sm truncate">
-										<Trans>Same password ({filtered.length})</Trans>
-									</h3>
-									<Button
-										variant="ghost"
-										size="none"
-										onClick={() => onSearchChange({ samePassword: undefined })}
-										className="p-1.5 rounded-md shrink-0"
-										aria-label={t`Show all items`}
-										title={t`Show all items`}
-									>
-										<X className="w-3.5 h-3.5" />
-									</Button>
-								</div>
-							)}
-							{/* The only way into selection mode on a pointer surface; touch also has
-							long-press. Nothing to select in an empty list. */}
-							<Button
-								variant="ghost"
-								size="icon"
-								onClick={() => setSelectMode(true)}
-								disabled={filtered.length === 0}
-								aria-label={t`Select items`}
-								title={t`Select items`}
-								// Matches the exit button in SelectionBar, so the header keeps one
-								// height across both modes.
-								className="pointer-coarse:p-3.5"
-							>
-								<ListChecks className="w-4 h-4" />
-							</Button>
-						</div>
-					)}
-				</div>
-				<div
-					ref={scrollRef}
-					data-scroll-restoration-id={large ? undefined : VAULT_LIST_SCROLL_ID}
-					className="flex-1 min-h-0 overflow-y-auto p-2 text-large:flex-none text-large:overflow-visible"
-				>
-					{filtered.length > 0 ? (
-						<div
-							ref={rowsRef}
-							className="relative w-full"
-							style={{ height: rowVirtualizer.getTotalSize() }}
+				{search.samePassword !== undefined && (
+					<div className="flex items-center gap-1 min-w-0 pb-1">
+						<h3 className="text-sm font-medium truncate">
+							<Trans>Same password ({filtered.length})</Trans>
+						</h3>
+						<Button
+							variant="ghost"
+							size="none"
+							onClick={() => onSearchChange({ samePassword: undefined })}
+							className="p-1.5 shrink-0"
+							aria-label={t`Show all items`}
+							title={t`Show all items`}
 						>
-							{rowVirtualizer.getVirtualItems().map((row) => {
-								const item = filtered[row.index];
-								if (!item) return null;
-								return (
-									<div
-										key={row.key}
-										data-index={row.index}
-										ref={rowVirtualizer.measureElement}
-										// has-[[data-menu-open]]:z-10 lifts the row whose dropdown is open above the
-										// rows below it. Each row is transform-positioned (its own stacking
-										// context), so a z-index inside the row can't clear its neighbours.
-										className="absolute top-0 left-0 w-full pb-1 has-[[data-menu-open]]:z-10"
-										style={{ transform: `translateY(${row.start - scrollMargin}px)` }}
-									>
-										<EntryRow
-											id={item.id}
-											name={item.name}
-											secondary={item.secondary}
-											icon={item.icon}
-											initials={item.initials}
-											risk={riskOf(item.health)}
-											onShowReused={item.reuseGroup !== undefined ? onShowReused : undefined}
-											passkeys={item.passkeys}
-											conflict={item.conflict}
-											copyItems={item.copyItems}
-											launchUrl={item.launchUrl}
-											onSelect={onSelectEntry}
-											onEdit={item.readOnly ? undefined : onEditEntry}
-											onDelete={onDeleteEntry}
-											onDuplicate={item.readOnly ? undefined : onDuplicateEntry}
-											onAttach={onAttachEntry}
-											archived={item.archived}
-											onSetArchived={onSetArchived}
-											onUse={onUseEntry}
-											onFill={
-												item.type === "login" && matchedIds?.has(item.id) ? onFillEntry : undefined
-											}
-											highlighted={matchedIds?.has(item.id)}
-											selectMode={selectMode}
-											selected={selected.has(item.id)}
-											onToggleSelect={toggleRowSelect}
-											onLongPress={longPressRowSelect}
-										/>
-									</div>
-								);
-							})}
-						</div>
-					) : (
-						<div className="text-center py-12 text-muted-foreground text-sm">
-							{search.archived ? (
-								archivedCount === 0 ? (
-									<Trans>Nothing is archived. Archived items are kept here, out of autofill.</Trans>
-								) : (
-									<Trans>No archived items found matching your search.</Trans>
-								)
-							) : items.length === 0 ? (
-								<Trans>Your vault is empty. Add your first item.</Trans>
-							) : health === "atRisk" ? (
-								<Trans>No logins at risk.</Trans>
+							<X className="w-3.5 h-3.5" />
+						</Button>
+					</div>
+				)}
+			</div>
+			<div
+				ref={scrollRef}
+				data-scroll-restoration-id={large ? undefined : VAULT_LIST_SCROLL_ID}
+				className="flex-1 min-h-0 overflow-y-auto px-2 pb-2 text-large:flex-none text-large:overflow-visible"
+			>
+				{filtered.length > 0 ? (
+					<div
+						ref={rowsRef}
+						className="relative w-full"
+						style={{ height: rowVirtualizer.getTotalSize() }}
+					>
+						{rowVirtualizer.getVirtualItems().map((row) => {
+							const item = filtered[row.index];
+							if (!item) return null;
+							return (
+								<div
+									key={row.key}
+									data-index={row.index}
+									ref={rowVirtualizer.measureElement}
+									// has-[[data-menu-open]]:z-10 lifts the row whose dropdown is open above the
+									// rows below it. Each row is transform-positioned (its own stacking
+									// context), so a z-index inside the row can't clear its neighbours.
+									className="list-row absolute top-0 left-0 w-full has-[[data-menu-open]]:z-10"
+									style={{ transform: `translateY(${row.start - scrollMargin}px)` }}
+								>
+									<EntryRow
+										id={item.id}
+										name={item.name}
+										secondary={item.secondary}
+										icon={item.icon}
+										initials={item.initials}
+										risk={riskOf(item.health)}
+										onShowReused={item.reuseGroup !== undefined ? onShowReused : undefined}
+										passkeys={item.passkeys}
+										conflict={item.conflict}
+										copyItems={item.copyItems}
+										launchUrl={item.launchUrl}
+										lastUsedAt={item.lastUsedAt}
+										onSelect={onSelectEntry}
+										onEdit={item.readOnly ? undefined : onEditEntry}
+										onDelete={onDeleteEntry}
+										onDuplicate={item.readOnly ? undefined : onDuplicateEntry}
+										onAttach={onAttachEntry}
+										archived={item.archived}
+										onSetArchived={onSetArchived}
+										onUse={onUseEntry}
+										onFill={
+											item.type === "login" && matchedIds?.has(item.id) ? onFillEntry : undefined
+										}
+										highlighted={matchedIds?.has(item.id)}
+										current={item.id === currentId}
+										selectMode={selectMode}
+										selected={selected.has(item.id)}
+										onToggleSelect={toggleRowSelect}
+										onLongPress={longPressRowSelect}
+									/>
+								</div>
+							);
+						})}
+					</div>
+				) : items.length === 0 && !search.archived && emptyVault ? (
+					emptyVault
+				) : (
+					<p className="px-4 py-12 text-center text-muted-foreground text-sm">
+						{search.archived ? (
+							archivedCount === 0 ? (
+								<Trans>Nothing is archived. Archived items are kept here, out of autofill.</Trans>
 							) : (
-								<Trans>No items found matching your search.</Trans>
-							)}
-						</div>
-					)}
-				</div>
+								<Trans>No archived items found matching your search.</Trans>
+							)
+						) : items.length === 0 ? (
+							<Trans>Nothing here yet.</Trans>
+						) : health === "atRisk" ? (
+							<Trans>No logins at risk.</Trans>
+						) : (
+							<Trans>No items found matching your search.</Trans>
+						)}
+					</p>
+				)}
 			</div>
 
 			{/* Below the list, and never during a bulk selection: mid-cleanup is not the moment, and
 			    the card would push the selection bar's targets around under the cursor. */}
-			{!selectMode && nudge}
+			{!selectMode && nudge && <div className="shrink-0 px-4 pb-3">{nudge}</div>}
+			<StatusBar
+				count={filtered.length}
+				atRisk={atRisk}
+				showingAtRisk={showingAtRisk}
+				onToggleAtRisk={toggleAtRisk}
+				sync={sync}
+			/>
 		</main>
 	);
 }
 
 function riskOf(health: LoginHealth | undefined) {
 	return health === "strong" ? undefined : health;
-}
-
-interface StatCardProps {
-	label: string;
-	icon?: ReactNode;
-	count: number;
-	tone?: "primary" | "destructive";
-	selected: boolean;
-	onSelect: () => void;
-}
-
-/**
- * One Overview number, and the filter for the items it counts. The selected card wears a border
- * in its own colour; one always is, since Total Items is "no filter". A card with nothing to show
- * is disabled unless it is the one selected, so it can't empty the list by surprise.
- */
-function StatCard({ label, icon, count, tone, selected, onSelect }: StatCardProps) {
-	return (
-		<Button
-			variant="link"
-			size="none"
-			onClick={onSelect}
-			aria-pressed={selected}
-			disabled={count === 0 && !selected && tone !== undefined}
-			className={cn(
-				"relative block w-full overflow-hidden px-4 py-3 @max-[18rem]:py-2 rounded-lg border text-left text-foreground bg-linear-to-br from-card to-background backdrop-blur-sm",
-				selected
-					? tone === "destructive"
-						? "border-destructive/60"
-						: "border-primary/60"
-					: "border-border/50 hover:border-border",
-			)}
-		>
-			<div
-				className={cn(
-					"absolute inset-0 bg-linear-to-br to-transparent opacity-50",
-					tone === "destructive" ? "from-destructive/5" : "from-primary/5",
-				)}
-			/>
-			<div className="relative @max-[18rem]:flex @max-[18rem]:items-center @max-[18rem]:justify-between @max-[18rem]:gap-3">
-				<div className="flex items-center gap-1.5 mb-0.5 min-w-0">
-					<p className="text-xs text-muted-foreground">{label}</p>
-					{icon}
-				</div>
-				<p
-					className={cn(
-						"text-2xl @max-[18rem]:text-base",
-						tone === "destructive" && "text-destructive",
-						tone === "primary" && "text-primary",
-					)}
-				>
-					{count}
-				</p>
-			</div>
-		</Button>
-	);
 }

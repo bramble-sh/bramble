@@ -8,7 +8,7 @@ import { Button } from "../../../components/ui/button";
 export function Shell({ children, onClose }: { children: React.ReactNode; onClose?: () => void }) {
 	const { t } = useLingui();
 	return (
-		<div className="relative min-h-screen bg-gradient-to-br from-background via-background to-primary/5 flex items-center justify-center p-6">
+		<div className="relative min-h-screen bg-background flex items-center justify-center p-6">
 			{onClose && (
 				<Button
 					variant="ghost"

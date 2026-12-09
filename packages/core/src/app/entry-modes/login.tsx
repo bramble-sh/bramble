@@ -7,6 +7,7 @@ import {
 	Check,
 	ChevronDown,
 	ChevronRight,
+	Clock,
 	Copy,
 	Dices,
 	Eye,
@@ -16,8 +17,10 @@ import {
 	KeyRound,
 	ListFilter,
 	Loader2,
+	Lock,
 	Plus,
-	RefreshCw,
+	Tag,
+	User,
 	X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -43,10 +46,11 @@ import { launchableUrl } from "../../util/url";
 import { isReservedRpId } from "../../vault/reserved-rp";
 import { OpenWebsiteLink } from "../components/OpenWebsiteLink";
 import { PasswordGeneratorModal } from "../components/PasswordGeneratorModal";
-import { TotpCode } from "../components/TotpCode";
+import { TotpLine } from "../components/TotpCode";
 import { AdvancedDisclosure } from "../components/ui/advanced-disclosure";
 import { breakable } from "../components/ui/breakable";
 import { Button } from "../components/ui/button";
+import { FormSectionAdd, FormSectionHeading } from "../components/ui/form-section";
 import { NotesField } from "../components/ui/notes-field";
 import { PasswordStrengthMeter } from "../components/ui/password-strength-meter";
 import { SelectField } from "../components/ui/select-field";
@@ -203,33 +207,33 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 
 	return (
 		<>
-			<TextField label={t`Name`} type="text" {...register("name")} />
+			<TextField
+				label={t`Name`}
+				type="text"
+				startAdornment={<Tag className="w-4 h-4" />}
+				{...register("name")}
+			/>
 
 			<div>
-				<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-					<span className="block text-sm">
-						<Trans>Websites</Trans>
-					</span>
-					<Button
-						variant="secondary"
-						size="none"
-						onClick={() => appendUrl({ value: "" })}
-						className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md whitespace-nowrap"
-					>
-						<Plus className="w-3 h-3" />
-						<Trans>Add URL</Trans>
-					</Button>
-				</div>
+				<FormSectionHeading
+					title={<Trans>Websites</Trans>}
+					action={
+						<FormSectionAdd onClick={() => appendUrl({ value: "" })}>
+							<Trans>Add URL</Trans>
+						</FormSectionAdd>
+					}
+				/>
 
 				{urlFields.length > 0 ? (
 					<div className="space-y-2">
 						{urlFields.map((field, index) => (
-							<div key={field.id} className="flex gap-2 items-start">
+							<div key={field.id} className="flex gap-1 items-center">
 								<div className="flex-1">
 									<TextField
 										label={t`Website URL`}
 										type="url"
 										autoComplete="off"
+										startAdornment={<Globe className="w-4 h-4" />}
 										endAdornment={
 											// Empty rows only, so it never replaces a URL the user typed.
 											currentSite && !urlValues?.[index]?.value?.trim() ? (
@@ -237,11 +241,11 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 													variant="ghost"
 													size="none"
 													onClick={() => fillCurrentSite(index, currentSite)}
-													className="p-1.5 rounded-md"
+													className="p-1.5"
 													aria-label={t`Use current site`}
 													title={t`Use ${currentSite}`}
 												>
-													<Plus className="w-3.5 h-3.5" />
+													<Plus className="w-4 h-4" />
 												</Button>
 											) : undefined
 										}
@@ -250,9 +254,9 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 								</div>
 								<Button
 									variant="ghost"
-									size="icon"
+									size="none"
 									onClick={() => removeUrl(index)}
-									className="mt-2 shrink-0 hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30"
+									className="shrink-0 p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 									aria-label={t`Remove URL`}
 								>
 									<X className="w-4 h-4" />
@@ -273,15 +277,14 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 			    children of the Websites group above: a headed group visually claims
 			    everything under it until the next heading. */}
 			<div>
-				<span className="block text-sm mb-2">
-					<Trans>Details</Trans>
-				</span>
+				<FormSectionHeading title={<Trans>Details</Trans>} />
 				<div className="space-y-3">
 					<div>
 						<TextField
 							label={t`Username or email`}
 							type="text"
 							autoComplete="off"
+							startAdornment={<User className="w-4 h-4" />}
 							endAdornment={
 								aliases.enabled ? (
 									<Button
@@ -289,13 +292,13 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 										size="none"
 										onClick={generateAlias}
 										disabled={aliasState.kind === "busy"}
-										className="p-1.5 rounded-md"
+										className="p-1.5"
 										aria-label={t`Generate email alias`}
 									>
 										{aliasState.kind === "busy" ? (
-											<Loader2 className="w-3.5 h-3.5 animate-spin" />
+											<Loader2 className="w-4 h-4 animate-spin" />
 										) : (
-											<AtSign className="w-3.5 h-3.5" />
+											<AtSign className="w-4 h-4" />
 										)}
 									</Button>
 								) : undefined
@@ -313,29 +316,26 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 							label={t`Password`}
 							type={showPassword ? "text" : "password"}
 							autoComplete="off"
+							startAdornment={<Lock className="w-4 h-4" />}
 							endAdornment={
 								<>
 									<Button
 										variant="ghost"
 										size="none"
 										onClick={regeneratePassword}
-										className="p-1.5 rounded-md"
+										className="p-1.5"
 										aria-label={t`Generate password`}
 									>
-										<RefreshCw className="w-3.5 h-3.5" />
+										<Dices className="w-4 h-4" />
 									</Button>
 									<Button
 										variant="ghost"
 										size="none"
 										onClick={() => setShowPassword(!showPassword)}
-										className="p-1.5 rounded-md"
+										className="p-1.5"
 										aria-label={showPassword ? t`Hide password` : t`Show password`}
 									>
-										{showPassword ? (
-											<EyeOff className="w-3.5 h-3.5" />
-										) : (
-											<Eye className="w-3.5 h-3.5" />
-										)}
+										{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
 									</Button>
 								</>
 							}
@@ -351,11 +351,11 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 
 						<Button
 							variant="secondary"
-							size="none"
+							size="sm"
 							onClick={() => setGeneratorOpen(true)}
-							className="mt-3 flex items-center gap-2 px-3 py-1.5 text-xs border-primary/50 bg-primary/5 text-primary hover:bg-primary/10"
+							className="mt-2.5 gap-2 text-sm"
 						>
-							<Dices className="w-3.5 h-3.5" />
+							<Dices className="w-4 h-4" />
 							<Trans>Generate strong password</Trans>
 						</Button>
 
@@ -371,6 +371,7 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 							label={t`Authenticator key (TOTP)`}
 							type={showTotp ? "text" : "password"}
 							autoComplete="off"
+							startAdornment={<Clock className="w-4 h-4" />}
 							endAdornment={
 								<>
 									<Button
@@ -378,28 +379,24 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 										size="none"
 										onClick={scanTotp}
 										disabled={totpScan.kind === "scanning"}
-										className="p-1.5 rounded-md"
+										className="p-1.5"
 										aria-label={t`Scan QR code from current webpage`}
 										title={t`Scan authenticator QR code from current webpage`}
 									>
 										{totpScan.kind === "scanning" ? (
-											<Loader2 className="w-3.5 h-3.5 animate-spin" />
+											<Loader2 className="w-4 h-4 animate-spin" />
 										) : (
-											<Camera className="w-3.5 h-3.5" />
+											<Camera className="w-4 h-4" />
 										)}
 									</Button>
 									<Button
 										variant="ghost"
 										size="none"
 										onClick={() => setShowTotp((v) => !v)}
-										className="p-1.5 rounded-md"
+										className="p-1.5"
 										aria-label={showTotp ? t`Hide authenticator key` : t`Show authenticator key`}
 									>
-										{showTotp ? (
-											<EyeOff className="w-3.5 h-3.5" />
-										) : (
-											<Eye className="w-3.5 h-3.5" />
-										)}
+										{showTotp ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
 									</Button>
 								</>
 							}
@@ -418,16 +415,14 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 
 			{passkeys.length > 0 && (
 				<div>
-					<span className="block text-sm mb-2">
-						<Trans>Passkeys</Trans>
-					</span>
+					<FormSectionHeading title={<Trans>Passkeys</Trans>} />
 					<div className="space-y-2">
 						{passkeys.map((pk) => (
 							<div
 								key={pk.credentialId}
-								className="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-border bg-muted/30"
+								className="flex items-center gap-2.5 pl-3 pr-1 py-1.5 rounded-xl bg-muted"
 							>
-								<KeyRound className="w-4 h-4 text-primary shrink-0" />
+								<KeyRound className="w-4 h-4 text-muted-foreground shrink-0" />
 								<div className="min-w-0 flex-1">
 									<div className="text-sm truncate">
 										{pk.userName || pk.userDisplayName || pk.rpId}
@@ -439,9 +434,9 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 								</div>
 								<Button
 									variant="ghost"
-									size="icon"
+									size="none"
 									onClick={() => removePasskey(pk.credentialId)}
-									className="shrink-0 hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30"
+									className="shrink-0 p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 									aria-label={t`Remove passkey`}
 								>
 									<X className="w-4 h-4" />
@@ -485,7 +480,7 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 	);
 }
 
-/** Live two-factor code for an entry's authenticator key. */
+/** Live two-factor code for an entry's authenticator key: a detail row, copied as it reads. */
 function TotpField({
 	value,
 	copied,
@@ -495,14 +490,13 @@ function TotpField({
 	copied: string | null;
 	copy: (label: string, value: string) => void;
 }) {
+	const { t } = useLingui();
 	const parsed = useMemo(() => parseTotp(value), [value]);
 
 	if (!parsed) {
 		return (
-			<div className="border-t border-border/40 pt-3 space-y-1.5">
-				<p className="text-sm text-muted-foreground">
-					<Trans>Verification code (TOTP)</Trans>
-				</p>
+			<div>
+				<p className="text-xs text-muted-foreground">{t`Verification code`}</p>
 				<p className="text-sm text-destructive">
 					<Trans>This authenticator key is invalid and can't generate codes.</Trans>
 				</p>
@@ -511,16 +505,14 @@ function TotpField({
 	}
 
 	return (
-		<div className="border-t border-border/40 pt-3 space-y-2">
-			<p className="text-sm text-muted-foreground">
-				<Trans>Verification code (TOTP)</Trans>
-			</p>
-			<TotpCode
-				totp={parsed.totp}
-				copied={copied === "totp"}
-				onCopy={(code) => copy("totp", code)}
-			/>
-		</div>
+		<DetailField
+			label={t`Verification code`}
+			copied={copied}
+			copyName="totp"
+			onCopy={() => copy("totp", totpAt(parsed.totp).code)}
+		>
+			<TotpLine totp={parsed.totp} />
+		</DetailField>
 	);
 }
 
@@ -671,13 +663,13 @@ function ReusedBy({ count, onShow }: { count: number; onShow?: () => void }) {
 	const { t } = useLingui();
 	const text =
 		count === 1 ? t`Another login uses this password` : t`${count} other logins use this password`;
-	if (!onShow) return <p className="text-xs text-destructive">{text}</p>;
+	if (!onShow) return <p className="text-xs text-warning">{text}</p>;
 	return (
 		<Button
 			variant="link"
 			size="none"
 			onClick={onShow}
-			className="gap-1.5 text-xs text-destructive hover:text-destructive/80"
+			className="gap-1.5 text-xs text-warning hover:text-warning/80"
 		>
 			<ListFilter className="w-3 h-3 shrink-0" />
 			<span className="underline">{text}</span>
@@ -712,7 +704,7 @@ function LoginDetail({ entry, copied, copy, passwordReport: report }: EntryDetai
 								singleLine
 							>
 								<div className="flex items-center gap-2 text-sm">
-									<Globe className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+									<Globe className="w-4 h-4 text-muted-foreground shrink-0" />
 									<span className="truncate whitespace-nowrap" title={url}>
 										{url}
 									</span>
@@ -745,14 +737,10 @@ function LoginDetail({ entry, copied, copy, passwordReport: report }: EntryDetai
 								variant="ghost"
 								size="none"
 								onClick={() => setShowPassword((v) => !v)}
-								className="p-1.5 rounded-md"
+								className="p-1.5"
 								aria-label={showPassword ? t`Hide password` : t`Show password`}
 							>
-								{showPassword ? (
-									<EyeOff className="w-3.5 h-3.5" />
-								) : (
-									<Eye className="w-3.5 h-3.5" />
-								)}
+								{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
 							</Button>
 						</>
 					}
@@ -768,7 +756,7 @@ function LoginDetail({ entry, copied, copy, passwordReport: report }: EntryDetai
 				{report && login.password && (
 					<>
 						{score !== null && isWeakScore(score) && (
-							<p className="text-xs text-destructive">{t`Weak password`}</p>
+							<p className="text-xs text-warning">{t`Weak password`}</p>
 						)}
 						{report.reusedBy > 0 && (
 							<ReusedBy count={report.reusedBy} onShow={report.onShowReused} />
@@ -795,11 +783,11 @@ function LoginDetail({ entry, copied, copy, passwordReport: report }: EntryDetai
 					<p className="text-xs text-muted-foreground">
 						<Trans>Passkeys</Trans>
 					</p>
-					<div className="flex flex-wrap gap-1.5">
+					<div className="flex flex-wrap gap-1.5 pt-1">
 						{login.passkeys.map((pk) => (
 							<span
 								key={pk.credentialId}
-								className="inline-flex items-center gap-1.5 px-2 py-1 text-xs rounded-md bg-primary/10 text-primary border border-primary/20"
+								className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full bg-muted text-foreground"
 								title={t`This login has a passkey`}
 							>
 								<KeyRound className="w-3 h-3" />

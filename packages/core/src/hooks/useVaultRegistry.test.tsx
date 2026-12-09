@@ -159,6 +159,8 @@ describe("VaultRegistryProvider", () => {
 		const v = get();
 		expect(v.vaults.map((r) => r.id)).toEqual(["a", newId]);
 		expect(v.vaults[1]?.label).toBe("Work");
+		// No colour picked, none stored: it is given one when it first opens beside another.
+		expect(v.vaults[1]).not.toHaveProperty("color");
 		expect(v.activeId).toBe(newId);
 		expect(setMeta).toHaveBeenCalledWith(
 			VAULT_REGISTRY_KEY,
@@ -166,6 +168,15 @@ describe("VaultRegistryProvider", () => {
 				vaults: expect.arrayContaining([expect.objectContaining({ id: "a" })]),
 			}),
 		);
+	});
+
+	it("createRecord gives the new vault the colour picked for it", async () => {
+		const { get } = mount(one);
+		await act(async () => {});
+		await act(async () => {
+			await get().createRecord("Work", "leaf");
+		});
+		expect(get().vaults[1]?.color).toBe("leaf");
 	});
 
 	it("createRecord adds to the registry as stored, not to this window's copy", async () => {

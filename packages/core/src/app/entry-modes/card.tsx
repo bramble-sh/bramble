@@ -213,10 +213,10 @@ function CardDetail({ entry, copied, copy }: EntryDetailBodyProps) {
 						variant="ghost"
 						size="none"
 						onClick={() => setShowNumber((v) => !v)}
-						className="p-1.5 rounded-md"
+						className="p-1.5"
 						aria-label={showNumber ? t`Hide card number` : t`Show card number`}
 					>
-						{showNumber ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+						{showNumber ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
 					</Button>
 				}
 			>
@@ -245,10 +245,10 @@ function CardDetail({ entry, copied, copy }: EntryDetailBodyProps) {
 							variant="ghost"
 							size="none"
 							onClick={() => setShowCvv((v) => !v)}
-							className="p-1.5 rounded-md"
+							className="p-1.5"
 							aria-label={showCvv ? t`Hide CVV` : t`Show CVV`}
 						>
-							{showCvv ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+							{showCvv ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
 						</Button>
 					}
 				>

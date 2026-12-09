@@ -34,9 +34,7 @@ function renderBar(
 	return onChange;
 }
 
-// Both filter controls are always in the DOM; which one shows is down to a
-// breakpoint, which this environment doesn't apply. So each is addressed by
-// role: the chips are buttons, the narrow-screen filter is a combobox.
+// The type filter is text tabs (buttons) at every width; the sort is a select.
 const combobox = (name: string) => screen.getByRole<HTMLSelectElement>("combobox", { name });
 
 describe("VaultSearchBar", () => {
@@ -54,27 +52,13 @@ describe("VaultSearchBar", () => {
 		expect(onChange).toHaveBeenCalledWith({ type: "note" });
 	});
 
-	it("reports a filter change from the select", () => {
-		const onChange = renderBar();
-		fireEvent.change(combobox("Filter by type"), { target: { value: "ssh-key" } });
-		expect(onChange).toHaveBeenCalledWith({ type: "ssh-key" });
-	});
-
-	it("keeps the select and the chips on the same filter", () => {
-		renderBar({ type: "note" });
-		expect(combobox("Filter by type").value).toBe("note");
-	});
-
 	// A SelectPill paints its own label over a transparent native select, so the
 	// two can drift apart in a way neither the select nor the styles reveal.
-	it.each([
-		["Filter by type", "note", "Secure note"],
-		["Sort", "recent-updated", "Recently updated"],
-	])("shows the %s selection as its label", (name, value, label) => {
-		renderBar({ type: "note", sort: "recent-updated" });
-		const select = combobox(name);
-		expect(select.value).toBe(value);
-		expect(select.parentElement?.querySelector("span")?.textContent).toBe(label);
+	it("shows the sort as its label", () => {
+		renderBar({ sort: "recent-updated" });
+		const select = combobox("Sort");
+		expect(select.value).toBe("recent-updated");
+		expect(select.parentElement?.querySelector("span")?.textContent).toBe("Recently updated");
 	});
 
 	it("reports a sort change", () => {

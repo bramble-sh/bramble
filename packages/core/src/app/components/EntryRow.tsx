@@ -18,8 +18,10 @@ import {
 import { memo, type ReactNode, useEffect, useRef, useState } from "react";
 import { usePlatform, useSurface } from "../../context/PlatformContext";
 import { useLongPress } from "../../hooks/useLongPress";
+import { formatAgo } from "../../util/format-date";
 import type { CopyItem } from "../entry-modes/types";
 import { useTextLarge } from "../hooks/useDisplay";
+import { entryIconStyle } from "./entry-icon";
 import { OpenWebsiteLink } from "./OpenWebsiteLink";
 import { breakable } from "./ui/breakable";
 import { Button } from "./ui/button";
@@ -49,6 +51,8 @@ interface EntryRowProps {
 	copyItems: CopyItem[];
 	/** Login-only: an http(s) URL from `launchableUrl`, shown as an open-website button. */
 	launchUrl?: string;
+	/** When it was last copied or filled from, shown at the row's end until hover swaps in the actions. */
+	lastUsedAt?: number;
 	onSelect: (id: string) => void;
 	// Absent for an entry this build can only show (a type a newer build made).
 	onEdit?: (id: string) => void;
@@ -67,6 +71,8 @@ interface EntryRowProps {
 	onFill?: (id: string) => void;
 	/** Tint the row when it matches the current site (surfaced at the top of the list). */
 	highlighted?: boolean;
+	/** Open beside the list (two panes): filled, with the tint's bar, and announced as current. */
+	current?: boolean;
 	/**
 	 * Bulk selection is active: show the checkbox, and make a tap toggle it instead of
 	 * opening the entry. Entered by hovering a row on the extension, by long-press on mobile.
@@ -92,6 +98,7 @@ export const EntryRow = memo(function EntryRow({
 	conflict = false,
 	copyItems,
 	launchUrl,
+	lastUsedAt,
 	onSelect,
 	onEdit,
 	onDelete,
@@ -102,6 +109,7 @@ export const EntryRow = memo(function EntryRow({
 	onUse,
 	onFill,
 	highlighted,
+	current = false,
 	selectMode = false,
 	selected = false,
 	onToggleSelect,
@@ -207,11 +215,11 @@ export const EntryRow = memo(function EntryRow({
 
 	const badge = risk && (
 		<span
-			className={`inline-flex items-center gap-1 rounded-md text-2xs uppercase tracking-wide bg-destructive/10 text-destructive border border-destructive/20 pointer-events-none ${
-				badgeUnder
-					? "shrink-0 px-1 py-px leading-none"
-					: "px-1.5 py-0.5 row-start-1 col-start-1 justify-self-end self-center opacity-100 group-hover:opacity-0 group-focus-within:opacity-0 transition-opacity"
-			}`}
+			className={cn(
+				"inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold leading-none whitespace-nowrap pointer-events-none",
+				risk === "breached" ? "bg-destructive/14 text-destructive" : "bg-warning/14 text-warning",
+				badgeUnder && "shrink-0 px-1 py-px",
+			)}
 			title={
 				risk === "breached"
 					? t`Password found in a known data breach`
@@ -230,6 +238,10 @@ export const EntryRow = memo(function EntryRow({
 			)}
 		</span>
 	);
+	const used = lastUsedAt !== undefined ? formatAgo(lastUsedAt, Date.now(), "narrow") : "";
+	// Break points only where the line may wrap: WebKit and Blink break at <wbr> even inside
+	// nowrap, so at the default size an email split over three lines instead of ending in "…".
+	const addressLine = textLarge ? breakable(secondary) : secondary;
 
 	return (
 		// The container its narrow layout is judged against: when the text is large enough that a
@@ -245,17 +257,23 @@ export const EntryRow = memo(function EntryRow({
 				// Targeted by the mobile stylesheet to kill the iOS long-press callout, which
 				// inherits down to the pressable button inside.
 				data-entry-row=""
+				// The list's dividers give way beside a filled row (styles/theme.css, .list-row).
+				data-filled={selected || highlighted || current ? "" : undefined}
 				onClickCapture={(e) => {
 					shift.current = e.shiftKey;
 				}}
 				// select-none: a long press must enter selection mode, not start an OS text selection.
-				className={`group flex items-center gap-x-3 gap-y-1.5 px-3 py-2.5 rounded-lg border select-none ${selectMode ? "" : "@max-[15rem]:flex-wrap"} transition-all duration-200 has-[[data-row-open]:focus-visible]:outline-2 has-[[data-row-open]:focus-visible]:outline-ring ${
-					selected
-						? "border-primary/60 bg-primary/10"
+				className={cn(
+					"group relative flex items-center gap-x-3 gap-y-1.5 px-2.5 py-[0.45rem] rounded-lg select-none transition-colors",
+					!selectMode && "@max-[15rem]:flex-wrap",
+					"has-[[data-row-open]:focus-visible]:outline-2 has-[[data-row-open]:focus-visible]:outline-ring",
+					selected || (current && !selectMode)
+						? // The fill, and a bar in the tint: a fill alone is too faint to see (1.2:1).
+							"bg-muted before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-[3px] before:rounded-full before:bg-tint-ink"
 						: highlighted
-							? "border-primary/40 bg-primary/5"
-							: "border-border/50 hover:border-primary/30 hover:bg-gradient-to-r hover:from-primary/5 hover:to-transparent"
-				}`}
+							? "bg-muted/60 hover:bg-muted"
+							: "hover:bg-muted",
+				)}
 			>
 				{/* Selection mode only: at rest the list stays clean, and the mode is entered
 				deliberately (header button, or long-press on touch). */}
@@ -264,9 +282,9 @@ export const EntryRow = memo(function EntryRow({
 						checked={selected}
 						onChange={() => onToggleSelect(id, shift.current)}
 						ariaLabel={t`Select ${name}`}
-						// Negative margin + matching padding: a full-height hit target that
+						// In the icon's place, and as tall as the row: a full-height hit target that
 						// doesn't make the row taller.
-						className="shrink-0 -my-2.5 py-2.5"
+						className="icon-sized shrink-0 -my-2 py-2 w-7 justify-center"
 					/>
 				)}
 
@@ -282,30 +300,37 @@ export const EntryRow = memo(function EntryRow({
 					// on the row toggles, which pointers and thumbs both expect). Hidden from the
 					// a11y tree so screen readers get one control per row, not two identical ones.
 					aria-label={selectMode ? undefined : t`Open ${name}`}
+					aria-current={current && !selectMode ? "true" : undefined}
 					aria-hidden={selectMode || undefined}
 					tabIndex={selectMode ? -1 : undefined}
 				>
-					<div className="icon-sized flex items-center justify-center w-9 h-9 rounded-lg bg-gradient-to-br from-primary/20 to-primary/10 shadow-sm shrink-0 @max-[15rem]:hidden">
-						{initials ? (
-							<span className="text-xs text-primary">{initials}</span>
-						) : (
-							<Icon className="w-4 h-4 text-primary" />
-						)}
-					</div>
+					{!selectMode && (
+						<div
+							aria-hidden
+							style={entryIconStyle(name)}
+							className="entry-icon icon-sized flex items-center justify-center w-7 h-7 rounded-full shrink-0 forced-colors:border @max-[15rem]:hidden"
+						>
+							{initials ? (
+								<span className="text-[0.66rem] font-semibold">{initials}</span>
+							) : (
+								<Icon className="w-4 h-4" />
+							)}
+						</div>
+					)}
 
 					<div className="flex-1 min-w-0">
 						<div className="flex items-baseline gap-2">
-							<h4 className="text-sm truncate min-w-0">{name}</h4>
+							<h4 className="text-sm font-semibold truncate min-w-0">{name}</h4>
 							{passkeys > 0 && (
 								<KeyRound
-									className="w-3 h-3 text-primary shrink-0 self-center"
+									className="w-3 h-3 text-muted-foreground shrink-0 self-center"
 									aria-label={passkeyLabel}
 									role="img"
 								/>
 							)}
 							{conflict && (
 								<span
-									className="shrink-0 self-center text-2xs uppercase tracking-wide text-warning border border-amber-500/40 rounded px-1 py-px"
+									className="shrink-0 self-center text-2xs font-semibold text-warning bg-warning/14 rounded-md px-1.5 py-0.5 leading-none"
 									title={t`Changed on two devices before they synced`}
 								>
 									<Trans>Conflict</Trans>
@@ -318,14 +343,10 @@ export const EntryRow = memo(function EntryRow({
 							// at the default text size, so rows there stay 60px.
 							<div className="flex items-center gap-1.5 mt-0.5 h-4 min-w-0 text-large:h-auto text-large:flex-wrap">
 								{badge}
-								<p className="text-xs text-muted-foreground truncate min-w-0">
-									{breakable(secondary)}
-								</p>
+								<p className="text-xs text-muted-foreground truncate min-w-0">{addressLine}</p>
 							</div>
 						) : (
-							<p className="text-xs text-muted-foreground truncate mt-0.5">
-								{breakable(secondary)}
-							</p>
+							<p className="text-xs text-muted-foreground truncate mt-0.5">{addressLine}</p>
 						)}
 					</div>
 				</button>
@@ -337,7 +358,16 @@ export const EntryRow = memo(function EntryRow({
 				<div
 					className={`${badgeUnder ? "shrink-0 flex items-center gap-1.5" : "relative shrink-0 grid"} @max-[15rem]:ml-auto`}
 				>
-					{!badgeUnder && badge}
+					{!badgeUnder && (badge || used) && (
+						<div className="row-start-1 col-start-1 justify-self-end self-center flex items-center gap-2 opacity-100 group-hover:opacity-0 group-focus-within:opacity-0 transition-opacity">
+							{badge}
+							{used && (
+								<time className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+									{used}
+								</time>
+							)}
+						</div>
+					)}
 					{/* Dropped in selection mode: the row's job is then the checkbox, and a
 					single-entry copy or delete would be an ambiguous tap. Unmounted rather
 					than `hidden`, which a display utility on the same element would override. */}
@@ -355,7 +385,7 @@ export const EntryRow = memo(function EntryRow({
 									variant="ghost"
 									size="none"
 									onClick={() => onFill(id)}
-									className="p-1.5 rounded-md"
+									className="p-1.5"
 									aria-label={t`Fill`}
 									title={t`Fill`}
 								>
@@ -371,12 +401,12 @@ export const EntryRow = memo(function EntryRow({
 										variant="ghost"
 										size="none"
 										onClick={() => setCopyOpen((o) => !o)}
-										className="p-1.5 rounded-md"
+										className="p-1.5"
 										aria-label={copied ? t`Copied ${copied}` : t`Copy`}
 										title={copied ? t`Copied ${copied}` : t`Copy`}
 									>
 										{copied ? (
-											<Check className="w-3.5 h-3.5 text-primary" />
+											<Check className="w-3.5 h-3.5 text-tint-ink" />
 										) : (
 											<Copy className="w-3.5 h-3.5" />
 										)}
@@ -385,7 +415,7 @@ export const EntryRow = memo(function EntryRow({
 										<div
 											ref={copyMenuRef}
 											className={cn(
-												"absolute right-0 min-w-44 rounded-lg border border-border/50 bg-card shadow-xl shadow-black/10 overflow-hidden z-50",
+												"absolute right-0 min-w-44 rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50",
 												copyMenuSide,
 											)}
 										>
@@ -411,7 +441,7 @@ export const EntryRow = memo(function EntryRow({
 										setMoreOpen((o) => !o);
 										setConfirmingDelete(false);
 									}}
-									className="p-1.5 rounded-md"
+									className="p-1.5"
 									aria-label={t`More options`}
 									aria-expanded={moreOpen}
 								>
@@ -421,7 +451,7 @@ export const EntryRow = memo(function EntryRow({
 									<div
 										ref={moreMenuRef}
 										className={cn(
-											"absolute right-0 min-w-44 rounded-lg border border-border/50 bg-card shadow-xl shadow-black/10 overflow-hidden z-50",
+											"absolute right-0 min-w-44 rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50",
 											moreMenuSide,
 										)}
 									>
@@ -518,8 +548,8 @@ function MenuItem({
 		<button
 			type="button"
 			onClick={onClick}
-			className={`w-full flex items-center gap-2 px-3 py-2 text-xs text-left transition-colors border-b border-border/30 last:border-b-0 focus-visible:-outline-offset-2 ${
-				destructive ? "text-destructive hover:bg-destructive/5" : "hover:bg-primary/5"
+			className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left transition-colors rounded-lg focus-visible:-outline-offset-2 ${
+				destructive ? "text-destructive hover:bg-destructive/5" : "hover:bg-muted"
 			}`}
 		>
 			{icon}

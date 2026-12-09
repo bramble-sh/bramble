@@ -118,7 +118,7 @@ export function EntryForm({
 	const label = submitLabel ?? t`Save ${modeLabel}`;
 
 	return (
-		<main className="max-w-5xl mx-auto w-full flex-1 min-h-0 flex flex-col px-4 pt-3">
+		<main className="max-w-5xl mx-auto w-full flex-1 min-h-0 flex flex-col">
 			<FormProvider {...methods}>
 				{/* data-form-type="other" marks this as an entry editor, not a login form, so
 				    browsers/peer managers don't save/autofill. Chrome ignores autoComplete="off"
@@ -129,37 +129,40 @@ export function EntryForm({
 					data-form-type="other"
 					className="flex-1 min-h-0 flex flex-col"
 				>
-					{/* The card itself never scrolls: only the fields do, so the action bar below
-					    stays on screen and the card keeps its border and rounded bottom. */}
-					<div className="flex flex-col max-h-full rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-						<div className="shrink-0 px-5 py-2.5 border-b border-border/50">
-							<h2 className="text-xs text-muted-foreground">{heading}</h2>
-						</div>
-
-						<div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3">
-							<Fields initialBreach={initialBreach} />
-							<TagsEditor suggestions={tagSuggestions} />
-							<CustomFieldsEditor />
-						</div>
-
-						{/* With large text the buttons share the width, or take a line each. */}
-						<div className="shrink-0 px-5 py-3 bg-muted/30 border-t border-border/50 flex flex-wrap items-center justify-between gap-3">
-							<Button
-								variant="secondary"
-								size="none"
-								onClick={onBack}
-								disabled={busy}
-								className="px-4 py-2 text-sm hover:bg-background/50 hover:border-border text-large:grow"
-							>
-								<Trans>Cancel</Trans>
-							</Button>
+					{/* Cancel and Save never scroll away: only the fields do. */}
+					<div className="shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 pt-2.5 pb-2">
+						<Button
+							variant="text"
+							size="none"
+							onClick={onBack}
+							disabled={busy}
+							className="justify-self-start px-1.5 py-1 text-sm"
+						>
+							<Trans>Cancel</Trans>
+						</Button>
+						<h2 className="font-heading text-lg leading-tight text-center truncate">{heading}</h2>
+						<Button
+							type="submit"
+							variant="primary"
+							size="none"
+							disabled={busy}
+							// "Save" on the button, the whole label ("Save Login") in its name: the word on
+							// screen is part of what a screen reader says.
+							aria-label={busy ? undefined : label}
+							className="justify-self-end px-4 py-1 text-sm font-semibold"
+						>
+							{busy ? t`Saving…` : t`Save`}
+						</Button>
+					</div>
+					{(saveError || (busy && stalledOn)) && (
+						<div className="shrink-0 px-4 pb-2">
 							{saveError && (
-								<p className="flex-1 text-xs text-destructive truncate" title={saveError}>
+								<p className="text-xs text-destructive" title={saveError}>
 									{saveError}
 								</p>
 							)}
 							{busy && stalledOn && (
-								<p className="flex-1 min-w-0 text-xs text-muted-foreground">
+								<p className="text-xs text-muted-foreground">
 									<Trans>Still saving. This is taking longer than it should.</Trans>
 									{stalledOn.length > 0 && (
 										<span className="block truncate" title={stalledOn.join(", ")}>
@@ -168,16 +171,13 @@ export function EntryForm({
 									)}
 								</p>
 							)}
-							<Button
-								type="submit"
-								variant="primary"
-								size="md"
-								disabled={busy}
-								className="text-large:grow"
-							>
-								{busy ? t`Saving…` : label}
-							</Button>
 						</div>
+					)}
+
+					<div className="flex-1 min-h-0 overflow-y-auto px-4 pt-1 pb-8 space-y-3">
+						<Fields initialBreach={initialBreach} />
+						<TagsEditor suggestions={tagSuggestions} />
+						<CustomFieldsEditor />
 					</div>
 				</form>
 			</FormProvider>

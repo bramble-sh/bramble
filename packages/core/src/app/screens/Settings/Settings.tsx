@@ -1,14 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import {
-	Archive,
-	AtSign,
-	Info,
-	Lock,
-	type LucideIcon,
-	SlidersHorizontal,
-	Wifi,
-} from "lucide-react";
 import { useCan } from "../../../context/PlatformContext";
 import { ScrollEdgeFades, useScrollEdges } from "../../components/ui/scroll-edges";
 import { cn } from "../../components/ui/utils";
@@ -17,64 +8,73 @@ import { AliasSection } from "./components/AliasSection";
 import { AppearanceSection } from "./components/AppearanceSection";
 import { AttachmentsSection } from "./components/AttachmentsSection";
 import { BackupSection } from "./components/BackupSection";
-import { BrowserPairingSection } from "./components/BrowserPairingSection";
 import { DataSection } from "./components/DataSection";
 import { DeleteVaultSection } from "./components/DeleteVaultSection";
-import { DesktopLinkSection } from "./components/DesktopLinkSection";
 import { GeneralSection } from "./components/GeneralSection";
 import { MiscSection } from "./components/MiscSection";
 import { RotateSecretSection } from "./components/RotateSecretSection";
 import { SecuritySection } from "./components/SecuritySection";
 import { SshAgentSection } from "./components/SshAgentSection";
 import { SupportSection } from "./components/SupportSection";
-import { SyncConnectSection } from "./components/SyncConnectSection";
 import { UpdatesSection } from "./components/UpdatesSection";
 import type { SettingsTab } from "./settings-search";
+import { SyncOverview } from "./sync/SyncOverview";
+import { SyncPageView } from "./sync/SyncPageView";
+import { useSyncPages } from "./sync/sync-pages";
 
 export function Settings() {
 	const { t } = useLingui();
 	const canCloudBackup = useCan("cloudBackup");
-	const { tab } = useSearch({ from: "/_app/settings" });
+	const { tab, page: requestedPage } = useSearch({ from: "/_app/settings" });
+	const syncPages = useSyncPages();
+	// A Sync page this platform doesn't have (a link from another one) shows the list instead.
+	const page =
+		tab === "sync" && requestedPage && syncPages.has(requestedPage) ? requestedPage : undefined;
 	const navigate = useNavigate();
 	// replace: switching tabs shouldn't stack history entries.
 	const setTab = (id: SettingsTab) =>
-		navigate({ to: "/settings", search: (prev) => ({ ...prev, tab: id }), replace: true });
+		navigate({
+			to: "/settings",
+			search: (prev) => ({ ...prev, tab: id, page: undefined }),
+			replace: true,
+		});
 
 	// Reveal hidden tabs with wheel scrolling and clickable edge hints.
 	const tabStrip = useScrollEdges<HTMLElement>();
 
-	const tabs: { id: SettingsTab; label: string; Icon: LucideIcon }[] = [
-		{ id: "general", label: t`General`, Icon: SlidersHorizontal },
-		{ id: "security", label: t`Security`, Icon: Lock },
-		{ id: "backups", label: t`Backups`, Icon: Archive },
-		{ id: "aliases", label: t`Aliases`, Icon: AtSign },
-		{ id: "sync", label: t`Sync`, Icon: Wifi },
-		{ id: "about", label: t`About`, Icon: Info },
+	const tabs: { id: SettingsTab; label: string }[] = [
+		{ id: "general", label: t`General` },
+		{ id: "security", label: t`Security` },
+		{ id: "backups", label: t`Backups` },
+		{ id: "aliases", label: t`Aliases` },
+		{ id: "sync", label: t`Sync` },
+		{ id: "about", label: t`About` },
 	];
 
 	return (
-		<main className="max-w-5xl mx-auto px-4 py-5">
-			<div className="relative mb-4">
+		<main className="max-w-5xl mx-auto px-4 pt-1 pb-8">
+			{/* A Sync page is a step in: the header names it, and back returns to the list. */}
+			<div className={cn("relative", page && "hidden")}>
 				<nav
 					ref={tabStrip.ref}
 					// overflow-y-hidden + touch-pan-x: horizontal only, so a vertical drag scrolls the page (iOS).
-					className="flex gap-1 overflow-x-auto overflow-y-hidden touch-pan-x border-b border-border/50 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+					className="flex gap-5 overflow-x-auto overflow-y-hidden touch-pan-x border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 					aria-label={t`Settings sections`}
 				>
-					{tabs.map(({ id, label, Icon }) => (
+					{tabs.map(({ id, label }) => (
 						<button
 							key={id}
 							type="button"
 							aria-current={tab === id}
 							onClick={() => setTab(id)}
 							className={cn(
-								"flex shrink-0 items-center gap-1.5 px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors focus-visible:-outline-offset-2",
+								"relative shrink-0 pt-1 pb-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:-outline-offset-2",
+								"after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full",
 								tab === id
-									? "border-primary text-foreground"
-									: "border-transparent text-muted-foreground hover:text-foreground",
+									? "text-foreground [text-shadow:0_0_0.6px_currentColor] after:bg-foreground"
+									: "text-muted-foreground hover:text-foreground",
 							)}
 						>
-							<Icon className="w-4 h-4" />
 							{label}
 						</button>
 					))}
@@ -82,7 +82,7 @@ export function Settings() {
 				<ScrollEdgeFades strip={tabStrip} />
 			</div>
 
-			<div className="space-y-4">
+			<div>
 				{tab === "general" && (
 					<>
 						<GeneralSection />
@@ -109,15 +109,7 @@ export function Settings() {
 					</>
 				)}
 				{tab === "aliases" && <AliasSection />}
-				{tab === "sync" && (
-					<div className="space-y-4">
-						<SyncConnectSection />
-						{/* Renders itself away where the platform has no pairing adapter. */}
-						<BrowserPairingSection />
-						{/* The mirror image, on the extension. Also renders itself away. */}
-						<DesktopLinkSection />
-					</div>
-				)}
+				{tab === "sync" && (page ? <SyncPageView page={page} /> : <SyncOverview />)}
 				{tab === "about" && (
 					<>
 						<AboutSection />

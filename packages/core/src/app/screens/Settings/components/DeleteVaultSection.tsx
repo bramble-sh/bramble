@@ -50,14 +50,12 @@ export function DeleteVaultSection() {
 		<Section icon={<Trash2 className="w-4 h-4 text-destructive" />} title={t`Delete vault`}>
 			{!confirming ? (
 				<Button
-					variant="destructive"
-					size="none"
-					fullWidth
+					variant="destructiveOutline"
+					size="sm"
 					onClick={() => {
 						setError(null);
 						setConfirming(true);
 					}}
-					className="px-4 py-3 text-sm active:scale-[0.99]"
 				>
 					<Trash2 className="w-4 h-4" />
 					<Trans>Delete this vault</Trans>

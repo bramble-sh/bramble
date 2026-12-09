@@ -7,6 +7,7 @@ import {
 	SYNCED,
 	syncUntil,
 	toList,
+	toMailboxPage,
 	useLocalMailbox,
 } from "./mailbox-helpers";
 
@@ -40,6 +41,7 @@ test("the extension and the mobile app sync through the mailbox when never unloc
 	await gotoSync(ext.page);
 	await useLocalMailbox(ext.page);
 	await gotoSync(mobile.page);
+	await toMailboxPage(mobile.page);
 	await expect(mobile.page.getByText(MAILBOX)).toBeVisible({ timeout: 90_000 });
 	await syncUntil(mobile.page, () => expect(mobile.page.getByText(SYNCED)).toBeVisible());
 	// Once both are members, the extension's next round answers the phone's catch-up.

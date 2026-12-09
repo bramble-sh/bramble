@@ -28,13 +28,13 @@ export function BrowserUnlockKeysSection() {
 			>
 				{null}
 			</Row>
-			<ul className="ml-12 mt-2 space-y-1.5">
+			<ul className="mt-2 space-y-1.5">
 				{unlockKeys.map((k) => {
 					const added = formatDate(k.passkey.createdAt);
 					// Keys set up before the extension named them all carry "vault@local".
 					const name = k.passkey.userName === "vault@local" ? "" : k.passkey.userName?.trim();
 					return (
-						<li key={k.id} className="text-xs rounded-md border border-border/40 px-3 py-1.5">
+						<li key={k.id} className="text-xs rounded-lg bg-muted px-3 py-2">
 							<div className="flex items-center justify-between gap-3">
 								<span className="flex flex-col gap-px min-w-0">
 									{name && <span className="truncate">{name}</span>}

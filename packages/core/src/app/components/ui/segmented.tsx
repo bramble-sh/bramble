@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import { Button } from "./button";
 import { cn } from "./utils";
 
-/** A segmented control: a subtle track with the active choice raised as a card. */
+/** Text tabs: the choices in a row over a hairline, the chosen one bold and underlined. */
 export function Segmented({ children, className }: { children: ReactNode; className?: string }) {
 	return (
 		<div
 			className={cn(
-				"flex gap-2 p-1 rounded-lg bg-muted/40 border border-border/50 text-large:flex-wrap",
+				"flex gap-x-5 gap-y-1 border-b border-border text-large:flex-wrap overflow-x-auto [scrollbar-width:none]",
 				className,
 			)}
 		>
@@ -17,14 +17,10 @@ export function Segmented({ children, className }: { children: ReactNode; classN
 }
 
 /**
- * One choice in a `Segmented`. leading-tight + text-center keep a two-line label (e.g. "Create
- * new vault" on a narrow phone) neatly stacked rather than a lopsided pill.
- *
- * Every tab reserves the active tab's border, transparent when inactive. Without that the raised
- * tab is ~1.5px wider than its siblings and shifts their sub-pixel offsets, so a label sitting
- * within a pixel of fitting rewrapped depending on which tab was selected ("Restore from backup"
- * went to three lines, issue #84). px-2 rather than px-3 buys the labels 8px of headroom so the
- * wrap is not decided at the boundary in the first place.
+ * One tab in a `Segmented`. The chosen tab is thickened with a text shadow rather than a heavier
+ * weight, which would make it wider and shift its neighbours: a label within a pixel of fitting
+ * used to rewrap depending on which tab was chosen ("Restore from backup" went to three lines,
+ * issue #84).
  */
 export function SegmentedTab({
 	active,
@@ -45,12 +41,45 @@ export function SegmentedTab({
 			disabled={disabled}
 			aria-pressed={active}
 			className={cn(
-				// With large text a tab is as wide as its label, so one that doesn't fit takes the next
-				// line instead of running past the edge.
-				"flex-1 text-large:flex-auto px-2 py-2 text-sm leading-tight text-center rounded-md border transition-all disabled:opacity-50",
+				"relative shrink-0 pb-2 pt-1 text-sm font-medium leading-tight text-center transition-colors disabled:opacity-50",
+				"after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full",
 				active
-					? "bg-card text-foreground shadow-sm border-border/50"
-					: "border-transparent text-muted-foreground hover:text-foreground",
+					? "text-foreground [text-shadow:0_0_0.6px_currentColor] after:bg-foreground"
+					: "text-muted-foreground hover:text-foreground",
+			)}
+		>
+			{children}
+		</Button>
+	);
+}
+
+/** Pill tabs: a few choices sharing the row's width, the chosen one filled. */
+export function PillTabs({ children, className }: { children: ReactNode; className?: string }) {
+	return <div className={cn("flex gap-1.5", className)}>{children}</div>;
+}
+
+/** One tab in `PillTabs`. Like `SegmentedTab`, the chosen one is thickened with a text shadow so
+ * its label keeps its width. */
+export function PillTab({
+	active,
+	onClick,
+	children,
+}: {
+	active: boolean;
+	onClick: () => void;
+	children: ReactNode;
+}) {
+	return (
+		<Button
+			variant="link"
+			size="none"
+			onClick={onClick}
+			aria-pressed={active}
+			className={cn(
+				"min-w-0 flex-1 rounded-full border px-3 py-1.5 text-sm font-medium leading-tight text-center",
+				active
+					? "border-foreground bg-foreground text-background hover:text-background [text-shadow:0_0_0.6px_currentColor]"
+					: "border-border",
 			)}
 		>
 			{children}

@@ -115,14 +115,12 @@ export function RotateSecretSection() {
 						</Trans>
 					</p>
 					<Button
-						variant="destructive"
-						size="none"
-						fullWidth
+						variant="destructiveOutline"
+						size="sm"
 						onClick={() => {
 							setError(null);
 							setConfirming(true);
 						}}
-						className="px-4 py-3 text-sm active:scale-[0.99]"
 					>
 						<RefreshCw className="w-4 h-4" />
 						<Trans>Rotate this vault's secret</Trans>

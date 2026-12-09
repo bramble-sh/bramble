@@ -135,6 +135,11 @@ msgstr "{appName} emergency code"
 #~ msgid "{appName} recovery code"
 #~ msgstr "{appName} recovery code"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "{atRisk} at risk"
+msgstr "{atRisk} at risk"
+
 #: packages/core/src/app/screens/Import/util/count-line.tsx
 msgid "{attachments, plural, one {# attachment} other {# attachments}}"
 msgstr "{attachments, plural, one {# attachment} other {# attachments}}"
@@ -199,9 +204,27 @@ msgstr "{conflicted, plural, one {# of these entries has a sync conflict. Only t
 #~ msgid "{conflicted} entries have a sync conflict. Only the version shown came across."
 #~ msgstr "{conflicted} entries have a sync conflict. Only the version shown came across."
 
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "{count, plural, one {# browser} other {# browsers}}"
+msgstr "{count, plural, one {# browser} other {# browsers}}"
+
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "{count, plural, one {# device} other {# devices}}"
+msgstr "{count, plural, one {# device} other {# devices}}"
+
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "{count, plural, one {# item} other {# items}}"
+msgstr "{count, plural, one {# item} other {# items}}"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {# selected} other {# selected}}"
+
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
+#: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
+msgid "{count, plural, one {# vault on this device} other {# vaults on this device}}"
+msgstr "{count, plural, one {# vault on this device} other {# vaults on this device}}"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "{count, plural, one {Copy # entry to} other {Copy # entries to}}"
@@ -219,9 +242,17 @@ msgstr "{count, plural, one {Move # entry to} other {Move # entries to}}"
 msgid "{count, plural, one {Show # change} other {Show # changes}}"
 msgstr "{count, plural, one {Show # change} other {Show # changes}}"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+msgid "{count} at risk"
+msgstr "{count} at risk"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "{count} other logins use this password"
 msgstr "{count} other logins use this password"
+
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "{days, plural, one {Ends in # day} other {Ends in # days}}"
+msgstr "{days, plural, one {Ends in # day} other {Ends in # days}}"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{duplicates} more were already in your vault and will not be added again."
@@ -277,9 +308,13 @@ msgid "{importedFiles, plural, one {Added # attachment} other {Added # attachmen
 msgstr "{importedFiles, plural, one {Added # attachment} other {Added # attachments}}"
 
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "{label} is waiting to sync with this device"
 msgstr "{label} is waiting to sync with this device"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "{label} wants to sync"
+msgstr "{label} wants to sync"
 
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "{label}, switch vault"
@@ -349,6 +384,10 @@ msgstr "{server} wants to use <0>{keyName}</0>"
 msgid "{skippedFiles, plural, one {# attachment in this file is left out: this browser can add files only once it's linked to the Bramble desktop app.} other {# attachments in this file are left out: this browser can add files only once it's linked to the Bramble desktop app.}}"
 msgstr "{skippedFiles, plural, one {# attachment in this file is left out: this browser can add files only once it's linked to the Bramble desktop app.} other {# attachments in this file are left out: this browser can add files only once it's linked to the Bramble desktop app.}}"
 
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "{titleText}, choose a different vault"
+msgstr "{titleText}, choose a different vault"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{toExisting, plural, one {# attachment will be added to an entry you already have.} other {# attachments will be added to entries you already have.}}"
 msgstr "{toExisting, plural, one {# attachment will be added to an entry you already have.} other {# attachments will be added to entries you already have.}}"
@@ -383,12 +422,20 @@ msgid "<0>{0}</0> items ready to import"
 msgstr "<0>{0}</0> items ready to import"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-msgid "$2 a month, at least 6 months at a time."
-msgstr "$2 a month, at least 6 months at a time."
+#~ msgid "$2 a month"
+#~ msgstr "$2 a month"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+#~ msgid "$2 a month, at least 6 months at a time."
+#~ msgstr "$2 a month, at least 6 months at a time."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #~ msgid "$2 a month, paid 6 or 12 months at a time."
 #~ msgstr "$2 a month, paid 6 or 12 months at a time."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "$2 a month. No email or name, just a number."
+msgstr "$2 a month. No email or name, just a number."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "1 hour"
@@ -437,6 +484,7 @@ msgstr "A card number is 12 to 19 digits."
 
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "A device"
 msgstr "A device"
 
@@ -463,6 +511,10 @@ msgstr "A device is online but can't connect to this one."
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "A device is trying to sync with this one."
 msgstr "A device is trying to sync with this one."
+
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+msgid "A new vault alongside your others, with its own master password."
+msgstr "A new vault alongside your others, with its own master password."
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "A one-time backup code that unlocks your vault if you're locked out."
@@ -502,8 +554,16 @@ msgid "Access key ID"
 msgstr "Access key ID"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
-msgid "Access token (only for your own server)"
-msgstr "Access token (only for your own server)"
+#~ msgid "Access token (only for your own server)"
+#~ msgstr "Access token (only for your own server)"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "Access token, if your server uses one"
+msgstr "Access token, if your server uses one"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "Account"
+msgstr "Account"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Account number"
@@ -527,8 +587,17 @@ msgid "Add a backup target"
 msgstr "Add a backup target"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/VaultHome/EmptyVault.tsx
 msgid "Add a device"
 msgstr "Add a device"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "Add a device first"
+msgstr "Add a device first"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Add a device invites a new device. Join a device accepts an existing invite."
+msgstr "Add a device invites a new device. Join a device accepts an existing invite."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Add a key outside Bramble Desktop before you can turn off the master password."
@@ -542,6 +611,10 @@ msgstr "Add a key under Tap to unlock before you can turn off the master passwor
 msgid "Add a new login"
 msgstr "Add a new login"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Add a security key"
+msgstr "Add a security key"
+
 #: packages/core/src/app/bulk-actions/tags.tsx
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "Add a tag"
@@ -552,7 +625,7 @@ msgstr "Add a tag"
 msgid "Add a vault"
 msgstr "Add a vault"
 
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "Add an account number to start the mailbox"
 msgstr "Add an account number to start the mailbox"
 
@@ -562,8 +635,8 @@ msgid "Add an encrypted .bramble backup or export to this vault. Entries you alr
 msgstr "Add an encrypted .bramble backup or export to this vault. Entries you already have aren't added twice."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Add another device"
-msgstr "Add another device"
+#~ msgid "Add another device"
+#~ msgstr "Add another device"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Add another target"
@@ -606,6 +679,10 @@ msgstr "Add the 2FA code to {0}"
 msgid "Add the desktop's vault"
 msgstr "Add the desktop's vault"
 
+#: packages/core/src/app/screens/VaultHome/EmptyVault.tsx
+msgid "Add the first thing you want to keep safe: a login, card, note, or key."
+msgstr "Add the first thing you want to keep safe: a login, card, note, or key."
+
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Add the servers ssh uses this key for, like github.com or 10.0.0.5."
 msgstr "Add the servers ssh uses this key for, like github.com or 10.0.0.5."
@@ -633,6 +710,10 @@ msgstr "Add URL"
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #~ msgid "Add what's in an encrypted .bramble backup to this vault. Entries you already have aren't added twice."
 #~ msgstr "Add what's in an encrypted .bramble backup to this vault. Entries you already have aren't added twice."
+
+#: packages/core/src/app/components/AddDropdown.tsx
+msgid "Add your first item"
+msgstr "Add your first item"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 msgid "Added {added}"
@@ -700,6 +781,10 @@ msgstr "Advanced"
 msgid "Aeroplane"
 msgstr "Aeroplane"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "After {date}, your devices sync only when they're online at the same time."
+msgstr "After {date}, your devices sync only when they're online at the same time."
+
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "After that, your devices sync only when they're online together."
 msgstr "After that, your devices sync only when they're online together."
@@ -740,7 +825,6 @@ msgstr "Allow"
 msgid "Allow again"
 msgstr "Allow again"
 
-#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Allow and continue"
 msgstr "Allow and continue"
@@ -757,6 +841,10 @@ msgstr "Allow passcode fallback"
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Allow this use of {keyName}?"
 msgstr "Allow this use of {keyName}?"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Already using it on your other devices?"
+msgstr "Already using it on your other devices?"
 
 #. placeholder {0}: entries.length
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
@@ -892,8 +980,8 @@ msgid "Asks once on the vault list."
 msgstr "Asks once on the vault list."
 
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
-msgid "At Risk"
-msgstr "At Risk"
+#~ msgid "At Risk"
+#~ msgstr "At Risk"
 
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
@@ -950,6 +1038,10 @@ msgstr "Auto-renew stopped: your card was declined"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Auto-submit after fill"
 msgstr "Auto-submit after fill"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Autofill"
+msgstr "Autofill"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Autofill menu rows"
@@ -1045,6 +1137,7 @@ msgid "Bicycle"
 msgstr "Bicycle"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 msgid "Biometric unlock"
 msgstr "Biometric unlock"
 
@@ -1055,6 +1148,10 @@ msgstr "Biometric unlock isn't available on this device."
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Birthday"
 msgstr "Birthday"
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Black and white"
+msgstr "Black and white"
 
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
 msgid "Block now"
@@ -1166,15 +1263,14 @@ msgstr "Bramble is up to date."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
-msgid "Bramble Mailbox"
-msgstr "Bramble Mailbox"
+#~ msgid "Bramble Mailbox"
+#~ msgstr "Bramble Mailbox"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Bramble needs that permission to talk to the desktop app."
 msgstr "Bramble needs that permission to talk to the desktop app."
 
-#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Bramble needs your permission to talk to the desktop app on this computer. Your browser will ask you to confirm."
 msgstr "Bramble needs your permission to talk to the desktop app on this computer. Your browser will ask you to confirm."
@@ -1213,8 +1309,12 @@ msgid "Bring your logins, cards and notes over from another manager"
 msgstr "Bring your logins, cards and notes over from another manager"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
-msgid "Browser extension"
-msgstr "Browser extension"
+#~ msgid "Browser extension"
+#~ msgstr "Browser extension"
+
+#: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
+msgid "Browsers"
+msgstr "Browsers"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Bucket"
@@ -1240,7 +1340,7 @@ msgstr "Cactus"
 msgid "Cake"
 msgstr "Cake"
 
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "Can't reach the mailbox; trying again soon"
 msgstr "Can't reach the mailbox; trying again soon"
 
@@ -1267,7 +1367,6 @@ msgstr "Can't use {0}: {1}"
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
-#: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
@@ -1278,6 +1377,9 @@ msgstr "Can't use {0}: {1}"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+#: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -1401,6 +1503,10 @@ msgstr "Checking…"
 msgid "Checklist"
 msgstr "Checklist"
 
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
+msgid "Choose"
+msgstr "Choose"
+
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Choose a .bramble file"
 msgstr "Choose a .bramble file"
@@ -1509,6 +1615,7 @@ msgid "Codes are short-lived on purpose. Generate a new one when your other devi
 msgstr "Codes are short-lived on purpose. Generate a new one when your other device is ready to scan it."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Color"
 msgstr "Color"
 
@@ -1558,8 +1665,8 @@ msgid "Confirm"
 msgstr "Confirm"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Confirm disconnect"
-msgstr "Confirm disconnect"
+#~ msgid "Confirm disconnect"
+#~ msgstr "Confirm disconnect"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Confirm here and approve in the desktop app, only if both show the same symbols."
@@ -1631,7 +1738,6 @@ msgstr "Confirmed. Sign in again on {rp}."
 msgid "Conflict"
 msgstr "Conflict"
 
-#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Connect"
@@ -1646,16 +1752,16 @@ msgid "Connect a browser"
 msgstr "Connect a browser"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
-msgid "Connect a device to enable the mailbox."
-msgstr "Connect a device to enable the mailbox."
+#~ msgid "Connect a device to enable the mailbox."
+#~ msgstr "Connect a device to enable the mailbox."
 
 #: packages/core/src/app/components/AliasGenerator.tsx
 msgid "Connect an alias provider to create addresses here."
 msgstr "Connect an alias provider to create addresses here."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-msgid "Connected"
-msgstr "Connected"
+#~ msgid "Connected"
+#~ msgstr "Connected"
 
 #. placeholder {0}: formatDate(browser.pairedAt)
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
@@ -1681,8 +1787,8 @@ msgid "Connecting a browser needs a master password. Turn one on in Settings →
 msgstr "Connecting a browser needs a master password. Turn one on in Settings → Security first."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-msgid "Connecting continues in a window, which stays open while you switch to the desktop app."
-msgstr "Connecting continues in a window, which stays open while you switch to the desktop app."
+#~ msgid "Connecting continues in a window, which stays open while you switch to the desktop app."
+#~ msgstr "Connecting continues in a window, which stays open while you switch to the desktop app."
 
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Connecting to your other device…"
@@ -1708,8 +1814,8 @@ msgid "Continue"
 msgstr "Continue"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-msgid "Continue in a window"
-msgstr "Continue in a window"
+#~ msgid "Continue in a window"
+#~ msgstr "Continue in a window"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Contrast"
@@ -1858,6 +1964,10 @@ msgid "Couldn't read this file."
 msgstr "Couldn't read this file."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Couldn't read this vault's sync settings. Lock and unlock to try again."
+msgstr "Couldn't read this vault's sync settings. Lock and unlock to try again."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Couldn't remove it. It changed: look again."
 msgstr "Couldn't remove it. It changed: look again."
 
@@ -1922,9 +2032,13 @@ msgstr "Country or region"
 msgid "County"
 msgstr "County"
 
+#: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
+msgid "Create"
+msgstr "Create"
+
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
-msgid "Create a new vault alongside your existing ones, with its own master password."
-msgstr "Create a new vault alongside your existing ones, with its own master password."
+#~ msgid "Create a new vault alongside your existing ones, with its own master password."
+#~ msgstr "Create a new vault alongside your existing ones, with its own master password."
 
 #: packages/core/src/app/components/AliasGenerator.tsx
 msgid "Create alias"
@@ -2014,6 +2128,10 @@ msgstr "Daily"
 msgid "Dark"
 msgstr "Dark"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Default"
+msgstr "Default"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Default password manager"
 msgstr "Default password manager"
@@ -2086,7 +2204,7 @@ msgstr "Deny"
 msgid "Deselect all"
 msgstr "Deselect all"
 
-#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Desktop app"
 msgstr "Desktop app"
 
@@ -2111,8 +2229,12 @@ msgid "Device passcode"
 msgstr "Device passcode"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Device sync"
-msgstr "Device sync"
+#~ msgid "Device sync"
+#~ msgstr "Device sync"
+
+#: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
+msgid "Devices"
+msgstr "Devices"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Digits"
@@ -2133,7 +2255,6 @@ msgstr "Disabling…"
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Disconnect"
 msgstr "Disconnect"
 
@@ -2242,6 +2363,10 @@ msgstr "Duplicate"
 msgid "Duplicate entry"
 msgstr "Duplicate entry"
 
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
+msgid "Each has its own master password."
+msgstr "Each has its own master password."
+
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Easy to guess"
 msgstr "Easy to guess"
@@ -2282,6 +2407,7 @@ msgstr "Email alias"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 msgid "Emergency code"
 msgstr "Emergency code"
 
@@ -2305,6 +2431,11 @@ msgstr "Encrypted on your device"
 #: packages/core/src/app/hooks/useListAttach.tsx
 msgid "Encrypting…"
 msgstr "Encrypting…"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "Ended {date}"
+msgstr "Ended {date}"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Endpoint"
@@ -2360,6 +2491,10 @@ msgstr "Enter your emergency code"
 msgid "Enter your emergency code to unlock. Older copies call it a recovery code. After signing in, generate a new one in Settings."
 msgstr "Enter your emergency code to unlock. Older copies call it a recovery code. After signing in, generate a new one in Settings."
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Enter your key's PIN. Then hold your key to your phone, or plug it in."
+msgstr "Enter your key's PIN. Then hold your key to your phone, or plug it in."
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password so this device can check which devices may sync with it."
 msgstr "Enter your master password so this device can check which devices may sync with it."
@@ -2381,8 +2516,8 @@ msgid "Enter your master password to finish securing sync"
 msgstr "Enter your master password to finish securing sync"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Enter your master password to unlock your vault"
-msgstr "Enter your master password to unlock your vault"
+#~ msgid "Enter your master password to unlock your vault"
+#~ msgstr "Enter your master password to unlock your vault"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Enter your Nextcloud WebDAV address, not the site you sign in to. Files, then Files settings, shows it at the bottom left; it looks like https://cloud.example.com/remote.php/dav/files/USERNAME/. Sign in with an app password, and write the backup folder below as a path, like /path/to/dir."
@@ -2587,7 +2722,6 @@ msgstr "Formatting"
 msgid "Frequency"
 msgstr "Frequency"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #: packages/core/src/app/screens/Settings/Settings.tsx
 msgid "General"
 msgstr "General"
@@ -2609,8 +2743,8 @@ msgstr "Generate a new code"
 #~ msgstr "Generate a one-time pairing code and listen for a device to join. No vault secrets in the code."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Generate a one-time pairing code for a new device. Keep it private while it's on screen."
-msgstr "Generate a one-time pairing code for a new device. Keep it private while it's on screen."
+#~ msgid "Generate a one-time pairing code for a new device. Keep it private while it's on screen."
+#~ msgstr "Generate a one-time pairing code for a new device. Keep it private while it's on screen."
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Generate another"
@@ -2637,6 +2771,10 @@ msgstr "Generator"
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Get an account number"
 msgstr "Get an account number"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Get one"
+msgstr "Get one"
 
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 #~ msgid "Getting on with Bramble?"
@@ -2683,8 +2821,8 @@ msgid "Hat"
 msgstr "Hat"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Have a pairing code from another device? Add a vault and choose \"Join a device\" to sync its vault onto this one. Once enrolled, devices sync automatically in the background while unlocked, no button or window needed."
-msgstr "Have a pairing code from another device? Add a vault and choose \"Join a device\" to sync its vault onto this one. Once enrolled, devices sync automatically in the background while unlocked, no button or window needed."
+#~ msgid "Have a pairing code from another device? Add a vault and choose \"Join a device\" to sync its vault onto this one. Once enrolled, devices sync automatically in the background while unlocked, no button or window needed."
+#~ msgstr "Have a pairing code from another device? Add a vault and choose \"Join a device\" to sync its vault onto this one. Once enrolled, devices sync automatically in the background while unlocked, no button or window needed."
 
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Heading"
@@ -2745,10 +2883,12 @@ msgid "Hide value"
 msgstr "Hide value"
 
 #: packages/core/src/app/components/KeyStatusLine.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Hold the key still until it's done"
 msgstr "Hold the key still until it's done"
 
 #: packages/core/src/app/components/KeyStatusLine.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Hold your key to the back of your phone, or plug it in"
 msgstr "Hold your key to the back of your phone, or plug it in"
 
@@ -2759,6 +2899,10 @@ msgstr "Holds {passkeys} passkeys"
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Holds a passkey"
 msgstr "Holds a passkey"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#~ msgid "Holds encrypted changes for devices that are rarely online together."
+#~ msgstr "Holds encrypted changes for devices that are rarely online together."
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
 msgid "Honey"
@@ -2771,6 +2915,10 @@ msgstr "Horse"
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "Host"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "Hosted by Bramble"
+msgstr "Hosted by Bramble"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Hosts"
@@ -2841,6 +2989,10 @@ msgstr "Import a backup"
 msgid "Import data"
 msgstr "Import data"
 
+#: packages/core/src/app/screens/VaultHome/EmptyVault.tsx
+msgid "Import from another app"
+msgstr "Import from another app"
+
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Import from another manager"
 msgstr "Import from another manager"
@@ -2866,8 +3018,20 @@ msgstr "in Bramble Desktop"
 #~ msgstr "In the Bramble extension, open Settings → Sync → Desktop app and enter this code."
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
-msgid "In the Bramble extension, press Link on the first screen, or open Settings → Desktop app. Both screens will then show the same symbols."
-msgstr "In the Bramble extension, press Link on the first screen, or open Settings → Desktop app. Both screens will then show the same symbols."
+#~ msgid "In the Bramble extension, press Link on the first screen, or open Settings → Desktop app. Both screens will then show the same symbols."
+#~ msgstr "In the Bramble extension, press Link on the first screen, or open Settings → Desktop app. Both screens will then show the same symbols."
+
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app. Both screens will then show the same symbols."
+msgstr "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app. Both screens will then show the same symbols."
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+msgid "In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then press Link here."
+msgstr "In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then press Link here."
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "In use:"
+msgstr "In use:"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Include a number"
@@ -2898,6 +3062,7 @@ msgid "Increase contrast"
 msgstr "Increase contrast"
 
 #: packages/core/src/app/components/KeyStatusLine.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Insert your security key"
 msgstr "Insert your security key"
 
@@ -2939,6 +3104,10 @@ msgstr "It holds a passkey the other version doesn't."
 msgid "It holds a passkey the version shown doesn't."
 msgstr "It holds a passkey the version shown doesn't."
 
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "It stays under Devices until it's removed there."
+msgstr "It stays under Devices until it's removed there."
+
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 #~ msgid "It's free and open source, and a review is how most people find it. If something is wrong instead, the issue tracker is the place that gets it fixed."
 #~ msgstr "It's free and open source, and a review is how most people find it. If something is wrong instead, the issue tracker is the place that gets it fixed."
@@ -2965,8 +3134,8 @@ msgstr "items"
 
 #. placeholder {0}: filtered.length
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
-msgid "Items ({0})"
-msgstr "Items ({0})"
+#~ msgid "Items ({0})"
+#~ msgstr "Items ({0})"
 
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Items with attachments"
@@ -2980,6 +3149,10 @@ msgstr "Its credentials were entered in another vault, so this one cannot open t
 #~ msgid "Its entries and files are in the desktop's vault now."
 #~ msgstr "Its entries and files are in the desktop's vault now."
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Its light is blinking. Touch it to continue."
+msgstr "Its light is blinking. Touch it to continue."
+
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Its password is different from the version shown."
 msgstr "Its password is different from the version shown."
@@ -2988,10 +3161,15 @@ msgstr "Its password is different from the version shown."
 msgid "its private key is on a security key"
 msgstr "its private key is on a security key"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Join a device"
 msgstr "Join a device"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Join from another device"
+msgstr "Join from another device"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Join vault"
@@ -3125,8 +3303,8 @@ msgstr "Last name"
 
 #. placeholder {0}: formatAgo(lastSynced)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Last synced {0}"
-msgstr "Last synced {0}"
+#~ msgid "Last synced {0}"
+#~ msgstr "Last synced {0}"
 
 #: packages/core/src/app/update-prompt-copy.tsx
 msgid "Later"
@@ -3189,6 +3367,7 @@ msgid "Let it in if it's yours."
 msgstr "Let it in if it's yours."
 
 #: packages/core/src/app/components/KeyStatusLine.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Lift your key, then hold it to the phone again"
 msgstr "Lift your key, then hold it to the phone again"
 
@@ -3219,9 +3398,18 @@ msgstr "Link"
 msgid "Link it instead of making a new vault."
 msgstr "Link it instead of making a new vault."
 
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Link the desktop app to attach files"
+msgstr "Link the desktop app to attach files"
+
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Link your desktop app"
 msgstr "Link your desktop app"
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "Linked"
+msgstr "Linked"
 
 #. placeholder {0}: formatDate(status.pairedAt)
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
@@ -3229,12 +3417,16 @@ msgid "Linked {0}"
 msgstr "Linked {0}"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-msgid "Linked to the Bramble desktop app."
-msgstr "Linked to the Bramble desktop app."
+#~ msgid "Linked to the Bramble desktop app."
+#~ msgstr "Linked to the Bramble desktop app."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Linked to this browser, but the app shares a different vault, not this one."
 #~ msgstr "Linked to this browser, but the app shares a different vault, not this one."
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+msgid "Linking continues in a window, which stays open while you switch apps."
+msgstr "Linking continues in a window, which stays open while you switch apps."
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #~ msgid "Linking continues in a window, which stays open while you switch to the desktop app."
@@ -3273,8 +3465,13 @@ msgid "Lock when the screen locks"
 msgstr "Lock when the screen locks"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Locked"
 msgstr "Locked"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Locking"
+msgstr "Locking"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Login"
@@ -3299,7 +3496,7 @@ msgstr "Login saved for {0}"
 msgid "Lost a device? A new key keeps it, and any copy of this vault taken so far, from opening what you save from now on."
 msgstr "Lost a device? A new key keeps it, and any copy of this vault taken so far, from opening what you save from now on."
 
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Mailbox"
 msgstr "Mailbox"
 
@@ -3312,8 +3509,8 @@ msgid "Mailbox check-in: today"
 msgstr "Mailbox check-in: today"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
-msgid "Mailbox server"
-msgstr "Mailbox server"
+#~ msgid "Mailbox server"
+#~ msgstr "Mailbox server"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Mailbox time ended {date}"
@@ -3348,6 +3545,7 @@ msgstr "Manage auto-renew"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
@@ -3444,8 +3642,8 @@ msgid "Mushroom"
 msgstr "Mushroom"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-msgid "My other devices already use it"
-msgstr "My other devices already use it"
+#~ msgid "My other devices already use it"
+#~ msgstr "My other devices already use it"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "name"
@@ -3479,9 +3677,17 @@ msgstr "Name Z-A"
 msgid "Name, address, phone and email"
 msgstr "Name, address, phone and email"
 
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "Needs your master password"
+msgstr "Needs your master password"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Never"
 #~ msgstr "Never"
+
+#: packages/core/src/app/components/AddDropdown.tsx
+msgid "New"
+msgstr "New"
 
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 msgid "New {modeLabel}"
@@ -3549,6 +3755,7 @@ msgid "No logins match."
 msgstr "No logins match."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "No paid time yet"
 msgstr "No paid time yet"
 
@@ -3622,9 +3829,17 @@ msgstr "Not checked for breaches yet"
 msgid "Not confirmed"
 msgstr "Not confirmed"
 
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "Not connected"
+msgstr "Not connected"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "Not finished: Bramble was closed before this backup completed. It will run again next time you open Bramble."
 #~ msgstr "Not finished: Bramble was closed before this backup completed. It will run again next time you open Bramble."
+
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "Not linked"
+msgstr "Not linked"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Not now"
@@ -3633,6 +3848,21 @@ msgstr "Not now"
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Not on this device yet. Waiting for a device that has it."
 msgstr "Not on this device yet. Waiting for a device that has it."
+
+#: packages/core/src/app/components/VaultChoiceList.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Not syncing"
+msgstr "Not syncing"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Not syncing: sync couldn't start. The log under Advanced says why."
+msgstr "Not syncing: sync couldn't start. The log under Advanced says why."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Not syncing: the Nostr relay URL under Advanced isn't valid."
+msgstr "Not syncing: the Nostr relay URL under Advanced isn't valid."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Not syncing: this device can't read its sync key right now. Lock and unlock to try again. If it keeps happening, disconnect and join again with a code from another device."
@@ -3663,6 +3893,10 @@ msgstr "Notes"
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Notes (optional)"
 msgstr "Notes (optional)"
+
+#: packages/core/src/app/screens/VaultHome/VaultHome.tsx
+msgid "Nothing here yet."
+msgstr "Nothing here yet."
 
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "Nothing is archived. Archived items are kept here, out of autofill."
@@ -3701,14 +3935,12 @@ msgid "Octopus"
 msgstr "Octopus"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Off"
 msgstr "Off"
 
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
-#~ msgid "Off here, the other devices carry on without this one."
-#~ msgstr "Off here, the other devices carry on without this one."
-
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Off on this device"
 msgstr "Off on this device"
 
@@ -3741,8 +3973,18 @@ msgid "Older version on the other device? Compare this instead:"
 msgstr "Older version on the other device? Compare this instead:"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "On"
 msgstr "On"
+
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "On · until {date}"
+msgstr "On · until {date}"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "On this computer"
+msgstr "On this computer"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "One-click sign-in for {name} is coming in a future update. For now, pick a provider under \"Bring your own storage\"."
@@ -3765,6 +4007,10 @@ msgstr "Only Face ID or a fingerprint can unlock. Adding or removing a face or f
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "Only for a self-hosted {0}. Leave empty to use the hosted service."
 
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "Only this device"
+msgstr "Only this device"
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Only used to add the key. Bramble never stores it."
 msgstr "Only used to add the key. Bramble never stores it."
@@ -3778,6 +4024,7 @@ msgid "Only your passcode can unlock. Adding or removing a face or fingerprint t
 msgstr "Only your passcode can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
 
 #: packages/core/src/app/entry-modes/attachments.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Open"
 msgstr "Open"
 
@@ -3811,17 +4058,21 @@ msgstr "Open attachment"
 msgid "Open Bramble on that device and enter your master password there."
 msgstr "Open Bramble on that device and enter your master password there."
 
+#: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
+msgid "Open Bramble on this computer, go to Settings → Sync → Browsers and choose Connect a browser, then press Link. Both screens will show the same symbols."
+msgstr "Open Bramble on this computer, go to Settings → Sync → Browsers and choose Connect a browser, then press Link. Both screens will show the same symbols."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Open Bramble on this computer, go to Settings and choose Connect a browser, then enter the code it shows."
 #~ msgstr "Open Bramble on this computer, go to Settings and choose Connect a browser, then enter the code it shows."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-msgid "Open Bramble on this computer, go to Settings and choose Connect a browser, then press Link here. Both screens will show the same symbols."
-msgstr "Open Bramble on this computer, go to Settings and choose Connect a browser, then press Link here. Both screens will show the same symbols."
+#~ msgid "Open Bramble on this computer, go to Settings and choose Connect a browser, then press Link here. Both screens will show the same symbols."
+#~ msgstr "Open Bramble on this computer, go to Settings and choose Connect a browser, then press Link here. Both screens will show the same symbols."
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Open Bramble on this computer, go to Settings and choose Connect a browser, then press Link. Both screens will show the same symbols."
-msgstr "Open Bramble on this computer, go to Settings and choose Connect a browser, then press Link. Both screens will show the same symbols."
+#~ msgid "Open Bramble on this computer, go to Settings and choose Connect a browser, then press Link. Both screens will show the same symbols."
+#~ msgstr "Open Bramble on this computer, go to Settings and choose Connect a browser, then press Link. Both screens will show the same symbols."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on your other device and scan the code, or paste it there."
@@ -3841,6 +4092,7 @@ msgstr "Open Email Protection settings"
 
 #: packages/core/src/app/layouts/AppLayout.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Open in window"
 msgstr "Open in window"
 
@@ -3876,12 +4128,20 @@ msgid "Optic ID"
 msgstr "Optic ID"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Optional (e.g. Restored)"
-msgstr "Optional (e.g. Restored)"
+#~ msgid "Optional (e.g. Restored)"
+#~ msgstr "Optional (e.g. Restored)"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
-msgid "Optional (e.g. Work)"
-msgstr "Optional (e.g. Work)"
+#~ msgid "Optional (e.g. Work)"
+#~ msgstr "Optional (e.g. Work)"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Options for {name}"
+msgstr "Options for {name}"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "or"
+msgstr "or"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Or add it to an existing login"
@@ -3896,20 +4156,24 @@ msgid "Other vendors"
 msgstr "Other vendors"
 
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
-msgid "Overview"
-msgstr "Overview"
+#~ msgid "Overview"
+#~ msgstr "Overview"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-msgid "Paid through {date}"
-msgstr "Paid through {date}"
+#~ msgid "Paid through {date}"
+#~ msgstr "Paid through {date}"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-msgid "Paid time ended {date}"
-msgstr "Paid time ended {date}"
+#~ msgid "Paid time ended {date}"
+#~ msgstr "Paid time ended {date}"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-msgid "Paid time ends {date}"
-msgstr "Paid time ends {date}"
+#~ msgid "Paid time ends {date}"
+#~ msgstr "Paid time ends {date}"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Paid until {date}"
+msgstr "Paid until {date}"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/Settings/components/PairAgain.tsx
@@ -3918,8 +4182,8 @@ msgid "Pair again"
 msgstr "Pair again"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
-msgid "Pair with another device"
-msgstr "Pair with another device"
+#~ msgid "Pair with another device"
+#~ msgstr "Pair with another device"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Pairing again failed and nothing was changed. Unlock and try again."
@@ -3985,6 +4249,7 @@ msgid "Passkey saved as {name}"
 msgstr "Passkey saved as {name}"
 
 #: packages/core/src/app/entry-modes/login.tsx
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Passkeys"
 msgstr "Passkeys"
 
@@ -4028,6 +4293,7 @@ msgstr "Password found in a known data breach"
 #~ msgid "Password generator"
 #~ msgstr "Password generator"
 
+#: packages/core/src/app/components/PasswordGenerator.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Password strength"
 msgstr "Password strength"
@@ -4036,6 +4302,10 @@ msgstr "Password strength"
 #: packages/core/src/app/components/CornerSavedToast.tsx
 msgid "Password updated for {0}"
 msgstr "Password updated for {0}"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Passwords"
+msgstr "Passwords"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "passwords don't match"
@@ -4078,6 +4348,7 @@ msgid "Period (.)"
 msgstr "Period (.)"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Permission needed"
 msgstr "Permission needed"
 
@@ -4088,6 +4359,10 @@ msgstr "phone"
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Phone"
 msgstr "Phone"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Pick a color for your first vault"
+msgstr "Pick a color for your first vault"
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Pick a master password to protect your vault."
@@ -4133,6 +4408,10 @@ msgstr "Pizza"
 msgid "Please enter your master password"
 msgstr "Please enter your master password"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Plug your key in, then enter its PIN."
+msgstr "Plug your key in, then enter its PIN."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Point your camera at the code on your other device"
 msgstr "Point your camera at the code on your other device"
@@ -4150,6 +4429,7 @@ msgid "Postcode"
 msgstr "Postcode"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Posting is paused for this account"
 msgstr "Posting is paused for this account"
 
@@ -4246,6 +4526,7 @@ msgstr "Recently added"
 msgid "Recently updated"
 msgstr "Recently updated"
 
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Recently used"
 msgstr "Recently used"
@@ -4310,7 +4591,6 @@ msgstr "Remove"
 
 #. placeholder {0}: k.label
 #. placeholder {0}: label || "device"
-#. placeholder {0}: nameOf(d) || "device"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Remove {0}"
@@ -4381,10 +4661,14 @@ msgstr "Removes location, device and author details from files you attach."
 msgid "Removing…"
 msgstr "Removing…"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Rename"
+msgstr "Rename"
+
 #. placeholder {0}: nameOf(d) || "device"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Rename {0}"
-msgstr "Rename {0}"
+#~ msgid "Rename {0}"
+#~ msgstr "Rename {0}"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Renews on {on} for {amount} plus tax"
@@ -4455,6 +4739,7 @@ msgstr "Restore"
 msgid "Restore <0>{0}</0> as a new vault. Your existing vaults are left untouched. Enter its master password."
 msgstr "Restore <0>{0}</0> as a new vault. Your existing vaults are left untouched. Enter its master password."
 
+#: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Restore a backup"
@@ -4542,6 +4827,10 @@ msgstr "Rotation failed and nothing was changed. Unlock and try again."
 msgid "Rows"
 msgstr "Rows"
 
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "Run the mailbox on a server of your own. All your devices sync through it."
+msgstr "Run the mailbox on a server of your own. All your devices sync through it."
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "Runs on schedule even while Bramble is locked"
 #~ msgstr "Runs on schedule even while Bramble is locked"
@@ -4564,6 +4853,7 @@ msgid "Santa"
 msgstr "Santa"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
+#: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Save"
@@ -4739,7 +5029,6 @@ msgstr "Secret access key"
 msgid "Secure note"
 msgstr "Secure note"
 
-#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 #: packages/core/src/app/screens/Settings/Settings.tsx
 msgid "Security"
 msgstr "Security"
@@ -4782,6 +5071,10 @@ msgstr "Select all"
 msgid "Select items"
 msgstr "Select items"
 
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "Self-hosted"
+msgstr "Self-hosted"
+
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Send"
 msgstr "Send"
@@ -4801,6 +5094,14 @@ msgstr "Sends a 5-character SHA-1 prefix of each saved password to haveibeenpwne
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Separator"
 msgstr "Separator"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "Server"
+msgstr "Server"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "Server address"
+msgstr "Server address"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -4902,6 +5203,7 @@ msgstr "Show a save / update card in the corner of the page when you sign in wit
 #~ msgid "Show a save / update card in the corner of the page when you sign in with credentials Vault doesn't have."
 #~ msgstr "Show a save / update card in the corner of the page when you sign in with credentials Vault doesn't have."
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "Show all items"
 msgstr "Show all items"
@@ -4921,6 +5223,10 @@ msgstr "Show card number"
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Show CVV"
 msgstr "Show CVV"
+
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#~ msgid "Show every item"
+#~ msgstr "Show every item"
 
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "Show everything tagged {tag}"
@@ -4955,6 +5261,10 @@ msgstr "Show private key"
 msgid "Show same password"
 msgstr "Show same password"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+msgid "Show the logins at risk"
+msgstr "Show the logins at risk"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown. When off, it's never auto-filled but stays in your vault."
 msgstr "Show this entry in the autofill dropdown. When off, it's never auto-filled but stays in your vault."
@@ -4979,6 +5289,10 @@ msgstr "Sign in"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Sign in and Bramble stores encrypted backups in its own {name} folder. Only ciphertext is uploaded, so {name} can't read anything in your vault."
 msgstr "Sign in and Bramble stores encrypted backups in its own {name} folder. Only ciphertext is uploaded, so {name} can't read anything in your vault."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Sign in with it"
+msgstr "Sign in with it"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Site name"
@@ -5091,6 +5405,14 @@ msgstr "Still saving. This is taking longer than it should."
 msgid "Stop"
 msgstr "Stop"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Stop syncing"
+msgstr "Stop syncing"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Stop syncing this device"
+msgstr "Stop syncing this device"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Stop using the app"
 msgstr "Stop using the app"
@@ -5101,8 +5423,12 @@ msgid "Stop using the mailbox"
 msgstr "Stop using the mailbox"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-msgid "Stops filling and unlocking through the desktop app on this browser. This vault keeps syncing with it, and nothing is deleted anywhere. To take this browser out of the vault entirely, remove it from the device list under Device sync."
-msgstr "Stops filling and unlocking through the desktop app on this browser. This vault keeps syncing with it, and nothing is deleted anywhere. To take this browser out of the vault entirely, remove it from the device list under Device sync."
+#~ msgid "Stops filling and unlocking through the desktop app on this browser. This vault keeps syncing with it, and nothing is deleted anywhere. To take this browser out of the vault entirely, remove it from the device list under Device sync."
+#~ msgstr "Stops filling and unlocking through the desktop app on this browser. This vault keeps syncing with it, and nothing is deleted anywhere. To take this browser out of the vault entirely, remove it from the device list under Device sync."
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+msgid "Stops filling and unlocking through the desktop app on this browser. This vault keeps syncing with it, and nothing is deleted anywhere. To take this browser out of the vault entirely, remove it under Devices."
+msgstr "Stops filling and unlocking through the desktop app on this browser. This vault keeps syncing with it, and nothing is deleted anywhere. To take this browser out of the vault entirely, remove it under Devices."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Stops syncing this device and keeps it offline-only. Your entries stay here; your other devices aren't affected."
@@ -5125,7 +5451,6 @@ msgid "Strength"
 msgstr "Strength"
 
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
-#: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "Strong"
 msgstr "Strong"
 
@@ -5159,8 +5484,8 @@ msgid "Sync"
 msgstr "Sync"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
-msgid "Sync even when your devices are never online at the same time. The server only holds encrypted changes, and deletes them once every device has them."
-msgstr "Sync even when your devices are never online at the same time. The server only holds encrypted changes, and deletes them once every device has them."
+#~ msgid "Sync even when your devices are never online at the same time. The server only holds encrypted changes, and deletes them once every device has them."
+#~ msgstr "Sync even when your devices are never online at the same time. The server only holds encrypted changes, and deletes them once every device has them."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -5172,24 +5497,56 @@ msgid "Sync this vault to the Bramble extension and fill from it without unlocki
 msgstr "Sync this vault to the Bramble extension and fill from it without unlocking twice."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+msgid "Sync this vault with the Bramble app on this computer."
+msgstr "Sync this vault with the Bramble app on this computer."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Sync this vault with your phone, computer or another browser."
+msgstr "Sync this vault with your phone, computer or another browser."
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "Sync with the desktop app"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
 msgid "Synced"
 msgstr "Synced"
 
-#. placeholder {0}: devices.length
 #. placeholder {0}: s.devices
 #: packages/core/src/app/components/VaultChoiceList.tsx
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Synced · {0} devices"
 msgstr "Synced · {0} devices"
 
+#. placeholder {0}: formatAgo(lastSynced)
+#. placeholder {0}: formatAgo(record.at)
+#. placeholder {0}: formatAgo(sync.at)
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Synced {0}"
+msgstr "Synced {0}"
+
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "synced {ago}"
+msgstr "synced {ago}"
+
 #. placeholder {0}: formatAgo(record.at)
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
-msgid "Synced through the mailbox {0}"
-msgstr "Synced through the mailbox {0}"
+#~ msgid "Synced through the mailbox {0}"
+#~ msgstr "Synced through the mailbox {0}"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Syncing…"
+msgstr "Syncing…"
+
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "Syncs this vault"
+msgstr "Syncs this vault"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "System"
@@ -5220,6 +5577,7 @@ msgid "Tagging…"
 msgstr "Tagging…"
 
 #: packages/core/src/app/entry-modes/tags.tsx
+#: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Tags"
 msgstr "Tags"
 
@@ -5244,13 +5602,14 @@ msgid "Tap to scan again"
 msgstr "Tap to scan again"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Tap to unlock"
 msgstr "Tap to unlock"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Tap your key to unlock your vault"
-msgstr "Tap your key to unlock your vault"
+#~ msgid "Tap your key to unlock your vault"
+#~ msgstr "Tap your key to unlock your vault"
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
@@ -5286,8 +5645,12 @@ msgid "That browser asks for its master password next time. Remove the key in th
 msgstr "That browser asks for its master password next time. Remove the key in that browser too."
 
 #: packages/core/src/hooks/useVault.tsx
-msgid "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync."
-msgstr "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync."
+msgid "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync > Devices, under Advanced."
+msgstr "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync > Devices, under Advanced."
+
+#: packages/core/src/hooks/useVault.tsx
+#~ msgid "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync."
+#~ msgstr "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "That code is for a different vault. To add that vault here, add a vault and choose Join a device."
@@ -5431,15 +5794,15 @@ msgid "The desktop's vault has its own email alias provider, so this vault's was
 msgstr "The desktop's vault has its own email alias provider, so this vault's wasn't brought over."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The mailbox doesn't recognize this account number"
 msgstr "The mailbox doesn't recognize this account number"
 
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The mailbox is full"
 msgstr "The mailbox is full"
 
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The mailbox only delivers right now"
 msgstr "The mailbox only delivers right now"
 
@@ -5467,11 +5830,15 @@ msgstr "The other version"
 msgid "The PINs don't match."
 msgstr "The PINs don't match."
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "The relay that introduces your devices. Bramble's by default; any Nostr relay works."
+msgstr "The relay that introduces your devices. Bramble's by default; any Nostr relay works."
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"
 msgstr "the saved passphrase doesn't open it"
 
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The server didn't accept the access token"
 msgstr "The server didn't accept the access token"
 
@@ -5480,8 +5847,8 @@ msgid "The setting didn't change. Try again."
 msgstr "The setting didn't change. Try again."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "The signaling relay that introduces devices. Defaults to the hosted relay; point it at your own or any public Nostr relay."
-msgstr "The signaling relay that introduces devices. Defaults to the hosted relay; point it at your own or any public Nostr relay."
+#~ msgid "The signaling relay that introduces devices. Defaults to the hosted relay; point it at your own or any public Nostr relay."
+#~ msgstr "The signaling relay that introduces devices. Defaults to the hosted relay; point it at your own or any public Nostr relay."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "The SSH agent couldn't start. Restart Bramble to try again."
@@ -5675,6 +6042,7 @@ msgstr "This creates a new vault on this device and syncs it from your other dev
 msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
 msgstr "This desktop app links with a code. Enter the one its Connect a browser screen shows."
 
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "This device"
@@ -5692,7 +6060,7 @@ msgstr "This device can't add devices right now: your other devices no longer re
 msgid "This device can't check new devices."
 msgstr "This device can't check new devices."
 
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "This device doesn't trust the mailbox's certificate"
 msgstr "This device doesn't trust the mailbox's certificate"
 
@@ -5708,7 +6076,7 @@ msgstr "This device is already in that sync group."
 msgid "This device leaves sync. Pair your other devices again from Device sync: what they changed meanwhile comes along. A lost device stays out."
 msgstr "This device leaves sync. Pair your other devices again from Device sync: what they changed meanwhile comes along. A lost device stays out."
 
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "This device needs an https:// address for the mailbox"
 msgstr "This device needs an https:// address for the mailbox"
 
@@ -5717,6 +6085,8 @@ msgid "this device only"
 msgstr "this device only"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
 msgid "This device only"
 msgstr "This device only"
 
@@ -5725,7 +6095,7 @@ msgstr "This device only"
 msgid "This device still uses your old master password. Change it here first."
 msgstr "This device still uses your old master password. Change it here first."
 
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "This device uses the mailbox for another vault. Turn it off there to use it here."
 msgstr "This device uses the mailbox for another vault. Turn it off there to use it here."
 
@@ -5793,6 +6163,10 @@ msgstr "This password appeared in a known data breach."
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
 msgstr "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "This vault"
+msgstr "This vault"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault already syncs with the desktop app."
@@ -5942,8 +6316,16 @@ msgid "Too many failed attempts. Unlock your device with its passcode first, or 
 msgstr "Too many failed attempts. Unlock your device with its passcode first, or use your master password."
 
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
-msgid "Total Items"
-msgstr "Total Items"
+#~ msgid "Total Items"
+#~ msgstr "Total Items"
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Touch 1 of 2"
+msgstr "Touch 1 of 2"
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Touch 2 of 2"
+msgstr "Touch 2 of 2"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Touch ID"
@@ -5954,6 +6336,7 @@ msgstr "Touch ID"
 #~ msgstr "Touch ID changed. Set up Bramble Desktop unlock again."
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
+#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 msgid "Touch ID for your browser"
 msgstr "Touch ID for your browser"
 
@@ -5974,14 +6357,17 @@ msgstr "Touch ID or Apple Watch"
 #~ msgstr "Touch ID was cancelled."
 
 #: packages/core/src/app/components/KeyStatusLine.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Touch the key you want to use"
 msgstr "Touch the key you want to use"
 
 #: packages/core/src/app/components/KeyStatusLine.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Touch your security key"
 msgstr "Touch your security key"
 
 #: packages/core/src/app/components/KeyStatusLine.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Touch your security key again"
 msgstr "Touch your security key again"
 
@@ -6023,6 +6409,10 @@ msgstr "Try again"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "TURN / ICE servers URL"
 msgstr "TURN / ICE servers URL"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Turn it on here"
+msgstr "Turn it on here"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Turn on master password"
@@ -6335,6 +6725,10 @@ msgstr "Use digits only."
 msgid "Use master password"
 msgstr "Use master password"
 
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#~ msgid "Use on this device"
+#~ msgstr "Use on this device"
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Use only digits, spaces or dashes."
 msgstr "Use only digits, spaces or dashes."
@@ -6434,11 +6828,17 @@ msgstr "Vault added"
 msgid "Vault color"
 msgstr "Vault color"
 
-#: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-#: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Vault name"
 msgstr "Vault name"
+
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+msgid "Vault name (optional)"
+msgstr "Vault name (optional)"
+
+#: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
+msgid "Vault name, such as Work"
+msgstr "Vault name, such as Work"
 
 #: packages/core/src/app/OptionsApp.tsx
 msgid "Vault ready"
@@ -6461,8 +6861,12 @@ msgid "verification code"
 msgstr "verification code"
 
 #: packages/core/src/app/entry-modes/login.tsx
-msgid "Verification code (TOTP)"
-msgstr "Verification code (TOTP)"
+msgid "Verification code"
+msgstr "Verification code"
+
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Verification code (TOTP)"
+#~ msgstr "Verification code (TOTP)"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Verifying…"
@@ -6504,7 +6908,7 @@ msgstr "Waiting for {finishing} to finish linking…"
 msgid "Waiting for a device to join…"
 msgstr "Waiting for a device to join…"
 
-#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "Waiting for another device to add this one"
 msgstr "Waiting for another device to add this one"
 
@@ -6695,6 +7099,10 @@ msgstr "Your backup was added as a new vault. Open it from the vault list and un
 msgid "Your biometric enrolment changed, so this device's saved key was discarded. Unlock with your master password to set it up again."
 msgstr "Your biometric enrolment changed, so this device's saved key was discarded. Unlock with your master password to set it up again."
 
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+msgid "Your browser asks for permission first."
+msgstr "Your browser asks for permission first."
+
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Your browser may ask for access to your vault file when you unlock."
 msgstr "Your browser may ask for access to your vault file when you unlock."
@@ -6714,6 +7122,10 @@ msgstr "Your card needs attention"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Your device passcode can also unlock this vault."
 msgstr "Your device passcode can also unlock this vault."
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "Your devices sync directly when they're online at the same time. The mailbox keeps changes in between, so a device that's been off for days still catches up."
+msgstr "Your devices sync directly when they're online at the same time. The mailbox keeps changes in between, so a device that's been off for days still catches up."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your devices sync only when they're online together."
@@ -6777,8 +7189,8 @@ msgstr "Your other device is showing the same symbols. Confirm it there only if 
 #~ msgstr "Your other devices can no longer read this vault. Pair each of them again from Device sync."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
-msgid "Your other devices keep using it. Off here, this device syncs only when it's online with them."
-msgstr "Your other devices keep using it. Off here, this device syncs only when it's online with them."
+#~ msgid "Your other devices keep using it. Off here, this device syncs only when it's online with them."
+#~ msgstr "Your other devices keep using it. Off here, this device syncs only when it's online with them."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Your other devices still use the old master password. Change it there too."
@@ -6796,13 +7208,17 @@ msgstr "Your other devices still use the old master password. Change it there to
 #~ msgid "Your recovery code stops working. A new one is shown once, right after, and you will need to save it."
 #~ msgstr "Your recovery code stops working. A new one is shown once, right after, and you will need to save it."
 
+#: packages/core/src/app/screens/VaultHome/EmptyVault.tsx
+msgid "Your vault is empty"
+msgstr "Your vault is empty"
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
-msgid "Your vault is empty. Add your first item."
-msgstr "Your vault is empty. Add your first item."
+#~ msgid "Your vault is empty. Add your first item."
+#~ msgstr "Your vault is empty. Add your first item."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and emergency code somewhere safe."
-msgstr "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and emergency code somewhere safe."
+#~ msgid "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and emergency code somewhere safe."
+#~ msgstr "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and emergency code somewhere safe."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and recovery code somewhere safe."

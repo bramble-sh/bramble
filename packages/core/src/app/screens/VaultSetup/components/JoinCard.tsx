@@ -1,10 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Check, QrCode, Users } from "lucide-react";
+import { Check, LockIcon, QrCode } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useCan, usePlatform } from "../../../../context/PlatformContext";
 import type { JoinUnlock } from "../../../../hooks/useVault";
 import { Button } from "../../../components/ui/button";
+import { FIELD_BOX } from "../../../components/ui/field-outline";
 import { PasswordField } from "../../../components/ui/password-field";
+import { cn } from "../../../components/ui/utils";
 
 interface JoinCardProps {
 	/** Create a new vault by joining the group behind this pairing code. Rejects on a bad code /
@@ -13,14 +15,15 @@ interface JoinCardProps {
 	busy: boolean;
 	/** A join failure reported by the async join effect (password mismatch, transfer error). */
 	error: string | null;
-	mobile?: boolean;
 	/** Pairing a vault here again after its key was changed, rather than joining as a new one. */
 	again?: boolean;
+	/** In a dialog: a Cancel beside the button, which then sits at the end, not across. */
+	onCancel?: () => void;
 }
 
 /** Pairing-code + master-password form: creates a NEW vault on this device by pairing to an
  * existing one and syncing its vault over. See docs/multiple-vaults.md. */
-export function JoinCard({ onJoin, busy, error, mobile, again }: JoinCardProps) {
+export function JoinCard({ onJoin, busy, error, again, onCancel }: JoinCardProps) {
 	const { t } = useLingui();
 	const { shell } = usePlatform();
 	// Camera scan of the pairing QR (mobile only; extension pastes).
@@ -72,136 +75,136 @@ export function JoinCard({ onJoin, busy, error, mobile, again }: JoinCardProps) 
 	const shownError = error ?? localError;
 
 	return (
-		<form onSubmit={submit}>
-			<div className="rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-				<div className="px-5 py-3 border-b border-border/50">
-					<h3 className={`flex items-center gap-2 ${mobile ? "text-base" : "text-sm"}`}>
-						<Users className="w-4 h-4 text-primary" />
-						{again ? <Trans>Pair again</Trans> : <Trans>Pair with another device</Trans>}
-					</h3>
-				</div>
-				<div className="p-5 space-y-4">
-					<div>
-						{canScan && !showPaste ? (
-							<>
-								<Button
-									variant="secondary"
-									size="none"
-									fullWidth
-									onClick={() => void scan()}
-									disabled={disabled}
-									className="flex flex-col gap-1.5 border-2 border-dashed px-4 py-6"
-								>
-									{code ? (
-										<Check className="w-7 h-7 text-success" />
-									) : (
-										<QrCode className="w-7 h-7 text-primary" />
-									)}
-									<span className="text-sm font-medium">
-										{scanning ? (
-											<Trans>Scanning…</Trans>
-										) : code ? (
-											<Trans>Code scanned</Trans>
-										) : (
-											<Trans>Scan QR code</Trans>
-										)}
-									</span>
-									<span className="text-xs text-muted-foreground">
-										{code ? (
-											<Trans>Tap to scan again</Trans>
-										) : (
-											<Trans>Point your camera at the code on your other device</Trans>
-										)}
-									</span>
-								</Button>
-								<Button
-									variant="link"
-									size="none"
-									fullWidth
-									onClick={() => setShowPaste(true)}
-									className="mt-2 text-xs"
-								>
-									<Trans>Paste code instead</Trans>
-								</Button>
-							</>
+		<form onSubmit={submit} className="space-y-3">
+			{canScan && !showPaste ? (
+				<div className="space-y-1.5">
+					<Button
+						variant="secondary"
+						size="none"
+						fullWidth
+						onClick={() => void scan()}
+						disabled={disabled}
+						className="gap-2 py-2.5 text-base font-semibold"
+					>
+						{code ? <Check className="w-5 h-5 text-success" /> : <QrCode className="w-5 h-5" />}
+						{scanning ? (
+							<Trans>Scanning…</Trans>
+						) : code ? (
+							<Trans>Code scanned</Trans>
 						) : (
-							<>
-								<label htmlFor="pairing-code" className="block text-sm mb-1.5">
-									<Trans>Pairing code</Trans>
-								</label>
-								<textarea
-									id="pairing-code"
-									value={code}
-									onChange={(e) => setCode(e.target.value)}
-									placeholder={t`Paste the code from your other device's "Add a device" screen`}
-									rows={3}
-									autoComplete="off"
-									spellCheck={false}
-									className="w-full px-3 py-2 text-sm rounded-lg border border-input-border bg-transparent font-mono break-all resize-none focus:outline-none focus:border-primary"
-								/>
-								{canScan && (
-									<Button
-										variant="link"
-										size="none"
-										fullWidth
-										onClick={() => setShowPaste(false)}
-										className="mt-2 gap-1.5 text-xs"
-									>
-										<QrCode className="w-3.5 h-3.5" /> <Trans>Scan QR code instead</Trans>
-									</Button>
-								)}
-							</>
+							<Trans>Scan QR code</Trans>
 						)}
-					</div>
-					<PasswordField
-						label={t`Master password`}
-						value={password}
-						onChange={(e) => setPassword(e.target.value)}
-					/>
-					<div className="rounded-md p-3 bg-muted/40 border border-border/50 text-xs text-muted-foreground">
-						{again ? (
-							<Trans>
-								Use a code from a device that has this vault's new key. What changed here comes
-								along.
-							</Trans>
+					</Button>
+					<p className="text-xs text-muted-foreground text-center">
+						{code ? (
+							<Trans>Tap to scan again</Trans>
 						) : (
-							<Trans>
-								This creates a new vault on this device and syncs it from your other device. Use the
-								same master password as that device.
-							</Trans>
+							<Trans>Point your camera at the code on your other device</Trans>
 						)}
-					</div>
-				</div>
-				<div
-					className={`px-5 py-4 bg-muted/30 border-t border-border/50 flex gap-3 ${
-						mobile ? "flex-col items-stretch" : "items-center justify-end"
-					}`}
-				>
-					{shownError && (
-						<p
-							className={`text-destructive ${mobile ? "text-sm" : "flex-1 text-xs truncate"}`}
-							title={shownError}
+					</p>
+					<div className="flex justify-center">
+						<Button
+							variant="text"
+							size="none"
+							onClick={() => setShowPaste(true)}
+							className="px-2 py-1 text-sm"
 						>
-							{shownError}
-						</p>
+							<Trans>Paste code instead</Trans>
+						</Button>
+					</div>
+				</div>
+			) : (
+				<div className="space-y-1.5">
+					<label htmlFor="pairing-code" className="block text-xs text-muted-foreground">
+						<Trans>Pairing code</Trans>
+					</label>
+					<textarea
+						id="pairing-code"
+						value={code}
+						onChange={(e) => setCode(e.target.value)}
+						placeholder={t`Paste the code from your other device's "Add a device" screen`}
+						rows={3}
+						autoComplete="off"
+						spellCheck={false}
+						className={cn(FIELD_BOX, "font-mono break-all resize-none placeholder:font-sans")}
+					/>
+					{canScan && (
+						<div className="flex justify-center">
+							<Button
+								variant="text"
+								size="none"
+								onClick={() => setShowPaste(false)}
+								className="gap-1.5 px-2 py-1 text-sm"
+							>
+								<QrCode className="w-3.5 h-3.5" /> <Trans>Scan QR code instead</Trans>
+							</Button>
+						</div>
 					)}
+				</div>
+			)}
+			<PasswordField
+				label={t`Master password`}
+				startAdornment={<LockIcon className="w-4 h-4" />}
+				value={password}
+				onChange={(e) => setPassword(e.target.value)}
+			/>
+			<p className="text-xs text-muted-foreground">
+				{again ? (
+					<Trans>
+						Use a code from a device that has this vault's new key. What changed here comes along.
+					</Trans>
+				) : (
+					<Trans>
+						This creates a new vault on this device and syncs it from your other device. Use the
+						same master password as that device.
+					</Trans>
+				)}
+			</p>
+			{shownError && (
+				<p role="alert" className="text-sm text-destructive">
+					{shownError}
+				</p>
+			)}
+			{onCancel ? (
+				// In a dialog (Pair again): its footer, as the app's other dialogs have.
+				<div className="flex items-center justify-end gap-2 pt-1">
+					<Button
+						variant="text"
+						size="none"
+						onClick={onCancel}
+						disabled={busy || submitting}
+						className="px-2 py-1 text-base"
+					>
+						<Trans>Cancel</Trans>
+					</Button>
 					<Button
 						type="submit"
 						variant="primary"
-						size={mobile ? "lg" : "md"}
-						fullWidth={mobile}
+						size="none"
 						disabled={disabled}
+						className="px-4 py-1.5 text-sm font-semibold"
 					>
-						{disabled ? (
-							<Trans>Connecting…</Trans>
-						) : again ? (
-							<Trans>Pair again</Trans>
-						) : (
-							<Trans>Join vault</Trans>
-						)}
+						{disabled ? <Trans>Connecting…</Trans> : <Trans>Pair again</Trans>}
 					</Button>
 				</div>
-			</div>
+			) : (
+				<Button
+					type="submit"
+					variant="primary"
+					size="none"
+					fullWidth
+					disabled={disabled}
+					className="mt-1 py-2.5 text-base font-semibold"
+				>
+					{disabled ? (
+						<Trans>Connecting…</Trans>
+					) : again ? (
+						<Trans>Pair again</Trans>
+					) : (
+						<Trans>Join vault</Trans>
+					)}
+				</Button>
+			)}
 		</form>
 	);
 }

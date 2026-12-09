@@ -49,12 +49,15 @@ export function PairAgainDialog({
 
 	return (
 		<Modal open={open || busy} onClose={onClose} dismissable={!busy} className="max-w-md">
-			<div className="space-y-3">
+			<div className="px-4.5 pt-4 pb-4.5 space-y-3">
+				<h2 className="text-xl leading-tight">
+					<Trans>Pair again</Trans>
+				</h2>
 				{sas && (
-					<div className="p-5 pb-0 space-y-3 text-center">
-						<h2 className="text-base font-medium">
+					<div className="space-y-3 text-center">
+						<h3 className="text-base font-medium">
 							<Trans>Check this matches</Trans>
-						</h2>
+						</h3>
 						<p className="text-xs text-muted-foreground">
 							<Trans>
 								Your other device is showing the same symbols. Confirm it there only if they match
@@ -68,6 +71,7 @@ export function PairAgainDialog({
 					again
 					busy={busy}
 					error={null}
+					onCancel={onClose}
 					onJoin={async (code, unlock) => {
 						setBusy(true);
 						try {

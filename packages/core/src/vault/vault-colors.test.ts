@@ -25,6 +25,14 @@ describe("nextFreeColor", () => {
 	it("starts over once every colour is taken", () => {
 		expect(nextFreeColor([...VAULT_COLORS])).toBe("berry");
 	});
+
+	it("never hands out black and white, which is only ever chosen", () => {
+		const colours = VAULT_COLORS.filter((c) => c !== "mono");
+		expect(nextFreeColor(colours)).toBe("berry");
+		const handed: string[] = [];
+		for (let i = 0; i < VAULT_COLORS.length * 2; i++) handed.push(nextFreeColor(handed));
+		expect(handed).not.toContain("mono");
+	});
 });
 
 describe("vaultColorClass", () => {
@@ -33,8 +41,8 @@ describe("vaultColorClass", () => {
 		expect(texts.size).toBe(VAULT_COLORS.length);
 	});
 
-	it("falls back to the plain look for no colour", () => {
-		expect(vaultColorClass(undefined).text).toBe("text-foreground");
-		expect(vaultColorClass("pink").text).toBe("text-foreground");
+	it("falls back to Bramble's own tint for no colour", () => {
+		expect(vaultColorClass(undefined).text).toBe("tinted tint-none text-tint-ink");
+		expect(vaultColorClass("pink").text).toBe("tinted tint-none text-tint-ink");
 	});
 });

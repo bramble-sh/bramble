@@ -1,7 +1,13 @@
-/* Design tokens (colors, radius, dark variant, pre-mount paint) live in the
-   shared @vault/theme package so the extension, mobile app, and website stay
-   in lockstep. Only the app-chrome base layer below is extension-specific. */
+/* Bramble's look (colours, the vault's tint, the typefaces, the dark variant, the pre-mount paint)
+   lives in the shared @vault/theme package, which the website draws from too. What follows is the
+   app's own: its text size and spacing, which the website keeps in rem, and its components. */
 @import "@vault/theme/theme.css";
+
+:root {
+  /* 14% larger than the web's 16px. Text size scales on top, including System, which reads the
+     browser's own size (display-accessibility.md), so this stays in px. */
+  --font-size: calc(16px * 1.14);
+}
 
 /* Text size (docs/display-accessibility.md). DisplayProvider sets `--text-scale` on <html>, and
    the root font size follows it, so all rem text grows. Spacing, radii and borders stay in px, so
@@ -17,11 +23,16 @@
 }
 
 @theme {
-  --spacing: 4px;
-  --radius-xs: 2px;
-  --radius-lg: 8px;
-  --radius-2xl: 16px;
-  --radius-3xl: 24px;
+  /* 15% more room than Tailwind's 4px step. */
+  --spacing: 4.6px;
+  /* Round: a button is a pill, a field nearly one. */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 30px;
+  --radius-3xl: 36px;
   --text-2xs: 0.625rem;
   --text-xl: max(calc(1.25rem * var(--heading-scale)), 1.1rem);
   --text-2xl: max(calc(1.5rem * var(--heading-scale)), 1.2rem);
@@ -31,6 +42,10 @@
 
 /* Above the default text size (applyTextScale sets the attribute). */
 @custom-variant text-large (&:where([data-text-large] *));
+
+/* A foldable's fold runs down the page: the platform sets data-fold and --fold-x, the fold's
+   distance from the left of the page's safe area (the iPhone Duo opened out; clients/mobile/src/fold.ts). */
+@custom-variant fold (&:where([data-fold] *));
 
 /* Above the default size nothing is cut off with an ellipsis: an entry whose name is cut to
    "Royal Ba…" can't be told from the next one. Text that has to stay on one line (a floating
@@ -47,18 +62,20 @@
    either theme, and borders and field edges clear 3:1 against it. !important so they beat a
    palette's colors, which palettes.ts sets inline on <html>. */
 [data-contrast-more] {
-  --muted-foreground: oklch(38% 0 0) !important;
-  --border: oklch(55% 0 0) !important;
-  --input-border: oklch(40% 0 0) !important;
-  --switch-background: oklch(60% 0 0) !important;
-  --ring: oklch(20.5% 0 0) !important;
+  --muted-foreground: oklch(38% 0.0192 255) !important;
+  --border: oklch(55% 0.0192 255) !important;
+  --input-border: oklch(40% 0.0192 255) !important;
+  --switch-background: oklch(60% 0.0192 255) !important;
+  --ring: oklch(21% 0.0144 255) !important;
+  --tint-ink: oklch(33% calc(var(--tint-c) * 1.45) var(--tint-h)) !important;
 }
 .dark[data-contrast-more] {
-  --muted-foreground: oklch(86% 0 0) !important;
-  --border: oklch(62% 0 0) !important;
-  --input-border: oklch(76% 0 0) !important;
-  --switch-background: oklch(55% 0 0) !important;
-  --ring: oklch(97% 0 0) !important;
+  --muted-foreground: oklch(86% 0.0192 255) !important;
+  --border: oklch(62% 0.0192 255) !important;
+  --input-border: oklch(76% 0.0192 255) !important;
+  --switch-background: oklch(55% 0.0192 255) !important;
+  --ring: oklch(97% 0.0048 255) !important;
+  --tint-ink: oklch(90% calc(var(--tint-c) * 0.9) var(--tint-h)) !important;
 }
 
 /* Bold Text (iOS) and the font weight setting (Android): every weight one step heavier. */
@@ -203,4 +220,32 @@ html[data-reduce-motion] :is(*, ::before, ::after) {
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
   }
+}
+
+/* A list icon's tile and letters (app/components/entry-icon.ts sets the three values). */
+.entry-icon {
+  background-color: oklch(var(--ic-l) var(--ic-c) var(--ic-h));
+  color: oklch(33% calc(var(--ic-c) * 1.15) var(--ic-h));
+}
+.dark .entry-icon {
+  background-color: oklch(39% calc(var(--ic-c) * 0.8) var(--ic-h));
+  color: oklch(91% calc(var(--ic-c) * 0.9) var(--ic-h));
+}
+
+/* A hairline between list rows, from where the text starts to near the end, as on a phone's own
+   lists. The rows are positioned one by one (virtualized), so each draws the line above itself.
+   It gives way beside a row with a fill (selected, matched, hovered), whose own shape is enough. */
+.list-row + .list-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(var(--spacing) * 5.5 + 28px * var(--icon-scale));
+  right: calc(var(--spacing) * 2.5);
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+.list-row:is(:hover, :has([data-filled]))::before,
+.list-row:is(:hover, :has([data-filled])) + .list-row::before {
+  opacity: 0;
 }

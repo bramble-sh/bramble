@@ -27,7 +27,7 @@ export const SecretArea = forwardRef<HTMLTextAreaElement, SecretAreaProps>(funct
 	const [revealed, setRevealed] = useRevealState(defaultRevealed);
 	return (
 		<div>
-			<div className="group relative">
+			<div className="group relative isolate">
 				<textarea
 					ref={ref}
 					id={id}
@@ -40,7 +40,7 @@ export const SecretArea = forwardRef<HTMLTextAreaElement, SecretAreaProps>(funct
 					aria-invalid={invalid || undefined}
 					className={cn(
 						"peer relative block w-full appearance-none bg-transparent",
-						"px-3 pt-3 pb-3 pr-10 text-sm text-foreground font-mono resize-none",
+						"px-3.5 pt-[1.1rem] pb-2.5 pr-10 text-sm text-foreground font-mono resize-none",
 						"placeholder-transparent outline-none",
 						"disabled:opacity-50 disabled:cursor-not-allowed",
 						// Mask characters while hidden, editable unlike type=password.
@@ -58,16 +58,16 @@ export const SecretArea = forwardRef<HTMLTextAreaElement, SecretAreaProps>(funct
 				>
 					{revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
 				</Button>
-				<FieldOutline label={label} invalid={invalid} notch="textarea" />
+				<FieldOutline invalid={invalid} />
 				<label
 					htmlFor={id}
 					className={cn(
-						"pointer-events-none absolute left-3 top-3 origin-[0]",
-						"whitespace-nowrap truncate max-w-[calc(100%_-_24px)] peer-focus:max-w-[calc((100%_-_24px)/0.75)] peer-[:not(:placeholder-shown)]:max-w-[calc((100%_-_24px)/0.75)]",
+						"pointer-events-none absolute left-3.5 top-[1.1rem] origin-[0]",
+						"whitespace-nowrap truncate max-w-[calc(100%_-_28px)] peer-focus:max-w-[calc((100%_-_28px)/0.72)] peer-[:not(:placeholder-shown)]:max-w-[calc((100%_-_28px)/0.72)]",
 						"text-sm text-muted-foreground transition-all duration-150",
-						"peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:scale-75 peer-focus:text-primary",
-						"peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:scale-75",
-						invalid && "text-destructive peer-focus:text-destructive",
+						"peer-focus:top-[0.25rem] peer-focus:scale-[0.72]",
+						"peer-[:not(:placeholder-shown)]:top-[0.25rem] peer-[:not(:placeholder-shown)]:scale-[0.72]",
+						invalid && "text-destructive",
 					)}
 				>
 					{label}

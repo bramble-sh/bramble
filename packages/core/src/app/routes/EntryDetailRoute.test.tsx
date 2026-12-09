@@ -30,6 +30,9 @@ vi.mock("../../hooks/usePrefs", () => ({
 }));
 vi.mock("../hooks/useDuplicateEntry", () => ({ useDuplicateEntry: () => () => {} }));
 vi.mock("../hooks/useRouteBack", () => ({ useRouteBack: () => undefined }));
+vi.mock("../hooks/usePopOut", () => ({
+	usePopOut: () => ({ popOut: () => {}, canPopOut: false }),
+}));
 vi.mock("../screens/EntryDetail/EntryDetail", () => ({
 	EntryDetail: (props: { passwordReport?: PasswordReport }) => {
 		h.report = props.passwordReport;

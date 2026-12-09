@@ -25,6 +25,11 @@ vi.mock("../../../../hooks/useVaultRegistry", () => ({
 	useVaultRegistry: () => ({ activeId: "vault-a", vaults: [{ id: "vault-a" }], ready: true }),
 }));
 vi.mock("../../../../hooks/useVault", () => ({ useVaultState: () => ({ entries: [] }) }));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock("@tanstack/react-router", async (load) => ({
+	...(await load<typeof import("@tanstack/react-router")>()),
+	useNavigate: () => navigate,
+}));
 
 const CUSTOM: MailboxConfig = { kind: "custom", url: "https://mail.example" };
 
@@ -85,9 +90,10 @@ afterEach(() => {
 });
 
 describe("MailboxSection", () => {
-	it("opens Advanced while hosted is off, and saving a server sets the synced setting", async () => {
+	it("while hosted is off, shows only the server form, and saving a server sets the synced setting", async () => {
 		const { set } = mount();
-		fireEvent.change(screen.getByLabelText("Mailbox server"), {
+		expect(screen.queryByRole("button", { name: "Self-hosted" })).toBeNull();
+		fireEvent.change(screen.getByLabelText("Server address"), {
 			target: { value: "https://Mail.Example/" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Use this server" }));
@@ -96,7 +102,7 @@ describe("MailboxSection", () => {
 
 	it("refuses a server URL with a path, under the URL field", async () => {
 		const { set } = mount();
-		fireEvent.change(screen.getByLabelText("Mailbox server"), {
+		fireEvent.change(screen.getByLabelText("Server address"), {
 			target: { value: "https://mail.example/sync" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Use this server" }));
@@ -176,28 +182,36 @@ describe("the hosted mailbox's account", () => {
 		flags.hosted = true;
 	});
 
-	it("offers the hosted mailbox with its price and where to get a number", () => {
+	it("offers the hosted mailbox in two steps: where to get a number, then signing in", () => {
 		mount();
-		expect(screen.getByText("Bramble Mailbox")).toBeTruthy();
-		expect(screen.getByText(/\$2 a month, at least 6 months at a time\./)).toBeTruthy();
-		const link = screen.getByRole("link", { name: "Get an account number" });
+		expect(
+			screen.getByRole("button", { name: "Hosted by Bramble" }).getAttribute("aria-pressed"),
+		).toBe("true");
+		expect(screen.getByText(/^Your devices sync directly/)).toBeTruthy();
+		expect(screen.getByText("$2 a month. No email or name, just a number.")).toBeTruthy();
+		const link = screen.getByRole("link", { name: "Get one" });
 		expect(link.getAttribute("href")).toBe(accountPageUrl());
 		expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
 	});
 
-	it("before this vault syncs with another device, shows the sign-in disabled and says why", () => {
+	it("before this vault syncs with another device, shows the sign-in disabled and the way on", () => {
 		mount({ connected: false });
 		const field = screen.getByLabelText("Account number") as HTMLInputElement;
 		expect(field.disabled).toBe(true);
-		expect(screen.getByText("Connect a device to enable the mailbox.")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Add a device first" }));
+		expect(navigate).toHaveBeenCalledWith({
+			to: "/settings",
+			search: { tab: "sync", page: "devices" },
+		});
 		expect((screen.getByRole("button", { name: "Sign in" }) as HTMLButtonElement).disabled).toBe(
 			true,
 		);
-		expect(screen.queryByRole("button", { name: "My other devices already use it" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Turn it on here" })).toBeNull();
 		// Somewhere to buy a number while waiting.
-		expect(screen.getByRole("link", { name: "Get an account number" })).toBeTruthy();
-		fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
-		expect((screen.getByLabelText("Mailbox server") as HTMLInputElement).disabled).toBe(true);
+		expect(screen.getByRole("link", { name: "Get one" })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Self-hosted" }));
+		expect((screen.getByLabelText("Server address") as HTMLInputElement).disabled).toBe(true);
+		expect(screen.getByRole("button", { name: "Add a device first" })).toBeTruthy();
 	});
 
 	it("before this vault syncs with another device, a mailbox already chosen shows disabled too", () => {
@@ -219,13 +233,58 @@ describe("the hosted mailbox's account", () => {
 		];
 		for (const state of states) {
 			mount({ ...state, target: "ios" });
-			await screen.findAllByText(/Mailbox/);
+			await screen.findAllByText("Self-hosted");
 			expect(document.body.textContent).not.toContain("$");
 			for (const a of document.querySelectorAll("a"))
 				expect(a.getAttribute("href") ?? "").not.toContain("bramble.sh");
 			expect(screen.queryByText("Add time")).toBeNull();
 			expect(screen.queryByText("Get an account number")).toBeNull();
+			expect(screen.queryByText("Get one")).toBeNull();
 			cleanup();
+		}
+	});
+
+	it("Turn it on here joins the hosted mailbox the other devices use", async () => {
+		const { set } = mount();
+		fireEvent.click(screen.getByRole("button", { name: "Turn it on here" }));
+		await waitFor(() => expect(set).toHaveBeenCalledWith("pref.mailbox", HOSTED));
+	});
+
+	it("marks the tab in use, and the other tab offers the switch", async () => {
+		const { set } = mount({ config: HOSTED, account: A, meta: paid(100) });
+		const tab = screen.getByRole("button", { name: "In use: Hosted by Bramble" });
+		expect(tab.getAttribute("aria-pressed")).toBe("true");
+		expect(await screen.findByRole("button", { name: "Sync now" })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Self-hosted" }));
+		expect(screen.queryByRole("button", { name: "Sync now" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Stop using the mailbox" })).toBeNull();
+		fireEvent.change(screen.getByLabelText("Server address"), {
+			target: { value: "https://mail.example" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Use this server" }));
+		await waitFor(() => expect(set).toHaveBeenCalledWith("pref.mailbox", CUSTOM));
+	});
+
+	it("opens on Self-hosted while the group uses its own server, with the address", async () => {
+		mount({ config: CUSTOM });
+		expect(
+			screen.getByRole("button", { name: "In use: Self-hosted" }).getAttribute("aria-pressed"),
+		).toBe("true");
+		expect(screen.getByText("https://mail.example")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Stop using the mailbox" })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Hosted by Bramble" }));
+		expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+	});
+
+	it("says what happens after the paid time, only in its last 14 days", async () => {
+		const note = /^After .+, your devices sync only when they're online at the same time\.$/;
+		mount({ config: HOSTED, account: A, meta: paid(10) });
+		expect(await screen.findByText(note)).toBeTruthy();
+		for (const meta of [paid(100), paid(-3), paid(10, { frozen: true })]) {
+			cleanup();
+			mount({ config: HOSTED, account: A, meta });
+			await screen.findByText(/used$/);
+			expect(screen.queryByText(note)).toBeNull();
 		}
 	});
 
@@ -251,18 +310,18 @@ describe("the hosted mailbox's account", () => {
 
 	it("shows paid time and storage", async () => {
 		mount({ config: HOSTED, account: A, meta: paid(100) });
-		expect(await screen.findByText(/^Paid through /)).toBeTruthy();
+		expect((await screen.findByText(/^Paid until /)).closest(".text-warning")).toBeNull();
 		expect(screen.getByText("12 MB of 1 GB used")).toBeTruthy();
 		expect(screen.getByText("••••• ••••• ••••• ••••• 12345")).toBeTruthy();
 	});
 
 	it("warns from 14 days out", async () => {
 		mount({ config: HOSTED, account: A, meta: paid(10) });
-		expect(await screen.findByText(/^Paid time ends /)).toBeTruthy();
+		expect((await screen.findByText(/^Paid until /)).closest(".text-warning")).toBeTruthy();
 		expect(screen.getByRole("link", { name: "Add time" })).toBeTruthy();
 		cleanup();
 		mount({ config: HOSTED, account: A, meta: paid(10), target: "ios" });
-		expect(await screen.findByText(/^Paid time ends /)).toBeTruthy();
+		expect(await screen.findByText(/^Paid until /)).toBeTruthy();
 		expect(screen.queryByRole("link")).toBeNull();
 	});
 
@@ -271,7 +330,7 @@ describe("the hosted mailbox's account", () => {
 		expect(await screen.findByText("No paid time yet")).toBeTruthy();
 		cleanup();
 		mount({ config: HOSTED, account: A, meta: paid(-3) });
-		expect(await screen.findByText(/^Paid time ended /)).toBeTruthy();
+		expect(await screen.findByText(/^Ended /)).toBeTruthy();
 		cleanup();
 		mount({ config: HOSTED, account: A, meta: paid(100, { frozen: true }) });
 		expect(await screen.findByText("Posting is paused for this account")).toBeTruthy();
@@ -283,7 +342,7 @@ describe("the hosted mailbox's account", () => {
 		await screen.findByText("••••• ••••• ••••• ••••• 12345");
 		// Past the card's own hashing of the number, so a match would have been drawn by now.
 		await new Promise((resolve) => setTimeout(resolve, 50));
-		expect(screen.queryByText(/^Paid through /)).toBeNull();
+		expect(screen.queryByText(/^Paid until /)).toBeNull();
 		expect(screen.queryByText(/ used$/)).toBeNull();
 	});
 

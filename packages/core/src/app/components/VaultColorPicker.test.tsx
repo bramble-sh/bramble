@@ -20,7 +20,7 @@ const mount = (value: Parameters<typeof VaultColorPicker>[0]["value"], onChange 
 	return onChange;
 };
 
-it("offers the eight colours by name, with the vault's own checked", () => {
+it("offers the colours by name, black and white last, with the vault's own checked", () => {
 	mount("honey");
 	const radios = screen.getAllByRole("radio");
 	expect(radios.map((r) => r.getAttribute("aria-label"))).toEqual([
@@ -32,6 +32,7 @@ it("offers the eight colours by name, with the vault's own checked", () => {
 		"Teal",
 		"Rose",
 		"Slate",
+		"Black and white",
 	]);
 	expect(screen.getByRole("radio", { name: "Honey" }).getAttribute("aria-checked")).toBe("true");
 	expect(screen.getByRole("radio", { name: "Sky" }).getAttribute("aria-checked")).toBe("false");
@@ -62,5 +63,32 @@ it("moves between colours with the arrow keys, wrapping at the ends", () => {
 	expect(onChange).toHaveBeenLastCalledWith("honey");
 	expect(document.activeElement?.getAttribute("aria-label")).toBe("Honey");
 	fireEvent.keyDown(screen.getByRole("radio", { name: "Berry" }), { key: "ArrowLeft" });
-	expect(onChange).toHaveBeenLastCalledWith("slate");
+	expect(onChange).toHaveBeenLastCalledWith("mono");
+});
+
+// The welcome screen leads with Bramble's own colour: the first vault's, until another is picked.
+it("can lead with Bramble's own colour, checked when the vault has none", () => {
+	const onChange = vi.fn();
+	render(
+		<I18nProvider i18n={i18n}>
+			<VaultColorPicker value={undefined} onChange={onChange} withDefault />
+		</I18nProvider>,
+	);
+	const radios = screen.getAllByRole("radio");
+	expect(radios).toHaveLength(10);
+	expect(radios[0]?.getAttribute("aria-label")).toBe("Default");
+	expect(radios[0]?.getAttribute("aria-checked")).toBe("true");
+	fireEvent.click(screen.getByRole("radio", { name: "Leaf" }));
+	expect(onChange).toHaveBeenLastCalledWith("leaf");
+});
+
+it("hands back Default as no colour, reached with the arrow keys", () => {
+	const onChange = vi.fn();
+	render(
+		<I18nProvider i18n={i18n}>
+			<VaultColorPicker value="berry" onChange={onChange} withDefault />
+		</I18nProvider>,
+	);
+	fireEvent.keyDown(screen.getByRole("radio", { name: "Berry" }), { key: "ArrowLeft" });
+	expect(onChange).toHaveBeenLastCalledWith(undefined);
 });

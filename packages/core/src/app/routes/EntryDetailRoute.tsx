@@ -7,7 +7,9 @@ import { checkPasswordBreach, isBreachCheckDue } from "../../util/pwned";
 import { sharingPassword } from "../../vault/password-reuse";
 import { MoveEntriesDialog } from "../components/MoveEntriesDialog";
 import { useDuplicateEntry } from "../hooks/useDuplicateEntry";
+import { usePopOut } from "../hooks/usePopOut";
 import { useRouteBack } from "../hooks/useRouteBack";
+import { useTwoPane } from "../hooks/useTwoPane";
 import { EntryDetail } from "../screens/EntryDetail/EntryDetail";
 
 /** Route for a single entry's detail view; lazily refreshes login breach status. */
@@ -15,6 +17,8 @@ export function EntryDetailRoute() {
 	const duplicate = useDuplicateEntry();
 	const navigate = useNavigate();
 	const back = useRouteBack();
+	const { popOut, canPopOut } = usePopOut();
+	const twoPane = useTwoPane();
 	const { entryId } = useParams({ from: "/_app/vault/$entryId" });
 	const {
 		entries,
@@ -68,6 +72,9 @@ export function EntryDetailRoute() {
 		<div className="flex-1 overflow-y-auto">
 			<EntryDetail
 				entry={viewEntry}
+				// In two panes the list is beside it, so there is nowhere to go back to.
+				onBack={twoPane ? undefined : (back ?? undefined)}
+				onPopOut={canPopOut ? popOut : undefined}
 				onEdit={() => navigate({ to: "/vault/$entryId/edit", params: { entryId } })}
 				onDelete={async () => {
 					await deleteEntry(entryId);

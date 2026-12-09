@@ -109,7 +109,7 @@ function mount() {
 
 async function connect() {
 	mount();
-	fireEvent.click(await screen.findByRole("button", { name: /^connect$/i }));
+	fireEvent.click(await screen.findByRole("button", { name: /^connect a browser$/i }));
 	fireEvent.change(screen.getByLabelText(/master password/i), { target: { value: "pw" } });
 	fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 	await waitFor(() => expect(h.calls).toContain("beginWindow"));
@@ -144,7 +144,7 @@ describe("the list of linked browsers", () => {
 		await waitFor(() => expect(screen.queryByText("Chrome on Mac")).toBeNull());
 	});
 
-	it("leaves a browser that syncs this vault to the device list, where removing it does both", async () => {
+	it("lists every linked browser, as many as Sync's row counts, marking the one that syncs", async () => {
 		h.listed = [
 			{ publicKey: "pk-a", label: "Chrome on Mac", pairedAt: 1 },
 			{ publicKey: "pk-b", label: "Firefox on Mac", pairedAt: 2 },
@@ -152,8 +152,17 @@ describe("the list of linked browsers", () => {
 		h.syncing = ["pk-a"];
 		mount();
 		expect(await screen.findByText("Firefox on Mac")).toBeTruthy();
-		expect(screen.queryByText("Chrome on Mac")).toBeNull();
-		expect(screen.getAllByRole("button", { name: /disconnect this browser/i })).toHaveLength(1);
+		expect(screen.getByText("Chrome on Mac")).toBeTruthy();
+		expect(screen.getAllByRole("button", { name: /disconnect this browser/i })).toHaveLength(2);
+		expect(screen.getAllByText(/Syncs this vault/)).toHaveLength(1);
+	});
+
+	it("says Disconnect leaves a syncing browser under Devices", async () => {
+		h.listed = [{ publicKey: "pk", label: "Chrome on Mac", pairedAt: 1 }];
+		h.syncing = ["pk"];
+		mount();
+		fireEvent.click(await screen.findByRole("button", { name: /disconnect this browser/i }));
+		expect(screen.getByText("It stays under Devices until it's removed there.")).toBeTruthy();
 	});
 
 	it("shows each browser's ID, so two of the same name tell apart (#227)", async () => {
@@ -166,13 +175,15 @@ describe("the list of linked browsers", () => {
 		expect(screen.getByText("BBBBBBBB")).toBeTruthy();
 	});
 
-	it("moves a browser off this list once it starts syncing", async () => {
+	it("marks a browser once it starts syncing", async () => {
 		h.listed = [{ publicKey: "pk", label: "Chrome on Mac", pairedAt: 1 }];
 		mount();
 		expect(await screen.findByText("Chrome on Mac")).toBeTruthy();
+		expect(screen.queryByText(/Syncs this vault/)).toBeNull();
 		h.syncing = ["pk"];
 		act(() => h.onSyncEvent?.({ kind: "roster" }));
-		await waitFor(() => expect(screen.queryByText("Chrome on Mac")).toBeNull());
+		expect(await screen.findByText(/Syncs this vault/)).toBeTruthy();
+		expect(screen.getByText("Chrome on Mac")).toBeTruthy();
 	});
 
 	it("doesn't take a browser that syncs already for one that just connected", async () => {
@@ -204,7 +215,7 @@ describe("connecting a browser by emoji", () => {
 			ready = resolve;
 		});
 		mount();
-		fireEvent.click(await screen.findByRole("button", { name: /^connect$/i }));
+		fireEvent.click(await screen.findByRole("button", { name: /^connect a browser$/i }));
 		fireEvent.change(screen.getByLabelText(/master password/i), { target: { value: "pw" } });
 		fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 		await waitFor(() => expect(h.calls).toContain("arming"));
@@ -218,7 +229,7 @@ describe("connecting a browser by emoji", () => {
 		// A link without the invite would be a pairing with no vault in the browser.
 		h.inviteFailures = 1;
 		mount();
-		fireEvent.click(await screen.findByRole("button", { name: /^connect$/i }));
+		fireEvent.click(await screen.findByRole("button", { name: /^connect a browser$/i }));
 		fireEvent.change(screen.getByLabelText(/master password/i), { target: { value: "pw" } });
 		fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 
@@ -233,7 +244,7 @@ describe("connecting a browser by emoji", () => {
 	it("keeps the password for the retry", async () => {
 		h.inviteFailures = 1;
 		mount();
-		fireEvent.click(await screen.findByRole("button", { name: /^connect$/i }));
+		fireEvent.click(await screen.findByRole("button", { name: /^connect a browser$/i }));
 		fireEvent.change(screen.getByLabelText(/master password/i), { target: { value: "pw" } });
 		fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
 

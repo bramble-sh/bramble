@@ -1,13 +1,14 @@
-import { Trans } from "@lingui/react/macro";
+import { Plural, Trans } from "@lingui/react/macro";
 import { Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { usePlatform } from "../../../context/PlatformContext";
 import { useCryptoErrorMessage } from "../../../hooks/useCryptoErrorMessage";
 import type { JoinUnlock } from "../../../hooks/useVault";
+import type { VaultColor } from "../../../vault/vault-colors";
 import { BrambleGlyph } from "../../components/BrambleGlyph";
 import { SasDisplay } from "../../components/SasDisplay";
-import { BackButton } from "../../components/ui/back-button";
+import { Kbd } from "../../components/ui/kbd";
 import { RestoreShell } from "../Restore/RestoreShell";
 import { DesktopLinkBanner } from "./components/DesktopLinkBanner";
 import { DesktopLinkCard } from "./components/DesktopLinkCard";
@@ -22,7 +23,7 @@ export type { VaultSetupMode } from "./types";
 interface VaultSetupProps {
 	mode: VaultSetupMode;
 	onModeChange: (mode: VaultSetupMode) => void;
-	onCreate: (password: string, label: string) => Promise<void>;
+	onCreate: (password: string, label: string, color: VaultColor | undefined) => Promise<void>;
 	/** Create a new vault by pairing to another device with its invite code (both first-run and
 	 * adding). Resolves when the join completes; the parent drives the terminal screen. Absent
 	 * (no join tab) where per-vault sync isn't supported (mobile, for now). */
@@ -48,8 +49,12 @@ interface VaultSetupProps {
 	/** Adding a parallel vault (vaults already exist): shows a name field and the "Add a vault"
 	 * heading. Create/restore/join are offered the same way as first-run. See docs/multiple-vaults.md. */
 	adding?: boolean;
-	/** Dismiss the setup shell and return to the main app. Shown as a top-left back button. Absent
-	 * on first run (0 vaults) - there's nowhere to go back to yet. Single-window mobile only. */
+	/** How many vaults there are, when adding one: the footer counts them. */
+	vaultCount?: number;
+	/** The colour a vault being added starts in: one no other vault has. */
+	newColor?: VaultColor;
+	/** Dismiss the setup shell and return to the main app: Cancel, top left, or Escape. Absent
+	 * on first run (0 vaults) - there's nowhere to go back to yet. Single-window hosts only. */
 	onBack?: () => void;
 }
 
@@ -68,6 +73,8 @@ export function VaultSetup({
 	onDesktopLinked,
 	mobile,
 	adding,
+	vaultCount,
+	newColor,
 	onBack,
 }: VaultSetupProps) {
 	const [busy, setBusy] = useState(false);
@@ -85,11 +92,12 @@ export function VaultSetup({
 			? "create"
 			: mode;
 
-	const handleCreate = async ({ masterPassword, label }: VaultSetupFormValues) => {
+	const handleCreate = async ({ masterPassword, label, color }: VaultSetupFormValues) => {
 		setSubmitError(null);
 		setBusy(true);
 		try {
-			await onCreate(masterPassword, label);
+			// The vault list can arrive after the form, so the starting colour is read at the end.
+			await onCreate(masterPassword, label, adding ? (color ?? newColor) : undefined);
 		} catch (e) {
 			setSubmitError(cryptoError(e));
 		} finally {
@@ -104,13 +112,25 @@ export function VaultSetup({
 		onModeChange(next);
 	};
 
+	// Escape cancels, as Cancel does, unless it is closing a dialog on this screen.
+	useEffect(() => {
+		if (!onBack || busy || joining) return;
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key !== "Escape" || e.defaultPrevented) return;
+			if (document.querySelector('[aria-modal="true"]')) return;
+			onBack();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [onBack, busy, joining]);
+
 	// While the join runs (a new empty vault is briefly active, which would otherwise flip the
 	// tabs), show a dedicated connecting state instead of the setup form. Not for the desktop link:
 	// its card runs the join and hands over when the vault opens, so it shows its own progress.
 	// Unmounting it mid-flow lost the hand-over, and the tab sat on the first step.
 	if (joining && effectiveMode !== "desktop") {
 		return (
-			<div className="min-h-screen bg-linear-to-br from-background via-background to-primary/5 flex items-center justify-center p-6">
+			<div className="min-h-screen bg-background flex items-center justify-center p-6">
 				<div className="w-full max-w-xl text-center">
 					<BrambleGlyph className="w-16 h-16 text-foreground mb-4 inline-block" />
 					<h1 className="text-2xl mb-2">
@@ -156,13 +176,16 @@ export function VaultSetup({
 		);
 	}
 
+	const creating = effectiveMode === "create";
+	const count = vaultCount ?? 0;
 	return (
-		<div className="min-h-screen bg-linear-to-br from-background via-background to-primary/5 flex items-start justify-center p-6">
-			<div className="w-full max-w-xl">
-				{onBack && <BackButton onClick={onBack} className="mb-3" />}
-				<SetupHeader mode={effectiveMode} mobile={mobile} adding={adding} />
+		<div className="min-h-screen bg-background flex flex-col">
+			<div className="mx-auto w-full max-w-xl pt-4 pb-6">
+				<SetupHeader mode={effectiveMode} mobile={mobile} adding={adding} onCancel={onBack} />
 				{effectiveMode !== "desktop" && desktopLink && (
-					<DesktopLinkBanner onLink={() => handleModeChange("desktop")} />
+					<div className="px-5">
+						<DesktopLinkBanner onLink={() => handleModeChange("desktop")} />
+					</div>
 				)}
 				{effectiveMode !== "desktop" && (
 					<ModeTabs
@@ -173,27 +196,53 @@ export function VaultSetup({
 						showJoin={!!onJoin}
 					/>
 				)}
-				{effectiveMode === "desktop" ? (
-					<DesktopLinkCard
-						from={adding ? "add" : "setup"}
-						onBack={() => handleModeChange("create")}
-						onLinked={onDesktopLinked}
-					/>
-				) : effectiveMode === "restore" && onRestore ? (
-					<RestoreShell embedded onRestored={onRestore} />
-				) : effectiveMode === "join" && onJoin ? (
-					<JoinCard onJoin={onJoin} busy={!!joining} error={joinError ?? null} mobile={mobile} />
-				) : (
-					<PasswordCard
-						form={form}
-						busy={busy}
-						submitError={submitError}
-						onSubmit={handleCreate}
-						mobile={mobile}
-						showName={adding}
-					/>
-				)}
+				<div className="px-5 pt-4">
+					{effectiveMode === "desktop" ? (
+						<DesktopLinkCard
+							from={adding ? "add" : "setup"}
+							onBack={() => handleModeChange("create")}
+							onLinked={onDesktopLinked}
+						/>
+					) : effectiveMode === "restore" && onRestore ? (
+						<RestoreShell embedded onRestored={onRestore} />
+					) : effectiveMode === "join" && onJoin ? (
+						<JoinCard onJoin={onJoin} busy={!!joining} error={joinError ?? null} />
+					) : (
+						<PasswordCard
+							form={form}
+							busy={busy}
+							submitError={submitError}
+							onSubmit={handleCreate}
+							showName={adding}
+							defaultColor={newColor}
+						/>
+					)}
+				</div>
 			</div>
+			{adding && (
+				<footer className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
+					{/* Where there is a keyboard: Return creates, Escape cancels. */}
+					<span aria-hidden className="inline-flex items-center gap-3 pointer-coarse:hidden">
+						{creating && (
+							<span className="inline-flex items-center gap-1.5">
+								<Kbd>↵</Kbd>
+								<Trans>Create</Trans>
+							</span>
+						)}
+						{onBack && (
+							<span className="inline-flex items-center gap-1.5">
+								<Kbd>Esc</Kbd>
+								<Trans>Cancel</Trans>
+							</span>
+						)}
+					</span>
+					{vaultCount !== undefined && (
+						<span className="ml-auto">
+							<Plural value={count} one="# vault on this device" other="# vaults on this device" />
+						</span>
+					)}
+				</footer>
+			)}
 		</div>
 	);
 }

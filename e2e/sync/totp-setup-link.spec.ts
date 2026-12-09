@@ -69,10 +69,10 @@ test("a setup link saves on one tap, and the same link opens again after a lock"
 		"true",
 	);
 	await page.getByRole("button", { name: "Replace the 2FA code in GitHub" }).click();
-	await expect(page.getByText("Replace its code?")).toBeVisible();
+	// The question beside it shows only where it fits (from 640px); a phone gets the button alone.
 	await page.getByRole("button", { name: "Replace", exact: true }).click();
 	await expect(page.getByText("2FA code added to GitHub")).toBeVisible();
-	await expect(page.getByText("Verification code (TOTP)")).toBeVisible();
+	await expect(page.getByText("Verification code", { exact: true })).toBeVisible();
 });
 
 test("the same link opened twice without a lock offers it twice", async ({ mobile }) => {

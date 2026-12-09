@@ -358,6 +358,7 @@ import {
 	type WebauthnKeyMeta,
 } from "../vault/slot-policy";
 import { TRANSFER_LANDED_KEY, TRANSFER_OUT_KEY } from "../vault/transfer";
+import type { VaultColor } from "../vault/vault-colors";
 import { displayLabel } from "../vault/vault-registry";
 import { visibleEntries } from "../vault/visible";
 import {
@@ -477,7 +478,7 @@ export interface VaultActions {
 	 * first: one vault's key at a time. See docs/multiple-vaults.md "Switching from the header". */
 	switchVault(id: string): Promise<void>;
 	/** Creates a new vault (parallel to any existing ones) and returns its initial plaintext recovery code (shown once). */
-	createVault(password: string, label?: string): Promise<string>;
+	createVault(password: string, label?: string, color?: VaultColor): Promise<string>;
 	/**
 	 * Delete the active vault after re-auth (master password, or a security-key tap). This is the
 	 * only in-app path that erases a vault's blob: it re-verifies, then erases the bytes and forgets
@@ -1655,11 +1656,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
 	/** Create a new vault (parallel to any existing ones) with a password slot and an initial recovery slot. */
 	const createVault = useCallback(
-		async (password: string, label = ""): Promise<string> => {
+		async (password: string, label = "", color?: VaultColor): Promise<string> => {
 			setError(null);
 			const isFirst = vaults.length === 0;
 			// Register the new vault first so its blob is written under its own id, then selected.
-			const newId = await createRecord(label);
+			const newId = await createRecord(label, color);
 			// Only the first vault on a device resets sync identity (a clean slate); creating an
 			// additional vault must not disturb an existing vault's sync state. Sync state is still
 			// device-global until Phase 2 namespaces it per vault. See docs/multiple-vaults.md.
@@ -2965,7 +2966,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 						}
 						const name = displayLabel(v, vaults.indexOf(v));
 						throw new Error(
-							t`That code is for ${name}, whose key was changed on another device. Open ${name}, then choose Pair again in Settings > Sync.`,
+							t`That code is for ${name}, whose key was changed on another device. Open ${name}, then choose Pair again in Settings > Sync > Devices, under Advanced.`,
 						);
 					}
 				}

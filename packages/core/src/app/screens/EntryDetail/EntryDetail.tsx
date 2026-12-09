@@ -5,7 +5,7 @@ import {
 	ArchiveRestore,
 	ArrowRightLeft,
 	CopyPlus,
-	Pencil,
+	ExternalLink,
 	Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -13,7 +13,10 @@ import { usePlatform } from "../../../context/PlatformContext";
 import type { ConflictChoice, ConflictVersion, Entry } from "../../../hooks/useVault";
 import type { EntryConflict } from "../../../sync";
 import { formatDateTime } from "../../../util/format-date";
+import { entryIconStyle } from "../../components/entry-icon";
+import { BackButton } from "../../components/ui/back-button";
 import { Button } from "../../components/ui/button";
+import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { getEntryMode } from "../../entry-modes";
 import { AttachmentsDetail } from "../../entry-modes/attachments";
 import { CustomFieldsDetail } from "../../entry-modes/custom-fields";
@@ -41,6 +44,10 @@ interface EntryDetailProps {
 	onResolveConflict?: (choice: ConflictChoice) => Promise<void>;
 	/** A login's password standing: breach checks, other logins using it. */
 	passwordReport?: PasswordReport;
+	/** Leave this screen; drawn as the header's back button. */
+	onBack?: () => void;
+	/** Open this screen in a window of its own; set only in the extension's popup. */
+	onPopOut?: () => void;
 }
 
 /** Shared chrome for viewing any entry (banner, Edit header, archive/delete footer); the mode supplies the fields. */
@@ -57,12 +64,13 @@ export function EntryDetail({
 	onReadConflictVersions,
 	onResolveConflict,
 	passwordReport,
+	onBack,
+	onPopOut,
 }: EntryDetailProps) {
 	const { clipboard } = usePlatform();
 	const { t } = useLingui();
 	const [copied, setCopied] = useState<string | null>(null);
 	const [confirmDelete, setConfirmDelete] = useState(false);
-	const [deleting, setDeleting] = useState(false);
 	const [archiving, setArchiving] = useState(false);
 	const archived = entry.archivedAt !== undefined;
 
@@ -89,12 +97,8 @@ export function EntryDetail({
 	};
 
 	const handleDelete = async () => {
-		setDeleting(true);
-		try {
-			await onDelete();
-		} finally {
-			setDeleting(false);
-		}
+		await onDelete();
+		setConfirmDelete(false);
 	};
 
 	// Stays on this screen afterwards rather than returning to the list: the banner then
@@ -110,186 +114,192 @@ export function EntryDetail({
 	};
 
 	return (
-		<main className="max-w-5xl mx-auto px-4 py-3">
-			{archived && (
+		<main className="max-w-5xl mx-auto pb-4">
+			{/* The screen's own header: back, the entry's tile, its name, and Edit, kept in view. */}
+			<div className="sticky top-0 z-10 bg-background flex items-center gap-2.5 px-3 pt-2.5 pb-2 @container">
+				{onBack && <BackButton onClick={onBack} />}
 				<div
-					className="mb-3 flex items-start gap-2.5 px-4 py-2.5 rounded-lg border border-border/50 bg-muted/40 text-muted-foreground"
-					role="status"
+					aria-hidden
+					style={entryIconStyle(entry.name)}
+					className="entry-icon icon-sized flex items-center justify-center w-9 h-9 rounded-full shrink-0 forced-colors:border @max-[17rem]:hidden"
 				>
-					<Archive className="w-4 h-4 mt-0.5 shrink-0" />
-					<div className="text-sm">
-						<p className="font-medium text-foreground">
-							<Trans>Archived</Trans>
-						</p>
-						<p className="text-xs mt-0.5">
-							<Trans>
-								Kept in your vault, but hidden from the list and never offered for autofill.
-							</Trans>
-						</p>
-					</div>
-				</div>
-			)}
-
-			{conflict && onReadConflictVersions && onResolveConflict && (
-				<ConflictBanner
-					entry={entry}
-					conflict={conflict}
-					onReadVersions={onReadConflictVersions}
-					onResolve={onResolveConflict}
-					onDelete={onDelete}
-				/>
-			)}
-
-			{alert && (
-				<div
-					className="mb-3 flex items-start gap-2.5 px-4 py-2.5 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive"
-					role="alert"
-				>
-					<AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-					<div className="text-sm">
-						<p className="font-medium">{alert.title}</p>
-						<p className="text-xs mt-0.5 opacity-90">{alert.body}</p>
-					</div>
-				</div>
-			)}
-
-			<div className="rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-				<div className="p-4 space-y-3 @container">
-					{/* With large text and little width, Edit goes under the name and the avatar goes,
-					    so the name gets the whole line. */}
-					<div className="flex items-center gap-3 @max-[17rem]:flex-wrap">
-						<div className="icon-sized flex items-center justify-center w-10 h-10 rounded-lg bg-linear-to-br from-primary/20 to-primary/10 shadow-sm shrink-0 @max-[17rem]:hidden">
-							{initials ? (
-								<span className="text-sm text-primary">{initials}</span>
-							) : (
-								<Icon className="w-4 h-4 text-primary" />
-							)}
-						</div>
-						<div className="min-w-0 flex-1 @max-[17rem]:basis-full">
-							<h2 className="text-base truncate">{entry.name}</h2>
-							{subtitle && (
-								<p
-									className="text-xs text-muted-foreground truncate whitespace-nowrap"
-									title={subtitle}
-								>
-									{subtitle}
-								</p>
-							)}
-						</div>
-						{!mode.readOnly && (
-							<Button
-								variant="secondary"
-								onClick={onEdit}
-								aria-label={t`Edit entry`}
-								className="shrink-0 gap-1.5 px-3"
-							>
-								<Pencil className="w-4 h-4" />
-								<Trans>Edit</Trans>
-							</Button>
-						)}
-					</div>
-
-					<Detail entry={entry} copied={copied} copy={copy} passwordReport={passwordReport} />
-
-					{entry.customFields && entry.customFields.length > 0 && (
-						<CustomFieldsDetail fields={entry.customFields} copied={copied} copy={copy} />
-					)}
-
-					<AttachmentsDetail entryId={entry.id} />
-
-					{entry.tags && entry.tags.length > 0 && (
-						<TagsDetail tags={entry.tags} onSelect={onSelectTag} />
+					{initials ? (
+						<span className="text-xs font-semibold">{initials}</span>
+					) : (
+						<Icon className="w-4 h-4" />
 					)}
 				</div>
+				<div className="min-w-0 flex-1">
+					<h2 className="font-heading text-xl leading-tight truncate">{entry.name}</h2>
+					<p
+						className="text-xs text-muted-foreground truncate whitespace-nowrap"
+						title={subtitle ?? undefined}
+					>
+						{subtitle ?? mode.label}
+					</p>
+				</div>
+				{onPopOut && (
+					<Button
+						variant="ghost"
+						size="none"
+						onClick={onPopOut}
+						aria-label={t`Open in window`}
+						title={t`Open in window`}
+						className="shrink-0 p-[7px]"
+					>
+						<ExternalLink className="w-4 h-4" />
+					</Button>
+				)}
+				{!mode.readOnly && (
+					<Button
+						variant="primary"
+						size="none"
+						onClick={onEdit}
+						aria-label={t`Edit entry`}
+						className="shrink-0 px-4 py-1 text-sm font-semibold"
+					>
+						<Trans>Edit</Trans>
+					</Button>
+				)}
+			</div>
 
-				{/* Absent on entries written before timestamps existed; backfilled on the next edit. */}
-				{(entry.createdAt !== undefined || entry.updatedAt !== undefined) && (
-					<div className="px-4 py-2.5 border-t border-border/50 flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-muted-foreground">
-						{entry.createdAt !== undefined && (
-							<span>{t`Created ${formatDateTime(entry.createdAt)}`}</span>
-						)}
-						{entry.updatedAt !== undefined && (
-							<span>{t`Updated ${formatDateTime(entry.updatedAt)}`}</span>
-						)}
-						{entry.archivedAt !== undefined && (
-							<span>{t`Archived ${formatDateTime(entry.archivedAt)}`}</span>
-						)}
+			<div className="px-4 space-y-2">
+				{archived && (
+					<div
+						className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-muted text-muted-foreground"
+						role="status"
+					>
+						<Archive className="w-4 h-4 mt-0.5 shrink-0" />
+						<div className="text-sm">
+							<p className="font-medium text-foreground">
+								<Trans>Archived</Trans>
+							</p>
+							<p className="text-xs mt-0.5">
+								<Trans>
+									Kept in your vault, but hidden from the list and never offered for autofill.
+								</Trans>
+							</p>
+						</div>
 					</div>
 				)}
 
-				{/* Kept away from Edit so a slip on the header can't archive or delete. */}
-				<div className="px-4 py-2.5 border-t border-border/50 flex flex-wrap items-center justify-end gap-2">
-					{!mode.readOnly && (
-						<Button
-							variant="secondary"
-							size="sm"
-							onClick={onDuplicate}
-							aria-label={t`Duplicate entry`}
-							className="gap-1.5 mr-auto"
-						>
-							<CopyPlus className="w-3.5 h-3.5" />
-							<Trans>Duplicate</Trans>
-						</Button>
-					)}
-					{onMove && (
-						<Button
-							variant="secondary"
-							size="sm"
-							onClick={onMove}
-							aria-label={t`Move to another vault`}
-							className="gap-1.5"
-						>
-							<ArrowRightLeft className="w-3.5 h-3.5" />
-							<Trans>Move</Trans>
-						</Button>
-					)}
-					<Button
-						variant="secondary"
-						size="sm"
-						onClick={handleSetArchived}
-						disabled={archiving}
-						aria-label={archived ? t`Restore entry` : t`Archive entry`}
-						className="gap-1.5"
-					>
-						{archived ? (
-							<ArchiveRestore className="w-3.5 h-3.5" />
-						) : (
-							<Archive className="w-3.5 h-3.5" />
-						)}
-						{archived ? <Trans>Restore</Trans> : <Trans>Archive</Trans>}
-					</Button>
-					<Button
-						variant="destructiveOutline"
-						size="sm"
-						onClick={() => setConfirmDelete(true)}
-						aria-label={t`Delete entry`}
-						className="gap-1.5"
-					>
-						<Trash2 className="w-3.5 h-3.5" />
-						<Trans>Delete</Trans>
-					</Button>
-				</div>
+				{conflict && onReadConflictVersions && onResolveConflict && (
+					<ConflictBanner
+						entry={entry}
+						conflict={conflict}
+						onReadVersions={onReadConflictVersions}
+						onResolve={onResolveConflict}
+						onDelete={onDelete}
+					/>
+				)}
 
-				{confirmDelete && (
-					<div className="p-4 bg-muted/30 border-t border-border/50 flex items-center justify-between gap-3">
-						<p className="flex-1 text-xs text-destructive">
-							<Trans>Delete this entry permanently?</Trans>
-						</p>
-						<Button
-							variant="secondary"
-							size="none"
-							onClick={() => setConfirmDelete(false)}
-							disabled={deleting}
-							className="px-4 py-2 text-sm hover:bg-background/50 hover:border-border"
-						>
-							<Trans>Cancel</Trans>
-						</Button>
-						<Button variant="destructive" size="md" onClick={handleDelete} disabled={deleting}>
-							{deleting ? <Trans>Deleting…</Trans> : <Trans>Delete</Trans>}
-						</Button>
+				{alert && (
+					<div
+						className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-destructive/10 text-destructive"
+						role="alert"
+					>
+						<AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+						<div className="text-sm">
+							<p className="font-medium">{alert.title}</p>
+							<p className="text-xs mt-0.5 opacity-90">{alert.body}</p>
+						</div>
 					</div>
 				)}
 			</div>
+
+			{/* One surface: each field a row, a hairline between rows, no boxes. */}
+			<div className="px-4 divide-y divide-border [&>*]:py-3">
+				<Detail entry={entry} copied={copied} copy={copy} passwordReport={passwordReport} />
+
+				{entry.customFields && entry.customFields.length > 0 && (
+					<CustomFieldsDetail fields={entry.customFields} copied={copied} copy={copy} />
+				)}
+
+				<AttachmentsDetail entryId={entry.id} />
+
+				{entry.tags && entry.tags.length > 0 && (
+					<div className="space-y-1.5">
+						<p className="text-xs text-muted-foreground">
+							<Trans>Tags</Trans>
+						</p>
+						<TagsDetail tags={entry.tags} onSelect={onSelectTag} />
+					</div>
+				)}
+			</div>
+
+			{/* Absent on entries written before timestamps existed; backfilled on the next edit. */}
+			{(entry.createdAt !== undefined || entry.updatedAt !== undefined) && (
+				<div className="mx-4 py-2.5 border-t border-border flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+					{entry.createdAt !== undefined && (
+						<span>{t`Created ${formatDateTime(entry.createdAt)}`}</span>
+					)}
+					{entry.updatedAt !== undefined && (
+						<span>{t`Updated ${formatDateTime(entry.updatedAt)}`}</span>
+					)}
+					{entry.archivedAt !== undefined && (
+						<span>{t`Archived ${formatDateTime(entry.archivedAt)}`}</span>
+					)}
+				</div>
+			)}
+
+			{/* Quiet, and kept away from Edit so a slip on the header can't archive or delete. */}
+			<div className="mx-2.5 pt-1.5 border-t border-border flex flex-wrap items-center gap-0.5">
+				{!mode.readOnly && (
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={onDuplicate}
+						aria-label={t`Duplicate entry`}
+						className="gap-1.5 text-sm font-normal"
+					>
+						<CopyPlus className="w-4 h-4" />
+						<Trans>Duplicate</Trans>
+					</Button>
+				)}
+				{onMove && (
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={onMove}
+						aria-label={t`Move to another vault`}
+						className="gap-1.5 text-sm font-normal"
+					>
+						<ArrowRightLeft className="w-4 h-4" />
+						<Trans>Move</Trans>
+					</Button>
+				)}
+				<Button
+					variant="ghost"
+					size="sm"
+					onClick={handleSetArchived}
+					disabled={archiving}
+					aria-label={archived ? t`Restore entry` : t`Archive entry`}
+					className="gap-1.5 text-sm font-normal"
+				>
+					{archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
+					{archived ? <Trans>Restore</Trans> : <Trans>Archive</Trans>}
+				</Button>
+				<Button
+					variant="ghost"
+					size="sm"
+					onClick={() => setConfirmDelete(true)}
+					aria-label={t`Delete entry`}
+					className="ml-auto gap-1.5 text-sm font-normal text-destructive hover:bg-destructive/10"
+				>
+					<Trash2 className="w-4 h-4" />
+					<Trans>Delete</Trans>
+				</Button>
+			</div>
+
+			<ConfirmDialog
+				open={confirmDelete}
+				onClose={() => setConfirmDelete(false)}
+				title={<Trans>Delete this entry permanently?</Trans>}
+				confirmLabel={<Trans>Delete</Trans>}
+				busyLabel={<Trans>Deleting…</Trans>}
+				destructive
+				onConfirm={handleDelete}
+			/>
 		</main>
 	);
 }

@@ -2,13 +2,14 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { lock, popupUrl, unlock } from "../extension/helpers";
+import { lock, popupUrl, toVaultList, unlock } from "../extension/helpers";
 import {
 	addLogin,
 	createVault,
 	expect,
 	gotoSync,
 	invite,
+	openAdvanced,
 	type Peer,
 	PW,
 	pairWithPhone,
@@ -33,9 +34,10 @@ async function rotate(page: Page): Promise<string> {
 	return code;
 }
 
-/** Settings > Sync > Pair again, with a code from the device that rotated. */
+/** Settings > Sync > Devices > Advanced > Pair again, with a code from the device that rotated. */
 async function pairAgain(page: Page, code: string): Promise<void> {
 	await gotoSync(page);
+	await openAdvanced(page);
 	await page.getByRole("button", { name: "Pair again" }).click();
 	const dialog = page.getByRole("dialog");
 	const paste = dialog.getByRole("button", { name: /Paste code instead/i });
@@ -55,7 +57,7 @@ const toList = (page: Page) => page.getByRole("button", { name: "Go to vault" })
 
 const back = (page: Page) =>
 	page
-		.getByRole("button", { name: /^(Back|Go back)/i })
+		.getByRole("button", { name: /^(Back|Go back)$/i })
 		.first()
 		.click();
 
@@ -122,7 +124,7 @@ test("a device cut off by a rotation pairs again and keeps what it changed", asy
 		"Laptop after rotation",
 		"Phone after rotation",
 	];
-	await back(mobile.page);
+	await toVaultList(mobile.page);
 	for (const name of everything) {
 		await expect(mobile.page.getByText(name)).toBeVisible({ timeout: 60_000 });
 		await expect(popup.getByText(name)).toBeVisible({ timeout: 60_000 });

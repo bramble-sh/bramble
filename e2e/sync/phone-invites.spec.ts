@@ -6,6 +6,7 @@ import {
 	expect,
 	gotoSync,
 	invite,
+	PHONE_SIZE,
 	test,
 	useLocalRelay,
 	withoutWebRTC,
@@ -19,7 +20,7 @@ import {
 const MOBILE_URL = process.env.MOBILE_APP_URL ?? "http://localhost:5199";
 
 async function openApp(browser: Browser, rtc: boolean): Promise<Page> {
-	const page = await (await browser.newContext()).newPage();
+	const page = await (await browser.newContext({ viewport: PHONE_SIZE })).newPage();
 	await page.goto(MOBILE_URL, { waitUntil: "domcontentloaded" });
 	await page.locator("#root").waitFor();
 	if (!rtc) await withoutWebRTC(page);

@@ -49,16 +49,12 @@ export function SelectionBar({
 		<div
 			// Wraps rather than overflows: on a narrow phone the count plus three controls
 			// don't fit on one line, and the translated labels are wider still
-			// ("Désélectionner tout"). The card clips overflow, so the exit button has to
-			// stay reachable.
-			// Vertical padding dropped on touch for the same reason as the Items header, and it has
-			// to be the same reason: the two bars swap in place, so a different height here would
-			// shift the whole list on entering selection mode. The wider gap-y is what keeps a
-			// wrapped second row legible once the padding is gone.
-			className="shrink-0 px-4 py-2 pointer-coarse:py-0 border-b border-border/50 flex flex-wrap items-center gap-x-3 gap-y-1 pointer-coarse:gap-y-2"
+			// ("Désélectionner tout"). It takes the control line's place, at its height, so entering
+			// selection mode doesn't shift the list.
+			className="shrink-0 min-h-9 flex flex-wrap items-center gap-x-3 gap-y-1"
 		>
 			<div className="min-w-0">
-				<p className="text-sm whitespace-nowrap">
+				<p className="text-sm font-semibold whitespace-nowrap">
 					<Plural value={count} one="# selected" other="# selected" />
 				</p>
 				{/* Bulk actions run on the whole selection, so an off-screen part of it
@@ -75,7 +71,7 @@ export function SelectionBar({
 			</div>
 
 			<div className="ml-auto flex items-center gap-2 shrink-0">
-				<Button variant="link" size="sm" onClick={allVisibleSelected ? onDeselectAll : onSelectAll}>
+				<Button variant="text" size="sm" onClick={allVisibleSelected ? onDeselectAll : onSelectAll}>
 					{allVisibleSelected ? <Trans>Deselect all</Trans> : <Trans>Select all</Trans>}
 				</Button>
 				{/* One menu over the bulk-action registry: a new action is a descriptor in
@@ -107,7 +103,7 @@ export function SelectionBar({
 					size="icon"
 					onClick={onExit}
 					aria-label={t`Done selecting`}
-					className="pointer-coarse:p-3.5"
+					className="p-1.5 pointer-coarse:p-3"
 				>
 					<X className="w-4 h-4" />
 				</Button>

@@ -51,7 +51,7 @@ export function AppearanceSection() {
 				title={t`Theme`}
 				subtitle={t`This vault's colors, and light or dark mode`}
 			>
-				<div className="w-44 space-y-4">
+				<div className="w-40 space-y-4">
 					<SelectField
 						label={t`Mode`}
 						value={themeMode}
@@ -88,7 +88,7 @@ export function AppearanceSection() {
 				title={t`Text size`}
 				subtitle={t`Make text larger or smaller than your system's`}
 			>
-				<div className="w-44">
+				<div className="w-40">
 					<SelectField
 						label={t`Size`}
 						value={String(textSize)}
@@ -110,7 +110,7 @@ export function AppearanceSection() {
 				title={t`Increase contrast`}
 				subtitle={t`Stronger text and borders, and no see-through panels`}
 			>
-				<div className="w-44">
+				<div className="w-40">
 					<SelectField
 						label={t`Contrast`}
 						value={contrast}
@@ -126,7 +126,7 @@ export function AppearanceSection() {
 				title={t`Language`}
 				subtitle={t`Use a different language from your system`}
 			>
-				<div className="w-44">
+				<div className="w-40">
 					<SelectField
 						label={t`Language`}
 						value={language}
@@ -148,7 +148,7 @@ export function AppearanceSection() {
 					title={t`Autofill menu rows`}
 					subtitle={t`Comfortable gives each login two lines; compact fits more.`}
 				>
-					<div className="w-44">
+					<div className="w-40">
 						<SelectField
 							label={t`Rows`}
 							value={prefs.autofillDensity}

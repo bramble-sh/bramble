@@ -1,8 +1,8 @@
 import { rmSync } from "node:fs";
 import { chromium } from "@playwright/test";
-import { launchExtensionContext, olderExtension } from "../extension/fixtures";
+import { launchPeerBrowser, olderExtension } from "../extension/fixtures";
 import { optionsUrl } from "../extension/helpers";
-import { type Peer, pairWithPhone, test, timeEdit } from "./fixtures";
+import { type Peer, PHONE_SIZE, pairWithPhone, test, timeEdit } from "./fixtures";
 
 // Apps update at different times, so for weeks after a release a device that resends its whole
 // vault every 4 s is paired with one that sends only what changed (docs/sync-rebroadcast.md).
@@ -25,7 +25,7 @@ async function bothWays(browser: Parameters<typeof pairWithPhone>[0], phone: Pee
 test("an older extension and the current app keep each other in step", async ({ mobile }) => {
 	const old = olderExtension();
 	test.skip(!old.path, old.why);
-	const older = await launchExtensionContext(undefined, old.path ?? undefined);
+	const older = await launchPeerBrowser(undefined, old.path ?? undefined);
 	try {
 		const page = await older.context.newPage();
 		await page.goto(optionsUrl(older.extensionId));
@@ -42,7 +42,7 @@ test("the current extension and an older app keep each other in step", async ({ 
 	test.skip(!oldApp, "needs BRAMBLE_OLD_MOBILE_URL, an older mobile app being served");
 	const browser = await chromium.launch();
 	try {
-		const context = await browser.newContext();
+		const context = await browser.newContext({ viewport: PHONE_SIZE });
 		const page = await context.newPage();
 		await page.goto(oldApp as string, { waitUntil: "domcontentloaded" });
 		await page.locator("#root").waitFor();

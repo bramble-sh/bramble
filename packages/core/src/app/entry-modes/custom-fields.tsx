@@ -1,8 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Eye, EyeOff, Plus, X } from "lucide-react";
+import { Eye, EyeOff, X } from "lucide-react";
 import { useFieldArray, useFormContext } from "react-hook-form";
 import type { CustomField } from "../../hooks/useVault";
 import { Button } from "../components/ui/button";
+import { FormSectionAdd, FormSectionHeading } from "../components/ui/form-section";
 import { SelectField } from "../components/ui/select-field";
 import { TextField } from "../components/ui/text-field";
 import { useRevealState } from "../hooks/useRevealState";
@@ -61,20 +62,14 @@ export function CustomFieldsEditor() {
 
 	return (
 		<div>
-			<div className="flex items-center justify-between mb-2">
-				<span className="block text-sm">
-					<Trans>Custom fields</Trans>
-				</span>
-				<Button
-					variant="secondary"
-					size="none"
-					onClick={() => append({ key: "", value: "", type: "text" })}
-					className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md"
-				>
-					<Plus className="w-3 h-3" />
-					<Trans>Add field</Trans>
-				</Button>
-			</div>
+			<FormSectionHeading
+				title={<Trans>Custom fields</Trans>}
+				action={
+					<FormSectionAdd onClick={() => append({ key: "", value: "", type: "text" })}>
+						<Trans>Add field</Trans>
+					</FormSectionAdd>
+				}
+			/>
 
 			{fields.length > 0 ? (
 				<div className="divide-y divide-border/50">
@@ -102,9 +97,9 @@ export function CustomFieldsEditor() {
 									</div>
 									<Button
 										variant="ghost"
-										size="icon"
+										size="none"
 										onClick={() => remove(index)}
-										className="mt-2 shrink-0 hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30"
+										className="mt-2.5 shrink-0 p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 										aria-label={t`Remove field`}
 									>
 										<X className="w-4 h-4" />
@@ -180,10 +175,10 @@ export function CustomFieldsDetail({ fields, copied, copy }: CustomFieldsDetailP
 										variant="ghost"
 										size="none"
 										onClick={() => setShown((s) => ({ ...s, [index]: !isShown }))}
-										className="p-1.5 rounded-md"
+										className="p-1.5"
 										aria-label={isShown ? t`Hide value` : t`Show value`}
 									>
-										{isShown ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+										{isShown ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
 									</Button>
 								</>
 							) : undefined

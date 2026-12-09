@@ -9,7 +9,7 @@ import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePlatform } from "../../context/PlatformContext";
 import { usePrefs } from "../../hooks/usePrefs";
-import { isLogin, useVault } from "../../hooks/useVault";
+import { type EntryType, isLogin, useVault } from "../../hooks/useVault";
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import { shownName } from "../../sync/admission-store";
 import { passwordGroups } from "../../vault/password-reuse";
@@ -19,15 +19,17 @@ import { VaultListCard } from "../components/VaultListCard";
 import { useAppUpdate } from "../hooks/useAppUpdate";
 import { useCardSlot } from "../hooks/useCardSlot";
 import { useDefaultPasswordManager } from "../hooks/useDefaultPasswordManager";
-import { useTextLarge } from "../hooks/useDisplay";
 import { useDuplicateEntry } from "../hooks/useDuplicateEntry";
 import { useListAttach } from "../hooks/useListAttach";
 import { useMailboxExpiry } from "../hooks/useMailboxExpiry";
 import { usePasswordScores } from "../hooks/usePasswordScores";
 import { useReviewNudge } from "../hooks/useReviewNudge";
 import { useSupportAsk } from "../hooks/useSupportAsk";
+import { useSyncSummary } from "../hooks/useSyncSummary";
+import { useTwoPane } from "../hooks/useTwoPane";
 import { useWaitingDevice } from "../hooks/useWaitingDevice";
 import { useWhatsNew } from "../hooks/useWhatsNew";
+import { EmptyVault } from "../screens/VaultHome/EmptyVault";
 import { toListItem } from "../screens/VaultHome/list-item";
 import {
 	VAULT_LIST_SCROLL_ID,
@@ -43,15 +45,18 @@ import { DEFAULT_SEARCH, type VaultSearch } from "../screens/VaultHome/vault-sea
  */
 let lockedAt: { vault: string | undefined; href: string; offset: number } | undefined;
 
-/** Vault list route: projects entries into rows via their entry-mode descriptors. */
-export function VaultHomeRoute() {
+/** Vault list route: projects entries into rows via their entry-mode descriptors. `currentId` is
+ * the entry open beside the list in two panes, marked in it. */
+export function VaultHomeRoute({ currentId }: { currentId?: string } = {}) {
 	const navigate = useNavigate();
 	const href = useLocation({ select: (l) => l.href });
 	const { activeId } = useVaultRegistry();
 	const scrollEntry = useElementScrollRestoration({ id: VAULT_LIST_SCROLL_ID });
 	const { prefs, loaded: prefsLoaded, update } = usePrefs();
-	const textLarge = useTextLarge();
-	const statsCollapsed = prefs.statsCollapsed ?? textLarge;
+	const sync = useSyncSummary();
+	const twoPane = useTwoPane();
+	const create = (type: EntryType) =>
+		navigate({ to: "/vault/new/$type", params: { type }, search: true });
 	// Per-field `??` (not spread): a `.catch`ed param can be present-but-undefined.
 	const raw = useSearch({ from: "/_app/vault" });
 	const search = useMemo<VaultSearch>(
@@ -179,15 +184,19 @@ export function VaultHomeRoute() {
 	// replace: typing shouldn't stack history entries. A sort is also kept for the next open.
 	const onSearchChange = (patch: Partial<VaultSearch>) => {
 		if (patch.sort) void update("vaultSort", patch.sort);
-		return navigate({ to: "/vault", search: (prev) => ({ ...prev, ...patch }), replace: true });
+		// Where it is: in two panes an entry can be open beside the list, and searching mustn't close it.
+		return navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true });
 	};
 
 	const onSelectEntry = useCallback(
-		(entryId: string) => navigate({ to: "/vault/$entryId", params: { entryId } }),
+		// search: true keeps the list's search, which the entry routes inherit, so the list beside an
+		// open entry stays as it was.
+		(entryId: string) => navigate({ to: "/vault/$entryId", params: { entryId }, search: true }),
 		[navigate],
 	);
 	const onEditEntry = useCallback(
-		(entryId: string) => navigate({ to: "/vault/$entryId/edit", params: { entryId } }),
+		(entryId: string) =>
+			navigate({ to: "/vault/$entryId/edit", params: { entryId }, search: true }),
 		[navigate],
 	);
 	const onUseEntry = useCallback((entryId: string) => void touchEntry(entryId), [touchEntry]);
@@ -252,11 +261,14 @@ export function VaultHomeRoute() {
 
 	return (
 		<VaultHome
+			sync={sync}
 			items={items}
 			search={search}
 			onSearchChange={onSearchChange}
 			matchedIds={matchedIds}
-			onCreate={(type) => navigate({ to: "/vault/new/$type", params: { type } })}
+			onCreate={create}
+			emptyVault={twoPane ? undefined : <EmptyVault onCreate={create} />}
+			currentId={currentId}
 			onSelectEntry={onSelectEntry}
 			onEditEntry={onEditEntry}
 			onDeleteEntry={deleteEntry}
@@ -267,8 +279,6 @@ export function VaultHomeRoute() {
 			onUseEntry={onUseEntry}
 			onFillEntry={onFillEntry}
 			tags={tags}
-			statsCollapsed={statsCollapsed}
-			onToggleStats={() => void update("statsCollapsed", !statsCollapsed)}
 			initialScrollOffset={
 				lockedAt && lockedAt.vault === activeId && lockedAt.href === href
 					? lockedAt.offset
@@ -300,7 +310,8 @@ export function VaultHomeRoute() {
 												keyed: waitingDevice.keyed,
 											}),
 									// Let in happens in Settings, beside its key and the date it was added.
-									onOpen: () => void navigate({ to: "/settings", search: { tab: "sync" } }),
+									onOpen: () =>
+										void navigate({ to: "/settings", search: { tab: "sync", page: "devices" } }),
 									// Closed for this open only: it comes back while the device still waits.
 									onClose: () => {},
 								}

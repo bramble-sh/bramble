@@ -1,8 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Loader2 } from "lucide-react";
+import { Loader2, LockIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "./button";
-import { Modal } from "./modal";
+import { Modal, ModalHeader } from "./modal";
 import { PasswordField } from "./password-field";
 import { PasswordStrengthMeter } from "./password-strength-meter";
 
@@ -72,30 +72,47 @@ export function FilePasswordDialog({
 
 	return (
 		<Modal open={open} onClose={close} className="max-w-md">
-			<form onSubmit={submit} className="p-6 space-y-4">
+			<form onSubmit={submit} className="px-4.5 pt-4 pb-4.5 space-y-3">
 				<div className="space-y-1.5">
-					<h2 className="text-lg">{title}</h2>
+					<ModalHeader title={title} onClose={close} disabled={busy} />
 					<p className="text-sm text-muted-foreground">{description}</p>
 					{detail && <p className="text-sm text-muted-foreground">{detail}</p>}
 				</div>
-				<PasswordField
-					label={t`Password for the file`}
-					autoFocus
-					value={password}
-					onChange={(e) => setPassword(e.target.value)}
-				/>
-				<PasswordStrengthMeter value={password} />
+				<div>
+					<PasswordField
+						label={t`Password for the file`}
+						startAdornment={<LockIcon className="w-4 h-4" />}
+						autoFocus
+						value={password}
+						onChange={(e) => setPassword(e.target.value)}
+					/>
+					<PasswordStrengthMeter value={password} />
+				</div>
 				<PasswordField
 					label={t`Confirm password`}
+					startAdornment={<LockIcon className="w-4 h-4" />}
 					value={confirm}
 					onChange={(e) => setConfirm(e.target.value)}
 					error={error ?? undefined}
 				/>
-				<div className="flex flex-wrap items-center justify-end gap-3 pt-1 text-large:*:grow">
-					<Button variant="secondary" size="sm" type="button" onClick={close} disabled={busy}>
+				<div className="flex flex-wrap items-center justify-end gap-2 pt-1 text-large:*:grow">
+					<Button
+						variant="text"
+						size="none"
+						type="button"
+						onClick={close}
+						disabled={busy}
+						className="px-2 py-1 text-base"
+					>
 						<Trans>Cancel</Trans>
 					</Button>
-					<Button variant="primary" size="sm" type="submit" disabled={busy}>
+					<Button
+						variant="primary"
+						size="none"
+						type="submit"
+						disabled={busy}
+						className="px-4 py-1.5 text-sm font-semibold"
+					>
 						{busy ? (
 							<>
 								<Loader2 className="w-3.5 h-3.5 animate-spin" />

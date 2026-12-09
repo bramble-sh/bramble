@@ -5,7 +5,9 @@ import { expect } from "./fixtures";
 
 /** The local mailbox server playwright.sync.config.ts starts. */
 export const MAILBOX = "http://localhost:7401";
-export const SYNCED = /Synced through the mailbox/;
+/** The Mailbox page's status once a round went through: "Synced 2 minutes ago" in this build,
+ * "Synced through the mailbox …" in released ones; never the device list's "Synced · 2 devices". */
+export const SYNCED = /^Synced (?!·)/;
 
 /**
  * Step back until the vault list shows: a reloaded popup reopens on the last screen any view saw.
@@ -13,7 +15,7 @@ export const SYNCED = /Synced through the mailbox/;
  */
 export async function toList(page: Page): Promise<void> {
 	const addNew = page.getByRole("button", { name: /Add New/i });
-	const backButton = page.getByRole("button", { name: /^(Back|Go back)/i }).first();
+	const backButton = page.getByRole("button", { name: /^(Back|Go back)$/i }).first();
 	for (let step = 0; step < 6; step++) {
 		await expect(addNew.or(backButton).first()).toBeVisible();
 		if (await addNew.isVisible()) return;
@@ -22,18 +24,38 @@ export async function toList(page: Page): Promise<void> {
 	throw new Error("couldn't reach the vault list");
 }
 
-/** The Mailbox card: the innermost element holding its heading and `control`. */
+/** The Mailbox section: the innermost element holding its heading and `control`. A Settings
+ * section is a <section> with its heading directly in it. */
 function mailboxCard(page: Page, control: Locator): Locator {
 	return page
-		.locator("div")
+		.locator("div, section")
 		.filter({ has: page.getByRole("heading", { name: "Mailbox", exact: true }) })
 		.filter({ has: control })
 		.last();
 }
 
+/**
+ * From the Sync tab or one of its pages, the Mailbox page (this build). Released builds show the
+ * Mailbox card on the Sync tab itself, so there is nothing to open.
+ */
+export async function toMailboxPage(page: Page): Promise<void> {
+	const heading = page.getByRole("heading", { name: "Mailbox", exact: true });
+	if (await heading.isVisible()) return;
+	const row = page.getByRole("button", { name: /^Mailbox/ });
+	if (!(await row.isVisible())) {
+		await page
+			.getByRole("button", { name: /^(Back|Go back)$/i })
+			.first()
+			.click();
+	}
+	await row.click();
+	await expect(heading).toBeVisible();
+}
+
 /** One mailbox round from the Sync tab, by the Mailbox card's "Sync now" (not the device list's),
  * which stays disabled while it runs. */
 export async function mailboxRound(page: Page): Promise<void> {
+	await toMailboxPage(page);
 	const name = { name: "Sync now" } as const;
 	const button = mailboxCard(page, page.getByRole("button", name)).getByRole("button", name);
 	await button.click();
@@ -54,15 +76,11 @@ export async function syncUntil(page: Page, done: () => Promise<void>): Promise<
 
 /** On the Sync tab: use the local mailbox, and wait for this device's first round through it. */
 export async function useLocalMailbox(page: Page): Promise<void> {
-	// A server of one's own sits under the Mailbox card's Advanced, closed while the hosted
+	await toMailboxPage(page);
+	// A server of one's own is the Self-hosted tab, which isn't the one open while the hosted
 	// mailbox is on offer.
-	const field = page.getByLabel("Mailbox server");
-	if (!(await field.isVisible())) {
-		const advanced = { name: "Advanced" } as const;
-		await mailboxCard(page, page.getByRole("button", advanced))
-			.getByRole("button", advanced)
-			.click();
-	}
+	const field = page.getByLabel("Server address");
+	if (!(await field.isVisible())) await page.getByRole("button", { name: /Self-hosted/ }).click();
 	await field.fill(MAILBOX);
 	await page.getByRole("button", { name: "Use this server" }).click();
 	await expect(page.getByText(MAILBOX)).toBeVisible();

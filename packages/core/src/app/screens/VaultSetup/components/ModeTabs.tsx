@@ -15,18 +15,18 @@ interface ModeTabsProps {
 
 export function ModeTabs({ mode, onChange, disabled, showRestore, showJoin }: ModeTabsProps) {
 	return (
-		<Segmented className="mb-4">
+		<Segmented className="justify-center-safe px-5">
 			<Tab active={mode === "create"} disabled={disabled} onClick={() => onChange("create")}>
 				<Trans>Create new vault</Trans>
 			</Tab>
-			{showRestore && (
-				<Tab active={mode === "restore"} disabled={disabled} onClick={() => onChange("restore")}>
-					<Trans>Restore from backup</Trans>
-				</Tab>
-			)}
 			{showJoin && (
 				<Tab active={mode === "join"} disabled={disabled} onClick={() => onChange("join")}>
 					<Trans>Join a device</Trans>
+				</Tab>
+			)}
+			{showRestore && (
+				<Tab active={mode === "restore"} disabled={disabled} onClick={() => onChange("restore")}>
+					<Trans>Restore from backup</Trans>
 				</Tab>
 			)}
 		</Segmented>

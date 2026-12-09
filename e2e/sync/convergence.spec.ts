@@ -36,8 +36,8 @@ test("the same entry edited on both devices at once ends up the same on both", a
 	await popup.getByLabel(/Username or email/i).fill(FROM_BROWSER);
 	await mobile.page.getByLabel(/Username or email/i).fill(FROM_PHONE);
 	await Promise.all([
-		popup.getByRole("button", { name: /Update Login/i }).click(),
-		mobile.page.getByRole("button", { name: /Update Login/i }).click(),
+		popup.getByRole("button", { name: /Save Login/i }).click(),
+		mobile.page.getByRole("button", { name: /Save Login/i }).click(),
 	]);
 
 	// Each device starts with its own edit; within a few ticks both show the same one.

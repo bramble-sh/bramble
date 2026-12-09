@@ -191,8 +191,16 @@ ground truth of what exists.
     `AutofillBridge` so logins surface inline in the keyboard, and `provideCredentialWithoutUserInteraction`
     fills **silently** when a keep-unlocked session is live (otherwise it asks for auth, then fills the chosen
     record directly). With Auto-lock = "Immediately" every fill still authenticates by design.
-  - **UI is SwiftUI** styled from the app's design tokens (the unlock screen mirrors the app auth screen:
-    glyph, heading, card; the list mirrors the in-app vault). The `bramble-glyph.png` is base64-embedded.
+  - **UI is SwiftUI** drawn as the app draws (`AutofillTheme.swift`, shared with the macOS extension):
+    the app's colours in light and dark, converted from the theme's OKLCH; the vault's tint for words
+    that act, and the glyph in the text's colour, as the app draws them (the app leaves the colour beside the bundle,
+    `autofill.bundleVaultColor`; macOS's copies carry `vaultColor`; Android reads the vault registry;
+    none is Bramble's own Old rose); each login's soft round tile, picked from its name as the app
+    picks it; and Inter and Nunito, bundled in the extension (`AutoFillProbe/Fonts`, with their SIL
+    OFL) and registered for its process only. The unlock screen mirrors the app's (glyph, title, form on one surface); the list mirrors the
+    in-app vault. `AutofillThemeTests` (`pnpm test:appex` in clients/desktop) holds the colours, tiles
+    and fonts to the app's. The `bramble-glyph.png` is base64-embedded. Android's autofill screens do the
+    same in Kotlin (`BrambleStyle.kt`, `values/autofill.xml` and `values-night`, `BrambleStyleTest`).
   - **Release pipeline:** `pnpm ios:beta` (fastlane: build + TestFlight upload, **timestamp build numbers**
     so the auto-bump can't collide) and `pnpm ios:ipa` (distribution IPA to ~/Desktop). Needs the ASC API key,
     age-encrypted at `~/.config/bramble/asc-api-key.age` (YubiKey PIN + touch; see docs/release-signing.md). Wiring is idempotent (`scripts/add-native-crypto.rb`).
@@ -832,6 +840,38 @@ start and while running; a file picker round trip without a lock. Two things for
   in Bramble?" prompt, Settings, the Passwords export sheet. Run it with Xcode 27.2's `DEVELOPER_DIR`
   even against iOS 26.4; Xcode 26.4's `xcodebuild` doesn't know the newer simulator device types.
 - Switcher snapshots now land in `Library/SplashBoard/Snapshots/sceneID:app.bramble.mobile-default/`.
+
+## iPhone Duo (foldable)
+
+The Duo (iPhone19,4, iOS 27.1 and later) has two screens, and the app moves between them as it
+folds. The layout follows the window's size and safe area, plus where the fold is.
+
+- **Folded**, the outer screen is 466×678pt with the status bar in an 84pt strip down the right
+  edge, beside the camera: the safe area is right 84, bottom 34, top 0. `#root` pads by all four
+  insets (`clients/mobile/src/styles/mobile.css`), so the app is a 382pt column, an iPhone SE's
+  width, with the page's own background under the strip.
+- **Opened out like a book**, the inner screen is 951×669pt, the status bar again a strip on the
+  right, and the fold runs down its middle (x = 475.5). That is over `TWO_PANE_MIN_WIDTH` (660px:
+  a 300px list beside a 360px entry), so the vault shows its list and the open entry side by
+  side, and the list ends at the fold: 475.5 for the list, 391.5 for the entry. Held the other way
+  (669×951) the fold runs across the page; the panes keep their usual split.
+- **Where the fold is:** WebKit here has no viewport segments (`env(viewport-segment-*)`, the
+  `*-viewport-segments` media features) and no device posture, and `UIHinge` /
+  `UIHingeInteraction` (iOS 27.1) report the hinge's status and angle but not its position. So
+  `Fold.swift` takes the middle of the inner screen's long side, reports it while the hinge is
+  open and the screen is wider than tall, after every layout of the bridge's view, as `{x}` from
+  the left of the safe area. `clients/mobile/src/fold.ts` puts it on `<html>` as `data-fold` and
+  `--fold-x`, and the core's `fold:` variant sizes the list to it, kept to 300px and to 360px for
+  the entry. `UIHinge` is only in the iOS 27.1 SDK: the code is behind `#if compiler(>=6.4)`
+  (Xcode 27), so a build with Xcode 26.4 compiles without it and reports no fold.
+- The route is the same in every layout: an entry open when the phone unfolds stays open in the
+  right pane, and folding goes back to it alone.
+- **Simulator:** DeviceHub (Xcode 27.2) folds and unfolds it; nothing on the command line does,
+  and `simctl io <udid> screenConfig --display=1 power off` blanks both screens until the
+  simulator reboots. `xcrun simctl io <udid> enumerate` lists screen 1 (outer, 1398×2034 px) and
+  screen 3 (inner, 2007×2853 px), and `simctl io <udid> screenshot --display=1` (or `3`) captures
+  either. Checked 2026-12-07 on the iOS 27.2 Duo simulator: both screens, the panes meeting at the
+  fold; Xcode 26.4 builds without the hinge code.
 
 ## Unknown unknowns / risks to retire early
 

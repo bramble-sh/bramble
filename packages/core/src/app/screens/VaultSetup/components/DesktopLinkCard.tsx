@@ -185,8 +185,8 @@ export function DesktopLinkCard({
 			<>
 				<p className="text-sm text-muted-foreground">
 					<Trans>
-						Open Bramble on this computer, go to Settings and choose Connect a browser, then press
-						Link. Both screens will show the same symbols.
+						Open Bramble on this computer, go to Settings → Sync → Browsers and choose Connect a
+						browser, then press Link. Both screens will show the same symbols.
 					</Trans>
 				</p>
 				<Button fullWidth disabled={link.busy} onClick={() => void link.start()}>

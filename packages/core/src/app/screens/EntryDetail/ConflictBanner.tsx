@@ -97,7 +97,8 @@ export function ConflictBanner({
 	const shownOnly = [...passkeyIds(entry)].filter((id) => !othersKeys.has(id)).length;
 
 	return (
-		<div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm">
+		// The notice style (ui/notice.tsx): a soft fill in the warning colour, no edge.
+		<div className="mb-3 rounded-lg bg-warning/10 px-4 py-3 text-sm forced-colors:border">
 			<div className="flex items-start gap-2.5">
 				<GitMerge className="w-4 h-4 mt-0.5 shrink-0 text-warning" />
 				<div className="min-w-0 flex-1 space-y-1">
@@ -237,7 +238,7 @@ function VersionCard({
 	};
 
 	return (
-		<div className="rounded-lg border border-border/50 bg-card/50 p-3 space-y-2">
+		<div className="rounded-lg bg-card p-3 space-y-2 forced-colors:border">
 			<div className="flex items-baseline justify-between gap-2">
 				<p className="font-medium text-foreground">{title}</p>
 				{saved !== undefined && (

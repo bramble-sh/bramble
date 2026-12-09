@@ -25,6 +25,8 @@ interface DropdownMenuProps {
 	 * shrink in a flex row. */
 	rootClassName?: string;
 	panelClassName?: string;
+	/** The arrow after the label; off for an icon-only "more" button (⋯). */
+	chevron?: boolean;
 	children: ReactNode;
 }
 
@@ -40,6 +42,7 @@ export function DropdownMenu({
 	className,
 	rootClassName,
 	panelClassName,
+	chevron = true,
 	children,
 }: DropdownMenuProps) {
 	const [open, setOpen] = useState(false);
@@ -77,7 +80,9 @@ export function DropdownMenu({
 			>
 				{icon}
 				{label}
-				<ChevronDown className={cn("w-3.5 h-3.5 transition-transform", open && "rotate-180")} />
+				{chevron && (
+					<ChevronDown className={cn("w-3.5 h-3.5 transition-transform", open && "rotate-180")} />
+				)}
 			</Button>
 
 			{open && (
@@ -85,7 +90,7 @@ export function DropdownMenu({
 					ref={panel}
 					role="menu"
 					className={cn(
-						"absolute min-w-44 rounded-lg border border-border/50 bg-card shadow-xl shadow-black/10 overflow-hidden z-50",
+						"absolute min-w-44 rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50",
 						side,
 						align === "right" ? "right-0" : "left-0",
 						panelClassName,
@@ -107,6 +112,7 @@ interface DropdownMenuItemProps {
 	/** The item for what is already chosen: ticked, and announced as current. */
 	current?: boolean;
 	onSelect: () => void;
+	className?: string;
 	children: ReactNode;
 }
 
@@ -117,6 +123,7 @@ export function DropdownMenuItem({
 	disabled,
 	current,
 	onSelect,
+	className,
 	children,
 }: DropdownMenuItemProps) {
 	const menu = useContext(MenuContext);
@@ -131,13 +138,14 @@ export function DropdownMenuItem({
 				onSelect();
 			}}
 			className={cn(
-				"w-full flex items-center gap-2 px-3 py-2 text-xs text-left transition-colors border-b border-border/30 last:border-b-0 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:-outline-offset-2",
-				destructive ? "text-destructive hover:bg-destructive/5" : "hover:bg-primary/5",
+				"w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left transition-colors rounded-lg disabled:opacity-50 disabled:cursor-not-allowed focus-visible:-outline-offset-2",
+				destructive ? "text-destructive hover:bg-destructive/5" : "hover:bg-muted",
+				className,
 			)}
 		>
 			{icon}
 			{children}
-			{current && <Check className="ml-auto w-3.5 h-3.5 text-primary" aria-hidden="true" />}
+			{current && <Check className="ml-auto w-4 h-4 text-foreground" aria-hidden="true" />}
 		</button>
 	);
 }

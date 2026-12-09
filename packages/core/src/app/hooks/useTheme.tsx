@@ -1,6 +1,7 @@
 import {
 	createContext,
 	type ReactNode,
+	useCallback,
 	useContext,
 	useEffect,
 	useLayoutEffect,
@@ -8,6 +9,7 @@ import {
 	useState,
 } from "react";
 import { usePlatform } from "../../context/PlatformContext";
+import type { VaultColor } from "../../vault/vault-colors";
 import { reducedMotion } from "../display";
 import {
 	applyPalette,
@@ -17,6 +19,7 @@ import {
 	type PaletteId,
 	rememberPalette,
 } from "../palettes";
+import { showTint as drawTint, lastTint, showLastTint } from "../tint";
 
 const STORAGE_KEY = "vault-theme";
 
@@ -27,6 +30,8 @@ interface ThemeContextValue {
 	setThemeMode: (mode: ThemeMode) => void;
 	/** Draw with this palette: the shown vault's, or Bramble's where no vault is (useShowVaultPalette). */
 	showPalette: (id: PaletteId) => void;
+	/** Tint with the shown vault's colour, or Bramble's own for one with none (useShowVaultPalette). */
+	showTint: (color: VaultColor | undefined) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -47,7 +52,14 @@ export function ThemeProvider({
 	remember?: boolean;
 }) {
 	const [themeMode, setThemeModeState] = useState<ThemeMode>(readMode);
-	const [palette, showPalette] = useState<PaletteId>(() => (remember ? lastPalette() : "bramble"));
+	const [palette, showPalette] = useState<PaletteId>(() => {
+		if (!remember) return "bramble";
+		showLastTint();
+		return lastPalette();
+	});
+	const [tint, setTint] = useState<VaultColor | undefined>(() =>
+		remember ? lastTint() : undefined,
+	);
 	const [systemDark, setSystemDark] = useState(
 		() =>
 			typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches,
@@ -92,8 +104,13 @@ export function ThemeProvider({
 	useEffect(() => {
 		if (!remember) return;
 		const { light, dark }: Palette = PALETTES[palette];
-		shell.shareColors?.({ mode: themeMode, light, dark });
-	}, [remember, palette, themeMode, shell]);
+		shell.shareColors?.({ mode: themeMode, light, dark, ...(tint && { tint }) });
+	}, [remember, palette, themeMode, tint, shell]);
+
+	const showTint = useCallback((color: VaultColor | undefined) => {
+		drawTint(color);
+		setTint(color);
+	}, []);
 
 	const setThemeMode = (mode: ThemeMode) => {
 		setThemeModeState(mode);
@@ -101,7 +118,7 @@ export function ThemeProvider({
 	};
 
 	return (
-		<ThemeContext.Provider value={{ themeMode, setThemeMode, showPalette }}>
+		<ThemeContext.Provider value={{ themeMode, setThemeMode, showPalette, showTint }}>
 			{children}
 		</ThemeContext.Provider>
 	);

@@ -512,7 +512,7 @@ describe("disconnecting", () => {
 		fireEvent.click(await screen.findByRole("button", { name: /disconnect/i }));
 
 		expect(screen.getByText(/keeps syncing with it/i)).toBeTruthy();
-		expect(screen.getByText(/remove it from the device list/i)).toBeTruthy();
+		expect(screen.getByText(/remove it under Devices/i)).toBeTruthy();
 		// And it has not happened yet: the wording is there to be read first.
 		expect(screen.getByRole("button", { name: /stop using the app/i })).toBeTruthy();
 	});
@@ -547,7 +547,8 @@ describe("the browser permission the link needs", () => {
 		h.granted = false;
 		mount();
 
-		expect(await screen.findByRole("button", { name: /allow and continue/i })).toBeTruthy();
+		expect(await screen.findByRole("button", { name: /^link$/i })).toBeTruthy();
+		expect(screen.getByText("Your browser asks for permission first.")).toBeTruthy();
 		// Offering the code first would walk the user into a pairing that cannot complete.
 		expect(screen.queryByLabelText(/pairing code/i)).toBeNull();
 	});
@@ -559,7 +560,7 @@ describe("the browser permission the link needs", () => {
 		h.granted = false;
 		mount();
 
-		fireEvent.click(await screen.findByRole("button", { name: /allow and continue/i }));
+		fireEvent.click(await screen.findByRole("button", { name: /^link$/i }));
 
 		// Chromium fixes bindings at context creation. Pairing without this would reach for a
 		// connectNative that this page will never have.
@@ -575,7 +576,7 @@ describe("the browser permission the link needs", () => {
 		h.requestGrants = false;
 		mount();
 
-		fireEvent.click(await screen.findByRole("button", { name: /allow and continue/i }));
+		fireEvent.click(await screen.findByRole("button", { name: /^link$/i }));
 
 		expect(await screen.findByText(/needs that permission/i)).toBeTruthy();
 		expect(reload).not.toHaveBeenCalled();
@@ -632,7 +633,7 @@ describe("the browser permission the link needs", () => {
 		mount();
 
 		expect(await screen.findByRole("button", { name: /^link$/i })).toBeTruthy();
-		expect(screen.queryByRole("button", { name: /allow and continue/i })).toBeNull();
+		expect(screen.queryByText("Your browser asks for permission first.")).toBeNull();
 	});
 });
 
@@ -643,7 +644,8 @@ describe("in the toolbar popup", () => {
 		h.paired = false;
 		h.canPopOut = true;
 		mount();
-		fireEvent.click(await screen.findByRole("button", { name: "Continue in a window" }));
+		expect(await screen.findByText(/continues in a window/)).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Link" }));
 		expect(h.poppedOut).toBe(1);
 		expect(screen.queryByLabelText("Pairing code")).toBeNull();
 	});
@@ -653,7 +655,7 @@ describe("in the toolbar popup", () => {
 		h.canPopOut = true;
 		h.invite = "INVITE";
 		mount();
-		expect(await screen.findByRole("button", { name: "Continue in a window" })).toBeTruthy();
+		expect(await screen.findByText(/continues in a window/)).toBeTruthy();
 		await new Promise((r) => setTimeout(r, 50));
 		expect(h.claims).toBe(0);
 		expect(screen.queryByText("Add the desktop's vault")).toBeNull();
@@ -666,7 +668,7 @@ describe("in the toolbar popup", () => {
 		h.groupOf.set("v1", "GROUP");
 		mount();
 		expect(await screen.findByText("This vault syncs with the desktop app.")).toBeTruthy();
-		expect(screen.queryByRole("button", { name: "Continue in a window" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Link" })).toBeNull();
 	});
 });
 

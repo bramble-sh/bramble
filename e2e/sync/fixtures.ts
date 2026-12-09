@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { type BrowserContext, test as base, chromium, type Page } from "@playwright/test";
-import { launchExtensionContext } from "../extension/fixtures";
-import { popupUrl } from "../extension/helpers";
+import { launchPeerBrowser } from "../extension/fixtures";
+import { popupUrl, toAppHeader } from "../extension/helpers";
 
 /**
  * Two REAL peers pairing over WebRTC through a real signaling relay.
@@ -23,6 +23,9 @@ import { popupUrl } from "../extension/helpers";
 export const RELAY_URL = process.env.SYNC_RELAY_URL ?? "ws://localhost:7400";
 /** The mobile SPA dev server, also started by the config. */
 const MOBILE_URL = process.env.MOBILE_APP_URL ?? "http://localhost:5199";
+/** The phone build at a phone's size: wider, it shows the vault's two panes, with no Back from an
+ * entry. */
+export const PHONE_SIZE = { width: 390, height: 844 };
 
 /** Event bytes the local relay has forwarded so far (RELAY_STATS, set by the sync config). */
 export async function relayedBytes(): Promise<number> {
@@ -55,7 +58,7 @@ export interface Peer {
  */
 async function launchMobilePeer(): Promise<Peer> {
 	const browser = await chromium.launch();
-	const context = await browser.newContext();
+	const context = await browser.newContext({ viewport: PHONE_SIZE });
 	const page = await context.newPage();
 	await page.goto(MOBILE_URL, { waitUntil: "domcontentloaded" });
 	await page.locator("#root").waitFor();
@@ -71,7 +74,7 @@ async function launchMobilePeer(): Promise<Peer> {
  * therefore sets it through the Advanced panel once the vault exists.
  */
 async function launchExtensionPeer(): Promise<Peer & { profileDir: string }> {
-	const { context, extensionId, profileDir } = await launchExtensionContext();
+	const { context, extensionId, profileDir } = await launchPeerBrowser();
 	const page = await context.newPage();
 	await page.goto(`chrome-extension://${extensionId}/options.html`);
 	await page.locator("#root").waitFor();
@@ -136,11 +139,37 @@ export async function createVault(page: Page, password = PW): Promise<void> {
 	await page.getByRole("button", { name: /I've saved it/i }).click();
 }
 
-/** Open Settings -> Sync on an unlocked peer. */
+/** Open Settings -> Sync -> Devices on an unlocked peer. Released builds show Device sync on the
+ * Sync tab itself; this one lists the tab's parts, each a page. */
 export async function gotoSync(page: Page): Promise<void> {
+	await toAppHeader(page);
 	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("button", { name: "Sync", exact: true }).click();
-	await expect(page.getByRole("heading", { name: /Device sync/i })).toBeVisible();
+	await openDevicesPage(page);
+}
+
+/** The Devices page's rows, one per device in the group: each has its own menu. */
+export const deviceRows = (page: Page) => page.getByRole("button", { name: /^Options for / });
+
+/** On the Devices page: paired, with `devices` in the group (this one included). */
+export async function expectPaired(page: Page, devices: number, timeout = 90_000): Promise<void> {
+	await expect(page.getByText(/^Synced( |$)/)).toBeVisible({ timeout });
+	await expect(deviceRows(page)).toHaveCount(devices, { timeout });
+}
+
+/** The Devices page's Advanced (the relays, the sync log, Pair again), opened if it is closed. */
+export async function openAdvanced(page: Page): Promise<void> {
+	const advanced = page.getByRole("button", { name: "Advanced" }).first();
+	if ((await advanced.getAttribute("aria-expanded")) !== "true") await advanced.click();
+}
+
+/** From the Sync tab, the Devices page (this build), or the tab as it is (released builds). */
+export async function openDevicesPage(page: Page): Promise<void> {
+	const row = page.getByRole("button", { name: /^Devices/ });
+	const heading = page.getByRole("heading", { name: /^(Devices|Device sync)$/i });
+	await expect(row.or(heading).first()).toBeVisible();
+	if (await row.isVisible()) await row.click();
+	await expect(heading).toBeVisible();
 }
 
 /** The relay the sync config starts. Checked against the code itself, so pointing the suite at
@@ -152,7 +181,7 @@ const LOCAL_RELAY_HOST = "localhost:7400";
  * vault exists: creating the first one resets the relay (see launchExtensionPeer).
  */
 export async function useLocalRelay(page: Page): Promise<void> {
-	// Device sync's, which comes before the Mailbox card's.
+	// The Devices page's (released builds: Device sync's, which comes before the Mailbox card's).
 	await page
 		.getByRole("button", { name: /Advanced/i })
 		.first()

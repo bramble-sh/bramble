@@ -4,13 +4,18 @@ import { VAULT_COLORS, type VaultColor, vaultColorClass } from "../../vault/vaul
 import { Button } from "./ui/button";
 import { cn } from "./ui/utils";
 
-/** The eight vault colours as a row of swatches. */
+/** The vault colours as a row of swatches, after Bramble's own when `withDefault`. */
 export function VaultColorPicker({
 	value,
 	onChange,
+	withDefault = false,
+	className,
 }: {
 	value: VaultColor | undefined;
-	onChange: (color: VaultColor) => void;
+	onChange: (color: VaultColor | undefined) => void;
+	/** Lead with Bramble's own colour (Old rose), which is no colour of the vault's own. */
+	withDefault?: boolean;
+	className?: string;
 }) {
 	const { t } = useLingui();
 	const names: Record<VaultColor, string> = {
@@ -22,14 +27,22 @@ export function VaultColorPicker({
 		teal: t`Teal`,
 		rose: t`Rose`,
 		slate: t`Slate`,
+		mono: t`Black and white`,
 	};
 	const group = useRef<HTMLDivElement>(null);
+	// The swatches in order; "none" is Bramble's own colour, a vault with no colour of its own.
+	const options: (VaultColor | "none")[] = withDefault
+		? ["none", ...VAULT_COLORS]
+		: [...VAULT_COLORS];
+	const current: VaultColor | "none" = value ?? "none";
+	const label = (c: VaultColor | "none") => (c === "none" ? t`Default` : names[c]);
+	const pick = (c: VaultColor | "none") => onChange(c === "none" ? undefined : c);
 	// One Tab stop, on the colour picked; the arrow keys move between them, as a radio group does.
-	const focusable = value ?? VAULT_COLORS[0];
-	const step = (from: VaultColor, by: number) => {
-		const i = VAULT_COLORS.indexOf(from);
-		const next = VAULT_COLORS[(i + by + VAULT_COLORS.length) % VAULT_COLORS.length]!;
-		onChange(next);
+	const focusable = options.includes(current) ? current : options[0];
+	const step = (from: VaultColor | "none", by: number) => {
+		const i = options.indexOf(from);
+		const next = options[(i + by + options.length) % options.length] as VaultColor | "none";
+		pick(next);
 		group.current?.querySelector<HTMLElement>(`[data-color="${next}"]`)?.focus();
 	};
 	return (
@@ -37,20 +50,20 @@ export function VaultColorPicker({
 			ref={group}
 			role="radiogroup"
 			aria-label={t`Vault color`}
-			className="flex flex-wrap gap-2.5"
+			className={cn("flex flex-wrap gap-2.5", className)}
 		>
-			{VAULT_COLORS.map((c) => (
+			{options.map((c) => (
 				<Button
 					key={c}
 					variant="link"
 					size="none"
 					role="radio"
 					data-color={c}
-					aria-checked={value === c}
-					aria-label={names[c]}
-					title={names[c]}
+					aria-checked={current === c}
+					aria-label={label(c)}
+					title={label(c)}
 					tabIndex={c === focusable ? 0 : -1}
-					onClick={() => onChange(c)}
+					onClick={() => pick(c)}
 					onKeyDown={(e) => {
 						const by =
 							e.key === "ArrowRight" || e.key === "ArrowDown"
@@ -66,8 +79,9 @@ export function VaultColorPicker({
 					// ring it draws the chosen one with goes too, so that one gets an outline.
 					className={cn(
 						"w-7 h-7 rounded-full ring-offset-2 ring-offset-background transition-shadow forced-colors:forced-color-adjust-none",
-						vaultColorClass(c).swatch,
-						value === c
+						"shadow-[inset_0_0_0_1px_oklch(0%_0_0/0.16)] dark:shadow-[inset_0_0_0_1px_oklch(100%_0_0/0.2)]",
+						vaultColorClass(c === "none" ? undefined : c).swatch,
+						current === c
 							? "ring-2 ring-foreground forced-colors:outline-2 forced-colors:outline-offset-2 forced-colors:outline-[CanvasText]"
 							: "hover:ring-2 hover:ring-border",
 					)}

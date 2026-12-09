@@ -768,9 +768,8 @@ it and this account until you turn it off."
     account, or giving up after failures deletes the Customer at Stripe (which takes the card with
     it) and the row, at once.
     The account is then back under the 120-day rule from its last payment.
-- **Turning it on.** Choosing Credit/Debit card on the account page offers it first, as a switch
-  ("Renew automatically"), off, with the trade-off beside it; each renewal then buys the months of
-  that purchase. Switched on, billing creates the empty Customer, and the purchase's Checkout saves
+- **Turning it on.** Paying by card on the account page offers it as a box ("Renew automatically"),
+  unticked, beside Pay, and never with a coin; each renewal then buys the months of that purchase. Switched on, billing creates the empty Customer, and the purchase's Checkout saves
   the card on it for charges made while the buyer is away (`setup_future_usage`), with the billing
   address required: one trip to Stripe, and the bank's check runs once, so later renewals usually
   need none. The paid webhook records the sale, then reads the card and its address from the
@@ -847,8 +846,8 @@ it and this account until you turn it off."
   the webhook adds the time.
 - **No crypto refunds** in v1 (design call). A refund would mean collecting a return address, a
   new data point.
-- **As built** (billing's plan 6). The account page offers **Credit/Debit card**, **Bitcoin** and
-  **Monero** as three buttons of equal weight. A coin first asks where the buyer lives (a country,
+- **As built** (billing's plan 6). The account page offers **Card**, **Bitcoin** and **Monero** as
+  three choices of equal weight, with one Pay button. A coin first asks where the buyer lives (a country,
   and a province in Canada; nothing is guessed from the connection), then asks billing for a BTCPay
   invoice of the months at $2 plus the tax Stripe Tax calculates for that place (none in the United
   States, where there's no registration), payable in that coin only, and opens it. The invoice

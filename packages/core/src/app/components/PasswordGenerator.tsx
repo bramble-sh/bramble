@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Check, Copy, RefreshCw } from "lucide-react";
+import { Check, Copy, Dices } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { usePlatform } from "../../context/PlatformContext";
@@ -15,10 +15,13 @@ import {
 } from "../../util/password-gen";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
+import { PasswordStrengthMeter } from "./ui/password-strength-meter";
 import { RangeField } from "./ui/range-field";
 import { SecretText } from "./ui/secret-text";
+import { Segmented, SegmentedTab } from "./ui/segmented";
 import { SelectField } from "./ui/select-field";
 import { TextField } from "./ui/text-field";
+import { Toggle } from "./ui/toggle";
 import { cn } from "./ui/utils";
 
 interface PasswordGeneratorProps {
@@ -88,60 +91,49 @@ export function PasswordGenerator({
 
 	return (
 		<div className={cn("space-y-4", className)}>
-			<div className="rounded-lg border border-border bg-muted/30 p-3">
-				<div className="flex items-start gap-2">
-					<div className="flex-1 min-w-0">
-						<SecretText value={value} />
-					</div>
-					<div className="flex items-center gap-1 shrink-0">
-						<Button
-							variant="ghost"
-							size="none"
-							onClick={regenerate}
-							className="p-1.5 rounded-md"
-							aria-label={t`Generate another`}
-						>
-							<RefreshCw className="w-3.5 h-3.5" />
-						</Button>
-						<Button
-							variant="ghost"
-							size="none"
-							onClick={copy}
-							className="p-1.5 rounded-md"
-							aria-label={t`Copy`}
-						>
-							{copied ? (
-								<Check className="w-3.5 h-3.5 text-primary" />
-							) : (
-								<Copy className="w-3.5 h-3.5" />
-							)}
-						</Button>
-					</div>
-				</div>
-			</div>
-
-			<div className="flex gap-0.5 rounded-lg border border-border p-0.5 text-large:flex-wrap">
+			<Segmented>
 				{modes.map((m) => (
-					<Button
+					<SegmentedTab
 						key={m.mode}
-						variant="ghost"
-						size="none"
+						active={settings.mode === m.mode}
 						onClick={() => set("mode", m.mode)}
-						aria-pressed={settings.mode === m.mode}
-						className={cn(
-							"flex-1 text-large:flex-auto px-2 py-1.5 text-xs rounded-md border-transparent",
-							settings.mode === m.mode
-								? "bg-primary text-primary-foreground hover:bg-primary"
-								: "text-muted-foreground",
-						)}
 					>
 						{m.label}
-					</Button>
+					</SegmentedTab>
 				))}
+			</Segmented>
+
+			<div>
+				<div className="flex items-center gap-1 rounded-xl bg-muted pl-3.5 pr-1.5 py-1.5">
+					<div className="flex-1 min-w-0 py-1">
+						<SecretText value={value} />
+					</div>
+					<Button
+						variant="ghost"
+						size="none"
+						onClick={regenerate}
+						className="shrink-0 p-1.5"
+						aria-label={t`Generate another`}
+					>
+						<Dices className="w-4 h-4" />
+					</Button>
+					<Button
+						variant="ghost"
+						size="none"
+						onClick={copy}
+						className="shrink-0 p-1.5"
+						aria-label={t`Copy`}
+					>
+						{copied ? <Check className="w-4 h-4 text-tint-ink" /> : <Copy className="w-4 h-4" />}
+					</Button>
+				</div>
+				{settings.mode !== "pin" && (
+					<PasswordStrengthMeter value={value} label={t`Password strength`} className="mt-2" />
+				)}
 			</div>
 
 			{settings.mode === "password" && (
-				<div className="space-y-3">
+				<div className="divide-y divide-border [&>*]:py-2.5">
 					<RangeField
 						label={t`Length`}
 						value={settings.length}
@@ -162,8 +154,7 @@ export function PasswordGenerator({
 						))}
 					</div>
 					{settings.symbols && (
-						// A hair of top padding, so the floated label clears the checkbox row above it.
-						<div className="pt-0.5">
+						<div>
 							<TextField
 								size="sm"
 								label={t`Symbols to use`}
@@ -184,17 +175,21 @@ export function PasswordGenerator({
 							)}
 						</div>
 					)}
-					<Checkbox
-						checked={settings.avoidAmbiguous}
-						onChange={(next) => set("avoidAmbiguous", next)}
-					>
-						<Trans>Avoid look-alike characters (0 O l 1)</Trans>
-					</Checkbox>
+					<div className="flex items-center justify-between gap-3">
+						<span className="text-sm">
+							<Trans>Avoid look-alike characters (0 O l 1)</Trans>
+						</span>
+						<Toggle
+							checked={settings.avoidAmbiguous}
+							onChange={(next) => set("avoidAmbiguous", next)}
+							label={t`Avoid look-alike characters (0 O l 1)`}
+						/>
+					</div>
 				</div>
 			)}
 
 			{settings.mode === "passphrase" && (
-				<div className="space-y-3">
+				<div className="divide-y divide-border [&>*]:py-2.5">
 					<RangeField
 						label={t`Words`}
 						value={settings.words}
@@ -236,7 +231,7 @@ export function PasswordGenerator({
 			{onUse && (
 				<div className="flex flex-wrap items-center justify-end gap-2 pt-1 text-large:*:grow">
 					{onCancel && (
-						<Button variant="secondary" size="sm" onClick={onCancel}>
+						<Button variant="text" size="sm" onClick={onCancel}>
 							<Trans>Cancel</Trans>
 						</Button>
 					)}

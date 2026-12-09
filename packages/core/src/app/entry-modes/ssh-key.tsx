@@ -226,7 +226,7 @@ function SshKeyDetail({ entry, copied, copy }: EntryDetailBodyProps) {
 								onCopy={() => copy(copyName, host)}
 							>
 								<div className="flex items-center gap-2 text-sm">
-									<Server className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+									<Server className="w-4 h-4 text-muted-foreground shrink-0" />
 									<span className="truncate font-mono">{host}</span>
 								</div>
 							</DetailField.Item>
@@ -276,14 +276,10 @@ function SshKeyDetail({ entry, copied, copy }: EntryDetailBodyProps) {
 							variant="ghost"
 							size="none"
 							onClick={() => setShowPassphrase((v) => !v)}
-							className="p-1.5 rounded-md"
+							className="p-1.5"
 							aria-label={showPassphrase ? t`Hide passphrase` : t`Show passphrase`}
 						>
-							{showPassphrase ? (
-								<EyeOff className="w-3.5 h-3.5" />
-							) : (
-								<Eye className="w-3.5 h-3.5" />
-							)}
+							{showPassphrase ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
 						</Button>
 					}
 				>

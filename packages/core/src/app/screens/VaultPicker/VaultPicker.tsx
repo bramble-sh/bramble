@@ -1,71 +1,117 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import { Plus } from "lucide-react";
-import { useState } from "react";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { ChevronRight, Lock, Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { usePlatform } from "../../../context/PlatformContext";
 import { useVaultActions } from "../../../hooks/useVault";
 import { useVaultRegistry } from "../../../hooks/useVaultRegistry";
 import { BrambleGlyph } from "../../components/BrambleGlyph";
 import { Button } from "../../components/ui/button";
+import { Kbd } from "../../components/ui/kbd";
 import { Modal } from "../../components/ui/modal";
 import { TextField } from "../../components/ui/text-field";
 import { VaultChoiceList } from "../../components/VaultChoiceList";
 
 /** Launch-time vault chooser, shown when more than one vault exists (see routing guards). */
 export function VaultPicker() {
-	const { selectVault } = useVaultRegistry();
+	const { selectVault, vaults } = useVaultRegistry();
 	const { shell } = usePlatform();
 	// Choosing a vault to delete rather than to open (#261).
 	const [deleting, setDeleting] = useState(false);
 	const [doomed, setDoomed] = useState<{ id: string; label: string } | null>(null);
+	const count = vaults.length;
+	// Where there is a keyboard: the arrows go down the rows, Return opens the one reached.
+	const rows = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (doomed) return;
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+			const all = [...(rows.current?.querySelectorAll("button") ?? [])].filter((b) => !b.disabled);
+			if (all.length === 0) return;
+			e.preventDefault();
+			const at = all.indexOf(document.activeElement as HTMLButtonElement);
+			const by = e.key === "ArrowDown" ? 1 : -1;
+			const next = at < 0 ? (by > 0 ? 0 : all.length - 1) : at + by;
+			all[Math.min(all.length - 1, Math.max(0, next))]?.focus();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [doomed]);
 
 	return (
-		<div className="relative h-screen overflow-y-auto bg-linear-to-br from-background via-background to-primary/5">
-			<div className="min-h-full flex items-center justify-center p-6">
-				<div className="w-full max-w-md">
-					<div className="text-center mb-6">
-						<BrambleGlyph className="w-14 h-14 text-foreground mb-3 inline-block" />
-						<h1 className="text-xl bg-linear-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-							{deleting ? (
-								<Trans>Choose a vault to delete</Trans>
-							) : (
-								<Trans>Choose a vault to unlock</Trans>
-							)}
-						</h1>
-					</div>
+		<div className="relative h-screen flex flex-col bg-background">
+			<div className="flex-1 min-h-0 overflow-y-auto">
+				<div className="min-h-full flex items-center justify-center px-6 py-8">
+					<div className="w-full max-w-[22rem]">
+						<div className="text-center mb-5">
+							<BrambleGlyph className="size-12 text-tint-ink mb-3 inline-block" />
+							<h1 className="font-heading text-2xl leading-tight">
+								{deleting ? (
+									<Trans>Choose a vault to delete</Trans>
+								) : (
+									<Trans>Choose a vault to unlock</Trans>
+								)}
+							</h1>
+							<p className="mt-1 text-sm text-muted-foreground">
+								<Trans>Each has its own master password.</Trans>
+							</p>
+						</div>
 
-					<div className="space-y-3">
-						<VaultChoiceList
-							deleting={deleting}
-							onSelect={(id, label) => (deleting ? setDoomed({ id, label }) : selectVault(id))}
-						/>
-						{!deleting && (
+						<div ref={rows}>
+							<VaultChoiceList
+								deleting={deleting}
+								onSelect={(id, label) => (deleting ? setDoomed({ id, label }) : selectVault(id))}
+							/>
+							{!deleting && (
+								<Button
+									variant="link"
+									size="none"
+									fullWidth
+									onClick={() => void shell.openSetup()}
+									className="group flex gap-3 rounded-none border-b border-border px-2 py-2.5 text-left text-foreground hover:text-foreground hover:bg-muted"
+								>
+									<span className="icon-sized flex-none w-[38px] h-[38px] rounded-full border border-dashed border-input-border text-muted-foreground flex items-center justify-center">
+										<Plus className="w-4 h-4" />
+									</span>
+									<span className="flex-1 text-base">
+										<Trans>Create new vault</Trans>
+									</span>
+									<ChevronRight className="flex-none w-4 h-4 text-muted-foreground" />
+								</Button>
+							)}
+						</div>
+						<div className="mt-4 flex justify-center">
 							<Button
-								variant="link"
+								variant="text"
 								size="none"
-								fullWidth
-								onClick={() => void shell.openSetup()}
-								className="flex gap-3 rounded-xl border border-dashed border-border/70 p-4 text-left hover:border-primary/50 active:scale-[0.99]"
+								onClick={() => setDeleting((d) => !d)}
+								className="py-1 text-sm"
 							>
-								<span className="flex-none w-11 h-11 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-									<Plus className="w-5 h-5" />
-								</span>
-								<span className="flex-1 text-sm">
-									<Trans>Create new vault</Trans>
-								</span>
+								{deleting ? <Trans>Done</Trans> : <Trans>Delete a vault</Trans>}
 							</Button>
-						)}
-						<Button
-							variant="link"
-							size="none"
-							fullWidth
-							onClick={() => setDeleting((d) => !d)}
-							className="text-xs text-muted-foreground"
-						>
-							{deleting ? <Trans>Done</Trans> : <Trans>Delete a vault</Trans>}
-						</Button>
+						</div>
 					</div>
 				</div>
 			</div>
+			<footer className="shrink-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
+				<Lock className="w-3 h-3" />
+				<Plural value={count} one="# vault on this device" other="# vaults on this device" />
+				{!deleting && (
+					<span
+						aria-hidden
+						className="ml-auto inline-flex items-center gap-3 pointer-coarse:hidden"
+					>
+						<span className="inline-flex items-center gap-1.5">
+							<Kbd>↑</Kbd>
+							<Kbd>↓</Kbd>
+							<Trans>Choose</Trans>
+						</span>
+						<span className="inline-flex items-center gap-1.5">
+							<Kbd>↵</Kbd>
+							<Trans>Open</Trans>
+						</span>
+					</span>
+				)}
+			</footer>
 			{doomed && (
 				<DeleteVaultDialog
 					vault={doomed}
@@ -122,10 +168,10 @@ function DeleteVaultDialog({
 					if (matches && !busy) void confirm();
 				}}
 			>
-				<h2 className="text-base font-medium">
+				<h2 className="text-lg">
 					<Trans>Delete {vault.label}?</Trans>
 				</h2>
-				<p className="text-xs text-muted-foreground">
+				<p className="text-sm text-muted-foreground">
 					<Trans>
 						Everything in it is deleted from this device and can't be recovered here. Copies on your
 						other devices and in backups aren't affected.
@@ -140,7 +186,7 @@ function DeleteVaultDialog({
 				/>
 				{error && <p className="text-xs text-destructive">{error}</p>}
 				<div className="flex justify-end gap-2">
-					<Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>
+					<Button variant="text" size="sm" onClick={onClose} disabled={busy}>
 						<Trans>Cancel</Trans>
 					</Button>
 					<Button type="submit" variant="destructive" size="sm" disabled={!matches || busy}>

@@ -136,6 +136,27 @@ describe("useVaultIdentitySync: the colour", () => {
 		expect(h.calls).toEqual([]);
 	});
 
+	it("gives the first vault the colour picked for it on the welcome screen, once", async () => {
+		localStorage.setItem("vault-first-color", "teal");
+		mount(access({}), <Sync />);
+		await waitFor(() => expect(h.calls).toEqual([`set:${VAULT_COLOR_KEY}=teal`, "recolor:teal"]));
+		expect(localStorage.getItem("vault-first-color")).toBeNull();
+	});
+
+	it("doesn't give a later vault the first vault's pick", async () => {
+		localStorage.setItem("vault-first-color", "teal");
+		h.others = [{ id: "v2", label: "", createdAt: 2, color: "berry" }];
+		mount(access({}), <Sync />);
+		await waitFor(() => expect(h.calls).toEqual([`set:${VAULT_COLOR_KEY}=leaf`, "recolor:leaf"]));
+		localStorage.removeItem("vault-first-color");
+	});
+
+	it("publishes a colour the only vault already has", async () => {
+		h.color = "sky";
+		mount(access({}), <Sync />);
+		await waitFor(() => expect(h.calls).toEqual([`set:${VAULT_COLOR_KEY}=sky`, "recolor:sky"]));
+	});
+
 	it("once there is a second vault, picks the first colour the others don't use", async () => {
 		h.others = [{ id: "v2", label: "", createdAt: 2, color: "berry" }];
 		mount(access({}), <Sync />);

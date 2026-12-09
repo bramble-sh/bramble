@@ -1,4 +1,4 @@
-import glyph from "../../assets/bramble-glyph.png";
+import glyph from "@vault/theme/bramble-glyph.png";
 
 interface BrambleGlyphProps {
 	className?: string;

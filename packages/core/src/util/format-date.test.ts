@@ -66,6 +66,11 @@ describe("formatAgo", () => {
 	it("calls anything under a minute now", () => {
 		expect(formatAgo(now - 59_000, now)).toBe("now");
 	});
+
+	it("has a compact form for a list row", () => {
+		expect(formatAgo(now - 5 * MIN, now, "narrow")).toBe("5m ago");
+		expect(formatAgo(now - DAY, now, "narrow")).toBe("yesterday");
+	});
 });
 
 describe("a value no date can be", () => {

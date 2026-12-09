@@ -1,6 +1,8 @@
 /* Shared Bramble design tokens.
-   Single source of truth for the color/radius scale used by every surface:
-   the browser extension, the mobile app, and the marketing website. Import
+   Single source of truth for Bramble's look on every surface: the browser extension, the mobile
+   and desktop apps, and the website. Greys lean blue (OKLCH hue 255) rather than the stock
+   neutral scale; one quiet pastel tint marks what acts; Inter for text and Nunito for titles
+   (fonts.css). Import
    this AFTER `@import "tailwindcss"` so the `@theme inline` block can map the
    CSS variables onto Tailwind's color utilities. */
 
@@ -13,37 +15,107 @@
 @media (prefers-color-scheme: dark) {
   html:not(.theme-ready),
   html:not(.theme-ready) body {
-    background-color: oklch(20.5% 0 0);
+    background-color: oklch(22.5% 0.0096 255);
   }
+}
+
+/* The tint: a pastel that follows the shown vault's colour (the app sets `data-tint`), used only
+   for links and text buttons, the focus ring, switches that are on, the vault's ring and the
+   selected row's bar. Buttons stay black and white. Pages with no vault (the website) are in
+   Bramble's own, Old rose. */
+:root,
+.tinted {
+  --tint: oklch(var(--tint-l) var(--tint-c) var(--tint-h));
+  /* The pastel is too pale to be text on white, so light mode draws with a deep shade of it. */
+  --tint-ink: oklch(43% calc(var(--tint-c) * 1.45) var(--tint-h));
+  --on-tint: oklch(25% calc(var(--tint-c) * 0.9) var(--tint-h));
+}
+.dark,
+.dark .tinted {
+  --tint-ink: var(--tint);
+}
+/* Old rose, for a vault with no colour of its own, then each vault colour's pastel. */
+:root,
+.tint-none {
+  --tint-h: 12;
+  --tint-c: 0.075;
+  --tint-l: 82%;
+}
+:is(:root[data-tint="berry"], .tint-berry) {
+  --tint-h: 325;
+  --tint-c: 0.07;
+  --tint-l: 78%;
+}
+:is(:root[data-tint="leaf"], .tint-leaf) {
+  --tint-h: 135;
+  --tint-c: 0.09;
+  --tint-l: 82%;
+}
+:is(:root[data-tint="sky"], .tint-sky) {
+  --tint-h: 235;
+  --tint-c: 0.065;
+  --tint-l: 85%;
+}
+:is(:root[data-tint="honey"], .tint-honey) {
+  --tint-h: 85;
+  --tint-c: 0.12;
+  --tint-l: 85%;
+}
+:is(:root[data-tint="rust"], .tint-rust) {
+  --tint-h: 50;
+  --tint-c: 0.12;
+  --tint-l: 83%;
+}
+:is(:root[data-tint="teal"], .tint-teal) {
+  --tint-h: 180;
+  --tint-c: 0.07;
+  --tint-l: 87%;
+}
+:is(:root[data-tint="rose"], .tint-rose) {
+  --tint-h: 350;
+  --tint-c: 0.11;
+  --tint-l: 82%;
+}
+:is(:root[data-tint="slate"], .tint-slate) {
+  --tint-h: 240;
+  --tint-c: 0.035;
+  --tint-l: 82%;
+}
+/* Black and white, for no colour at all: the tint is the text colour (black on light, white on
+   dark), with the page colour on it. */
+:is(:root[data-tint="mono"], .tint-mono) {
+  --tint: var(--foreground);
+  --tint-ink: var(--foreground);
+  --on-tint: var(--background);
 }
 
 :root {
   --font-size: 16px;
-  --background: oklch(98.5% 0 0);
-  --foreground: oklch(20.5% 0 0);
+  --background: #ffffff;
+  --foreground: oklch(21% 0.0144 255);
   --card: #ffffff;
-  --card-foreground: oklch(20.5% 0 0);
+  --card-foreground: oklch(21% 0.0144 255);
   --popover: #ffffff;
-  --popover-foreground: oklch(20.5% 0 0);
-  --primary: oklch(20.5% 0 0);
+  --popover-foreground: oklch(21% 0.0144 255);
+  --primary: oklch(21% 0.0144 255);
   --primary-foreground: #ffffff;
-  --secondary: oklch(97% 0 0);
-  --secondary-foreground: oklch(20.5% 0 0);
-  --muted: oklch(97% 0 0);
-  --muted-foreground: oklch(52% 0 0);
-  --accent: oklch(20.5% 0 0);
+  --secondary: oklch(55% 0.024 255 / 0.13);
+  --secondary-foreground: oklch(21% 0.0144 255);
+  --muted: oklch(55% 0.024 255 / 0.13);
+  --muted-foreground: oklch(52% 0.0192 255);
+  --accent: oklch(21% 0.0144 255);
   --accent-foreground: #ffffff;
-  --destructive: #c81e1e;
+  --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
-  --border: oklch(87% 0 0);
+  --border: oklch(21% 0.0144 255 / 0.13);
   --input: transparent;
-  --input-background: oklch(97% 0 0);
-  --switch-background: oklch(87% 0 0);
+  --input-background: oklch(55% 0.024 255 / 0.13);
+  --switch-background: oklch(55% 0.024 255 / 0.13);
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: oklch(52% 0 0);
-  --input-border: oklch(62% 0 0);
-  --warning: oklch(50% 0.15 48);
+  --ring: var(--tint-ink);
+  --input-border: oklch(62% 0.0192 255);
+  --warning: oklch(50% 0.13 62);
   --success: oklch(50.8% 0.118 165.612);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -62,28 +134,28 @@
 }
 
 .dark {
-  --background: oklch(20.5% 0 0);
-  --foreground: oklch(97% 0 0);
-  --card: oklch(26.9% 0 0);
-  --card-foreground: oklch(97% 0 0);
-  --popover: oklch(26.9% 0 0);
-  --popover-foreground: oklch(97% 0 0);
-  --primary: oklch(97% 0 0);
-  --primary-foreground: oklch(20.5% 0 0);
-  --secondary: oklch(26.9% 0 0);
-  --secondary-foreground: oklch(97% 0 0);
-  --muted: oklch(26.9% 0 0);
-  --muted-foreground: oklch(70.8% 0 0);
-  --accent: oklch(97% 0 0);
-  --accent-foreground: oklch(20.5% 0 0);
+  --background: oklch(22.5% 0.0096 255);
+  --foreground: oklch(97% 0.0048 255);
+  --card: oklch(28.5% 0.012 255);
+  --card-foreground: oklch(97% 0.0048 255);
+  --popover: oklch(28.5% 0.012 255);
+  --popover-foreground: oklch(97% 0.0048 255);
+  --primary: oklch(97% 0.0048 255);
+  --primary-foreground: oklch(22.5% 0.0096 255);
+  --secondary: oklch(70% 0.024 255 / 0.2);
+  --secondary-foreground: oklch(97% 0.0048 255);
+  --muted: oklch(70% 0.024 255 / 0.2);
+  --muted-foreground: oklch(72% 0.0192 255);
+  --accent: oklch(97% 0.0048 255);
+  --accent-foreground: oklch(22.5% 0.0096 255);
   --destructive: #f87171;
   --destructive-foreground: #450a0a;
-  --border: oklch(37.1% 0 0);
-  --input: oklch(26.9% 0 0);
-  --input-background: oklch(26.9% 0 0);
-  --ring: oklch(70.8% 0 0);
-  --input-border: oklch(58% 0 0);
-  --warning: oklch(76.9% 0.188 70.08);
+  --border: oklch(97% 0.0048 255 / 0.14);
+  --input: transparent;
+  --input-background: oklch(70% 0.024 255 / 0.2);
+  --ring: var(--tint-ink);
+  --input-border: oklch(58% 0.0192 255);
+  --warning: oklch(82% 0.13 82);
   --success: oklch(69.6% 0.17 162.48);
   --font-weight-medium: 500;
   --font-weight-normal: 400;
@@ -100,6 +172,7 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(0.269 0 0);
   --sidebar-ring: oklch(0.439 0 0);
+  --switch-background: oklch(70% 0.024 255 / 0.2);
 }
 
 @theme inline {
@@ -144,4 +217,22 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@theme inline {
+  --color-tint: var(--tint);
+  --color-tint-ink: var(--tint-ink);
+  --color-on-tint: var(--on-tint);
+}
+
+/* Inter for everything, Nunito (rounded) for screen titles, both bundled (fonts.css), so every
+   platform draws the same letters. */
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-heading: "Nunito", "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+@utility font-heading {
+  font-family: var(--font-heading);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.012em;
 }

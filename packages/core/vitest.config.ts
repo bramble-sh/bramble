@@ -5,4 +5,7 @@ import { linguiMacroPlugin } from "../../scripts/vite-lingui.mjs";
 // same way the platform builds do (shared helper).
 export default defineConfig({
 	plugins: [linguiMacroPlugin()],
+	// Vitest blanks CSS imports. Bramble's tokens are read as text by the contrast and no-px-text
+	// tests, so these files keep their content.
+	test: { css: { include: [/src\/styles\/theme\.css/, /packages\/theme\/theme\.css/] } },
 });

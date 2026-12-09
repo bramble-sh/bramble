@@ -10,16 +10,18 @@ export const buttonClasses = cva(
 	{
 		variants: {
 			variant: {
+				// Black in light mode, white in dark: the tint never fills a button.
 				primary:
-					"rounded-lg bg-primary text-primary-foreground border border-primary/20 hover:bg-primary/90 active:scale-[0.98]",
+					"rounded-full bg-primary text-primary-foreground hover:bg-primary/88 active:scale-[0.98]",
 				secondary:
-					"rounded-lg border border-border hover:bg-primary/5 hover:border-primary/50 active:scale-[0.98]",
+					"rounded-full border border-border hover:bg-muted active:scale-[0.98] forced-colors:border-[ButtonText]",
 				destructive:
-					"rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 active:scale-[0.98]",
+					"rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90 active:scale-[0.98]",
 				destructiveOutline:
-					"rounded-lg border border-destructive/50 text-destructive hover:bg-destructive/10 active:scale-[0.98]",
-				ghost:
-					"rounded-lg border border-transparent hover:bg-primary/10 hover:border-border active:scale-[0.95]",
+					"rounded-full border border-destructive/50 text-destructive hover:bg-destructive/10 active:scale-[0.98]",
+				ghost: "rounded-full hover:bg-muted active:scale-[0.95]",
+				/** A button that reads as words: Back, Cancel, Select all. In the tint. */
+				text: "rounded-md font-medium text-tint-ink hover:opacity-80",
 				link: "text-muted-foreground hover:text-foreground",
 			},
 			size: {

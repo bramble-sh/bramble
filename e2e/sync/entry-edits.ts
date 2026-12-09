@@ -12,10 +12,10 @@ export interface Edit {
 	notes?: string;
 }
 
-/** Back one screen (settings, an entry's detail view, its edit form). */
+/** Back one screen (settings, an entry's detail view, its edit form, which leaves by Cancel). */
 export async function back(page: Page): Promise<void> {
 	await page
-		.getByRole("button", { name: /^(Back|Go back)/i })
+		.getByRole("button", { name: /^(Back|Go back|Cancel)$/i })
 		.first()
 		.click();
 }
@@ -28,7 +28,7 @@ export async function back(page: Page): Promise<void> {
  */
 export async function openEntry(page: Page, name: string): Promise<void> {
 	const detail = page.getByRole("button", { name: "Edit entry" });
-	const form = page.getByRole("button", { name: /Update Login/i });
+	const form = page.getByRole("button", { name: /Save Login/i });
 	const list = page.getByRole("button", { name: /Add New/i });
 	const heading = page.getByRole("heading", { name, exact: true });
 	for (let step = 0; step < 6; step++) {
@@ -44,7 +44,7 @@ export async function openEntry(page: Page, name: string): Promise<void> {
 export async function saveForm(page: Page, edit: Edit): Promise<void> {
 	if (edit.username) await page.getByLabel(/Username or email/i).fill(edit.username);
 	if (edit.notes) await page.getByLabel(/Notes/i).fill(edit.notes);
-	await page.getByRole("button", { name: /Update Login/i }).click();
+	await page.getByRole("button", { name: /Save Login/i }).click();
 	await expect(page.getByRole("button", { name: "Edit entry" })).toBeVisible();
 }
 

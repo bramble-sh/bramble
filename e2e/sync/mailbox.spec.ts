@@ -11,12 +11,20 @@ import {
 	expect,
 	gotoSync,
 	invite,
+	openDevicesPage,
 	type Peer,
 	PW,
 	test,
 	useLocalRelay,
 } from "./fixtures";
-import { MAILBOX, SYNCED, syncUntil, toList, useLocalMailbox } from "./mailbox-helpers";
+import {
+	MAILBOX,
+	SYNCED,
+	syncUntil,
+	toList,
+	toMailboxPage,
+	useLocalMailbox,
+} from "./mailbox-helpers";
 
 // Two browsers that are never unlocked at the same time sync through the mailbox. Locking a
 // browser stops its P2P sync, so nothing here can travel peer to peer: a login, its attachment
@@ -53,8 +61,11 @@ test("two extensions that are never unlocked together sync through the mailbox",
 	await ext.page.goto(popupUrl(ext.extensionId));
 	await gotoSync(ext.page);
 	// Before pairing there's no group to make a mailbox for: the sign-in shows, disabled.
-	await expect(ext.page.getByText("Connect a device to enable the mailbox.")).toBeVisible();
+	await toMailboxPage(ext.page);
+	await expect(ext.page.getByText("Add a device first")).toBeVisible();
 	await expect(ext.page.getByLabel("Account number")).toBeDisabled();
+	await ext.page.getByRole("button", { name: "Go back", exact: true }).click();
+	await openDevicesPage(ext.page);
 	await useLocalRelay(ext.page);
 	const code = await invite(ext.page);
 	await ext2.page.getByRole("button", { name: /Join a device/i }).click();
@@ -71,6 +82,7 @@ test("two extensions that are never unlocked together sync through the mailbox",
 
 	await ext2.page.goto(popupUrl(ext2.extensionId));
 	await gotoSync(ext2.page);
+	await toMailboxPage(ext2.page);
 	await expect(ext2.page.getByText(MAILBOX)).toBeVisible({ timeout: 90_000 });
 	await syncUntil(ext2.page, () => expect(ext2.page.getByText(SYNCED)).toBeVisible());
 	// Once both are members, the first browser's next round answers the second's catch-up.

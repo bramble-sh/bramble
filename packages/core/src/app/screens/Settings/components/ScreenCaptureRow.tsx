@@ -51,7 +51,7 @@ export function ScreenCaptureRow() {
 				/>
 			</Row>
 			{blocked && (
-				<div className="pl-12">
+				<div>
 					{paused ? (
 						<Button size="sm" onClick={() => void capture.setBlocked(true)}>
 							{t`Block now`}

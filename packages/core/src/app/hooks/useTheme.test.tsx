@@ -13,8 +13,9 @@ const platform = { shell: { setSystemBarsDark, shareColors } } as unknown as Pla
 
 let setMode: ReturnType<typeof useTheme>["setThemeMode"] = () => {};
 let showPalette: ReturnType<typeof useTheme>["showPalette"] = () => {};
+let showTint: ReturnType<typeof useTheme>["showTint"] = () => {};
 function Probe() {
-	({ setThemeMode: setMode, showPalette } = useTheme());
+	({ setThemeMode: setMode, showPalette, showTint } = useTheme());
 	return null;
 }
 
@@ -37,6 +38,7 @@ afterEach(() => {
 	const root = document.documentElement;
 	root.removeAttribute("style");
 	root.removeAttribute("data-reduce-motion");
+	root.removeAttribute("data-tint");
 	Reflect.deleteProperty(document, "startViewTransition");
 });
 
@@ -108,6 +110,25 @@ describe("the shared colours", () => {
 
 		act(() => setMode("system"));
 		expect(shareColors.mock.lastCall?.[0]?.mode).toBe("system");
+	});
+
+	it("hands over the shown vault's tint, and none for a vault with no colour", () => {
+		mount(true);
+		expect(shareColors.mock.lastCall?.[0]).not.toHaveProperty("tint");
+
+		act(() => showTint("sky"));
+		expect(shareColors.mock.lastCall?.[0]?.tint).toBe("sky");
+		expect(document.documentElement.dataset.tint).toBe("sky");
+
+		act(() => showTint(undefined));
+		expect(shareColors.mock.lastCall?.[0]).not.toHaveProperty("tint");
+		expect(document.documentElement.dataset.tint).toBeUndefined();
+	});
+
+	it("starts from the tint last shown, so the menu keeps it across a reload", () => {
+		localStorage.setItem("vault-tint-last", "leaf");
+		mount(true);
+		expect(shareColors.mock.lastCall?.[0]?.tint).toBe("leaf");
 	});
 
 	it("shares nothing from the setup view, which draws no vault's colours", () => {

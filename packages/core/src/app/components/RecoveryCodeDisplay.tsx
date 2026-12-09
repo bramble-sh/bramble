@@ -1,8 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Check, Copy, Download, TriangleAlert } from "lucide-react";
+import { Check, Copy, Download } from "lucide-react";
 import { useState } from "react";
 import { usePlatform } from "../../context/PlatformContext";
 import { Button } from "./ui/button";
+import { Notice } from "./ui/notice";
 
 interface RecoveryCodeDisplayProps {
 	code: string;
@@ -70,24 +71,22 @@ export function RecoveryCodeDisplay({
 	};
 
 	return (
-		<div className="space-y-5">
-			<h2 className="text-xl text-center">{titleText}</h2>
+		<div className="space-y-4">
+			<h2 className="font-heading text-2xl leading-tight text-center">{titleText}</h2>
 
-			<div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">
-				<TriangleAlert className="w-4 h-4 mt-0.5 shrink-0 text-warning" />
-				<span className="text-muted-foreground">
-					<span className="font-medium text-foreground">
-						<Trans>You won't be able to see this code again.</Trans>
-					</span>{" "}
-					<Trans>
-						Save it somewhere safe and offline now. It's the only way back in if you forget your
-						master password and lose your security keys, and we can't recover it for you.
-					</Trans>
-				</span>
-			</div>
+			<Notice>
+				<span className="font-semibold text-foreground">
+					<Trans>You won't be able to see this code again.</Trans>
+				</span>{" "}
+				<Trans>
+					Save it somewhere safe and offline now. It's the only way back in if you forget your
+					master password and lose your security keys, and we can't recover it for you.
+				</Trans>
+			</Notice>
 
-			<div className="rounded-lg border border-border/60 bg-background/60 px-4 py-6">
-				<code className="block text-2xl sm:text-3xl font-bold font-mono tracking-widest text-center break-all select-all">
+			<div className="rounded-lg bg-input-background px-4 py-6 forced-colors:border">
+				{/* Wraps after a hyphen, never inside a group of five. */}
+				<code className="block text-2xl sm:text-3xl font-bold font-mono tracking-widest text-center wrap-break-word select-all">
 					{code}
 				</code>
 			</div>
@@ -97,7 +96,7 @@ export function RecoveryCodeDisplay({
 					variant="secondary"
 					size="none"
 					onClick={copy}
-					className="flex-1 px-4 py-2.5 text-sm"
+					className="flex-1 px-4 py-2.5 text-sm font-semibold"
 				>
 					{copied ? <Check className="w-4 h-4 text-success" /> : <Copy className="w-4 h-4" />}
 					{copied ? <Trans>Copied</Trans> : <Trans>Copy</Trans>}
@@ -106,14 +105,20 @@ export function RecoveryCodeDisplay({
 					variant="secondary"
 					size="none"
 					onClick={download}
-					className="flex-1 px-4 py-2.5 text-sm"
+					className="flex-1 px-4 py-2.5 text-sm font-semibold"
 				>
 					<Download className="w-4 h-4" />
 					<Trans>Download</Trans>
 				</Button>
 			</div>
 
-			<Button variant="primary" size="lg" fullWidth onClick={onContinue} className="text-sm">
+			<Button
+				variant="primary"
+				size="none"
+				fullWidth
+				onClick={onContinue}
+				className="py-2.5 text-base font-semibold"
+			>
 				{continueText}
 			</Button>
 		</div>

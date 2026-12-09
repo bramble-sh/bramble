@@ -722,8 +722,10 @@ channel.
 did not exist until 2026-10-29 (see [desktop-port.md](desktop-port.md#firefox)). Firefox still adds
 files only while it is linked: `addFiles` (`flags.ts`) is off there and `useCanAddFiles` turns it on
 for a paired link, because an unlinked Firefox would keep a new file to itself and every other
-device's backup would wait on it. Unlinked, it lists and opens the files it holds, offers no
-attach, and imports leave attachments out with a counted line saying why.
+device's backup would wait on it. Unlinked, it lists and opens the files it holds, and in place of
+Attach a file an entry's Attachments section offers "Link the desktop app to attach files", which
+opens Settings → Sync → Desktop app (shown only once the link's status says unlinked, so a linked Firefox never
+flashes it); imports leave attachments out with a counted line saying why.
 
 Firefox has no `RTCPeerConnection` in any extension context, so on Firefox the mesh
 can never carry a file. Its one way to a file is the native-messaging link to the

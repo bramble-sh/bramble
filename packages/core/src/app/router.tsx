@@ -11,10 +11,10 @@ import {
 import { Loader2 } from "lucide-react";
 import type { UseVault } from "../hooks/useVault";
 import { AppLayout } from "./layouts/AppLayout";
+import { VaultLayout } from "./layouts/VaultLayout";
 import { AuthRoute } from "./routes/AuthRoute";
 import { authSearchSchema } from "./routes/auth-search";
 import { passkeyVerifySearchSchema } from "./routes/passkey-verify-search";
-import { VaultHomeRoute } from "./routes/VaultHomeRoute";
 import { settingsSearchSchema } from "./screens/Settings/settings-search";
 import { vaultSearchSchema } from "./screens/VaultHome/vault-search";
 
@@ -47,6 +47,11 @@ const GeneratorRoute = lazyRouteComponent(
 const PasskeyVerifyRoute = lazyRouteComponent(
 	() => import("./routes/PasskeyVerifyRoute"),
 	"PasskeyVerifyRoute",
+);
+// Two-pane widths only, so it waits for its chunk like the entry screens.
+const VaultOverviewRoute = lazyRouteComponent(
+	() => import("./routes/VaultOverviewRoute"),
+	"VaultOverviewRoute",
 );
 const TotpSetupRoute = lazyRouteComponent(
 	() => import("./routes/TotpSetupRoute"),
@@ -140,34 +145,43 @@ const appLayoutRoute = createRoute({
 	component: AppLayout,
 });
 
-const vaultHomeRoute = createRoute({
+// The vault's screens hang off the list: VaultLayout shows them in turn, or the list beside the
+// open one at two-pane widths, where the list stays mounted while they change.
+const vaultRoute = createRoute({
 	getParentRoute: () => appLayoutRoute,
 	path: "/vault",
 	// Search/filter/sort live in the route so they survive navigating to a detail
 	// view and back. Zod-validated (all fields optional); VaultHomeRoute merges in
-	// the defaults for any absent/dropped param.
+	// the defaults for any absent/dropped param. Inherited by the entry routes below.
 	validateSearch: vaultSearchSchema,
-	component: VaultHomeRoute,
+	component: VaultLayout,
+});
+
+// The list alone, or the overview beside it at two-pane widths.
+const vaultIndexRoute = createRoute({
+	getParentRoute: () => vaultRoute,
+	path: "/",
+	component: VaultOverviewRoute,
 });
 
 const createEntryRoute = createRoute({
-	getParentRoute: () => appLayoutRoute,
-	path: "/vault/new/$type",
+	getParentRoute: () => vaultRoute,
+	path: "new/$type",
 	staticData: { back: { to: "/vault" } },
 	component: CreateEntryRoute,
 });
 
 // Static, so it out-ranks /vault/$entryId rather than being read as an entry id.
 const totpSetupRoute = createRoute({
-	getParentRoute: () => appLayoutRoute,
-	path: "/vault/totp-setup",
+	getParentRoute: () => vaultRoute,
+	path: "totp-setup",
 	staticData: { back: { to: "/vault" } },
 	component: TotpSetupRoute,
 });
 
 const entryDetailRoute = createRoute({
-	getParentRoute: () => appLayoutRoute,
-	path: "/vault/$entryId",
+	getParentRoute: () => vaultRoute,
+	path: "$entryId",
 	staticData: { back: { to: "/vault" } },
 	// Bail to the vault list on a stale id. Gated on `ready` so a detached
 	// window doesn't bounce before `entries` has hydrated.
@@ -180,8 +194,8 @@ const entryDetailRoute = createRoute({
 });
 
 const entryEditRoute = createRoute({
-	getParentRoute: () => appLayoutRoute,
-	path: "/vault/$entryId/edit",
+	getParentRoute: () => vaultRoute,
+	path: "$entryId/edit",
 	staticData: { back: { to: "/vault/$entryId", paramKeys: ["entryId"] } },
 	beforeLoad: ({ context, params }) => {
 		if (context.vault?.ready && !context.vault.entries.find((e) => e.id === params.entryId)) {
@@ -220,11 +234,13 @@ const routeTree = rootRoute.addChildren([
 	authRoute,
 	selectVaultRoute,
 	appLayoutRoute.addChildren([
-		vaultHomeRoute,
-		createEntryRoute,
-		totpSetupRoute,
-		entryDetailRoute,
-		entryEditRoute,
+		vaultRoute.addChildren([
+			vaultIndexRoute,
+			createEntryRoute,
+			totpSetupRoute,
+			entryDetailRoute,
+			entryEditRoute,
+		]),
 		settingsRoute,
 		generatorRoute,
 		passkeyVerifyRoute,

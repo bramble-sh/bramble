@@ -1,19 +1,24 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ChevronDown, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { EntryType } from "../../hooks/useVault";
 import { useModeList } from "../entry-modes/use-mode-list";
 import { Button } from "./ui/button";
+import { useMenuPlacement } from "./ui/menu-placement";
 
 interface AddDropdownProps {
 	onCreate: (type: EntryType) => void;
+	/** The empty vault's "Add your first item": a full-width button, its menu as wide. */
+	first?: boolean;
 }
 
-export function AddDropdown({ onCreate }: AddDropdownProps) {
+export function AddDropdown({ onCreate, first = false }: AddDropdownProps) {
 	const { t } = useLingui();
 	const modes = useModeList();
 	const [isOpen, setIsOpen] = useState(false);
 	const dropdownRef = useRef<HTMLDivElement>(null);
+	const menuRef = useRef<HTMLDivElement>(null);
+	const side = useMenuPlacement(isOpen, dropdownRef, menuRef);
 
 	useEffect(() => {
 		function handleClickOutside(event: MouseEvent) {
@@ -32,30 +37,43 @@ export function AddDropdown({ onCreate }: AddDropdownProps) {
 	};
 
 	return (
-		<div className="relative" ref={dropdownRef}>
-			<Button
-				variant="primary"
-				size="none"
-				onClick={() => setIsOpen(!isOpen)}
-				aria-label={t`Add New`}
-				aria-expanded={isOpen}
-				className="flex items-center gap-2 px-4 py-2 h-full"
-			>
-				<Plus className="w-4 h-4" />
-				{/* Dropped only on a genuinely narrow screen: spelled out, this button takes
-					half the row and the search field next to it wraps its own label. The
-					threshold is 480px rather than the `sm` default of 640px, because the label
-					plus its icons is about 130px and anything above ~480px still leaves the
-					search field more than enough room. */}
-				<span className="hidden min-[480px]:inline text-sm">
-					<Trans>Add New</Trans>
-				</span>
-				<ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
-			</Button>
+		<div className={first ? "relative w-full" : "relative"} ref={dropdownRef}>
+			{first ? (
+				<Button
+					variant="primary"
+					size="lg"
+					fullWidth
+					onClick={() => setIsOpen(!isOpen)}
+					aria-expanded={isOpen}
+					className="text-sm"
+				>
+					<Plus className="w-4 h-4" />
+					<Trans>Add your first item</Trans>
+				</Button>
+			) : (
+				<Button
+					variant="primary"
+					size="none"
+					onClick={() => setIsOpen(!isOpen)}
+					aria-label={t`Add New`}
+					aria-expanded={isOpen}
+					// As tall as the search beside it. "New" is the visible word, in the accessible name too.
+					className="flex items-center gap-1 h-full pl-2.5 pr-3.5 py-1 pointer-coarse:py-2 text-sm font-semibold"
+				>
+					<Plus className="w-4 h-4" strokeWidth={2.4} />
+					<span>
+						<Trans>New</Trans>
+					</span>
+				</Button>
+			)}
 
 			{isOpen && (
-				// 16rem, so it widens with the text; never past the window.
-				<div className="absolute right-0 mt-2 w-[16rem] max-w-[calc(100vw_-_2rem)] rounded-lg border border-border/50 bg-card shadow-xl shadow-black/10 overflow-hidden z-50">
+				// 16rem, so it widens with the text; never past the window. The first item's is as wide
+				// as its button.
+				<div
+					ref={menuRef}
+					className={`absolute ${side} ${first ? "inset-x-0" : "right-0 w-[16rem]"} max-w-[calc(100vw_-_2rem)] rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50 text-left`}
+				>
 					{modes.map((mode) => {
 						const Icon = mode.icon;
 						return (
@@ -63,7 +81,8 @@ export function AddDropdown({ onCreate }: AddDropdownProps) {
 								type="button"
 								key={mode.type}
 								onClick={() => handleItemClick(mode.type)}
-								className="w-full flex items-start gap-3 px-4 py-3 hover:bg-primary/5 transition-colors text-left border-b border-border/30 last:border-b-0 focus-visible:-outline-offset-2"
+								// Tighter under the first item's button, so it and its menu fit the popup together.
+								className={`w-full flex items-start gap-3 px-4 ${first ? "py-2" : "py-3"} hover:bg-muted transition-colors text-left rounded-lg focus-visible:-outline-offset-2`}
 							>
 								<div className="icon-sized flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 mt-0.5 shrink-0">
 									<Icon className="w-4 h-4 text-primary" />

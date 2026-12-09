@@ -42,4 +42,22 @@ describe("vaultSyncSummary", () => {
 			kind: "synced",
 		});
 	});
+
+	it("says sync didn't start, for either reason the app records", () => {
+		const g = group("me", "phone");
+		expect(vaultSyncSummary(g, 1_000, "relay")).toEqual({ kind: "stopped" });
+		expect(vaultSyncSummary(g, 1_000, "failed")).toEqual({ kind: "stopped" });
+		expect(vaultSyncSummary({ groupKey: "g", roster: "garbage" }, 1_000, "relay")).toEqual({
+			kind: "stopped",
+		});
+	});
+
+	it("ignores anything else stored as why, and a group no one else is in", () => {
+		expect(vaultSyncSummary(group("me", "phone"), 1_000, "nope")).toEqual({
+			kind: "synced",
+			devices: 2,
+			at: 1_000,
+		});
+		expect(vaultSyncSummary(group("me"), undefined, "relay")).toEqual({ kind: "local" });
+	});
 });

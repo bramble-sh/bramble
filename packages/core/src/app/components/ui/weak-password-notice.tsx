@@ -1,5 +1,6 @@
 import { Trans } from "@lingui/react/macro";
 import { Checkbox } from "./checkbox";
+import { Notice } from "./notice";
 
 interface WeakPasswordNoticeProps {
 	message: string;
@@ -10,13 +11,11 @@ interface WeakPasswordNoticeProps {
 /** Non-blocking warning for a weak (but allowed) master password; proceeding is an explicit opt-in. */
 export function WeakPasswordNotice({ message, accepted, onAccept }: WeakPasswordNoticeProps) {
 	return (
-		<div className="rounded-md p-3 bg-yellow-500/5 border border-yellow-500/30 text-xs space-y-2.5">
-			<p className="text-muted-foreground">
-				<span className="text-warning">⚠</span> {message}
-			</p>
-			<Checkbox checked={accepted} onChange={onAccept}>
+		<Notice className="text-xs">
+			<p>{message}</p>
+			<Checkbox checked={accepted} onChange={onAccept} className="mt-2.5 text-foreground">
 				<Trans>Use this password anyway</Trans>
 			</Checkbox>
-		</div>
+		</Notice>
 	);
 }

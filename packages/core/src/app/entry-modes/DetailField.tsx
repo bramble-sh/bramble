@@ -65,11 +65,11 @@ export function LargeTypeButton({ label, value }: { label: string; value: string
 				variant="ghost"
 				size="none"
 				onClick={() => setOpen(true)}
-				className="p-1.5 rounded-md"
+				className="p-1.5"
 				aria-label={t`Show ${label.toLowerCase()} in large type`}
 				title={t`Large type`}
 			>
-				<Maximize2 className="w-3.5 h-3.5" />
+				<Maximize2 className="w-4 h-4" />
 			</Button>
 			<Modal open={open} onClose={() => setOpen(false)} className="max-w-3xl">
 				<div className="p-6 space-y-5">
@@ -101,7 +101,7 @@ interface DetailFieldProps {
 	singleLine?: boolean;
 }
 
-/** One copyable read-only row. Unbordered: its DetailField.Group draws the frame. */
+/** One copyable read-only line: its value, then its buttons at the right. No frame of its own. */
 function DetailFieldItem({
 	label,
 	children,
@@ -117,36 +117,36 @@ function DetailFieldItem({
 		// The value keeps 12rem, which grows with the text: with less beside them, the buttons go
 		// under it rather than leave it a few letters a line. Basis 0, so a long value alone never
 		// sends them under it.
-		<div className={cn("flex items-center gap-2 px-3 py-2.5", !singleLine && "flex-wrap")}>
+		<div
+			data-detail-row
+			className={cn("flex items-center gap-2 min-h-8", !singleLine && "flex-wrap")}
+		>
 			<div className={cn("flex-1 basis-0", singleLine ? "min-w-0" : "min-w-[min(100%,12rem)]")}>
 				{children}
 			</div>
-			<div className="ml-auto flex items-center gap-2">
+			<div className="ml-auto flex items-center gap-0.5 -mr-1.5">
 				{extraAction}
 				<Button
 					variant="ghost"
 					size="none"
 					onClick={onCopy}
-					className="p-1.5 rounded-md"
+					className="p-1.5"
 					aria-label={t`Copy ${label.toLowerCase()}`}
 				>
-					{matched ? (
-						<Check className="w-3.5 h-3.5 text-primary" />
-					) : (
-						<Copy className="w-3.5 h-3.5" />
-					)}
+					{matched ? <Check className="w-4 h-4 text-tint-ink" /> : <Copy className="w-4 h-4" />}
 				</Button>
 			</div>
 		</div>
 	);
 }
 
-/** One label over DetailField.Items, stacked flush in a single bordered block. */
+/** One small label over its DetailField.Items: a row of the detail view, which draws the lines
+ * between rows. */
 function DetailFieldGroup({ label, children }: { label: string; children: ReactNode }) {
 	return (
-		<div className="space-y-1.5">
+		<div>
 			<p className="text-xs text-muted-foreground">{label}</p>
-			<div className="rounded-md border border-border/50 divide-y divide-border/50">{children}</div>
+			<div>{children}</div>
 		</div>
 	);
 }
@@ -174,20 +174,20 @@ interface DetailNotesProps {
 export function DetailNotes({ label, value, copied, copy }: DetailNotesProps) {
 	const { t } = useLingui();
 	return (
-		<div className="space-y-1.5">
+		<div className="space-y-0.5">
 			<div className="flex items-center justify-between">
 				<p className="text-xs text-muted-foreground">{label}</p>
 				<Button
 					variant="ghost"
 					size="none"
 					onClick={() => copy("notes", value)}
-					className="p-1.5 rounded-md"
+					className="p-1.5 -my-1 -mr-1.5"
 					aria-label={t`Copy ${label.toLowerCase()}`}
 				>
 					{copied === "notes" ? (
-						<Check className="w-3.5 h-3.5 text-primary" />
+						<Check className="w-4 h-4 text-tint-ink" />
 					) : (
-						<Copy className="w-3.5 h-3.5" />
+						<Copy className="w-4 h-4" />
 					)}
 				</Button>
 			</div>

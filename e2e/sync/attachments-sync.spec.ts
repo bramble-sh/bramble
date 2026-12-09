@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { launchExtensionContext, olderExtension } from "../extension/fixtures";
-import { optionsUrl, popupUrl, unlock } from "../extension/helpers";
+import { launchPeerBrowser, olderExtension } from "../extension/fixtures";
+import { attachmentRow, optionsUrl, popupUrl, unlock } from "../extension/helpers";
 import {
 	addLogin,
 	createVault,
@@ -150,7 +150,7 @@ test("a browser that paired before attachments gets the file once it updates", a
 	// --- the old build makes the vault, this one joins it and attaches the file there ---
 	const profileDir = mkdtempSync(path.join(tmpdir(), "bramble-e2e-upgrade-"));
 	try {
-		const before = await launchExtensionContext(profileDir, old.path ?? undefined);
+		const before = await launchPeerBrowser(profileDir, old.path ?? undefined);
 		const setup = await before.context.newPage();
 		await setup.goto(optionsUrl(before.extensionId));
 		await setup.locator("#root").waitFor();
@@ -179,7 +179,7 @@ test("a browser that paired before attachments gets the file once it updates", a
 		// A relaunch on another path keeps the stored service worker, so without this the "updated"
 		// browser runs the new pages over the OLD background. A store update re-registers it.
 		rmSync(path.join(profileDir, "Default", "Service Worker"), { recursive: true, force: true });
-		const after = await launchExtensionContext(profileDir);
+		const after = await launchPeerBrowser(profileDir);
 		// Registering it again takes a moment, and a page that asks before it's done never hears
 		// back. It has started once its offscreen document is up.
 		const worker = after.context.serviceWorkers()[0];
@@ -230,12 +230,9 @@ async function attach(page: Page, entry: string, f: ReturnType<typeof small>): P
 async function expectFile(page: Page, entry: string, f: ReturnType<typeof small>): Promise<void> {
 	await page.getByText(entry).first().click();
 	await expect(page.getByText(f.name)).toBeVisible({ timeout: 60_000 });
-	// This file's own row, the nearest rounded card around its name, whose Open appears once the
-	// bytes are here: nothing wider, or another file's Open could stand in for it.
-	const open = page
-		.getByText(f.name, { exact: true })
-		.locator("xpath=ancestor::div[contains(@class, 'rounded-lg')][1]")
-		.getByRole("button", { name: "Open attachment" });
+	// This file's own row, whose Open appears once the bytes are here: nothing wider, or another
+	// file's Open could stand in for it.
+	const open = attachmentRow(page, f.name).getByRole("button", { name: "Open attachment" });
 	await expect(open).toBeEnabled({ timeout: 120_000 });
 	const downloading = page.waitForEvent("download");
 	await open.click();

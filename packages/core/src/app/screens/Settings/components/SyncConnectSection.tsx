@@ -1,6 +1,6 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Copy, Pencil, Plus, RefreshCw, Trash2, Unplug, Wifi, X } from "lucide-react";
+import { Check, Copy, MoreHorizontal, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCan, usePlatform } from "../../../../context/PlatformContext";
@@ -24,21 +24,22 @@ import {
 	waitingName,
 	waitingReason,
 } from "../../../../sync/admission-store";
-import { leaveGroup } from "../../../../sync/sync-keys";
+import { leaveGroup, readSyncStopped, type SyncStopped } from "../../../../sync/sync-keys";
 import { deriveIceUrl } from "../../../../sync/transport/ice";
 import { DEFAULT_RELAY, relayOrDefault } from "../../../../sync/transport/relay-url";
 import { formatAgo, formatDate } from "../../../../util/format-date";
 import { SasDisplay } from "../../../components/SasDisplay";
 import { AdvancedDisclosure } from "../../../components/ui/advanced-disclosure";
 import { Button } from "../../../components/ui/button";
+import { DropdownMenu, DropdownMenuItem } from "../../../components/ui/dropdown-menu";
 import { InlineConfirm } from "../../../components/ui/inline-confirm";
 import { Modal } from "../../../components/ui/modal";
 import { PasswordField } from "../../../components/ui/password-field";
 import { TextField } from "../../../components/ui/text-field";
+import { cn } from "../../../components/ui/utils";
 import { useDeviceNames } from "../../../hooks/useDeviceNames";
-import { MailboxCheckIn, MailboxSection, useMailboxCheckIns } from "./MailboxSection";
+import { MailboxCheckIn, useMailboxCheckIns } from "./MailboxSection";
 import { PairAgainButton, PairAgainDialog } from "./PairAgain";
-import { Row, Section } from "./primitives";
 import { deviceNamer, fingerprint, fullStamp, shortStamp } from "./sync-log";
 
 const inputClass =
@@ -159,6 +160,8 @@ export function SyncConnectSection() {
 	const [gateError, setGateError] = useState<string | null>(null);
 	const [gateBusy, setGateBusy] = useState(false);
 	const [log, setLog] = useState<LogLine[]>([]);
+	/** What the last action couldn't do, said where its buttons are; the log keeps the detail. */
+	const [actionError, setActionError] = useState<string | null>(null);
 	const logRef = useRef<HTMLDivElement>(null);
 	const [logCopied, setLogCopied] = useState(false);
 	const [syncingNow, setSyncingNow] = useState(false);
@@ -175,6 +178,8 @@ export function SyncConnectSection() {
 	const [keyUnreadable, setKeyUnreadable] = useState(false);
 	// Epoch ms of the last successful reconcile with a peer (null = never / not loaded).
 	const [lastSynced, setLastSynced] = useState<number | null>(null);
+	// Why sync didn't start on this device, as the host last recorded; null while it runs.
+	const [stopped, setStopped] = useState<SyncStopped | null>(null);
 
 	const refreshGroup = useCallback(async () => {
 		const store = admissionStore(storage, syncKey);
@@ -193,8 +198,13 @@ export function SyncConnectSection() {
 		setKeyUnreadable(pub === undefined);
 	}, [storage, syncKey, shell]);
 
+	/** The group couldn't be read at all, so the page can't say whether this vault syncs. */
+	const [groupUnreadable, setGroupUnreadable] = useState(false);
 	useEffect(() => {
-		void refreshGroup();
+		refreshGroup().then(
+			() => setGroupUnreadable(false),
+			() => setGroupUnreadable(true),
+		);
 	}, [refreshGroup]);
 
 	// Reflect the relays this device actually uses (default, or adopted at enrollment).
@@ -269,6 +279,13 @@ export function SyncConnectSection() {
 		return storage.subscribeMeta?.(key, read);
 	}, [storage, syncKey]);
 
+	useEffect(() => {
+		const key = syncKey("sync.stopped");
+		const read = () => void storage.getMeta(key).then((v) => setStopped(readSyncStopped(v)));
+		read();
+		return storage.subscribeMeta?.(key, read);
+	}, [storage, syncKey]);
+
 	// Stream transport status into the log for the panel's lifetime so enrollment
 	// progress shows on both sides. The inviter's connection happens after its pairing
 	// modal is dismissed, so a modal- or action-scoped subscription would miss it.
@@ -302,15 +319,23 @@ export function SyncConnectSection() {
 	// log to the action's label and surface a thrown failure.
 	const run = async (label: string, fn: () => Promise<void>) => {
 		setLog([logLine(label)]);
+		setActionError(null);
 		try {
 			await fn();
 		} catch (e) {
-			note(
+			const message =
 				e instanceof OldPasswordError
 					? t`This device still uses your old master password. Change it here first.`
-					: `error: ${(e as Error).message}`,
-			);
+					: (e as Error).message;
+			note(e instanceof OldPasswordError ? message : `error: ${message}`);
+			setActionError(message);
 		}
+	};
+	/** A failure outside `run`: logged, and said on screen. */
+	const failed = (e: unknown) => {
+		const message = (e as Error).message;
+		note(`error: ${message}`);
+		setActionError(message);
 	};
 
 	// The open invite's deadline, read back off the code we just handed the user.
@@ -392,6 +417,8 @@ export function SyncConnectSection() {
 	// everywhere: it can neither sync nor pair anyone until it joins again.
 	const unrecognized = inGroup && myPub !== null && !devices.some((d) => d.publicKey === myPub);
 	const notSyncing = inGroup && (keyUnreadable || unrecognized);
+	// Sync didn't start. Unlike the two above, starting it again can fix it.
+	const didntStart = inGroup && !notSyncing && stopped !== null;
 	// Roster entries carry an Ed25519 signature since 2026-07-09, but only devices that have
 	// created, joined or invited since then have one: nothing re-signs on its own, so a device that
 	// predates it stays unsigned until Bramble is opened on it (the backfill in useSyncEnrollment).
@@ -488,7 +515,7 @@ export function SyncConnectSection() {
 			const done = await removeWaitingDevice({ entry: w.entry, introduced: w.introduced === true });
 			if (!done) setRemoveRefused(w.entry.id);
 		} catch (e) {
-			note(`error: ${(e as Error).message}`);
+			failed(e);
 		}
 		await refreshGroup().catch(() => {});
 	};
@@ -498,14 +525,14 @@ export function SyncConnectSection() {
 			await removeDevice(d.id); // roster tombstone; ongoing sync propagates it
 			await refreshGroup();
 		} catch (e) {
-			note(`error: ${(e as Error).message}`);
+			failed(e);
 		}
 	};
 	const renameDevice = async (id: string, name: string) => {
 		try {
 			await rename(id, name);
 		} catch (e) {
-			note(`error: ${(e as Error).message}`);
+			failed(e);
 		}
 	};
 	const syncNow = async () => {
@@ -514,7 +541,7 @@ export function SyncConnectSection() {
 		try {
 			await shell.syncNow?.();
 		} catch (e) {
-			note(`error: ${(e as Error).message}`);
+			failed(e);
 		} finally {
 			setSyncingNow(false);
 		}
@@ -531,11 +558,618 @@ export function SyncConnectSection() {
 			note("✅ Disconnected — this device is now offline-only.");
 		});
 
-	return (
+	const dot = (ok: boolean) => (
+		<span
+			aria-hidden
+			className={cn("size-2 shrink-0 rounded-full", ok ? "bg-success" : "bg-warning")}
+		/>
+	);
+	const syncNowLink = (paired || didntStart) && !notSyncing && shell.syncNow && (
+		<button
+			type="button"
+			onClick={() => void syncNow()}
+			disabled={syncingNow}
+			className="shrink-0 text-sm font-medium text-tint-ink hover:underline underline-offset-2 disabled:opacity-60"
+		>
+			{syncingNow ? <Trans>Syncing…</Trans> : <Trans>Sync now</Trans>}
+		</button>
+	);
+	// Joining another device's vault makes a vault of its own, which only per-vault-sync hosts (the
+	// extension) can do from here; on single-active mobile the join path is the first-run setup.
+	const addButtons = (
 		<>
-			<Section icon={<Wifi className="w-4 h-4 text-primary" />} title={t`Device sync`}>
-				{/* Live transport status log (offer sent / answer applied / ice connected /
-			    channel open) — surfaces enrollment + sync diagnostics in the dev panel. */}
+			<div className="flex flex-wrap items-center gap-2">
+				<Button variant="primary" size="sm" onClick={beginAddDevice} disabled={notSyncing}>
+					<Trans>Add a device</Trans>
+				</Button>
+				{canPerVaultSync && (
+					<Button variant="secondary" size="sm" onClick={() => void shell.openSetup("join")}>
+						<Trans>Join a device</Trans>
+					</Button>
+				)}
+			</div>
+			{canPerVaultSync && (
+				<p className="text-xs text-muted-foreground">
+					<Trans>
+						Add a device invites a new device. Join a device accepts an existing invite.
+					</Trans>
+				</p>
+			)}
+		</>
+	);
+
+	return (
+		<div className="space-y-4 pt-4">
+			{/* Nothing until the group is read, so a paired vault never flashes the invite screen. */}
+			{group === undefined ? (
+				groupUnreadable && (
+					<p className="text-sm text-destructive">
+						<Trans>Couldn't read this vault's sync settings. Lock and unlock to try again.</Trans>
+					</p>
+				)
+			) : inGroup ? (
+				<>
+					{(group ? liveWaiting(waiting, group.roster) : []).map((w) => {
+						// What a device says of itself isn't shown: only what a member's roster said.
+						const label = w.introduced ? t`A device` : waitingName(nameOf(w.entry)) || t`A device`;
+						const reason = waitingReason(w, admission?.key ?? null, records);
+						// Let in where it can work: a record this device trusts names it, or, before this
+						// device has a key, one that introduced itself with a record to check once the
+						// password is typed. See docs/p2p-sync-revocation-hardening.md, "A device the
+						// roster doesn't hold".
+						const offerLetIn =
+							reason === "ready" ||
+							(w.introduced === true && reason === "no_key" && w.records.length > 0);
+						return (
+							<div key={w.entry.id} className="space-y-1 rounded-xl bg-tint/15 p-3 text-xs">
+								{reason === "unvouched" ? (
+									// Nothing it sent is shown but its key, and nothing here lets it in: its own
+									// master password, typed there, signs what lets it in. Remove declines it here.
+									<>
+										<p className="text-sm font-medium">{t`A device is trying to sync with this one.`}</p>
+										<p className="text-muted-foreground font-mono">
+											{fingerprint(w.entry.publicKey)}
+										</p>
+										<p className="text-muted-foreground">
+											<Trans>
+												Open Bramble on your other devices and enter your master password there.
+											</Trans>
+										</p>
+									</>
+								) : (
+									<>
+										<p className="text-sm font-medium">{t`${label} wants to sync`}</p>
+										<p className="text-muted-foreground">
+											<KeyAndDate
+												publicKey={w.entry.publicKey}
+												addedAt={w.introduced ? undefined : w.entry.addedAt}
+											/>
+										</p>
+										{offerLetIn && w.introduced && (
+											<p className="text-muted-foreground">
+												<Trans>Let it in if it's yours.</Trans>
+											</p>
+										)}
+										{reason === "other_password" && (
+											<p className="text-muted-foreground">
+												<Trans>
+													Added from a device using a different master password. Make the passwords
+													match.
+												</Trans>
+											</p>
+										)}
+										{reason === "no_record" && (
+											<p className="text-muted-foreground">
+												<Trans>
+													Open Bramble on that device and enter your master password there.
+												</Trans>
+											</p>
+										)}
+									</>
+								)}
+								<div className="flex gap-2 pt-1.5">
+									{reason !== "unvouched" && offerLetIn && (
+										<Button
+											variant="primary"
+											size="sm"
+											aria-label={t`Let ${label || "device"} in`}
+											onClick={() => void letIn(w.entry)}
+										>
+											<Trans>Let in</Trans>
+										</Button>
+									)}
+									<Button
+										variant="secondary"
+										size="sm"
+										aria-label={t`Remove ${label || "device"}`}
+										onClick={() => void removeWaiting(w)}
+									>
+										<Trans>Remove</Trans>
+									</Button>
+								</div>
+								{letInFailed === w.entry.id && (
+									<p className="text-destructive">
+										<Trans>Couldn't let it in.</Trans>
+									</p>
+								)}
+								{removeRefused === w.entry.id && (
+									<p className="text-destructive">
+										<Trans>Couldn't remove it. It changed: look again.</Trans>
+									</p>
+								)}
+							</div>
+						);
+					})}
+
+					{/* How it's doing, and the one thing to do about it. */}
+					<div className="flex items-center gap-2 text-sm">
+						{dot(paired && !notSyncing && !didntStart)}
+						<span className="min-w-0 flex-1">
+							{keyUnreadable ? (
+								<Trans>
+									Not syncing: this device can't read its sync key right now. Lock and unlock to try
+									again. If it keeps happening, disconnect and join again with a code from another
+									device.
+								</Trans>
+							) : unrecognized ? (
+								<Trans>
+									Not syncing: your other devices no longer recognize this one. Disconnect, then
+									join again with a code from another device.
+								</Trans>
+							) : didntStart && stopped === "relay" ? (
+								<Trans>Not syncing: the Nostr relay URL under Advanced isn't valid.</Trans>
+							) : didntStart ? (
+								<Trans>Not syncing: sync couldn't start. The log under Advanced says why.</Trans>
+							) : !paired ? (
+								<Trans>Waiting for a device to join…</Trans>
+							) : lastSynced ? (
+								<Trans>Synced {formatAgo(lastSynced)}</Trans>
+							) : (
+								<Trans>Synced</Trans>
+							)}
+						</span>
+						{syncNowLink}
+					</div>
+					{!paired && !notSyncing && !didntStart && (
+						<p className="-mt-2 text-xs text-muted-foreground">
+							<Trans>Open Bramble on your other device and scan the code, or paste it there.</Trans>
+						</p>
+					)}
+
+					{!hasPasswordSlot ? (
+						<p className="text-xs text-warning">
+							<Trans>
+								This vault has no master password. Turn one on to let new devices sync here.
+							</Trans>
+						</p>
+					) : (
+						admission === null && (
+							<div className="flex items-center justify-between gap-2">
+								<p className="text-xs text-warning">
+									<Trans>Enter your master password to finish securing sync</Trans>
+								</p>
+								<Button variant="secondary" size="sm" onClick={() => openGate("confirm")}>
+									<Trans>Enter master password</Trans>
+								</Button>
+							</div>
+						)
+					)}
+					{behind && (
+						<p className="text-xs text-warning">
+							<Trans>Your master password was changed on another device. Change it here too.</Trans>
+						</p>
+					)}
+					{unsigned.length > 0 && (
+						<p className="text-xs text-warning">
+							<Plural
+								value={unsigned.length}
+								one="# device has not signed its roster entry yet. Each device signs itself the next time Bramble opens on it; until then the others cannot tell it from an impostor."
+								other="# devices have not signed their roster entries yet. Each device signs itself the next time Bramble opens on it; until then the others cannot tell them from an impostor."
+							/>
+						</p>
+					)}
+
+					<ul className="divide-y divide-border border-y border-border">
+						{sortedDevices.map((d: RosterEntry) => {
+							const name = nameOf(d) || t`Unnamed device`;
+							const mine = d.publicKey === myPub;
+							const menu = (canRename || !mine) && (
+								<DropdownMenu
+									icon={<MoreHorizontal className="w-4 h-4" />}
+									ariaLabel={t`Options for ${name}`}
+									variant="ghost"
+									size="none"
+									chevron={false}
+									className="p-1.5"
+								>
+									{canRename && (
+										<DropdownMenuItem onSelect={() => setRenamingId(d.id)}>
+											<Trans>Rename</Trans>
+										</DropdownMenuItem>
+									)}
+									{!mine && (
+										<DropdownMenuItem destructive onSelect={() => setRemovingId(d.id)}>
+											<Trans>Remove</Trans>
+										</DropdownMenuItem>
+									)}
+								</DropdownMenu>
+							);
+							return (
+								<li key={d.id} className="flex items-center gap-2 py-2.5">
+									<div className="min-w-0 flex-1">
+										{renamingId === d.id ? (
+											<DeviceNameField
+												initial={nameOf(d)}
+												onDone={(next) => {
+													setRenamingId(null);
+													if (next !== null && next !== nameOf(d)) void renameDevice(d.id, next);
+												}}
+											/>
+										) : (
+											<p className="flex items-center gap-2 text-sm font-medium">
+												<span className="truncate">{name}</span>
+												{mine && (
+													<span className="shrink-0 rounded-full bg-muted px-2 py-px text-2xs font-medium">
+														<Trans>This device</Trans>
+													</span>
+												)}
+												{!d.sigKey && (
+													<span className="shrink-0 rounded-full bg-warning/10 px-2 py-px text-2xs font-medium text-warning">
+														<Trans>Unsigned</Trans>
+													</span>
+												)}
+												{unconfirmed(d) && (
+													<span className="shrink-0 rounded-full bg-warning/10 px-2 py-px text-2xs font-medium text-warning">
+														<Trans>Not confirmed</Trans>
+													</span>
+												)}
+											</p>
+										)}
+										<p className="text-xs text-muted-foreground">
+											<KeyAndDate publicKey={d.publicKey} addedAt={d.addedAt} />
+										</p>
+										<MailboxCheckIn member={d.sigKey ? checkIns?.get(d.sigKey) : undefined} />
+									</div>
+									{menu &&
+										(mine ? (
+											menu
+										) : (
+											<InlineConfirm
+												className="shrink-0"
+												armed={removingId === d.id}
+												onArmedChange={(armed) => setRemovingId(armed ? d.id : null)}
+												confirmLabel={<Trans>Remove</Trans>}
+												onConfirm={() => remove(d)}
+												prompt={
+													goesWith.get(d.id) ? (
+														<Trans>
+															This also removes {goesWith.get(d.id)}, which uses the same keys.
+														</Trans>
+													) : undefined
+												}
+												trigger={() => menu}
+											/>
+										))}
+								</li>
+							);
+						})}
+					</ul>
+
+					{addButtons}
+				</>
+			) : (
+				// Not in a group yet: invite a device to this vault, or join another's.
+				<>
+					<p className="text-sm">
+						<Trans>Sync this vault with your phone, computer or another browser.</Trans>
+					</p>
+					{addButtons}
+				</>
+			)}
+
+			{actionError && <p className="text-xs text-destructive">{actionError}</p>}
+
+			{/* Outside the group branch: pairing again holds the group out of storage meanwhile. */}
+			<PairAgainDialog
+				open={pairingAgain}
+				onClose={() => setPairingAgain(false)}
+				onPaired={() => {
+					setPairingAgain(false);
+					void refreshGroup();
+				}}
+			/>
+
+			<Modal open={pwRequiredOpen} onClose={() => setPwRequiredOpen(false)} className="max-w-sm">
+				<div className="p-5 space-y-4">
+					<h2 className="text-base font-medium">
+						<Trans>Adding a device needs a master password</Trans>
+					</h2>
+					<p className="text-xs text-muted-foreground">
+						<Trans>
+							Pairing gives the new device your vault, so it has to be authorized with your master
+							password. Turn one on in Security, then come back to add the device.
+						</Trans>
+					</p>
+					<div className="flex justify-end gap-2">
+						<Button variant="secondary" size="sm" onClick={() => setPwRequiredOpen(false)}>
+							<Trans>Cancel</Trans>
+						</Button>
+						<Button
+							variant="primary"
+							size="sm"
+							onClick={() => {
+								setPwRequiredOpen(false);
+								void navigate({ to: "/settings", search: { tab: "security" } });
+							}}
+						>
+							<Trans>Turn on master password</Trans>
+						</Button>
+					</div>
+				</div>
+			</Modal>
+
+			<Modal
+				open={pwGateOpen}
+				onClose={() => {
+					setPwGateOpen(false);
+					setGatePassword("");
+				}}
+				className="max-w-sm"
+			>
+				<form
+					className="p-5 space-y-4"
+					onSubmit={(e) => {
+						e.preventDefault();
+						void confirmGate();
+					}}
+				>
+					<h2 className="text-base font-medium">
+						<Trans>Confirm it's you</Trans>
+					</h2>
+					<p className="text-xs text-muted-foreground">
+						{gateFor === "confirm" ? (
+							<Trans>
+								Enter your master password so this device can check which devices may sync with it.
+							</Trans>
+						) : (
+							<Trans>
+								Enter your master password to authorize the new device. This proves the request came
+								from you, not just a device that was already unlocked.
+							</Trans>
+						)}
+					</p>
+					<PasswordField
+						label={t`Master password`}
+						value={gatePassword}
+						autoFocus
+						onChange={(e) => {
+							setGatePassword(e.target.value);
+							setGateError(null);
+						}}
+						error={gateError ?? undefined}
+					/>
+					<div className="flex justify-end gap-2">
+						<Button
+							variant="secondary"
+							size="sm"
+							onClick={() => {
+								setPwGateOpen(false);
+								setGatePassword("");
+							}}
+						>
+							<Trans>Cancel</Trans>
+						</Button>
+						<Button
+							type="submit"
+							variant="secondary"
+							size="sm"
+							disabled={!gatePassword || gateBusy}
+						>
+							<Trans>Continue</Trans>
+						</Button>
+					</div>
+				</form>
+			</Modal>
+
+			<Modal
+				open={pairingCode !== null}
+				onClose={closeInvite}
+				backdropClassName="bg-black/90"
+				className="max-w-lg"
+			>
+				{pairingCode !== null && (
+					<div className="p-5 space-y-4">
+						<div className="flex items-center justify-between">
+							<h2 className="text-base font-medium">
+								<Trans>Add a device</Trans>
+							</h2>
+							<Button
+								variant="link"
+								size="none"
+								onClick={closeInvite}
+								aria-label={t`Close`}
+								className="transition-colors"
+							>
+								<X className="w-4 h-4" />
+							</Button>
+						</div>
+						{inviteError !== null ? (
+							// A device tried and it didn't work. The invite is spent, so the code must go: a
+							// QR that can no longer pair is worse than none, because it just gets scanned again.
+							<>
+								<p className="text-sm">
+									<Trans>Pairing didn't complete.</Trans>
+								</p>
+								<p className="text-xs text-muted-foreground">{inviteError}</p>
+								<Button
+									variant="secondary"
+									size="sm"
+									onClick={() => {
+										setPairingCode(null);
+										beginAddDevice();
+									}}
+								>
+									<Trans>Generate a new code</Trans>
+								</Button>
+							</>
+						) : inviteExpired ? (
+							// Expired: hide the code outright rather than leaving a dead one on screen to be
+							// photographed. The invite is already dead on the host side (its own timer).
+							<>
+								<p className="text-sm">
+									<Trans>This code has expired.</Trans>
+								</p>
+								<p className="text-xs text-muted-foreground">
+									<Trans>
+										Codes are short-lived on purpose. Generate a new one when your other device is
+										ready to scan it.
+									</Trans>
+								</p>
+								<Button
+									variant="secondary"
+									size="sm"
+									onClick={() => {
+										setPairingCode(null);
+										beginAddDevice();
+									}}
+								>
+									<Trans>Generate a new code</Trans>
+								</Button>
+							</>
+						) : (
+							<>
+								<p className="text-xs text-muted-foreground">
+									<Trans>
+										Scan this on your other device, or copy the code below. Keep it private: anyone
+										who sees it while this window is open could try to join. You'll confirm matching
+										symbols on both devices before your vault is sent.
+									</Trans>
+								</p>
+								{/* A failed attempt that did NOT spend the code, so it sits alongside rather
+								    than replacing it. */}
+								{attemptNote !== null && <p className="text-xs text-warning">{attemptNote}</p>}
+								<div className="rounded-xl bg-white p-4">
+									<QRCodeSVG
+										value={pairingCode}
+										size={320}
+										marginSize={2}
+										className="h-auto w-full"
+									/>
+								</div>
+								{/* Wrapped, not one line: a one-line field showed a few dozen of its ~300
+									    characters, and that part got typed by hand (issue #283). */}
+								<div className="flex items-start gap-2">
+									<textarea
+										readOnly
+										aria-label={t`Pairing code`}
+										value={pairingCode}
+										rows={4}
+										spellCheck={false}
+										onFocus={(e) => e.currentTarget.select()}
+										className={`${inputClass} flex-1 break-all resize-none`}
+									/>
+									<div className="flex flex-col gap-2">
+										<Button
+											variant="secondary"
+											size="sm"
+											onClick={() => {
+												carryingCode();
+												void navigator.clipboard?.writeText(pairingCode);
+											}}
+										>
+											<Trans>Copy</Trans>
+										</Button>
+										{shell.shareText && (
+											<Button
+												variant="secondary"
+												size="sm"
+												onClick={() => {
+													carryingCode();
+													void shell.shareText?.(pairingCode);
+												}}
+											>
+												<Trans>Share</Trans>
+											</Button>
+										)}
+									</div>
+								</div>
+								{secondsLeft !== null && (
+									<p className="text-xs text-muted-foreground text-center">
+										<Trans>
+											Expires in {mmss(secondsLeft)} · keep this window open until pairing finishes
+										</Trans>
+									</p>
+								)}
+							</>
+						)}
+					</div>
+				)}
+			</Modal>
+
+			{/* The approval gate. Stacked over the pairing modal, since the QR is still up when the
+			    joiner arrives. Not dismissable by backdrop: an accidental click must not be able to
+			    answer for the user, and closing it IS a refusal (the host treats it as one). */}
+			<Modal open={approval !== null} onClose={() => answerApproval(false)} className="max-w-md">
+				{approval !== null && (
+					<div className="p-5 space-y-4">
+						<h2 className="text-base font-medium">
+							<Trans>Is this your device?</Trans>
+						</h2>
+						<p className="text-xs text-muted-foreground">
+							<Trans>
+								A device has connected with your pairing code. Check that it is showing these exact
+								symbols, then approve. Your vault has not been sent yet.
+							</Trans>
+						</p>
+						<SasDisplay digits={approval.sas} emoji={approval.sasEmoji} />
+						{approval.label && (
+							// The label is chosen by whoever is joining, so it is context, not evidence. Said
+							// plainly here rather than left to be read as confirmation.
+							<p className="text-center text-xs text-muted-foreground">
+								<Trans>
+									It calls itself "{approval.label}". Only the symbols above prove who it is.
+								</Trans>
+							</p>
+						)}
+						<div className="flex justify-end gap-2">
+							<Button variant="destructiveOutline" size="sm" onClick={() => answerApproval(false)}>
+								<Trans>Reject</Trans>
+							</Button>
+							<Button variant="secondary" size="sm" onClick={() => answerApproval(true)}>
+								<Trans>They match, approve</Trans>
+							</Button>
+						</div>
+					</div>
+				)}
+			</Modal>
+
+			<AdvancedDisclosure className="space-y-5">
+				<div className="space-y-1.5">
+					<TextField
+						label={t`Nostr relay URL`}
+						value={relayUrl}
+						onChange={(e) => onRelayChange(e.target.value)}
+					/>
+					<p className="text-xs text-muted-foreground">
+						<Trans>
+							The relay that introduces your devices. Bramble's by default; any Nostr relay works.
+						</Trans>
+					</p>
+				</div>
+				<div className="space-y-1.5">
+					<TextField
+						label={t`TURN / ICE servers URL`}
+						value={iceUrl}
+						onChange={(e) => onIceChange(e.target.value)}
+					/>
+					<p className="text-xs text-muted-foreground">
+						<Trans>
+							An endpoint that returns your own ICE servers as JSON. Defaults to the relay's.
+						</Trans>
+					</p>
+				</div>
+				{inGroup && <PairAgainButton onOpen={() => setPairingAgain(true)} />}
+				{/* What sync and pairing did, for a bug report: copied without device names. */}
 				{log.length > 0 && (
 					<div className="relative">
 						<div
@@ -566,665 +1200,32 @@ export function SyncConnectSection() {
 						</Button>
 					</div>
 				)}
+			</AdvancedDisclosure>
 
-				{/* Paired / in-a-group: show the synced devices + disconnect. */}
-				{inGroup ? (
-					<>
-						<div className="flex items-center gap-2">
-							<span
-								className={`inline-block w-2 h-2 rounded-full ${paired && !notSyncing ? "bg-emerald-500" : "bg-amber-500"}`}
-								aria-hidden
-							/>
-							<span className="text-sm font-medium">
-								{keyUnreadable ? (
-									<Trans>
-										Not syncing: this device can't read its sync key right now. Lock and unlock to
-										try again. If it keeps happening, disconnect and join again with a code from
-										another device.
-									</Trans>
-								) : unrecognized ? (
-									<Trans>
-										Not syncing: your other devices no longer recognize this one. Disconnect, then
-										join again with a code from another device.
-									</Trans>
-								) : paired ? (
-									<Trans>Synced · {devices.length} devices</Trans>
-								) : (
-									<Trans>Waiting for a device to join…</Trans>
-								)}
-							</span>
-							{paired && !notSyncing && shell.syncNow && (
-								<Button
-									variant="secondary"
-									size="sm"
-									onClick={syncNow}
-									disabled={syncingNow}
-									className="ml-auto shrink-0 gap-1.5"
-								>
-									<RefreshCw className={`w-3.5 h-3.5 ${syncingNow ? "animate-spin" : ""}`} />{" "}
-									<Trans>Sync now</Trans>
-								</Button>
-							)}
-						</div>
-
-						{lastSynced && (
-							<p className="-mt-2 text-xs text-muted-foreground">
-								<Trans>Last synced {formatAgo(lastSynced)}</Trans>
-							</p>
-						)}
-
-						{!hasPasswordSlot ? (
-							<p className="-mt-2 text-xs text-warning">
-								<Trans>
-									This vault has no master password. Turn one on to let new devices sync here.
-								</Trans>
-							</p>
-						) : (
-							admission === null && (
-								<div className="-mt-2 flex items-center justify-between gap-2">
-									<p className="text-xs text-warning">
-										<Trans>Enter your master password to finish securing sync</Trans>
-									</p>
-									<Button variant="secondary" size="sm" onClick={() => openGate("confirm")}>
-										<Trans>Enter master password</Trans>
-									</Button>
-								</div>
-							)
-						)}
-						{behind && (
-							<p className="-mt-2 text-xs text-warning">
-								<Trans>
-									Your master password was changed on another device. Change it here too.
-								</Trans>
-							</p>
-						)}
-						{(group ? liveWaiting(waiting, group.roster) : []).map((w) => {
-							// What a device says of itself isn't shown: only what a member's roster said.
-							const label = w.introduced
-								? t`A device`
-								: waitingName(nameOf(w.entry)) || t`A device`;
-							const reason = waitingReason(w, admission?.key ?? null, records);
-							// Nothing it sent is shown but its key, and nothing here lets it in: its own
-							// master password, typed there, signs what lets it in. Remove declines it here.
-							if (reason === "unvouched")
-								return (
-									<div key={w.entry.id} className="-mt-2 text-xs">
-										<div className="flex items-center justify-between gap-2">
-											<div className="min-w-0">
-												<p>{t`A device is trying to sync with this one.`}</p>
-												<p className="text-muted-foreground font-mono">
-													{fingerprint(w.entry.publicKey)}
-												</p>
-											</div>
-											<Button
-												variant="secondary"
-												size="sm"
-												aria-label={t`Remove ${label || "device"}`}
-												onClick={() => void removeWaiting(w)}
-												className="shrink-0"
-											>
-												<Trans>Remove</Trans>
-											</Button>
-										</div>
-										<p className="text-muted-foreground">
-											<Trans>
-												Open Bramble on your other devices and enter your master password there.
-											</Trans>
-										</p>
-										{removeRefused === w.entry.id && (
-											<p className="text-destructive">
-												<Trans>Couldn't remove it. It changed: look again.</Trans>
-											</p>
-										)}
-									</div>
-								);
-							// Let in where it can work: a record this device trusts names it, or, before this
-							// device has a key, one that introduced itself with a record to check once the
-							// password is typed. See docs/p2p-sync-revocation-hardening.md, "A device the
-							// roster doesn't hold".
-							const offerLetIn =
-								reason === "ready" ||
-								(w.introduced === true && reason === "no_key" && w.records.length > 0);
-							return (
-								<div key={w.entry.id} className="-mt-2 text-xs">
-									<div className="flex items-center justify-between gap-2">
-										<div className="min-w-0">
-											<p>{t`${label} is waiting to sync with this device`}</p>
-											<p className="text-muted-foreground font-mono">
-												<KeyAndDate
-													publicKey={w.entry.publicKey}
-													addedAt={w.introduced ? undefined : w.entry.addedAt}
-												/>
-											</p>
-										</div>
-										<div className="flex shrink-0 gap-2">
-											{offerLetIn && (
-												<Button
-													variant="secondary"
-													size="sm"
-													aria-label={t`Let ${label || "device"} in`}
-													onClick={() => void letIn(w.entry)}
-												>
-													<Trans>Let in</Trans>
-												</Button>
-											)}
-											<Button
-												variant="secondary"
-												size="sm"
-												aria-label={t`Remove ${label || "device"}`}
-												onClick={() => void removeWaiting(w)}
-											>
-												<Trans>Remove</Trans>
-											</Button>
-										</div>
-									</div>
-									{offerLetIn && w.introduced && (
-										<p className="text-muted-foreground">
-											<Trans>Let it in if it's yours.</Trans>
-										</p>
-									)}
-									{letInFailed === w.entry.id && (
-										<p className="text-destructive">
-											<Trans>Couldn't let it in.</Trans>
-										</p>
-									)}
-									{removeRefused === w.entry.id && (
-										<p className="text-destructive">
-											<Trans>Couldn't remove it. It changed: look again.</Trans>
-										</p>
-									)}
-									{reason === "other_password" && (
-										<p className="text-muted-foreground">
-											<Trans>
-												Added from a device using a different master password. Make the passwords
-												match.
-											</Trans>
-										</p>
-									)}
-									{reason === "no_record" && (
-										<p className="text-muted-foreground">
-											<Trans>
-												Open Bramble on that device and enter your master password there.
-											</Trans>
-										</p>
-									)}
-								</div>
-							);
-						})}
-
-						{unsigned.length > 0 && (
-							<p className="-mt-2 text-xs text-warning">
-								<Plural
-									value={unsigned.length}
-									one="# device has not signed its roster entry yet. Each device signs itself the next time Bramble opens on it; until then the others cannot tell it from an impostor."
-									other="# devices have not signed their roster entries yet. Each device signs itself the next time Bramble opens on it; until then the others cannot tell them from an impostor."
-								/>
-							</p>
-						)}
-
-						<div className="rounded-lg border border-border divide-y divide-border/60">
-							{sortedDevices.map((d: RosterEntry) => (
-								<div key={d.id} className="flex items-center justify-between gap-2 px-3 py-2">
-									<div className="min-w-0 flex-1">
-										{renamingId === d.id ? (
-											<DeviceNameField
-												initial={nameOf(d)}
-												onDone={(name) => {
-													setRenamingId(null);
-													if (name !== null && name !== nameOf(d)) void renameDevice(d.id, name);
-												}}
-											/>
-										) : (
-											<div className="text-sm flex items-center gap-2">
-												<span className="truncate">{nameOf(d) || t`Unnamed device`}</span>
-												{canRename && (
-													<Button
-														variant="link"
-														size="none"
-														onClick={() => setRenamingId(d.id)}
-														aria-label={t`Rename ${nameOf(d) || "device"}`}
-														className="shrink-0 p-0.5 text-muted-foreground hover:text-foreground transition-colors"
-													>
-														<Pencil className="w-3 h-3" />
-													</Button>
-												)}
-												{d.publicKey === myPub && (
-													<span className="shrink-0 text-2xs uppercase tracking-wide text-primary/80 border border-primary/40 rounded px-1 py-px">
-														<Trans>This device</Trans>
-													</span>
-												)}
-												{!d.sigKey && (
-													<span className="shrink-0 text-2xs uppercase tracking-wide text-warning border border-amber-500/40 rounded px-1 py-px">
-														<Trans>Unsigned</Trans>
-													</span>
-												)}
-												{unconfirmed(d) && (
-													<span className="shrink-0 text-2xs uppercase tracking-wide text-warning border border-amber-500/40 rounded px-1 py-px">
-														<Trans>Not confirmed</Trans>
-													</span>
-												)}
-											</div>
-										)}
-										<div className="text-xs text-muted-foreground font-mono">
-											<KeyAndDate publicKey={d.publicKey} addedAt={d.addedAt} />
-										</div>
-										<MailboxCheckIn member={d.sigKey ? checkIns?.get(d.sigKey) : undefined} />
-									</div>
-									{d.publicKey !== myPub && (
-										<InlineConfirm
-											className="shrink-0"
-											armed={removingId === d.id}
-											onArmedChange={(armed) => setRemovingId(armed ? d.id : null)}
-											confirmLabel={<Trans>Remove</Trans>}
-											onConfirm={() => remove(d)}
-											prompt={
-												goesWith.get(d.id) ? (
-													<Trans>
-														This also removes {goesWith.get(d.id)}, which uses the same keys.
-													</Trans>
-												) : undefined
-											}
-											trigger={(arm) => (
-												<Button
-													variant="link"
-													size="none"
-													onClick={arm}
-													aria-label={t`Remove ${nameOf(d) || "device"}`}
-													className="shrink-0 p-1 hover:text-destructive transition-colors"
-												>
-													<Trash2 className="w-4 h-4" />
-												</Button>
-											)}
-										/>
-									)}
-								</div>
-							))}
-						</div>
-
-						{!paired && (
-							<p className="text-xs text-muted-foreground">
-								<Trans>
-									Open Bramble on your other device and scan the code, or paste it there.
-								</Trans>
-							</p>
-						)}
-
-						<div className="flex flex-wrap items-center gap-2">
-							<Button
-								variant="secondary"
-								size="sm"
-								onClick={beginAddDevice}
-								disabled={notSyncing}
-								className="gap-1.5"
-							>
-								<Plus className="w-3.5 h-3.5" /> <Trans>Add another device</Trans>
-							</Button>
-							<PairAgainButton onOpen={() => setPairingAgain(true)} />
-							<InlineConfirm
-								variant="destructiveOutline"
-								armed={confirmDisconnect}
-								onArmedChange={setConfirmDisconnect}
-								confirmLabel={<Trans>Confirm disconnect</Trans>}
-								onConfirm={disconnect}
-								trigger={(arm) => (
-									<Button
-										variant="secondary"
-										size="sm"
-										onClick={arm}
-										className="gap-1.5 text-muted-foreground"
-									>
-										<Unplug className="w-3.5 h-3.5" /> <Trans>Disconnect</Trans>
-									</Button>
-								)}
-							/>
-						</div>
-						{confirmDisconnect && (
-							<p className="text-xs text-muted-foreground">
-								<Trans>
-									Stops syncing this device and keeps it offline-only. Your entries stay here; your
-									other devices aren't affected.
-								</Trans>
-							</p>
-						)}
-					</>
-				) : (
-					// Not in a group yet: onboarding (create a group, or join an existing one).
-					<>
-						<Row
-							icon={<Wifi className="w-4 h-4 text-primary" />}
-							title={t`Add a device`}
-							subtitle={t`Generate a one-time pairing code for a new device. Keep it private while it's on screen.`}
+			{inGroup && (
+				<InlineConfirm
+					variant="destructiveOutline"
+					armed={confirmDisconnect}
+					onArmedChange={setConfirmDisconnect}
+					confirmLabel={<Trans>Stop syncing</Trans>}
+					onConfirm={disconnect}
+					note={
+						<Trans>
+							Stops syncing this device and keeps it offline-only. Your entries stay here; your
+							other devices aren't affected.
+						</Trans>
+					}
+					trigger={(arm) => (
+						<button
+							type="button"
+							onClick={arm}
+							className="text-sm font-medium text-destructive hover:underline underline-offset-2"
 						>
-							<Button variant="secondary" size="sm" onClick={beginAddDevice}>
-								<Trans>Add a device</Trans>
-							</Button>
-						</Row>
-
-						{/* Joining another group when a vault already exists means adding a parallel vault,
-					    which only per-vault-sync hosts (the extension) support; on single-active mobile
-					    the join path is the first-run setup, so don't point there from here. */}
-						{canPerVaultSync && (
-							<p className="ml-12 text-xs text-muted-foreground">
-								<Trans>
-									Have a pairing code from another device? Add a vault and choose "Join a device" to
-									sync its vault onto this one. Once enrolled, devices sync automatically in the
-									background while unlocked, no button or window needed.
-								</Trans>
-							</p>
-						)}
-					</>
-				)}
-
-				{/* Outside the group branch: pairing again holds the group out of storage meanwhile. */}
-				<PairAgainDialog
-					open={pairingAgain}
-					onClose={() => setPairingAgain(false)}
-					onPaired={() => {
-						setPairingAgain(false);
-						void refreshGroup();
-					}}
+							<Trans>Stop syncing this device</Trans>
+						</button>
+					)}
 				/>
-
-				<Modal open={pwRequiredOpen} onClose={() => setPwRequiredOpen(false)} className="max-w-sm">
-					<div className="p-5 space-y-4">
-						<h2 className="text-base font-medium">
-							<Trans>Adding a device needs a master password</Trans>
-						</h2>
-						<p className="text-xs text-muted-foreground">
-							<Trans>
-								Pairing gives the new device your vault, so it has to be authorized with your master
-								password. Turn one on in Security, then come back to add the device.
-							</Trans>
-						</p>
-						<div className="flex justify-end gap-2">
-							<Button variant="secondary" size="sm" onClick={() => setPwRequiredOpen(false)}>
-								<Trans>Cancel</Trans>
-							</Button>
-							<Button
-								variant="primary"
-								size="sm"
-								onClick={() => {
-									setPwRequiredOpen(false);
-									void navigate({ to: "/settings", search: { tab: "security" } });
-								}}
-							>
-								<Trans>Turn on master password</Trans>
-							</Button>
-						</div>
-					</div>
-				</Modal>
-
-				<Modal
-					open={pwGateOpen}
-					onClose={() => {
-						setPwGateOpen(false);
-						setGatePassword("");
-					}}
-					className="max-w-sm"
-				>
-					<form
-						className="p-5 space-y-4"
-						onSubmit={(e) => {
-							e.preventDefault();
-							void confirmGate();
-						}}
-					>
-						<h2 className="text-base font-medium">
-							<Trans>Confirm it's you</Trans>
-						</h2>
-						<p className="text-xs text-muted-foreground">
-							{gateFor === "confirm" ? (
-								<Trans>
-									Enter your master password so this device can check which devices may sync with
-									it.
-								</Trans>
-							) : (
-								<Trans>
-									Enter your master password to authorize the new device. This proves the request
-									came from you, not just a device that was already unlocked.
-								</Trans>
-							)}
-						</p>
-						<PasswordField
-							label={t`Master password`}
-							value={gatePassword}
-							autoFocus
-							onChange={(e) => {
-								setGatePassword(e.target.value);
-								setGateError(null);
-							}}
-							error={gateError ?? undefined}
-						/>
-						<div className="flex justify-end gap-2">
-							<Button
-								variant="secondary"
-								size="sm"
-								onClick={() => {
-									setPwGateOpen(false);
-									setGatePassword("");
-								}}
-							>
-								<Trans>Cancel</Trans>
-							</Button>
-							<Button
-								type="submit"
-								variant="secondary"
-								size="sm"
-								disabled={!gatePassword || gateBusy}
-							>
-								<Trans>Continue</Trans>
-							</Button>
-						</div>
-					</form>
-				</Modal>
-
-				<Modal
-					open={pairingCode !== null}
-					onClose={closeInvite}
-					backdropClassName="bg-black/90"
-					className="max-w-lg"
-				>
-					{pairingCode !== null && (
-						<div className="p-5 space-y-4">
-							<div className="flex items-center justify-between">
-								<h2 className="text-base font-medium">
-									<Trans>Add a device</Trans>
-								</h2>
-								<Button
-									variant="link"
-									size="none"
-									onClick={closeInvite}
-									aria-label={t`Close`}
-									className="transition-colors"
-								>
-									<X className="w-4 h-4" />
-								</Button>
-							</div>
-							{inviteError !== null ? (
-								// A device tried and it didn't work. The invite is spent, so the code must go: a
-								// QR that can no longer pair is worse than none, because it just gets scanned again.
-								<>
-									<p className="text-sm">
-										<Trans>Pairing didn't complete.</Trans>
-									</p>
-									<p className="text-xs text-muted-foreground">{inviteError}</p>
-									<Button
-										variant="secondary"
-										size="sm"
-										onClick={() => {
-											setPairingCode(null);
-											beginAddDevice();
-										}}
-									>
-										<Trans>Generate a new code</Trans>
-									</Button>
-								</>
-							) : inviteExpired ? (
-								// Expired: hide the code outright rather than leaving a dead one on screen to be
-								// photographed. The invite is already dead on the host side (its own timer).
-								<>
-									<p className="text-sm">
-										<Trans>This code has expired.</Trans>
-									</p>
-									<p className="text-xs text-muted-foreground">
-										<Trans>
-											Codes are short-lived on purpose. Generate a new one when your other device is
-											ready to scan it.
-										</Trans>
-									</p>
-									<Button
-										variant="secondary"
-										size="sm"
-										onClick={() => {
-											setPairingCode(null);
-											beginAddDevice();
-										}}
-									>
-										<Trans>Generate a new code</Trans>
-									</Button>
-								</>
-							) : (
-								<>
-									<p className="text-xs text-muted-foreground">
-										<Trans>
-											Scan this on your other device, or copy the code below. Keep it private:
-											anyone who sees it while this window is open could try to join. You'll confirm
-											matching symbols on both devices before your vault is sent.
-										</Trans>
-									</p>
-									{/* A failed attempt that did NOT spend the code, so it sits alongside rather
-								    than replacing it. */}
-									{attemptNote !== null && <p className="text-xs text-warning">{attemptNote}</p>}
-									<div className="rounded-xl bg-white p-4">
-										<QRCodeSVG
-											value={pairingCode}
-											size={320}
-											marginSize={2}
-											className="h-auto w-full"
-										/>
-									</div>
-									{/* Wrapped, not one line: a one-line field showed a few dozen of its ~300
-									    characters, and that part got typed by hand (issue #283). */}
-									<div className="flex items-start gap-2">
-										<textarea
-											readOnly
-											aria-label={t`Pairing code`}
-											value={pairingCode}
-											rows={4}
-											spellCheck={false}
-											onFocus={(e) => e.currentTarget.select()}
-											className={`${inputClass} flex-1 break-all resize-none`}
-										/>
-										<div className="flex flex-col gap-2">
-											<Button
-												variant="secondary"
-												size="sm"
-												onClick={() => {
-													carryingCode();
-													void navigator.clipboard?.writeText(pairingCode);
-												}}
-											>
-												<Trans>Copy</Trans>
-											</Button>
-											{shell.shareText && (
-												<Button
-													variant="secondary"
-													size="sm"
-													onClick={() => {
-														carryingCode();
-														void shell.shareText?.(pairingCode);
-													}}
-												>
-													<Trans>Share</Trans>
-												</Button>
-											)}
-										</div>
-									</div>
-									{secondsLeft !== null && (
-										<p className="text-xs text-muted-foreground text-center">
-											<Trans>
-												Expires in {mmss(secondsLeft)} · keep this window open until pairing
-												finishes
-											</Trans>
-										</p>
-									)}
-								</>
-							)}
-						</div>
-					)}
-				</Modal>
-
-				{/* The approval gate. Stacked over the pairing modal, since the QR is still up when the
-			    joiner arrives. Not dismissable by backdrop: an accidental click must not be able to
-			    answer for the user, and closing it IS a refusal (the host treats it as one). */}
-				<Modal open={approval !== null} onClose={() => answerApproval(false)} className="max-w-md">
-					{approval !== null && (
-						<div className="p-5 space-y-4">
-							<h2 className="text-base font-medium">
-								<Trans>Is this your device?</Trans>
-							</h2>
-							<p className="text-xs text-muted-foreground">
-								<Trans>
-									A device has connected with your pairing code. Check that it is showing these
-									exact symbols, then approve. Your vault has not been sent yet.
-								</Trans>
-							</p>
-							<SasDisplay digits={approval.sas} emoji={approval.sasEmoji} />
-							{approval.label && (
-								// The label is chosen by whoever is joining, so it is context, not evidence. Said
-								// plainly here rather than left to be read as confirmation.
-								<p className="text-center text-xs text-muted-foreground">
-									<Trans>
-										It calls itself "{approval.label}". Only the symbols above prove who it is.
-									</Trans>
-								</p>
-							)}
-							<div className="flex justify-end gap-2">
-								<Button
-									variant="destructiveOutline"
-									size="sm"
-									onClick={() => answerApproval(false)}
-								>
-									<Trans>Reject</Trans>
-								</Button>
-								<Button variant="secondary" size="sm" onClick={() => answerApproval(true)}>
-									<Trans>They match, approve</Trans>
-								</Button>
-							</div>
-						</div>
-					)}
-				</Modal>
-
-				<AdvancedDisclosure className="space-y-5">
-					<div className="space-y-1.5">
-						<TextField
-							label={t`Nostr relay URL`}
-							value={relayUrl}
-							onChange={(e) => onRelayChange(e.target.value)}
-						/>
-						<p className="text-xs text-muted-foreground">
-							<Trans>
-								The signaling relay that introduces devices. Defaults to the hosted relay; point it
-								at your own or any public Nostr relay.
-							</Trans>
-						</p>
-					</div>
-					<div className="space-y-1.5">
-						<TextField
-							label={t`TURN / ICE servers URL`}
-							value={iceUrl}
-							onChange={(e) => onIceChange(e.target.value)}
-						/>
-						<p className="text-xs text-muted-foreground">
-							<Trans>
-								An endpoint that returns your own ICE servers as JSON. Defaults to the relay's.
-							</Trans>
-						</p>
-					</div>
-				</AdvancedDisclosure>
-			</Section>
-			{/* Not until the group has loaded, or it would show disabled for a moment. */}
-			{group !== undefined && <MailboxSection connected={inGroup} />}
-		</>
+			)}
+		</div>
 	);
 }

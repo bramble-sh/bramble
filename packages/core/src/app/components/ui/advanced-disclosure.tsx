@@ -47,21 +47,17 @@ export function AdvancedDisclosure({
 				variant="link"
 				size="none"
 				onClick={toggle}
-				className="gap-1.5 text-xs active:scale-[0.98]"
+				className="gap-1.5 py-1 text-sm text-foreground hover:text-foreground"
 				aria-expanded={isOpen}
 			>
 				{isOpen ? (
-					<ChevronDown className="w-3.5 h-3.5" />
+					<ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
 				) : (
-					<ChevronRight className="w-3.5 h-3.5" />
+					<ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
 				)}
 				<Trans>Advanced</Trans>
 			</Button>
-			{isOpen && (
-				<div className={cn("mt-3 space-y-4 pl-4 border-l border-border/40", className)}>
-					{children}
-				</div>
-			)}
+			{isOpen && <div className={cn("mt-2 space-y-4", className)}>{children}</div>}
 		</div>
 	);
 }

@@ -1,3 +1,5 @@
+import type { VaultColor } from "../../../vault/vault-colors";
+
 export type VaultSetupMode = "create" | "join" | "restore" | "desktop";
 
 export interface VaultSetupFormValues {
@@ -5,6 +7,8 @@ export interface VaultSetupFormValues {
 	confirmPassword: string;
 	/** Optional vault name (shown when adding a parallel vault); blank renders as "Vault N". */
 	label: string;
+	/** The colour a vault being added is created in; the first vault's is picked on the welcome screen. */
+	color?: VaultColor;
 }
 
 /** The setup screen's first mode. `?setup=desktop` survives the reload that granting the

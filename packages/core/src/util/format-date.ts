@@ -41,11 +41,11 @@ export function formatIn(ms: number): string {
 /**
  * Localized "now" / "5 minutes ago" / "yesterday" / "3 days ago" for a past epoch-ms, rounded to
  * the largest unit that fits. Under a minute is "now", so a value that updates every few seconds
- * doesn't flicker.
+ * doesn't flicker. `narrow` is the compact form ("5m ago") for a list row's end.
  */
-export function formatAgo(at: number, now = Date.now()): string {
+export function formatAgo(at: number, now = Date.now(), style: "long" | "narrow" = "long"): string {
 	if (!Number.isFinite(at)) return "";
-	const rtf = new Intl.RelativeTimeFormat(i18n.locale || "en", { numeric: "auto" });
+	const rtf = new Intl.RelativeTimeFormat(i18n.locale || "en", { numeric: "auto", style });
 	const sec = Math.round((at - now) / 1000);
 	const abs = Math.abs(sec);
 	if (abs < 60) return rtf.format(0, "second");

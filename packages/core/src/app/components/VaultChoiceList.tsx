@@ -19,11 +19,9 @@ export function initials(label: string): string {
 	return (words[0]![0]! + words[1]![0]!).toUpperCase();
 }
 
-/** A vault's avatar colours: its own, or the app's accent for one with none. */
+/** A vault's avatar colours: its pastel with dark letters, Bramble's own (Old rose) for one with none. */
 export function avatarClass(color: string | undefined): string {
-	if (!parseVaultColor(color)) return "bg-primary/10 text-primary";
-	const c = vaultColorClass(color);
-	return `${c.soft} ${c.text}`;
+	return vaultColorClass(parseVaultColor(color)).soft;
 }
 
 /** Each vault's sync, read from what the device keeps outside the vault, so a locked one has it. */
@@ -42,6 +40,7 @@ function useSyncSummaries(ids: readonly string[]): ReadonlyMap<string, VaultSync
 					vaultSyncSummary(
 						await read(syncKeyFor("sync.group", id)),
 						await read(syncKeyFor(SYNC_LAST_SYNCED_KEY, id)),
+						await read(syncKeyFor("sync.stopped", id)),
 					),
 				],
 			),
@@ -53,6 +52,23 @@ function useSyncSummaries(ids: readonly string[]): ReadonlyMap<string, VaultSync
 		};
 	}, [storage, key]);
 	return summaries;
+}
+
+/** Each vault's sync as one line ("Synced · 3 devices · 2 min ago", "This device only"), for the
+ * rows that list vaults: these, and the vault switcher's menu. */
+export function useVaultSyncLines(): (id: string) => string {
+	const { vaults } = useVaultRegistry();
+	const { t } = useLingui();
+	const summaries = useSyncSummaries(vaults.map((v) => v.id));
+	return (id) => {
+		const s = summaries.get(id);
+		if (!s) return "\u00a0";
+		if (s.kind === "local") return t`This device only`;
+		if (s.kind === "stopped") return t`Not syncing`;
+		const parts = [s.devices === undefined ? t`Synced` : t`Synced · ${s.devices} devices`];
+		if (s.at !== undefined) parts.push(formatAgo(s.at));
+		return parts.join(" · ");
+	};
 }
 
 /**
@@ -74,47 +90,41 @@ export function VaultChoiceList({
 }) {
 	const { vaults } = useVaultRegistry();
 	const { t } = useLingui();
-	const summaries = useSyncSummaries(vaults.map((v) => v.id));
-	const describe = (s: VaultSyncSummary | undefined): string => {
-		if (!s) return "\u00a0";
-		if (s.kind === "local") return t`This device only`;
-		const parts = [s.devices === undefined ? t`Synced` : t`Synced · ${s.devices} devices`];
-		if (s.at !== undefined) parts.push(formatAgo(s.at));
-		return parts.join(" · ");
-	};
+	const describe = useVaultSyncLines();
 
+	// One surface: a hairline over the first row and under each, no cards.
 	return (
-		<div className="space-y-3">
+		<div className="border-t border-border">
 			{vaults.map((v, i) => {
 				if (v.id === exclude) return null;
 				const label = displayLabel(v, i);
 				return (
 					<Button
 						key={v.id}
-						variant="secondary"
+						variant="link"
 						size="none"
 						fullWidth
 						data-testid="vault-row"
 						disabled={disabled}
 						onClick={() => onSelect(v.id, label)}
 						aria-label={deleting ? t`Delete ${label}` : undefined}
-						className="group flex gap-3 rounded-xl border-border/60 bg-card/50 backdrop-blur-sm p-4 text-left hover:bg-primary/5 active:scale-[0.99]"
+						className="group flex gap-3 rounded-none border-b border-border px-2 py-2.5 text-left text-foreground hover:text-foreground hover:bg-muted"
 					>
 						<span
-							className={`flex-none w-11 h-11 rounded-full text-sm font-medium flex items-center justify-center ${avatarClass(v.color)}`}
+							className={`icon-sized flex-none w-[38px] h-[38px] rounded-full text-[0.72rem] font-semibold flex items-center justify-center ${avatarClass(v.color)}`}
 						>
 							{initials(label)}
 						</span>
 						<span className="flex-1 min-w-0">
-							<span className="block text-sm text-foreground truncate">{label}</span>
-							<span className="block text-xs text-muted-foreground">
-								{describe(summaries.get(v.id))}
+							<span className="block text-base font-semibold leading-tight truncate">{label}</span>
+							<span className="block text-xs leading-snug text-muted-foreground">
+								{describe(v.id)}
 							</span>
 						</span>
 						{deleting ? (
 							<Trash2 className="flex-none w-4 h-4 text-destructive" />
 						) : (
-							<ChevronRight className="flex-none w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+							<ChevronRight className="flex-none w-4 h-4 text-muted-foreground" />
 						)}
 					</Button>
 				);

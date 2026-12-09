@@ -1,11 +1,13 @@
 import { rmSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { launchExtensionContext, olderExtension } from "../extension/fixtures";
+import { launchPeerBrowser, olderExtension } from "../extension/fixtures";
 import { popupUrl } from "../extension/helpers";
 import {
 	createVault,
 	expect,
+	expectPaired,
 	gotoSync,
+	openDevicesPage,
 	type Peer,
 	PW,
 	pairWithPhone,
@@ -23,7 +25,7 @@ const NEW_PW = "Hq7-rT3-wZ8-pL2-kV6";
 
 /** The inviter flow, with the master password this device uses now. */
 async function inviteWith(page: Page, password: string): Promise<string> {
-	// "Add a device" before there is a group, "Add another device" once there is one.
+	// "Add a device", before there is a group and once there is one.
 	await page
 		.getByRole("button", { name: /^Add (a|another) device$/i })
 		.last()
@@ -69,7 +71,7 @@ test("a new device's record reaches a third device and marks it confirmed", asyn
 	await approve(ext.page);
 
 	const panel = await syncPanel(ext2);
-	await expect(panel.getByText(/3 devices/)).toBeVisible({ timeout: 90_000 });
+	await expectPaired(panel, 3, 90_000);
 	await expect(panel.getByText("Not confirmed")).toHaveCount(0);
 	await expect(panel.getByText("Enter your master password to finish securing sync")).toHaveCount(
 		0,
@@ -110,7 +112,8 @@ test("a device added after a password change is confirmed on one still on the ol
 	await joinWith(ext2.page, await inviteWith(ext.page, PW), PW);
 	await approve(ext.page);
 
-	// The password changes on the first browser only.
+	// The password changes on the first browser only. Settings' tabs are one step back from Devices.
+	await ext.page.getByRole("button", { name: "Go back", exact: true }).click();
 	await ext.page.getByRole("button", { name: "Security", exact: true }).click();
 	await ext.page.getByRole("button", { name: "Change", exact: true }).first().click();
 	await ext.page.getByLabel("Current password", { exact: true }).fill(PW);
@@ -120,13 +123,14 @@ test("a device added after a password change is confirmed on one still on the ol
 	await expect(ext.page.getByText("Master password updated.")).toBeVisible();
 
 	await ext.page.getByRole("button", { name: "Sync", exact: true }).click();
+	await openDevicesPage(ext.page);
 	const code = await inviteWith(ext.page, NEW_PW);
 	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
 	await joinWith(mobile.page, code, NEW_PW);
 	await approve(ext.page);
 
 	const panel = await syncPanel(ext2);
-	await expect(panel.getByText(/3 devices/)).toBeVisible({ timeout: 90_000 });
+	await expectPaired(panel, 3, 90_000);
 	await expect(panel.getByText("Not confirmed")).toHaveCount(0);
 	await expect(
 		panel.getByText("Your master password was changed on another device. Change it here too."),
@@ -138,7 +142,7 @@ test("a device added after a password change is confirmed on one still on the ol
 test("a released extension and the current app pair and sync both ways", async ({ mobile }) => {
 	const old = olderExtension();
 	test.skip(!old.path, old.why);
-	const older = await launchExtensionContext(undefined, old.path ?? undefined);
+	const older = await launchPeerBrowser(undefined, old.path ?? undefined);
 	try {
 		const page = await older.context.newPage();
 		await page.goto(`chrome-extension://${older.extensionId}/options.html`);

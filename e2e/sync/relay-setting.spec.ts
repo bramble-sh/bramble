@@ -68,7 +68,7 @@ async function restartSync(phone: Peer): Promise<void> {
 
 const openRelayField = async (phone: Peer) => {
 	await gotoSync(phone.page);
-	// Device sync's, which comes before the mailbox card's.
+	// The Devices page's Advanced.
 	await phone.page
 		.getByRole("button", { name: /Advanced/i })
 		.first()
@@ -126,6 +126,8 @@ test("an address that can't be a relay is refused in words, not swapped for the 
 	await restartSync(mobile);
 
 	await gotoSync(mobile.page);
-	await expect(mobile.page.getByText("sync error: the relay URL isn't valid")).toBeVisible();
+	await expect(
+		mobile.page.getByText("Not syncing: the Nostr relay URL under Advanced isn't valid."),
+	).toBeVisible();
 	expect(hostedSockets()).toBe(0);
 });

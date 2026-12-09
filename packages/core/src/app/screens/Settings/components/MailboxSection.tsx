@@ -1,25 +1,25 @@
 import { i18n } from "@lingui/core";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Mail, RefreshCw } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useCan, usePlatform } from "../../../../context/PlatformContext";
 import { usePrefs } from "../../../../hooks/usePrefs";
 import { useVaultRegistry } from "../../../../hooks/useVaultRegistry";
 import {
-	type MailboxStatusRecord,
 	type MembersResponse,
 	mailboxStatusKey,
 	parseMailboxServer,
 } from "../../../../sync/mailbox";
-import { formatAgo } from "../../../../util/format-date";
-import { AdvancedDisclosure } from "../../../components/ui/advanced-disclosure";
 import { Button } from "../../../components/ui/button";
 import { InlineConfirm } from "../../../components/ui/inline-confirm";
+import { PillTab, PillTabs } from "../../../components/ui/segmented";
 import { TextField } from "../../../components/ui/text-field";
 import { Toggle } from "../../../components/ui/toggle";
+import { cn } from "../../../components/ui/utils";
 import { useMailboxStatus } from "../../../hooks/useMailboxStatus";
+import { MailboxStatusText } from "../sync/mailbox-status";
+import { useOpenSyncPage } from "../sync/sync-pages";
 import { HostedAccount, HostedSignIn } from "./MailboxAccount";
-import { Row, Section } from "./primitives";
+import { Section } from "./primitives";
 
 type Member = MembersResponse["members"][number];
 const DAY_MS = 86_400_000;
@@ -75,10 +75,11 @@ export function MailboxCheckIn({ member }: { member: Member | undefined }) {
 }
 
 /**
- * The mailbox card on the Sync tab (docs/mailbox-service.md): sync between
- * devices that are never online together. Bramble's mailbox is the default; a server of one's
- * own sits under Advanced, which starts open while the hosted service is off. Before this vault
- * syncs with another device there's no group to make a mailbox for, so it shows disabled.
+ * The Sync tab's Mailbox page (docs/mailbox-service.md): sync between devices that are never
+ * online together. Two tabs pick where it lives, Bramble's (the default) or a server of one's
+ * own, and a dot marks the one in use; while the hosted service is off there are no tabs, only
+ * the server. Before this vault syncs with another device there's no group to make a mailbox for,
+ * so it shows disabled.
  */
 export function MailboxSection({ connected }: { connected: boolean }) {
 	const { t } = useLingui();
@@ -89,12 +90,15 @@ export function MailboxSection({ connected }: { connected: boolean }) {
 	const hosted = useCan("mailboxHosted");
 	const status = useMailboxStatus(activeId);
 	const config = prefs.mailbox;
-	const [advancedOpen, setAdvancedOpen] = useState(!hosted && !config);
+	// Until one is picked, the tab follows the group's mailbox, which may load after the first render.
+	const [picked, setTab] = useState<Where | null>(null);
+	const tab = picked ?? config?.kind ?? "hosted";
 	const [url, setUrl] = useState(config?.kind === "custom" ? config.url : "");
 	const [token, setToken] = useState("");
 	const [error, setError] = useState<"url" | "token" | null>(null);
 	const [syncing, setSyncing] = useState(false);
 	const [confirmStop, setConfirmStop] = useState(false);
+	const openPage = useOpenSyncPage();
 
 	if (!enabled || !shell.mailboxSyncNow) return null;
 
@@ -105,7 +109,6 @@ export function MailboxSection({ connected }: { connected: boolean }) {
 			return;
 		}
 		setError(null);
-		setAdvancedOpen(false);
 		void update("mailbox", parsed.config);
 	};
 
@@ -120,45 +123,37 @@ export function MailboxSection({ connected }: { connected: boolean }) {
 		}
 	};
 
-	const statusLine = (record: MailboxStatusRecord) => {
-		switch (record.status) {
-			case "synced":
-				return <Trans>Synced through the mailbox {formatAgo(record.at)}</Trans>;
-			case "waiting":
-				return <Trans>Waiting for another device to add this one</Trans>;
-			case "retry":
-				return <Trans>Can't reach the mailbox; trying again soon</Trans>;
-			case "collect_only":
-				return <Trans>The mailbox only delivers right now</Trans>;
-			case "quota_exceeded":
-				return <Trans>The mailbox is full</Trans>;
-			case "account_required":
-				return <Trans>Add an account number to start the mailbox</Trans>;
-			case "account_unknown":
-				return <Trans>The mailbox doesn't recognize this account number</Trans>;
-			case "token_required":
-				return <Trans>The server didn't accept the access token</Trans>;
-			case "https_required":
-				return <Trans>This device needs an https:// address for the mailbox</Trans>;
-			case "untrusted_certificate":
-				return <Trans>This device doesn't trust the mailbox's certificate</Trans>;
-			case "other_vault":
-				return (
-					<Trans>
-						This device uses the mailbox for another vault. Turn it off there to use it here.
-					</Trans>
-				);
-			case "off":
-				return <Trans>Off on this device</Trans>;
-		}
-	};
+	// The mailbox is the group's, so there is nothing to sign in for until a device is added.
+	const notConnected = (
+		<button
+			type="button"
+			onClick={() => openPage("devices")}
+			className="text-xs font-medium text-tint-ink hover:underline underline-offset-2"
+		>
+			<Trans>Add a device first</Trans>
+		</button>
+	);
 
-	const notConnected = <Trans>Connect a device to enable the mailbox.</Trans>;
+	const inUse: Where | null = config && connected ? config.kind : null;
+	// A group already on Bramble's mailbox keeps its tab while new sign-ins are off.
+	const tabs = hosted || inUse === "hosted";
+	const shown: Where = tabs ? tab : "custom";
+	const why = !inUse && (
+		<p className="text-sm">
+			<Trans>
+				Your devices sync directly when they're online at the same time. The mailbox keeps changes
+				in between, so a device that's been off for days still catches up.
+			</Trans>
+		</p>
+	);
 
-	const advanced = (
-		<AdvancedDisclosure open={advancedOpen} onOpenChange={setAdvancedOpen} className="space-y-3">
+	const serverForm = (
+		<div className="space-y-3">
+			<p className="text-xs text-muted-foreground">
+				<Trans>Run the mailbox on a server of your own. All your devices sync through it.</Trans>
+			</p>
 			<TextField
-				label={t`Mailbox server`}
+				label={t`Server address`}
 				value={url}
 				onChange={(e) => setUrl(e.target.value)}
 				disabled={!connected}
@@ -169,7 +164,7 @@ export function MailboxSection({ connected }: { connected: boolean }) {
 				}
 			/>
 			<TextField
-				label={t`Access token (only for your own server)`}
+				label={t`Access token, if your server uses one`}
 				type="password"
 				value={token}
 				onChange={(e) => setToken(e.target.value)}
@@ -180,69 +175,128 @@ export function MailboxSection({ connected }: { connected: boolean }) {
 					) : undefined
 				}
 			/>
-			<Button size="sm" onClick={save} disabled={!connected}>
+			{!connected && <p className="text-xs text-muted-foreground">{notConnected}</p>}
+			<Button variant="primary" onClick={save} disabled={!connected}>
 				<Trans>Use this server</Trans>
 			</Button>
-		</AdvancedDisclosure>
+		</div>
+	);
+
+	const inUsePanel = config && (
+		<>
+			<div className="flex items-center gap-2 text-sm">
+				<span
+					aria-hidden
+					className={cn(
+						"size-2 shrink-0 rounded-full",
+						status?.status === "synced" || status?.status === "waiting"
+							? "bg-success"
+							: "bg-warning",
+					)}
+				/>
+				<span className="min-w-0 flex-1">
+					{status ? <MailboxStatusText record={status} /> : <Trans>On</Trans>}
+				</span>
+				<button
+					type="button"
+					onClick={() => void syncNow()}
+					disabled={syncing}
+					className="shrink-0 text-sm font-medium text-tint-ink hover:underline underline-offset-2 disabled:opacity-60"
+				>
+					{syncing ? <Trans>Syncing…</Trans> : <Trans>Sync now</Trans>}
+				</button>
+			</div>
+			{config.kind === "hosted" ? (
+				<Section title={t`Account`}>
+					<HostedAccount record={status?.account} />
+				</Section>
+			) : (
+				<Section title={t`Server`}>
+					<p className="text-sm text-muted-foreground font-mono break-all">{config.url}</p>
+				</Section>
+			)}
+			<Section title={t`This device`}>
+				<div className="flex items-center justify-between gap-3">
+					<p className="text-sm font-medium">{t`Use the mailbox on this device`}</p>
+					<Toggle
+						checked={!prefs.mailboxOff}
+						onChange={(on) => void update("mailboxOff", !on)}
+						label={t`Use the mailbox on this device`}
+					/>
+				</div>
+			</Section>
+			<div className="pt-6">
+				<InlineConfirm
+					variant="destructiveOutline"
+					armed={confirmStop}
+					onArmedChange={setConfirmStop}
+					prompt={<Trans>Every device stops syncing through it.</Trans>}
+					confirmLabel={<Trans>Stop</Trans>}
+					onConfirm={() => update("mailbox", null)}
+					trigger={(arm) => (
+						<button
+							type="button"
+							onClick={arm}
+							className="text-sm font-medium text-destructive hover:underline underline-offset-2"
+						>
+							<Trans>Stop using the mailbox</Trans>
+						</button>
+					)}
+				/>
+			</div>
+		</>
+	);
+
+	const tabLabel = (where: Where, label: ReactNode) => (
+		<span className="inline-flex items-center gap-1.5">
+			{inUse === where && (
+				<>
+					<span
+						aria-hidden
+						className={cn(
+							"size-1.5 shrink-0 rounded-full",
+							// The chosen pill is filled with the text colour: a green that holds on it.
+							shown === where
+								? "bg-[color-mix(in_oklab,var(--success),var(--background)_45%)]"
+								: "bg-success",
+						)}
+					/>
+					<span className="sr-only">
+						<Trans>In use:</Trans>
+					</span>
+				</>
+			)}
+			{label}
+		</span>
 	);
 
 	return (
-		<Section icon={<Mail className="w-4 h-4 text-primary" />} title={t`Mailbox`}>
-			<p className="text-sm text-muted-foreground">
-				<Trans>
-					Sync even when your devices are never online at the same time. The server only holds
-					encrypted changes, and deletes them once every device has them.
-				</Trans>
-			</p>
-			{config && connected && (
+		<div className="space-y-4 pt-4">
+			{tabs && (
+				<PillTabs>
+					<PillTab active={shown === "hosted"} onClick={() => setTab("hosted")}>
+						{tabLabel("hosted", <Trans>Hosted by Bramble</Trans>)}
+					</PillTab>
+					<PillTab active={shown === "custom"} onClick={() => setTab("custom")}>
+						{tabLabel("custom", <Trans>Self-hosted</Trans>)}
+					</PillTab>
+				</PillTabs>
+			)}
+			{shown === inUse ? (
+				inUsePanel
+			) : shown === "hosted" ? (
 				<>
-					<div className="text-xs text-muted-foreground font-mono">
-						{config.kind === "custom" ? config.url : t`Bramble Mailbox`}
-					</div>
-					<div className="flex items-center justify-between gap-2">
-						<span className="text-sm">{status ? statusLine(status) : null}</span>
-						<Button
-							variant="secondary"
-							size="sm"
-							onClick={() => void syncNow()}
-							disabled={syncing}
-							className="gap-1.5"
-						>
-							<RefreshCw className="w-3.5 h-3.5" /> <Trans>Sync now</Trans>
-						</Button>
-					</div>
-					{config.kind === "hosted" && <HostedAccount record={status?.account} />}
-					<Row
-						icon={<Mail className="w-4 h-4 text-primary" />}
-						title={t`Use the mailbox on this device`}
-						subtitle={t`Your other devices keep using it. Off here, this device syncs only when it's online with them.`}
-					>
-						<Toggle
-							checked={!prefs.mailboxOff}
-							onChange={(on) => void update("mailboxOff", !on)}
-							label={t`Use the mailbox on this device`}
-						/>
-					</Row>
-					<InlineConfirm
-						variant="destructiveOutline"
-						armed={confirmStop}
-						onArmedChange={setConfirmStop}
-						prompt={<Trans>Every device stops syncing through it.</Trans>}
-						confirmLabel={<Trans>Stop</Trans>}
-						onConfirm={() => update("mailbox", null)}
-						trigger={(arm) => (
-							<Button variant="secondary" size="sm" onClick={arm} className="text-muted-foreground">
-								<Trans>Stop using the mailbox</Trans>
-							</Button>
-						)}
-					/>
+					{why}
+					<HostedSignIn disabledReason={connected ? undefined : notConnected} />
+				</>
+			) : (
+				<>
+					{!tabs && why}
+					{serverForm}
 				</>
 			)}
-			{hosted && (!config || !connected) && (
-				<HostedSignIn disabledReason={connected ? undefined : notConnected} />
-			)}
-			{!hosted && !connected && <p className="text-xs text-muted-foreground">{notConnected}</p>}
-			{advanced}
-		</Section>
+		</div>
 	);
 }
+
+type Where = "hosted" | "custom";
