@@ -32,6 +32,8 @@ const h = vi.hoisted(() => ({
 	endFails: false,
 	/** What the Rust side answers to "is the vault locked?". */
 	locked: true,
+	/** Thrown by the next session start, as one refusing its relay address does. */
+	startFails: null as Error | null,
 }));
 
 vi.mock("./link-peers", async (importOriginal) => ({
@@ -72,6 +74,9 @@ vi.mock("@core/vault-format", async (importOriginal) => ({
 vi.mock("@core/sync/transport/roster-sync", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@core/sync/transport/roster-sync")>()),
 	startRosterSync: async (opts: Record<string, (...a: never[]) => unknown>) => {
+		const fails = h.startFails;
+		h.startFails = null;
+		if (fails) throw fails;
 		h.starts.push(opts);
 		// The relay session is started first; its callbacks are the ones these tests drive. Both
 		// sessions share one apply chain, so either would do.
@@ -206,6 +211,7 @@ beforeEach(() => {
 	h.ended.length = 0;
 	h.endFails = false;
 	h.locked = true;
+	h.startFails = null;
 	vi.stubGlobal("crypto", { randomUUID: () => "id", getRandomValues: (a: Uint8Array) => a });
 });
 
@@ -424,6 +430,25 @@ describe("the relay", () => {
 		await startSession(await loadRoster());
 
 		expect(h.starts[0]?.relayUrl).toBe("wss://bramble-relay.flythenimbus.workers.dev");
+	});
+
+	// For the Devices page, which says why on its status line until a start succeeds.
+	it("records that an address that can't be a relay stopped sync, until a start succeeds", async () => {
+		h.meta.set(VAULT_REGISTRY_KEY, registry(VAULT_A));
+		h.meta.set("active-vault", VAULT_A);
+		enrol(VAULT_A);
+		h.meta.set("sync.relay", "relay.example.com");
+		h.startFails = new Error("the relay URL isn't valid: check it under Advanced");
+		h.locked = false;
+		const mod = await loadRoster();
+		await mod.maybeStartRosterSync();
+		expect(h.meta.get(`sync.stopped:${VAULT_A}`)).toBe("relay");
+		expect(h.starts).toHaveLength(0);
+
+		h.meta.set("sync.relay", "wss://relay.example.com");
+		await mod.restartRosterSync();
+		expect(h.meta.has(`sync.stopped:${VAULT_A}`)).toBe(false);
+		expect(h.starts).toHaveLength(2);
 	});
 });
 

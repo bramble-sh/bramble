@@ -52,6 +52,7 @@ const mirrorCall = () =>
 					ciphertext: string;
 					vaultId: string;
 					vaultName?: string;
+					vaultColor?: string;
 					listedVaultIds?: string[];
 					identities: unknown[];
 				};
@@ -184,6 +185,21 @@ describe("desktopAutofill", () => {
 		invoke.mockClear();
 		await personal().setIndex([login]);
 		expect(mirrorCall()?.mirror.vaultName).toBe("Vault 2");
+	});
+
+	it("hands over the vault's colour, so the sheet is in its tint, and none for a vault without", async () => {
+		onMac(true);
+		meta.set(VAULT_REGISTRY_KEY, {
+			vaults: [{ id: "v1", label: "Personal", number: 1, createdAt: 1, color: "sky" }],
+		});
+		await personal().setIndex([login]);
+		expect(mirrorCall()?.mirror.vaultColor).toBe("sky");
+		meta.set(VAULT_REGISTRY_KEY, {
+			vaults: [{ id: "v1", label: "Personal", number: 1, createdAt: 1, color: "chartreuse" }],
+		});
+		invoke.mockClear();
+		await personal().setIndex([login]);
+		expect(mirrorCall()?.mirror.vaultColor).toBeUndefined();
 	});
 
 	it("names a vault the picker is not listing, so the sheet never shows a blank", async () => {

@@ -311,13 +311,17 @@ test.describe("granting the permission at link time", () => {
 	test("first run: the app comes forward, approves first and waits for the browser", async ({
 		ext,
 	}) => {
+		// The website's puzzle, on the Sync list's Browsers row.
+		const puzzle = await desk<boolean>(`
+			await front();
+			await click(/^Settings$/);
+			await click(/^Sync$/);
+			return [...document.querySelectorAll("svg > title")].some((t) => t.textContent === "Browser extension");
+		`);
+		expect(puzzle).toBe(true);
 		await desktopConnect();
-		// The website's puzzle, and no code for an extension from before the emoji.
-		const section = await desk<{ puzzle: boolean; text: string }>(`return {
-			puzzle: [...document.querySelectorAll("svg > title")].some((t) => t.textContent === "Browser extension"),
-			text: text(),
-		};`);
-		expect(section.puzzle).toBe(true);
+		// No code for an extension from before the emoji.
+		const section = await desk<{ text: string }>(`return { text: text() };`);
 		expect(section.text).not.toMatch(/older extension|Show a code/);
 
 		// Whoever pressed Link is looking at the browser: the app has to come to them.
@@ -693,20 +697,20 @@ test.describe("a link per vault", () => {
 		await expect(popup.getByText(inSecond)).not.toBeVisible();
 	});
 
-	test("a browser shows once on the desktop, and removing it there ends its sync and its link", async ({
+	test("a browser shows on both Devices and Browsers, and removing it under Devices ends its sync and its link", async ({
 		ext,
 	}) => {
 		// Earlier tests leave browsers on this vault: count from here.
 		const before = await desktopSyncRows();
 		await linkAndJoin(ext);
 		expect(await ext.storedKeys("desktopLink:")).toHaveLength(1);
-		// Once it syncs over the link, it is listed with the other devices and not again.
+		// Once it syncs over the link, it is listed with the other devices, and stays under Browsers.
 		await expect
 			.poll(async () => (await desktopSyncRows()).devices, { timeout: 30_000 })
 			.toBe(before.devices + 1);
 		await expect
 			.poll(async () => (await desktopSyncRows()).browsers, { timeout: 30_000 })
-			.toBe(before.browsers);
+			.toBe(before.browsers + 1);
 
 		await desktopRemoveBrowsers();
 		expect(await desktopSyncRows()).toEqual({ browsers: 0, devices: 0 });

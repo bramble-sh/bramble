@@ -40,7 +40,7 @@ import { blobArrived } from "@core/sync/blob-arrivals";
 import { answerBlobStatus } from "@core/sync/blob-status";
 import { mergeRosterIntoGroup, withSyncGroupLock } from "@core/sync/group-lock";
 import { activeDevices, mayEnroll, mergeRosters } from "@core/sync/roster";
-import { syncKeyFor } from "@core/sync/sync-keys";
+import { noteSyncStart, syncKeyFor } from "@core/sync/sync-keys";
 import {
 	type BlobSyncSession,
 	startBlobSync,
@@ -366,9 +366,16 @@ async function startRoster(): Promise<void> {
 
 	await loadLinkDevices();
 	void endRemovedLinks(vaultId).catch(() => {});
+	// A browser on this machine syncs over the link only, never the relay.
+	const relaySession = await startRosterSync({ ...common, skipPeer: onTheLink }).catch(
+		async (e) => {
+			await noteSyncStart(desktopStorage, vaultId, relay, false);
+			throw e;
+		},
+	);
+	await noteSyncStart(desktopStorage, vaultId, relay, true);
 	rosterSessions = [
-		// A browser on this machine syncs over the link only, never the relay.
-		await startRosterSync({ ...common, skipPeer: onTheLink }),
+		relaySession,
 		// Browsers paired to this app, over the pipe they already have. Started second so a relay
 		// failure does not cost the local peers, which are the ones that work offline.
 		await startRosterSync({

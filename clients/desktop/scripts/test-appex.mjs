@@ -24,6 +24,7 @@ try {
 		[join(src, "VaultCopies.swift"), "VaultCopiesTests.swift"],
 		[join(src, "AppSession.swift"), "AppSessionTests.swift"],
 		[join(shared, "AutofillMatch.swift"), "AutofillMatchTests.swift"],
+		[join(shared, "AutofillTheme.swift"), "AutofillThemeTests.swift"],
 	];
 	for (const [file, tests] of suites) {
 		const bin = join(out, tests.replace(".swift", ""));

@@ -18,16 +18,17 @@ function symbolsIn(text: string): string {
 
 // ---- desktop ----
 
-/** Settings > Sync > Connect a browser, past the master-password gate, to the open link window. */
+/** Settings > Sync > Browsers > Connect a browser, past the master-password gate, to the open
+ * link window. */
 export async function desktopConnect(): Promise<void> {
 	await desk(`
 		await front();
-		if (!find(/^Connect a browser$/, "p,span,div")) {
+		if (!find(/^Connect a browser$/)) {
 			// A dialog still waiting on a browser that went away: cancel it, as a person would.
 			if (find(/^Cancel$/)) await click(/^Cancel$/);
-			else { await click(/^Settings$/); await click(/^Sync$/); }
+			else { await click(/^Settings$/); await click(/^Sync$/); await click(/^Browsers/); }
 		}
-		await click(/^Connect$/);
+		await click(/^Connect a browser$/);
 		await waitFor(() => find(/Confirm it.s you/, "h2"));
 		await fillPasswords(${JSON.stringify(DESKTOP_PW)});
 		await click(/^Continue$/);
@@ -167,36 +168,37 @@ export async function desktopConnectedBrowsers(): Promise<number> {
 	);
 }
 
-/** What the open vault's Settings > Sync lists: browsers under Browser extension, which are the
- * linked ones that don't sync, and the other devices it syncs with. */
+/** What the open vault's Settings > Sync lists: on Browsers, every linked browser, and on Devices,
+ * the other devices it syncs with (every row but this device's). */
 export async function desktopSyncRows(): Promise<{ browsers: number; devices: number }> {
 	return desk(`
 		await front();
-		if (!find(/^Connect a browser$/, "p,span,div")) { await click(/^Settings$/); await click(/^Sync$/); }
-		const labels = [...document.querySelectorAll("button")].filter(visible).map((b) => b.getAttribute("aria-label") || "");
-		return {
-			browsers: labels.filter((l) => l === "Disconnect this browser").length,
-			devices: labels.filter((l) => l.startsWith("Remove ")).length,
-		};
+		const labels = () => [...document.querySelectorAll("button")].filter(visible).map((b) => b.getAttribute("aria-label") || "");
+		await click(/^Settings$/); await click(/^Sync$/); await click(/^Browsers/);
+		await waitFor(() => find(/^Connect a browser$/));
+		const browsers = labels().filter((l) => l === "Disconnect this browser").length;
+		await click(/^Go back$/); await click(/^Devices/);
+		await waitFor(() => find(/^Advanced$/));
+		const devices = [...document.querySelectorAll("button")]
+			.filter(visible)
+			.filter((b) => (b.getAttribute("aria-label") || "").startsWith("Options for "))
+			.filter((b) => !(b.closest("li")?.textContent || "").includes("This device")).length;
+		return { browsers, devices };
 	`);
 }
 
-/** Remove every other device the open vault syncs with, then any browser still listed under
- * Browser extension, from its Settings, confirming each in its own row: an armed row shows its
- * confirm where the trigger was. */
+/** Remove every other device the open vault syncs with (Settings > Sync > Devices, each from its
+ * menu), then any browser still listed under Browsers, confirming each in its own row: an armed
+ * row shows its confirm where the trigger was. */
 export async function desktopRemoveBrowsers(): Promise<void> {
 	await desk(`
 		await front();
-		if (!find(/^Connect a browser$/, "p,span,div")) { await click(/^Settings$/); await click(/^Sync$/); }
-		const confirmEach = async (isTrigger, confirmText) => {
+		// Arm a row with \`arm\`, then press its confirm.
+		const confirmEach = async (nextRow, arm, confirmText) => {
 			for (let i = 0; i < 50; i++) {
-				const trigger = [...document.querySelectorAll("button")]
-					.filter(visible)
-					.find((b) => isTrigger(b.getAttribute("aria-label") || ""));
-				if (!trigger) return;
-				const row = trigger.parentElement;
-				trigger.click();
-				await sleep(150);
+				const row = nextRow();
+				if (!row) return;
+				await arm(row);
 				const confirm = await waitFor(() =>
 					[...row.querySelectorAll("button")].filter(visible).find((b) => confirmText.test(b.textContent.trim())),
 				);
@@ -204,8 +206,31 @@ export async function desktopRemoveBrowsers(): Promise<void> {
 				await sleep(300);
 			}
 		};
-		await confirmEach((l) => l.startsWith("Remove "), /^Remove$/);
-		await confirmEach((l) => l === "Disconnect this browser", /^Disconnect$/);
+		const buttons = () => [...document.querySelectorAll("button")].filter(visible);
+		await click(/^Settings$/); await click(/^Sync$/); await click(/^Devices/);
+		await waitFor(() => find(/^Advanced$/));
+		await confirmEach(
+			() => buttons()
+				.find((b) => (b.getAttribute("aria-label") || "").startsWith("Options for ") && !(b.closest("li")?.textContent || "").includes("This device"))
+				?.closest("li"),
+			async (row) => {
+				[...row.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") || "").startsWith("Options for ")).click();
+				await sleep(150);
+				(await waitFor(() => [...row.querySelectorAll("[role=menuitem]")].find((b) => /^Remove$/.test(b.textContent.trim())))).click();
+				await sleep(150);
+			},
+			/^Remove$/,
+		);
+		await click(/^Go back$/); await click(/^Browsers/);
+		await waitFor(() => find(/^Connect a browser$/));
+		await confirmEach(
+			() => buttons().find((b) => b.getAttribute("aria-label") === "Disconnect this browser")?.closest("li"),
+			async (row) => {
+				[...row.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Disconnect this browser").click();
+				await sleep(150);
+			},
+			/^Disconnect$/,
+		);
 	`);
 }
 
@@ -271,6 +296,7 @@ export async function linkFromSetup(page: Page): Promise<string> {
 export async function linkFromSettings(popup: Page): Promise<string> {
 	await popup.getByRole("button", { name: "Settings" }).click();
 	await popup.getByRole("button", { name: "Sync", exact: true }).click();
+	await popup.getByRole("button", { name: /^Desktop app/ }).click();
 	await popup.getByRole("button", { name: "Link", exact: true }).click();
 	await expect(popup.getByText("Check these match your desktop app")).toBeVisible({
 		timeout: 20_000,

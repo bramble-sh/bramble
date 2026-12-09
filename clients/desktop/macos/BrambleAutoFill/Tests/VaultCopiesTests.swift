@@ -37,6 +37,11 @@ struct VaultCopiesTests {
 		let unnamed = try! JSONDecoder().decode(VaultCopy.self, from: Data(#"{"iv":"I","ciphertext":"C","vaultId":"v4","vaultName":" "}"#.utf8))
 		check(menuLabel(unnamed) == "Unnamed vault", "a vault with no name")
 
+		// The vault's colour comes with its copy, for the sheet's tint; a copy without one has none.
+		let sky = try! JSONDecoder().decode(VaultCopy.self, from: Data(#"{"iv":"I","ciphertext":"C","vaultColor":"sky"}"#.utf8))
+		check(sky.vaultColor == "sky", "the vault's colour")
+		check(unnamed.vaultColor == nil, "no colour for a vault without one")
+
 		// Before the first write after updating, the single copy lists no passkeys: it may hold one.
 		let legacy = try! JSONDecoder().decode(VaultCopy.self, from: Data(#"{"iv":"I","ciphertext":"C"}"#.utf8))
 		check(chooseCopy([legacy], vaultId: nil, credentialIds: ["A"]) != nil, "the single copy from before")

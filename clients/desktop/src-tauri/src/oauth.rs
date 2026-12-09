@@ -150,9 +150,10 @@ pub async fn bind(p: Provider) -> Res<(TcpListener, String)> {
     Ok((listener, format!("http://127.0.0.1:{port}/")))
 }
 
-/// The page the browser lands on. Bramble's own look (the setup screen's "Vault ready": a 64 px
-/// primary tile, a 24 px medium title, a 14 px muted line, values from `@vault/theme`), following
-/// the OS theme since it can't know the app's. Self-contained: the listener closes after it.
+/// The page the browser lands on. Bramble's own look (the setup screen's "Vault ready": a check in
+/// the tint on a quiet round tile, a bold title, a muted line, the app's greys from
+/// packages/core/src/styles/theme.css), following the OS theme since it can't know the app's.
+/// Self-contained: the listener closes after it.
 fn page(signed_in: bool) -> String {
     let (title, body, icon) = if signed_in {
         (
@@ -173,19 +174,26 @@ fn page(signed_in: bool) -> String {
             .replace('>', "&gt;")
     };
     let (title, body) = (escape(crate::i18n::t(title)), escape(crate::i18n::t(body)));
+    // As the app's finished screens (GlyphHeader.tsx's DoneMark): a check in the tint on a quiet
+    // tile. A failure's cross is the page's own ink.
+    let tone = if signed_in {
+        "var(--ink)"
+    } else {
+        "var(--foreground)"
+    };
     format!(
         r#"<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{title}</title>
 <style>
-:root {{ color-scheme: light dark; --background: oklch(98.5% 0 0); --foreground: oklch(20.5% 0 0); --primary: oklch(20.5% 0 0); --primary-foreground: #fff; --muted-foreground: oklch(52% 0 0); }}
-@media (prefers-color-scheme: dark) {{ :root {{ --background: oklch(20.5% 0 0); --foreground: oklch(97% 0 0); --primary: oklch(97% 0 0); --primary-foreground: oklch(20.5% 0 0); --muted-foreground: oklch(70.8% 0 0); }} }}
+:root {{ color-scheme: light dark; --background: #fff; --foreground: oklch(21% 0.0144 255); --muted: oklch(55% 0.024 255 / 0.13); --muted-foreground: oklch(52% 0.0192 255); --ink: oklch(43% 0.10875 12); }}
+@media (prefers-color-scheme: dark) {{ :root {{ --background: oklch(22.5% 0.0096 255); --foreground: oklch(97% 0.0048 255); --muted: oklch(70% 0.024 255 / 0.2); --muted-foreground: oklch(72% 0.0192 255); --ink: oklch(82% 0.075 12); }} }}
 * {{ box-sizing: border-box; }}
-body {{ margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; font: 16px/1.5 ui-sans-serif, system-ui, sans-serif; color: var(--foreground); background: var(--background) linear-gradient(to bottom right, var(--background), var(--background), color-mix(in oklab, var(--primary) 5%, transparent)); }}
+body {{ margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; font: 16px/1.5 ui-sans-serif, system-ui, sans-serif; color: var(--foreground); background: var(--background); }}
 main {{ width: 100%; max-width: 36rem; text-align: center; }}
-.icon {{ display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 16px; margin-bottom: 16px; color: var(--primary-foreground); background: linear-gradient(to bottom right, var(--primary), color-mix(in oklab, var(--primary) 80%, transparent)); }}
-h1 {{ margin: 0 0 8px; font-size: 24px; line-height: 32px; font-weight: 500; }}
-p {{ margin: 0; font-size: 14px; line-height: 20px; color: var(--muted-foreground); }}
+.icon {{ display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%; margin-bottom: 14px; color: {tone}; background: var(--muted); }}
+h1 {{ margin: 0 0 6px; font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.012em; }}
+p {{ margin: 0; font-size: 15px; line-height: 22px; color: var(--muted-foreground); }}
 </style>
-<main><div class="icon"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{icon}</svg></div><h1>{title}</h1><p>{body}</p></main>"#
+<main><div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{icon}</svg></div><h1>{title}</h1><p>{body}</p></main>"#
     )
 }
 

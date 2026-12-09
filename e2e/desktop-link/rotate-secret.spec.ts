@@ -62,6 +62,7 @@ test("the desktop rotates, and a linked browser links again keeping what it chan
 	// again under the desktop's new key.
 	await popup.getByRole("button", { name: "Settings" }).click();
 	await popup.getByRole("button", { name: "Sync", exact: true }).click();
+	await popup.getByRole("button", { name: /^Desktop app/ }).click();
 	await popup.getByRole("button", { name: "Disconnect" }).last().click();
 	await popup.getByRole("button", { name: "Stop using the app" }).click();
 	await popup.getByRole("button", { name: "Go to vault" }).click();

@@ -11,6 +11,7 @@ import type {
 import { PREF_AUTOFILL_QUICKTYPE } from "@core/hooks/usePrefs";
 import { buildProviderMirror, passwordSlotPayload } from "@core/vault/provider-mirror";
 import type { SshKeyForAgent } from "@core/vault/ssh-keys";
+import { parseVaultColor, type VaultColor } from "@core/vault/vault-colors";
 import {
 	displayLabel,
 	listedVaults,
@@ -30,7 +31,9 @@ const onMac = () =>
  * What the app calls the vault next to its brand, so the sheet names the one it unlocks, and the
  * vaults the picker lists, so copies of any other vault are pruned.
  */
-async function pickerView(vaultId: string): Promise<{ name?: string; listed: string[] }> {
+async function pickerView(
+	vaultId: string,
+): Promise<{ name?: string; color?: VaultColor; listed: string[] }> {
 	const registry = parseRegistry(await desktopStorage.getMeta(VAULT_REGISTRY_KEY));
 	const vaults = listedVaults(registry);
 	const listedAt = vaults.findIndex((v) => v.id === vaultId);
@@ -39,6 +42,7 @@ async function pickerView(vaultId: string): Promise<{ name?: string; listed: str
 	const record = listedAt >= 0 ? vaults[listedAt] : registry.vaults[index];
 	return {
 		name: record ? displayLabel(record, index) : undefined,
+		color: parseVaultColor(record?.color),
 		listed: vaults.map((v) => v.id),
 	};
 }
@@ -64,6 +68,8 @@ async function mirrorForProvider(entries: IndexEntry[], vaultId: string): Promis
 			ciphertext: enc.ciphertext,
 			vaultId,
 			vaultName: picker.name,
+			// The sheet draws in the vault's tint, as the app does; none is Bramble's own.
+			vaultColor: picker.color,
 			// Off, every vault's login and code suggestions leave macOS, not only this vault's.
 			suggestLogins: quickType,
 			listedVaultIds: picker.listed,

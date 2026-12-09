@@ -74,6 +74,7 @@ function compile(arch) {
 			join(shared, "AutofillCore.swift"),
 			join(shared, "AutofillMatch.swift"),
 			join(shared, "AutofillStyle.swift"),
+			join(shared, "AutofillTheme.swift"),
 			join(shared, "Totp.swift"),
 			join(ffi, "vault_crypto.swift"),
 		],
@@ -108,5 +109,11 @@ execFileSync("xcrun", [
 	"--output-directory",
 	resources,
 ]);
+
+// The app's two typefaces, which AutofillTheme.swift registers for the extension alone, with their
+// licence (the SIL OFL asks that it travel with the fonts).
+for (const file of ["InterVariable.ttf", "Nunito-wght.ttf", "Inter-OFL.txt", "Nunito-OFL.txt"]) {
+	copyFileSync(join(shared, "Fonts", file), join(resources, file));
+}
 
 console.error(`build-appex: ${appex} (${arches.join(", ")}, unsigned)`);

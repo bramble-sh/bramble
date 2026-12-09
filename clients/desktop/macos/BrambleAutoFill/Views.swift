@@ -1,38 +1,44 @@
-// The AutoFill extension's screens, styled like the app: its theme tokens (light and dark from
-// packages/theme/theme.css), the Bramble glyph, and the iOS extension's rows and search.
+// The AutoFill extension's screens, drawn as the app draws: its colours, tint, tiles and fonts
+// (AutofillTheme.swift, shared with iOS), the Bramble glyph, and the app's unlock screen, list rows,
+// search field and pill buttons. One surface: no card behind the form, no box around each row.
 
 import AppKit
 import SwiftUI
 
 extension Color {
-	fileprivate init(rgb: UInt32) {
-		self.init(
-			.sRGB, red: Double((rgb >> 16) & 0xff) / 255, green: Double((rgb >> 8) & 0xff) / 255,
-			blue: Double(rgb & 0xff) / 255)
-	}
-
-	fileprivate init(light: UInt32, dark: UInt32) {
+	fileprivate init(light: RGBA, dark: RGBA) {
 		self.init(
 			nsColor: NSColor(name: nil) { appearance in
-				let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-				let rgb = isDark ? dark : light
-				return NSColor(
-					srgbRed: CGFloat((rgb >> 16) & 0xff) / 255, green: CGFloat((rgb >> 8) & 0xff) / 255,
-					blue: CGFloat(rgb & 0xff) / 255, alpha: 1)
+				let c = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+				return NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: c.a)
 			})
 	}
 }
 
 enum Theme {
-	static let background = Color(light: 0xFA_FA_FA, dark: 0x17_17_17)
-	static let card = Color(light: 0xFF_FF_FF, dark: 0x21_21_21)
-	static let input = Color(light: 0xFF_FF_FF, dark: 0x2A_2A_2A)
-	static let chip = Color(light: 0xF5_F5_F5, dark: 0x2E_2E_2E)
-	static let border = Color(light: 0xD4_D4_D4, dark: 0x36_36_36)
-	static let foreground = Color(light: 0x17_17_17, dark: 0xF5_F5_F5)
-	static let muted = Color(light: 0x69_69_69, dark: 0xA1_A1_A1)
-	static let destructive = Color(light: 0xC8_1E_1E, dark: 0xF8_71_71)
+	static let background = Color(light: Palette.light.background, dark: Palette.dark.background)
+	static let foreground = Color(light: Palette.light.foreground, dark: Palette.dark.foreground)
+	static let muted = Color(light: Palette.light.muted, dark: Palette.dark.muted)
+	static let border = Color(light: Palette.light.border, dark: Palette.dark.border)
+	static let fill = Color(light: Palette.light.fill, dark: Palette.dark.fill)
+	static let fieldBorder = Color(light: Palette.light.fieldBorder, dark: Palette.dark.fieldBorder)
+	static let primary = Color(light: Palette.light.primary, dark: Palette.dark.primary)
+	static let onPrimary = Color(light: Palette.light.onPrimary, dark: Palette.dark.onPrimary)
+	static let destructive = Color(light: Palette.light.destructive, dark: Palette.dark.destructive)
+	/// The open vault's tint, or Bramble's own: words that act. The glyph is in the text's colour.
+	static var ink: Color { Color(light: Tint.ink(sheetTint, dark: false), dark: Tint.ink(sheetTint, dark: true)) }
+
+	/// An entry's soft tile and its letters, by its name, as in the app's list.
+	static func tile(_ name: String) -> (fill: Color, ink: Color) {
+		let light = EntryTile.colors(name, dark: false)
+		let dark = EntryTile.colors(name, dark: true)
+		return (Color(light: light.fill, dark: dark.fill), Color(light: light.ink, dark: dark.ink))
+	}
 }
+
+/// The colour of the vault the sheet is showing (its copy's `vaultColor`), set before a sheet is
+/// built, as the app tints itself in the shown vault's colour. Nil is Bramble's own.
+var sheetTint: String?
 
 /// Settings' Text size in the desktop app (docs/display-accessibility.md), which writes it to the
 /// shared container: macOS has no text size of its own to follow. Read when a sheet is built.
@@ -49,9 +55,21 @@ func readAppTextScale(in container: URL?) -> CGFloat {
 }
 
 extension Font {
-	/// The system font at `size` points at the default text size, times the app's Text size.
+	/// Inter at `size` points at the default text size, times the app's Text size.
 	static func app(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-		.system(size: size * appTextScale, weight: weight)
+		let css: Double =
+			switch weight {
+			case .semibold: 600
+			case .bold: 700
+			case .medium: 500
+			default: 400
+			}
+		return Font(BrambleFonts.font(size: size * appTextScale, weight: css))
+	}
+
+	/// Nunito, bold, for a title.
+	static func heading(_ size: CGFloat) -> Font {
+		Font(BrambleFonts.font(size: size * appTextScale, weight: 700, heading: true))
 	}
 }
 
@@ -87,18 +105,18 @@ private struct Header: View {
 		VStack(spacing: 0) {
 			HStack(spacing: 10) {
 				Glyph(size: 22)
-				Text(title).font(.app(15, weight: .semibold)).foregroundColor(Theme.foreground)
+				Text(title).font(.heading(16)).foregroundColor(Theme.foreground)
 				if let vault {
 					Text(verbatim: "·").font(.app(15)).foregroundColor(Theme.muted.opacity(0.5))
 					if others.isEmpty {
-						Text(vault).font(.app(15)).foregroundColor(Theme.muted).lineLimit(1)
+						Text(vault).font(.app(14)).foregroundColor(Theme.muted).lineLimit(1)
 					} else {
 						Menu {
 							ForEach(others, id: \.id) { other in
 								Button(other.name) { onSwitch(other.id) }
 							}
 						} label: {
-							Text(vault).font(.app(15)).lineLimit(1)
+							Text(vault).font(.app(14)).lineLimit(1)
 						}
 						.menuStyle(.borderlessButton)
 						.fixedSize()
@@ -106,40 +124,57 @@ private struct Header: View {
 					}
 				}
 				Spacer(minLength: 8)
-				Button("Cancel", action: onCancel).buttonStyle(.plain).foregroundColor(Theme.muted)
+				Button("Cancel", action: onCancel).buttonStyle(TextButtonStyle())
 					.keyboardShortcut(.cancelAction)
 			}
 			.padding(.horizontal, 18).padding(.vertical, 12)
-			Rectangle().fill(Theme.border).frame(height: 1).opacity(0.6)
+			Rectangle().fill(Theme.border).frame(height: 1)
 		}
 	}
 }
 
+/// The app's pill: black on light, white on dark; or, not filled, an outline.
 private struct PrimaryButtonStyle: ButtonStyle {
 	var filled = true
 	func makeBody(configuration: Configuration) -> some View {
 		configuration.label
-			.font(.app(13, weight: .semibold))
-			.frame(maxWidth: .infinity).padding(.vertical, 9)
-			.foregroundColor(filled ? Theme.background : Theme.foreground)
-			.background(filled ? Theme.foreground : Color.clear)
-			.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-			.overlay(
-				RoundedRectangle(cornerRadius: 8, style: .continuous)
-					.stroke(filled ? Color.clear : Theme.border, lineWidth: 1))
-			.opacity(configuration.isPressed ? 0.8 : 1)
+			.font(.app(14, weight: .semibold))
+			.frame(maxWidth: .infinity).padding(.vertical, 10)
+			.foregroundColor(filled ? Theme.onPrimary : Theme.foreground)
+			.background(filled ? Theme.primary : Color.clear)
+			.clipShape(Capsule())
+			.overlay(Capsule().stroke(filled ? Color.clear : Theme.border, lineWidth: 1))
+			.opacity(configuration.isPressed ? 0.88 : 1)
+			.scaleEffect(configuration.isPressed ? 0.98 : 1)
+			.contentShape(Capsule())
+	}
+}
+
+/// Words that act, in the tint, as the app's Cancel and links are.
+private struct TextButtonStyle: ButtonStyle {
+	func makeBody(configuration: Configuration) -> some View {
+		configuration.label
+			.font(.app(14, weight: .medium))
+			.foregroundColor(Theme.ink)
+			.padding(.vertical, 4).padding(.horizontal, 6)
+			.opacity(configuration.isPressed ? 0.7 : 1)
 			.contentShape(Rectangle())
 	}
 }
 
-private struct Card<Content: View>: View {
-	@ViewBuilder let content: Content
-	var body: some View {
-		content
-			.padding(16)
-			.background(Theme.card)
-			.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-			.overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.border, lineWidth: 1))
+/// The app's field: a soft fill inside an edge that clears 3:1. A search field is a pill.
+private struct FieldBox: ViewModifier {
+	var capsule = false
+	@ViewBuilder func body(content: Content) -> some View {
+		// The edge inside the shape, as a CSS border is. A pill is a circular-cornered rectangle
+		// whose radius clamps to half its height: Capsule's own stroke draws a stray edge at each end.
+		let shape =
+			capsule
+			? RoundedRectangle(cornerRadius: 999, style: .circular)
+			: RoundedRectangle(cornerRadius: 12, style: .continuous)
+		content.padding(.horizontal, capsule ? 14 : 12).padding(.vertical, 9)
+			.background(Theme.fill, in: shape)
+			.overlay(shape.strokeBorder(Theme.fieldBorder, lineWidth: 1))
 	}
 }
 
@@ -149,7 +184,7 @@ private struct Hoverable: ViewModifier {
 
 	func body(content: Content) -> some View {
 		content
-			.background(hovering ? Theme.chip : Color.clear)
+			.background(hovering ? Theme.fill : Color.clear)
 			.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 			.onHover { inside in
 				hovering = inside
@@ -163,20 +198,25 @@ extension View {
 	fileprivate func hoverable() -> some View { modifier(Hoverable()) }
 }
 
+/// The app's list row: a round tile, the name over its detail, a fill under the pointer, and a
+/// hairline under it from where the text starts.
 private struct Row: View {
 	let badge: AnyView
+	/// The tile's colours: an entry's by its name, or the quiet grey of one that isn't an entry.
+	var tile: (fill: Color, ink: Color) = (Theme.fill, Theme.foreground)
 	let title: String
 	let subtitle: String
 	@State private var hovering = false
 	var body: some View {
-		HStack(spacing: 10) {
+		HStack(spacing: 11) {
 			badge
+				.foregroundColor(tile.ink)
 				.frame(width: badgeSize, height: badgeSize)
-				.background(Theme.chip)
-				.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+				.background(tile.fill)
+				.clipShape(Circle())
 			VStack(alignment: .leading, spacing: 1) {
 				// Larger text wraps rather than cutting a name short.
-				Text(title).font(.app(13, weight: .semibold)).foregroundColor(Theme.foreground)
+				Text(title).font(.app(14, weight: .semibold)).foregroundColor(Theme.foreground)
 					.lineLimit(appTextScale > 1.05 ? nil : 1)
 				if !subtitle.isEmpty {
 					Text(subtitle).font(.app(12)).foregroundColor(Theme.muted)
@@ -185,12 +225,14 @@ private struct Row: View {
 			}
 			Spacer(minLength: 0)
 		}
-		.padding(8)
-		.background(hovering ? Theme.chip : Theme.card)
+		.padding(.horizontal, 8).padding(.vertical, 8)
+		.background(hovering ? Theme.fill : Color.clear)
 		.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-		.overlay(
-			RoundedRectangle(cornerRadius: 10, style: .continuous)
-				.stroke(hovering ? Theme.muted.opacity(0.5) : Theme.border, lineWidth: 1))
+		.overlay(alignment: .bottom) {
+			Rectangle().fill(Theme.border).frame(height: 1)
+				.padding(.leading, badgeSize + 19).padding(.trailing, 8)
+				.opacity(hovering ? 0 : 1)
+		}
 		.contentShape(Rectangle())
 		.onHover { inside in
 			hovering = inside
@@ -246,20 +288,25 @@ struct UnlockView: View {
 			Header(
 				title: "Bramble", vault: model.vault, others: model.others, onSwitch: model.onSwitch,
 				onCancel: model.onCancel)
-			VStack(spacing: 14) {
-				Glyph(size: 44).padding(.top, 4)
+			// The app's unlock screen: the glyph, the vault it opens, what it asks for, then the form.
+			VStack(spacing: 0) {
+				Glyph(size: 44).padding(.top, 6).padding(.bottom, 10)
+				if let vault = model.vault {
+					Text(vault).font(.heading(22)).foregroundColor(Theme.foreground)
+						.multilineTextAlignment(.center)
+				}
 				Text(
 					model.showPassword
 						? LocalizedStringKey("Enter your master password")
 						: model.watch ? LocalizedStringKey("Unlock with Apple Watch") : LocalizedStringKey("Unlock with Touch ID"))
-					.font(.app(15, weight: .medium)).foregroundColor(Theme.foreground)
-				Card {
-					VStack(spacing: 10) {
-						if model.showPassword { passwordForm } else { touchIdWait }
-					}
+					.font(.app(14)).foregroundColor(Theme.muted)
+					.multilineTextAlignment(.center)
+					.padding(.top, 3).padding(.bottom, 16)
+				VStack(spacing: 10) {
+					if model.showPassword { passwordForm } else { touchIdWait }
 				}
 			}
-			.padding(18)
+			.padding(.horizontal, 22).padding(.vertical, 18)
 		}
 		.frame(width: sheetWidth)
 		.background(Theme.background)
@@ -280,13 +327,15 @@ struct UnlockView: View {
 				model.showPassword = true
 				focused = true
 			}
-			.buttonStyle(PrimaryButtonStyle(filled: false))
+			.buttonStyle(TextButtonStyle())
 		}
 	}
 
 	private var passwordForm: some View {
 		Group {
 			HStack(spacing: 8) {
+				Image(systemName: "lock").font(.app(13)).foregroundColor(Theme.muted)
+					.accessibilityHidden(true)
 				Group {
 					if reveal {
 						TextField("Master password", text: $model.password)
@@ -295,6 +344,7 @@ struct UnlockView: View {
 					}
 				}
 				.textFieldStyle(.plain)
+				.font(.app(14))
 				.focused($focused)
 				.onSubmit(submit)
 				.disabled(model.busy)
@@ -304,10 +354,7 @@ struct UnlockView: View {
 				.buttonStyle(.plain)
 				.accessibilityLabel(reveal ? Text("Hide password") : Text("Show password"))
 			}
-			.padding(9)
-			.background(Theme.input)
-			.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-			.overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.border, lineWidth: 1))
+			.modifier(FieldBox())
 			if let error = model.error {
 				Text(error).font(.app(12)).foregroundColor(Theme.destructive)
 					.frame(maxWidth: .infinity, alignment: .leading)
@@ -325,7 +372,7 @@ struct UnlockView: View {
 						model.watch ? LocalizedStringKey("Use Apple Watch") : LocalizedStringKey("Use Touch ID"),
 						systemImage: gateSymbol)
 				}
-					.buttonStyle(PrimaryButtonStyle(filled: false))
+					.buttonStyle(TextButtonStyle())
 					.disabled(model.busy)
 			}
 		}
@@ -436,7 +483,7 @@ struct LoginListView: View {
 			} else {
 				SearchField(placeholder: String(localized: "Search logins"), query: $query)
 				ScrollView {
-					LazyVStack(alignment: .leading, spacing: 6) {
+					LazyVStack(alignment: .leading, spacing: 0) {
 						ForEach(items) { item in itemView(item) }
 					}
 					.padding(.horizontal, 18).padding(.bottom, 14)
@@ -454,21 +501,20 @@ struct LoginListView: View {
 	private func itemView(_ item: Item) -> some View {
 		switch item {
 		case .label(let text):
-			Text(text).font(.app(11, weight: .medium)).foregroundColor(Theme.muted)
-				.padding(.top, 10).padding(.bottom, 2)
+			Text(text).font(.app(12)).foregroundColor(Theme.muted)
+				.padding(.top, 10).padding(.bottom, 2).padding(.leading, 8)
 		case .login(let cred):
 			Button { onSelect(cred) } label: {
 				Row(
-					badge: AnyView(
-						Text(initials(cred.name)).font(.app(12, weight: .semibold))
-							.foregroundColor(Theme.foreground)),
+					badge: AnyView(Text(initials(cred.name)).font(.app(11, weight: .semibold))),
+					tile: Theme.tile(cred.name),
 					title: cred.name, subtitle: cred.username)
 			}
 			.buttonStyle(.plain)
 		case .showAll(let count):
 			Button { showAll = true } label: {
-				Text("Show all items (\(count) more)").font(.app(12, weight: .medium))
-					.foregroundColor(Theme.muted).padding(.vertical, 4).padding(.horizontal, 6)
+				Text("Show all items (\(count) more)").font(.app(13, weight: .medium))
+					.foregroundColor(Theme.ink).padding(.vertical, 4).padding(.horizontal, 8)
 			}
 			.buttonStyle(.plain)
 			.hoverable()
@@ -482,7 +528,8 @@ private struct SearchField: View {
 	var body: some View {
 		HStack(spacing: 6) {
 			Image(systemName: "magnifyingglass").font(.app(12)).foregroundColor(Theme.muted)
-			TextField(placeholder, text: $query).textFieldStyle(.plain).foregroundColor(Theme.foreground)
+			TextField(placeholder, text: $query).textFieldStyle(.plain).font(.app(14))
+				.foregroundColor(Theme.foreground)
 			if !query.isEmpty {
 				Button { query = "" } label: {
 					Image(systemName: "xmark.circle.fill").foregroundColor(Theme.muted)
@@ -491,10 +538,8 @@ private struct SearchField: View {
 				.accessibilityLabel(Text("Clear search"))
 			}
 		}
-		.padding(8)
-		.background(Theme.input)
-		.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-		.overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.border, lineWidth: 1))
+		// The app's search: a pill.
+		.modifier(FieldBox(capsule: true))
 		.padding(.horizontal, 18).padding(.vertical, 12)
 	}
 }
@@ -510,13 +555,11 @@ struct PasskeyPickerView: View {
 		VStack(spacing: 0) {
 			Header(title: String(localized: "Choose a passkey"), onCancel: onCancel)
 			ScrollView {
-				VStack(spacing: 6) {
+				VStack(spacing: 0) {
 					ForEach(choices, id: \.credentialId) { pk in
 						Button { onSelect(pk) } label: {
 							Row(
-								badge: AnyView(
-									Image(systemName: "person.badge.key.fill").font(.app(13))
-										.foregroundColor(Theme.foreground)),
+								badge: AnyView(Image(systemName: "person.badge.key.fill").font(.app(13))),
 								title: pk.userName.isEmpty ? pk.rpId : pk.userName, subtitle: pk.rpId)
 						}
 						.buttonStyle(.plain)
@@ -541,7 +584,8 @@ struct NoticeView: View {
 	var body: some View {
 		VStack(spacing: 14) {
 			Glyph(size: 36).padding(.top, 6)
-			Text(title).font(.app(15, weight: .semibold)).foregroundColor(Theme.foreground)
+			Text(title).font(.heading(19)).foregroundColor(Theme.foreground)
+				.multilineTextAlignment(.center)
 			Text(message).font(.app(13)).foregroundColor(Theme.muted)
 				.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
 			Button("OK", action: onDone).buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction)

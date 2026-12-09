@@ -33,6 +33,10 @@ pub struct Mirror {
     /// What the app calls the vault, for the sheet to show before it unlocks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vault_name: Option<String>,
+    /// The vault's colour (a key such as "sky"), so the sheet is in its tint as the app is.
+    /// Absent for a vault with none, which the sheet draws in Bramble's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vault_color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot: Option<serde_json::Value>,
     #[serde(default)]
@@ -832,7 +836,7 @@ mod tests {
 
     fn mirror() -> Mirror {
         serde_json::from_value(serde_json::json!({
-            "iv": "IV", "ciphertext": "CT", "vaultId": "v1", "vaultName": "Personal",
+            "iv": "IV", "ciphertext": "CT", "vaultId": "v1", "vaultName": "Personal", "vaultColor": "sky",
             "slot": { "saltB64": "s" },
             "passkeyIv": "PIV", "passkeyCiphertext": "PCT",
             "identities": [{ "recordId": "e1", "username": "me", "service": "github.com", "rank": 1700000000 }],
@@ -862,6 +866,7 @@ mod tests {
         assert_eq!(written["ciphertext"], "CT");
         assert_eq!(written["vaultId"], "v1");
         assert_eq!(written["vaultName"], "Personal");
+        assert_eq!(written["vaultColor"], "sky");
         assert_eq!(written["passkeyCiphertext"], "PCT");
         assert_eq!(written["slot"]["saltB64"], "s");
         assert_eq!(written["passkeyCredentialIds"], serde_json::json!(["Y2lk"]));

@@ -219,7 +219,9 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 		_ list: SessionList, _ hosts: [String], _ recordId: String?, codes: Bool, _ container: URL
 	) {
 		let copies = readGroupCopies()
-		vault = copies.first { $0.vaultId == list.vaultId }?.vaultName
+		let shown = copies.first { $0.vaultId == list.vaultId }
+		vault = shown?.vaultName
+		sheetTint = shown?.vaultColor
 		// Another vault isn't open in the app, so choosing one unlocks it here.
 		let others = recordId == nil ? copies.filter { $0.vaultId != nil && $0.vaultId != list.vaultId } : []
 		let creds = list.logins.filter { codes ? $0.hasTotp : $0.hasPassword }.map {
@@ -278,6 +280,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
 	private func open(_ copy: VaultCopy, among copies: [VaultCopy]) {
 		vault = copy.vaultName
+		sheetTint = copy.vaultColor
 		let others = copies.filter { $0.vaultId != copy.vaultId }
 		let policy = copy.vaultId.flatMap(touchIdPolicy)
 		let touchId = canAnswer(.deviceOwnerAuthenticationWithBiometrics)

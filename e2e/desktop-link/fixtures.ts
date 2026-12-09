@@ -199,6 +199,7 @@ async function setUpDesktopVault(): Promise<void> {
 	await desk(`
 		await click(/^Settings$/);
 		await click(/^Sync$/);
+		await click(/^Devices/);
 		await click(/^Advanced$/);
 		await fillLabel(/Nostr relay URL/, ${JSON.stringify(RELAY_URL)});
 		await fillLabel(/TURN \\/ ICE servers URL/, "");

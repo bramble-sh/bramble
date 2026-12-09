@@ -11,6 +11,8 @@ struct VaultCopy: Decodable {
 	let vaultId: String?
 	/// What the app calls the vault, so the sheet can say which one it unlocks.
 	let vaultName: String?
+	/// The vault's colour (a key such as "sky"), so the sheet is in its tint as the app is.
+	let vaultColor: String?
 	let slot: SlotPayload?
 	let passkeyIv: String?
 	let passkeyCiphertext: String?

@@ -2,7 +2,9 @@
 // the hotkey and the native backdrop. The combobox and its actions land next; see
 // docs/desktop-port.md for the interaction model they implement.
 
+import { entryIconStyle } from "@core/app/components/entry-icon";
 import { followDisplay } from "@core/app/display";
+import { showLastTint } from "@core/app/tint";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ArrowDown, ArrowUp, CornerDownLeft, Search } from "lucide-react";
@@ -224,6 +226,9 @@ function Spotlight() {
 		const onShown = () => {
 			setQuery("");
 			setOutcome(null);
+			// The open vault's tint, which the main window keeps in the storage the two share. The
+			// vault may have changed while the panel was hidden.
+			showLastTint();
 			input.current?.focus();
 			// Re-read on every appearance. Tabs are switched while the panel is hidden, so a
 			// target read once would name a page the fill is not going to.
@@ -271,24 +276,36 @@ function Spotlight() {
 			    look past, and on a transparent window it is worse than dead: it is a pane of
 			    blur over whatever they were reading. */}
 			{query.length > 0 && (
-				<div className="border-t border-white/10 py-2">
+				<div className="border-t border-white/10 p-2">
 					{results.length === 0 ? (
-						<p className="px-5 py-3 text-sm text-foreground/70">No matches</p>
+						<p className="px-3 py-3 text-sm text-foreground/70">No matches</p>
 					) : (
 						<ul className="max-h-80 overflow-y-auto">
 							{results.map((match, i) => (
 								<li key={match.id}>
 									{/* Hovering highlights, so pointer and keyboard drive the same selection
-									    rather than each having their own idea of what is current. */}
+									    rather than each having their own idea of what is current. The
+									    highlighted row is the app's open entry: a fill, and a bar in the tint. */}
 									<button
 										type="button"
 										onMouseMove={() => setSelected(i)}
-										className={`w-full flex items-baseline gap-3 px-5 py-2 text-left ${
-											i === selected ? "bg-white/10" : ""
+										className={`relative w-full flex items-center gap-3 rounded-lg px-3 py-1.5 text-left ${
+											i === selected
+												? "bg-white/10 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-tint-ink"
+												: ""
 										}`}
 									>
-										<span className="text-sm truncate">{match.name}</span>
-										<span className="text-xs text-foreground/70 truncate">{match.secondary}</span>
+										<span
+											aria-hidden
+											style={entryIconStyle(match.name)}
+											className="entry-icon flex-none size-7 rounded-full flex items-center justify-center text-[0.62rem] font-semibold"
+										>
+											{match.name.slice(0, 2).toUpperCase()}
+										</span>
+										<span className="min-w-0 flex items-baseline gap-3">
+											<span className="text-sm font-semibold truncate">{match.name}</span>
+											<span className="text-xs text-foreground/70 truncate">{match.secondary}</span>
+										</span>
 									</button>
 								</li>
 							))}
