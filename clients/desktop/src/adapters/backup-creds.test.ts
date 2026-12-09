@@ -149,6 +149,20 @@ describe("desktop backup transport", () => {
 		expect(h.calls[0]?.args).toMatchObject({ vaultId: "v1", method: "PROPFIND", body: null });
 	});
 
+	// The shell holds any other reply to a limit; a whole backup, which a restore downloads, has none.
+	it("tells the shell which reply is a whole backup", async () => {
+		const cfg = forAuthenticatingTransport(
+			toProviderConfig(target, { username: "", password: "" }),
+		);
+		const dav = createTarget(cfg, desktopBackupCreds.transport?.("v1", target));
+		await dav.get("bramble/x.bramble");
+		await dav.list("bramble/").catch(() => {});
+		expect(h.calls.map((c) => [c.cmd, (c.args as { archive?: boolean }).archive])).toEqual([
+			["backup_send", true],
+			["backup_send", false],
+		]);
+	});
+
 	// A WebDAV backup too large for one IPC call: the shell opens the request with the secret,
 	// the body follows in raw chunks, and nothing of it is ever one buffer here.
 	it("streams a body source through the shell in raw chunks", async () => {

@@ -70,7 +70,7 @@ export function createWebdavTarget(
 	async function req(
 		method: string,
 		url: string,
-		init: { body?: HttpRequest["body"]; headers?: Record<string, string> } = {},
+		init: Pick<HttpRequest, "body" | "headers" | "archive"> = {},
 	): Promise<BackupHttpResponse> {
 		const res = await transport.send({ method, url, ...init });
 		if (!res.ok) throw new Error(`WebDAV ${method} failed (${res.status})${reason(res)}`);
@@ -141,7 +141,7 @@ export function createWebdavTarget(
 			}
 		},
 		async get(key) {
-			return (await req("GET", fileUrl(key))).body;
+			return (await req("GET", fileUrl(key), { archive: true })).body;
 		},
 		async list(prefix) {
 			const res = await req("PROPFIND", joinUrl(base, prefix), { headers: { Depth: "1" } });

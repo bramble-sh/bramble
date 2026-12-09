@@ -612,6 +612,7 @@ pub async fn backup_send(
     url: String,
     headers: HashMap<String, String>,
     body: Option<Vec<u8>>,
+    archive: Option<bool>,
 ) -> Res<HttpReply> {
     let params = SendParams {
         vault_id,
@@ -620,6 +621,7 @@ pub async fn backup_send(
         method,
         url,
         headers,
+        archive: archive.unwrap_or(false),
     };
     send(&window, params, body.unwrap_or_default()).await
 }
@@ -703,6 +705,10 @@ struct SendParams {
     method: String,
     url: String,
     headers: HashMap<String, String>,
+    /// The reply is a whole backup, which a restore downloads and which has no size limit. Any
+    /// other reply is held to `net::REPLY_LIMIT`.
+    #[serde(default)]
+    archive: bool,
 }
 
 async fn send(window: &tauri::Window, p: SendParams, body: Vec<u8>) -> Res<HttpReply> {
@@ -732,7 +738,20 @@ async fn send(window: &tauri::Window, p: SendParams, body: Vec<u8>) -> Res<HttpR
 
     // The upload timeout rather than the API one: this is a vault backup over someone's home
     // connection, and it runs with nobody watching.
-    let reply = crate::net::send(&p.method, url, headers, body, crate::net::UPLOAD_TIMEOUT).await?;
+    let limit = if p.archive {
+        u64::MAX
+    } else {
+        crate::net::REPLY_LIMIT
+    };
+    let reply = crate::net::send(
+        &p.method,
+        url,
+        headers,
+        body,
+        crate::net::UPLOAD_TIMEOUT,
+        limit,
+    )
+    .await?;
     // The provider refused the cached token: the caller's retry gets a fresh one.
     if reply.status == 401 {
         TokenCache::global().evict(&key);

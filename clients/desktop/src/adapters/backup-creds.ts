@@ -68,11 +68,13 @@ async function send(
 		url,
 		headers,
 		body,
+		archive,
 	}: {
 		method: string;
 		url: string;
 		headers?: Record<string, string>;
 		body?: Uint8Array | HttpBodySource;
+		archive?: boolean;
 	},
 ): Promise<BackupHttpResponse> {
 	// A body goes as raw IPC bytes, with the rest of the request base64'd into one header (a raw
@@ -90,7 +92,7 @@ async function send(
 		? await invoke<ShellReply>("backup_send_raw", body, {
 				headers: { "x-bramble-request": base64Json(params) },
 			})
-		: await invoke<ShellReply>("backup_send", { ...params, body: null });
+		: await invoke<ShellReply>("backup_send", { ...params, body: null, archive: archive === true });
 	return reply(res);
 }
 

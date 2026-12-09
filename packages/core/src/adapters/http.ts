@@ -46,6 +46,10 @@ export interface HttpRequest {
 	headers?: Record<string, string>;
 	/** Bytes in hand, or a body too large to hold, read on demand (see HttpBodySource). */
 	body?: Uint8Array | HttpBodySource;
+	/** The reply is a whole backup, which a restore downloads and which has no size limit. Any
+	 * other reply is an API answer, a listing or a mailbox message, and a transport may refuse one
+	 * past a limit of its own rather than hold whatever a server sends (the desktop's: 32 MiB). */
+	archive?: boolean;
 }
 
 /**

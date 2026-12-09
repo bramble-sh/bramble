@@ -72,6 +72,18 @@ describe("createS3Target with an injected transport", () => {
 		]);
 	});
 
+	// A transport may cap any other reply; a backup has no size limit.
+	it("marks only the download of a whole backup as one", async () => {
+		const { transport, sent } = recorder(LISTING);
+		const target = createS3Target(CFG, transport);
+		await target.get("bramble/x.bramble");
+		await target.list("bramble/");
+		expect(sent.map((r) => [r.method, r.archive === true])).toEqual([
+			["GET", true],
+			["GET", false],
+		]);
+	});
+
 	it("surfaces a failed status as an error", async () => {
 		const { transport } = recorder("denied", 403);
 		await expect(createS3Target(CFG, transport).get("bramble/x")).rejects.toThrow(/403/);

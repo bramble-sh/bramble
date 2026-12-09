@@ -26,6 +26,7 @@ interface Call {
 	method: string;
 	headers?: Record<string, string>;
 	body?: Uint8Array | HttpBodySource;
+	archive?: boolean;
 }
 
 interface DriveFile {
@@ -100,6 +101,7 @@ export function createGdriveTarget(
 			url,
 			body: init.body,
 			headers: withBearer(init.headers, await token()),
+			...(init.archive ? { archive: true } : {}),
 		});
 		if (res.status === 401 && retry) {
 			accessToken = "";
@@ -222,7 +224,7 @@ export function createGdriveTarget(
 		async get(key) {
 			const [file] = await existing(key, "download");
 			if (!file) throw new Error(`Google Drive download failed (not found: ${key})`);
-			const res = await call(`${API}/${file.id}?alt=media`, { method: "GET" });
+			const res = await call(`${API}/${file.id}?alt=media`, { method: "GET", archive: true });
 			if (!res.ok) throw failure("download", res);
 			return res.body;
 		},

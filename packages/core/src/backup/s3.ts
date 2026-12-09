@@ -80,12 +80,19 @@ export function createS3Target(
 	const base = cfg.endpoint.replace(/\/+$/, "");
 	const objectUrl = (key: string) => `${base}/${cfg.bucket}/${key}`;
 
-	async function send(method: string, url: string, body?: Uint8Array, contentType?: string) {
+	async function send(
+		method: string,
+		url: string,
+		body?: Uint8Array,
+		contentType?: string,
+		archive?: boolean,
+	) {
 		const res = await transport.send({
 			method,
 			url,
 			body,
 			headers: contentType ? { "content-type": contentType } : undefined,
+			...(archive ? { archive } : {}),
 		});
 		if (!res.ok) throw new Error(`S3 ${method} failed (${res.status})`);
 		return res;
@@ -167,7 +174,7 @@ export function createS3Target(
 			else await putInParts(key, body, type);
 		},
 		async get(key) {
-			return (await send("GET", objectUrl(key))).body;
+			return (await send("GET", objectUrl(key), undefined, undefined, true)).body;
 		},
 		async list(prefix) {
 			// Single page (up to 1000 keys), ample for keep-last-N retention.

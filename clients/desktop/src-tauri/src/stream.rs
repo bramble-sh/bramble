@@ -87,6 +87,7 @@ pub fn open_http(
             headers,
             body,
             crate::net::upload_timeout_for(size),
+            crate::net::REPLY_LIMIT,
         )
         .await
     });

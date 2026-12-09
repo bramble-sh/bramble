@@ -16,6 +16,7 @@ interface Call {
 	method: string;
 	headers: Record<string, string>;
 	body?: Uint8Array;
+	archive?: boolean;
 }
 
 const json = <T>(res: HttpResponse): T => JSON.parse(responseText(res) || "{}") as T;
@@ -81,6 +82,7 @@ export function createDropboxTarget(
 			url,
 			body: init.body,
 			headers: withBearer(init.headers, await token()),
+			...(init.archive ? { archive: true } : {}),
 		});
 		if (res.status === 401 && retry) {
 			accessToken = "";
@@ -155,6 +157,7 @@ export function createDropboxTarget(
 			const res = await call(`${CONTENT}/files/download`, {
 				method: "POST",
 				headers: { "Dropbox-API-Arg": JSON.stringify({ path: fullPath(key) }) },
+				archive: true,
 			});
 			if (!res.ok) throw failure("download", res);
 			return res.body;

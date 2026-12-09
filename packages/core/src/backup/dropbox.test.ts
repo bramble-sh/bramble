@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HttpRequest } from "../adapters/http";
 import { createDropboxTarget } from "./dropbox";
 import { PART_SIZE } from "./types";
 import { bytesSource } from "./zip";
@@ -34,6 +35,27 @@ const argOf = (init: RequestInit) =>
 	JSON.parse((init.headers as Record<string, string>)["Dropbox-API-Arg"]!);
 
 describe("createDropboxTarget", () => {
+	// A transport may cap any other reply; a backup has no size limit.
+	it("marks only the download of a whole backup as one", async () => {
+		const sent: HttpRequest[] = [];
+		const t = createDropboxTarget(
+			{ kind: "dropbox", refreshToken: "RT", accessToken: "AT" },
+			{
+				async send(req) {
+					sent.push(req);
+					const body = JSON.stringify({ entries: [], has_more: false });
+					return { status: 200, ok: true, body: new TextEncoder().encode(body) };
+				},
+			},
+		);
+		await t.get("bramble/x.bramble");
+		await t.list("bramble/");
+		expect(sent.map((r) => [r.url.split("/").pop(), r.archive === true])).toEqual([
+			["download", true],
+			["list_folder", false],
+		]);
+	});
+
 	it("uploads to the content endpoint with the app-folder path and bearer auth", async () => {
 		const calls = route(() => ok());
 		const t = createDropboxTarget({ kind: "dropbox", refreshToken: "RT", accessToken: "AT" });

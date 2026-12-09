@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HttpRequest } from "../adapters/http";
 import { createGdriveTarget } from "./gdrive";
 import { PART_SIZE } from "./types";
 import { bytesSource } from "./zip";
@@ -140,6 +141,25 @@ const target = (extra: { path?: string; accessToken?: string } = {}) =>
 const bytes = (...b: number[]) => bytesSource(new Uint8Array(b));
 
 describe("createGdriveTarget", () => {
+	// A transport may cap any other reply; a backup has no size limit.
+	it("marks only the download of a whole backup as one", async () => {
+		const sent: HttpRequest[] = [];
+		const t = createGdriveTarget(
+			{ kind: "gdrive", refreshToken: "RT", accessToken: "AT" },
+			{
+				async send(req) {
+					sent.push(req);
+					const body = JSON.stringify({ files: [{ id: "F1", name: "x.bramble" }] });
+					return { status: 200, ok: true, body: new TextEncoder().encode(body) };
+				},
+			},
+		);
+		await t.get("bramble/x.bramble");
+		await t.list("bramble/");
+		const marked = sent.filter((r) => r.archive === true).map((r) => new URL(r.url).search);
+		expect(marked).toEqual(["?alt=media"]);
+	});
+
 	it("writes a backup into a Bramble folder in My Drive, creating the folders it needs", async () => {
 		const drive = fakeDrive();
 		await target().put("bramble/bramble-x.bramble", bytes(1, 2, 3));

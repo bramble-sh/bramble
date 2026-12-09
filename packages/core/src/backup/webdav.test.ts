@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { HttpRequest } from "../adapters/http";
 import { PART_SIZE } from "./types";
 import { createWebdavTarget } from "./webdav";
 import { bytesSource } from "./zip";
@@ -61,6 +62,24 @@ const CSRF_401 = `<?xml version="1.0" encoding="utf-8"?>
 </d:error>`;
 
 describe("createWebdavTarget", () => {
+	// A transport may cap any other reply; a backup has no size limit.
+	it("marks only the download of a whole backup as one", async () => {
+		const sent: HttpRequest[] = [];
+		const t = createWebdavTarget(CFG, {
+			async send(req) {
+				sent.push(req);
+				const body = '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"/>';
+				return { status: 207, ok: true, body: new TextEncoder().encode(body) };
+			},
+		});
+		await t.get("bramble/x.bramble");
+		await t.list("bramble/");
+		expect(sent.map((r) => [r.method, r.archive === true])).toEqual([
+			["GET", true],
+			["PROPFIND", false],
+		]);
+	});
+
 	// A logged-in browser session for the same host outranks our Basic header on
 	// Nextcloud and then fails its CSRF check, so cookies must never be attached.
 	it("omits ambient cookies on every request", async () => {
