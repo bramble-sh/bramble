@@ -12,7 +12,7 @@ use std::{str::FromStr, sync::Mutex};
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewWindow};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut};
 
 use crate::{lifetime, storage, storage::ops};
 
@@ -54,14 +54,32 @@ pub fn configured(app: &AppHandle) -> Option<String> {
 
 fn resolve(stored: Option<&Value>) -> Option<String> {
     match stored.and_then(Value::as_str) {
-        None => Some(HOTKEY.to_string()),
         Some("") => None,
-        Some(chosen) => Some(chosen.to_string()),
+        Some(chosen) if check(chosen).is_ok() => Some(chosen.to_string()),
+        _ => Some(HOTKEY.to_string()),
+    }
+}
+
+/// Whether `shortcut` may be registered: keys the hotkey library can name, held with Cmd, Ctrl or
+/// Alt. A bare key or Shift alone would fire in the middle of typing in every app, which is why
+/// Settings won't record one either (`shortcutFromKey` in core's util/shortcut.ts).
+fn check(shortcut: &str) -> Result<(), String> {
+    let parsed = Shortcut::from_str(shortcut).map_err(|e| e.to_string())?;
+    if parsed
+        .mods
+        .intersects(Modifiers::SUPER | Modifiers::CONTROL | Modifiers::ALT)
+    {
+        Ok(())
+    } else {
+        Err("a shortcut needs Cmd, Ctrl or Alt".into())
     }
 }
 
 /// Make `shortcut` the only global shortcut, and show it on the menu bar's Quick Access item.
 pub fn apply(app: &AppHandle, shortcut: Option<&str>) -> Result<(), String> {
+    if let Some(shortcut) = shortcut {
+        check(shortcut)?;
+    }
     let shortcuts = app.global_shortcut();
     shortcuts.unregister_all().map_err(|e| e.to_string())?;
     if let Some(shortcut) = shortcut {
@@ -77,11 +95,11 @@ pub fn spotlight_shortcut(app: AppHandle) -> Option<String> {
 }
 
 /// Change the shortcut, or turn it off with `None`. Refused, with the old one kept working, when
-/// the hotkey library can't name the keys or another app already holds them.
+/// `check` refuses it or another app already holds the keys.
 #[tauri::command]
 pub fn spotlight_set_shortcut(app: AppHandle, shortcut: Option<String>) -> Result<(), String> {
     if let Some(chosen) = &shortcut {
-        Shortcut::from_str(chosen).map_err(|e| e.to_string())?;
+        check(chosen)?;
     }
     let previous = configured(&app);
     if let Err(e) = apply(&app, shortcut.as_deref()) {
@@ -301,5 +319,36 @@ mod tests {
         );
         // Not a string: whatever wrote it, the default is the safe reading.
         assert_eq!(resolve(Some(&json!(5))).as_deref(), Some(HOTKEY));
+        // Nor one `check` refuses: the default comes back rather than a key taken from every app.
+        assert_eq!(resolve(Some(&json!("KeyA"))).as_deref(), Some(HOTKEY));
+        assert_eq!(
+            resolve(Some(&json!("Shift+Space"))).as_deref(),
+            Some(HOTKEY)
+        );
+    }
+
+    #[test]
+    fn a_shortcut_needs_cmd_ctrl_or_alt() {
+        for refused in [
+            "KeyA",
+            "Space",
+            "Enter",
+            "Backspace",
+            "Shift+KeyA",
+            "Shift+Tab",
+            "nope",
+        ] {
+            assert!(check(refused).is_err(), "{refused}");
+        }
+        for taken in [
+            HOTKEY,
+            "Alt+Space",
+            "Ctrl+K",
+            "Cmd+Shift+K",
+            "Super+Digit1",
+            "Alt+Shift+F2",
+        ] {
+            assert!(check(taken).is_ok(), "{taken}");
+        }
     }
 }
