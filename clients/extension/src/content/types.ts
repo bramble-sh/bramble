@@ -39,7 +39,6 @@ export interface QueryResult {
 	// The identity last filled on this site, when it is one of `identities`.
 	carriedIdentityId?: string;
 	locked: boolean;
-	hasPotentialMatch: boolean;
 	// The user turned page autofill off: show nothing and stop querying.
 	disabled?: boolean;
 	// A password shaped by the user's generator settings, for a signup form's suggestion.

@@ -1,12 +1,5 @@
-import {
-	AliasError,
-	aliasConfiguredHintKeyFor,
-	clientForConfig,
-	isAliasConfig,
-} from "@core/aliases";
+import { AliasError, clientForConfig, isAliasConfig } from "@core/aliases";
 import { decodeEntriesPayload } from "@core/sync";
-import { listedVaults, parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
-import { extensionStorage } from "../storage";
 import { sendToOffscreen } from "./offscreen-client";
 import { getActiveVaultId } from "./session";
 import { bytesToBase64, readAndDecodeVault } from "./vault-io";
@@ -55,26 +48,6 @@ async function activeConfig() {
  */
 export async function aliasAvailable(): Promise<boolean> {
 	return (await activeConfig()) !== null;
-}
-
-/**
- * Whether any vault on this device is known to have a provider, for the LOCKED case.
- *
- * A locked vault cannot be read at all now that the configuration is synced, so this consults the
- * device-local hint the app writes whenever the answer is known. It decides one thing: whether a
- * signup form's email field is worth offering an unlock row on. Being a cache it can be stale (a
- * provider added on another device is unknown here until this one unlocks and syncs), and the
- * cost of being wrong is one unlock row too many or too few.
- */
-export async function aliasConfiguredAnywhere(): Promise<boolean> {
-	const reg = parseRegistry(await extensionStorage.getMeta(VAULT_REGISTRY_KEY).catch(() => null));
-	for (const v of listedVaults(reg)) {
-		const hint = await extensionStorage
-			.getMeta<boolean>(aliasConfiguredHintKeyFor(v.id))
-			.catch(() => undefined);
-		if (hint === true) return true;
-	}
-	return false;
 }
 
 /** Create one alias for `site`, and return the address. */

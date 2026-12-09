@@ -150,7 +150,7 @@ const mobileAutofillShared: Omit<AutofillAdapter, "setIndex" | "withVault"> = {
 	},
 	async query() {
 		// The in-webview UI never serves OS autofill; the native provider does.
-		return { logins: [], cards: [], otps: [], locked: true, hasPotentialMatch: false };
+		return { logins: [], cards: [], otps: [], locked: true };
 	},
 	async fetchFill() {
 		throw new Error("system autofill is handled by the native iOS provider, not the webview");

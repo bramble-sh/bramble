@@ -332,7 +332,6 @@ const result = (over: Partial<Record<string, unknown>>) => ({
 	cards: [],
 	otps: [],
 	locked: false,
-	hasPotentialMatch: false,
 	// These suites exercise the panel policy, which is what "focus" mode means. The quiet
 	// default is covered by e2e/extension/autofill-inline.spec.ts.
 	trigger: "focus",
@@ -498,7 +497,7 @@ describe("content: refresh the picker on unlock (issue #20)", () => {
 
 		// Locked: focusing the field shows the "Vault locked" row anchored to it.
 		user.focus();
-		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true, hasPotentialMatch: true }) });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true }) });
 		expect(showLocked.mock.calls.at(-1)?.[0]).toBe(user);
 
 		// The user clicks the locked row: the real picker dismisses its host, then reports the field.
@@ -621,9 +620,9 @@ describe("content: strong-password suggestion on signup", () => {
 		showLocked.mockClear();
 		const pass = document.getElementById("pass") as HTMLInputElement;
 		pass.focus();
-		// Locked, and the user even has a saved login for the site (hasPotentialMatch): a signup field
-		// still shows the generated password, since generating one needs no vault.
-		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true, hasPotentialMatch: true }) });
+		// Locked, and treated as a site with a saved login (a locked vault says nothing either way):
+		// a signup field still shows the generated password, since generating one needs no vault.
+		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true }) });
 		expect(showLocked).not.toHaveBeenCalled();
 		const call = showMatches.mock.calls.at(-1);
 		expect(call?.[1]).toBe(pass);
@@ -639,7 +638,7 @@ describe("content: strong-password suggestion on signup", () => {
 		const user = document.getElementById("user") as HTMLInputElement;
 		user.focus();
 
-		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true, hasPotentialMatch: true }) });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true }) });
 		expect(showLocked).not.toHaveBeenCalled();
 		expect(showMatches).not.toHaveBeenCalled();
 
@@ -666,7 +665,7 @@ describe("content: strong-password suggestion on signup", () => {
 		// The module is shared across this suite, so force a fresh direct query rather
 		// than inheriting a cached result from the preceding signup case.
 		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
-		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true, hasPotentialMatch: true }) });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true }) });
 		expect(showLocked.mock.calls.at(-1)?.[0]).toBe(pass);
 	});
 
@@ -1962,9 +1961,8 @@ describe("content: alias refreshes a capture the password suggestion already sta
 	});
 });
 
-// Reported from a real browser: on a signup form with a locked vault the email field offered
-// nothing at all, so there was no way to reach the alias from the field that wants one. The rest
-// of a creation form still gets nothing; this field has something behind the lock now.
+// Locked, a signup form's email field gets nothing, provider or not. An unlock row there only
+// when an alias provider is set up would tell the page that one is.
 describe("content: locked vault on a signup form's email field", () => {
 	beforeEach(() => {
 		vi.useRealTimers();
@@ -2009,14 +2007,12 @@ describe("content: locked vault on a signup form's email field", () => {
 		});
 	}
 
-	it("offers the unlock row when a provider is configured", () => {
+	it("offers nothing, even told a provider is configured", () => {
 		focusEmailLocked(true);
-		expect(showLocked).toHaveBeenCalled();
+		expect(showLocked).not.toHaveBeenCalled();
 	});
 
-	// Someone with no alias provider keeps the old behaviour: an account-creation form is where
-	// you invent a credential, not fill one, so it gets nothing.
-	it("still offers nothing when no provider is configured", () => {
+	it("offers nothing when no provider is configured", () => {
 		focusEmailLocked(false);
 		expect(showLocked).not.toHaveBeenCalled();
 	});
@@ -2719,7 +2715,7 @@ describe("content: the marks after an unlock", () => {
 		send({ type: "AUTOFILL_ENABLED", payload: { enabled: true } });
 		pendingQueryResponses.pop()?.({
 			ok: true,
-			data: result({ trigger: "icon", locked: true, hasPotentialMatch: true }),
+			data: result({ trigger: "icon", locked: true }),
 		});
 		expect(field("user").getAttribute("aria-haspopup")).toBe("listbox");
 
@@ -3160,6 +3156,7 @@ describe("content: the identity menu, its marks and the chip", () => {
 		);
 	});
 
+	// Locked, the login field's mark is drawn with nothing known of the vault: on every site alike.
 	it("draws nothing on an identity field while locked, and keeps a login field's locked row", () => {
 		document.body.insertAdjacentHTML(
 			"afterbegin",
@@ -3167,10 +3164,10 @@ describe("content: the identity menu, its marks and the chip", () => {
 		);
 		invalidatePageFields();
 		$("f").focus();
-		answer({ locked: true, hasPotentialMatch: true, trigger: "icon" });
+		answer({ locked: true, trigger: "icon" });
 		expect(affordance.hasMark($("f"))).toBe(false);
 		expect(affordance.hasMark($("pass"))).toBe(true);
-		answer({ locked: true, hasPotentialMatch: true, trigger: "focus" });
+		answer({ locked: true, trigger: "focus" });
 		dispatchTrustedInteraction("focusin", $("f"));
 		expect(showLocked).not.toHaveBeenCalled();
 		$("pass").focus();

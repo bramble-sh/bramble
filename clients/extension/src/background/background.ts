@@ -9,6 +9,7 @@ import { isBackupTargetsKey } from "@core/backup/config";
 import { onBlobArrived } from "@core/sync/blob-arrivals";
 import { MAILBOX_ALARM } from "@core/sync/mailbox";
 import { api } from "../platform-api";
+import "./autofill-index";
 import { BACKUP_ALARM, runDueBackups, scheduleBackups } from "./backup";
 import "./backup-connect";
 import "./browser-saving";
@@ -23,7 +24,6 @@ import "./webauthn-content-transport";
 import { clearHandoffs } from "../files/idb";
 import { isVaultBlobKey } from "../storage";
 import { isSyncGroupKey } from "../sync/sync-config";
-import { indexHydration } from "./autofill-index";
 import { CLIPBOARD_ALARM, runClipboardClear } from "./clipboard";
 import { ensureOffscreen, sendToOffscreen } from "./offscreen-client";
 import { getLockOnScreenLock, PREF_AUTOLOCK_MINUTES } from "./prefs";
@@ -43,10 +43,10 @@ import { startViewLock } from "./view-lock";
 import { isProviderEnabled, loadProviderEnabled } from "./webauthn-provider";
 import { initWebauthnProxy } from "./webauthn-proxy-init";
 
-// Gate every handler on hydration completing: session VEK, known hostnames, and the
-// passkey-provider opt-in. The last one is in here so a PASSKEY_PROVIDER_SET_ENABLED can never
-// dispatch while its stored value is still in flight and then be clobbered by it.
-const hydrated = Promise.all([sessionHydration, indexHydration, loadProviderEnabled()]);
+// Gate every handler on hydration completing: the session VEK and the passkey-provider opt-in.
+// The latter is in here so a PASSKEY_PROVIDER_SET_ENABLED can never dispatch while its stored
+// value is still in flight and then be clobbered by it.
+const hydrated = Promise.all([sessionHydration, loadProviderEnabled()]);
 setReady(hydrated);
 
 // Resume continuous sync after a service-worker restart if the vault is unlocked,

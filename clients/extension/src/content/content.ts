@@ -872,11 +872,9 @@ const aliasStateFor = new WeakMap<HTMLInputElement, AliasRowState>();
 function isAliasBox(field: HTMLInputElement): boolean {
 	if (aliasStateFor.has(field)) return true;
 	// Cheap refusals first: this runs on keystrokes in any text box once a provider is set.
-	if (!cachedResult?.aliasReady || field.value || field.readOnly || field.disabled) return false;
-	const hasExistingLogins = cachedResult.locked
-		? cachedResult.hasPotentialMatch
-		: cachedResult.logins.length > 0;
-	return shouldSuggestAlias(field, { hasExistingLogins });
+	if (!cachedResult?.aliasReady || cachedResult.locked) return false;
+	if (field.value || field.readOnly || field.disabled) return false;
+	return shouldSuggestAlias(field, { hasExistingLogins: cachedResult.logins.length > 0 });
 }
 
 function focusedAliasBox(): HTMLInputElement | null {
@@ -1069,27 +1067,20 @@ function showLoginPicker(field: HTMLInputElement, logins: MatchSummary[]): void 
 	});
 }
 
+// Locked, the page is told nothing about the vault, so whether this site has a saved login is
+// unknown. Every site is treated as one that might: the same rows and marks everywhere.
+const LOCKED_HAS_LOGINS = true;
+
 /**
  * What to show on `field` while the vault is locked. Generating a strong password needs no vault,
  * so a signup field still gets the suggestion (picking it fills and offers an "Unlock & Save"
  * corner prompt), and the rest of an account-creation form gets nothing at all. Anything else
  * falls back to the "Vault locked" unlock row.
  */
-function showLockedPicker(field: HTMLInputElement, hasPotentialMatch: boolean): void {
-	const suggest = maybeSuggest(field, hasPotentialMatch);
+function showLockedPicker(field: HTMLInputElement): void {
+	const suggest = maybeSuggest(field, LOCKED_HAS_LOGINS);
 	if (suggest) {
 		showMatchesFor([], field, { suggest: { password: suggest.password } });
-		return;
-	}
-	// A signup form's email field, where an alias could be made if the vault were open. The rest
-	// of a creation form still gets nothing, but this field now has something behind the lock, so
-	// suppressing the unlock row would leave the user no way to reach it from here. Unlocking is
-	// what saving the new login is about to ask for anyway.
-	if (
-		cachedResult?.aliasReady &&
-		shouldSuggestAlias(field, { hasExistingLogins: hasPotentialMatch })
-	) {
-		showLockedFor(field);
 		return;
 	}
 	if (!isCreationField(field)) showLockedFor(field);
@@ -1356,10 +1347,9 @@ type FieldOffer = { hint: string; count: number };
  * user configured. It must also not appear where the panel would refuse to draw: a signup form's
  * email box with no alias provider is the main one.
  *
- * Locked and unlocked differ only in what "has a login" means: locked, the page only knows
- * `hasPotentialMatch`; unlocked, the hint is drawn only for a login the field can actually offer.
- * The count is the entries this field would list; a suggestion or an alias is not an entry, and a
- * locked vault does not know how many there are.
+ * Locked, nothing is known of the vault, so every login field gets the unlock hint; unlocked, the
+ * hint is drawn only for a login the field can actually offer. The count is the entries this
+ * field would list; a suggestion or an alias is not an entry, and a locked vault does not say.
  */
 function offerFor(field: HTMLInputElement): FieldOffer | null {
 	if (!cachedResult) return null;
@@ -1379,12 +1369,12 @@ function offerFor(field: HTMLInputElement): FieldOffer | null {
 			return n > 0 ? { hint: t("hintOtp"), count: n } : null;
 		}
 	}
-	const anyLogins = locked ? cachedResult.hasPotentialMatch : cachedResult.logins.length > 0;
+	const anyLogins = locked ? LOCKED_HAS_LOGINS : cachedResult.logins.length > 0;
 	const suggestion = maySuggestPassword(field, anyLogins);
 	if (suggestion) return { hint: t("hintGeneratedPassword"), count: 0 };
-	const alias = cachedResult.aliasReady === true && shouldSuggestAlias(field);
+	const alias = !locked && cachedResult.aliasReady === true && shouldSuggestAlias(field);
 	if (isCreationField(field) && !alias) return null;
-	if (locked) return anyLogins || alias ? { hint: t("hintLocked"), count: 0 } : null;
+	if (locked) return { hint: t("hintLocked"), count: 0 };
 	const visible = visibleLoginsForField(field, cachedResult.logins);
 	if (visible.length > 0) return { hint: t("hintLogins"), count: visible.length };
 	return alias ? { hint: t("hintAlias"), count: 0 } : null;
@@ -1641,7 +1631,7 @@ function handleResult(result: QueryResult | undefined): void {
 	}
 
 	if (result.locked) {
-		showLockedPicker(target, result.hasPotentialMatch);
+		showLockedPicker(target);
 		return;
 	}
 
@@ -1760,7 +1750,7 @@ function openPickerFor(field: HTMLInputElement): void {
 		return;
 	}
 	if (cachedResult.locked) {
-		showLockedPicker(field, cachedResult.hasPotentialMatch);
+		showLockedPicker(field);
 		return;
 	}
 	const kind = fieldKind(getPageFields(), field);
@@ -2283,7 +2273,7 @@ try {
 				// field (or keep the strong-password suggestion, which needs no vault), or hide stale
 				// matches when focus has left. A fresh lock invalidates any pending unlock.
 				if (pickerIsOpen()) {
-					if (focused) showLockedPicker(focused, cachedResult?.hasPotentialMatch ?? false);
+					if (focused) showLockedPicker(focused);
 					else removePicker();
 				}
 				// The marks stay, now offering the unlock.

@@ -144,7 +144,6 @@ function desktopAutofillFor(vaultId?: string): AutofillAdapter {
 			cards: [],
 			otps: [],
 			locked: false,
-			hasPotentialMatch: false,
 		}),
 
 		fetchFill: (): Promise<FillPayload> => {

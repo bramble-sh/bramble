@@ -17,7 +17,7 @@ const messageHandlers = new Map<string, MessageHandler>();
 const prefixHandlers: Array<readonly [string, MessageHandler]> = [];
 const beforeDispatchHandlers: BeforeDispatchHandler[] = [];
 
-// Gates every dispatch on hydration (session VEK + known hostnames) loading once.
+// Gates every dispatch on hydration (session VEK, passkey-provider opt-in) loading once.
 let ready: Promise<unknown> = Promise.resolve();
 
 /** Register a handler for an exact message `type`. */

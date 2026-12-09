@@ -39,7 +39,7 @@ import {
 import { lastNormalWindow, pageBehind } from "../normal-window";
 import { api } from "../platform-api";
 import { isExtensionSender } from "../sender";
-import { aliasAvailable, aliasConfiguredAnywhere, createAlias } from "./alias";
+import { aliasAvailable, createAlias } from "./alias";
 import {
 	type DesktopFill,
 	linkIsHeld,
@@ -79,8 +79,6 @@ import {
 import { bytesToBase64, readAndDecodeVault } from "./vault-io";
 import { armViewGrace } from "./view-lock";
 
-const HOSTNAMES_KEY = "autofill.knownHostnames";
-
 // In-memory caches. The decrypted autofill index is never persisted (plaintext
 // secrets); it stays null after a SW restart until the popup re-pushes it via
 // AUTOFILL_SET_INDEX or it is rebuilt from disk while the VEK is cached. Its
@@ -98,19 +96,6 @@ let hydrationInFlight: Readonly<{
 	revision: number;
 	promise: Promise<boolean>;
 }> | null = null;
-const knownHostnames = new Set<string>();
-/**
- * The locked-state hint registry is best-effort: cap it so a vault with
- * thousands of distinct hostnames (or a hostile one) can't grow the SW heap
- * without bound. Set preserves insertion order, so the oldest-written entry
- * evicts first.
- *
- * Eviction is by write order, not visits: queryResult (the only reader) never
- * records use, and the bulk writers (disk restore, hydration, SET_INDEX)
- * rewrite the whole Set in index order, so past the cap the survivors are the
- * last MAX_KNOWN_HOSTNAMES written in index order. It is not a visit-based LRU.
- */
-const MAX_KNOWN_HOSTNAMES = 1000;
 
 /**
  * The card last filled in a tab, so the rest of that page's card boxes default to it.
@@ -332,18 +317,6 @@ function followUpSlots(
 	return pick ? slots.filter((slot) => pick.kinds.has(detailKind(slot))) : null;
 }
 
-function rememberHostname(hostname: string): void {
-	// Delete-then-add de-dupes and moves this hostname to the tail, so among writes it is the
-	// most-recently-written that survives longest. Not a visit-based LRU: readers never call
-	// this, and hydration rewrites the Set in index order (see MAX_KNOWN_HOSTNAMES).
-	knownHostnames.delete(hostname);
-	if (knownHostnames.size >= MAX_KNOWN_HOSTNAMES) {
-		const oldest = knownHostnames.values().next().value;
-		if (oldest !== undefined) knownHostnames.delete(oldest);
-	}
-	knownHostnames.add(hostname);
-}
-
 function sameOwner(left: AutofillSessionOwner, right: AutofillSessionOwner): boolean {
 	return (
 		left.vaultId === right.vaultId &&
@@ -375,29 +348,11 @@ function publishIndex(
 	return true;
 }
 
-// Load the persisted hostname registry so the locked-state hint survives SW
-// restarts. Awaited (with the session hydration) before any handler runs.
-export const indexHydration = (async () => {
-	try {
-		const r = await api.storage.local.get([HOSTNAMES_KEY]);
-		const hostnames = r[HOSTNAMES_KEY];
-		if (Array.isArray(hostnames)) {
-			for (const h of hostnames) if (typeof h === "string") rememberHostname(h);
-			if (hostnames.length > MAX_KNOWN_HOSTNAMES) await persistKnownHostnames();
-		}
-	} catch (e) {
-		console.warn("[bramble:bg] hostname hydration failed", e);
-	}
-})();
-
-/** Persist the hostname registry so the locked-state hint survives SW restarts. */
-async function persistKnownHostnames(): Promise<void> {
-	try {
-		await api.storage.local.set({ [HOSTNAMES_KEY]: Array.from(knownHostnames) });
-	} catch (e) {
-		console.warn("[bramble:bg] persistKnownHostnames failed", e);
-	}
-}
+// Earlier versions kept every saved login's hostname in plain text, to tell a page while locked
+// whether the user had a login on it. Nothing reads or writes it now.
+void api.storage.local.remove("autofill.knownHostnames").catch((e) => {
+	console.warn("[bramble:bg] removing the old hostname list failed", e);
+});
 
 /** Note the first index with an identity in it: from then on the default-manager switch takes the
  *  browser's address autofill too, so its dropdown stays out of the identity menu's way. */
@@ -426,13 +381,9 @@ export function getIndexEntry(id: string): BrowserIndexEntry | undefined {
 	return currentIndex()?.get(id);
 }
 
-/** Insert a freshly-saved login into the live index and register its hostnames. */
+/** Insert a freshly-saved login into the live index. */
 export async function addLoginEntry(entry: LoginIndexEntry): Promise<void> {
-	const index = currentIndex();
-	if (!index) return;
-	index.set(entry.id, entry);
-	for (const h of entry.hostnames) rememberHostname(h);
-	await persistKnownHostnames();
+	currentIndex()?.set(entry.id, entry);
 }
 
 /** Overwrite a login's cached username/password after a corner-prompt update. */
@@ -477,7 +428,6 @@ function disabledResult(trigger: AutofillTrigger, density: AutofillDensity): Que
 		cards: [],
 		otps: [],
 		locked: false,
-		hasPotentialMatch: false,
 		disabled: true,
 		trigger,
 		density,
@@ -494,17 +444,8 @@ function queryResult(
 	hasIdentity = false,
 ): QueryResult {
 	const index = currentIndex();
-	if (!index || vaultLocked()) {
-		const pageDomain = registrableDomain(hostname);
-		let hasPotentialMatch = false;
-		for (const h of knownHostnames) {
-			if (registrableDomain(h) === pageDomain) {
-				hasPotentialMatch = true;
-				break;
-			}
-		}
-		return { logins: [], cards: [], otps: [], locked: true, hasPotentialMatch };
-	}
+	// Locked, every site gets the same answer: nothing about what the vault holds.
+	if (!index || vaultLocked()) return { logins: [], cards: [], otps: [], locked: true };
 	const logins: MatchSummary[] = [];
 	const cards: MatchSummary[] = [];
 	const otps: MatchSummary[] = [];
@@ -551,7 +492,6 @@ function queryResult(
 		cards,
 		otps,
 		locked: false,
-		hasPotentialMatch: logins.length > 0,
 	};
 	if (hasIdentity) result.identities = identities.sort((a, b) => a.name.localeCompare(b.name));
 	return result;
@@ -713,7 +653,6 @@ async function hydrateIndexForOwner(
 ): Promise<boolean> {
 	try {
 		const blob = await readAndDecodeVault(owner.vaultId);
-		const discoveredHostnames = new Set<string>();
 		if (blob.entriesCiphertext.length === 0) {
 			return publishIndex(owner, revision, new Map());
 		}
@@ -786,7 +725,6 @@ async function hydrateIndexForOwner(
 					autoSubmit: data.autoSubmit,
 					subdomainMatch: data.subdomainMatch,
 				});
-				for (const h of hostnames) discoveredHostnames.add(h);
 			} else if (data.type === "card") {
 				newIndex.set(enc.id, {
 					type: "card",
@@ -808,10 +746,8 @@ async function hydrateIndexForOwner(
 		}
 		if (!publishIndex(owner, revision, newIndex)) return false;
 		await noteIdentities(newIndex.values());
-		for (const hostname of discoveredHostnames) rememberHostname(hostname);
-		await persistKnownHostnames();
-		// A transition while persisting host hints makes this result unavailable to callers; the
-		// next reader will discard the no-longer-owned plaintext index.
+		// A transition during that await makes this result unavailable to callers; the next
+		// reader will discard the no-longer-owned plaintext index.
 		return autofillSessionOwnerIsCurrent(owner);
 	} catch (e) {
 		console.warn("[bramble:bg] hydrateAutofillIndexFromDisk failed", e);
@@ -856,19 +792,13 @@ async function autofillSetIndex(
 		return { ok: false, error: "unavailable" };
 	}
 	const index = new Map<string, BrowserIndexEntry>();
-	knownHostnames.clear();
 	for (const entry of entries) {
 		if (entry.type === "unlock-key") continue;
 		index.set(entry.id, entry);
-		// Register every hostname a login covers so the locked-state hint lights up on all of them.
-		if (entry.type === "login") {
-			for (const h of entry.hostnames) rememberHostname(h);
-		}
 	}
 	cacheRevision++;
 	autofillIndex = { owner, entries: index };
 	await noteIdentities(index.values());
-	await persistKnownHostnames();
 	await scheduleAutoLock();
 	return autofillSessionOwnerIsCurrent(owner) && autofillSessionCapabilityIsCurrent(capability)
 		? { ok: true, data: null }
@@ -1032,14 +962,9 @@ async function autofillQuery(
 		if (hasLogin) result.generated = await generateSuggestion();
 		// Whether an alias row may be offered, decided here for the same reason the master switch
 		// is: a content script is not a trusted context, so the page does not get to assert that a
-		// provider exists. A config read only; nothing is contacted to answer it.
-		//
-		// Locked, the active vault is not knowable (its id lives in session storage and is cleared
-		// on lock), so the question softens to whether any vault has one. All it buys there is an
-		// unlock row on a signup form's email field, which is the way to the alias.
-		if (hasLogin) {
-			result.aliasReady = result.locked ? await aliasConfiguredAnywhere() : await aliasAvailable();
-		}
+		// provider exists. A config read only; nothing is contacted to answer it. Never sent
+		// locked, where it would be all a page could learn of the vault.
+		if (hasLogin && !result.locked) result.aliasReady = await aliasAvailable();
 		// Not a sliding-session touch: a page can make its content script query at will, so only
 		// a fill (a pick) pushes auto-lock back.
 		if (!autofillSessionIsStable(generation)) return { ok: false, error: "unavailable" };

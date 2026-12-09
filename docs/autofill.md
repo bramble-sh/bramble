@@ -112,7 +112,7 @@ Every page-side caller passes the page's port: the content-script query and fill
 authorization, the corner prompt's dedupe and update check (the port is stashed
 with the capture), and the popup's matches for the current tab. `AUTOFILL_FIND`
 takes a hostname only, so it never offers a port-pinned login. Not port-aware:
-the locked-state hint (an eTLD+1 hint only), the desktop app's link query and
+the desktop app's link query and
 panel fill check (`index_store.rs` `query`, `socket.rs` `spotlight_request_fill`,
 which compare bare hostnames), and both mobile providers. Android's
 `AutofillService` gets `webDomain` with no port, and the iOS provider normalizes
@@ -125,8 +125,7 @@ An entry's URL list can contain identifiers for a mobile app rather than a
 website. Bramble never writes these, but importers carry them through verbatim:
 `androidapp://com.example` is Bitwarden's convention, `android://<cert-hash>@com.example`
 is Google Password Manager's. `isAppUri` recognises them and `extractHostname`
-returns empty for them, so they stay out of the match index and out of the
-persisted known-hostname registry.
+returns empty for them, so they stay out of the match index.
 
 Before that, the package name was indexed as if it were a hostname:
 `androidapp://se.skanetrafiken.washington` became the "host"
@@ -747,10 +746,13 @@ dropdown replaces the first rather than silently doing nothing). A value the
 **user** typed is never clobbered by a custom-field fill, though an explicit pick
 does overwrite the login and card fields — that is what choosing an entry means.
 
-When the vault is locked, the query result still carries `hasPotentialMatch`
-(derived by checking known hostnames against the page's registrable domain
-without decrypting the index), enough to show a "locked, unlock to autofill" hint
-without exposing data.
+When the vault is locked, every page gets the same answer: `locked`, and nothing
+about what the vault holds. A page sees whatever Bramble draws on it, so a hint
+that a login exists for this site, or that an alias provider is set up, would be
+read by the page too. Locked, every login field gets the unlock mark and row, and
+the signup scorer treats every site as one with a saved login. There is no list
+of saved sites at rest either: an earlier version kept one in
+`autofill.knownHostnames` for this hint, and the background removes it at start.
 
 ## Capturing a submitted credential
 

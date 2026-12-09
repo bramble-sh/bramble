@@ -120,11 +120,11 @@ async function unlockedWithIndex(): Promise<BackgroundHarness> {
 }
 
 describe("AUTOFILL_SET_INDEX / CLEAR_INDEX", () => {
-	it("SET_INDEX persists known hostnames and arms auto-lock", async () => {
+	it("SET_INDEX arms auto-lock and writes no hostname list", async () => {
 		const bg = await loadBackground({ sessionSeed: { [VEK_KEY]: "SEED" } });
 		const { resp } = await setAutofillIndex(bg, ENTRIES);
 		expect(resp).toEqual({ ok: true, data: null });
-		expect(bg.state.local["autofill.knownHostnames"]).toEqual(["example.com"]);
+		expect(bg.state.local["autofill.knownHostnames"]).toBeUndefined();
 		expect(bg.state.alarms["vault:autolock"]).toBeDefined();
 	});
 
@@ -233,15 +233,14 @@ describe("AUTOFILL_FIND origin gate + matching", () => {
 		expect(resp.data.otps.map((o: any) => o.id)).toEqual(["login2"]);
 	});
 
-	it("reports locked with hasPotentialMatch once the index is gone but the host is known", async () => {
+	it("reports locked, and nothing else, once the index is gone", async () => {
 		const bg = await unlockedWithIndex();
 		await bg.send({ type: "CRYPTO_LOCK" });
 		const { resp } = await bg.send(
 			{ type: "AUTOFILL_FIND", payload: { hostname: "sub.example.com", hasLogin: true } },
 			extensionSender,
 		);
-		expect(resp.data.locked).toBe(true);
-		expect(resp.data.hasPotentialMatch).toBe(true);
+		expect(resp.data).toEqual({ logins: [], cards: [], otps: [], locked: true });
 	});
 });
 
@@ -641,7 +640,6 @@ describe("autofill master switch", () => {
 				cards: [],
 				otps: [],
 				locked: false,
-				hasPotentialMatch: false,
 				disabled: true,
 				trigger: "icon",
 				density: "comfortable",

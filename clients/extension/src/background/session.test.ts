@@ -508,8 +508,6 @@ describe("vault lock state drives query results", () => {
 		);
 		expect(locked.resp.data.locked).toBe(true);
 		expect(locked.resp.data.logins).toHaveLength(0);
-		// Hostname stays registered, so the locked hint still fires for this domain.
-		expect(locked.resp.data.hasPotentialMatch).toBe(true);
 	});
 
 	it("reschedules auto-lock when the timeout pref changes while unlocked", async () => {
