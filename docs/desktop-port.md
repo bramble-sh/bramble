@@ -82,6 +82,12 @@ own WebRTC, the browser link, and the whole release and packaging story below.
   cross-process handoff), hidden and transparent, toggled by `CmdOrCtrl+Shift+Space`, with a
   native `NSVisualEffectView` behind the webview. It collapses to the search row until there
   is a query and grows anchored at its top-left. No results yet: that is the next slice.
+- **Each window calls only its own commands.** build.rs names every command `generate_handler!`
+  registers, so Tauri checks each call against the calling window's capability. The vault
+  window gets all of them, through a `main-window` set build.rs generates, so a new command
+  needs no edit there. The spotlight panel gets only the ones it calls: one it starts calling
+  needs its `allow-` permission in `capabilities/spotlight.json`, which `src/capabilities.test.ts`
+  and `src-tauri/src/window_permissions.rs` check.
 - **The browser link works end to end.** Verified in Vivaldi through both UIs: the desktop
   app shows a code, the extension takes it, and `Test` then reconnects over KK with no code.
   (The code has since given way to an emoji link: see desktop-link-onboarding.md.)

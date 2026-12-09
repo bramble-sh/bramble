@@ -255,9 +255,9 @@ is forwarded. On such a connection:
   on the unlock screen once per request, so choosing another vault there sticks.
 - **Hostile keys can't stall the app.** At most 1024 bcrypt-pbkdf rounds and 8192-bit RSA; beyond
   either, the key is "not supported". Keys are parsed off the main thread.
-- **Only the vault window drives the agent.** Commands this crate defines aren't limited by Tauri's
-  per-window capabilities (`capabilities/spotlight.json`), so every `ssh_agent_*` command refuses
-  any window but the main one, as `backup.rs` does.
+- **Only the vault window drives the agent.** The spotlight panel's capability
+  (`capabilities/spotlight.json`) grants no `ssh_agent_*` command, and each one also refuses any
+  window but the main one, as `backup.rs` does.
 - **Nothing about keys is logged.** No key names, hosts, callers or signed data in `bramble.log`,
   which ends up in bug reports: counts and reasons only.
 

@@ -51,6 +51,9 @@ mod update_log;
 #[cfg(desktop)]
 mod updates;
 mod window_bounds;
+// RuntimeAuthority takes the unresolved ACL only in debug builds.
+#[cfg(all(test, debug_assertions))]
+mod window_permissions;
 
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;

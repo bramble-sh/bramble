@@ -475,10 +475,10 @@ So the stored record is `{ origin, secrets }`, where the origin is
 `scheme://host[:port]` taken from the endpoint or server URL the user configured,
 and `backup_send` refuses any request whose origin differs. The pin lives inside
 an item the webview can neither read nor rewrite, which is what makes it a
-boundary rather than a suggestion. `backup_send` is also main-window only:
-crate commands are not gated by `capabilities/*.json` (those cover plugin
-permissions), so without that check the always-on-top spotlight panel could drive
-it too.
+boundary rather than a suggestion. `backup_send` is also main-window only,
+twice over: the always-on-top spotlight panel's capability
+(`capabilities/spotlight.json`) doesn't grant it, and the command itself refuses
+any window but the main one.
 
 What remains, and is accepted: a compromised webview can still make authenticated
 requests to the user's *own* provider, including deletes. Bounding that would

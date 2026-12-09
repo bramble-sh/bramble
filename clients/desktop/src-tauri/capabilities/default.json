@@ -1,9 +1,10 @@
 {
 	"$schema": "../gen/schemas/desktop-schema.json",
 	"identifier": "default",
-	"description": "Permissions the main vault window needs. Commands defined by this crate (crypto_*, storage_*) are not gated here; only plugin surfaces are.",
+	"description": "Permissions the main vault window needs: every command this crate registers (the main-window set build.rs generates), and the plugin surfaces it uses.",
 	"windows": ["main"],
 	"permissions": [
+		"main-window",
 		"core:default",
 		"clipboard-manager:allow-write-text",
 		"clipboard-manager:allow-read-text",

@@ -1,9 +1,19 @@
 {
 	"$schema": "../gen/schemas/desktop-schema.json",
 	"identifier": "spotlight",
-	"description": "Permissions the quick-access panel needs. Separate from the main window's capability because this one is deliberately narrow: the panel is always-on-top and always alive, so it gets the smallest surface that still lets it dismiss itself and copy a credential. Commands defined by this crate are not gated here; only plugin surfaces are.",
+	"description": "Permissions the quick-access panel needs. Separate from the main window's capability because this one is deliberately narrow: the panel is always-on-top and always alive, so it gets the smallest surface that still lets it dismiss itself and copy a credential. Of this crate's commands it gets only the ones the panel calls.",
 	"windows": ["spotlight"],
 	"permissions": [
+		"allow-spotlight-set-height",
+		"allow-spotlight-search",
+		"allow-spotlight-active-tab",
+		"allow-spotlight-hide",
+		"allow-spotlight-copy-password",
+		"allow-spotlight-copy-totp",
+		"allow-spotlight-request-fill",
+		"allow-spotlight-open-entry",
+		"allow-spotlight-open-main",
+		"allow-autolock-touch",
 		"core:default",
 		"clipboard-manager:allow-write-text",
 		"clipboard-manager:allow-clear"
