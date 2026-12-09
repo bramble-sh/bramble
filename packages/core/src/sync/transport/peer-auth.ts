@@ -125,10 +125,15 @@ export async function currentRoster(
 	return (await readRoster(opts)) ?? opts.roster;
 }
 
-/** Whether a claimed key could be one: base64 as long as this device's own. A relay frame that
- * arrived first, or any other string, isn't worth a handshake. */
+/** Whether a claimed key could be one: base64 as long as this device's own and padded the same, so
+ * as many bytes. A relay frame that arrived first, or any other string, isn't worth a handshake. */
 function keyShaped(claimed: string, own: string): boolean {
-	return claimed.length === own.length && /^[A-Za-z0-9+/]+={0,2}$/.test(claimed);
+	const padding = (b64: string) => /=*$/.exec(b64)?.[0];
+	return (
+		claimed.length === own.length &&
+		padding(claimed) === padding(own) &&
+		/^[A-Za-z0-9+/]+={0,2}$/.test(claimed)
+	);
 }
 
 /** Swap keys, check the roster, and finish the handshake: with members, and with a peer the roster

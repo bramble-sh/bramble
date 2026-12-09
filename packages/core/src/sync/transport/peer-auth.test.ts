@@ -207,6 +207,27 @@ describe("a peer the roster doesn't hold", () => {
 		}
 	});
 
+	it("closes plainly a stray frame as long as a key, which its padding tells apart", async () => {
+		// An encrypted {"resend":true} is 31 bytes: 44 characters of base64, like a 32-byte key, but "==".
+		const own = btoa(String.fromCharCode(...new Uint8Array(32).fill(1)));
+		const stray = btoa(String.fromCharCode(...new Uint8Array(31).fill(2)));
+		expect([own.length, stray.length]).toEqual([44, 44]);
+		for (const authenticate of [
+			(o: PeerAuthOptions, p: PeerSession) => authenticateOrHear(o, p, gate({ awayMs: 600_000 })),
+			(o: PeerAuthOptions, p: PeerSession) => authenticateMember(o, p),
+		]) {
+			const { a, b, closed } = peerPipe();
+			const skip = vi.fn();
+			const reports: string[] = [];
+			b.channel.send(stray);
+			const o = { ...opts(own, [own]), report: (r: string) => void reports.push(r) };
+			expect(await authenticate(o, { ...a, skip })).toBeNull();
+			expect(closed()).toBe(1);
+			expect(skip).not.toHaveBeenCalled();
+			expect(reports).toEqual([]);
+		}
+	});
+
 	it("closes a stranger where the session can't skip", async () => {
 		const { a, b, closed } = peerPipe();
 		b.channel.send("bbbb");
