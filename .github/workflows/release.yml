@@ -57,7 +57,8 @@ jobs:
               echo "::error::$(basename "$artifact") has no .sig; every installed app would refuse this update"
               exit 1
             fi
-            node scripts/verify-updater-signature.mjs "$artifact" "$artifact.sig"
+            # Signed for this release's version too, which installed apps require of an update.
+            node scripts/verify-updater-signature.mjs "$artifact" "$artifact.sig" --version "${TAG%-desktop}"
             verified=$((verified + 1))
           done
 

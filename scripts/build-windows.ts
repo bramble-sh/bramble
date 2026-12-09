@@ -241,7 +241,17 @@ function ciCollectBuild(): void {
 	console.log("build-windows: signing the Authenticode-signed installer for the updater…");
 	execFileSync(
 		"pnpm",
-		["--filter", "@vault/platform-desktop", "exec", "tauri", "signer", "sign", installer],
+		[
+			"--filter",
+			"@vault/platform-desktop",
+			"exec",
+			"tauri",
+			"signer",
+			"sign",
+			"--app-version",
+			v,
+			installer,
+		],
 		{
 			cwd: ROOT,
 			stdio: "inherit",

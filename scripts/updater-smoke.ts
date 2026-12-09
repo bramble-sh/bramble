@@ -10,7 +10,9 @@
 //
 // It advertises the SAME archive under a higher version number. The signature covers the archive's
 // bytes and the version comes from the manifest, so this is a valid update by every check the
-// plugin makes; it just installs what is already installed. That keeps the test to one build. The
+// plugin makes but one: a released app requires the signature to name the version it is offered
+// as (`requireSignedVersion`), which tauri.local-update.conf.json turns off for this build alone.
+// It just installs what is already installed. That keeps the test to one build. The
 // app therefore still reports the old version afterwards and will offer the same update again:
 // expected, and the reason there is a second, two-build step in the docs for confirming the
 // version actually changes.

@@ -77,6 +77,14 @@ node scripts/sigsum-monitor.ts
   hand, for example
   `sigsum-verify -k signing.pub -P sigsum-generic-2025-1 Bramble.app.tar.gz.proof < Bramble.app.tar.gz`.
   Disk images and packages are covered by `SHA256SUMS` only.
+- **The log names an artifact, not its version.** A proof is keyed on the artifact's checksum, so
+  on its own a manifest could offer an older logged release as a newer one. The updater signature
+  closes that: every artifact is signed for its version (`tauri signer sign --app-version`, which
+  `tauri build` does for the macOS archive), the release checks each one before publishing
+  (`verify-updater-signature.mjs --version`), and the app refuses an update whose signature names
+  another version than the manifest offers (`requireSignedVersion`). The Windows installer also
+  refuses to install over a newer version (`allowDowngrades: false`). The same manifest can still
+  keep offering the version you have, which a pull updater can't tell from no release.
 - **It shows everyone got the same build, not that the build matches the source.** That is
   reproducibility's job, which the desktop app does not have yet (docs/reproducible-builds.md).
 - **The extensions and the mobile apps are outside it.** Store-distributed builds go to everyone
@@ -86,7 +94,8 @@ node scripts/sigsum-monitor.ts
 **Testing an update locally.** `pnpm build:macos:local-update` builds with the `update-log-test`
 feature: that build trusts Sigsum's test log and a throwaway key made for it
 (`target/smoke-sigsum-key`), and `pnpm updater:smoke` logs the archive it serves there and puts the
-proof in its manifest, so the whole path runs, proof check included. Anyone can log to the test log,
+proof in its manifest, so the whole path runs, proof check included. It offers the installed
+archive under the next version, so that build alone turns `requireSignedVersion` off. Anyone can log to the test log,
 so such a build must never ship: `release-desktop.mjs` refuses any binary carrying the marker string
 from `update_log.rs`, as it already refuses one built against the local endpoint, and the feature
 does not compile without the key.

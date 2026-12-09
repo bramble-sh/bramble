@@ -1731,10 +1731,22 @@ async function runnerPublishDesktop(version: string, tag: string): Promise<void>
 		run("node scripts/build-macos.ts --bundle-only");
 	}
 
+	// Bound to the version, which installed apps require (`requireSignedVersion`). `tauri build`
+	// binds the macOS archive's itself.
 	const signUpdater = (file: string) =>
 		execFileSync(
 			"pnpm",
-			["--filter", "@vault/platform-desktop", "exec", "tauri", "signer", "sign", resolve(file)],
+			[
+				"--filter",
+				"@vault/platform-desktop",
+				"exec",
+				"tauri",
+				"signer",
+				"sign",
+				"--app-version",
+				version,
+				resolve(file),
+			],
 			{ stdio: ["ignore", "ignore", "inherit"] },
 		);
 
@@ -1777,10 +1789,12 @@ async function runnerPublishDesktop(version: string, tag: string): Promise<void>
 				.map((f) => join(macos, f));
 	for (const artifact of [...archives, ...images, ...windows]) {
 		try {
-			run(`node scripts/verify-updater-signature.mjs ${artifact} ${artifact}.sig`);
+			run(
+				`node scripts/verify-updater-signature.mjs ${artifact} ${artifact}.sig --version ${version}`,
+			);
 		} catch {
 			fail(
-				`${basename(artifact)} does not verify against the updater key in the app; nothing was published`,
+				`${basename(artifact)} does not verify against the updater key in the app, or isn't signed for ${version}; nothing was published`,
 			);
 		}
 	}

@@ -168,6 +168,16 @@ mod tests {
         verify_logged(ARTIFACT, &manifest(PROOF)).unwrap();
     }
 
+    // The log keys a proof on the artifact alone, so it is the signature that ties an artifact to
+    // the version a manifest offers it as. Without that, a manifest could offer an older logged
+    // release as a newer one.
+    #[test]
+    fn an_update_must_be_signed_for_the_version_it_is_offered_as() {
+        let conf: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["plugins"]["updater"]["requireSignedVersion"], true);
+        assert_eq!(conf["bundle"]["windows"]["allowDowngrades"], false);
+    }
+
     /// The first inclusion-proof node with its first hex digit changed.
     fn flip_node_hash(proof: &str) -> String {
         let at = proof.find("node_hash=").expect("proof has a node hash") + "node_hash=".len();

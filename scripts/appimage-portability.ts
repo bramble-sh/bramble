@@ -141,10 +141,24 @@ export function makeAppImagePortable(bundleDir: string, env: NodeJS.ProcessEnv):
 		},
 	});
 
-	// The old .sig covers the old bytes. stdout is only the signature echoed back.
+	// The old .sig covers the old bytes. stdout is only the signature echoed back. Bound to the
+	// version, which installed apps require of an update.
+	const { version } = JSON.parse(
+		readFileSync(new URL("../clients/desktop/src-tauri/tauri.conf.json", import.meta.url), "utf8"),
+	);
 	execFileSync(
 		"pnpm",
-		["--filter", "@vault/platform-desktop", "exec", "tauri", "signer", "sign", image],
+		[
+			"--filter",
+			"@vault/platform-desktop",
+			"exec",
+			"tauri",
+			"signer",
+			"sign",
+			"--app-version",
+			version,
+			image,
+		],
 		{ stdio: ["ignore", "ignore", "inherit"], env },
 	);
 }
