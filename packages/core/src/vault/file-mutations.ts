@@ -16,8 +16,9 @@ import type { VaultEntries } from "./entry-mutations";
  * this module: only the FileSealer from the same platform interprets it.
  *
  * `staged` is an IndexedDB key the extension's UI wrote and its offscreen document reads;
- * `path` is a filesystem path a native uniffi call opens directly; `bytes` is the in-memory
- * case, for small files and tests.
+ * `path` is a filesystem path a native uniffi call opens directly; `granted` is the desktop's
+ * token for a file its shell picked or unpacked, which only the shell can turn back into a path;
+ * `bytes` is the in-memory case, for small files and tests.
  *
  * `blob` is what an `<input type=file>` actually yields, and it exists because no platform
  * here can pick a file by path today: the webview has the bytes and native does not. A
@@ -28,6 +29,7 @@ export type FileSource =
 	| { kind: "blob"; blob: Blob }
 	| { kind: "bytes"; bytes: Uint8Array }
 	| { kind: "path"; path: string; size?: number }
+	| { kind: "granted"; token: string; size?: number }
 	| { kind: "staged"; key: string };
 
 /**
@@ -191,7 +193,7 @@ export class AttachmentEntryGoneError extends Error {
 function sourceSize(source: FileSource): number | undefined {
 	if (source.kind === "blob") return source.blob.size;
 	if (source.kind === "bytes") return source.bytes.length;
-	if (source.kind === "path") return source.size;
+	if (source.kind === "path" || source.kind === "granted") return source.size;
 	return undefined;
 }
 

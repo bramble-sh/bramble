@@ -98,11 +98,15 @@ pub fn open_http(
     })
 }
 
-/// Start an export to `dest`, written aside and renamed into place at the end.
+/// Start an export to the path granted by `shell_choose_save`, written aside and renamed into
+/// place at the end.
 #[tauri::command]
-pub fn shell_export_open(window: tauri::Window, path: String, size: u64) -> Res<u32> {
+pub fn shell_export_open(window: tauri::Window, target: String, size: u64) -> Res<u32> {
     main_only(&window)?;
-    open_file(PathBuf::from(path), size)
+    open_file(
+        crate::path_grants::take(crate::path_grants::Use::Write, &target)?,
+        size,
+    )
 }
 
 fn open_file(dest: PathBuf, size: u64) -> Res<u32> {

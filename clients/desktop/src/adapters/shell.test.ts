@@ -3,12 +3,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Issue #27 on desktop: one VEK for the process, so before the app records a new active vault,
 // the mailbox and P2P must both have stopped writing to the old one, the mailbox first.
 
-const h = vi.hoisted(() => ({ order: [] as string[] }));
+const h = vi.hoisted(() => ({
+	order: [] as string[],
+	calls: [] as { cmd: string; args: unknown }[],
+	replies: {} as Record<string, unknown>,
+	streamed: [] as unknown[],
+}));
 
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.0.0" }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: async () => null }));
+vi.mock("@tauri-apps/api/core", () => ({
+	invoke: async (cmd: string, args: unknown) => {
+		h.calls.push({ cmd, args });
+		return h.replies[cmd] ?? null;
+	},
+}));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ save: async () => null }));
 vi.mock("../sync/bus", () => ({ onSyncEvent: () => () => {}, onSyncStatus: () => () => {} }));
 vi.mock("../sync/keys", () => ({
 	signRoster: vi.fn(),
@@ -27,7 +36,12 @@ vi.mock("../sync/transport", () => ({
 	stopEnrollInvite: vi.fn(),
 	stopSync: vi.fn(),
 }));
-vi.mock("./stream", () => ({ streamInto: async () => null }));
+vi.mock("./stream", () => ({
+	streamInto: async (id: unknown) => {
+		h.streamed.push(id);
+		return null;
+	},
+}));
 vi.mock("./updates", () => ({
 	canSelfUpdate: () => false,
 	desktopUpdates: {},
@@ -63,6 +77,41 @@ const { desktopShell } = await import("./shell");
 
 beforeEach(() => {
 	h.order.length = 0;
+	h.calls = [];
+	h.replies = {};
+	h.streamed = [];
+});
+
+// The shell asks where in its own save dialog and hands back a grant: the webview never names
+// the path an export is written to.
+describe("the desktop shell's exports", () => {
+	const args = (cmd: string) => h.calls.find((c) => c.cmd === cmd)?.args;
+
+	it("asks the shell where, and writes there by its grant", async () => {
+		h.replies.shell_choose_save = "w1";
+		await desktopShell.exportBytes?.("vault.bramble", new Uint8Array([1, 2]), "");
+		expect(args("shell_choose_save")).toEqual({ suggestedName: "vault.bramble" });
+		expect(args("shell_export_bytes")).toEqual({ target: "w1", bytes: [1, 2] });
+	});
+
+	it("copies a KeePass export and streams a backup to the same kind of grant", async () => {
+		h.replies.shell_choose_save = "w2";
+		await desktopShell.exportBytes?.("v.kdbx", { path: "/cache/open/kdbx-1/v.kdbx" } as never, "");
+		expect(args("files_export_kdbx")).toEqual({ src: "/cache/open/kdbx-1/v.kdbx", target: "w2" });
+
+		h.replies.shell_choose_save = "w3";
+		h.replies.shell_export_open = 7;
+		const source = { size: 3, read: async () => new Uint8Array(3) };
+		await desktopShell.exportBytes?.("big.bramble", source, "");
+		expect(args("shell_export_open")).toEqual({ target: "w3", size: 3 });
+		expect(h.streamed).toEqual([7]);
+	});
+
+	it("writes nothing when the user cancels the dialog", async () => {
+		h.replies.shell_choose_save = null;
+		await desktopShell.exportBytes?.("vault.bramble", new Uint8Array([1]), "");
+		expect(h.calls.map((c) => c.cmd)).toEqual(["shell_choose_save"]);
+	});
 });
 
 describe("the desktop shell and the mailbox", () => {

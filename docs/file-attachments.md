@@ -425,7 +425,8 @@ to be encrypted. `FileSource` has one variant per form a platform hands the byte
 |---|---|---|
 | `blob` | Extension, mobile | What `<input type=file>` yields. The extension parks it in IndexedDB for its crypto host; mobile spools it to a path |
 | `staged` | Nothing yet | An IndexedDB key already written, for a caller that has one |
-| `path` | Mobile, desktop | A filesystem path the native side opens directly (uniffi on mobile, the Rust shell on desktop) |
+| `path` | Mobile | A filesystem path the native side opens directly (uniffi) |
+| `granted` | Desktop | A single-use token for a file the Rust shell picked or unpacked; only the shell knows its path |
 | `bytes` | Small files, tests | Already in memory |
 
 The sealer returns only the manifest fields, a few hundred bytes, with the blob
@@ -433,9 +434,15 @@ already in the store.
 
 Where `<input type=file>` would force the bytes into the webview, a platform can
 supply `VaultFiles.pick`, and the attach button uses it instead. Desktop does: the
-native dialog runs in the shell and returns a path (with its size, so the size limit
-still applies before sealing), and `files_seal` seals from that path with the VEK the
-shell holds. Mobile keeps the input, whose Blob it spools to a path: `Cache/seal/<uuid>`.
+native dialog runs in the shell, which keeps the path and returns a single-use grant
+for it (with its size, so the size limit still applies before sealing), and
+`files_seal` seals from the granted path with the VEK the shell holds. A KeePass
+import's unpacked attachments come back as grants too. The webview never names a path
+the shell reads, so a script in a window can't read an arbitrary file into the vault;
+`files_seal` also refuses anything but a regular file and anything over the limit, in
+Rust (`src-tauri/src/path_grants.rs`). Exports work the same way the other way round:
+`shell_choose_save` opens the save dialog in the shell and grants the chosen path for
+one write. Mobile keeps the input, whose Blob it spools to a path: `Cache/seal/<uuid>`.
 That copy is plaintext, so it lives in the cache dir, which neither Android Auto Backup
 nor iCloud backup includes, and it is deleted as soon as the seal returns and at startup
 for anything a crash left. Builds before 2026-11-01 spooled into `blobs/` in the data

@@ -34,6 +34,24 @@ beforeEach(() => {
 	h.replies = {};
 });
 
+// The shell unpacks a KeePass import's attachments and keeps their paths: the sealer gets grants.
+describe("desktop KeePass import", () => {
+	it("hands the sealer each attachment as a grant, never a path", async () => {
+		h.replies.crypto_open_kdbx = {
+			entries: [],
+			attachments: [{ token: "r1", size: 12 }],
+			dir: "/cache/open/kdbx-1",
+		};
+		const opened = await desktopCrypto.openKdbx({
+			file: new Uint8Array([1]),
+			password: "pw",
+		} as never);
+		expect(opened.attachments).toEqual([
+			{ source: { kind: "granted", token: "r1", size: 12 }, size: 12 },
+		]);
+	});
+});
+
 describe("desktop KeePass export", () => {
 	it("hands the shell addresses, and gets back a file it can copy and discard", async () => {
 		const record = fileRecord({ hash: "a".repeat(64) });

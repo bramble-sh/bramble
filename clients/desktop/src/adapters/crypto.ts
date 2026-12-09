@@ -200,12 +200,12 @@ export const desktopCrypto: CryptoAdapter = {
 	// Rejects with a bare KDBX_* code string (Tauri rejects with the command's error, not an
 	// Error object); `kdbxErrorMessage` reads either.
 	//
-	// The shell unpacks the attachments into a folder among the decrypted copies (swept on lock),
-	// so the sealer reads each from a path and none crosses back into the webview.
+	// The shell unpacks the attachments into a folder among the decrypted copies (swept on lock)
+	// and grants each to the sealer, which reads it there: none crosses back into the webview.
 	async openKdbx(input: OpenKdbxInput) {
 		const opened = await invoke<{
 			entries: KdbxRawEntry[];
-			attachments: { path: string; size: number }[];
+			attachments: { token: string; size: number }[];
 			dir: string;
 		}>("crypto_open_kdbx", {
 			fileB64: bytesToBase64(input.file),
@@ -214,8 +214,8 @@ export const desktopCrypto: CryptoAdapter = {
 		});
 		return {
 			entries: opened.entries,
-			attachments: opened.attachments.map(({ path, size }) => ({
-				source: { kind: "path" as const, path, size },
+			attachments: opened.attachments.map(({ token, size }) => ({
+				source: { kind: "granted" as const, token, size },
 				size,
 			})),
 			release: () => invoke<void>("files_discard_kdbx", { dir: opened.dir }),

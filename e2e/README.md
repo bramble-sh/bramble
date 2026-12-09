@@ -257,10 +257,10 @@ the extension touches the relay at all.
 
 **How it drives the desktop.** Through the dev-only bridge
 (`clients/desktop/scripts/vite-e2e-bridge.mjs`): the config mints a per-run token, Vite mounts
-`/__bramble_e2e` only when given it, and the window runs what is posted there. With the token it
-also swaps the Tauri dialog plugin for `clients/desktop/src/e2e-dialog.ts`, since a native save
-panel can't be answered from the window: a test queues the path with `saveTo(path)` first. None of
-it reaches a release build (`clients/desktop/src/e2e-bridge.test.ts`).
+`/__bramble_e2e` only when given it, and the window runs what is posted there. None of it reaches a
+release build (`clients/desktop/src/e2e-bridge.test.ts`). A native save panel can't be answered
+from the window, so the debug build saves exports into `BRAMBLE_E2E_SAVE_DIR` instead of asking
+(`fixtures.ts` points it at `<scratch HOME>/Saves`); a release build has no such switch.
 
 **What bit while building it,** each handled in `fixtures.ts`:
 

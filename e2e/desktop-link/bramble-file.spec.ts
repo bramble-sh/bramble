@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DESKTOP_PW, desk, expect, test } from "./fixtures";
@@ -65,18 +65,16 @@ test("Export selection writes a .bramble that another vault opens, passkeys incl
 }) => {
 	test.skip(process.platform !== "darwin", "macOS only");
 	const id = Date.now().toString(36);
-	// In the app's scratch HOME, which goes when it does.
-	const out = path.join(desktop.home, "selection.bramble");
+	// The debug build saves an export under the scratch HOME rather than asking (fixtures.ts).
+	const saves = path.join(desktop.home, "Saves");
 	await desktopCreateAnotherVault(`Export from ${id}`);
 	await desktopUseLocalRelay();
 	await desktopPickImportFile("Bitwarden", "bitwarden.json", readFileSync(PASSKEY_FIXTURE));
 	const passkeys = await desktopFinishImport(7);
 	expect(passkeys.length).toBeGreaterThan(0);
 
-	// The save panel's answer is queued before it opens: e2e-dialog.ts stands in for it.
 	const left = await desk<string | null>(`
 		await front();
-		(await import("/src/e2e-dialog.ts")).saveTo(${JSON.stringify(out)});
 		await click(/^Select items$/);
 		await click(/^Select all$/);
 		await click(/^Actions$/);
@@ -91,7 +89,9 @@ test("Export selection writes a .bramble that another vault opens, passkeys incl
 		return closed ? null : document.querySelector("[role=dialog]").textContent;
 	`);
 	expect(left, "the export dialog stayed open").toBeNull();
-	expect(existsSync(out)).toBe(true);
+	const saved = readdirSync(saves).filter((f) => /^bramble-selection-.*\.bramble$/.test(f));
+	expect(saved).toHaveLength(1);
+	const out = path.join(saves, saved[0] as string);
 	expect(readFileSync(out).subarray(0, 4).toString("ascii")).toBe("VLT1");
 
 	// Into an empty vault: the source vault would hold these back as entries it already has.
@@ -108,4 +108,23 @@ test("Export selection writes a .bramble that another vault opens, passkeys incl
 		await waitFor(() => find(/Import 7 items/), 20000);
 	`);
 	expect(await desktopFinishImport(7)).toEqual(passkeys);
+});
+
+// The shell writes only where its own save dialog was answered, and seals only a file its own
+// picker chose: a path the window names is refused, and nothing is written there.
+test("a file the window names is neither written nor sealed", async ({ desktop }) => {
+	test.skip(process.platform !== "darwin", "macOS only");
+	const named = path.join(desktop.home, "named-by-the-window");
+	const answers = await desk<string[]>(`
+		const invoke = window.__TAURI_INTERNALS__.invoke;
+		const target = ${JSON.stringify(named)};
+		return Promise.all([
+			invoke("shell_export_bytes", { target, bytes: [1] }),
+			invoke("shell_export_open", { target, size: 1 }),
+			invoke("files_export_kdbx", { src: target, target }),
+			invoke("files_seal", { vaultId: "v", token: "t", source: target, metaJson: "{}", scrub: false }),
+		].map((p) => p.then(() => "allowed", (e) => String(e))));
+	`);
+	expect(answers).toEqual(Array(4).fill("that file is no longer available; choose it again"));
+	expect(existsSync(named)).toBe(false);
 });

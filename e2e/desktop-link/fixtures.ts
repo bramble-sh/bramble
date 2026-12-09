@@ -462,9 +462,12 @@ export const test = base.extend<
 			mkdirSync(workerInfo.project.outputDir, { recursive: true });
 			const log = path.join(workerInfo.project.outputDir, "desktop-app.log");
 			const out = openSync(log, "w");
+			// The save panel can't be answered, so the debug build saves exports here instead.
+			const saves = path.join(home, "Saves");
+			mkdirSync(saves);
 			const app = spawn(DESKTOP_BIN, [], {
 				cwd: TAURI,
-				env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home },
+				env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home, BRAMBLE_E2E_SAVE_DIR: saves },
 				stdio: ["ignore", out, out],
 			});
 			try {

@@ -79,13 +79,15 @@ function createDesktopSealer(vaultId: string): FileSealer {
 				});
 				return { file, scrub: null };
 			}
-			// Desktop picks through the native dialog, which yields a path, so a picked file's
-			// bytes never cross into the webview.
-			if (source.kind !== "path") throw new Error(`desktop seals from a path, got ${source.kind}`);
+			// Desktop picks through the native dialog, and the shell keeps the path: a picked
+			// file's bytes never cross into the webview, and the webview never names a path.
+			if (source.kind !== "granted") {
+				throw new Error(`desktop seals a file its shell granted, got ${source.kind}`);
+			}
 			return invoke<SealResult>("files_seal", {
 				vaultId,
 				token,
-				srcPath: source.path,
+				source: source.token,
 				metaJson,
 				scrub: opts?.scrub ?? false,
 			});
@@ -112,10 +114,10 @@ function createDesktopSealer(vaultId: string): FileSealer {
 }
 
 async function pick(): Promise<PickedAttachment | null> {
-	const picked = await invoke<{ path: string; name: string; size: number } | null>("files_pick");
+	const picked = await invoke<{ token: string; name: string; size: number } | null>("files_pick");
 	if (!picked) return null;
 	return {
-		source: { kind: "path", path: picked.path, size: picked.size },
+		source: { kind: "granted", token: picked.token, size: picked.size },
 		name: picked.name,
 		mime: mimeFor(picked.name),
 	};

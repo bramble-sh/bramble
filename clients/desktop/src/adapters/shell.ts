@@ -7,7 +7,6 @@ import { desktopDeviceLabel } from "@core/util/device-label";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { save } from "@tauri-apps/plugin-dialog";
 import { onSyncEvent, onSyncStatus } from "../sync/bus";
 import {
 	signRoster,
@@ -81,23 +80,27 @@ export const desktopShell: ShellAdapter = {
 	// Only macOS has the AutoFill extension that leaves passkeys behind.
 	...(/Macintosh|Mac OS X/.test(navigator.userAgent) ? { consumePendingPasskeys } : {}),
 
-	// The dialog plugin picks the path; the bytes go through our own command rather than
-	// the fs plugin, so there is no filesystem scope to configure and widen over time.
+	// The shell asks where in its own save dialog and keeps the path, handing back a grant to
+	// write it once. The bytes go through our own commands rather than the fs plugin, so there is
+	// no filesystem scope to configure and widen over time.
 	exportBytes: async (suggestedName, bytes, _mimeType) => {
-		const path = await save({ defaultPath: suggestedName });
-		if (!path) return;
+		const target = await invoke<string | null>("shell_choose_save", { suggestedName });
+		if (!target) return;
 		if (bytes instanceof Uint8Array) {
-			await invoke<void>("shell_export_bytes", { path, bytes: Array.from(bytes) });
+			await invoke<void>("shell_export_bytes", { target, bytes: Array.from(bytes) });
 			return;
 		}
 		// A KeePass export the shell already wrote: copied there, not read back through here.
 		if (bytes.path) {
-			await invoke<void>("files_export_kdbx", { src: bytes.path, path });
+			await invoke<void>("files_export_kdbx", { src: bytes.path, target });
 			return;
 		}
 		// A backup of any size, written a chunk at a time to a file beside the chosen one and
 		// renamed into place only once whole: a cut-off export never takes the chosen name.
-		await streamInto(await invoke<number>("shell_export_open", { path, size: bytes.size }), bytes);
+		await streamInto(
+			await invoke<number>("shell_export_open", { target, size: bytes.size }),
+			bytes,
+		);
 	},
 
 	// No browser tab to read. Same as mobile.

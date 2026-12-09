@@ -11,8 +11,8 @@
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde::Serialize;
 use vault_crypto::{
-    CryptoError, EncryptedPayload, KdbxAttachmentFile, MasterEncrypted, OpenedVaultBackup,
-    OutEntry, PasskeyImportResult, PasswordSlotBlob, PortableVault, WrappedFileKey,
+    CryptoError, EncryptedPayload, MasterEncrypted, OpenedVaultBackup, OutEntry,
+    PasskeyImportResult, PasswordSlotBlob, PortableVault, WrappedFileKey,
 };
 
 /// Errors ride to JS as a plain string, which `invoke` rejects with. The core already
@@ -311,8 +311,15 @@ pub fn crypto_passkey_import_pkcs8(pkcs8_b64: String) -> CmdResult<PasskeyImport
 #[derive(Serialize)]
 pub struct KdbxImport {
     entries: Vec<OutEntry>,
-    attachments: Vec<KdbxAttachmentFile>,
+    attachments: Vec<KdbxGrantedFile>,
     dir: String,
+}
+
+/// An unpacked attachment, as a grant to seal it rather than its path.
+#[derive(Serialize)]
+pub struct KdbxGrantedFile {
+    token: String,
+    size: u64,
 }
 
 /// Open a KDBX4 database. The file rides as base64 rather than a byte array because Tauri's
@@ -337,9 +344,20 @@ pub fn crypto_open_kdbx(
         keyfile,
         dir.clone(),
     ))?;
+    let attachments = opened
+        .attachments
+        .into_iter()
+        .map(|a| {
+            let token = crate::path_grants::grant(crate::path_grants::Use::Read, a.path.into())?;
+            Ok(KdbxGrantedFile {
+                token,
+                size: a.size,
+            })
+        })
+        .collect::<CmdResult<Vec<_>>>()?;
     Ok(KdbxImport {
         entries: opened.entries,
-        attachments: opened.attachments,
+        attachments,
         dir,
     })
 }

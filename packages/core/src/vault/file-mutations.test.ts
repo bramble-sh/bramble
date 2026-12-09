@@ -406,6 +406,20 @@ describe("createFileMutations: the attachment size limit", () => {
 		expect(h.writes()).toBe(0);
 	});
 
+	it("refuses a desktop grant over the limit by the size the shell read", async () => {
+		const { AttachmentTooLargeError } = await import("./file-mutations");
+		const { MAX_ATTACHMENT_BYTES } = await import("../backup/archive");
+		const h = harness();
+		await expect(
+			h.files.attach(empty(), {
+				source: { kind: "granted", token: "g", size: MAX_ATTACHMENT_BYTES + 1 },
+				name: "huge.mov",
+				mime: "video/quicktime",
+			}),
+		).rejects.toBeInstanceOf(AttachmentTooLargeError);
+		expect(h.writes()).toBe(0);
+	});
+
 	it("accepts a file exactly at the limit", async () => {
 		const { MAX_ATTACHMENT_BYTES } = await import("../backup/archive");
 		const h = harness();

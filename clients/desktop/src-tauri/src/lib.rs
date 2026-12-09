@@ -31,6 +31,7 @@ mod oauth;
 #[cfg(target_os = "macos")]
 mod otpauth;
 mod pairing;
+mod path_grants;
 mod screen_capture;
 mod secure_store;
 mod security_key;
@@ -387,6 +388,7 @@ pub fn run() {
             storage::storage_get_meta,
             storage::storage_set_meta,
             storage::storage_remove_meta,
+            storage::shell_choose_save,
             storage::shell_export_bytes,
             spotlight::spotlight_hide,
             spotlight::spotlight_shortcut,

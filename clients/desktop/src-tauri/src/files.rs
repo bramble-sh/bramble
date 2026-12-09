@@ -30,12 +30,12 @@ use tauri::{
 
 type CmdResult<T> = Result<T, String>;
 
-/// A file the user picked in the native dialog. The size is read here so the core can refuse an
-/// oversized attachment before anything is sealed.
+/// A file the user picked in the native dialog: a grant to read it, not its path. The size is
+/// read here so the core can refuse an oversized attachment before anything is sealed.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PickedFile {
-    path: String,
+    token: String,
     name: String,
     size: u64,
 }
@@ -89,6 +89,20 @@ pub(crate) mod ops {
     /// A blob arriving from a mailbox, until its hash is checked. See `Landing`.
     const LANDING: &str = ".landing-";
     const OPEN_DIR: &str = "open";
+    /// Mirrors `MAX_ATTACHMENT_BYTES` in packages/core/src/backup/archive.ts.
+    pub const MAX_ATTACHMENT_BYTES: u64 = 90 * 1024 * 1024;
+
+    /// A path handed over to seal: a regular file, no larger than an attachment may be.
+    fn attachable(src: &Path) -> CmdResult<()> {
+        let meta = io(fs::metadata(src), "read the file")?;
+        if !meta.is_file() {
+            return Err("only a file can be attached".into());
+        }
+        if meta.len() > MAX_ATTACHMENT_BYTES {
+            return Err("the file is too large to attach".into());
+        }
+        Ok(())
+    }
 
     fn io<T>(r: std::io::Result<T>, what: &str) -> CmdResult<T> {
         r.map_err(|e| format!("{what}: {e}"))
@@ -438,6 +452,7 @@ pub(crate) mod ops {
         meta_json: &str,
         scrub: bool,
     ) -> CmdResult<SealOutput> {
+        attachable(src)?;
         if !scrub {
             let file = seal(root, vault_id, token, src, meta_json)?;
             return Ok(SealOutput { file, scrub: None });
@@ -467,6 +482,9 @@ pub(crate) mod ops {
         bytes: &[u8],
         meta_json: &str,
     ) -> CmdResult<SealedFileBlob> {
+        if bytes.len() as u64 > MAX_ATTACHMENT_BYTES {
+            return Err("the file is too large to attach".into());
+        }
         let dir = open_folder(cache, token)?;
         let src = dir.join("plaintext");
         let sealed = io(fs::write(&src, bytes), "write import file")
@@ -747,7 +765,8 @@ fn cache_dir(app: &AppHandle) -> CmdResult<PathBuf> {
     Ok(dir)
 }
 
-/// Pick a file in the native dialog. Returns its path, so the seal can read it here directly.
+/// Pick a file in the native dialog. Returns a grant to read it, so the seal reads it here
+/// directly and the webview never names a path.
 #[tauri::command]
 pub async fn files_pick(window: tauri::Window) -> CmdResult<Option<PickedFile>> {
     use tauri_plugin_dialog::DialogExt;
@@ -767,32 +786,24 @@ pub async fn files_pick(window: tauri::Window) -> CmdResult<Option<PickedFile>> 
         .and_then(|n| n.to_str())
         .unwrap_or("attachment")
         .to_owned();
-    let path = path
-        .to_str()
-        .ok_or("picked path is not valid UTF-8")?
-        .to_owned();
-    Ok(Some(PickedFile { path, name, size }))
+    let token = crate::path_grants::grant(crate::path_grants::Use::Read, path)?;
+    Ok(Some(PickedFile { token, name, size }))
 }
 
+/// Seal a file the user picked, or one a KeePass import unpacked, named by its read grant.
 #[tauri::command(async)]
 pub fn files_seal(
     window: tauri::Window,
     vault_id: String,
     token: String,
-    src_path: String,
+    source: String,
     meta_json: String,
     scrub: bool,
 ) -> CmdResult<ops::SealOutput> {
+    let root = root(&window)?;
     let cache = cache_dir(window.app_handle())?;
-    ops::seal_picked(
-        &root(&window)?,
-        &cache,
-        &vault_id,
-        &token,
-        Path::new(&src_path),
-        &meta_json,
-        scrub,
-    )
+    let src = crate::path_grants::take(crate::path_grants::Use::Read, &source)?;
+    ops::seal_picked(&root, &cache, &vault_id, &token, &src, &meta_json, scrub)
 }
 
 #[derive(Deserialize)]
@@ -962,18 +973,18 @@ pub fn files_read_kdbx(
 
 /// Copy a KeePass export to the path the user chose in the save dialog.
 #[tauri::command(async)]
-pub fn files_export_kdbx(window: tauri::Window, src: String, path: String) -> CmdResult<()> {
+pub fn files_export_kdbx(window: tauri::Window, src: String, target: String) -> CmdResult<()> {
     main_only(&window)?;
-    ops::export_kdbx(
-        &cache_dir(window.app_handle())?,
-        Path::new(&src),
-        Path::new(&path),
-    )
+    let cache = cache_dir(window.app_handle())?;
+    let dest = crate::path_grants::take(crate::path_grants::Use::Write, &target)?;
+    ops::export_kdbx(&cache, Path::new(&src), &dest)
 }
 
+/// Delete every decrypted copy and spend every path grant: at startup and on every lock.
 #[tauri::command(async)]
 pub fn files_sweep_opened(window: tauri::Window) -> CmdResult<()> {
     main_only(&window)?;
+    crate::path_grants::clear();
     ops::sweep_opened(&cache_dir(window.app_handle())?)
 }
 
@@ -1170,6 +1181,48 @@ mod tests {
         assert_eq!(ops::file_name_for("   "), "attachment");
         assert_eq!(ops::file_name_for("ok name.pdf"), "ok name.pdf");
         assert_eq!(ops::file_name_for("bad\u{0}name"), "bad_name");
+    }
+
+    // The seal reads only a regular file, no larger than an attachment may be, whatever path it
+    // was granted.
+    #[test]
+    fn only_a_file_small_enough_is_sealed() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let meta = r#"{"name":"x","mime":""}"#;
+        let refused = |src: &std::path::Path| match ops::seal_picked(
+            dir.path(),
+            cache.path(),
+            VAULT,
+            "tok-r",
+            src,
+            meta,
+            false,
+        ) {
+            Err(e) => e,
+            Ok(_) => panic!("sealed {}", src.display()),
+        };
+        assert!(refused(dir.path()).contains("only a file"));
+        let big = dir.path().join("big.bin");
+        fs::File::create(&big)
+            .unwrap()
+            .set_len(ops::MAX_ATTACHMENT_BYTES + 1)
+            .unwrap();
+        assert!(refused(&big).contains("too large"));
+        #[cfg(unix)]
+        {
+            let fifo = dir.path().join("pipe");
+            assert!(std::process::Command::new("mkfifo")
+                .arg(&fifo)
+                .status()
+                .unwrap()
+                .success());
+            assert!(refused(&fifo).contains("only a file"));
+        }
+        let bytes = vec![0u8; ops::MAX_ATTACHMENT_BYTES as usize + 1];
+        let sealed = ops::seal_bytes(dir.path(), cache.path(), VAULT, "tok-b", &bytes, meta);
+        assert!(matches!(sealed, Err(e) if e.contains("too large")));
+        assert_eq!(ops::staged_size(dir.path(), VAULT, "tok-r").unwrap(), 0);
     }
 
     // A name shows and saves as the type it is, whatever another device sealed into it.

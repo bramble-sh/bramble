@@ -2,8 +2,8 @@ import { fileRecord } from "@core/test/vault-fixtures";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The webview half of desktop attachments. What is pinned is the marshalling, since that is
-// what decides whether a file's bytes stay out of this webview: a pick is a path, a seal is a
-// path, and the only bytes that cross do so raw rather than as JSON number arrays.
+// what decides whether a file's bytes stay out of this webview: a pick is a grant, a seal takes
+// it, and the only bytes that cross do so raw rather than as JSON number arrays.
 
 const h = vi.hoisted(() => ({
 	calls: [] as { cmd: string; args: unknown; options?: { headers?: Record<string, string> } }[],
@@ -42,12 +42,12 @@ const call = (cmd: string) => {
 };
 
 describe("desktop pick and seal", () => {
-	// A path, never a Blob: the file is sealed from disk in the shell.
-	it("picks a path, with its size so the core can refuse an oversized file", async () => {
-		h.replies.files_pick = { path: "/Users/me/tax 2026.pdf", name: "tax 2026.pdf", size: 1234 };
+	// A grant, never a Blob or a path: the shell keeps the path and seals the file from disk.
+	it("picks a grant, with its size so the core can refuse an oversized file", async () => {
+		h.replies.files_pick = { token: "g1", name: "tax 2026.pdf", size: 1234 };
 		const picked = await desktopFiles.forVault(VAULT).pick?.();
 		expect(picked).toEqual({
-			source: { kind: "path", path: "/Users/me/tax 2026.pdf", size: 1234 },
+			source: { kind: "granted", token: "g1", size: 1234 },
 			name: "tax 2026.pdf",
 			mime: "application/pdf",
 		});
@@ -58,28 +58,31 @@ describe("desktop pick and seal", () => {
 		expect(await desktopFiles.forVault(VAULT).pick?.()).toBeNull();
 	});
 
-	it("seals by path, and refuses a staged source", async () => {
+	it("seals by grant, and refuses a path or a staged source", async () => {
 		h.replies.files_seal = { file: { hash: HASH }, scrub: null };
 		const { sealer } = desktopFiles.forVault(VAULT);
-		await sealer.seal(
-			{ kind: "path", path: "/tmp/a.pdf" },
-			{ name: "a.pdf", mime: "application/pdf" },
-		);
+		await sealer.seal({ kind: "granted", token: "g1" }, { name: "a.pdf", mime: "application/pdf" });
 		const args = call("files_seal").args as Record<string, unknown>;
 		expect(args.vaultId).toBe(VAULT);
-		expect(args.srcPath).toBe("/tmp/a.pdf");
+		expect(args.source).toBe("g1");
+		expect(args).not.toHaveProperty("srcPath");
 		expect(JSON.parse(args.metaJson as string)).toEqual({ name: "a.pdf", mime: "application/pdf" });
 
-		await expect(
-			sealer.seal({ kind: "staged", key: "k" }, { name: "a", mime: "b" }),
-		).rejects.toThrow(/seals from a path/);
+		for (const source of [
+			{ kind: "path" as const, path: "/tmp/a.pdf" },
+			{ kind: "staged" as const, key: "k" },
+		]) {
+			await expect(sealer.seal(source, { name: "a", mime: "b" })).rejects.toThrow(
+				/seals a file its shell granted/,
+			);
+		}
 	});
 
 	it("passes scrub to files_seal and returns its outcome", async () => {
 		h.replies.files_seal = { file: { hash: HASH }, scrub: "scrubbed" };
 		const { sealer } = desktopFiles.forVault(VAULT);
 		const out = await sealer.seal(
-			{ kind: "path", path: "/tmp/photo.jpg" },
+			{ kind: "granted", token: "g2" },
 			{ name: "photo.jpg", mime: "image/jpeg" },
 			{ scrub: true },
 		);
@@ -91,10 +94,7 @@ describe("desktop pick and seal", () => {
 		h.replies.files_seal = { file: { hash: HASH }, scrub: null };
 		h.replies.files_seal_bytes = { hash: HASH };
 		const { sealer } = desktopFiles.forVault(VAULT);
-		await sealer.seal(
-			{ kind: "path", path: "/tmp/a.pdf" },
-			{ name: "a.pdf", mime: "application/pdf" },
-		);
+		await sealer.seal({ kind: "granted", token: "g3" }, { name: "a.pdf", mime: "application/pdf" });
 		expect((call("files_seal").args as Record<string, unknown>).scrub).toBe(false);
 		const out = await sealer.seal(
 			{ kind: "bytes", bytes: new Uint8Array([1]) },

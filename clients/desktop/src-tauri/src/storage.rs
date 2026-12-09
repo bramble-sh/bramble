@@ -343,12 +343,52 @@ pub fn storage_remove_meta(app: AppHandle, key: String) -> CmdResult<()> {
     Ok(())
 }
 
-/// Write bytes the user chose a path for (vault export / backup). The path comes from the
-/// dialog plugin, so it is user-selected rather than webview-chosen; writing here instead
-/// of through the fs plugin keeps this crate free of a filesystem scope to widen later.
+/// Ask where to save an export, in the native save dialog. Returns a grant to write that path
+/// once, or None if the user cancels: the webview never names a path to write.
 #[tauri::command]
-pub fn shell_export_bytes(path: String, bytes: Vec<u8>) -> CmdResult<()> {
-    ops::export_bytes(&PathBuf::from(path), &bytes)
+pub async fn shell_choose_save(
+    window: tauri::Window,
+    suggested_name: String,
+) -> CmdResult<Option<String>> {
+    use crate::path_grants::{grant, Use};
+    use tauri_plugin_dialog::DialogExt;
+    if window.label() != crate::lifetime::MAIN {
+        return Err("exports are saved from the main window only".into());
+    }
+    // Debug builds only: the desktop e2e saves into a folder of its own, as no one can answer
+    // the panel.
+    #[cfg(debug_assertions)]
+    if let Ok(dir) = std::env::var("BRAMBLE_E2E_SAVE_DIR") {
+        let name = crate::files::ops::file_name_for(&suggested_name);
+        return grant(Use::Write, PathBuf::from(dir).join(name)).map(Some);
+    }
+    let app = window.app_handle().clone();
+    // The blocking panel must not run on the main thread.
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_file_name(suggested_name)
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|e| format!("save dialog: {e}"))?;
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let path = picked.into_path().map_err(|e| format!("save path: {e}"))?;
+    grant(Use::Write, path).map(Some)
+}
+
+/// Write an export (a vault export or backup) where the user chose in `shell_choose_save`.
+/// Writing here instead of through the fs plugin keeps this crate free of a filesystem scope to
+/// widen later.
+#[tauri::command]
+pub fn shell_export_bytes(window: tauri::Window, target: String, bytes: Vec<u8>) -> CmdResult<()> {
+    if window.label() != crate::lifetime::MAIN {
+        return Err("exports are saved from the main window only".into());
+    }
+    let path = crate::path_grants::take(crate::path_grants::Use::Write, &target)?;
+    ops::export_bytes(&path, &bytes)
 }
 
 #[cfg(test)]
