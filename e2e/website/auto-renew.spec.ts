@@ -1,6 +1,6 @@
-// Auto-renew on the account page (docs/mailbox-service.md, "Auto-renew"): offered once Credit/Debit
-// card is chosen, as a switch off by default with the trade-off beside it, so the purchase saves the
-// card; and, with over 7 days of paid time left, as its own section's switch, which saves a card
+// Auto-renew on the account page (docs/mailbox-service.md, "Auto-renew"): offered with a card, the
+// way to pay picked to start with, as a box left unticked, so the purchase saves the card; never with
+// Bitcoin or Monero; and, with over 7 days of paid time left, as its own section's switch, which saves a card
 // without buying. Once it's on, that section says when and for how much it renews, with the months,
 // another card, and the switch to turn it off. A refund turns it off. Billing and Stripe are faked in
 // mocks.ts.
@@ -28,7 +28,9 @@ test.afterEach(() => {
 });
 
 const autoRenew = (page: Page) => page.getByRole("switch", { name: "Auto-renew" });
-const renewWithCard = (page: Page) => page.getByRole("switch", { name: "Renew automatically" });
+const renewWithCard = (page: Page) => page.getByRole("checkbox", { name: "Renew automatically" });
+const card = (page: Page) => page.getByRole("radio", { name: "Card" });
+const pay = (page: Page) => page.getByRole("button", { name: /^Pay/ });
 const callsTo = (path: string) => services.calls.filter((c) => new URL(c.url).pathname === path);
 const bodyOf = (path: string) => JSON.parse(callsTo(path).at(-1)?.body ?? "{}");
 
@@ -37,7 +39,7 @@ async function open(page: Page) {
 	await page.getByRole("button", { name: "Yes, it's mine" }).click();
 }
 
-test("off, with time to spare, its section offers it, and so does choosing a card", async ({
+test("off, with time to spare, its section offers it, and so does paying by card", async ({
 	page,
 }) => {
 	await open(page);
@@ -46,14 +48,9 @@ test("off, with time to spare, its section offers it, and so does choosing a car
 	await expect(autoRenew(page)).not.toBeChecked();
 	await expect(page.getByText("Auto-renew is off.", { exact: true })).toBeVisible();
 	await expect(page.getByLabel("Each renewal buys")).toBeHidden();
-	await page.getByRole("button", { name: "Credit/Debit card" }).click();
+	// A card, the only way to pay here: Bitcoin and Monero are behind their flag.
 	await expect(renewWithCard(page)).not.toBeChecked();
-	await expect(
-		page.getByText(
-			"With auto-renew on, Stripe keeps your card and we keep a link between it and this account until you turn it off. Each renewal buys the same months, 7 days before your paid time ends.",
-		),
-	).toBeVisible();
-	await page.getByRole("button", { name: "Continue to Stripe" }).click();
+	await pay(page).click();
 	await page.waitForURL(/checkout\.stripe\.com/);
 	const body = bodyOf("/v1/checkout");
 	expect(body.renew).toBe(false);
@@ -73,17 +70,14 @@ test("with 7 days or less left, it's offered only on buying by card", async ({ p
 	await open(page);
 	await expect(page.getByText("Paid through")).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Auto-renew" })).toBeHidden();
-	await page.getByRole("button", { name: "Credit/Debit card" }).click();
 	await expect(renewWithCard(page)).toBeVisible();
 });
 
 test("with Renew automatically on, the purchase saves the card", async ({ page }) => {
 	await open(page);
-	await page.getByRole("button", { name: "12", exact: true }).click();
-	await page.getByRole("button", { name: "Credit/Debit card" }).click();
-	await renewWithCard(page).click();
-	await expect(renewWithCard(page)).toBeChecked();
-	await page.getByRole("button", { name: "Continue to Stripe" }).click();
+	await page.getByRole("radio", { name: "12 months $24", exact: true }).check();
+	await renewWithCard(page).check();
+	await pay(page).click();
 	await page.waitForURL(/checkout\.stripe\.com/);
 	const body = bodyOf("/v1/checkout");
 	expect(body.renew).toBe(true);
@@ -92,16 +86,16 @@ test("with Renew automatically on, the purchase saves the card", async ({ page }
 	expect(callsTo("/v1/renewal/start")).toEqual([]);
 });
 
-test("Cancel closes the card step, and a coin's step replaces it", async ({ page }) => {
+test("a coin hides it, and a card brings it back", async ({ page }) => {
 	await page.goto("/?ff=crypto");
 	await open(page);
-	await page.getByRole("button", { name: "Credit/Debit card" }).click();
 	await expect(renewWithCard(page)).toBeVisible();
-	await page.getByRole("button", { name: "Bitcoin" }).click();
+	await page.getByRole("radio", { name: "Bitcoin" }).check();
 	await expect(renewWithCard(page)).toBeHidden();
-	await page.getByRole("button", { name: "Credit/Debit card" }).click();
-	await page.getByRole("button", { name: "Cancel" }).first().click();
+	await page.getByRole("radio", { name: "Monero" }).check();
 	await expect(renewWithCard(page)).toBeHidden();
+	await card(page).check();
+	await expect(renewWithCard(page)).toBeVisible();
 	expect(callsTo("/v1/checkout")).toEqual([]);
 });
 

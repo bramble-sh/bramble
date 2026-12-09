@@ -1,5 +1,4 @@
 ---
-import Mail from "@tabler/icons/outline/mail.svg";
 import { Button } from "@/components/starwind/button";
 import { BUTTONDOWN } from "@/consts";
 
@@ -10,16 +9,9 @@ const action = `https://buttondown.com/api/emails/embed-subscribe/${BUTTONDOWN.u
 ---
 
 <section id="newsletter" class="border-t border-border/60 py-20 sm:py-24">
-	<div class="mx-auto max-w-2xl px-4 text-center sm:px-6">
-		<div
-			class="mx-auto mb-6 flex size-12 items-center justify-center rounded-xl bg-muted text-foreground"
-		>
-			<Mail class="size-6" />
-		</div>
-		<h2 class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-			Follow along.
-		</h2>
-		<p class="mx-auto mt-4 max-w-xl text-muted-foreground text-pretty">
+	<div class="mx-auto max-w-6xl px-4 sm:px-6">
+		<h2 class="text-3xl text-balance sm:text-4xl">News by email</h2>
+		<p class="mt-4 max-w-xl text-muted-foreground text-pretty">
 			Occasional updates on new releases, features, and security. No account
 			required, no tracking, and one click to unsubscribe.
 		</p>
@@ -30,7 +22,7 @@ const action = `https://buttondown.com/api/emails/embed-subscribe/${BUTTONDOWN.u
 			action={action}
 			method="post"
 			target="_blank"
-			class="embeddable-buttondown-form mx-auto mt-8 w-full max-w-md text-left"
+			class="embeddable-buttondown-form mt-8 w-full max-w-md text-left"
 		>
 			<label for="newsletter-email" class="mb-1.5 block text-sm font-medium">Email address</label>
 			<div class="flex flex-col gap-3 sm:flex-row">
@@ -42,7 +34,7 @@ const action = `https://buttondown.com/api/emails/embed-subscribe/${BUTTONDOWN.u
 					aria-invalid="false"
 					autocomplete="email"
 					placeholder="you@example.com"
-					class="h-11 w-full flex-1 rounded-md border bg-background px-4 text-base shadow-xs transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-outline focus-visible:ring-3 focus-visible:ring-outline/50"
+					class="h-11 w-full flex-1 rounded-full border border-input-border bg-input-background px-5 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-tint-ink focus-visible:ring-1 focus-visible:ring-tint-ink"
 				/>
 				<input type="hidden" name="embed" value="1" />
 				<Button type="submit" class="shrink-0">Subscribe</Button>

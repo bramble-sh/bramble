@@ -18,8 +18,9 @@ const hero = variant === "hero";
 	<label for={`${id}-input`} class="sr-only">Search the docs</label>
 	<div
 		class:list={[
-			"flex items-center gap-3 rounded-lg border border-input bg-background transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30",
-			hero ? "h-14 px-4 shadow-sm" : "h-12 px-3",
+			// The apps' search field: a pill with a soft fill.
+			"flex items-center gap-3 rounded-full border border-input bg-muted transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30",
+			hero ? "h-14 px-5" : "h-12 px-4",
 		]}
 	>
 		<SearchIcon class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />

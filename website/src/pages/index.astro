@@ -1,24 +1,12 @@
 ---
 import BrandGithub from "@tabler/icons/outline/brand-github.svg";
 import ListCheck from "@tabler/icons/outline/list-check.svg";
-import Check from "@tabler/icons/outline/check.svg";
-import CloudLock from "@tabler/icons/outline/cloud-lock.svg";
-import DeviceLaptop from "@tabler/icons/outline/device-laptop.svg";
-import Fingerprint from "@tabler/icons/outline/fingerprint.svg";
-import Key from "@tabler/icons/outline/key.svg";
 import Puzzle from "@tabler/icons/outline/puzzle.svg";
-import Route from "@tabler/icons/outline/route.svg";
-import ServerOff from "@tabler/icons/outline/server-off.svg";
-import ShieldCheck from "@tabler/icons/outline/shield-check.svg";
-import ShieldLock from "@tabler/icons/outline/shield-lock.svg";
-import ArrowsExchange from "@tabler/icons/outline/arrows-exchange.svg";
 import Terminal2 from "@tabler/icons/outline/terminal-2.svg";
 import BrandDropbox from "@tabler/icons/outline/brand-dropbox.svg";
 import Bucket from "@tabler/icons/outline/bucket.svg";
 import FileExport from "@tabler/icons/outline/file-export.svg";
-import Router from "@tabler/icons/outline/router.svg";
 import Server2 from "@tabler/icons/outline/server-2.svg";
-import ServerCog from "@tabler/icons/outline/server-cog.svg";
 
 import {
     Accordion,
@@ -26,23 +14,12 @@ import {
     AccordionItem,
     AccordionTrigger,
 } from "@/components/starwind/accordion";
-import {
-    Alert,
-    AlertDescription,
-    AlertTitle,
-} from "@/components/starwind/alert";
 import { Badge } from "@/components/starwind/badge";
 import { Button } from "@/components/starwind/button";
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from "@/components/starwind/card";
 import DownloadBox from "@/components/DownloadBox.astro";
 import Footer from "@/components/Footer.astro";
 import Header from "@/components/Header.astro";
+import HeroThings from "@/components/HeroThings.astro";
 import MailboxLetter from "@/components/MailboxLetter.astro";
 import Newsletter from "@/components/Newsletter.astro";
 import ScreenshotGallery from "@/components/ScreenshotGallery.astro";
@@ -62,42 +39,34 @@ const trust = [
 
 const features = [
     {
-        icon: ShieldLock,
         title: "Encrypted on your device",
         body: "Your master password derives the key with Argon2id, and every entry is sealed with AES-256-GCM. Encryption happens locally and derived keys are wiped after use.",
     },
     {
-        icon: ServerOff,
         title: "No account, no server",
         body: "Nothing to sign up for, and Bramble runs no server that holds your vault. There is no Bramble account to leak and no central database of vaults to breach.",
     },
     {
-        icon: Route,
         title: "Peer-to-peer sync",
         body: "Share one vault across your devices directly, device-to-device, end-to-end encrypted. A relay helps them connect and only ever sees encrypted data.",
     },
     {
-        icon: DeviceLaptop,
         title: "Autofill everywhere",
         body: "Detects login fields on the page in the browser, and registers as a native credential provider on iOS and Android so your logins show up in the keyboard.",
     },
     {
-        icon: Key,
         title: "Passkeys built in",
         body: "Create and sign in with passkeys. They are stored as ordinary vault entries, so they sync between your devices along with everything else.",
     },
     {
-        icon: Fingerprint,
         title: "Biometric unlock",
         body: "Unlock with Face ID, Touch ID, or Android biometrics, gated by the OS keystore, or fall back to your master password or an emergency code.",
     },
     {
-        icon: ShieldCheck,
         title: "Breach check",
         body: "Optionally check a password against Have I Been Pwned using k-anonymity, so only a partial hash ever leaves the device. Off by default.",
     },
     {
-        icon: CloudLock,
         title: "Encrypted backups",
         body: "Export an encrypted .bramble file any time, or point Bramble at Dropbox, any S3-compatible bucket, or your own WebDAV server. Only ciphertext ever leaves.",
     },
@@ -168,8 +137,8 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
     <main id="main" tabindex="-1">
         {/* Hero. Sized to the first screen minus the sticky header, so the download box lands
             above the fold without pushing anything off the bottom of it. */}
-        <section class="relative flex min-h-[calc(100svh-4rem)] items-center overflow-hidden">
-            <div class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_50%_at_50%_0%,var(--muted)_0%,transparent_70%)]"></div>
+        <section class="relative isolate flex min-h-[calc(100svh-4rem)] items-center overflow-hidden">
+            <HeroThings />
             <div class="mx-auto w-full max-w-6xl px-4 py-8 text-center sm:px-6 sm:py-10">
                 <div class="mx-auto mb-8 flex w-fit max-w-full items-center gap-2 sm:mb-10">
                     {mailboxOut ? (
@@ -183,22 +152,24 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                         </Badge>
                     )}
                 </div>
-                <h1 class="mx-auto max-w-4xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-                    <span class="block">Your passwords on all your devices.</span>{" "}
-                    <span class="block">Not saved on any server.</span>
-                </h1>
-                <p class="mx-auto mt-5 max-w-2xl text-muted-foreground text-pretty sm:text-lg">
-                    {SITE.description}
-                </p>
+                <div class="hero-words mx-auto max-w-4xl">
+                    <h1 class="text-4xl text-balance sm:text-5xl">
+                        <span class="block">Your passwords on all your devices.</span>{" "}
+                        <span class="block">Not saved on any server.</span>
+                    </h1>
+                    <p class="mx-auto mt-5 max-w-2xl text-muted-foreground text-pretty sm:text-lg">
+                        {SITE.description}
+                    </p>
+                </div>
 
                 <div class="mt-8">
                     <DownloadBox />
                 </div>
 
-                <ul class="mx-auto mt-7 flex max-w-2xl flex-wrap items-center justify-center gap-x-6 gap-y-2">
-                    {trust.map((item) => (
-                        <li class="flex items-center gap-1.5 text-sm text-muted-foreground">
-                            <Check class="size-4 text-foreground" />
+                <ul class="hero-words mx-auto mt-7 flex w-fit max-w-2xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                    {trust.map((item, i) => (
+                        <li class="flex items-center gap-3">
+                            {i > 0 && <span aria-hidden="true">·</span>}
                             {item}
                         </li>
                     ))}
@@ -215,49 +186,36 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
             class="border-t border-border/60 py-20 sm:py-24"
         >
             <div class="mx-auto max-w-6xl px-4 sm:px-6">
-                <div class="mx-auto max-w-2xl text-center">
-                    <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
-                        Everything a password manager should do. Nothing it
-                        shouldn't.
-                    </h2>
+                <div class="max-w-2xl">
+                    <h2 class="text-3xl sm:text-4xl">What Bramble does</h2>
                     <p class="mt-4 text-muted-foreground text-pretty">
                         The same encrypted vault and the same Rust crypto core
                         sit behind the browser extension and the mobile apps.
                     </p>
                 </div>
 
-                <div class="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    {features.map((feature) => {
-                        const Icon = feature.icon;
-                        return (
-                            <Card class="h-full">
-                                <CardHeader>
-                                    <div class="mb-2 flex size-10 items-center justify-center rounded-lg bg-muted text-foreground">
-                                        <Icon class="size-5" />
-                                    </div>
-                                    <CardTitle class="text-base">
-                                        {feature.title}
-                                    </CardTitle>
-                                    <CardDescription class="text-pretty">
-                                        {feature.body}
-                                    </CardDescription>
-                                </CardHeader>
-                            </Card>
-                        );
-                    })}
-                </div>
+                <dl class="mt-12 grid gap-x-12 sm:grid-cols-2">
+                    {features.map((feature) => (
+                        <div class="border-t border-border py-5">
+                            <dt class="font-semibold">{feature.title}</dt>
+                            <dd class="mt-1.5 text-muted-foreground text-pretty">
+                                {feature.body}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
             </div>
         </section>
 
         {/* Sync */}
         <section class="border-t border-border/60 py-20 sm:py-24">
             <div class="mx-auto max-w-6xl px-4 sm:px-6">
-                <div class="mx-auto max-w-2xl text-center">
-                    <Badge variant="secondary" size="md" class="mb-4">
+                <div class="max-w-2xl">
+                    <p class="mb-2 text-sm italic text-muted-foreground">
                         Private sync
-                    </Badge>
-                    <h2 class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-                        Your devices sync straight to each other.
+                    </p>
+                    <h2 class="text-3xl text-balance sm:text-4xl">
+                        Your devices sync straight to each other
                     </h2>
                     <p class="mt-4 text-muted-foreground text-pretty">
                         No account, and no middleman that can read your
@@ -268,49 +226,42 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                     </p>
                 </div>
 
-                <div class="mt-14 grid gap-4 sm:grid-cols-3">
+                <dl class="mt-12 grid gap-x-12 sm:grid-cols-3">
                     {[
                         {
-                            icon: ArrowsExchange,
-                            title: "Direct and end-to-end encrypted",
+                                                title: "Direct and end-to-end encrypted",
                             body: "Your devices talk to each other over a direct, mutually authenticated channel. The vault stays encrypted under a key only they hold, so nothing readable ever crosses the wire.",
                         },
                         {
-                            icon: ServerCog,
-                            title: "Swap the signaling relay",
+                                                title: "Swap the signaling relay",
                             body: "Devices meet through a Nostr relay that only ever sees ciphertext and can't link it to you. Use the default, run your own, or point at any public relay that speaks the protocol.",
                         },
                         {
-                            icon: Router,
-                            title: "Bring your own TURN",
+                                                title: "Bring your own TURN",
                             body: "When a direct link is blocked, a STUN/TURN server relays the still-encrypted channel. Configure your own ICE servers, or stay strictly direct-only. Your call.",
                         },
-                    ].map((item) => {
-                        const Icon = item.icon;
-                        return (
-                            <Card class="h-full">
-                                <CardHeader>
-                                    <div class="mb-2 flex size-10 items-center justify-center rounded-lg bg-muted text-foreground">
-                                        <Icon class="size-5" />
-                                    </div>
-                                    <CardTitle class="text-base">
-                                        {item.title}
-                                    </CardTitle>
-                                    <CardDescription class="text-pretty">
-                                        {item.body}
-                                    </CardDescription>
-                                </CardHeader>
-                            </Card>
-                        );
-                    })}
-                </div>
+                    ].map((item) => (
+                        <div class="border-t border-border py-5">
+                            <dt class="font-semibold">{item.title}</dt>
+                            <dd class="mt-1.5 text-muted-foreground text-pretty">
+                                {item.body}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
 
-                <Alert variant="success" class="mx-auto mt-10 max-w-3xl">
-                    <AlertTitle class="text-base">
-                        <Terminal2 class="size-5" />
+                <aside
+                    aria-labelledby="nerd-talk"
+                    class="mt-10 max-w-3xl rounded-3xl bg-muted px-6 py-5"
+                >
+                    <p
+                        id="nerd-talk"
+                        class="mb-2 flex items-center gap-2 font-semibold"
+                    >
+                        <Terminal2 class="size-5 text-tint-ink" />
                         Nerd talk
-                    </AlertTitle>
-                    <AlertDescription class="text-sm text-pretty">
+                    </p>
+                    <p class="text-sm text-pretty">
                         Bramble merges your vault entry by entry, and each entry
                         field by field, instead of copying one whole vault over
                         another. Every login, card, and note is encrypted on its
@@ -327,7 +278,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                         leaves a small tombstone that syncs like any other
                         change, so a device that was offline at the time can't
                         bring the entry back.
-                    </AlertDescription>
+                    </p>
                     <ul class="mt-3 flex flex-col gap-1.5 text-sm text-pretty">
                         <li>
                             <strong class="font-medium">
@@ -345,7 +296,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                             choose which one to keep.
                         </li>
                     </ul>
-                </Alert>
+                </aside>
             </div>
         </section>
 
@@ -353,11 +304,11 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
         <section class="border-t border-border/60 py-20 sm:py-24">
             <div class="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:items-center">
                 <div>
-                    <Badge variant="secondary" size="md" class="mb-4">
+                    <p class="mb-2 text-sm italic text-muted-foreground">
                         Backups
-                    </Badge>
-                    <h2 class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-                        Backups you keep, on storage you already own.
+                    </p>
+                    <h2 class="text-3xl text-balance sm:text-4xl">
+                        Backups you keep, on storage you already own
                     </h2>
                     <p class="mt-4 text-muted-foreground text-pretty">
                         Nobody else holds a copy of your vault, so keeping a
@@ -378,8 +329,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                     </p>
                 </div>
 
-                <Card>
-                    <CardContent class="divide-y divide-border/60 py-0">
+                <div class="divide-y divide-border border-y border-border">
                         {[
                             {
                                 icon: BrandDropbox,
@@ -404,7 +354,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                         ].map((item) => {
                             const Icon = item.icon;
                             return (
-                                <div class="flex items-start gap-3 py-4 first:pt-6 last:pb-6">
+                                <div class="flex items-start gap-3 py-4">
                                     <Icon class="mt-0.5 size-5 shrink-0 text-foreground" />
                                     <div>
                                         <p class="font-medium">{item.title}</p>
@@ -415,8 +365,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                                 </div>
                             );
                         })}
-                    </CardContent>
-                </Card>
+                </div>
             </div>
         </section>
 
@@ -427,11 +376,11 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
         >
             <div class="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:items-center">
                 <div>
-                    <Badge variant="secondary" size="md" class="mb-4">
+                    <p class="mb-2 text-sm italic text-muted-foreground">
                         One Rust crypto core
-                    </Badge>
-                    <h2 class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-                        Serious cryptography, no backdoor.
+                    </p>
+                    <h2 class="text-3xl text-balance sm:text-4xl">
+                        Serious cryptography, no backdoor
                     </h2>
                     <p class="mt-4 text-muted-foreground text-pretty">
                         Key derivation, encryption, and decryption all happen
@@ -457,8 +406,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                     </div>
                 </div>
 
-                <Card>
-                    <CardContent class="divide-y divide-border/60 py-0">
+                <div class="divide-y divide-border border-y border-border">
                         {[
                             [
                                 "Argon2id",
@@ -481,18 +429,14 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                                 "Devices authenticate each other; a dishonest relay can't read or alter anything.",
                             ],
                         ].map(([term, desc]) => (
-                            <div class="flex items-start gap-3 py-4 first:pt-6 last:pb-6">
-                                <ShieldCheck class="mt-0.5 size-5 shrink-0 text-foreground" />
-                                <div>
-                                    <p class="font-medium">{term}</p>
-                                    <p class="text-sm text-muted-foreground text-pretty">
-                                        {desc}
-                                    </p>
-                                </div>
+                            <div class="py-4">
+                                <p class="font-medium">{term}</p>
+                                <p class="text-sm text-muted-foreground text-pretty">
+                                    {desc}
+                                </p>
                             </div>
                         ))}
-                    </CardContent>
-                </Card>
+                </div>
             </div>
         </section>
 
@@ -501,13 +445,9 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
             id="faq"
             class="border-t border-border/60 py-20 sm:py-24"
         >
-            <div class="mx-auto max-w-3xl px-4 sm:px-6">
-                <div class="mx-auto max-w-2xl text-center">
-                    <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
-                        Questions, answered.
-                    </h2>
-                </div>
-                <Accordion type="single" class="mt-10">
+            <div class="mx-auto max-w-6xl px-4 sm:px-6">
+                <h2 class="text-3xl sm:text-4xl">Questions</h2>
+                <Accordion type="single" class="mt-8 max-w-3xl">
                     {faqs.map((faq) => (
                         <AccordionItem value={faq.id} id={`faq-${faq.id}`}>
                             <AccordionTrigger>{faq.q}</AccordionTrigger>
@@ -518,7 +458,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                                         {" "}
                                         <a
                                             href={faq.link.href}
-                                            class="underline decoration-border underline-offset-2 hover:decoration-foreground"
+                                            class="tint-link"
                                         >
                                             {faq.link.label}
                                         </a>
@@ -537,15 +477,12 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
         {/* Final CTA */}
         <section class="border-t border-border/60 py-20 sm:py-24">
             <div class="mx-auto max-w-4xl px-4 text-center sm:px-6">
-                <img
-                    src="/icon-512.png"
-                    alt=""
-                    width="56"
-                    height="56"
-                    class="mx-auto mb-6 size-14 rounded-xl"
-                />
-                <h2 class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-                    Take your passwords back.
+                <span
+                    aria-hidden="true"
+                    class="glyph mx-auto mb-6 block size-14 text-tint-ink"
+                ></span>
+                <h2 class="text-3xl text-balance sm:text-4xl">
+                    Take your passwords back
                 </h2>
                 <p class="mx-auto mt-4 max-w-xl text-muted-foreground text-pretty">
                     You hold the vault, you hold the password, and that's it.

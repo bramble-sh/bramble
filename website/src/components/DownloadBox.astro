@@ -211,21 +211,25 @@ const options = categories.flatMap((category) => category.options);
 
 // Rows in a sidebar on a wide screen; chips in a grid on a narrow one, where three stacked lists
 // would put the download button most of a screen below the fold.
+// The chosen one is the app's chosen row: a fill, and in the sidebar a bar in the tint, since the
+// fill alone is too faint to see.
 const tab =
-	"flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors" +
+	"relative flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors" +
 	" justify-center text-center md:justify-start md:gap-2.5 md:px-3 md:py-2.5 md:text-left" +
 	" text-muted-foreground hover:bg-muted hover:text-foreground" +
 	" focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-outline/50" +
-	" aria-selected:bg-muted aria-selected:text-foreground";
+	" aria-selected:bg-muted aria-selected:text-foreground" +
+	" md:aria-selected:before:absolute md:aria-selected:before:inset-y-2.5 md:aria-selected:before:left-0" +
+	" md:aria-selected:before:w-[3px] md:aria-selected:before:rounded-full md:aria-selected:before:bg-tint-ink";
 ---
 
 <div
 	id="download"
-	class="mx-auto w-full max-w-5xl overflow-hidden rounded-xl border border-border/60 bg-card text-left shadow-sm"
+	class="mx-auto w-full max-w-5xl overflow-hidden rounded-3xl border border-border bg-card text-left"
 	data-download
 >
 	<div
-		class="grid divide-y divide-border/60 md:min-h-64 md:grid-cols-[13.5rem_15rem_minmax(0,1fr)] md:divide-x md:divide-y-0"
+		class="grid divide-y divide-border md:min-h-64 md:grid-cols-[13.5rem_15rem_minmax(0,1fr)] md:divide-x md:divide-y-0"
 	>
 		{/* What kind of device */}
 		<div

@@ -11,10 +11,10 @@ const ways = [
 ];
 ---
 
-<section aria-labelledby="docs-help-title" class="rounded-xl border border-border bg-muted/30 p-6">
-	<h2 id="docs-help-title" class="font-semibold">Still stuck?</h2>
-	<p class="mt-1 text-sm text-muted-foreground">Ask and we'll help.</p>
-	<ul class="mt-4 flex flex-wrap gap-2">
+<section aria-labelledby="docs-help-title">
+	<h2 id="docs-help-title" class="text-xl">Still stuck?</h2>
+	<p class="mt-1.5 text-muted-foreground">Ask and we'll help.</p>
+	<ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2">
 		{
 			ways.map(({ icon: Icon, label, href }) => (
 				<li>
@@ -22,7 +22,7 @@ const ways = [
 						href={href}
 						target={href.startsWith("http") ? "_blank" : undefined}
 						rel={href.startsWith("http") ? "noopener" : undefined}
-						class="inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
+						class="inline-flex items-center gap-2 font-medium text-tint-ink underline-offset-4 hover:underline"
 					>
 						<Icon class="size-4" aria-hidden="true" />
 						{label}

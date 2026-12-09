@@ -1,9 +1,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-/* Bramble's shared design tokens: the extension's exact palette, radius scale,
-   dark variant, and core @theme inline mapping. Single source of truth in the
-   @vault/theme workspace package so the site and the extension stay identical. */
+/* Bramble's look, shared with the apps: their greys, the tint (Bramble's own, Old rose, as no vault
+   is open here), Inter for text and Nunito for titles, bundled so no font comes from anywhere else.
+   Single source of truth in the @vault/theme workspace package. */
 @import "@vault/theme/theme.css";
+@import "@vault/theme/fonts.css";
 @plugin "@tailwindcss/forms";
 
 /* Accordion animation tokens Starwind's accordion expects. */
@@ -81,6 +82,9 @@
   --error-foreground: var(--destructive-foreground);
   --accent: var(--secondary);
   --accent-foreground: var(--secondary-foreground);
+  /* The apps' fields are filled, so their --input is transparent. Starwind's dark outline buttons,
+     toggles and switches draw their border in it, and would lose it. */
+  --input: var(--border);
 }
 
 @layer base {
@@ -109,7 +113,7 @@
 /* Keyboard focus at 3:1 on every surface. Rings are box-shadows, which forced
    colors removes. Unlayered so it wins over the components' outline-none. */
 :focus-visible {
-  outline: 2px solid var(--foreground);
+  outline: 2px solid var(--tint-ink);
   outline-offset: 2px;
 }
 /* The skip link's target: focus has to land on it or VoiceOver loses its place. */
@@ -123,7 +127,7 @@ main:focus-visible {
   outline: none;
 }
 [data-docs-search] div:has(> input:focus-visible) {
-  outline: 2px solid var(--foreground);
+  outline: 2px solid var(--tint-ink);
   outline-offset: 2px;
 }
 
@@ -132,6 +136,43 @@ main:focus-visible {
 .starwind-accordion-content[data-state="closed"] {
   visibility: hidden;
   transition: visibility 0.2s;
+}
+
+/* Titles in Nunito, as the apps' are, at their own weight and spacing whatever a page's classes
+   ask: a heavy, tightly tracked sans is the look of every template. Unlayered to win over them. */
+h1,
+h2 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+
+/* Buttons are pills, as the apps' are; cards and alerts are rounder. Unlayered over the vendored
+   components' radii, so `starwind update` keeps applying cleanly. */
+[data-slot="button"] {
+  border-radius: 9999px;
+}
+[data-slot="card"],
+[data-slot="alert"] {
+  border-radius: 1.5rem;
+}
+
+/* Bramble's glyph, drawn in the text colour so it takes the tint (`text-tint-ink`) as the apps'
+   does. A mask, not an <img>, for that reason. */
+.glyph {
+  background-color: currentColor;
+  mask: url("../../../packages/theme/bramble-glyph.png") center / contain no-repeat;
+}
+
+/* A link in running text is in the tint, as the apps' links are. */
+.tint-link {
+  color: var(--tint-ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--tint-ink) 35%, transparent);
+  text-underline-offset: 2px;
+}
+.tint-link:hover {
+  text-decoration-color: currentColor;
 }
 
 /* Keeps focused items and anchor targets clear of the sticky header. */

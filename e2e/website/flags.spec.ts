@@ -1,15 +1,14 @@
 // Website feature flags (website/src/flags.ts): a flagged part of a page stays out of sight on the
-// live site unless this tab asked for it with `?ff=`. The account page's Bitcoin and Monero
-// buttons are behind `crypto`.
+// live site unless this tab asked for it with `?ff=`. The account page's choice of Card, Bitcoin
+// or Monero is behind `crypto`: without it, a card is the only way to pay.
 
 import { expect, type Page, test } from "@playwright/test";
 import { mockServices } from "./mocks";
 
-const card = (page: Page) => page.getByRole("button", { name: "Credit/Debit card" });
+const pay = (page: Page) => page.getByRole("button", { name: /^Pay/ });
 const coins = (page: Page) => [
-	page.getByRole("button", { name: "Bitcoin", exact: true }),
-	page.getByRole("button", { name: "Monero", exact: true }),
-	page.getByText("A Bitcoin or Monero payment can't be refunded."),
+	page.getByRole("radio", { name: "Bitcoin", exact: true }),
+	page.getByRole("radio", { name: "Monero", exact: true }),
 ];
 
 const NUMBER = "11111 22222 33333 44444 55555";
@@ -27,9 +26,9 @@ async function openAccount(page: Page, query = "") {
 	await page.goto(`/account/${query}#n=${NUMBER.replace(/ /g, "")}`);
 	// A tab that confirmed the number once remembers it, and doesn't ask again.
 	const mine = page.getByRole("button", { name: "Yes, it's mine" });
-	await expect(card(page).or(mine)).toBeVisible();
+	await expect(pay(page).or(mine)).toBeVisible();
 	if (await mine.isVisible()) await mine.click();
-	await expect(card(page)).toBeVisible();
+	await expect(pay(page)).toBeVisible();
 }
 
 const cryptoHidden = async (page: Page) => {

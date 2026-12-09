@@ -19,7 +19,7 @@ import {
 } from "./api";
 import { countries, PROVINCES } from "./countries";
 import { BILLING_URL, MAILBOX_URL } from "./endpoints";
-import { MAX_MONTHS, MIN_MONTHS, PRICE_PER_MONTH, totalFor } from "./pricing";
+import { MAX_MONTHS, MIN_MONTHS, PRICE_PER_MONTH } from "./pricing";
 import { forget, PAID_THROUGH_KEY, remember, rememberedNumber, takeNumberFromUrl } from "./session";
 
 const MESSAGES: Record<AccountErrorCode, string> = {
@@ -102,6 +102,10 @@ export function refundQuestion(
 	return `Refund ${amount}? ${days}${renewing ? " Auto-renew turns off." : ""}`;
 }
 
+/** How full the mailbox is, 0 to 1, for its bar. */
+export const usedShare = (status: AccountStatusResponse): number =>
+	status.quotaBytes > 0 ? Math.min(1, status.usedBytes / status.quotaBytes) : 0;
+
 export const usedLine = (status: AccountStatusResponse): string =>
 	`${formatStorage(status.usedBytes, navigator.language)} of ${formatStorage(status.quotaBytes, navigator.language)} used`;
 
@@ -131,16 +135,24 @@ export function start(
 	const checking = part("checking");
 	const input = part<HTMLInputElement>("number-input");
 	const numberError = part("number-error");
+	/** The months: one of the tiles, or Other's own field. */
 	const months = part<HTMLInputElement>("months");
-	/** The three ways to pay, each its own button of the same weight. */
-	const payButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-pay]")];
-	// A coin asks where the buyer lives first, for tax; a card's checkout asks for its address.
+	const monthTiles = [...document.querySelectorAll<HTMLInputElement>('input[name="months"]')];
+	const otherMonths = () => monthTiles.find((tile) => tile.checked)?.value === "other";
+	const monthsValue = () =>
+		otherMonths() ? months.value : (monthTiles.find((tile) => tile.checked)?.value ?? "");
+	/** Card, Bitcoin or Monero, the same weight each; a card while the coins are behind their flag. */
+	const methodTiles = [...document.querySelectorAll<HTMLInputElement>('input[name="method"]')];
+	const method = () => (methodTiles.find((tile) => tile.checked)?.value ?? "card") as PaymentMethod;
+	const pay = part<HTMLButtonElement>("pay");
+	// Offered with a card while auto-renew is off; once it's on, it's managed under Mailbox.
+	const renewRow = part("renew-row");
+	const renew = part<HTMLInputElement>("renew");
+	// A coin asks where the buyer lives, for tax; a card's checkout asks for its address.
 	const where = part("where");
 	const countrySelect = part<HTMLSelectElement>("country");
 	const provinceField = part("province-field");
 	const provinceSelect = part<HTMLSelectElement>("province");
-	const whereContinue = part<HTMLButtonElement>("where-continue");
-	let coin: PaymentMethod | null = null;
 	for (const { code, name } of countries()) countrySelect.add(new Option(name, code));
 	let number: string | null = null;
 	let shown = false;
@@ -150,10 +162,6 @@ export function start(
 	let renewalStopped = false;
 	const renewalMonths = part<HTMLSelectElement>("renewal-months");
 	const renewalSwitch = part<HTMLButtonElement>("renewal-switch");
-	// Choosing a card offers auto-renew first, while it's off; Continue goes to Stripe.
-	const cardStep = part("card-step");
-	const cardRenew = part<HTMLButtonElement>("card-renew");
-	const cardContinue = part<HTMLButtonElement>("card-continue");
 	const renewalSave = part<HTMLButtonElement>("renewal-save");
 	const renewalReplace = part<HTMLButtonElement>("renewal-replace");
 	/** Set before anything awaits, so a second click while one runs does nothing. */
@@ -167,10 +175,13 @@ export function start(
 			paintRenewal();
 			part("paid").textContent = paidLine(status);
 			part("used").textContent = usedLine(status);
+			part("used-bar").style.width = `${usedShare(status) * 100}%`;
+			// Nothing to show before any time is bought.
+			part("storage").hidden = status.paidThrough === 0 && status.usedBytes === 0;
 			showError(null);
 		} catch (err) {
 			part("paid").textContent = "";
-			part("used").textContent = "";
+			part("storage").hidden = true;
 			showError(messageFor(err));
 		}
 	}
@@ -200,6 +211,7 @@ export function start(
 		// Saving a card is what's left to do while it waits for one; otherwise it's a choice.
 		renewalSave.hidden = state !== "pending" && state !== "needs_card";
 		renewalReplace.hidden = state !== "on" && state !== "retrying";
+		paintPay();
 	}
 
 	/** Save a card through Stripe's setup Checkout: auto-renew's first, or another one. */
@@ -329,7 +341,11 @@ export function start(
 	/** The number masked unless asked for, as the app shows it; in full just after it is made. */
 	function paintNumber() {
 		if (!number) return;
-		part("number").textContent = shown ? number : `••••• ••••• ••••• ••••• ${number.slice(-5)}`;
+		const shownAs = part("number");
+		shownAs.textContent = shown ? number : `••••• ••••• ••••• ••••• ${number.slice(-5)}`;
+		// In full it's read and copied out, so it's large; masked, it only says which account this is.
+		shownAs.classList.toggle("text-xl", shown);
+		shownAs.classList.toggle("text-muted-foreground", !shown);
 		part("show").textContent = shown ? "Hide" : "Show";
 	}
 
@@ -413,71 +429,65 @@ export function start(
 		showAccount(parsed, false);
 	});
 
-	/** The total follows the field, and the buttons are disabled for a number it can't buy. */
+	/** Other's field shows only with Other; Pay names the total, and waits for a number it can buy. */
 	function paintMonths() {
-		const chosen = chosenMonths(months.value);
-		for (const button of payButtons) button.disabled = busy || chosen === null;
-		cardContinue.disabled = busy || chosen === null;
-		paintWhere();
-		part("months-error").hidden = chosen !== null;
-		const total = part("total");
-		total.hidden = chosen === null;
-		if (chosen !== null) total.textContent = totalFor(chosen);
+		const other = otherMonths();
+		part("other-months").hidden = !other;
+		const chosen = chosenMonths(monthsValue());
+		part("months-error").hidden = !other || chosen !== null;
+		pay.textContent = chosen === null ? "Pay" : `Pay $${chosen * PRICE_PER_MONTH}`;
+		paintPay();
 	}
 	months.addEventListener("input", paintMonths);
-	for (const shortcut of document.querySelectorAll<HTMLButtonElement>("[data-months]")) {
-		shortcut.addEventListener("click", () => {
-			months.value = shortcut.dataset.months ?? "";
-			paintMonths();
-		});
-	}
+	for (const tile of monthTiles) tile.addEventListener("change", paintMonths);
 
-	/** The location step: a province only where one is needed, and Continue once it's answered. */
-	function paintWhere() {
+	/** What the way of paying brings: auto-renew with a card, where the buyer lives with a coin. */
+	function paintPay() {
+		const coin = method() !== "card";
+		renewRow.hidden = coin || renewal.state !== "off";
+		where.hidden = !coin;
+		part("card-note").hidden = coin;
+		part("coin-note").hidden = !coin;
 		const provinces = PROVINCES[countrySelect.value];
 		provinceField.hidden = !provinces;
 		const answered = !!countrySelect.value && (!provinces || !!provinceSelect.value);
-		whereContinue.disabled = busy || chosenMonths(months.value) === null || !answered;
+		pay.disabled = busy || chosenMonths(monthsValue()) === null || (coin && !answered);
 	}
+	for (const tile of methodTiles) tile.addEventListener("change", paintPay);
 	countrySelect.addEventListener("change", () => {
 		provinceSelect.length = 1;
 		for (const { code, name } of PROVINCES[countrySelect.value] ?? [])
 			provinceSelect.add(new Option(name, code));
-		paintWhere();
+		paintPay();
 	});
-	provinceSelect.addEventListener("change", paintWhere);
-	part("where-cancel").addEventListener("click", () => {
-		coin = null;
-		where.hidden = true;
-	});
-	whereContinue.addEventListener("click", () => {
-		if (!coin) return;
-		const province = PROVINCES[countrySelect.value] ? provinceSelect.value : undefined;
-		void checkout(coin, whereContinue, { country: countrySelect.value, province });
-	});
+	provinceSelect.addEventListener("change", paintPay);
 
 	/** Checkout by card or crypto: the processor's page, with the paid time remembered for the paid
 	 * page to tell when the new time lands. */
-	async function checkout(
-		method: PaymentMethod,
-		button: HTMLButtonElement,
-		at?: Where,
-		renew?: boolean,
-	) {
-		const chosen = chosenMonths(months.value);
+	async function checkout() {
+		const chosen = chosenMonths(monthsValue());
 		if (busy || !number || chosen === null) return;
+		const how = method();
+		const at: Where | undefined =
+			how === "card"
+				? undefined
+				: {
+						country: countrySelect.value,
+						province: PROVINCES[countrySelect.value] ? provinceSelect.value : undefined,
+					};
+		const renewing = how === "card" && renewal.state === "off" && renew.checked;
 		busy = true;
-		working(button, true);
-		paintMonths();
+		working(pay, true);
+		paintPay();
 		showError(null);
 		try {
 			const url = await api.checkout(
 				number,
 				chosen,
 				await solveAltcha(await api.challenge()),
-				method,
+				how,
 				at,
-				renew,
+				renewing,
 			);
 			if (!url.startsWith("https://")) throw new AccountError("unexpected");
 			sessionStorage.setItem(PAID_THROUGH_KEY, String(paidThrough));
@@ -485,43 +495,11 @@ export function start(
 		} catch (err) {
 			showError(messageFor(err));
 			busy = false;
-			working(button, false);
-			paintMonths();
+			working(pay, false);
+			paintPay();
 		}
 	}
-	for (const button of payButtons) {
-		const method = button.dataset.pay as PaymentMethod;
-		button.addEventListener("click", () => {
-			if (method === "card") {
-				// Auto-renew is offered here only while it's off.
-				if (renewal.state !== "off") return void checkout(method, button);
-				coin = null;
-				where.hidden = true;
-				cardRenew.setAttribute("aria-checked", "false");
-				cardStep.hidden = false;
-				cardRenew.focus();
-				return;
-			}
-			cardStep.hidden = true;
-			coin = method;
-			whereContinue.textContent = `Continue to ${button.textContent?.trim()}`;
-			where.hidden = false;
-			paintWhere();
-			countrySelect.focus();
-		});
-	}
-
-	cardRenew.addEventListener("click", () => {
-		const on = cardRenew.getAttribute("aria-checked") === "true";
-		cardRenew.setAttribute("aria-checked", on ? "false" : "true");
-	});
-	cardContinue.addEventListener("click", () => {
-		const renew = cardRenew.getAttribute("aria-checked") === "true";
-		void checkout("card", cardContinue, undefined, renew);
-	});
-	part("card-cancel").addEventListener("click", () => {
-		cardStep.hidden = true;
-	});
+	pay.addEventListener("click", () => void checkout());
 
 	part("show").addEventListener("click", () => {
 		shown = !shown;
@@ -565,9 +543,7 @@ export function start(
 	window.addEventListener("pageshow", (event) => {
 		if (!event.persisted) return;
 		busy = false;
-		for (const button of payButtons) working(button, false);
-		working(whereContinue, false);
-		working(cardContinue, false);
+		working(pay, false);
 		paintMonths();
 		working(create, false);
 		working(renewalSwitch, false);
@@ -588,6 +564,7 @@ export function start(
 		history.replaceState(null, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
 	}
 
+	paintMonths();
 	const arrived = takeNumberFromUrl();
 	const known = rememberedNumber();
 	if (arrived && arrived !== known) showConfirm(arrived);

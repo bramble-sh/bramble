@@ -20,6 +20,11 @@ keywords:
   - self-host mailbox
   - own server
   - Mailbox server
+  - Server address
+  - Self-hosted
+  - Hosted by Bramble
+  - Advanced
+  - Turn it on here
   - access token
   - change the token
   - The server didn't accept the access token
@@ -36,6 +41,8 @@ keywords:
   - certificate
   - auto-renew
   - Renew automatically
+  - Continue to Stripe
+  - Credit/Debit card
   - renewal
   - Manage auto-renew
   - Save a card
@@ -57,11 +64,11 @@ The mailbox works for a vault that already syncs between devices. On a device th
 
 ## Use Bramble's mailbox
 
-1. Get an account number at [bramble.sh/account](https://bramble.sh/account): choose **Create an account**, then add time. Save the number somewhere safe. It's the only way into the account, and it can't be recovered.
-2. In Bramble, open **Settings**, then **Sync**.
-3. Under **Mailbox**, enter the number in **Account number** and choose **Sign in**.
+1. Get an account number at [bramble.sh/account](https://bramble.sh/account): choose **Create an account**, then add time.<Since commit="62e3aa81"> In Bramble, **Get one** opens that page.</Since> Save the number somewhere safe. It's the only way into the account, and it can't be recovered.
+2. In Bramble, open **Settings**, then <Since commit="62e3aa81">**Sync** and **Mailbox**.</Since><Until commit="62e3aa81">**Sync**.</Until>
+3. <Since commit="62e3aa81">Enter</Since><Until commit="62e3aa81">Under **Mailbox**, enter</Until> the number in **Account number** and choose **Sign in**.
 
-Your other devices pick up the mailbox and the number on their own the next time they sync with that one. A device that shows the sign-in anyway can choose **My other devices already use it**.
+Your other devices pick up the mailbox and the number on their own the next time they sync with that one. A device that shows the sign-in anyway can choose <Since commit="62e3aa81">**Turn it on here**</Since><Until commit="62e3aa81">**My other devices already use it**</Until>.
 
 An account number is 25 digits. There's no email, name or password: the number is the account. Time is $2 a month, sold 6 to 36 months at a time, and each account can hold 1 GB at once across all your devices. The prices are in US dollars, and tax is added at checkout where it applies.
 
@@ -69,22 +76,22 @@ The iPhone and iPad app doesn't sell time. Buy it at [bramble.sh/account](https:
 
 ## See how it's doing
 
-The Mailbox card in **Settings → Sync** shows what the last round did, your paid time and how much of your storage is in use. Rounds run when you unlock, shortly after a change, every few minutes while Bramble is unlocked, and when you choose **Sync now**.
+<Since commit="62e3aa81">**Settings → Sync → Mailbox**</Since><Until commit="62e3aa81">The Mailbox card in **Settings → Sync**</Until> shows what the last round did, your paid time and how much of your storage is in use. Rounds run when you unlock, shortly after a change, every few minutes while Bramble is unlocked, and when you choose **Sync now**.
 
-| The card says | What it means |
+| <Since commit="62e3aa81">It says</Since><Until commit="62e3aa81">The card says</Until> | What it means |
 | --- | --- |
-| Synced through the mailbox | The last round worked. |
+| <Since commit="62e3aa81">Synced, and how long ago</Since><Until commit="62e3aa81">Synced through the mailbox</Until> | The last round worked. |
 | Waiting for another device to add this one | This device hasn't been let into the mailbox yet. Unlock one of your other devices. |
-| Can't reach the mailbox; trying again soon | No connection to the mailbox. It tries again on its own.<Until commit="1609723a"> On your own server, it can also mean the access token is wrong: see [Change the token](#change-the-token).</Until><Until commit="c429ae4d" on="android ios"> On a phone or tablet, check that your own server has an https:// address: see [Use your own server](#use-your-own-server).</Until> |
+| Can't reach the mailbox; trying again soon | No connection to the mailbox. It tries again on its own. |
 | The mailbox only delivers right now | The paid time has ended. Your devices still collect what's waiting, but can't leave new changes. |
 | The mailbox is full | The account holds 1 GB already. It frees up as your other devices collect what's waiting. |
 | The mailbox doesn't recognize this account number | Check the number under **Change account number**. |
 
-In **Settings → Sync**, each device in the list also says when it last checked the mailbox.
+In <Since commit="62e3aa81">**Settings → Sync → Devices**</Since><Until commit="62e3aa81">**Settings → Sync**</Until>, each device in the list also says when it last checked the mailbox.
 
 ## When your paid time runs out
 
-From 14 days before your time ends, the vault list shows **Mailbox time ends** with the date. Choose **Buy more time**, or close it: it comes back once 3 days before the end. Once the time has ended it stays until you buy time or stop using the mailbox.
+From 14 days before your time ends, the vault list shows **Mailbox time ends** with the date. Choose **Buy more time**, or close it: it comes back once 3 days before the end. Once the time has ended it stays until you buy time or stop using the mailbox.<Since commit="62e3aa81"> In those 14 days, **Settings → Sync → Mailbox** also shows the date in amber and says what happens after it.</Since>
 
 After that, nothing waiting in the mailbox is deleted early, and your devices keep collecting it. They just can't leave new changes there, so they go back to syncing only when they're online together.
 
@@ -92,7 +99,7 @@ To add time, choose **Add time** on the Mailbox card or **Buy more time** on the
 
 ## Renew automatically
 
-Auto-renew is off unless you turn it on, and it works with cards only. On [bramble.sh/account](https://bramble.sh/account), choose **Credit/Debit card**, turn on **Renew automatically**, then choose **Continue to Stripe**. Stripe saves your card with the purchase.
+Auto-renew is off unless you turn it on, and it works with cards only. On [bramble.sh/account](https://bramble.sh/account), pay by card with **Renew automatically** ticked. Stripe saves your card with the purchase.
 
 With more than 7 days of paid time left, you can also turn it on without buying anything: turn on **Auto-renew** on the account page and save a card at Stripe. Nothing is charged until the first renewal.
 
@@ -111,7 +118,7 @@ From 14 days before your paid time ends, the vault list says how auto-renew is d
 | Renews on (date) for (amount) plus tax | Auto-renew is on. **Manage auto-renew** opens the account page. |
 | Your card couldn't be charged. Bramble tries again before your time ends. | The charge failed. Bramble tries up to twice more, 3 days apart. To use another card, choose **Manage auto-renew**. |
 | Your card needs attention | Your bank wants to confirm the payment, or the card no longer works. Choose **Save a card** and save it again: the renewal is charged once it's saved. |
-| Auto-renew stopped: your card was declined | Bramble stopped trying and deleted the card at Stripe. Buy time as usual. To renew automatically again, turn on **Renew automatically** when you pay by card. |
+| Auto-renew stopped: your card was declined | Bramble stopped trying and deleted the card at Stripe. Buy time as usual. To renew automatically again, tick **Renew automatically** when you pay by card. |
 
 On iPhone and iPad, the vault list shows nothing while auto-renew is on, and otherwise only the date your time ends.
 
@@ -132,11 +139,11 @@ To delete the account, choose **Delete account** on the same page. Paid time is 
 
 You can run the mailbox server yourself: it's open source, and the instructions are in its [README on GitHub](https://github.com/bramble-sh/bramble/tree/main/services/mailbox). Then:
 
-1. Open **Settings → Sync**, and under **Mailbox** choose **Advanced**.
-2. Enter your server's address in **Mailbox server**, and your token in **Access token (only for your own server)** if you set one.
+1. Open <Since commit="62e3aa81">**Settings → Sync → Mailbox** and choose **Self-hosted**.</Since><Until commit="62e3aa81">**Settings → Sync**, and under **Mailbox** choose **Advanced**.</Until>
+2. <Since commit="62e3aa81">Enter your server's address in **Server address**. If you set a token, enter it in **Access token, if your server uses one**.</Since><Until commit="62e3aa81">Enter your server's address in **Mailbox server**, and your token in **Access token (only for your own server)** if you set one.</Until>
 3. Choose **Use this server**.
 
-Give your phones and tablets an https:// address, with a certificate from a public authority such as Let's Encrypt. Android won't connect over plain http:// or trust a certificate authority you install yourself, and iPhone and iPad won't use plain http:// with a server name.<Since commit="c429ae4d" on="android ios"> A device that can't use the address says **This device needs an https:// address for the mailbox** or **This device doesn't trust the mailbox's certificate** on its Mailbox card.</Since>
+Give your phones and tablets an https:// address, with a certificate from a public authority such as Let's Encrypt. Android won't connect over plain http:// or trust a certificate authority you install yourself, and iPhone and iPad won't use plain http:// with a server name. A device that can't use the address says **This device needs an https:// address for the mailbox** or **This device doesn't trust the mailbox's certificate** on its Mailbox card.
 
 The address and token are one setting of the vault, so your other devices pick up both on their own the next time they sync with this one. A device that's never online with the others can't learn them from the mailbox, which it doesn't know yet: enter the same address and token on it.
 
@@ -148,7 +155,7 @@ Change it in Bramble first, on any one device. Bramble makes one last trip to th
 
 Every device in the vault has the token, and a device you remove keeps it. It can't collect your changes any more, but it could still use your server, so change the token after removing a device if that matters to you.
 
-<Since commit="1609723a">If the Mailbox card says **The server didn't accept the access token**, the token in Bramble doesn't match the server's.</Since><Until commit="1609723a">If the Mailbox card keeps saying **Can't reach the mailbox; trying again soon** while your server is up, check that the token in Bramble matches the server's.</Until> A reverse proxy in front of the server logs those requests as 403.
+If the Mailbox card says **The server didn't accept the access token**, the token in Bramble doesn't match the server's. A reverse proxy in front of the server logs those requests as 403.
 
 ## What the mailbox can see
 

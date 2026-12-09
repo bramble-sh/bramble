@@ -7,281 +7,357 @@ import CurrencyBitcoin from "@tabler/icons/outline/currency-bitcoin.svg";
 import CurrencyMonero from "@tabler/icons/outline/currency-monero.svg";
 import { Button } from "@/components/starwind/button";
 import Layout from "@/layouts/Layout.astro";
+import { MAX_MONTHS, MIN_MONTHS, PRICE_PER_MONTH } from "@/scripts/account/pricing";
+
+// The account is its number; the mailbox is one thing it pays for, in a section of its own.
+const tint = "bg-tint-ink text-background hover:bg-tint-ink/90 dark:text-on-tint";
+const label = "text-xs font-semibold tracking-[0.07em] text-tint-ink uppercase";
+const box = "rounded-xl border-0 bg-input-background px-3.5 py-2.5";
+const field = `w-full ${box}`;
+const MONTHS = [6, 12, 24, 36];
 ---
 
 <Layout
-	title="Your Bramble Mailbox account"
-	description="Open a Bramble Mailbox account and add paid time."
+	title="Your Bramble account"
+	description="Open a Bramble account and add time to the mailbox."
 	path="/account"
 >
 	<Header />
-	<main class="mx-auto max-w-2xl px-4 py-16 sm:px-6 sm:py-20">
-		<h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">Your Bramble Mailbox account</h1>
-		<p class="mt-3 text-muted-foreground">Manage your account</p>
+	<div class="wash">
+		<main class="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:px-10">
+			<h1 class="text-4xl tracking-tight sm:text-5xl">Your Bramble account</h1>
 
-		<p
-			data-account="error"
-			role="alert"
-			hidden
-			class="mt-6 rounded-md border border-error bg-error/7 px-4 py-3 text-sm"
-		>
-		</p>
+			<p
+				data-account="error"
+				role="alert"
+				hidden
+				class="mt-6 rounded-xl border border-error bg-error/7 px-4 py-3 text-sm"
+			>
+			</p>
+			<p data-account="notice" role="status" hidden class="mt-6 text-sm">Account deleted.</p>
+			<p data-account="renewal-saved" role="status" hidden class="mt-6 text-sm">
+				Your card is saved. Auto-renew is on.
+			</p>
 
-		<p data-account="notice" role="status" hidden class="mt-6 text-sm">Account deleted.</p>
-		<p data-account="renewal-saved" role="status" hidden class="mt-6 text-sm">
-			Your card is saved. Auto-renew is on.
-		</p>
-
-		<section data-account="start" class="mt-10 space-y-10">
-			<div class="space-y-3">
-				<h2 class="text-xl font-semibold">New here?</h2>
-				<p class="text-muted-foreground">
-					Create an account, add time, then add the number in Bramble. Every purchase supports
-					the project and pays for security audits.
-					<a href="/mailbox" class="text-foreground underline underline-offset-2"
-						>What the mailbox does</a
-					>
+			<section data-account="start">
+				<p class="mt-4 max-w-2xl text-lg text-muted-foreground">
+					No email or name, just a number. It pays for the mailbox, which keeps your changes while
+					your devices are apart. <a href="/mailbox" class="tint-link">What the mailbox does</a>
 				</p>
-				<Button data-account="create" type="button">Create an account</Button>
-				<p data-account="checking" hidden class="text-sm text-muted-foreground">
-					Checking this browser…
-				</p>
-			</div>
-			<form data-account="number-form" class="space-y-3" novalidate>
-				<h2 class="text-xl font-semibold">I have an account number</h2>
-				<label for="account-number" class="block text-sm font-medium">Account number</label>
-				<input
-					id="account-number"
-					data-account="number-input"
-					inputmode="numeric"
-					autocomplete="off"
-					spellcheck="false"
-					class="w-full rounded-md border bg-background px-3 py-2 font-mono"
-				/>
-				<p data-account="number-error" hidden class="text-sm text-error">
-					An account number is 25 digits
-				</p>
-				<Button type="submit" variant="outline">Continue</Button>
-			</form>
-		</section>
+				<div class="mt-11 grid items-start gap-6 md:grid-cols-2 md:gap-8">
+					<div class="tint-card space-y-3 p-7">
+						<h2 class="text-2xl">New here</h2>
+						<p class="text-muted-foreground">
+							Create an account and you get a 25-digit number. Every purchase supports the project and
+							pays for security audits.
+						</p>
+						<Button data-account="create" type="button" class={tint}>Create an account</Button>
+						<p data-account="checking" hidden class="text-sm text-muted-foreground">
+							Checking this browser…
+						</p>
+					</div>
+					<form data-account="number-form" class="space-y-3 rounded-3xl border p-7" novalidate>
+						<h2 class="text-2xl">Have a number?</h2>
+						<label for="account-number" class="block text-sm font-medium">Account number</label>
+						<div class="flex gap-2">
+							<input
+								id="account-number"
+								data-account="number-input"
+								inputmode="numeric"
+								autocomplete="off"
+								spellcheck="false"
+								placeholder="12345 67890 …"
+								class:list={[field, "font-mono"]}
+							/>
+							<Button type="submit" variant="outline">Continue</Button>
+						</div>
+						<p data-account="number-error" hidden class="text-sm text-error">
+							An account number is 25 digits
+						</p>
+						<p class="text-sm text-muted-foreground">It's in Bramble, under Settings, Sync, Mailbox.</p>
+					</form>
+				</div>
+			</section>
 
-		<section data-account="confirm" hidden class="mt-10 space-y-4">
-			<h2 class="text-xl font-semibold">Is this your account number?</h2>
-			<p data-account="confirm-number" class="font-mono text-2xl tracking-wide"></p>
-			<p class="text-muted-foreground">It should match the one in Bramble: Settings, Sync, Mailbox.</p>
-			<div class="flex gap-2">
-				<Button data-account="confirm-yes" type="button">Yes, it's mine</Button>
-				<Button data-account="confirm-no" type="button" variant="outline">No</Button>
-			</div>
-		</section>
-
-		<section data-account="account" hidden class="mt-10 space-y-10">
-			<div class="space-y-3 rounded-md border p-4">
-				<p class="text-sm text-muted-foreground">Your account number</p>
-				<p data-account="number" class="font-mono text-2xl tracking-wide"></p>
+			<section data-account="confirm" hidden class="tint-card mt-11 max-w-xl space-y-4 p-7">
+				<h2 class="text-2xl">Is this your account number?</h2>
+				<p data-account="confirm-number" class="font-mono text-2xl tracking-wide"></p>
+				<p class="text-muted-foreground">It should match the one in Bramble: Settings, Sync, Mailbox.</p>
 				<div class="flex gap-2">
-					<Button data-account="show" type="button" size="sm" variant="outline">Show</Button>
-					<Button data-account="copy" type="button" size="sm" variant="outline">Copy</Button>
+					<Button data-account="confirm-yes" type="button" class={tint}>Yes, it's mine</Button>
+					<Button data-account="confirm-no" type="button" variant="outline">No</Button>
 				</div>
-				<div data-account="created" hidden class="space-y-2">
-					<p class="text-sm">
-						Save this number somewhere safe. It is the only way into this account, and it can't be
-						recovered.
-					</p>
-					<p class="text-sm">Then add it in Bramble: Settings, Sync, Mailbox.</p>
-				</div>
-				<div class="space-y-1">
-					<p data-account="paid" class="text-lg font-medium"></p>
-					<p data-account="used" class="text-sm text-muted-foreground"></p>
-				</div>
-			</div>
+			</section>
 
-			<div class="space-y-3">
-				<h2 class="text-xl font-semibold">Add time</h2>
-				<div class="flex flex-wrap items-end gap-3">
-					<div class="space-y-1">
-						<label for="months" class="block text-sm font-medium">Months</label>
-						<input
-							id="months"
-							data-account="months"
-							type="number"
-							inputmode="numeric"
-							min="6"
-							max="36"
-							step="1"
-							value="6"
-							class="w-24 rounded-md border bg-background px-3 py-2"
-						/>
-					</div>
-					<Button data-months="6" type="button" variant="outline">6</Button>
-					<Button data-months="12" type="button" variant="outline">12</Button>
-					<Button data-months="24" type="button" variant="outline">24</Button>
-					<Button data-months="36" type="button" variant="outline">36</Button>
-				</div>
-				<p data-account="months-error" hidden class="text-sm text-error">Choose 6 to 36 months.</p>
-				<p id="add-time-total" data-account="total" class="text-lg font-medium">6 months, $12</p>
-				<div class="flex flex-wrap gap-2">
-					<Button data-pay="card" type="button" variant="outline" aria-describedby="add-time-total">
-						<CreditCard aria-hidden="true" />Credit/Debit card
-					</Button>
-					<Button
-						data-pay="bitcoin"
-						data-ff="crypto"
-						type="button"
-						variant="outline"
-						aria-describedby="add-time-total"
-					>
-						<CurrencyBitcoin aria-hidden="true" />Bitcoin
-					</Button>
-					<Button
-						data-pay="monero"
-						data-ff="crypto"
-						type="button"
-						variant="outline"
-						aria-describedby="add-time-total"
-					>
-						<CurrencyMonero aria-hidden="true" />Monero
-					</Button>
-				</div>
-				<div data-account="card-step" hidden class="space-y-3 rounded-md border p-4">
-					<div class="flex items-center justify-between gap-4">
-						<span id="card-renew-label" class="text-sm font-medium">Renew automatically</span>
-						<Switch data-account="card-renew" aria-labelledby="card-renew-label" />
-					</div>
-					<p class="text-sm text-muted-foreground">
-						With auto-renew on, Stripe keeps your card and we keep a link between it and this account
-						until you turn it off. Each renewal buys the same months, 7 days before your paid time
-						ends.
-					</p>
-					<div class="flex flex-wrap gap-2">
-						<Button data-account="card-continue" type="button">Continue to Stripe</Button>
-						<Button data-account="card-cancel" type="button" variant="ghost">Cancel</Button>
-					</div>
-				</div>
-				<div data-account="where" hidden class="space-y-3 rounded-md border p-4">
-					<p class="text-sm">Where do you live? It decides the tax, if any.</p>
-					<div class="space-y-1">
-						<label for="country" class="block text-sm font-medium">Country</label>
-						<select
-							id="country"
-							data-account="country"
-							class="w-full rounded-md border bg-background px-3 py-2"
-						>
-							<option value="">Choose your country</option>
-						</select>
-					</div>
-					<div data-account="province-field" hidden class="space-y-1">
-						<label for="province" class="block text-sm font-medium">Province or territory</label>
-						<select
-							id="province"
-							data-account="province"
-							class="w-full rounded-md border bg-background px-3 py-2"
-						>
-							<option value="">Choose your province or territory</option>
-						</select>
-					</div>
-					<div class="flex flex-wrap gap-2">
-						<Button data-account="where-continue" type="button" disabled>Continue</Button>
-						<Button data-account="where-cancel" type="button" variant="ghost">Cancel</Button>
-					</div>
-				</div>
-				<p class="text-sm text-muted-foreground">
-					$2 a month, in US dollars, plus tax where it applies. A card purchase can be refunded within 14
-					days, less the days since you bought it.
-					<span data-ff="crypto">A Bitcoin or Monero payment can't be refunded.</span>
-				</p>
-			</div>
-
-			<!-- Shown once auto-renew exists, to manage it. -->
-			<div data-account="renewal-body" hidden class="mb-10 space-y-3">
-				<div class="flex items-center justify-between gap-4">
-					<h2 id="renewal-heading" class="text-xl font-semibold">Auto-renew</h2>
-					<Switch data-account="renewal-switch" aria-labelledby="renewal-heading" />
-				</div>
-				<p class="text-sm text-muted-foreground">
-					With auto-renew on, Stripe keeps your card and we keep a link between it and this account
-					until you turn it off.
-				</p>
-				<p data-account="renewal-state" role="status" class="text-sm"></p>
-				<div data-account="renewal-months-row" class="space-y-1">
-					<label for="renewal-months" class="block text-sm font-medium">Each renewal buys</label>
-					<select
-						id="renewal-months"
-						data-account="renewal-months"
-						class="w-40 rounded-md border bg-background px-3 py-2"
-					>
-						<option value="6">6 months</option>
-						<option value="12" selected>12 months</option>
-						<option value="24">24 months</option>
-						<option value="36">36 months</option>
-					</select>
-				</div>
-				<div class="flex flex-wrap gap-2">
-					<Button data-account="renewal-save" type="button" hidden>Save a card</Button>
-					<Button data-account="renewal-replace" type="button" variant="outline" hidden>
-						Use another card
-					</Button>
-				</div>
-				<p class="text-sm text-muted-foreground">
-					Cards only. It charges nothing until it renews, 7 days before your paid time ends. A renewal
-					refunded before the time it buys begins comes back in full, and a refund turns auto-renew off.
-				</p>
-			</div>
-
-			<div class="space-y-3">
-				<h2 class="text-xl font-semibold">Purchases you can refund</h2>
-				<p data-account="refund-message" hidden class="text-sm"></p>
-				<p data-account="no-purchases" hidden class="text-sm text-muted-foreground">
-					Nothing to refund. Purchases can be refunded for 14 days.
-				</p>
-				<ul data-account="purchases" class="space-y-2"></ul>
-				<template data-account="purchase-row">
-					<li>
-						<div class="flex flex-wrap items-center gap-3">
-							<span data-row="label" class="font-mono text-sm"></span>
-							<Button data-row="refund" type="button" size="sm" variant="outline">Refund</Button>
-							<span data-row="confirm" hidden>
-								<span class="inline-flex flex-wrap items-center gap-2">
-									<span data-row="question" class="text-sm"></span>
-									<Button data-row="yes" type="button" size="sm" variant="error">Yes, refund</Button>
-									<Button data-row="keep" type="button" size="sm" variant="ghost">Keep it</Button>
-								</span>
+			<section
+				data-account="account"
+				hidden
+				class="mt-11 grid items-start gap-10 lg:grid-cols-[22rem_1fr]"
+			>
+				<div class="space-y-4">
+					<div class="tint-card space-y-4 p-7">
+						<div class="flex items-center justify-between gap-2">
+							<span class={label}>Account number</span>
+							<span class="flex gap-1">
+								<Button data-account="show" type="button" size="sm" variant="ghost">Show</Button>
+								<Button data-account="copy" type="button" size="sm" variant="ghost">Copy</Button>
 							</span>
 						</div>
-					</li>
-				</template>
-			</div>
-
-			<div class="space-y-3">
-				<div class="flex flex-wrap items-center gap-2">
-					<Button data-account="sign-out" type="button" variant="ghost" size="sm">Sign out</Button>
-					<Button data-account="delete" type="button" variant="ghost" size="sm">Delete account</Button>
-				</div>
-				<div
-					data-account="delete-confirm"
-					hidden
-					class="space-y-3 rounded-md border border-error bg-error/7 px-4 py-3 text-sm"
-				>
-					<p>
-						Delete this account? Paid time is lost and this can't be undone. Your vault isn't
-						affected, but your devices stop syncing through the mailbox.
-					</p>
-					<p data-account="delete-refund-note" hidden>
-						Deleting doesn't refund anything. Refund the purchases above first if you want the money
-						back.
-					</p>
-					<div class="flex flex-wrap items-center gap-2">
-						<Button data-account="delete-yes" type="button" size="sm" variant="error">
-							Yes, delete
-						</Button>
-						<Button data-account="delete-keep" type="button" size="sm" variant="ghost">Keep it</Button>
+						<p data-account="number" class="font-mono leading-relaxed tracking-wide"></p>
+						<p data-account="created" hidden class="rounded-2xl bg-background px-4 py-3 text-sm">
+							<strong>Save this number somewhere safe.</strong> It's the only way into this account, and
+							it can't be recovered. Then add it in Bramble: Settings, Sync, Mailbox.
+						</p>
+					</div>
+					<div class="flex flex-wrap items-center gap-1 px-1">
+						<Button data-account="sign-out" type="button" variant="ghost" size="sm">Sign out</Button>
+						<Button data-account="delete" type="button" variant="ghost" size="sm">Delete account</Button>
+					</div>
+					<div
+						data-account="delete-confirm"
+						hidden
+						class="space-y-3 rounded-2xl border border-error bg-error/7 px-4 py-3 text-sm"
+					>
+						<p>
+							Delete this account? Paid time is lost and this can't be undone. Your vault isn't
+							affected, but your devices stop syncing through the mailbox.
+						</p>
+						<p data-account="delete-refund-note" hidden>
+							Deleting doesn't refund anything. Refund your purchases first if you want the money back.
+						</p>
+						<div class="flex flex-wrap items-center gap-2">
+							<Button data-account="delete-yes" type="button" size="sm" variant="error">
+								Yes, delete
+							</Button>
+							<Button data-account="delete-keep" type="button" size="sm" variant="ghost">Keep it</Button>
+						</div>
 					</div>
 				</div>
-			</div>
-		</section>
-	</main>
+
+				<div class="space-y-12">
+					<div class="space-y-5 rounded-3xl border bg-background p-7">
+						<span class={label}>Mailbox</span>
+						<div class="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+							<p data-account="paid" class="font-heading text-3xl font-bold"></p>
+							<div data-account="storage" class="w-full max-w-60 space-y-1.5">
+								<div class="h-1.5 overflow-hidden rounded-full bg-tint-ink/15">
+									<div data-account="used-bar" class="h-full rounded-full bg-tint-ink"></div>
+								</div>
+								<p data-account="used" class="text-sm text-muted-foreground"></p>
+							</div>
+						</div>
+
+						<!-- Shown once auto-renew exists, or can be turned on without buying. -->
+						<div data-account="renewal-body" hidden class="space-y-3 border-t pt-5">
+							<div class="flex items-center justify-between gap-4">
+								<h2 id="renewal-heading" class="text-lg font-semibold">Auto-renew</h2>
+								<Switch data-account="renewal-switch" aria-labelledby="renewal-heading" tint />
+							</div>
+							<p data-account="renewal-state" role="status" class="text-sm text-muted-foreground"></p>
+							<div data-account="renewal-months-row" class="flex flex-wrap items-center gap-3">
+								<label for="renewal-months" class="text-sm font-medium">Each renewal buys</label>
+								<select
+									id="renewal-months"
+									data-account="renewal-months"
+									class:list={[box, "w-40 py-2"]}
+								>
+									{MONTHS.map((m) => <option value={m} selected={m === 12}>{m} months</option>)}
+								</select>
+							</div>
+							<div class="flex flex-wrap gap-2">
+								<Button data-account="renewal-save" type="button" size="sm" class={tint} hidden>
+									Save a card
+								</Button>
+								<Button data-account="renewal-replace" type="button" size="sm" variant="outline" hidden>
+									Use another card
+								</Button>
+							</div>
+						</div>
+					</div>
+
+					<div class="space-y-4">
+						<h2 class="text-2xl">Add time</h2>
+						<fieldset class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+							<legend class="sr-only">How many months</legend>
+							{
+								MONTHS.map((m) => (
+									<label class="choice relative flex-col py-3.5">
+										<input type="radio" name="months" value={m} checked={m === MIN_MONTHS} class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
+										<span class="font-semibold">{m} months</span>
+										<span class="text-sm text-muted-foreground">${m * PRICE_PER_MONTH}</span>
+									</label>
+								))
+							}
+							<label class="choice relative flex-col py-3.5">
+								<input type="radio" name="months" value="other" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
+								<span class="font-semibold">Other</span>
+								<span class="text-sm text-muted-foreground">{MIN_MONTHS} to {MAX_MONTHS}</span>
+							</label>
+						</fieldset>
+						<div data-account="other-months" hidden class="space-y-1">
+							<label for="months" class="block text-sm font-medium">Months</label>
+							<input
+								id="months"
+								data-account="months"
+								type="number"
+								inputmode="numeric"
+								min={MIN_MONTHS}
+								max={MAX_MONTHS}
+								step="1"
+								value="9"
+								class:list={[box, "w-28"]}
+							/>
+							<p data-account="months-error" hidden class="text-sm text-error">
+								Choose {MIN_MONTHS} to {MAX_MONTHS} months.
+							</p>
+						</div>
+
+						<!-- Three ways to pay, each the same weight. Bitcoin and Monero are behind a flag: until
+						     they launch, a card is the only way and the choice isn't shown. -->
+						<fieldset data-ff="crypto" class="grid grid-cols-3 gap-2">
+							<legend class="sr-only">Pay with</legend>
+							<label class="choice relative gap-2 py-3">
+								<input type="radio" name="method" value="card" checked class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
+								<CreditCard aria-hidden="true" class="size-5" /><span class="font-semibold">Card</span>
+							</label>
+							<label class="choice relative gap-2 py-3">
+								<input type="radio" name="method" value="bitcoin" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
+								<CurrencyBitcoin aria-hidden="true" class="size-5" /><span class="font-semibold"
+									>Bitcoin</span
+								>
+							</label>
+							<label class="choice relative gap-2 py-3">
+								<input type="radio" name="method" value="monero" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
+								<CurrencyMonero aria-hidden="true" class="size-5" /><span class="font-semibold"
+									>Monero</span
+								>
+							</label>
+						</fieldset>
+
+						<!-- Cards only, and only while auto-renew is off: it's managed above once it's on. -->
+						<label data-account="renew-row" class="flex w-fit items-center gap-2.5 text-sm">
+							<input
+								type="checkbox"
+								data-account="renew"
+								class="size-4.5 rounded-md border-input-border text-tint-ink focus:ring-tint-ink"
+							/>
+							Renew automatically
+						</label>
+
+						<!-- A coin's checkout can't ask for an address, so the tax comes from where the buyer
+						     says they live. -->
+						<div data-account="where" hidden class="grid gap-2 sm:grid-cols-2">
+							<div class="space-y-1">
+								<label for="country" class="block text-sm font-medium">Country</label>
+								<select id="country" data-account="country" class={field}>
+									<option value="">Choose your country</option>
+								</select>
+							</div>
+							<div data-account="province-field" hidden class="space-y-1">
+								<label for="province" class="block text-sm font-medium">Province or territory</label>
+								<select id="province" data-account="province" class={field}>
+									<option value="">Choose your province or territory</option>
+								</select>
+							</div>
+						</div>
+
+						<Button data-account="pay" type="button" class:list={[tint, "w-full"]}>Pay $12</Button>
+						<p data-account="card-note" class="text-sm text-muted-foreground">
+							Plus tax where it applies. A card purchase can be refunded within 14 days, less the days
+							since you bought it.
+						</p>
+						<p data-account="coin-note" hidden class="text-sm text-muted-foreground">
+							Your country decides the tax. A Bitcoin or Monero payment can't be refunded.
+						</p>
+					</div>
+
+					<div class="space-y-4">
+						<h2 class="text-2xl">Purchases</h2>
+						<p data-account="refund-message" hidden class="text-sm"></p>
+						<p data-account="no-purchases" hidden class="text-sm text-muted-foreground">
+							Nothing to refund. Purchases can be refunded for 14 days.
+						</p>
+						<ul data-account="purchases" class="divide-y border-y empty:hidden"></ul>
+						<template data-account="purchase-row">
+							<li class="py-3">
+								<div class="flex flex-wrap items-center gap-3">
+									<span data-row="label" class="grow"></span>
+									<Button data-row="refund" type="button" size="sm" variant="outline">Refund</Button>
+									<span data-row="confirm" hidden class="basis-full">
+										<span class="flex flex-wrap items-center gap-2">
+											<span data-row="question" class="text-sm"></span>
+											<Button data-row="yes" type="button" size="sm" variant="error">Yes, refund</Button>
+											<Button data-row="keep" type="button" size="sm" variant="ghost">Keep it</Button>
+										</span>
+									</span>
+								</div>
+							</li>
+						</template>
+					</div>
+				</div>
+			</section>
+		</main>
+	</div>
 	<Footer />
 </Layout>
+
+<style>
+	/* The page takes the tint at the top and fades into the background. */
+	.wash {
+		background: linear-gradient(
+			color-mix(in oklab, var(--tint) 30%, var(--background)),
+			var(--background) 28rem
+		);
+	}
+	:global(.dark) .wash {
+		background: linear-gradient(
+			color-mix(in oklab, var(--tint) 14%, var(--background)),
+			var(--background) 28rem
+		);
+	}
+	.tint-card {
+		border-radius: 1.5rem;
+		background: color-mix(in oklab, var(--tint) 32%, var(--background));
+		border: 1px solid color-mix(in oklab, var(--tint) 55%, transparent);
+	}
+	:global(.dark) .tint-card {
+		background: color-mix(in oklab, var(--tint) 16%, var(--background));
+		border-color: color-mix(in oklab, var(--tint) 22%, transparent);
+	}
+	/* A radio drawn as a tile; the chosen one takes the tint. */
+	.choice {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		border: 1px solid var(--border);
+		border-radius: 1.1rem;
+		background: var(--background);
+		cursor: pointer;
+		line-height: 1.3;
+	}
+	.choice:hover {
+		background: var(--muted);
+	}
+	.choice:has(:checked) {
+		background: color-mix(in oklab, var(--tint) 55%, var(--background));
+		border-color: var(--tint-ink);
+		box-shadow: inset 0 0 0 1px var(--tint-ink);
+	}
+	:global(.dark) .choice:has(:checked) {
+		background: color-mix(in oklab, var(--tint) 28%, var(--background));
+	}
+	.choice:has(:checked) :global(svg) {
+		color: var(--tint-ink);
+	}
+	.choice:has(:focus-visible) {
+		outline: 2px solid var(--tint-ink);
+		outline-offset: 2px;
+	}
+	.choice:has(:checked) .text-muted-foreground {
+		color: inherit;
+	}
+</style>
 
 <script>
 	import { start } from "@/scripts/account/page";

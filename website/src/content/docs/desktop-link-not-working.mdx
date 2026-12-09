@@ -77,11 +77,11 @@ Use one of these instead:
 
 | Message | What to do |
 | --- | --- |
-| Open Connect a browser in the desktop app, then try again. | In the desktop app, open **Settings → Sync** and choose **Connect**, then press **Link** again. |
+| Open Connect a browser in the desktop app, then try again. | In the desktop app, open <Since commit="62e3aa81">**Settings → Sync → Browsers** and choose **Connect a browser**</Since><Until commit="62e3aa81">**Settings → Sync** and choose **Connect**</Until>, then press **Link** again. |
 | This browser cannot reach the desktop app yet. | Quit and reopen the desktop app, then try again. |
 | Could not reach the desktop app. | Make sure the desktop app is installed and open, then try again. |
 | The desktop app didn't answer. Check that it's open, then try again. | Make sure the desktop app is open and showing **Connect a browser**. On Linux, a browser installed as a Flatpak may not be able to reach it. See [Flatpak or Snap browsers](#flatpak-or-snap-browsers-on-linux). |
-| Bramble needs that permission to talk to the desktop app. | Choose **Allow and continue** and accept the browser's prompt. |
+| Bramble needs that permission to talk to the desktop app. | <Since commit="62e3aa81">Choose **Link** and accept the browser's prompt.</Since><Until commit="62e3aa81">Choose **Allow and continue** and accept the browser's prompt.</Until> |
 | Permission needed | The browser's permission was turned off. Choose **Allow again**. |
 | The symbols did not match, so nothing was linked. | Start again from **Connect a browser** in the desktop app. |
 | The desktop app did not approve the link. | Choose **Approve** in the desktop app when the symbols match. |

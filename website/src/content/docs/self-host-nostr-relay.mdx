@@ -63,7 +63,7 @@ Prefer not to run a server? The same relay also runs as a Cloudflare Worker. The
 
 ## Point your devices at it
 
-1. Open **Settings → Sync** and expand **Advanced**.
+1. Open <Since commit="62e3aa81">**Settings → Sync → Devices**</Since><Until commit="62e3aa81">**Settings → Sync**</Until> and expand **Advanced**.
 2. Set **Nostr relay URL** to `wss://relay.example.com`.
 3. Clear **TURN / ICE servers URL**, so it uses your relay too. Left as it is, your devices keep asking Bramble's server for connection help.
 4. Lock Bramble and unlock it again. The new relay is only used after that.
@@ -108,5 +108,5 @@ Standard relays can't give your devices STUN or TURN servers. Clear **TURN / ICE
 
 - Check that every device shows the same **Nostr relay URL**, then lock and unlock each one.
 - Check that every device is on the versions under [What you need](#what-you-need). A device that reports `ignored bad-signature event` is out of date.
-- Check that the address starts with `wss://`, and that the device trusts your certificate.
+- Check that the address starts with `wss://`, and that the device trusts your certificate.<Since commit="f95b1a44"> An address Bramble can't use shows **Not syncing: the Nostr relay URL under Advanced isn't valid.** in **Settings → Sync → Devices**.</Since>
 - Check that your proxy forwards WebSocket connections.

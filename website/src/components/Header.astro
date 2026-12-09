@@ -2,6 +2,8 @@
 import BrandGithub from "@tabler/icons/outline/brand-github.svg";
 import BrandMatrix from "@tabler/icons/outline/brand-matrix.svg";
 import Heart from "@tabler/icons/outline/heart.svg";
+import Menu from "@tabler/icons/outline/menu-2.svg";
+import Close from "@tabler/icons/outline/x.svg";
 import { Button } from "@/components/starwind/button";
 import { ThemeToggle } from "@/components/starwind/theme-toggle";
 import { LINKS, NAV, SITE } from "@/consts";
@@ -9,6 +11,7 @@ import { LINKS, NAV, SITE } from "@/consts";
 
 <header
 	class="sticky top-0 z-50 w-full border-b border-border/60 bg-background/80 backdrop-blur-md"
+	data-site-header
 >
 	<div class="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
 		<a href="/" class="flex items-center gap-2.5 font-semibold tracking-tight">
@@ -16,7 +19,7 @@ import { LINKS, NAV, SITE } from "@/consts";
 			<span class="text-lg">{SITE.name}</span>
 		</a>
 
-		<nav class="ml-2 hidden items-center gap-0.5 lg:flex" aria-label="Primary">
+		<nav class="ml-2 hidden items-center gap-0.5 md:flex" aria-label="Primary">
 			{
 				NAV.map((item) => (
 					<a
@@ -30,11 +33,13 @@ import { LINKS, NAV, SITE } from "@/consts";
 		</nav>
 
 		<div class="ml-auto flex items-center gap-1.5">
+			{/* Between a phone's width and a wide window the links take the room; these are in the
+			    footer too, and in the menu below it. */}
 			<Button
 				variant="ghost"
 				size="sm"
 				href="/donate"
-				class="hidden text-muted-foreground sm:inline-flex"
+				class="hidden text-muted-foreground lg:inline-flex"
 			>
 				<Heart />
 				Donate
@@ -46,6 +51,7 @@ import { LINKS, NAV, SITE } from "@/consts";
 				target="_blank"
 				rel="noopener"
 				aria-label="Bramble on Matrix"
+				class="hidden lg:inline-flex"
 			>
 				<BrandMatrix />
 			</Button>
@@ -56,17 +62,98 @@ import { LINKS, NAV, SITE } from "@/consts";
 				target="_blank"
 				rel="noopener"
 				aria-label="Bramble on GitHub"
+				class="hidden lg:inline-flex"
 			>
 				<BrandGithub />
 			</Button>
-			<ThemeToggle size="sm" ariaLabel="Dark mode" class="hidden sm:inline-flex" />
+			<ThemeToggle size="sm" ariaLabel="Dark mode" class="hidden md:inline-flex" />
+			<Button href="/#download" size="sm" class="ml-1">Get Bramble</Button>
 			<Button
-				href="/#download"
-				size="sm"
-				class="ml-1"
+				variant="ghost"
+				size="icon-sm"
+				type="button"
+				class="md:hidden"
+				aria-label="Menu"
+				aria-expanded="false"
+				aria-controls="site-menu"
+				data-menu-button
 			>
-				Get Bramble
+				<Menu data-menu-open />
+				<Close class="hidden" data-menu-close />
 			</Button>
 		</div>
 	</div>
+
+	{/* Below 768px: the links, and what the bar leaves out, as a list under it. */}
+	<div id="site-menu" hidden class="border-t border-border/60 md:hidden" data-menu>
+		<nav aria-label="Menu" class="mx-auto max-w-6xl px-4 pb-4 sm:px-6">
+			<ul>
+				{
+					[...NAV, { label: "Donate", href: "/donate" }].map((item) => (
+						<li class="border-b border-border">
+							<a href={item.href} class="block py-3.5 text-base font-medium">
+								{item.label}
+							</a>
+						</li>
+					))
+				}
+			</ul>
+			<div class="mt-3 flex items-center gap-1.5">
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					href={LINKS.matrix}
+					target="_blank"
+					rel="noopener"
+					aria-label="Bramble on Matrix"
+				>
+					<BrandMatrix />
+				</Button>
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					href={LINKS.github}
+					target="_blank"
+					rel="noopener"
+					aria-label="Bramble on GitHub"
+				>
+					<BrandGithub />
+				</Button>
+				<ThemeToggle size="sm" ariaLabel="Dark mode" />
+			</div>
+		</nav>
+	</div>
 </header>
+
+<script>
+	// The menu button opens and closes the list under the bar. A link, Escape, or the window
+	// growing past the phone layout closes it.
+	function setupMenu() {
+		const header = document.querySelector<HTMLElement>("[data-site-header]");
+		const button = header?.querySelector<HTMLButtonElement>("[data-menu-button]");
+		const menu = header?.querySelector<HTMLElement>("[data-menu]");
+		if (!header || !button || !menu) return;
+		const openIcon = button.querySelector("[data-menu-open]");
+		const closeIcon = button.querySelector("[data-menu-close]");
+		const set = (open: boolean) => {
+			menu.hidden = !open;
+			button.setAttribute("aria-expanded", String(open));
+			openIcon?.classList.toggle("hidden", open);
+			closeIcon?.classList.toggle("hidden", !open);
+		};
+		button.addEventListener("click", () => set(menu.hidden));
+		menu.addEventListener("click", (e) => {
+			if ((e.target as Element).closest("a")) set(false);
+		});
+		document.addEventListener("keydown", (e) => {
+			if (e.key === "Escape" && !menu.hidden) {
+				set(false);
+				button.focus();
+			}
+		});
+		matchMedia("(min-width: 48rem)").addEventListener("change", (e) => {
+			if (e.matches) set(false);
+		});
+	}
+	setupMenu();
+</script>

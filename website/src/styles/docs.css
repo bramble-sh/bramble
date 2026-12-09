@@ -4,6 +4,10 @@
 	position: relative;
 	scroll-margin-top: 2rem;
 }
+.docs-prose h2 {
+	font-size: 1.5rem;
+	font-weight: 700;
+}
 
 /* The docs bar sits under the site header below lg. */
 @media (width < 64rem) {

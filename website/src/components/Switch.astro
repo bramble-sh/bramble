@@ -5,9 +5,10 @@
 // background colours, so there the knob and an "on" fill use the theme's own colours.
 import type { HTMLAttributes } from "astro/types";
 
-type Props = Omit<HTMLAttributes<"button">, "role" | "type"> & { checked?: boolean };
+/** `tint`: on in the tint, where the page around it is tinted. */
+type Props = Omit<HTMLAttributes<"button">, "role" | "type"> & { checked?: boolean; tint?: boolean };
 
-const { checked = false, class: className, ...rest } = Astro.props;
+const { checked = false, tint = false, class: className, ...rest } = Astro.props;
 ---
 
 <button
@@ -16,7 +17,9 @@ const { checked = false, class: className, ...rest } = Astro.props;
 	aria-checked={checked ? "true" : "false"}
 	class:list={[
 		"group relative h-6 w-11 shrink-0 rounded-full border border-input-border bg-muted transition-all",
-		"aria-checked:border-primary/20 aria-checked:bg-primary",
+		tint
+			? "aria-checked:border-tint-ink/20 aria-checked:bg-tint-ink"
+			: "aria-checked:border-primary/20 aria-checked:bg-primary",
 		"disabled:cursor-not-allowed disabled:opacity-40 aria-busy:cursor-progress",
 		"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-outline",
 		"forced-colors:border-[ButtonText] forced-colors:aria-checked:border-[Highlight] forced-colors:aria-checked:bg-[Highlight] forced-colors:forced-color-adjust-none",

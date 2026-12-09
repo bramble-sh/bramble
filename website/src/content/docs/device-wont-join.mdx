@@ -57,14 +57,14 @@ updatedDate: 2026-11-07
 ## Check these first
 
 - Both devices are online and unlocked.
-- The **Add a device** screen stays open on your other device until pairing finishes.<Since commit="1daaaec3" on="desktop android ios"> Locking that device ends the code.</Since><Since commit="860ff2c0" on="android ios"> On a phone, choose **Copy** or **Share** before you switch apps to send it.</Since>
+- The **Add a device** screen stays open on your other device until pairing finishes. Locking that device ends the code. On a phone, choose **Copy** or **Share** before you switch apps to send it.
 - You approve within 3 minutes of making the code.
 - You enter the master password your other device uses.
-- Both devices run the latest version of Bramble.<Since commit="8a1748ff"> An updated device can't add one running an older version.</Since>
+- Both devices run the latest version of Bramble. An updated device can't add one running an older version.
 
 ## Stuck on “Connecting to your other device…”
 
-The new device can't reach your other device.<Since commit="be4c4976"> Give it half a minute first: devices that can't connect directly take about 20 seconds to switch to the relay.</Since> Try these in order:
+The new device can't reach your other device. Give it half a minute first: devices that can't connect directly take about 20 seconds to switch to the relay. Try these in order:
 
 1. Make sure the code hasn't expired. If it has, choose **Generate a new code**.
 2. Try a different network, or allow Bramble through your VPN or firewall.
@@ -76,19 +76,19 @@ The new device can't reach your other device.<Since commit="be4c4976"> Give it h
 | --- | --- |
 | This code has expired. | Choose **Generate a new code** and approve within 3 minutes. |
 | That pairing code has expired. Generate a new one and try again. | The code was more than 3 minutes old. Make a new one on your other device. |
-| That doesn't match your other device's master password.<Since commit="8a1748ff"> The other device shows: That device's master password doesn't match this one. Nothing was sent.</Since> | Use the master password of the device that showed the code, then make a new code. This one is used up. |
-| Your other device didn't confirm this pairing. That code is now used up. | <Since commit="1daaaec3" on="desktop android ios">The other device chose **Reject**, closed the screen or locked.</Since><Until commit="1daaaec3" on="desktop android ios">The other device chose **Reject** or closed the screen.</Until> Make a new code and approve the symbols. |
-| <Since commit="8a1748ff">That device is running an older version of Bramble: update it there, then generate a new code.</Since><Until commit="8a1748ff">That device didn't respond. It's probably running an older version of Bramble.</Until> | Update Bramble on the other device, then make a new code. |
-| That device couldn't be verified, so nothing was sent.<Since commit="8a1748ff"> Or: That device stopped responding. Generate a new code and try again.</Since> | Make a new code and try again.<Since commit="8a1748ff"> Keep Bramble open on the new device until it finishes.</Since> |
-| A device tried to connect but didn't finish. This code still works.<Since commit="babf1826"> Or: A device tried to join with a different code. Use the code shown here.</Since> | Try joining again from the new device with the same code.<Since commit="babf1826"> If the new device says **That code is out of date**, it has an older code: paste the one this device shows now.</Since> |
+| That doesn't match your other device's master password. The other device shows: That device's master password doesn't match this one. Nothing was sent. | Use the master password of the device that showed the code, then make a new code. This one is used up. |
+| Your other device didn't confirm this pairing. That code is now used up. | The other device chose **Reject**, closed the screen or locked. Make a new code and approve the symbols. |
+| That device is running an older version of Bramble: update it there, then generate a new code. | Update Bramble on the other device, then make a new code. |
+| That device couldn't be verified, so nothing was sent. Or: That device stopped responding. Generate a new code and try again. | Make a new code and try again. Keep Bramble open on the new device until it finishes. |
+| A device tried to connect but didn't finish. This code still works. Or: A device tried to join with a different code. Use the code shown here. | Try joining again from the new device with the same code. If the new device says **That code is out of date**, it has an older code: paste the one this device shows now. |
 | No QR code detected. Try again, or paste the code. | Hold the camera steady in good light, or choose **Paste code instead**. |
 | Camera permission denied. | Allow camera access for Bramble in your phone's settings, or paste the code. |
-| <Since commit="01bcb22b">That isn't a Bramble pairing code. Or: That code is incomplete. Copy the whole code from your other device.</Since><Until commit="01bcb22b">not a bramble pairing code</Until> | Copy the whole code with **Copy** on your other device and paste it again. |
-| Not syncing: your other devices no longer recognize this one. | This device was removed from the group. Choose **Disconnect**, then [join again](/docs/add-a-device) with a new code. |
+| That isn't a Bramble pairing code. Or: That code is incomplete. Copy the whole code from your other device. | Copy the whole code with **Copy** on your other device and paste it again. |
+| Not syncing: your other devices no longer recognize this one. | This device was removed from the group. Choose <Since commit="62e3aa81">**Stop syncing this device** in **Settings → Sync → Devices**</Since><Until commit="62e3aa81">**Disconnect**</Until>, then [join again](/docs/add-a-device) with a new code. |
 
 ## The symbols don't match
 
-Choose **Reject**. Someone else may have your code. Start again with a new code, and show it only to the device you're adding.<Since commit="8a1748ff"> If the new device says **That device couldn't be checked. Nothing was saved.**, the code may not have come from one of your devices. Nothing was saved: make a new code on a device you own.</Since>
+Choose **Reject**. Someone else may have your code. Start again with a new code, and show it only to the device you're adding. If the new device says **That device couldn't be checked. Nothing was saved.**, the code may not have come from one of your devices. Nothing was saved: make a new code on a device you own.
 
 ## The other device shows numbers, not symbols
 

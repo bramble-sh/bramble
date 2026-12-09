@@ -1,0 +1,23 @@
+---
+// The apps' back chevron (lucide's, at the back button's 2.2 stroke), drawn inline so the site needs no icon set for it.
+interface Props {
+	direction: "left" | "right";
+	class?: string;
+}
+
+const { direction, class: className } = Astro.props;
+---
+
+<svg
+	xmlns="http://www.w3.org/2000/svg"
+	viewBox="0 0 24 24"
+	fill="none"
+	stroke="currentColor"
+	stroke-width="2.2"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+	class={className}
+>
+	<path d={direction === "left" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"} />
+</svg>

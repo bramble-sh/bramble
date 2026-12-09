@@ -34,13 +34,23 @@ async function fromApp(page: Page) {
 	await page.getByRole("button", { name: "Yes, it's mine" }).click();
 }
 
-const card = (page: Page) => page.getByRole("button", { name: "Credit/Debit card" });
-const continueToStripe = (page: Page) => page.getByRole("button", { name: "Continue to Stripe" });
+const card = (page: Page) => page.getByRole("radio", { name: "Card" });
+const coin = (page: Page, name: string) => page.getByRole("radio", { name, exact: true });
+const months = (page: Page, n: number) =>
+	page.getByRole("radio", { name: `${n} months $${n * 2}`, exact: true });
+/** The one Pay button, which names the total. */
+const pay = (page: Page) => page.getByRole("button", { name: /^Pay/ });
 
-/** Pay by card, past its Renew automatically step (auto-renew.spec.ts) with the switch left off. */
+/** Pay by card, the way picked to start with, with Renew automatically (auto-renew.spec.ts) left off. */
 async function payByCard(page: Page) {
-	await card(page).click();
-	await continueToStripe(page).click();
+	await card(page).check();
+	await pay(page).click();
+}
+
+/** Other's own field, for a number of months the tiles don't offer. */
+async function otherMonths(page: Page, value: string) {
+	await page.getByRole("radio", { name: /^Other/ }).check();
+	await page.getByLabel("Months", { exact: true }).fill(value);
 }
 
 test("a new account is created behind the check, shown once, and bought", async ({ page }) => {
@@ -69,10 +79,9 @@ test("from an app, the number arrives in the fragment and leaves the address bar
 test("a double click starts one checkout", async ({ page }) => {
 	await fromApp(page);
 	await expect(page.getByText(/^Paid through /)).toBeVisible();
-	await page.getByRole("button", { name: "12", exact: true }).click();
-	await expect(page.getByText("12 months, $24")).toBeVisible();
-	await card(page).click();
-	await continueToStripe(page).dblclick();
+	await months(page, 12).check();
+	await expect(pay(page)).toHaveText("Pay $24");
+	await pay(page).dblclick();
 	await page.waitForURL(/checkout\.stripe\.com/);
 	expect(callsTo("/v1/checkout")).toHaveLength(1);
 });
@@ -145,10 +154,12 @@ test("the page says card refunds take off the days since buying, and crypto has 
 	page,
 }) => {
 	await fromApp(page);
-	await expect(page.getByText(/A Bitcoin or Monero payment can't be refunded/)).toBeVisible();
 	await expect(
-		page.getByText(/can be refunded within 14\s+days, less the days since you bought it/),
+		page.getByText(/can be refunded within 14\s+days, less the days\s+since you bought it/),
 	).toBeVisible();
+	await coin(page, "Monero").check();
+	await expect(page.getByText(/A Bitcoin or Monero payment can't be refunded/)).toBeVisible();
+	await expect(page.getByText(/can be refunded within 14\s+days/)).toBeHidden();
 });
 
 test("a purchase past its window can't be refunded", async ({ page }) => {
@@ -226,16 +237,14 @@ test("Back from Stripe brings the page back with its buttons working", async ({ 
 	await fromApp(page);
 	await expect(page.getByText(/^Paid through /)).toBeVisible();
 	await payByCard(page);
-	await expect(continueToStripe(page)).toBeDisabled();
-	await expect(continueToStripe(page)).toHaveAttribute("aria-busy", "true");
-	await expect(card(page)).toBeDisabled();
+	await expect(pay(page)).toBeDisabled();
+	await expect(pay(page)).toHaveAttribute("aria-busy", "true");
 	// What a browser's back-forward cache does on Back: the page as it was left, then pageshow.
 	await page.evaluate(() =>
 		window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
 	);
-	await expect(continueToStripe(page)).toBeEnabled();
-	await expect(continueToStripe(page)).not.toHaveAttribute("aria-busy");
-	await expect(card(page)).toBeEnabled();
+	await expect(pay(page)).toBeEnabled();
+	await expect(pay(page)).not.toHaveAttribute("aria-busy");
 	release();
 });
 
@@ -264,9 +273,8 @@ test("a failed checkout stops the spinner", async ({ page }) => {
 	await expect(
 		page.getByText("The payment provider didn't answer. Try again shortly."),
 	).toBeVisible();
-	await expect(continueToStripe(page)).not.toHaveAttribute("aria-busy");
-	await expect(continueToStripe(page)).toBeEnabled();
-	await expect(card(page)).toBeEnabled();
+	await expect(pay(page)).not.toHaveAttribute("aria-busy");
+	await expect(pay(page)).toBeEnabled();
 });
 
 test("the full number can be shown and copied whenever the page knows it", async ({ page }) => {
@@ -283,7 +291,7 @@ test("a number from a link is shown in full and used only once confirmed", async
 	await page.goto(`/account/#n=${DIGITS}`);
 	await expect(page.getByText("Is this your account number?")).toBeVisible();
 	await expect(page.getByText(NUMBER, { exact: true })).toBeVisible();
-	await expect(page.getByRole("button", { name: "Credit/Debit card" })).toBeHidden();
+	await expect(pay(page)).toBeHidden();
 	expect(await remembered(page)).toBeNull();
 	expect(callsTo("/v1/accounts/status")).toHaveLength(0);
 	await page.getByRole("button", { name: "Yes, it's mine" }).click();
@@ -391,41 +399,44 @@ test("the notice goes once an account is open again", async ({ page }) => {
 
 test("any number of months can be bought, and the page says what it costs", async ({ page }) => {
 	await fromApp(page);
-	await page.getByLabel("Months").fill("9");
-	await expect(page.getByText("9 months, $18")).toBeVisible();
+	await otherMonths(page, "9");
+	await expect(pay(page)).toHaveText("Pay $18");
 	await payByCard(page);
 	await page.waitForURL(/checkout\.stripe\.com/);
 	const [checkout] = callsTo("/v1/checkout");
 	expect(JSON.parse(checkout?.body ?? "{}").months).toBe(9);
 });
 
-test("a shortcut sets the months", async ({ page }) => {
+test("a tile sets the months, and Other's field shows only with Other", async ({ page }) => {
 	await fromApp(page);
-	await page.getByRole("button", { name: "36", exact: true }).click();
-	await expect(page.getByLabel("Months")).toHaveValue("36");
-	await expect(page.getByText("36 months, $72")).toBeVisible();
-	await expect(page.getByRole("button", { name: "Credit/Debit card" })).toBeEnabled();
+	await expect(months(page, 6)).toBeChecked();
+	await expect(pay(page)).toHaveText("Pay $12");
+	await months(page, 36).check();
+	await expect(pay(page)).toHaveText("Pay $72");
+	await expect(pay(page)).toBeEnabled();
+	await expect(page.getByLabel("Months", { exact: true })).toBeHidden();
+	await page.getByRole("radio", { name: /^Other/ }).check();
+	await expect(page.getByLabel("Months", { exact: true })).toBeVisible();
 });
 
 for (const value of ["5", "37", "7.5", ""]) {
 	test(`"${value}" months can't be bought`, async ({ page }) => {
 		await fromApp(page);
-		await page.getByLabel("Months").fill(value);
+		await otherMonths(page, value);
 		await expect(page.getByText("Choose 6 to 36 months.")).toBeVisible();
-		for (const name of ["Credit/Debit card", "Bitcoin", "Monero"])
-			await expect(page.getByRole("button", { name, exact: true })).toBeDisabled();
+		await expect(pay(page)).toBeDisabled();
 		expect(callsTo("/v1/checkout")).toHaveLength(0);
 	});
 }
 
 test("a valid number clears the message", async ({ page }) => {
 	await fromApp(page);
-	await page.getByLabel("Months").fill("5");
+	await otherMonths(page, "5");
 	await expect(page.getByText("Choose 6 to 36 months.")).toBeVisible();
-	await page.getByLabel("Months").fill("6");
+	await page.getByLabel("Months", { exact: true }).fill("6");
 	await expect(page.getByText("Choose 6 to 36 months.")).toBeHidden();
-	await expect(page.getByText("6 months, $12")).toBeVisible();
-	await expect(page.getByRole("button", { name: "Credit/Debit card" })).toBeEnabled();
+	await expect(pay(page)).toHaveText("Pay $12");
+	await expect(pay(page)).toBeEnabled();
 });
 
 for (const [name, method] of [
@@ -435,9 +446,11 @@ for (const [name, method] of [
 	test(`${name} asks where the buyer lives, then for an invoice in ${name}`, async ({ page }) => {
 		services.checkout = () => ({ code: 200, body: { url: "https://pay.bramble.sh/i/test" } });
 		await fromApp(page);
-		await page.getByRole("button", { name: "12", exact: true }).click();
-		await page.getByRole("button", { name, exact: true }).click();
-		const go = page.getByRole("button", { name: `Continue to ${name}` });
+		await months(page, 12).check();
+		await coin(page, name).check();
+		// Auto-renew is for cards only.
+		await expect(page.getByRole("checkbox", { name: "Renew automatically" })).toBeHidden();
+		const go = pay(page);
 		await expect(go).toBeDisabled();
 		expect(callsTo("/v1/checkout")).toHaveLength(0);
 		await page.getByLabel("Country").selectOption({ label: "Germany" });
@@ -453,9 +466,9 @@ for (const [name, method] of [
 test("in Canada, the province is asked for too", async ({ page }) => {
 	services.checkout = () => ({ code: 200, body: { url: "https://pay.bramble.sh/i/test" } });
 	await fromApp(page);
-	await page.getByRole("button", { name: "Monero", exact: true }).click();
+	await coin(page, "Monero").check();
 	await page.getByLabel("Country").selectOption({ label: "Canada" });
-	const go = page.getByRole("button", { name: "Continue to Monero" });
+	const go = pay(page);
 	await expect(go).toBeDisabled();
 	await page.getByLabel("Province or territory").selectOption({ label: "Ontario" });
 	await go.click();
@@ -467,39 +480,39 @@ test("in Canada, the province is asked for too", async ({ page }) => {
 	});
 });
 
-test("Cancel closes the question, and a card never asks it", async ({ page }) => {
+test("going back to a card drops the question, and a card never asks it", async ({ page }) => {
 	await fromApp(page);
-	await page.getByRole("button", { name: "Bitcoin", exact: true }).click();
+	await coin(page, "Bitcoin").check();
 	await expect(page.getByLabel("Country")).toBeVisible();
-	await page.getByRole("button", { name: "Cancel" }).click();
+	await expect(page.getByText("A Bitcoin or Monero payment can't be refunded.")).toBeVisible();
+	await card(page).check();
 	await expect(page.getByLabel("Country")).toBeHidden();
 	await payByCard(page);
 	await expect(page.getByText("Stripe test checkout")).toBeVisible();
 	expect(JSON.parse(callsTo("/v1/checkout")[0]?.body ?? "{}")).not.toHaveProperty("country");
 });
 
-test("the card button still asks for a card", async ({ page }) => {
+test("a card is picked to start with, and its checkout asks for a card", async ({ page }) => {
 	await fromApp(page);
 	await payByCard(page);
 	await expect(page.getByText("Stripe test checkout")).toBeVisible();
 	expect(JSON.parse(callsTo("/v1/checkout")[0]?.body ?? "{}")).toMatchObject({ method: "card" });
 });
 
-test("where crypto isn't offered, the page says so and both buttons work again", async ({
-	page,
-}) => {
+test("where crypto isn't offered, the page says so and Pay works again", async ({ page }) => {
 	services.checkout = () => ({ code: 404, body: { error: "method_unavailable" } });
 	await fromApp(page);
-	await page.getByRole("button", { name: "Monero", exact: true }).click();
+	await coin(page, "Monero").check();
 	await page.getByLabel("Country").selectOption({ label: "Germany" });
-	const go = page.getByRole("button", { name: "Continue to Monero" });
+	const go = pay(page);
 	await go.click();
 	await expect(
 		page.getByText(/Paying with Bitcoin or Monero isn't available right now/),
 	).toBeVisible();
 	await expect(go).toBeEnabled();
 	await expect(go).not.toHaveAttribute("aria-busy");
-	await expect(page.getByRole("button", { name: "Credit/Debit card" })).toBeEnabled();
+	await card(page).check();
+	await expect(pay(page)).toBeEnabled();
 });
 
 test("back from a crypto payment, the page says the time lands once it confirms", async ({
