@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
-import { launchExtensionContext } from "../extension/fixtures";
+import { launchPeerBrowser } from "../extension/fixtures";
 import { addLogin, lock, optionsUrl, popupUrl, STRONG_PW, unlock } from "../extension/helpers";
 import { adbReverse, attachApp, expect, stopApp, test } from "./fixtures";
 
@@ -25,7 +25,8 @@ interface Extension {
 async function openSync(page: Page): Promise<void> {
 	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("button", { name: "Sync", exact: true }).click();
-	await expect(page.getByRole("heading", { name: /Device sync/i })).toBeVisible();
+	await page.getByRole("button", { name: /^Devices/ }).click();
+	await expect(page.getByRole("heading", { name: "Devices" })).toBeVisible();
 }
 
 const toList = (page: Page) => page.getByRole("button", { name: "Go to vault" }).click();
@@ -55,6 +56,8 @@ async function rotate(page: Page): Promise<void> {
 
 async function pairAgain(page: Page, code: string): Promise<void> {
 	await openSync(page);
+	// Under the Devices page's Advanced.
+	await page.getByRole("button", { name: "Advanced" }).first().click();
 	await page.getByRole("button", { name: "Pair again" }).click();
 	const dialog = page.getByRole("dialog");
 	const paste = dialog.getByRole("button", { name: /Paste code instead/i });
@@ -84,7 +87,7 @@ test("rotating and pairing again between the extension and the app on a device",
 	let joined = false;
 
 	try {
-		const { context, extensionId, profileDir } = await launchExtensionContext();
+		const { context, extensionId, profileDir } = await launchPeerBrowser();
 		const page = await context.newPage();
 		await page.goto(optionsUrl(extensionId));
 		const pw = page.locator('input[type="password"]');

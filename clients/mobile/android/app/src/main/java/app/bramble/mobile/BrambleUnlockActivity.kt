@@ -108,6 +108,8 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
 
     private fun showUnlock() {
         val scroll = ScrollView(this)
+        // The app's unlock screen: the glyph, the title in Nunito, then the form, with
+        // no card behind it.
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(40), dp(24), dp(24))
@@ -116,18 +118,16 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
         col.addView(TextView(this).apply {
             text = getString(R.string.af_unlock_title)
             setTextColor(color(R.color.bramble_af_foreground))
-            heading(20f)
-            setPadding(0, dp(20), 0, dp(20))
+            titleFace()
+            heading(22f)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(16), 0, dp(24))
         })
 
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundedFill(color(R.color.bramble_af_card), color(R.color.bramble_af_border))
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-        }
-        if (BiometricUnlock.isAvailable(this)) {
-            card.addView(filledButton(getString(R.string.af_unlock_biometrics)) { doBiometric() })
-            card.addView(spacer(dp(14)))
+        val biometric = BiometricUnlock.isAvailable(this)
+        if (biometric) {
+            col.addView(filledButton(getString(R.string.af_unlock_biometrics)) { doBiometric() })
+            col.addView(spacer(dp(12)))
         }
         val pw = EditText(this).apply {
             // Above the default size the hint would be cut short, so a label goes over the field
@@ -135,28 +135,35 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
             if (!textLarge) hint = getString(R.string.af_master_password)
             setHintTextColor(color(R.color.bramble_af_muted))
             setTextColor(color(R.color.bramble_af_foreground))
+            typeface = BrambleType.body(this@BrambleUnlockActivity)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             imeOptions = EditorInfo.IME_ACTION_DONE
-            background = roundedFill(color(R.color.bramble_af_input), color(R.color.bramble_af_border))
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = fieldBox()
+            setPadding(dp(16), dp(13), dp(16), dp(13))
             setOnEditorActionListener { _, _, _ -> doPassword(text.toString()); true }
         }
         passwordField = pw
-        card.addView(if (textLarge) labelled(R.string.af_master_password, pw) else pw)
-        card.addView(spacer(dp(14)))
+        col.addView(if (textLarge) labelled(R.string.af_master_password, pw) else pw)
+        col.addView(spacer(dp(12)))
         errorView = TextView(this).apply {
             setTextColor(color(R.color.bramble_af_destructive))
+            typeface = BrambleType.body(this@BrambleUnlockActivity)
             textSize = 13f
+            setPadding(0, 0, 0, dp(8))
             visibility = View.GONE
         }
-        card.addView(errorView)
-        card.addView(outlinedButton(getString(R.string.af_unlock_vault)) { doPassword(pw.text.toString()) })
-        col.addView(card)
+        col.addView(errorView)
+        // With biometrics offered first, the password's button is the outline under it.
+        val unlock = getString(R.string.af_unlock_vault)
+        col.addView(
+            if (biometric) outlinedButton(unlock) { doPassword(pw.text.toString()) }
+            else filledButton(unlock) { doPassword(pw.text.toString()) },
+        )
         scroll.addView(col)
         setContent(scroll)
 
         // Cached biometric present: pop the prompt right away; password is the fallback.
-        if (BiometricUnlock.isAvailable(this)) doBiometric()
+        if (biometric) doBiometric()
     }
 
     private fun doBiometric() {
@@ -250,8 +257,11 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
         }
     }
 
+    /** Bramble's glyph in the text's colour, as the app draws it over its unlock screen. */
     protected fun glyph(sizeDp: Int) = ImageView(this).apply {
-        setImageResource(R.mipmap.ic_launcher)
+        setImageResource(R.drawable.bramble_glyph)
+        setColorFilter(color(R.color.bramble_af_foreground))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
     }
 
@@ -259,37 +269,75 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
 
     protected fun spacer(h: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(MATCH, h) }
 
-    protected fun filledButton(label: String, onClick: () -> Unit) = Button(this).apply {
+    /** The app's pill: black on light, white on dark. */
+    protected fun filledButton(label: String, onClick: () -> Unit) =
+        pillButton(label, color(R.color.bramble_af_on_primary), color(R.color.bramble_af_primary), color(R.color.bramble_af_primary), onClick)
+
+    /** The pill's outline, for the second of two ways on. */
+    protected fun outlinedButton(label: String, onClick: () -> Unit) =
+        pillButton(label, color(R.color.bramble_af_foreground), Color.TRANSPARENT, color(R.color.bramble_af_border), onClick)
+
+    private fun pillButton(label: String, ink: Int, fill: Int, stroke: Int, onClick: () -> Unit) = Button(this).apply {
         text = label
         isAllCaps = false
-        setTextColor(Color.BLACK)
-        background = roundedFill(color(R.color.bramble_af_foreground), color(R.color.bramble_af_foreground))
+        typeface = BrambleType.body(this@BrambleUnlockActivity, 600)
+        textSize = 15f
+        setTextColor(ink)
+        // No raised shadow: the app's buttons sit flat on the page.
+        stateListAnimator = null
+        background = ripple(pill(fill, stroke))
+        minHeight = dp(48)
+        setPadding(dp(20), dp(12), dp(20), dp(12))
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(MATCH, WRAP)
     }
 
-    protected fun outlinedButton(label: String, onClick: () -> Unit) = Button(this).apply {
-        text = label
-        isAllCaps = false
-        setTextColor(color(R.color.bramble_af_foreground))
-        background = roundedFill(color(R.color.bramble_af_card), color(R.color.bramble_af_border))
-        setOnClickListener { onClick() }
-        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP)
-    }
-
+    /** Words that act, in the tint, as the app's Cancel and links are. */
     protected fun textButton(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
         isAllCaps = false
-        setTextColor(color(R.color.bramble_af_muted))
-        setBackgroundColor(Color.TRANSPARENT)
+        typeface = BrambleType.body(this@BrambleUnlockActivity, 500)
+        textSize = 16f
+        setTextColor(ink)
+        stateListAnimator = null
+        background = ripple(null)
         setOnClickListener { onClick() }
     }
 
-    protected fun roundedFill(fill: Int, stroke: Int) = android.graphics.drawable.GradientDrawable().apply {
-        cornerRadius = dp(11).toFloat()
-        setColor(fill)
-        setStroke(dp(1), stroke)
+    protected fun roundedFill(fill: Int, stroke: Int, radiusDp: Int = 14) =
+        android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(radiusDp).toFloat()
+            setColor(fill)
+            setStroke(dp(1), stroke)
+        }
+
+    /** A pill: rounded to half its height, whatever that turns out to be. */
+    protected fun pill(fill: Int, stroke: Int) = roundedFill(fill, stroke, 999)
+
+    /** The app's field: a soft fill inside an edge that clears 3:1. */
+    protected fun fieldBox(pill: Boolean = false) =
+        if (pill) pill(color(R.color.bramble_af_fill), color(R.color.bramble_af_field_border))
+        else roundedFill(color(R.color.bramble_af_fill), color(R.color.bramble_af_field_border))
+
+    /** A press shows as the field's fill spreading under the finger, within `shape` when given. */
+    protected fun ripple(shape: android.graphics.drawable.Drawable?) = android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(color(R.color.bramble_af_fill)),
+        shape,
+        shape ?: pill(Color.WHITE, Color.TRANSPARENT),
+    )
+
+    /** Titles are Nunito, bold, as the app's are. */
+    protected fun TextView.titleFace() {
+        typeface = BrambleType.heading(this@BrambleUnlockActivity)
     }
+
+    /** The open vault's tint, as the app draws in it (Tint in BrambleStyle.kt), or Bramble's own. */
+    protected val ink: Int by lazy { Tint.ink(VaultReader.vaultColor(this), dark) }
+
+    /** The system's dark theme is on: the tiles take their dark tones. */
+    protected val dark get() =
+        (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
 
     protected fun color(res: Int) = androidx.core.content.ContextCompat.getColor(this, res)
 
@@ -325,6 +373,7 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
             labelFor = input.id // TalkBack names the field by this label
             text = getString(labelRes)
             setTextColor(color(R.color.bramble_af_muted))
+            typeface = BrambleType.body(this@BrambleUnlockActivity)
             textSize = 13f
             setPadding(0, 0, 0, dp(6))
         })

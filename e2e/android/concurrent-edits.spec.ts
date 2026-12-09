@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
-import { launchExtensionContext } from "../extension/fixtures";
+import { launchPeerBrowser } from "../extension/fixtures";
 import { addLogin, lock, optionsUrl, popupUrl, STRONG_PW, unlock } from "../extension/helpers";
 import {
 	type Edit,
@@ -38,7 +38,7 @@ interface Inviter {
 
 /** The extension: a vault holding the three logins, inviting a device over the local relay. */
 async function invite(): Promise<{ inviter: Inviter; code: string }> {
-	const { context, extensionId, profileDir } = await launchExtensionContext();
+	const { context, extensionId, profileDir } = await launchPeerBrowser();
 	const page = await context.newPage();
 	await page.goto(optionsUrl(extensionId));
 	await page.locator("#root").waitFor();
@@ -56,7 +56,8 @@ async function invite(): Promise<{ inviter: Inviter; code: string }> {
 	// After the vault exists: creating the first one drops sync.relay (see pair-with-extension).
 	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("button", { name: "Sync", exact: true }).click();
-	// Device sync's, which comes before the Mailbox card's.
+	await page.getByRole("button", { name: /^Devices/ }).click();
+	// The Devices page's.
 	await page
 		.getByRole("button", { name: /Advanced/i })
 		.first()
@@ -126,10 +127,7 @@ test("concurrent edits between the extension and the app on a device", async () 
 		for (const name of [APART, SAME, FORM]) {
 			await expect(app.page.getByText(name)).toBeVisible({ timeout: 90_000 });
 		}
-		await inviter.page
-			.getByRole("button", { name: /^(Back|Go back)/i })
-			.first()
-			.click();
+		await inviter.page.getByRole("button", { name: "Go to vault" }).click();
 
 		const both = () => [inviter!.page, app.page];
 		await test.step("different fields, made apart", async () => {
@@ -170,7 +168,15 @@ test("concurrent edits between the extension and the app on a device", async () 
 			try {
 				const device = app.page;
 				const lockButton = device.getByRole("button", { name: "Lock vault", exact: true });
-				if (!(await lockButton.isVisible().catch(() => false))) await unlock(device, STRONG_PW);
+				const unlockButton = device.getByRole("button", { name: "Unlock Vault" });
+				const back = device.getByRole("button", { name: /^(Back|Go back)$/i }).first();
+				// The last step leaves it on a login: back out to the list.
+				for (let step = 0; step < 4; step++) {
+					await expect(lockButton.or(unlockButton).or(back).first()).toBeVisible();
+					if ((await lockButton.isVisible()) || (await unlockButton.isVisible())) break;
+					await back.click();
+				}
+				if (await unlockButton.isVisible()) await unlock(device, STRONG_PW);
 				await device.getByRole("button", { name: "Settings" }).click();
 				await device.getByRole("button", { name: "General", exact: true }).click();
 				await device

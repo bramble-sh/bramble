@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
-import { launchExtensionContext } from "../extension/fixtures";
+import { launchPeerBrowser } from "../extension/fixtures";
 import { optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
 import { adbReverse, expect, test } from "./fixtures";
 
@@ -30,7 +30,7 @@ async function launchInviter(): Promise<{
 	extensionId: string;
 	profileDir: string;
 }> {
-	const { context, extensionId, profileDir } = await launchExtensionContext();
+	const { context, extensionId, profileDir } = await launchPeerBrowser();
 	const page = await context.newPage();
 	await page.goto(optionsUrl(extensionId));
 	await page.locator("#root").waitFor();
@@ -76,7 +76,8 @@ test("the extension pairs with the app on the device and its data lands there", 
 		// sync.relay and would silently send us to the hosted relay.
 		await inviter.page.getByRole("button", { name: "Settings" }).click();
 		await inviter.page.getByRole("button", { name: "Sync", exact: true }).click();
-		// Device sync's, which comes before the Mailbox card's.
+		await inviter.page.getByRole("button", { name: /^Devices/ }).click();
+		// The Devices page's.
 		await inviter.page
 			.getByRole("button", { name: /Advanced/i })
 			.first()
@@ -88,7 +89,7 @@ test("the extension pairs with the app on the device and its data lands there", 
 			.last()
 			.click();
 		await inviter.page.locator('input[type="password"]').first().fill(STRONG_PW);
-		// Exact: the desktop-link section's "Allow and continue" also matches /Continue/i.
+		// Exact: other buttons on the way also match /Continue/i.
 		await inviter.page.getByRole("button", { name: "Continue", exact: true }).click();
 
 		const code = await inviter.page.locator("textarea[readonly]").inputValue();

@@ -35,7 +35,7 @@ import { blobArrived } from "@core/sync/blob-arrivals";
 import { answerBlobStatus } from "@core/sync/blob-status";
 import { mergeRosterIntoGroup, withSyncGroupLock } from "@core/sync/group-lock";
 import { mayEnroll, mergeRosters } from "@core/sync/roster";
-import { syncKeyFor, vaultSyncGroups } from "@core/sync/sync-keys";
+import { noteSyncStart, syncKeyFor, vaultSyncGroups } from "@core/sync/sync-keys";
 import {
 	type BlobSyncSession,
 	startBlobSync,
@@ -625,7 +625,11 @@ async function startRoster(): Promise<void> {
 				}
 			});
 		},
+	}).catch(async (e) => {
+		await noteSyncStart(mobileStorage, vaultId, relay, false);
+		throw e;
 	});
+	await noteSyncStart(mobileStorage, vaultId, relay, true);
 	if (gen !== sessionGen) return; // torn down while the session started
 	// Its own failure, reported: entry sync carries on without it.
 	try {

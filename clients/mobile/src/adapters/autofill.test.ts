@@ -1,5 +1,6 @@
 import { PREF_AUTOFILL_QUICKTYPE } from "@core/hooks/usePrefs";
 import type { IndexEntry } from "@core/index";
+import { VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Everything setIndex touches: the native bridge, the VEK crypto, and the meta store the
@@ -57,6 +58,7 @@ function lastSync() {
 	if (!call) throw new Error("sync was not called");
 	return call[0] as {
 		vaultId?: string;
+		vaultColor?: string;
 		identities?: { recordId: string; username: string; service: string }[];
 		oneTimeCodeIdentities?: { recordId: string; label: string; service: string }[];
 		ciphertext: string;
@@ -127,6 +129,17 @@ describe("setIndex vault", () => {
 		await personal().setIndex([login()]);
 		expect(lastSync().vaultId).toBe("v1");
 		expect(readVaultBlob.mock.calls.map(([id]) => id)).toEqual(["v1"]);
+	});
+
+	it("sends the vault's colour, so the extension is in its tint, and none for a vault without", async () => {
+		meta.set(VAULT_REGISTRY_KEY, {
+			vaults: [{ id: "v1", label: "Personal", createdAt: 1, color: "leaf" }],
+		});
+		await personal().setIndex([login()]);
+		expect(lastSync().vaultColor).toBe("leaf");
+		meta.set(VAULT_REGISTRY_KEY, { vaults: [{ id: "v1", label: "Personal", createdAt: 1 }] });
+		await personal().setIndex([login()]);
+		expect(lastSync().vaultColor).toBeUndefined();
 	});
 
 	it("writes no bundle without a vault to write it for", async () => {

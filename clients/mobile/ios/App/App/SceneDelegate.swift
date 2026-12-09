@@ -61,7 +61,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 		cover.frame = window.bounds
 		cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
 		cover.contentMode = .scaleAspectFit
-		cover.backgroundColor = .black
+		// The launch screen's page: white, or the app's dark grey under the dark theme.
+		cover.backgroundColor = UIColor(named: "SplashBackground") ?? .systemBackground
 		window.addSubview(cover)
 		privacyCover = cover
 	}

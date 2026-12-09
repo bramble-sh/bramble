@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's dark colours: values/autofill.xml's, under the system's dark theme. -->
+<resources>
+    <color name="bramble_af_background">#191C20</color>
+    <color name="bramble_af_card">#262A30</color>
+    <color name="bramble_af_foreground">#F3F5F8</color>
+    <color name="bramble_af_muted">#9DA5B1</color>
+    <color name="bramble_af_border">#24F3F5F8</color>
+    <color name="bramble_af_fill">#33959FAE</color>
+    <color name="bramble_af_field_border">#737B86</color>
+    <color name="bramble_af_primary">#F3F5F8</color>
+    <color name="bramble_af_on_primary">#191C20</color>
+    <color name="bramble_af_destructive">#F87171</color>
+    <color name="bramble_af_ink">#F0B1B7</color>
+</resources>

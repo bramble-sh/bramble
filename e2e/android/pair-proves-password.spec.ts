@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
-import { launchExtensionContext } from "../extension/fixtures";
+import { launchPeerBrowser } from "../extension/fixtures";
 import { optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
 import { adbReverse, expect, test } from "./fixtures";
 
@@ -21,7 +21,7 @@ interface Extension {
 }
 
 async function launchExtension(): Promise<Extension> {
-	const { context, extensionId, profileDir } = await launchExtensionContext();
+	const { context, extensionId, profileDir } = await launchPeerBrowser();
 	const page = await context.newPage();
 	await page.goto(optionsUrl(extensionId));
 	await page.locator("#root").waitFor();
@@ -32,6 +32,7 @@ async function launchExtension(): Promise<Extension> {
 async function inviteFrom(page: Page): Promise<string> {
 	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("button", { name: "Sync", exact: true }).click();
+	await page.getByRole("button", { name: /^Devices/ }).click();
 	await page
 		.getByRole("button", { name: /Advanced/i })
 		.first()

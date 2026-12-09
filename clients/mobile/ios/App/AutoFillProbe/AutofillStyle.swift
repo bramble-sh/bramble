@@ -3,11 +3,21 @@
 
 import Foundation
 
+/// Two letters for an entry's tile, as the browser's autofill menu draws them
+/// (clients/extension content/html/dropdown-item.ts): the first and last words' first letters, a
+/// word's leading punctuation skipped ("GitHub (work)" is GW), else a single word's first two.
+/// Characters are whole graphemes, so an emoji stays one.
 func initials(_ s: String) -> String {
-	let words = s.split(whereSeparator: { $0 == " " || $0 == "." })
-	let chars: [Character] =
-		words.count >= 2 ? [words[0].first, words[1].first].compactMap { $0 } : Array(s.prefix(2))
-	return String(chars).uppercased()
+	let suffixes: Set<String> = ["jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"]
+	let words = s.split(whereSeparator: { $0.isWhitespace })
+		.map { $0.drop(while: { $0.isPunctuation }) }
+		.filter { !$0.isEmpty }
+	let significant = words.filter { !suffixes.contains($0.lowercased()) }
+	guard let first = significant.first ?? words.first else { return String(s.prefix(2)).uppercased() }
+	if significant.count > 1, let last = significant.last, let a = first.first, let b = last.first {
+		return String([a, b]).uppercased()
+	}
+	return String(first.prefix(2)).uppercased()
 }
 
 /// An address (a username, an email, a site) with zero-width spaces where it reads naturally split,

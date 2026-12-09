@@ -48,6 +48,7 @@ try {
 	await setup.goto(`chrome-extension://${ext.id}/popup.html`);
 	await setup.getByRole("button", { name: "Settings" }).click();
 	await setup.getByRole("button", { name: "Sync", exact: true }).click();
+	await setup.getByRole("button", { name: /^Devices/ }).click();
 	await setup.getByRole("button", { name: /^Add a device$/i }).last().click();
 	await setup.locator('input[type="password"]').first().fill(PW);
 	await setup.getByRole("button", { name: "Continue", exact: true }).click();

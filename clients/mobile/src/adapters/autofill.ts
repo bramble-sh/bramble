@@ -10,6 +10,8 @@ import {
 	type QuickTypeIdentity,
 	type SlotPayload,
 } from "@core/vault/provider-mirror";
+import { parseVaultColor, type VaultColor } from "@core/vault/vault-colors";
+import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { decodeVaultBlob } from "@core/vault-format";
 import { mobileCrypto } from "./crypto";
 import { mobileStorage } from "./storage";
@@ -37,6 +39,8 @@ interface AutofillBridgePlugin {
 		/** The vault this bundle was encrypted for; the extension matches it against the vault
 		 * the cached VEK was armed for before offering its fast unlock. */
 		vaultId?: string;
+		/** That vault's colour, so the extension is in its tint as the app is; none is Bramble's own. */
+		vaultColor?: VaultColor;
 		slot?: SlotPayload;
 		identities?: QuickTypeIdentity[];
 		oneTimeCodeIdentities?: OneTimeCodeIdentity[];
@@ -67,6 +71,12 @@ async function readPasswordSlot(vaultId: string): Promise<SlotPayload | undefine
 	}
 }
 
+/** The vault's colour from the registry, for the extension's tint. */
+async function readVaultColor(vaultId: string): Promise<VaultColor | undefined> {
+	const registry = parseRegistry(await mobileStorage.getMeta(VAULT_REGISTRY_KEY));
+	return parseVaultColor(registry.vaults.find((v) => v.id === vaultId)?.color);
+}
+
 /** The adapter, for `vaultId` when there is one: only then does the iOS extension get a bundle. */
 function mobileAutofillFor(vaultId?: string): AutofillAdapter {
 	return {
@@ -95,6 +105,7 @@ async function syncBundle(entries: IndexEntry[], vaultId: string): Promise<void>
 		// unlock when this matches the vault that VEK was armed for; the mirror is un-suffixed and
 		// outlives both the vault and the install, so without this it opens onto an aead error.
 		vaultId,
+		vaultColor: await readVaultColor(vaultId),
 		slot: await readPasswordSlot(vaultId),
 		identities: m.identities,
 		oneTimeCodeIdentities: m.oneTimeCodeIdentities,

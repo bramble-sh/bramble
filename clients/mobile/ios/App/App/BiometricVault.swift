@@ -397,5 +397,12 @@ public class BiometricBridgeViewController: CAPBridgeViewController {
 		bridge?.registerPluginInstance(ScreenCapturePlugin())
 		bridge?.registerPluginInstance(DisplaySettingsPlugin())
 		bridge?.registerPluginInstance(SecurityKeyPlugin())
+		bridge?.registerPluginInstance(FoldPlugin())
+	}
+
+	override public func viewDidLayoutSubviews() {
+		super.viewDidLayoutSubviews()
+		// Unfolding, a rotation or a resize can move where a foldable's fold crosses the page.
+		(bridge?.plugin(withName: "Fold") as? FoldPlugin)?.layoutChanged()
 	}
 }

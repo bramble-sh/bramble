@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's dark page (values/colors.xml has the light one). -->
+    <color name="splash_background">#191C20</color>
+</resources>

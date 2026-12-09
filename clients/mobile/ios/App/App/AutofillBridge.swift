@@ -43,6 +43,12 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 		// vault the cached VEK was armed for and only offers the fast unlock when they match.
 		if let vaultId = call.getString("vaultId") {
 			defaults?.set(vaultId, forKey: BrambleVault.bundleVaultKey)
+			// Its colour with it, or none: the previous vault's must not tint this one.
+			if let color = call.getString("vaultColor") {
+				defaults?.set(color, forKey: BrambleVault.bundleVaultColorKey)
+			} else {
+				defaults?.removeObject(forKey: BrambleVault.bundleVaultColorKey)
+			}
 		}
 		// The password slot lets the extension unlock itself with the master password.
 		// Non-secret (the wrappedVek stays AES-encrypted); store as JSON Data.
@@ -176,6 +182,7 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 		AppGroupHandoff.removeAll()
 		// Without this the extension still believes it holds a bundle for the deleted vault.
 		defaults?.removeObject(forKey: BrambleVault.bundleVaultKey)
+		defaults?.removeObject(forKey: BrambleVault.bundleVaultColorKey)
 		Self.deleteAllSessions()
 		ASCredentialIdentityStore.shared.removeAllCredentialIdentities { _, _ in call.resolve() }
 	}

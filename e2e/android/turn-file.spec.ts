@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { attachmentRow } from "../extension/helpers";
 import { expect, test } from "./fixtures";
 import { forceRelayOnly, links, pairOverHostedRelay, total } from "./turn-pairing";
 
@@ -14,11 +15,8 @@ import { forceRelayOnly, links, pairOverHostedRelay, total } from "./turn-pairin
 const pattern = (len: number, seed: number) =>
 	Buffer.from(Uint8Array.from({ length: len }, (_, i) => (i * seed + (i >> 12)) % 251));
 
-/** An attachment's own row, the nearest rounded card around its name. */
-const rowOf = (page: Page, name: string) =>
-	page
-		.getByText(name, { exact: true })
-		.locator("xpath=ancestor::div[contains(@class, 'rounded-lg')][1]");
+/** An attachment's own row. */
+const rowOf = attachmentRow;
 
 /** Every distinct line the row shows until the file can be opened. */
 async function watchArrival(page: Page, name: string, timeoutMs: number): Promise<string[]> {
@@ -26,7 +24,8 @@ async function watchArrival(page: Page, name: string, timeoutMs: number): Promis
 	const row = rowOf(page, name);
 	const deadline = Date.now() + timeoutMs;
 	while (Date.now() < deadline) {
-		const text = (await row.innerText().catch(() => "")).split("\n").at(-1)?.trim() ?? "";
+		const text =
+			(await row.innerText({ timeout: 2_000 }).catch(() => "")).split("\n").at(-1)?.trim() ?? "";
 		if (text && !seen.includes(text)) seen.push(text);
 		if (await row.getByRole("button", { name: "Open attachment" }).isVisible()) return seen;
 		await page.waitForTimeout(1000);
@@ -86,9 +85,16 @@ test("a file crosses real TURN each way, and the row says how far it has got", a
 		console.log(
 			`[turn] phone to browser: ${toBrowser.length} B in ${Date.now() - sealed} ms after it sealed; the phone sent ${total(afterOut, "sent") - total(afterIn, "sent")} B over TURN`,
 		);
-		const downloading = popup.waitForEvent("download");
-		await open.click();
-		const download = await downloading;
+		const downloading = popup.waitForEvent("download", { timeout: 2 * 60_000 });
+		await open.click({ timeout: 60_000 });
+		// Opening that fails says why on the row, and no download ever starts.
+		const failed = rowOf(popup, "to-browser.bin").locator(".text-destructive");
+		const download = await Promise.race([
+			downloading,
+			failed.waitFor({ timeout: 2 * 60_000 }).then(async () => {
+				throw new Error(`opening to-browser.bin failed: ${await failed.innerText()}`);
+			}),
+		]);
 		expect(download.suggestedFilename()).toBe("to-browser.bin");
 		expect(readFileSync((await download.path()) as string).equals(toBrowser)).toBe(true);
 	} finally {

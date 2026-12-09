@@ -37,6 +37,7 @@ async function extensionInvites(ext) {
 	await page.goto(`chrome-extension://${ext.id}/popup.html`);
 	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("button", { name: "Sync", exact: true }).click();
+	await page.getByRole("button", { name: /^Devices/ }).click();
 	await page.getByRole("button", { name: /^Add a device$/i }).last().click();
 	await page.locator('input[type="password"]').first().fill(PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();

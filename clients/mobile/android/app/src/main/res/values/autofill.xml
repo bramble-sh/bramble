@@ -1,19 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Palette + theme for the autofill unlock Activity and the dropdown presentations.
-     Mirrors the app's dark design tokens (the same oklch grayscale the iOS extension uses). -->
+<!-- Palette + theme for the autofill unlock Activity and the dropdown presentations: the app's
+     colours (packages/core/src/styles/theme.css, converted from OKLCH as a browser does), light
+     here and dark in values-night. The same values the iOS and macOS extensions draw with
+     (AutofillTheme.swift); BrambleStyleTest holds them to it. -->
 <resources>
-    <color name="bramble_af_background">#171717</color>
-    <color name="bramble_af_card">#212121</color>
-    <color name="bramble_af_input">#2A2A2A</color>
-    <color name="bramble_af_chip">#2E2E2E</color>
-    <color name="bramble_af_border">#363636</color>
-    <color name="bramble_af_foreground">#F5F5F5</color>
-    <color name="bramble_af_muted">#A1A1A1</color>
-    <color name="bramble_af_destructive">#F87171</color>
+    <color name="bramble_af_background">#FFFFFF</color>
+    <color name="bramble_af_card">#FFFFFF</color>
+    <color name="bramble_af_foreground">#14191F</color>
+    <color name="bramble_af_muted">#626A74</color>
+    <!-- Hairlines: between rows, under a header. -->
+    <color name="bramble_af_border">#2114191F</color>
+    <!-- A field's fill, a pressed row, a quiet tile. -->
+    <color name="bramble_af_fill">#21687380</color>
+    <!-- A field's edge, which clears 3:1 against the page. -->
+    <color name="bramble_af_field_border">#7F8792</color>
+    <!-- Buttons are black on light and white on dark; the tint never fills one. -->
+    <color name="bramble_af_primary">#14191F</color>
+    <color name="bramble_af_on_primary">#FFFFFF</color>
+    <color name="bramble_af_destructive">#B91C1C</color>
+    <!-- Bramble's own tint (Old rose): the theme's accent. The screens draw in the open vault's
+         tint where it has one (Tint in BrambleStyle.kt). -->
+    <color name="bramble_af_ink">#803240</color>
 
-    <style name="BrambleAutofillTheme" parent="Theme.AppCompat.NoActionBar">
+    <style name="BrambleAutofillTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/bramble_af_background</item>
-        <item name="colorAccent">@color/bramble_af_foreground</item>
+        <item name="colorAccent">@color/bramble_af_ink</item>
         <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

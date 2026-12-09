@@ -37,6 +37,9 @@ enum BrambleVault {
 	// (`<key>:<id>`). It replaced a comparison against a separately-stamped mirror id, because
 	// keying by vault makes the comparison unnecessary - finding the item IS the match.
 	static let bundleVaultKey = "autofill.bundleVaultId"
+	// That vault's colour (a key such as "sky"), so the extension draws in its tint as the app does.
+	// Absent for a vault with none, which the extension draws in Bramble's own.
+	static let bundleVaultColorKey = "autofill.bundleVaultColor"
 	// The VEK-encrypted passkey bundle (provider role); a second blob alongside the logins so
 	// the password-fill path is untouched. The extension decrypts it to assert a passkey.
 	static let passkeyBundleKey = "autofill.passkeys"

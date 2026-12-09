@@ -115,24 +115,27 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
             text = getString(R.string.app_name)
             setTextColor(color(R.color.bramble_af_foreground))
             rowHeading(19f)
-            setTypeface(typeface, Typeface.BOLD)
+            titleFace()
             setPadding(dp(10), 0, 0, 0)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         header.addView(textButton(getString(R.string.af_cancel)) { cancelUnlock() })
         outer.addView(header)
+        outer.addView(hairline())
 
         val search = EditText(this).apply {
             hint = getString(R.string.af_search_logins)
             setHintTextColor(color(R.color.bramble_af_muted))
             setTextColor(color(R.color.bramble_af_foreground))
+            typeface = BrambleType.body(this@AutofillUnlockActivity)
             inputType = InputType.TYPE_CLASS_TEXT
-            background = roundedFill(color(R.color.bramble_af_input), color(R.color.bramble_af_border))
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            // The app's search: a pill.
+            background = fieldBox(pill = true)
+            setPadding(dp(18), dp(11), dp(18), dp(11))
             setText(query)
             setSelection(query.length)
         }
-        val searchWrap = FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), dp(8)) }
+        val searchWrap = FrameLayout(this).apply { setPadding(dp(20), dp(12), dp(20), dp(4)) }
         searchWrap.addView(search)
         outer.addView(searchWrap)
 
@@ -209,22 +212,23 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
 
     private class RowViews(val row: View, val chip: TextView, val title: TextView, val username: TextView)
 
+    /** The app's list row: a round tile in the entry's own colour, the name over its username,
+     * and a hairline under it from where the text starts. */
     private fun row(): View {
+        // The tile grows at half the text's rate, as the app's icons do.
+        val chipSize = (dp(38) * (1 + (resources.configuration.fontScale - 1) / 2)).toInt()
         val rowView = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundedFill(color(R.color.bramble_af_card), color(R.color.bramble_af_border))
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = hairlineBelow(chipSize + dp(12))
+            foreground = ripple(null)
+            setPadding(0, dp(10), 0, dp(10))
             isClickable = true
         }
-        // The chip grows at half the text's rate, as the app's icons do.
-        val chipSize = (dp(40) * (1 + (resources.configuration.fontScale - 1) / 2)).toInt()
         val chip = TextView(this).apply {
-            setTextColor(color(R.color.bramble_af_foreground))
-            textSize = 14f
+            textSize = 12f
             gravity = Gravity.CENTER
-            setTypeface(typeface, Typeface.BOLD)
-            background = roundedFill(color(R.color.bramble_af_chip), color(R.color.bramble_af_chip))
+            typeface = BrambleType.body(this@AutofillUnlockActivity, 600)
             layoutParams = LinearLayout.LayoutParams(chipSize, chipSize).apply { marginEnd = dp(12) }
         }
         rowView.addView(chip)
@@ -235,18 +239,34 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         val title = TextView(this).apply {
             setTextColor(color(R.color.bramble_af_foreground))
             textSize = 16f
-            setTypeface(typeface, Typeface.BOLD)
+            typeface = BrambleType.body(this@AutofillUnlockActivity, 600)
             oneLineUnlessLarge()
         }
         val username = TextView(this).apply {
             setTextColor(color(R.color.bramble_af_muted))
-            textSize = 13f
+            textSize = 14f
+            typeface = BrambleType.body(this@AutofillUnlockActivity)
             oneLineUnlessLarge()
         }
         texts.addView(title)
         texts.addView(username)
         rowView.addView(texts)
         return wrapRow(rowView).apply { tag = RowViews(rowView, chip, title, username) }
+    }
+
+    /** A 1dp line along a view's bottom, from `start` in. */
+    private fun hairlineBelow(start: Int) = android.graphics.drawable.LayerDrawable(
+        arrayOf(android.graphics.drawable.ColorDrawable(color(R.color.bramble_af_border))),
+    ).apply {
+        setLayerGravity(0, Gravity.BOTTOM)
+        setLayerHeight(0, dp(1))
+        setLayerInsetStart(0, start)
+    }
+
+    /** The line under a sheet's header. */
+    private fun hairline() = View(this).apply {
+        setBackgroundColor(color(R.color.bramble_af_border))
+        layoutParams = LinearLayout.LayoutParams(MATCH, dp(1))
     }
 
     /** One line with an ellipsis at the default text size; above it, the whole name, wrapped, as
@@ -260,6 +280,12 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
     private fun bindRow(view: View, login: AutofillLogin) {
         val v = view.tag as RowViews
         val title = login.displayTitle(this)
+        val (fill, ink) = EntryTile.colors(title, dark)
+        v.chip.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(fill)
+        }
+        v.chip.setTextColor(ink)
         v.chip.text = initials(title)
         v.title.text = title
         v.username.text = login.username
@@ -270,6 +296,13 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
     private fun newLoginRow(): View {
         val rowView = row()
         val v = rowView.tag as RowViews
+        // As the app's "Create new vault" row: a dashed round tile, the words beside it.
+        v.chip.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1), color(R.color.bramble_af_field_border), dp(3).toFloat(), dp(3).toFloat())
+        }
+        v.chip.setTextColor(color(R.color.bramble_af_muted))
         v.chip.text = "+"
         v.chip.textSize = 20f
         v.chip.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -297,7 +330,7 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
             text = getString(R.string.af_new_login)
             setTextColor(color(R.color.bramble_af_foreground))
             rowHeading(19f)
-            setTypeface(typeface, Typeface.BOLD)
+            titleFace()
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         header.addView(textButton(getString(R.string.af_cancel)) { showList("") })
@@ -318,6 +351,7 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
 
         val error = TextView(this).apply {
             setTextColor(color(R.color.bramble_af_destructive))
+            typeface = BrambleType.body(this@AutofillUnlockActivity)
             textSize = 13f
             setPadding(0, 0, 0, dp(10))
             visibility = View.GONE
@@ -353,9 +387,10 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
 
     private fun field(value: String, type: Int) = EditText(this).apply {
         setTextColor(color(R.color.bramble_af_foreground))
+        typeface = BrambleType.body(this@AutofillUnlockActivity)
         inputType = type
-        background = roundedFill(color(R.color.bramble_af_input), color(R.color.bramble_af_border))
-        setPadding(dp(12), dp(10), dp(12), dp(10))
+        background = fieldBox()
+        setPadding(dp(16), dp(12), dp(16), dp(12))
         setText(value)
     }
 
@@ -380,19 +415,21 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(22), dp(22), dp(20))
-            background = roundedFill(color(R.color.bramble_af_card), color(R.color.bramble_af_border))
+            setPadding(dp(22), dp(22), dp(22), dp(16))
+            // The app's dialog: round, its title in Nunito, a black pill and the other choice in words.
+            background = roundedFill(color(R.color.bramble_af_card), color(R.color.bramble_af_border), 26)
         }
         card.addView(TextView(this).apply {
             text = getString(R.string.af_assoc_title)
             setTextColor(color(R.color.bramble_af_foreground))
-            heading(18f)
-            setTypeface(typeface, Typeface.BOLD)
+            heading(19f)
+            titleFace()
             setPadding(0, 0, 0, dp(8))
         })
         card.addView(TextView(this).apply {
             text = message
-            setTextColor(color(R.color.bramble_af_foreground))
+            setTextColor(color(R.color.bramble_af_muted))
+            typeface = BrambleType.body(this@AutofillUnlockActivity)
             textSize = 15f
             setPadding(0, 0, 0, dp(18))
         })
@@ -407,11 +444,11 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
             }
             finishWithDataset(login)
         })
-        card.addView(spacer(dp(10)))
-        card.addView(outlinedButton(getString(R.string.af_assoc_just)) {
+        card.addView(spacer(dp(6)))
+        card.addView(textButton(getString(R.string.af_assoc_just)) {
             dialog.dismiss()
             finishWithDataset(login)
-        })
+        }.apply { layoutParams = LinearLayout.LayoutParams(MATCH, WRAP) })
         val wrap = FrameLayout(this).apply {
             setPadding(dp(24), 0, dp(24), 0)
             addView(card)
@@ -440,20 +477,21 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
     private fun sectionLabel(text: String) = TextView(this).apply {
         this.text = text
         setTextColor(color(R.color.bramble_af_muted))
+        typeface = BrambleType.body(this@AutofillUnlockActivity)
         textSize = 13f
-        setPadding(0, dp(16), 0, dp(8))
+        setPadding(0, dp(16), 0, dp(4))
     }
 
     private fun emptyLabel(text: String) = TextView(this).apply {
         this.text = text
         setTextColor(color(R.color.bramble_af_muted))
+        typeface = BrambleType.body(this@AutofillUnlockActivity)
         textSize = 13f
         gravity = Gravity.CENTER
         setPadding(dp(8), dp(40), dp(8), dp(40))
     }
 
     private fun wrapRow(view: View): View = FrameLayout(this).apply {
-        setPadding(0, dp(5), 0, dp(5))
         addView(view)
     }
 }
@@ -538,8 +576,25 @@ internal fun AutofillLogin.matchesQuery(tokens: List<String>): Boolean {
     return tokens.all { haystack.contains(it) }
 }
 
-private fun initials(s: String): String {
-    val words = s.split(' ', '.').filter { it.isNotEmpty() }
-    val chars = if (words.size >= 2) "${words[0].first()}${words[1].first()}" else s.take(2)
-    return chars.uppercase()
+/** Two letters for an entry's tile, as the browser's autofill menu draws them
+ * (clients/extension content/html/dropdown-item.ts): the first and last words' first letters, a
+ * word's leading punctuation skipped ("GitHub (work)" is GW), else a single word's first two.
+ * Letters are whole graphemes, so an emoji stays one. */
+internal fun initials(s: String): String {
+    val suffixes = setOf("jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v")
+    val leadingPunctuation = Regex("^\\p{P}+")
+    val words = s.trim().split(Regex("\\s+")).map { it.replace(leadingPunctuation, "") }.filter { it.isNotEmpty() }
+    val significant = words.filter { it.lowercase() !in suffixes }
+    val first = significant.firstOrNull() ?: words.firstOrNull() ?: return s.trim().take(2).uppercase()
+    fun graphemes(word: String, count: Int): String {
+        val breaks = java.text.BreakIterator.getCharacterInstance().apply { setText(word) }
+        var end = 0
+        repeat(count) {
+            val next = breaks.next()
+            if (next != java.text.BreakIterator.DONE) end = next
+        }
+        return word.substring(0, end)
+    }
+    val two = if (significant.size > 1) graphemes(first, 1) + graphemes(significant.last(), 1) else graphemes(first, 2)
+    return two.uppercase()
 }

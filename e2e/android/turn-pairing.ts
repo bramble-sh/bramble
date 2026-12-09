@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
-import { launchExtensionContext } from "../extension/fixtures";
+import { launchPeerBrowser } from "../extension/fixtures";
 import { optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
 import { adbShell, expect } from "./fixtures";
 
@@ -68,6 +68,20 @@ export async function forceRelayOnly(context: BrowserContext, device: Page): Pro
 	).toBe(true);
 }
 
+/** Back out of whatever the app was left on, to the vault list, its unlock screen or the picker. */
+async function toVaultList(device: Page): Promise<void> {
+	const stops = device
+		.getByRole("button", { name: "Lock vault", exact: true })
+		.or(device.getByRole("button", { name: "Unlock Vault" }))
+		.or(device.getByRole("heading", { name: /Choose a vault/i }));
+	const back = device.getByRole("button", { name: /^(Back|Go back)$/i }).first();
+	for (let step = 0; step < 4; step++) {
+		await expect(stops.or(back).first()).toBeVisible();
+		if (await stops.first().isVisible()) return;
+		await back.click();
+	}
+}
+
 export interface TurnPair {
 	/** The extension's detached popup. */
 	popup: Page;
@@ -83,12 +97,13 @@ export async function pairOverHostedRelay(
 	device: Page,
 	opts: { entry: string; note?: string },
 ): Promise<TurnPair> {
-	const inviter = await launchExtensionContext(undefined, process.env.BRAMBLE_EXTENSION);
+	const inviter = await launchPeerBrowser(undefined, process.env.BRAMBLE_EXTENSION);
 	let joined = false;
 	const cleanup = async () => {
 		adbShell("svc power stayon false");
 		if (joined) {
 			try {
+				await toVaultList(device);
 				await device.getByRole("button", { name: "Settings" }).click();
 				await device.getByRole("button", { name: "General", exact: true }).click();
 				await device
@@ -132,6 +147,7 @@ export async function pairOverHostedRelay(
 		// Invite over the hosted relay, the default, from the popup's own Sync page.
 		await popup.getByRole("button", { name: "Settings" }).click();
 		await popup.getByRole("button", { name: "Sync", exact: true }).click();
+		await popup.getByRole("button", { name: /^Devices/ }).click();
 		await popup
 			.getByRole("button", { name: /^Add a device$/i })
 			.last()
@@ -141,9 +157,14 @@ export async function pairOverHostedRelay(
 		const code = await popup.locator("textarea[readonly]").inputValue();
 		expect(code).toMatch(/^bramble-pair-1\./);
 
+		// Another vault left open offers no other until it locks.
+		await toVaultList(device);
+		const lock = device.getByRole("button", { name: "Lock vault", exact: true });
+		if (await lock.isVisible()) await lock.click();
 		const picker = device.getByRole("heading", { name: /Choose a vault/i });
 		const switchLink = device.getByRole("button", { name: /Choose a different vault/i });
-		if (!(await picker.isVisible().catch(() => false))) await switchLink.click();
+		await expect(picker.or(switchLink).first()).toBeVisible();
+		if (!(await picker.isVisible())) await switchLink.click();
 		await device.getByRole("button", { name: /Create new vault/i }).click();
 		await device.getByRole("button", { name: /Join a device/i }).click();
 		const paste = device.getByRole("button", { name: /Paste code instead/i });
@@ -159,17 +180,8 @@ export async function pairOverHostedRelay(
 		joined = true;
 		await expect(device.getByText(opts.entry)).toBeVisible({ timeout: 120_000 });
 
-		// Back to the vault list, which the Sync page left behind.
-		for (
-			let i = 0;
-			i < 3 && !(await popup.getByRole("button", { name: /Add New/i }).isVisible());
-			i++
-		) {
-			await popup
-				.getByRole("button", { name: /^(Back|Go back)/i })
-				.first()
-				.click();
-		}
+		await popup.getByRole("button", { name: "Go to vault" }).click();
+		await expect(popup.getByRole("button", { name: /Add New/i })).toBeVisible();
 		return { popup, cleanup };
 	} catch (e) {
 		await cleanup();

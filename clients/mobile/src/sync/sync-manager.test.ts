@@ -27,6 +27,8 @@ const h = vi.hoisted(() => ({
 	enrollOpts: null as Record<string, (...a: never[]) => unknown> | null,
 	/** What the native side answers to "is the vault locked?". */
 	locked: false,
+	/** Thrown by the next session start, as one refusing its relay address does. */
+	startFails: null as Error | null,
 	/** The native crypto bridge, as far as an invite and an admission use it. */
 	syncCrypto: {
 		export_vek: async () => "vek",
@@ -72,6 +74,9 @@ vi.mock("@core/vault-format", async (importOriginal) => ({
 vi.mock("@core/sync/transport/roster-sync", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@core/sync/transport/roster-sync")>()),
 	startRosterSync: async (opts: Record<string, (...a: never[]) => unknown>) => {
+		const fails = h.startFails;
+		h.startFails = null;
+		if (fails) throw fails;
 		h.rosterOpts = opts;
 		h.rosterStarts++;
 		return {
@@ -209,6 +214,7 @@ beforeEach(() => {
 	h.syncEvents.length = 0;
 	h.enrollOpts = null;
 	h.locked = false;
+	h.startFails = null;
 	vi.stubGlobal("crypto", { randomUUID: () => "id", getRandomValues: (a: Uint8Array) => a });
 });
 
@@ -282,6 +288,25 @@ describe("the relay", () => {
 		await startSession(await loadManager());
 
 		expect(h.rosterOpts?.relayUrl).toBe("wss://bramble-relay.flythenimbus.workers.dev");
+	});
+
+	// For the Devices page, which says why on its status line until a start succeeds.
+	it("records that an address that can't be a relay stopped sync, until a start succeeds", async () => {
+		h.meta.set(VAULT_REGISTRY_KEY, registry(VAULT_A));
+		h.meta.set("active-vault", VAULT_A);
+		enrol(VAULT_A);
+		h.meta.set("sync.relay", "relay.example.com");
+		h.startFails = new Error("the relay URL isn't valid: check it under Advanced");
+		const mod = await loadManager();
+		mod.initRosterSync();
+		h.stateListener?.(false);
+		await vi.waitFor(() => expect(h.meta.get(`sync.stopped:${VAULT_A}`)).toBe("relay"));
+		expect(h.rosterStarts).toBe(0);
+
+		h.meta.set("sync.relay", "wss://relay.example.com");
+		await mod.restartSync();
+		expect(h.meta.has(`sync.stopped:${VAULT_A}`)).toBe(false);
+		expect(h.rosterStarts).toBe(1);
 	});
 });
 

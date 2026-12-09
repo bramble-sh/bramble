@@ -31,6 +31,7 @@ import { startAutoLock } from "./auto-lock";
 import { consumePendingAutofillSave } from "./autofill-pending";
 import { mobileBackupActivity, startBackupRuns } from "./backup";
 import { hasPendingImport, onImportAvailable } from "./credential-exchange";
+import { followFold } from "./fold";
 import { trackNativeCalls } from "./native-calls";
 import { installNativeWebRtc } from "./native-webrtc";
 import { initMailbox } from "./sync/mailbox";
@@ -50,6 +51,8 @@ startOpenedCopySweeps();
 startAutofillLockSync();
 // Plaintext a crash left spooled mid-attach. See ./adapters/file-sealer.ts.
 void sweepSealSpools();
+// A foldable's fold, for the vault's two panes to meet at. See ./fold.ts.
+followFold();
 
 const platform: Platform = {
 	target: mobileTarget,

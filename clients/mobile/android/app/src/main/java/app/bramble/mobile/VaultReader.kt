@@ -85,6 +85,24 @@ object VaultReader {
         }
     }
 
+    /**
+     * The active vault's colour (a key such as "sky") from the same registry, so the autofill
+     * screens are in its tint as the app is. Null for a vault with none, or no registry yet.
+     */
+    fun vaultColor(context: Context): String? {
+        val id = activeVaultId(context) ?: return null
+        val regRaw = BrambleAutofill.appPrefs(context, BrambleAutofill.CAPACITOR_PREFS)
+            .getString(BrambleAutofill.PREF_VAULT_REGISTRY, null) ?: return null
+        return try {
+            val vaults = JSONObject(regRaw).optJSONArray("vaults") ?: return null
+            (0 until vaults.length()).map { vaults.optJSONObject(it) }
+                .firstOrNull { it?.optString("id") == id }
+                ?.optString("color", "")?.ifEmpty { null }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun hasVault(context: Context): Boolean = vaultFile(context) != null
 
     /** Decode the VLT1 container (slots + encrypted entries blob). No secrets revealed. */
