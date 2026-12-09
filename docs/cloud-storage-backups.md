@@ -592,6 +592,24 @@ a keep-N target whose provider refuses `DELETE` still backs up, and one that
 refuses `LIST` does too, because pruning is already non-fatal. Pinned by tests,
 since that is the sort of tolerance a later refactor removes without noticing.
 
+**A prune trusts only names a run could have written.** A listing is whatever the store holds,
+and a folder can have other writers: a share others can add to, a put-only key, another app. So a
+prune counts and deletes only names exactly in `backupKey`'s shape, directly in the target's own
+folder and for this vault (`ownName` in orchestrator.ts): never a subfolder, another vault's tag,
+or a name carrying `..`. A name stamped later than the run is neither counted nor deleted, and
+the snapshot the run just uploaded is always one of the N kept. Before this, thirty names dated
+2099 made the next keep-30 run delete every real snapshot, the fresh one included, and report
+success. What remains: a writer that keeps adding names dated *now* can still push older
+snapshots past the cut, because such a name looks exactly like another device's snapshot until
+it is downloaded. For a folder others can write to, **Keep everything** or a credential without
+`DELETE` is the answer.
+
+Keys go back out as requests, so they are kept to plain names both ways. A WebDAV href is
+resolved against the server address and becomes a key only when every segment is a plain name
+under it (no encoded `/`, `\`, `?`, `#`, control character, `.` or `..`), and keys become URLs
+one encoded segment at a time; on S3, in exactly the encoding SigV4 signs. A `.` or `..` in the
+folder field is refused rather than resolved somewhere else.
+
 **WebDAV cannot be scoped, and that is the honest answer.** A Nextcloud app
 password is account-wide by construction: it reaches every file in the account,
 not just the backup folder, and no permission exists to narrow it. So the

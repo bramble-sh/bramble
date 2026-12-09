@@ -36,20 +36,41 @@ export function backupKey(prefix: string, stamp: string, hash: string, vaultId?:
 
 /**
  * Where a snapshot is written before it is moved into place: the same folder, a leading dot, and
- * `.partial`. Both keep it out of `selectForPruning` (which matches `/bramble-`) and out of sight in
- * most file browsers, so a snapshot name only ever appears on a complete file.
+ * `.partial`. Both keep it out of `selectForPruning` (it is not a snapshot's name) and out of sight
+ * in most file browsers, so a snapshot name only ever appears on a complete file.
  */
 export function uploadTempKey(key: string): string {
 	const slash = key.lastIndexOf("/");
 	return `${key.slice(0, slash + 1)}.${key.slice(slash + 1)}.partial`;
 }
 
-/** Whether a snapshot key is this vault's own: what pruning and the incomplete-upload sweep may
- * touch. See `selectForPruning` for how untagged keys count. */
-function isOwnSnapshotKey(key: string, vaultId?: string): boolean {
-	if (!key.includes("/bramble-")) return false;
-	if (!vaultId) return !/-v[0-9a-f]{8}\.bramble$/i.test(key);
-	return key.endsWith(`-v${vaultTag(vaultId)}.bramble`);
+/** Where and when a run wrote, and for which vault: what a prune needs besides the listing. */
+export interface PruneScope {
+	prefix: string;
+	now: Date;
+	vaultId?: string;
+}
+
+function escapeRegExp(s: string): string {
+	return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Exactly the names `backupKey` gives this vault's snapshots in this folder (or, with `temp`,
+ * their upload temporaries), capturing the stamp. Anything else in a listing was put there by
+ * something other than a Bramble run, so it is never counted, deleted or swept: a folder can be
+ * shared with other writers, and a name that only looks like a snapshot (a different folder, a
+ * `..`, another vault's tag) must not steer what a prune deletes.
+ *
+ * Untagged names count as this vault's ONLY when no vault is given, which is the case for a folder
+ * that belongs to a single vault by construction: the legacy device-global layout, where each
+ * vault already had its own `<prefix>` or `<prefix>-<id>` folder. Anything tagged for another
+ * vault never matches.
+ */
+function ownName({ prefix, vaultId }: Omit<PruneScope, "now">, temp = false): RegExp {
+	const tag = vaultId ? `-v${escapeRegExp(vaultTag(vaultId))}` : "";
+	const name = `bramble-(\\d{8}T\\d{6}Z)-[0-9a-f]{8}${tag}\\.bramble`;
+	return new RegExp(`^${escapeRegExp(prefix)}/${temp ? `\\.${name}\\.partial` : name}$`);
 }
 
 /** How old an upload's temporary file must be before a later run treats it as abandoned. Long
@@ -62,15 +83,13 @@ export const STALE_UPLOAD_MS = 60 * 60 * 1000;
  * the move), for the next run to delete. Scoped to this vault the same way `selectForPruning` is,
  * and only when the server says how old the file is: an undated one might be in flight.
  */
-export function selectStaleUploads(objects: BackupObject[], now: Date, vaultId?: string): string[] {
-	const tag = vaultId ? `-v${vaultTag(vaultId)}.bramble.partial` : undefined;
+export function selectStaleUploads(objects: BackupObject[], scope: PruneScope): string[] {
+	const temp = ownName(scope, true);
 	return objects
 		.filter((o) => {
-			const name = o.key.slice(o.key.lastIndexOf("/") + 1);
-			if (!name.startsWith(".bramble-") || !name.endsWith(".bramble.partial")) return false;
-			if (tag ? !name.endsWith(tag) : /-v[0-9a-f]{8}\.bramble\.partial$/i.test(name)) return false;
+			if (!temp.test(o.key)) return false;
 			const modified = Date.parse(o.lastModified ?? "");
-			return Number.isFinite(modified) && now.getTime() - modified > STALE_UPLOAD_MS;
+			return Number.isFinite(modified) && scope.now.getTime() - modified > STALE_UPLOAD_MS;
 		})
 		.map((o) => o.key);
 }
@@ -80,24 +99,30 @@ export function selectStaleUploads(objects: BackupObject[], now: Date, vaultId?:
  * listing (so concurrent prunes from two devices converge). The compact stamp in
  * each key sorts chronologically, so lexical order is chronological.
  *
- * `vaultId` scopes it to one vault's own snapshots. Untagged keys (written before the marker
- * existed, or by an older build) count as this vault's ONLY when no vault is given, which is the
- * case for a folder that belongs to a single vault by construction: the legacy device-global
- * layout, where each vault already had its own `<prefix>` or `<prefix>-<id>` folder. Anything
- * tagged for another vault is never returned, whatever else is true.
+ * Only this vault's own snapshot names count (see `ownName`). A name stamped later than the run is
+ * neither counted nor deleted: nothing Bramble wrote can be newer than now, give or take another
+ * device's clock, so filling a folder with far-future names cannot push real snapshots past the
+ * cut. And the snapshot the run just uploaded is always one of the N kept.
  */
 export function selectForPruning(
 	objects: BackupObject[],
 	keep: number,
-	vaultId?: string,
+	scope: PruneScope & { uploaded?: string },
 ): string[] {
 	// `keep <= 0` is "keep everything", and the guard is the whole safety of that reading: without
 	// it `slice(0)` returns every snapshot and the caller deletes the lot. Nothing could reach 0
 	// through the UI before, which is exactly why it was safe to be wrong about.
 	if (keep <= 0) return [];
-	const backups = objects.filter((o) => isOwnSnapshotKey(o.key, vaultId));
-	const newestFirst = [...backups].sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
-	return newestFirst.slice(keep).map((o) => o.key);
+	const name = ownName(scope);
+	const latest = compactStamp(scope.now);
+	const others = objects
+		.map((o) => o.key)
+		.filter((key) => {
+			const stamp = name.exec(key)?.[1];
+			return stamp !== undefined && stamp <= latest && key !== scope.uploaded;
+		});
+	const newestFirst = others.sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+	return newestFirst.slice(scope.uploaded ? keep - 1 : keep);
 }
 
 /**
@@ -115,6 +140,7 @@ export async function runBackup(
 	const hash = opts.fingerprint;
 	const now = opts.now ?? new Date();
 	const key = backupKey(prefix, compactStamp(now), hash, opts.vaultId);
+	const scope: PruneScope = { prefix, now, vaultId: opts.vaultId };
 	await target.put(key, body, "application/octet-stream");
 
 	// Pruning is housekeeping, and the snapshot is already safely uploaded by this point. A
@@ -129,9 +155,9 @@ export async function runBackup(
 	if (keep <= 0) return { key, hash, uploaded: body.size, prunedKeys };
 	try {
 		const listing = await target.list(`${prefix}/`);
-		prunedKeys = selectForPruning(listing, keep, opts.vaultId);
+		prunedKeys = selectForPruning(listing, keep, { ...scope, uploaded: key });
 		// Abandoned upload temporaries ride along with the prune: same listing, same tolerance.
-		for (const k of [...prunedKeys, ...selectStaleUploads(listing, now, opts.vaultId)]) {
+		for (const k of [...prunedKeys, ...selectStaleUploads(listing, scope)]) {
 			// A failed delete is not fatal; the next run retries it (delete is idempotent).
 			try {
 				await target.remove(k);
@@ -143,7 +169,8 @@ export async function runBackup(
 	// Uploads in parts that never completed hold storage the user pays for but cannot see. Same
 	// tolerance as the prune: housekeeping never fails a backup that already landed.
 	try {
-		await target.sweepIncomplete?.(`${prefix}/`, now, (k) => isOwnSnapshotKey(k, opts.vaultId));
+		const own = ownName(scope);
+		await target.sweepIncomplete?.(`${prefix}/`, now, (k) => own.test(k));
 	} catch {}
 	return { key, hash, uploaded: body.size, prunedKeys };
 }

@@ -20,6 +20,13 @@ async function run(
 	return runBackup(target, bytesSource(bytes), { fingerprint: await sha256Hex(bytes), ...opts });
 }
 
+/** A prune of the default folder, run after every stamp these tests use. */
+const at = (vaultId?: string) => ({
+	prefix: "bramble",
+	now: new Date("2026-12-31T00:00:00Z"),
+	vaultId,
+});
+
 function mockTarget() {
 	const store = new Map<string, Uint8Array>();
 	const removed: string[] = [];
@@ -58,10 +65,10 @@ describe("backup orchestrator", () => {
 			{ key: "bramble/bramble-20260102T000000Z-bbbbbbbb.bramble", size: 1 },
 			{ key: "bramble/bramble-20260103T000000Z-cccccccc.bramble", size: 1 },
 		];
-		expect(selectForPruning(objs, 2)).toEqual([
+		expect(selectForPruning(objs, 2, at())).toEqual([
 			"bramble/bramble-20260101T000000Z-aaaaaaaa.bramble",
 		]);
-		expect(selectForPruning(objs, 5)).toEqual([]);
+		expect(selectForPruning(objs, 5, at())).toEqual([]);
 	});
 
 	it("tags a key with the vault it belongs to, still sorting chronologically", () => {
@@ -83,11 +90,11 @@ describe("backup orchestrator", () => {
 			{ key: "bramble/bramble-20260104T000000Z-dddddddd-vbbbbbbbb.bramble", size: 1 },
 		];
 		// Vault B is over its keep of 2, but vault A's lone (older) snapshot is not its to delete.
-		expect(selectForPruning(objs, 2, "bbbbbbbb-0000-4000")).toEqual([
+		expect(selectForPruning(objs, 2, at("bbbbbbbb-0000-4000"))).toEqual([
 			"bramble/bramble-20260102T000000Z-bbbbbbbb-vbbbbbbbb.bramble",
 		]);
 		// And vault A, with one snapshot and keep 2, deletes nothing at all.
-		expect(selectForPruning(objs, 2, "aaaaaaaa-0000-4000")).toEqual([]);
+		expect(selectForPruning(objs, 2, at("aaaaaaaa-0000-4000"))).toEqual([]);
 	});
 
 	// Untagged keys are the legacy layout, where the folder already belonged to one vault. A
@@ -98,8 +105,8 @@ describe("backup orchestrator", () => {
 			{ key: "bramble/bramble-20260102T000000Z-bbbbbbbb.bramble", size: 1 },
 			{ key: "bramble/bramble-20260103T000000Z-cccccccc-vdddddddd.bramble", size: 1 },
 		];
-		expect(selectForPruning(objs, 1, "dddddddd-0000-4000")).toEqual([]);
-		expect(selectForPruning(objs, 1)).toEqual([
+		expect(selectForPruning(objs, 1, at("dddddddd-0000-4000"))).toEqual([]);
+		expect(selectForPruning(objs, 1, at())).toEqual([
 			"bramble/bramble-20260101T000000Z-aaaaaaaa.bramble",
 		]);
 	});
@@ -155,8 +162,8 @@ describe("append-only: keep everything", () => {
 		}));
 		// `slice(0)` is every element: without the guard this deleted the lot, and 0 was only safe
 		// because nothing could select it.
-		expect(selectForPruning(objs, 0)).toEqual([]);
-		expect(selectForPruning(objs, -1)).toEqual([]);
+		expect(selectForPruning(objs, 0, at())).toEqual([]);
+		expect(selectForPruning(objs, -1, at())).toEqual([]);
 	});
 
 	it("never lists or deletes, so a credential needs neither permission", async () => {
@@ -220,6 +227,78 @@ describe("append-only: keep everything", () => {
 	});
 });
 
+// A folder can have other writers: another app, a share that lets others add files, a key that can
+// write but not delete. Whatever they add, a prune deletes only real snapshots it has a reason to.
+describe("names in the folder that a run did not write", () => {
+	const snapshot = (day: number) => ({
+		key: `bramble/bramble-202601${String(day).padStart(2, "0")}T000000Z-aaaaaaaa.bramble`,
+		size: 1,
+	});
+
+	it("are never counted or deleted unless a run could have written them there", () => {
+		const lookalikes = [
+			"bramble/sub/bramble-20260105T000000Z-aaaaaaaa.bramble",
+			"bramble/../other/bramble-20260105T000000Z-aaaaaaaa.bramble",
+			"bramble%2F..%2Fother/bramble-20260105T000000Z-aaaaaaaa.bramble",
+			"other/bramble-20260105T000000Z-aaaaaaaa.bramble",
+			"bramble/bramble-20260105T000000Z-AAAAAAAA.bramble",
+			"bramble/bramble-20260105T000000Z-aaaaaaaa.bramble.exe",
+			"bramble/bramble-20260105T000000Z-aaaaaaaa.bramble?x",
+			"bramble/xbramble-20260105T000000Z-aaaaaaaa.bramble",
+			"bramble/bramble-2026-01-05T000000Z-aaaaaaaa.bramble",
+			"bramble/bramble-20260105T000000Z-aaaaaaaaa.bramble",
+		].map((key) => ({ key, size: 1 }));
+		const objs = [snapshot(1), snapshot(2), snapshot(3), ...lookalikes];
+		expect(selectForPruning(objs, 2, at())).toEqual([snapshot(1).key]);
+		expect(selectForPruning(objs, 1, { prefix: "other", now: new Date() })).toEqual([]);
+	});
+
+	it("ignores names dated after the run, so they cannot push real snapshots out", () => {
+		const future = Array.from({ length: 30 }, (_, i) => ({
+			key: `bramble/bramble-2099${String(i + 1).padStart(4, "0")}T000000Z-ffffffff.bramble`,
+			size: 1,
+		}));
+		const objs = [snapshot(1), snapshot(2), snapshot(3), ...future];
+		const now = new Date("2026-01-04T00:00:00Z");
+		expect(selectForPruning(objs, 2, { prefix: "bramble", now })).toEqual([snapshot(1).key]);
+		expect(selectForPruning(objs, 30, { prefix: "bramble", now })).toEqual([]);
+	});
+
+	it("always keeps the snapshot the run just uploaded", () => {
+		// Same second as the upload, but sorting above it.
+		const crowd = ["fffffff0", "fffffff1", "fffffff2"].map((hash) => ({
+			key: `bramble/bramble-20260104T000000Z-${hash}.bramble`,
+			size: 1,
+		}));
+		const uploaded = "bramble/bramble-20260104T000000Z-00000000.bramble";
+		const objs = [snapshot(1), { key: uploaded, size: 1 }, ...crowd];
+		const scope = { prefix: "bramble", now: new Date("2026-01-04T00:00:00Z"), uploaded };
+		expect(selectForPruning(objs, 2, scope)).not.toContain(uploaded);
+		expect(selectForPruning(objs, 2, scope)).toHaveLength(objs.length - 2);
+		expect(selectForPruning(objs, 1, scope)).toHaveLength(objs.length - 1);
+	});
+
+	it("leave a vault's real snapshots in place through daily backups", async () => {
+		const { target, store } = mockTarget();
+		const planted = Array.from({ length: 30 }, (_, i) =>
+			backupKey("bramble", `2099${String(i + 1).padStart(4, "0")}T000000Z`, "f".repeat(64)),
+		);
+		for (const key of planted) store.set(key, new Uint8Array([0]));
+		const days = [1, 2, 3, 4, 5];
+		const results = [];
+		for (const day of days) {
+			results.push(
+				await run(target, new TextEncoder().encode(`vault-${day}`), {
+					keep: 3,
+					now: new Date(Date.UTC(2026, 0, day)),
+				}),
+			);
+		}
+		const kept = results.slice(-3).map((r) => r.key);
+		expect([...store.keys()].sort()).toEqual([...kept, ...planted].sort());
+	});
+});
+
 // An upload is written aside and moved into place (see webdav.ts), so an app killed between the
 // two leaves a temporary file behind. These pin that it is swept, and that nothing else is.
 describe("abandoned upload temporaries", () => {
@@ -232,7 +311,7 @@ describe("abandoned upload temporaries", () => {
 		expect(uploadTempKey(snap)).toBe(`b/.${snap.slice(2)}.partial`);
 		expect(uploadTempKey("x.bramble")).toBe(".x.bramble.partial");
 		const objs: BackupObject[] = [{ key: uploadTempKey(snap), size: 1 }];
-		expect(selectForPruning(objs, 1, VAULT)).toEqual([]);
+		expect(selectForPruning(objs, 1, { prefix: "b", now: NOW, vaultId: VAULT })).toEqual([]);
 	});
 
 	it("sweeps only this vault's temporaries that are old enough to be abandoned", () => {
@@ -251,8 +330,16 @@ describe("abandoned upload temporaries", () => {
 			{ key: uploadTempKey(other), size: 1, lastModified: ago(STALE_UPLOAD_MS * 10) },
 			// A real snapshot, however old, is never a temporary.
 			{ key: snap, size: 1, lastModified: ago(STALE_UPLOAD_MS * 10) },
+			// Names shaped like this vault's temporaries, but not in its folder.
+			...["b/sub/", "b/../", "c/"].map((dir) => ({
+				key: `${dir}${uploadTempKey(snap).slice(2)}`,
+				size: 1,
+				lastModified: ago(STALE_UPLOAD_MS * 10),
+			})),
 		];
-		expect(selectStaleUploads(objs, NOW, VAULT)).toEqual([uploadTempKey(snap)]);
+		expect(selectStaleUploads(objs, { prefix: "b", now: NOW, vaultId: VAULT })).toEqual([
+			uploadTempKey(snap),
+		]);
 	});
 
 	it("deletes them during a backup's prune", async () => {
@@ -296,5 +383,9 @@ describe("sweeping uploads that never finished", () => {
 		expect(own).toHaveLength(1);
 		expect(own[0]?.("bramble/bramble-20260101T000000Z-12345678-vaaaaaaaa.bramble")).toBe(true);
 		expect(own[0]?.("bramble/bramble-20260101T000000Z-12345678-vbbbbbbbb.bramble")).toBe(false);
+		expect(own[0]?.("bramble/../x/bramble-20260101T000000Z-12345678-vaaaaaaaa.bramble")).toBe(
+			false,
+		);
+		expect(own[0]?.("x/bramble-20260101T000000Z-12345678-vaaaaaaaa.bramble")).toBe(false);
 	});
 });

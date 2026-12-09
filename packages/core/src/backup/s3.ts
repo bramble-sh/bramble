@@ -1,7 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 import { fetchTransport, type HttpTransport } from "../adapters/http";
 import { STALE_UPLOAD_MS } from "./orchestrator";
-import { signS3Request } from "./sigv4";
+import { signS3Request, uriEncode } from "./sigv4";
 import {
 	type BackupObject,
 	type BackupTarget,
@@ -78,7 +78,14 @@ export function createS3Target(
 	transport: BackupTransport = s3SigningTransport(cfg),
 ): BackupTarget {
 	const base = cfg.endpoint.replace(/\/+$/, "");
-	const objectUrl = (key: string) => `${base}/${cfg.bucket}/${key}`;
+	// Encoded exactly as SigV4 signs it (see canonicalPath), and never with a `.` or `..` segment,
+	// which the URL would resolve into another key or another bucket.
+	const objectUrl = (key: string) => {
+		if (key.split("/").some((s) => s === "." || s === "..")) {
+			throw new Error('An S3 folder name can\'t be "." or ".."');
+		}
+		return `${base}/${cfg.bucket}/${uriEncode(key, false)}`;
+	};
 
 	async function send(
 		method: string,

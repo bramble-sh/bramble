@@ -261,3 +261,18 @@ describe("S3 multipart, for a backup too big for one request", () => {
 		expect([...s3.uploads.keys()].sort()).toEqual(["fresh", "theirs"]);
 	});
 });
+
+// A listing's keys come from whoever can write to the bucket, and one goes back out as a DELETE.
+describe("object keys", () => {
+	it("go out encoded the way they are signed, and never with a dot segment", async () => {
+		const { transport, sent } = recorder();
+		const target = createS3Target(CFG, transport);
+		await target.remove("my folder/a?b#c(1).bramble");
+		expect(sent.map((r) => r.url)).toEqual([
+			"https://s3.us-west-002.backblazeb2.com/mybucket/my%20folder/a%3Fb%23c%281%29.bramble",
+		]);
+		await expect(target.remove("bramble/../../otherbucket/x.bramble")).rejects.toThrow();
+		await expect(target.get("./x.bramble")).rejects.toThrow();
+		expect(sent).toHaveLength(1);
+	});
+});

@@ -14,10 +14,18 @@ import {
 
 const xml = new XMLParser({ removeNSPrefix: true });
 
-function joinUrl(a: string, b: string): string {
-	const left = a.replace(/\/+$/, "");
-	const right = b.replace(/^\/+/, "");
-	return right ? `${left}/${right}` : `${left}/`;
+function decoded(segment: string): string | undefined {
+	try {
+		return decodeURIComponent(segment);
+	} catch {
+		return undefined;
+	}
+}
+
+// A name that means something else once it is back in a URL: `.` and `..` move up the path, and an
+// encoded `/`, `\`, `?` or `#` starts another segment, a query or a fragment.
+function isStructural(segment: string): boolean {
+	return segment === "." || segment === ".." || /[/\\?#\p{Cc}]/u.test(segment);
 }
 
 // The server's own explanation for a failed request, appended to the thrown error.
@@ -63,9 +71,21 @@ export function createWebdavTarget(
 	cfg: WebdavConfig,
 	transport: BackupTransport = webdavSigningTransport(cfg),
 ): BackupTarget {
-	const base = joinUrl(cfg.serverUrl, "");
-	const basePath = new URL(base).pathname;
-	const fileUrl = (key: string) => joinUrl(base, key);
+	const base = `${cfg.serverUrl.replace(/\/+$/, "")}/`;
+	const baseSegments = new URL(base).pathname
+		.split("/")
+		.slice(1, -1)
+		.map((s) => decoded(s) ?? s);
+
+	// A key as a URL under base, one encoded segment at a time. Joined as a string instead, a `?`,
+	// `#`, `\` or `..` in a key would send the request to something other than the file it names.
+	function fileUrl(key: string): string {
+		const segments = key.replace(/^\/+/, "").split("/");
+		if (segments.some((s) => s === "." || s === "..")) {
+			throw new Error('A WebDAV folder name can\'t be "." or ".."');
+		}
+		return `${base}${segments.map(encodeURIComponent).join("/")}`;
+	}
 
 	async function req(
 		method: string,
@@ -87,20 +107,33 @@ export function createWebdavTarget(
 			try {
 				await transport.send({
 					method: "MKCOL",
-					url: joinUrl(base, segs.slice(0, i).join("/")),
+					url: fileUrl(segs.slice(0, i).join("/")),
 				});
 			} catch {}
 		}
 	}
 
-	// Turn a PROPFIND href into a key relative to base, so it round-trips with put/remove.
-	function hrefToKey(href: string): string {
-		let path = href;
+	// Turn a PROPFIND href into a key relative to base, so it round-trips with put/remove. Only a
+	// path under base made of plain names is a key: the server chooses these, and a key goes back
+	// out as a DELETE.
+	function hrefToKey(href: string): string | undefined {
+		let path: string;
 		try {
 			path = new URL(href, base).pathname;
-		} catch {}
-		if (path.startsWith(basePath)) path = path.slice(basePath.length);
-		return decodeURIComponent(path.replace(/^\/+/, ""));
+		} catch {
+			return undefined;
+		}
+		const segments: string[] = [];
+		for (const raw of path.split("/").slice(1)) {
+			const segment = decoded(raw);
+			if (segment === undefined || isStructural(segment)) return undefined;
+			segments.push(segment);
+		}
+		if (baseSegments.some((s, i) => segments[i] !== s)) return undefined;
+		const rest = segments.slice(baseSegments.length);
+		// A collection's trailing slash.
+		if (rest.at(-1) === "") rest.pop();
+		return rest.join("/");
 	}
 
 	return {
@@ -144,7 +177,7 @@ export function createWebdavTarget(
 			return (await req("GET", fileUrl(key), { archive: true })).body;
 		},
 		async list(prefix) {
-			const res = await req("PROPFIND", joinUrl(base, prefix), { headers: { Depth: "1" } });
+			const res = await req("PROPFIND", fileUrl(prefix), { headers: { Depth: "1" } });
 			const doc = xml.parse(responseText(res));
 			const responses = doc?.multistatus?.response;
 			const arr = Array.isArray(responses) ? responses : responses ? [responses] : [];

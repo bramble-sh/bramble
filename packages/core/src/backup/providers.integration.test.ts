@@ -159,7 +159,7 @@ function contract(name: string, make: () => BackupTarget) {
 				expect(keys.filter((k) => k.includes("-vbbbbbbbb."))).toHaveLength(1);
 				// And the pure function agrees with what the server actually holds.
 				const objects = await target.list(`${prefix}/`);
-				expect(selectForPruning(objects, 1, A)).toEqual([]);
+				expect(selectForPruning(objects, 1, { prefix, now: new Date(), vaultId: A })).toEqual([]);
 			} finally {
 				await cleanup(target, prefix);
 			}

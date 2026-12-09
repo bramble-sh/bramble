@@ -211,3 +211,58 @@ describe("createWebdavTarget", () => {
 		expect(Math.max(...reads)).toBeLessThan(size);
 	});
 });
+
+/** A Depth 1 PROPFIND answer listing these hrefs as one-byte files. */
+const listing = (hrefs: string[]) =>
+	new Response(
+		`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">${hrefs
+			.map(
+				(h) =>
+					`<d:response><d:href>${h}</d:href><d:propstat><d:prop><d:getcontentlength>1</d:getcontentlength></d:prop></d:propstat></d:response>`,
+			)
+			.join("")}</d:multistatus>`,
+		{ status: 207 },
+	);
+
+// The server chooses every href in a listing, and a listed key can go back out as a DELETE with
+// the user's password on it.
+describe("keys from a listing", () => {
+	const DAV = "/remote.php/dav/files/admin";
+	const SNAP = "bramble-20260101T000000Z-aaaaaaaa.bramble";
+
+	it("are only plain names under the folder", async () => {
+		route((_url, init) =>
+			init.method === "PROPFIND"
+				? listing([
+						`${DAV}/bramble/${SNAP}`,
+						`${DAV}/my%20folder/${SNAP}`,
+						`https://elsewhere.example${DAV}/bramble/b.bramble`,
+						`${DAV}/bramble/..%2F..%2Fother-app%2F${SNAP}`,
+						`${DAV}/bramble/%2E%2E/%2E%2E/other-app/${SNAP}`,
+						`${DAV}/bramble/../../other-app/${SNAP}`,
+						`${DAV}/bramble/x%3Fy.bramble`,
+						`${DAV}/bramble/x%23y.bramble`,
+						`${DAV}/bramble/x%5Cy.bramble`,
+						`${DAV}/bramble/x%00y.bramble`,
+						`${DAV}/bramble/x%E0y.bramble`,
+						`/remote.php/dav/files/other/bramble/${SNAP}`,
+						"/elsewhere.bramble",
+					])
+				: undefined,
+		);
+		const keys = (await createWebdavTarget(CFG).list("bramble/")).map((o) => o.key);
+		expect(keys).toEqual([`bramble/${SNAP}`, `my folder/${SNAP}`, "bramble/b.bramble"]);
+	});
+
+	it("go back out as the file they name", async () => {
+		const calls = route(() => undefined);
+		const t = createWebdavTarget(CFG);
+		await t.remove("my folder/a?b#c\\d%2F.bramble");
+		expect(calls.map((c) => c.url)).toEqual([
+			`http://localhost:8080${DAV}/my%20folder/a%3Fb%23c%5Cd%252F.bramble`,
+		]);
+		await expect(t.remove("bramble/../other-app/x.bramble")).rejects.toThrow();
+		await expect(t.list("./")).rejects.toThrow();
+		expect(calls).toHaveLength(1);
+	});
+});
