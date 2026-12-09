@@ -122,7 +122,7 @@ describe("commit: save a new login (corner prompt, unlocked)", () => {
 		expect(res.resp).toEqual({ ok: true, data: null });
 		expect(vaultChanged(bg)).toBe(true);
 		// Stash cleared so the card doesn't re-surface.
-		expect(bg.state.session["capture.pending.newsite.com"]).toBeUndefined();
+		expect(bg.state.session["capture.pending.5.newsite.com"]).toBeUndefined();
 
 		// The new login is now queryable on its host.
 		const find = await bg.send(
@@ -344,7 +344,7 @@ describe("commit: Save as new on the update card", () => {
 			pageSender("example.com", 5),
 		);
 		expect(res.resp).toEqual({ ok: true, data: null });
-		expect(bg.state.session["capture.pending.example.com"]).toBeUndefined();
+		expect(bg.state.session["capture.pending.5.example.com"]).toBeUndefined();
 
 		const find = await bg.send(
 			{ type: "AUTOFILL_FIND", payload: { hostname: "example.com", hasLogin: true } },

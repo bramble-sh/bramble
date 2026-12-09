@@ -42,8 +42,9 @@ async function serve(page: Page, html: string): Promise<void> {
 async function hasPendingCapture(context: BrowserContext): Promise<boolean> {
 	const sw = await backgroundWorker(context);
 	return sw.evaluate(async () => {
-		const r = await chrome.storage.session.get("capture.pending.example.com");
-		return !!r["capture.pending.example.com"];
+		// Keyed by the capturing tab, then the domain: capture.pending.<tabId>.example.com.
+		const all = await chrome.storage.session.get(null);
+		return Object.keys(all).some((k) => /^capture\.pending\.\d+\.example\.com$/.test(k));
 	});
 }
 

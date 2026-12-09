@@ -61,7 +61,7 @@ describe("CORNER_PROMPT_CAPTURE dedupe", () => {
 			password: "pw",
 			locked: false,
 		});
-		expect(bg.state.session["capture.pending.newsite.com"]).toBeDefined();
+		expect(bg.state.session["capture.pending.5.newsite.com"]).toBeDefined();
 		const shown = bg.state.tabMessages.find((m) => m.message.type === "CORNER_PROMPT_SHOW");
 		expect(shown?.tabId).toBe(5);
 	});
@@ -73,7 +73,7 @@ describe("CORNER_PROMPT_CAPTURE dedupe", () => {
 			pageSender("example.com", 5),
 		);
 		expect(resp).toEqual({ ok: true, data: null });
-		expect(bg.state.session["capture.pending.example.com"]).toBeUndefined();
+		expect(bg.state.session["capture.pending.5.example.com"]).toBeUndefined();
 	});
 
 	it("offers an update prompt when the password changed for a known login", async () => {
@@ -151,8 +151,60 @@ describe("CORNER_PROMPT_QUERY (post-navigation poll)", () => {
 			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "bob", password: "pw" } },
 			pageSender("newsite.com", 5),
 		);
-		const { resp } = await bg.send({ type: "CORNER_PROMPT_QUERY" }, pageSender("newsite.com", 6));
+		const { resp } = await bg.send({ type: "CORNER_PROMPT_QUERY" }, pageSender("newsite.com", 5));
 		expect(resp.data).toMatchObject({ kind: "save-login", username: "bob" });
+	});
+
+	it("surfaces it on another page of the same site in the same tab", async () => {
+		const bg = await unlocked();
+		await bg.send(
+			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "bob", password: "pw" } },
+			pageSender("login.newsite.com", 5, 3),
+		);
+		const { resp } = await bg.send(
+			{ type: "CORNER_PROMPT_QUERY" },
+			pageSender("www.newsite.com", 5),
+		);
+		expect(resp.data).toMatchObject({ kind: "save-login", password: "pw" });
+	});
+
+	it("gives another tab on the same site nothing", async () => {
+		const bg = await unlocked();
+		await bg.send(
+			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "bob", password: "pw" } },
+			pageSender("newsite.com", 5),
+		);
+		const { resp } = await bg.send(
+			{ type: "CORNER_PROMPT_QUERY" },
+			pageSender("other.newsite.com", 6),
+		);
+		expect(resp).toEqual({ ok: true, data: null });
+	});
+
+	it("gives a frame inside the page nothing", async () => {
+		const bg = await unlocked();
+		await bg.send(
+			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "bob", password: "pw" } },
+			pageSender("newsite.com", 5),
+		);
+		const { resp } = await bg.send(
+			{ type: "CORNER_PROMPT_QUERY" },
+			pageSender("ads.newsite.com", 5, 4),
+		);
+		expect(resp).toEqual({ ok: true, data: null });
+	});
+
+	it("forgets it after five minutes", async () => {
+		const bg = await unlocked();
+		await bg.send(
+			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "bob", password: "pw" } },
+			pageSender("newsite.com", 5),
+		);
+		const stash = bg.state.session["capture.pending.5.newsite.com"] as { capturedAt: number };
+		stash.capturedAt -= 5 * 60 * 1000 + 1;
+		const { resp } = await bg.send({ type: "CORNER_PROMPT_QUERY" }, pageSender("newsite.com", 5));
+		expect(resp).toEqual({ ok: true, data: null });
+		expect(bg.state.session["capture.pending.5.newsite.com"]).toBeUndefined();
 	});
 
 	it("returns null when nothing is stashed", async () => {
@@ -185,7 +237,7 @@ describe("CORNER_PROMPT_RESPONSE (non-committing actions)", () => {
 			pageSender("newsite.com", 5),
 		);
 		expect(resp).toEqual({ ok: true, data: null });
-		expect(bg.state.session["capture.pending.newsite.com"]).toBeUndefined();
+		expect(bg.state.session["capture.pending.5.newsite.com"]).toBeUndefined();
 		expect(bg.state.broadcasts).toHaveLength(0);
 	});
 
@@ -197,7 +249,7 @@ describe("CORNER_PROMPT_RESPONSE (non-committing actions)", () => {
 			pageSender("newsite.com", 5),
 		);
 		expect(bg.state.local["pref.neverSaveSites"]).toEqual(["newsite.com"]);
-		expect(bg.state.session["capture.pending.newsite.com"]).toBeUndefined();
+		expect(bg.state.session["capture.pending.5.newsite.com"]).toBeUndefined();
 	});
 
 	it("never records the page's own host, not its whole domain (#264)", async () => {
@@ -216,6 +268,17 @@ describe("CORNER_PROMPT_RESPONSE (non-committing actions)", () => {
 		expect(bg.state.local["pref.neverSaveSites"]).toEqual(["wiki.newsite.com"]);
 	});
 
+	it("a frame inside the page cannot answer the card", async () => {
+		const bg = await unlocked();
+		const promptId = await stashSave(bg);
+		await bg.send(
+			{ type: "CORNER_PROMPT_RESPONSE", payload: { promptId, action: "save" } },
+			pageSender("newsite.com", 5, 2),
+		);
+		expect(bg.state.session["capture.pending.5.newsite.com"]).toBeDefined();
+		expect(bg.state.broadcasts).toHaveLength(0);
+	});
+
 	it("a stale promptId commits nothing but still clears the stash", async () => {
 		const bg = await unlocked();
 		await stashSave(bg);
@@ -224,7 +287,7 @@ describe("CORNER_PROMPT_RESPONSE (non-committing actions)", () => {
 			pageSender("newsite.com", 5),
 		);
 		expect(resp).toEqual({ ok: true, data: null });
-		expect(bg.state.session["capture.pending.newsite.com"]).toBeUndefined();
+		expect(bg.state.session["capture.pending.5.newsite.com"]).toBeUndefined();
 		expect(bg.state.broadcasts).toHaveLength(0);
 	});
 
@@ -287,9 +350,9 @@ describe("capture public-suffix isolation", () => {
 				},
 				pageSender(`dbs.${suffix}`, 5),
 			);
-			const own = await bg.send({ type: "CORNER_PROMPT_QUERY" }, pageSender(`dbs.${suffix}`, 6));
+			const own = await bg.send({ type: "CORNER_PROMPT_QUERY" }, pageSender(`dbs.${suffix}`, 5));
 			expect(own.resp.data).toMatchObject({ password: "private-capture" });
-			const other = await bg.send({ type: "CORNER_PROMPT_QUERY" }, pageSender(`evil.${suffix}`, 7));
+			const other = await bg.send({ type: "CORNER_PROMPT_QUERY" }, pageSender(`evil.${suffix}`, 5));
 			expect(other.resp).toEqual({ ok: true, data: null });
 		},
 	);
@@ -378,7 +441,7 @@ describe("a suggested password captured a second time", () => {
 		const bg = await unlocked();
 		const { resp } = await bg.send(capture("alice"), pageSender("example.com", 5));
 		expect(resp).toEqual({ ok: true, data: null });
-		expect(bg.state.session["capture.pending.example.com"]).toBeUndefined();
+		expect(bg.state.session["capture.pending.5.example.com"]).toBeUndefined();
 	});
 
 	it("says nothing when it is saved and the submit carries no username", async () => {

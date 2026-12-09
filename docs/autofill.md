@@ -818,8 +818,12 @@ top-right card offering to save or update.
 When the vault is locked the background cannot dedupe (no index). The card's
 primary button becomes "Unlock & save" and the response action becomes
 `save-unlock-first`, which routes through the popup unlock flow. The capture is
-stashed per registrable domain in `chrome.storage.session`; if the page navigates
-away before the prompt is shown, the next page picks the stash back up. The
+stashed in `chrome.storage.session` under the capturing tab and its registrable
+domain; if the page navigates away before the prompt is shown, the next page in
+that tab picks the stash back up (a sign-in on login.example.com landing on
+www.example.com). Only the tab's top frame is offered it, or may answer it, and
+it expires after five minutes, so another tab on the same site, a frame inside
+the page, or the same tab much later gets nothing. The
 commit itself goes through the background, which writes directly to
 `chrome.storage.local` (headless, no gesture; see [storage.md](storage.md)).
 
@@ -827,7 +831,7 @@ A site that replaces `<body>` after a submit takes the card with it, so a save o
 update card is put back until answered. This is capped, so a page that keeps
 removing it cannot loop with the content script. Passkey cards are not put back.
 A redirect to another registrable domain still leaves the card behind, because the
-stash is keyed to the domain that was captured.
+stash is keyed to the tab and the domain that was captured.
 
 ### Typing on the card
 

@@ -101,7 +101,7 @@ describe("CRYPTO_ session state sync", () => {
 		const bg = await loadBackground({
 			sessionSeed: {
 				[VEK_KEY]: "SEED",
-				"capture.pending.example.com": { hostname: "example.com" },
+				"capture.pending.5.example.com": { hostname: "example.com" },
 				"cornerPrompt.handoff": { intent: "save" },
 				"popout.handoff": { draft: 1 },
 			},
@@ -111,7 +111,7 @@ describe("CRYPTO_ session state sync", () => {
 
 		await bg.send({ type: "CRYPTO_LOCK" });
 		expect(bg.state.session[VEK_KEY]).toBeUndefined();
-		expect(bg.state.session["capture.pending.example.com"]).toBeUndefined();
+		expect(bg.state.session["capture.pending.5.example.com"]).toBeUndefined();
 		expect(bg.state.session["cornerPrompt.handoff"]).toBeUndefined();
 		expect(bg.state.session["popout.handoff"]).toBeUndefined();
 		expect(bg.state.alarms[AUTOLOCK]).toBeUndefined();

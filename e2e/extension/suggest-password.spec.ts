@@ -101,8 +101,10 @@ async function serve(page: Page, html: string): Promise<void> {
 async function pendingNewLogin(context: BrowserContext): Promise<boolean | undefined> {
 	const sw = await backgroundWorker(context);
 	return sw.evaluate(async () => {
-		const r = await chrome.storage.session.get("capture.pending.example.com");
-		return (r["capture.pending.example.com"] as { newLogin?: boolean } | undefined)?.newLogin;
+		// Keyed by the capturing tab, then the domain: capture.pending.<tabId>.example.com.
+		const all = await chrome.storage.session.get(null);
+		const key = Object.keys(all).find((k) => /^capture\.pending\.\d+\.example\.com$/.test(k));
+		return (key ? (all[key] as { newLogin?: boolean }) : undefined)?.newLogin;
 	});
 }
 
@@ -495,8 +497,9 @@ const BODY_SWAP_SIGNUP = SIGNUP.replace(
 async function pendingUsername(context: BrowserContext): Promise<string | undefined> {
 	const sw = await backgroundWorker(context);
 	return sw.evaluate(async () => {
-		const r = await chrome.storage.session.get("capture.pending.example.com");
-		return (r["capture.pending.example.com"] as { username?: string } | undefined)?.username;
+		const all = await chrome.storage.session.get(null);
+		const key = Object.keys(all).find((k) => /^capture\.pending\.\d+\.example\.com$/.test(k));
+		return (key ? (all[key] as { username?: string }) : undefined)?.username;
 	});
 }
 
