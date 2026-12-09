@@ -225,25 +225,77 @@ describe("a peer turned away for a time", () => {
 		expect(m.turningAway()).toBe(false);
 	});
 
-	it("letBack tells each device back and sends one hello", async () => {
+	it("letBack names each device let back in one hello, and publishes nothing else", async () => {
+		// Nothing an older build could take for a WebRTC signal: it reads only a hello's rtc and relayTo.
 		const { m, peer } = await meshWith(A, B);
 		peer(A).skip?.(3_600_000, 1);
 		peer(B).skip?.(3_600_000, 1);
 		await settle();
-		const hellos = (await published()).filter((p) => p.kind === "hello").length;
+		const before = (await published()).length;
 
 		m.letBack(2);
 		await settle();
 
-		const out = await published();
-		const backs = out.filter((p) => p.kind === "back");
-		expect(backs.map((p) => p.to).sort()).toEqual([A, B]);
-		expect(backs.every((p) => Object.keys(p).length === 2)).toBe(true);
-		expect(out.filter((p) => p.kind === "hello")).toHaveLength(hellos + 1);
+		const out = (await published()).slice(before);
+		expect(out).toHaveLength(1);
+		expect(out[0]).toMatchObject({ kind: "hello", back: [A, B] });
 
 		m.letBack(3);
 		await settle();
-		expect(await published()).toHaveLength(out.length);
+		expect((await published()).slice(before)).toHaveLength(1);
+	});
+
+	it("names a device let back in every hello until its data arrives", async () => {
+		const { m, peer } = await meshWith(A);
+		peer(A).skip?.(3_600_000, 1);
+		m.letBack(2);
+		await tick(30_000);
+		const hellos = () => published().then((out) => out.filter((p) => p.kind === "hello"));
+		expect((await hellos()).at(-1)?.back).toEqual([A]);
+
+		await deliverHello(sockets[0]!, A);
+		await deliverData(sockets[0]!, A, "back again");
+		await tick(30_000);
+		expect((await hellos()).at(-1)).not.toHaveProperty("back");
+	});
+
+	it("stops naming a device let back once its skip would have ended", async () => {
+		const { m, peer } = await meshWith(A);
+		peer(A).skip?.(60_000, 1);
+		m.letBack(2);
+		await settle();
+		const hellos = () => published().then((out) => out.filter((p) => p.kind === "hello"));
+		expect((await hellos()).at(-1)?.back).toEqual([A]);
+
+		await tick(61_000);
+		expect((await hellos()).at(-1)).not.toHaveProperty("back");
+	});
+
+	it("stops naming a device let back that is turned away again", async () => {
+		const { m, peer } = await meshWith(A);
+		peer(A).skip?.(3_600_000, 1);
+		m.letBack(2);
+		await deliverHello(sockets[0]!, A);
+		await settleUntil(() => peers.length === 2);
+		const hellos = () => published().then((out) => out.filter((p) => p.kind === "hello"));
+		expect((await hellos()).at(-1)?.back).toEqual([A]);
+
+		peers[1]?.skip?.(3_600_000, 2);
+		await tick(30_000);
+		expect((await hellos()).at(-1)).not.toHaveProperty("back");
+	});
+
+	it("a relay device told away comes back on a hello that lets it back", async () => {
+		const { m } = await meshWith();
+		await deliver(sockets[0]!, REMOTE, { kind: "away", to: SELF, ms: 3_600_000 });
+		await deliverHello(sockets[0]!);
+		await settle();
+		expect(peers).toHaveLength(0);
+
+		await deliver(sockets[0]!, REMOTE, { kind: "hello", rtc: false, back: [SELF] });
+		await settleUntil(() => peers.length === 1);
+		expect(peers.map((p) => p.remotePubkey)).toEqual([REMOTE]);
+		expect(m.turningAway()).toBe(false);
 	});
 
 	it("forgets skips that ran out", async () => {

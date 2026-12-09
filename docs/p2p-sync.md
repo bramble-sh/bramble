@@ -430,9 +430,11 @@ time, said once more to its first offer after that in case the first was lost. A
 starts nothing toward the sender until the time is up, ends what it was starting without the relay
 fallback, and still answers the sender's offers and relay data, which end the wait. While a device is
 left alone, roster-sync (every 4 s) and blob-sync (every 10 s) read the roster, and one unlike the
-roster the decision was made against ends the wait at once: a `back` to each such device, then one
-hello. One waiting in line is still closed plainly, so it keeps its place. Builds without `away` and
-`back` drop them, or take one as an empty candidate on a connection that is ending anyway.
+roster the decision was made against ends the wait at once: the hellos name each such device in
+`back` until it connects or its time would have run out, so one hello lost on the way costs no more
+than the next. One waiting in line is still closed plainly, so it keeps its place. Builds without
+`away` drop it, or take it as an empty candidate on a connection that is ending anyway, and read
+nothing of a hello but `rtc` and `relayTo`.
 
 **Sync now restarts by hand.** Settings, Sync has a **Sync now** button (issue #230) that does what an
 unlock does, without the lock: it stops this vault's sessions and starts them again, so every peer is

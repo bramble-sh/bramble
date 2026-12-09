@@ -143,12 +143,19 @@ beforeEach(() => {
 		},
 	);
 	vi.mocked(createPeer).mockReset();
-	// Like the real one: closing reports the end.
-	vi.mocked(createPeer).mockImplementation((callbacks) => ({
-		handleSignal: vi.fn(async () => {}),
-		send: vi.fn(),
-		close: vi.fn(() => callbacks.onClose()),
-	}));
+	// Like the real one: closing reports the end, once.
+	vi.mocked(createPeer).mockImplementation((callbacks) => {
+		let ended = false;
+		return {
+			handleSignal: vi.fn(async () => {}),
+			send: vi.fn(),
+			close: vi.fn(() => {
+				if (ended) return;
+				ended = true;
+				callbacks.onClose();
+			}),
+		};
+	});
 });
 
 afterEach(() => {
@@ -341,6 +348,25 @@ describe("a device turned away for a time", () => {
 
 		expect(createPeer).toHaveBeenCalledTimes(1);
 	});
+
+	it("lets back at once a device whose setup was dropped for the skip", async () => {
+		let release: ((servers: RTCIceServer[]) => void) | undefined;
+		const ice = vi
+			.fn<() => Promise<RTCIceServer[]>>()
+			.mockResolvedValueOnce([])
+			.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
+			.mockResolvedValue([]);
+		const { mesh, sessions } = await connected(ice);
+		await deliver(HIGH, { kind: "offer", to: LOW, sdp: "a new offer" });
+		await vi.waitFor(() => expect(release).toBeDefined());
+		sessions[0]?.skip?.(60_000, 1);
+		release?.([]);
+		await settle();
+
+		mesh.letBack(2);
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
+	});
 });
 
 describe("away and back", () => {
@@ -412,26 +438,52 @@ describe("away and back", () => {
 		expect(sessions).toHaveLength(0);
 	});
 
-	it("a device told back comes straight back", async () => {
-		await toldAway();
-		await deliver(HIGH, { kind: "back", to: LOW });
-		await settle();
-		await deliver(HIGH, { kind: "hello", rtc: true });
+	it("comes straight back on a hello that lets it back", async () => {
+		const { status } = await toldAway();
+		await deliver(HIGH, { kind: "hello", rtc: true, back: [LOW] });
 		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
+		await deliver(HIGH, { kind: "hello", rtc: true, back: [LOW] });
 		await settle();
 		expect(createPeer).toHaveBeenCalledTimes(2);
+		expect(status.filter((s) => s === `${HIGH.slice(0, 8)}: let back`)).toHaveLength(1);
 	});
 
-	it("comes back on a back that arrives after the hello sent with it", async () => {
+	it("stays away through hellos that let other devices back, and comes back on a later one", async () => {
+		// The hello that let it back first was lost: the next one names it again.
 		await toldAway();
 		await deliver(HIGH, { kind: "hello", rtc: true });
+		await deliver(HIGH, { kind: "hello", rtc: true, back: [OTHER] });
 		await settle();
 		expect(createPeer).toHaveBeenCalledTimes(1);
 
-		await deliver(HIGH, { kind: "back", to: LOW });
+		await deliver(HIGH, { kind: "hello", rtc: true, back: [OTHER, LOW] });
 		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
+	});
+
+	it("comes back at once after its own setup was dropped for the away", async () => {
+		let release: ((servers: RTCIceServer[]) => void) | undefined;
+		const ice = vi
+			.fn<() => Promise<RTCIceServer[]>>()
+			.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
+			.mockResolvedValue([]);
+		await start(LOW, false, ice);
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(release).toBeDefined());
+		await deliver(HIGH, { kind: "away", to: LOW, ms: 60_000 });
 		await settle();
-		expect(createPeer).toHaveBeenCalledTimes(2);
+		release?.([]);
+		await settle();
+
+		await deliver(HIGH, { kind: "hello", rtc: true, back: [LOW] });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(1));
+	});
+
+	it("isn't held by an away addressed to nobody", async () => {
+		await start(LOW);
+		await deliver(HIGH, { kind: "away", ms: 60_000 });
+		await settle();
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(1));
 	});
 
 	it("a held-back device still answers an offer from that peer", async () => {
@@ -451,6 +503,26 @@ describe("away and back", () => {
 		engine(0).onClose();
 		await deliver(HIGH, { kind: "hello", rtc: true });
 		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
+	});
+
+	it("names a device it lets back in each hello until the connection with it opens", async () => {
+		const { mesh, sessions } = await connected();
+		sessions[0]?.skip?.(3_600_000, 1);
+		await settle();
+
+		mesh.letBack(2);
+		await settle();
+		expect(await lastHello()).toMatchObject({ back: [HIGH] });
+		await deliver(OTHER, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
+		expect(await lastHello()).toMatchObject({ back: [HIGH] });
+
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(3));
+		engine(2).onOpen();
+		await deliver("f0".repeat(32), { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(4));
+		expect(await lastHello()).not.toHaveProperty("back");
 	});
 
 	it("honours an away of at most an hour", async () => {
