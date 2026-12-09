@@ -25,16 +25,45 @@ export function sameHost(iceUrl: string, relayUrl: string): boolean {
 	}
 }
 
+/** What the relay answered, and how long its credentials live when it says (`ttl`, seconds). */
+export interface IceAnswer {
+	servers: RTCIceServer[];
+	ttlSeconds: number | null;
+}
+
+export const ICE_FETCH_TIMEOUT_MS = 10_000;
+
+const noAnswer = (): IceAnswer => ({ servers: [], ttlSeconds: null });
+
 /**
- * Fetch ICE servers from the minting endpoint; [] on any failure (→ host-only). A relay ticket goes
- * in a text/plain body, which keeps the request simple: a preflight is one more thing an older relay
- * would fail.
+ * Fetch ICE servers from the minting endpoint; none on any failure or after ICE_FETCH_TIMEOUT_MS
+ * (→ host-only). A relay ticket goes in a text/plain body, which keeps the request simple: a
+ * preflight is one more thing an older relay would fail.
  */
-export async function fetchIceServers(
+export async function fetchIceServers(iceUrl: string, ticket?: string | null): Promise<IceAnswer> {
+	if (!iceUrl) return noAnswer();
+	// A timer rather than AbortSignal.timeout, which iOS 15 WebViews lack, and a race, so a fetch
+	// that ignores the signal can't hold a connection either.
+	const abort = new AbortController();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<IceAnswer>((resolve) => {
+		timer = setTimeout(() => {
+			abort.abort();
+			resolve(noAnswer());
+		}, ICE_FETCH_TIMEOUT_MS);
+	});
+	try {
+		return await Promise.race([ask(iceUrl, ticket, abort.signal), late]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+async function ask(
 	iceUrl: string,
-	ticket?: string | null,
-): Promise<RTCIceServer[]> {
-	if (!iceUrl) return [];
+	ticket: string | null | undefined,
+	signal: AbortSignal,
+): Promise<IceAnswer> {
 	try {
 		const res = await fetch(
 			iceUrl,
@@ -43,14 +72,32 @@ export async function fetchIceServers(
 						method: "POST",
 						headers: { "Content-Type": "text/plain" },
 						body: JSON.stringify({ ticket }),
+						signal,
 					}
-				: { method: "POST" },
+				: { method: "POST", signal },
 		);
-		if (!res.ok) return [];
-		return normalizeIceServers(await res.json());
+		if (!res.ok) return noAnswer();
+		const data: unknown = await res.json();
+		return { servers: normalizeIceServers(data), ttlSeconds: lifetime(data) };
 	} catch {
-		return [];
+		return noAnswer();
 	}
+}
+
+/** Whether `servers` hold a TURN server and the credentials to use it. */
+export function hasTurn(servers: RTCIceServer[]): boolean {
+	return servers.some(
+		(s) =>
+			!!s.username &&
+			!!s.credential &&
+			[s.urls].flat().some((u) => typeof u === "string" && /^turns?:/i.test(u)),
+	);
+}
+
+function lifetime(data: unknown): number | null {
+	if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+	const ttl = (data as { ttl?: unknown }).ttl;
+	return typeof ttl === "number" && Number.isFinite(ttl) && ttl > 0 ? ttl : null;
 }
 
 const hasUrls = (s: { urls?: unknown }): boolean =>

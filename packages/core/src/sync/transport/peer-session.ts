@@ -95,7 +95,9 @@ export async function startMeshSession(opts: MeshSessionOptions): Promise<MeshSe
 		};
 	}
 	const join: (opts: MeshOptions) => Promise<Joined> = opts.join ?? joinMesh;
-	const fetchIce = opts.fetchIce ?? fetchIceServers;
+	const fetchIce =
+		opts.fetchIce ??
+		(async (url: string, t?: string | null) => (await fetchIceServers(url, t)).servers);
 	const mesh = await join({
 		relayUrl: opts.relayUrl,
 		groupKey: base64ToBytes(opts.groupKeyB64),

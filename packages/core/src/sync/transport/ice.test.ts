@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deriveIceUrl, fetchIceServers, sameHost } from "./ice";
+import {
+	deriveIceUrl,
+	fetchIceServers,
+	hasTurn,
+	ICE_FETCH_TIMEOUT_MS,
+	type IceAnswer,
+	sameHost,
+} from "./ice";
 
 const stubFetch = (body: unknown, ok = true) =>
 	vi.stubGlobal(
@@ -43,6 +50,7 @@ describe("fetchIceServers with a ticket", () => {
 			method: "POST",
 			headers: { "Content-Type": "text/plain" },
 			body: JSON.stringify({ ticket: "t-1" }),
+			signal: expect.any(AbortSignal),
 		});
 		vi.unstubAllGlobals();
 	});
@@ -53,24 +61,47 @@ describe("fetchIceServers", () => {
 
 	it("accepts the { iceServers: [...] } wrapper", async () => {
 		stubFetch({ iceServers: [server] });
-		expect(await fetchIceServers("https://x/ice")).toEqual([server]);
+		expect((await fetchIceServers("https://x/ice")).servers).toEqual([server]);
 	});
 	it("accepts a bare array", async () => {
 		stubFetch([server]);
-		expect(await fetchIceServers("https://x/ice")).toEqual([server]);
+		expect((await fetchIceServers("https://x/ice")).servers).toEqual([server]);
 	});
 	it("accepts a single { iceServers: {...} } object", async () => {
 		stubFetch({ iceServers: server });
-		expect(await fetchIceServers("https://x/ice")).toEqual([server]);
+		expect((await fetchIceServers("https://x/ice")).servers).toEqual([server]);
 	});
 	it("drops entries without urls", async () => {
 		stubFetch({ iceServers: [server, { username: "no-urls" }] });
-		expect(await fetchIceServers("https://x/ice")).toEqual([server]);
+		expect((await fetchIceServers("https://x/ice")).servers).toEqual([server]);
 	});
-	it("returns [] on non-ok, empty url, or bad json", async () => {
-		stubFetch({}, false);
-		expect(await fetchIceServers("https://x/ice")).toEqual([]);
-		expect(await fetchIceServers("")).toEqual([]);
+	it("reads the lifetime from { iceServers, ttl }", async () => {
+		stubFetch({ iceServers: [server], ttl: 9000 });
+		expect(await fetchIceServers("https://x/ice")).toEqual({ servers: [server], ttlSeconds: 9000 });
+	});
+	it("has no lifetime for a bare array, or a missing, zero, negative or non-numeric ttl", async () => {
+		for (const ttl of [undefined, 0, -5, "9000", null, Number.NaN, Number.POSITIVE_INFINITY]) {
+			stubFetch({ iceServers: [server], ttl });
+			expect(await fetchIceServers("https://x/ice")).toEqual({
+				servers: [server],
+				ttlSeconds: null,
+			});
+		}
+		stubFetch([server]);
+		expect(await fetchIceServers("https://x/ice")).toEqual({ servers: [server], ttlSeconds: null });
+	});
+	it("answers no servers and no lifetime on a failure", async () => {
+		const none: IceAnswer = { servers: [], ttlSeconds: null };
+		stubFetch({ iceServers: [server], ttl: 9000 }, false);
+		expect(await fetchIceServers("https://x/ice")).toEqual(none);
+		expect(await fetchIceServers("")).toEqual(none);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => {
+				throw new TypeError("Failed to fetch");
+			}),
+		);
+		expect(await fetchIceServers("https://x/ice")).toEqual(none);
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(
@@ -83,6 +114,43 @@ describe("fetchIceServers", () => {
 					}) as unknown as Response,
 			),
 		);
-		expect(await fetchIceServers("https://x/ice")).toEqual([]);
+		expect(await fetchIceServers("https://x/ice")).toEqual(none);
+	});
+	it("gives up on a relay that doesn't answer in 10 s", async () => {
+		vi.useFakeTimers();
+		try {
+			const hung = vi.fn((_url: string, _init: RequestInit) => new Promise<Response>(() => {}));
+			vi.stubGlobal("fetch", hung);
+			let answer: IceAnswer | undefined;
+			void fetchIceServers("https://x/ice", "t-1").then((a) => {
+				answer = a;
+			});
+			await vi.advanceTimersByTimeAsync(ICE_FETCH_TIMEOUT_MS - 1);
+			expect(answer).toBeUndefined();
+			await vi.advanceTimersByTimeAsync(1);
+			expect(answer).toEqual({ servers: [], ttlSeconds: null });
+			expect(ICE_FETCH_TIMEOUT_MS).toBe(10_000);
+			expect(hung.mock.calls[0]?.[1].signal?.aborted).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});
+
+describe("hasTurn", () => {
+	it("knows TURN by a turn: or turns: URL with a username and a credential", () => {
+		const creds = { username: "u", credential: "c" };
+		expect(hasTurn([{ urls: "turn:t.example:3478", ...creds }])).toBe(true);
+		expect(hasTurn([{ urls: ["stun:s.example:3478", "turns:t.example:5349"], ...creds }])).toBe(
+			true,
+		);
+		expect(
+			hasTurn([{ urls: "stun:s.example:3478" }, { urls: "turn:t.example:3478", ...creds }]),
+		).toBe(true);
+		expect(hasTurn([])).toBe(false);
+		expect(hasTurn([{ urls: "stun:s.example:3478", ...creds }])).toBe(false);
+		expect(hasTurn([{ urls: "turn:t.example:3478" }])).toBe(false);
+		expect(hasTurn([{ urls: "turn:t.example:3478", username: "u" }])).toBe(false);
+		expect(hasTurn([{ urls: "turn:t.example:3478", credential: "c" }])).toBe(false);
 	});
 });

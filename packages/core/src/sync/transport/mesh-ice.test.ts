@@ -144,6 +144,7 @@ describe("ICE credentials for new peer connections", () => {
 			method: "POST",
 			headers: { "Content-Type": "text/plain" },
 			body: JSON.stringify({ ticket: "ticket-1" }),
+			signal: expect.any(AbortSignal),
 		});
 	});
 
@@ -156,7 +157,10 @@ describe("ICE credentials for new peer connections", () => {
 		await deliver({ kind: "hello", rtc: true });
 		// Real time: the socket's 2 s for an answer has to run out first.
 		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(1), { timeout: 10_000 });
-		expect(mint).toHaveBeenCalledWith("https://relay.example.com/ice-servers", { method: "POST" });
+		expect(mint).toHaveBeenCalledWith("https://relay.example.com/ice-servers", {
+			method: "POST",
+			signal: expect.any(AbortSignal),
+		});
 	}, 15_000);
 
 	it("keeps the relay's ticket from an ICE endpoint on another host", async () => {
@@ -168,6 +172,7 @@ describe("ICE credentials for new peer connections", () => {
 		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(1));
 		expect(mint).toHaveBeenCalledWith("https://ice.elsewhere.example/ice-servers", {
 			method: "POST",
+			signal: expect.any(AbortSignal),
 		});
 	});
 
