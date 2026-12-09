@@ -528,8 +528,8 @@ vault in the profile has a link left. A link still in progress does not show as 
 ### Upgrade
 
 - **Extension:** the profile's single link goes to the browser vault whose roster contains the
-  desktop's sync identity, learned by asking the desktop once it answers. Until then it stays where
-  it is and works as today. If no vault's roster contains it, the link is dropped and the user links
+  desktop's sync identity, learned by asking the desktop once it answers (it does while unlocked).
+  Until then it stays where it is and works as today. If no vault's roster contains it, the link is dropped and the user links
   again. The desktop has one sync identity for all its vaults, so when more than one browser vault's
   roster holds it, the link waits for proof: it goes to the vault open when sync over it passes the
   desktop's roster check. A sealed "not linked to this app" drops it too. It never replaces a link

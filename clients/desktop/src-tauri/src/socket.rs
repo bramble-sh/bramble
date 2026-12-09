@@ -124,13 +124,8 @@ enum Request {
     /// the browser that paired in the open Connect dialog, and only while unlocked.
     VaultSummary,
     /// This app's sync device public key, so a browser can work out whether the vault it is
-    /// looking at is one this app shares.
-    ///
-    /// Answered whether or not the vault is locked, unlike everything else here, and that is
-    /// safe rather than an oversight: the key identifies this DEVICE, not any vault, and it is
-    /// published in the roster to every group member already. Nothing about which vault is open
-    /// leaves the app; the browser compares it against its own rosters and draws its own
-    /// conclusion.
+    /// looking at is one this app shares. Only while unlocked, like everything else here: the
+    /// browser keeps the key it heard last for when the app is locked.
     SyncIdentity,
     /// The hostname of the page this browser is looking at, reported when it changes.
     ///
@@ -821,22 +816,18 @@ fn read_loop(
 
 fn answer_for(request: Request, peer_id: &str) -> Answer {
     // Locked means locked, for metadata as much as for secrets: which sites you hold accounts
-    // for is worth protecting on its own. SyncIdentity is the one exception, handled first,
-    // because it says nothing about any vault.
-    if vault_crypto::is_locked() && !matches!(request, Request::SyncIdentity) {
+    // for is worth protecting on its own, and so is which sync group this app is in.
+    if vault_crypto::is_locked() {
         return Answer::error("locked");
     }
     match request {
-        // Before the lock gate below, deliberately: see the variant's comment.
-        Request::SyncIdentity => {
-            return match sync_identity().lock().ok().and_then(|s| s.clone()) {
-                Some(public_key) => Answer {
-                    identity: Some(public_key),
-                    ..Answer::ok()
-                },
-                None => Answer::error("no identity"),
-            };
-        }
+        Request::SyncIdentity => match sync_identity().lock().ok().and_then(|s| s.clone()) {
+            Some(public_key) => Answer {
+                identity: Some(public_key),
+                ..Answer::ok()
+            },
+            None => Answer::error("no identity"),
+        },
         Request::VaultSummary => match vault_summary_for(peer_id) {
             Some(summary) => Answer {
                 summary: Some(summary),
@@ -2022,6 +2013,22 @@ mod tests {
         assert_eq!(answer["ok"], false);
         assert_eq!(answer["error"], "locked");
         index_store::clear();
+    }
+
+    #[test]
+    fn the_sync_identity_is_told_only_while_unlocked() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        link_set_sync_identity("device-pub".into());
+        vault_crypto::lock();
+        let locked = ask(&dir, serde_json::json!({ "op": "syncIdentity" }));
+        assert_eq!(locked["error"], "locked", "{locked}");
+        assert!(!locked.to_string().contains("device-pub"), "{locked}");
+
+        vault_crypto::unlock_with_vek(vault_crypto::generate_vek().unwrap()).unwrap();
+        let unlocked = ask(&dir, serde_json::json!({ "op": "syncIdentity" }));
+        assert_eq!(unlocked["identity"], "device-pub", "{unlocked}");
+        vault_crypto::lock();
     }
 
     #[test]
