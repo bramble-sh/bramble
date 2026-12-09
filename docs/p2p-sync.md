@@ -320,7 +320,10 @@ gone), direct fails and the channel needs a **TURN relay** both peers can always
 each connection the client fetches ICE servers from a minting endpoint (`POST /ice-servers` on the
 relay Worker, which mints short-lived Cloudflare TURN credentials server-side, rationed as in
 [turn-credentials.md](turn-credentials.md)) and passes them to
-`RTCPeerConnection`; the fetch failing degrades to host-only, not an error. TURN only ever relays
+`RTCPeerConnection`; the fetch failing, or not answering in 10 s, degrades to host-only, not an
+error. When the answer says how long its credentials live (`ttl`), the next connection to the same
+device within the first fifth of that, 30 minutes at most, reuses them rather than asking again;
+one device's credentials never serve another device or another session. TURN only ever relays
 the **DTLS + Noise ciphertext**, so it is the same "dumb untrusted pipe" as the signaling relay
 (it learns that the two endpoints synced and the byte volume, nothing more; behind a VPN it sees
 the VPN's exit IP). The ICE endpoint **derives from the relay URL** by default (one Worker serves
@@ -682,7 +685,8 @@ device management). Notes on how it maps to code:
   + `connectSignaling`, the pairing/enrollment codecs. The Noise (KK + XXpsk3) and
   BIP340 primitives are in `packages/core-rust`.
 - **Transport + hosts** (`packages/core/src/sync/transport/`): `mesh` (relay + discovery
-  + WebRTC peers), `ice` (`deriveIceUrl` + `fetchIceServers` for STUN/TURN), `handshake`
+  + WebRTC peers), `ice` (`deriveIceUrl` + `fetchIceServers` for STUN/TURN, and `ice-cache`
+  keeping a young answer per peer), `handshake`
   (one runner for KK and XXpsk3), `peer-session` (the shared mesh-session lifecycle: join
   room + per-peer handler + teardown, returned as a handle so there is no module-level
   singleton), with `enroll-host` (enrollment) and `roster-sync` (continuous sync) each a
@@ -691,10 +695,10 @@ device management). Notes on how it maps to code:
   in-process in the webview (`clients/mobile/src/sync/sync-manager.ts`).
 - **Cross-network TURN** (`services/nostr-relay/cf-worker` + `transport/ice.ts`): the relay Worker's
   `POST /ice-servers` mints short-lived Cloudflare TURN credentials; `startMeshSession`
-  fetches them (URL derived from the relay, or an explicit override) and passes them to the
-  peers, so enrollment *and* ongoing sync cross networks/VPNs. The relay + ICE URLs are
-  configurable in Settings (persisted; the ICE field pre-fills the derived endpoint) and ride
-  the pairing code so a joiner adopts them.
+  fetches them (URL derived from the relay, or an explicit override), reusing a young answer for
+  the same peer, and passes them to the peers, so enrollment *and* ongoing sync cross
+  networks/VPNs. The relay + ICE URLs are configurable in Settings (persisted; the ICE field
+  pre-fills the derived endpoint) and ride the pairing code so a joiner adopts them.
 - **Device management** (`SyncConnectSection` + `useSyncEnrollment.removeDevice`): per-device
   revoke (roster tombstone) with the roster gossiped alongside entries in `roster-sync` (the
   `{entries, roster}` envelope) so revocations converge; see "Device management & revocation".

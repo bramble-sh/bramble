@@ -97,7 +97,7 @@ describe("a WebRTC-only mesh", () => {
 describe("a WebRTC-only session's ICE list", () => {
 	it("keeps the TURN servers, so a pair with no direct path can still move a file", async () => {
 		let joinedWith: {
-			getIceServers?: (ticket: string | null) => Promise<RTCIceServer[]>;
+			getIceServers?: (ticket: string | null, remote: string) => Promise<RTCIceServer[]>;
 			webrtcOnly?: boolean;
 		} | null = null;
 		const minted = [
@@ -115,13 +115,13 @@ describe("a WebRTC-only session's ICE list", () => {
 			report: () => {},
 			webrtcOnly: true,
 			onPeer: async () => {},
-			fetchIce: async () => minted,
+			fetchIce: async () => ({ servers: minted, ttlSeconds: null }),
 			join: async (opts) => {
 				joinedWith = opts;
 				return { stop: () => {} };
 			},
 		});
 		expect(joinedWith).toMatchObject({ webrtcOnly: true });
-		expect(await joinedWith!.getIceServers!(null)).toEqual(minted);
+		expect(await joinedWith!.getIceServers!(null, "ff".repeat(32))).toEqual(minted);
 	});
 });

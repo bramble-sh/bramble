@@ -8,7 +8,9 @@ vi.mock("./webrtc-peer", () => ({ createPeer: vi.fn() }));
 
 const GROUP_KEY = new Uint8Array(32).fill(7);
 const REMOTE = "ff".repeat(32);
+const OTHER = "ee".repeat(32);
 const sockets: FakeSocket[] = [];
+const reports: string[] = [];
 const sessions: MeshSession[] = [];
 /** Whether the fake relay answers a ticket request, as Bramble's relays do. */
 let relayTickets = true;
@@ -61,19 +63,19 @@ async function start(
 			nostr_sign: () => "AA==",
 			nostr_verify: () => true,
 		},
-		report: () => {},
+		report: (status) => reports.push(status),
 		onPeer: async () => {},
-		fetchIce,
+		fetchIce: fetchIce && (async () => ({ servers: await fetchIce(), ttlSeconds: null })),
 	});
 	sessions.push(session);
 	sockets[0]?.open();
 	return session;
 }
 
-async function deliver(payload: object): Promise<void> {
+async function deliver(payload: object, from = REMOTE): Promise<void> {
 	const content = await encryptSignal(GROUP_KEY, JSON.stringify(payload));
 	const event = await buildSignalEvent(
-		{ pubkeyHex: REMOTE, sign: async () => "ee".repeat(32) },
+		{ pubkeyHex: from, sign: async () => "ee".repeat(32) },
 		"room",
 		content,
 		Math.floor(Date.now() / 1000),
@@ -84,6 +86,7 @@ async function deliver(payload: object): Promise<void> {
 
 beforeEach(() => {
 	sockets.length = 0;
+	reports.length = 0;
 	relayTickets = true;
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(new Date("2026-10-08T10:00:00Z"));
@@ -306,5 +309,79 @@ describe("ICE credentials for new peer connections", () => {
 		// Drain the fetch continuation and peer creation before asserting no side effect.
 		for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(createPeer).not.toHaveBeenCalled();
+	});
+});
+
+describe("a peer's TURN credentials while they're young", () => {
+	let minted = 0;
+	/** A relay minting fresh credentials for each request, saying how long they live when given `ttl`. */
+	const relayMinting = (ttl?: number) => {
+		const mint = vi.fn(async () => ({
+			ok: true,
+			json: async () => ({
+				iceServers: [server(`u${++minted}`)],
+				...(ttl === undefined ? {} : { ttl }),
+			}),
+		}));
+		vi.stubGlobal("fetch", mint);
+		return mint;
+	};
+	const made = (i: number) => vi.mocked(createPeer).mock.calls[i]![0];
+	/** A hello from `from`, and the connection it starts, the `count`th so far. */
+	const connect = async (count: number, from = REMOTE) => {
+		await deliver({ kind: "hello", rtc: true }, from);
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(count));
+		return made(count - 1);
+	};
+	// Up, then dropped: one that never opened would move the pair to the relay instead.
+	const drop = (peer: ReturnType<typeof made>) => {
+		peer.onOpen();
+		peer.onClose();
+	};
+	const minutesLater = (minutes: number) =>
+		vi.setSystemTime(new Date(Date.parse("2026-10-08T10:00:00Z") + minutes * 60_000));
+
+	it("reuses a peer's credentials for its reconnect while they're young", async () => {
+		const mint = relayMinting(9000);
+		await start();
+		const first = await connect(1);
+		drop(first);
+		minutesLater(10);
+		const second = await connect(2);
+		expect(second.iceServers).toEqual(first.iceServers);
+		expect(mint).toHaveBeenCalledTimes(1);
+		expect(reports.filter((r) => r.startsWith("ICE:"))).toEqual(["ICE: relay servers ready"]);
+	});
+
+	it("asks again for a reconnect past 30 minutes", async () => {
+		const mint = relayMinting(9000);
+		await start();
+		drop(await connect(1));
+		minutesLater(31);
+		await connect(2);
+		expect(mint).toHaveBeenCalledTimes(2);
+		expect(made(1).iceServers).not.toEqual(made(0).iceServers);
+	});
+
+	it("asks per connection when the relay sends no ttl", async () => {
+		const mint = relayMinting();
+		await start();
+		drop(await connect(1));
+		minutesLater(10);
+		await connect(2);
+		expect(mint).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps a credential per peer", async () => {
+		const mint = relayMinting(9000);
+		await start();
+		const first = await connect(1);
+		const other = await connect(2, OTHER);
+		expect(mint).toHaveBeenCalledTimes(2);
+		expect(other.iceServers).not.toEqual(first.iceServers);
+		drop(first);
+		minutesLater(10);
+		expect((await connect(3)).iceServers).toEqual(first.iceServers);
+		expect(mint).toHaveBeenCalledTimes(2);
 	});
 });

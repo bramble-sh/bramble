@@ -38,7 +38,7 @@ const base = {
 	wasm: fakeWasm,
 	report: () => {},
 	onPeer: async () => {},
-	fetchIce: async () => [], // stay offline in tests
+	fetchIce: async () => ({ servers: [], ttlSeconds: null }), // stay offline in tests
 };
 
 describe("startMeshSession", () => {

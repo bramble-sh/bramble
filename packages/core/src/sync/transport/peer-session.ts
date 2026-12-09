@@ -5,7 +5,8 @@
 // flows stay testable with a fake mesh. See docs/p2p-sync.md.
 
 import { base64ToBytes } from "../../util/bytes";
-import { deriveIceUrl, fetchIceServers, sameHost } from "./ice";
+import { deriveIceUrl, fetchIceServers, type IceAnswer, sameHost } from "./ice";
+import { iceCredentials } from "./ice-cache";
 import { joinMesh, type Mesh, type MeshOptions, type PeerSession } from "./mesh";
 import { makeNostr, type NostrWasm } from "./nostr-signer";
 
@@ -68,7 +69,7 @@ export interface MeshSessionOptions {
 	onStop?: () => void;
 	/** The mesh joiner; overridden in tests with a fake. */
 	join?: (opts: MeshOptions) => Promise<Joined>;
-	fetchIce?: (iceUrl: string, ticket?: string | null) => Promise<RTCIceServer[]>;
+	fetchIce?: (iceUrl: string, ticket?: string | null) => Promise<IceAnswer>;
 	/** Take peers from here instead of the relay mesh. `relayUrl`, `groupKeyB64`, `iceUrl` and
 	 * `roomLabel` are then unused: there is no room to join and no signalling to do. */
 	peerSource?: PeerSource;
@@ -95,23 +96,23 @@ export async function startMeshSession(opts: MeshSessionOptions): Promise<MeshSe
 		};
 	}
 	const join: (opts: MeshOptions) => Promise<Joined> = opts.join ?? joinMesh;
-	const fetchIce =
-		opts.fetchIce ??
-		(async (url: string, t?: string | null) => (await fetchIceServers(url, t)).servers);
+	const fetchIce = opts.fetchIce ?? fetchIceServers;
+	const iceFor = iceCredentials(async (ticket) => {
+		const iceUrl = opts.iceUrl || deriveIceUrl(opts.relayUrl);
+		// The ticket is the relay's; an ICE endpoint elsewhere has no use for it.
+		const answer = await fetchIce(iceUrl, sameHost(iceUrl, opts.relayUrl) ? ticket : null);
+		opts.report(answer.servers.length ? "ICE: relay servers ready" : "ICE: direct (host) only");
+		return answer;
+	});
 	const mesh = await join({
 		relayUrl: opts.relayUrl,
 		groupKey: base64ToBytes(opts.groupKeyB64),
 		roomLabel: opts.roomLabel,
 		signer: await makeNostr(opts.wasm, opts.relayUrl),
-		// Mint at peer creation, including reconnects: the inviter may wait longer than
-		// a credential's lifetime, and an ongoing mesh can outlive many TURN TTLs.
-		getIceServers: async (ticket) => {
-			const iceUrl = opts.iceUrl || deriveIceUrl(opts.relayUrl);
-			// The ticket is the relay's; an ICE endpoint elsewhere has no use for it.
-			const servers = await fetchIce(iceUrl, sameHost(iceUrl, opts.relayUrl) ? ticket : null);
-			opts.report(servers.length ? "ICE: relay servers ready" : "ICE: direct (host) only");
-			return servers;
-		},
+		// Asked for at each new connection, reconnects included: the inviter may wait longer than a
+		// credential lives, and a mesh outlives many. Per session and per peer, a young answer is
+		// reused for that peer's next connection (ice-cache.ts).
+		getIceServers: iceFor,
 		epochRooms: opts.epochRooms,
 		webrtcOnly: opts.webrtcOnly,
 		onPeerState: opts.onPeerState,

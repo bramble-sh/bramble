@@ -50,9 +50,9 @@ export interface MeshOptions {
 	roomLabel: string;
 	signer: SignerPair;
 	iceServers?: RTCIceServer[];
-	/** Mint fresh ICE credentials before each new WebRTC connection, overriding iceServers. Gets
-	 * the relay socket's ticket, which its ICE endpoint asks for before handing out TURN. */
-	getIceServers?: (ticket: string | null) => Promise<RTCIceServer[]>;
+	/** ICE servers for each new WebRTC connection to `remote`, overriding iceServers. Gets the relay
+	 * socket's ticket, which its ICE endpoint asks for before handing out TURN. */
+	getIceServers?: (ticket: string | null, remote: string) => Promise<RTCIceServer[]>;
 	onStatus: (status: string) => void;
 	onPeer: (session: PeerSession) => void;
 	/** Rotate the room id per epoch (neighbours subscribed too) so no single permanent room id
@@ -577,7 +577,7 @@ class Mesh {
 		const setup = (async () => {
 			if (this.stopped) return;
 			const iceServers = this.opts.getIceServers
-				? await this.opts.getIceServers((await this.client?.ticket()) ?? null)
+				? await this.opts.getIceServers((await this.client?.ticket()) ?? null, remote)
 				: this.opts.iceServers;
 			// The pair may have moved to the relay, or either side turned the other away, while the
 			// credentials were on their way.

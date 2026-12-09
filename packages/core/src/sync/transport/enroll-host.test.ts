@@ -1136,7 +1136,7 @@ describe("invite lifecycle — single use + bounded waits", () => {
 				hostOpts({
 					onInviteExpired: () => void order.push("expired"),
 					join: async () => ({ stop: meshStop }),
-					fetchIce: async () => [],
+					fetchIce: async () => ({ servers: [], ttlSeconds: null }),
 				}),
 			);
 			expect(session).toBeTruthy();
