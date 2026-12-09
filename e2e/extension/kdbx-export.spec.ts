@@ -5,7 +5,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createVault, openExampleLogin, openPopup, optionsUrl, STRONG_PW } from "./helpers";
+import {
+	createVault,
+	openExampleLogin,
+	openPopup,
+	openSettings,
+	optionsUrl,
+	STRONG_PW,
+} from "./helpers";
 
 // KDBX export, end to end through the real extension: seed a vault, export it as a .kdbx under a
 // password chosen for the FILE, then feed that file back through the app's own .kdbx import. The
@@ -48,7 +55,7 @@ async function seedEntries(page: Page, extensionId: string) {
 
 /** From an unlocked popup, open Settings -> Backups and the KDBX export dialog. */
 async function openExportDialog(page: Page) {
-	await page.getByRole("button", { name: "Settings" }).click();
+	await openSettings(page);
 	await page.getByRole("button", { name: "Backups", exact: true }).click();
 	// Both export rows carry a "Export" label, so target the aria-label that distinguishes them.
 	await page.getByRole("button", { name: "Export as KeePass" }).click();

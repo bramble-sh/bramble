@@ -25,9 +25,9 @@ test("a revealed hidden custom field stays inside its row", async ({ context, ex
 	const value = popup.getByText(LONG_SECRET);
 	await expect(value).toBeVisible();
 
-	// The value must fit inside the bordered row that holds it, at any length.
+	// The value must fit inside the row that holds it, at any length.
 	const overflow = await value.evaluate((el) => {
-		const row = el.closest("div.rounded-md")!;
+		const row = el.closest("[data-detail-row]")!;
 		const v = el.getBoundingClientRect();
 		const r = row.getBoundingClientRect();
 		return { right: v.right - r.right, left: r.left - v.left };

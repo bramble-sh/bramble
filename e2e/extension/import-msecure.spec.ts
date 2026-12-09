@@ -32,9 +32,9 @@ test("imports an mSecure CSV export end to end", async ({ context, extensionId }
 	await expectUnlocked(popup);
 	const search = popup.getByLabel(/Search vault/i);
 	await search.fill("#personal");
-	await expect(popup.getByText("Items (3)")).toBeVisible();
+	await expect(popup.getByText("3 items", { exact: true })).toBeVisible();
 	await search.fill("#shopping");
-	await expect(popup.getByText("Items (1)")).toBeVisible();
+	await expect(popup.getByText("1 item", { exact: true })).toBeVisible();
 });
 
 test("names mSecure when its export is given to the Google card", async ({

@@ -9,6 +9,7 @@ import {
 	lock,
 	openPopup,
 	optionsUrl,
+	POPOUT_SIZE,
 	popupUrl,
 	STRONG_PW,
 } from "./helpers";
@@ -288,6 +289,7 @@ test("imports a database's attachments onto the entries that hold them", async (
 	await expect(page.getByText(/3 attachments came with them/i)).toBeVisible();
 
 	const popup = await context.newPage();
+	await popup.setViewportSize(POPOUT_SIZE);
 	await popup.goto(`${popupUrl(extensionId)}?detached=1`);
 	await expectUnlocked(popup);
 	const scan = readFileSync(kdbxFixture("attachments-scan.bin"));
@@ -341,6 +343,7 @@ test("re-importing brings the attachments an earlier import lacked, and only onc
 	await expect(page.getByRole("heading", { name: /Added 3 attachments/i })).toBeVisible();
 
 	const popup = await context.newPage();
+	await popup.setViewportSize(POPOUT_SIZE);
 	await popup.goto(`${popupUrl(extensionId)}?detached=1`);
 	await expectUnlocked(popup);
 	const scan = readFileSync(kdbxFixture("attachments-scan.bin"));

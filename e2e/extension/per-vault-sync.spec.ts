@@ -42,13 +42,13 @@ test("a second vault has its own, independent sync state", async ({ context, ext
 	await expectUnlocked(popup);
 	await gotoSync(popup);
 	await expect(popup.getByRole("button", { name: /Add a device/i })).toBeVisible();
-	await expect(popup.getByRole("button", { name: /Disconnect/i })).toHaveCount(0);
+	await expect(popup.getByRole("button", { name: /Stop syncing this device/i })).toHaveCount(0);
 
-	// Switch to vault 1: its panel reflects the seeded group (a synced vault can be disconnected).
+	// Switch to vault 1: its panel reflects the seeded group (a synced vault can stop syncing).
 	await lockToPicker(popup);
 	await selectVault(popup, /Vault 1/);
 	await gotoSync(popup);
-	await expect(popup.getByRole("button", { name: /Disconnect/i })).toBeVisible();
+	await expect(popup.getByRole("button", { name: /Stop syncing this device/i })).toBeVisible();
 
 	// Storage confirms the isolation: exactly one vault (vault 1) has a namespaced group key, vault 2
 	// never synced, and there is no flat group key. Both vaults are registered.

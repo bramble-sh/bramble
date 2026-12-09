@@ -121,8 +121,8 @@ export function savePasskeyBody({
 		? []
 		: [
 				html`<div class="tp-actions">
+			<button class="tp-btn tp-btn-text" data-tp-action="passkey-dismiss">${t("notNow")}</button>
 			<button class="tp-btn tp-btn-primary" data-tp-action="passkey-approve">${primaryLabel}</button>
-			<button class="tp-btn" data-tp-action="passkey-dismiss">${t("notNow")}</button>
 		</div>`,
 			];
 

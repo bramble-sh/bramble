@@ -14,8 +14,7 @@ async function openWindow(context: BrowserContext, extensionId: string): Promise
 	return page;
 }
 
-const unlockScreen = (page: Page) =>
-	page.getByRole("heading", { name: /master password to unlock/i });
+const unlockScreen = (page: Page) => page.getByLabel("Master password", { exact: true });
 
 test("a window locked by another opens again when that one unlocks", async ({
 	context,

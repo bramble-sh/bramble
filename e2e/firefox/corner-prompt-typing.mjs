@@ -173,9 +173,10 @@ try {
 	const popup = await firefox.openExtensionPage(tab, `${local}/opener`, "popup.html");
 	const list = await waitFor(async () => {
 		const text = await firefox.evaluate(popup, "document.body.innerText");
-		return /Items \(1\)/.test(text) ? text : null;
+		return /\b1 item\b/.test(text) ? text : null;
 	}, "the saved login");
-	const saved = list.slice(list.indexOf("Items (1)")).split("\n").filter(Boolean).slice(0, 4);
+	// The status bar sits under the list, so the login's lines are the ones before it.
+	const saved = list.slice(0, list.indexOf("1 item")).split("\n").filter(Boolean).slice(-4);
 	check("the login is saved with the typed username", saved.includes("carol"), saved);
 	await firefox.close(popup);
 	await firefox.activate(tab);

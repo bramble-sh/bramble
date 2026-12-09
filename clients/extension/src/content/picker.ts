@@ -746,9 +746,11 @@ function ensureIframeHost(): void {
 	frame.src = `${AUTOFILL_UI_URL}?parentOrigin=${encodeURIComponent(location.origin)}`;
 	frame.setAttribute("scrolling", "no");
 	// color-scheme: light dark so the iframe isn't given an opaque Canvas backdrop
-	// on dark pages (that bled a halo around the card).
+	// on dark pages (that bled a halo around the card). The menu's shadow is the frame's: drawn
+	// inside, a frame cut to the menu's box would show it only in the round corners, as grey squares.
+	// The radius is the menu's (.tp-list in autofill-ui.ts).
 	frame.style.cssText =
-		"display: block; width: 100%; height: 0; border: 0; margin: 0; background: transparent; color-scheme: light dark;";
+		"display: block; width: 100%; height: 0; border: 0; margin: 0; background: transparent; color-scheme: light dark; border-radius: 20px; box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.06);";
 	shadow.appendChild(frame);
 	document.body.appendChild(host);
 	iframeShadow = shadow;

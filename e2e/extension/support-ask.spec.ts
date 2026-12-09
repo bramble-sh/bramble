@@ -81,6 +81,6 @@ test("asks once every two weeks, from the vault list", async ({ context, extensi
 	const off = await open(context, extensionId);
 	// The popup reopens where it was left, Settings here.
 	await off.getByRole("button", { name: "Go to vault" }).click();
-	await expect(off.getByText(/Items \(/)).toBeVisible();
+	await expect(off.getByText(/Your vault is empty/i)).toBeVisible();
 	await expect(card(off)).toHaveCount(0);
 });

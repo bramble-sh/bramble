@@ -51,11 +51,16 @@ export async function createVault(page: Page, extensionId: string, password = ST
 }
 
 /** Open the popup UI and wait for the app to mount. `detached` opens it as the pop-out window. */
+/** The size the extension opens its pop-out window at (background/popout.ts). A test page is a
+ * 1280px tab, and at that width the pop-out shows two panes, which is not where it starts. */
+export const POPOUT_SIZE = { width: 500, height: 600 };
+
 export async function openPopup(
 	page: Page,
 	extensionId: string,
 	opts: { detached?: boolean } = {},
 ) {
+	if (opts.detached) await page.setViewportSize(POPOUT_SIZE);
 	await page.goto(`${popupUrl(extensionId)}${opts.detached ? "?detached=1" : ""}`);
 	await expect(page.locator("#root")).not.toBeEmpty();
 }
@@ -65,10 +70,37 @@ export async function expectUnlocked(page: Page) {
 	await expect(page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible();
 }
 
+/** Back out to the app's header (Lock, Settings) on an unlocked vault: an entry's screens draw
+ * their own (back, its name, Edit), and a popup reopens on its last screen, which can be one. */
+export async function toAppHeader(page: Page) {
+	const header = page.getByRole("button", { name: "Lock vault", exact: true });
+	const back = page.getByRole("button", { name: "Go back", exact: true });
+	for (let step = 0; step < 4; step++) {
+		await expect(header.or(back).first()).toBeVisible();
+		if (await header.isVisible()) return;
+		// The screen can move on between the look and the click (a sync landing, a redirect).
+		await back.click({ timeout: 5_000 }).catch(() => {});
+	}
+	await expect(header).toBeVisible();
+}
+
+/** The vault's list, from any screen of an unlocked vault: out of an entry's screens, then the
+ * header's ring, which goes to the vault from Settings and its pages too. */
+export async function toVaultList(page: Page) {
+	await toAppHeader(page);
+	await page.getByRole("button", { name: "Go to vault", exact: true }).click();
+	await expect(page.getByRole("button", { name: /Add New/i })).toBeVisible();
+}
+
+/** One attachment's own row (its name, size, arrival line and buttons), by the file's name. */
+export const attachmentRow = (page: Page, name: string) =>
+	page.locator("[data-attachment-row]").filter({ has: page.getByText(name, { exact: true }) });
+
 /** Lock the unlocked popup via its header lock button; resolves on the unlock screen. */
 export async function lock(page: Page) {
+	await toAppHeader(page);
 	await page.getByRole("button", { name: "Lock vault", exact: true }).click();
-	await expect(page.getByRole("heading", { name: /master password to unlock/i })).toBeVisible();
+	await expect(page.getByLabel("Master password", { exact: true })).toBeVisible();
 }
 
 /** Lock the way the idle timer does, by firing the background's auto-lock alarm. */
@@ -76,7 +108,7 @@ export async function autoLock(context: BrowserContext, page: Page) {
 	const [sw] = context.serviceWorkers();
 	if (!sw) throw new Error("no extension service worker");
 	await sw.evaluate(() => chrome.alarms.create("vault:autolock", { when: Date.now() }));
-	await expect(page.getByRole("heading", { name: /master password to unlock/i })).toBeVisible();
+	await expect(page.getByLabel("Master password", { exact: true })).toBeVisible();
 }
 
 /** Unlock the locked popup with the master password. */
@@ -140,10 +172,12 @@ export async function openExampleLogin(
 ): Promise<Page> {
 	await createVault(await context.newPage(), extensionId);
 	const popup = await context.newPage();
+	if (opts.detached) await popup.setViewportSize(POPOUT_SIZE);
 	await popup.goto(`${popupUrl(extensionId)}${opts.detached ? "?detached=1" : ""}`);
 	await expect(popup.locator("#root")).not.toBeEmpty();
 	await seedExampleLogin(popup);
 	await popup.getByText("Example Login").click();
+	await expect(popup.getByRole("button", { name: "Edit entry" })).toBeVisible();
 	return popup;
 }
 
@@ -389,6 +423,24 @@ export async function cornerColors(
 	});
 }
 
+/** The save card's tint: its `.tp-tint-*` class, if any, and the colour its text button draws in. */
+export async function cornerTint(page: Page): Promise<{ tint: string | null; ink: string }> {
+	return withCornerNode(page, ".tp-card", async (cdp, nodeId) => {
+		if (!nodeId) throw new Error("corner prompt has no .tp-card");
+		const { object } = await cdp.send("DOM.resolveNode", { nodeId });
+		const { result } = await cdp.send("Runtime.callFunctionOn", {
+			objectId: object.objectId,
+			functionDeclaration: `function () {
+				const tint = [...this.classList].find((c) => c.startsWith("tp-tint-")) ?? null;
+				const link = this.querySelector(".tp-btn-text");
+				return { tint, ink: link ? getComputedStyle(link).color : "" };
+			}`,
+			returnByValue: true,
+		});
+		return result.value as { tint: string | null; ink: string };
+	});
+}
+
 /** What on the corner prompt's card reaches past the card's right edge, by class or tag. */
 export async function cornerSpills(page: Page): Promise<string[]> {
 	return withCornerNode(page, ".tp-card", async (cdp, nodeId) => {
@@ -432,16 +484,45 @@ export async function cornerValue(page: Page, selector: string): Promise<string>
 	});
 }
 
-/** From an unlocked popup, open Settings and select the Device sync panel. */
+/** Open Settings from an unlocked popup. An entry's screens have a header of their own, without
+ * Settings: one reopened on an entry leaves it by Go back, one on its form by Cancel. */
+export async function openSettings(page: Page) {
+	const settings = page.getByRole("button", { name: "Settings" });
+	const out = page
+		.getByRole("button", { name: "Go back" })
+		.or(page.getByRole("button", { name: "Cancel", exact: true }));
+	// A popup that has just opened can still be moving to the screen it reopens on: look again
+	// rather than wait on a button that has gone.
+	for (let step = 0; step < 4; step++) {
+		await expect(settings.or(out).first()).toBeVisible();
+		if (await settings.isVisible()) break;
+		await out
+			.first()
+			.click({ timeout: 2_000 })
+			.catch(() => {});
+	}
+	await settings.click();
+}
+
+/** From an unlocked popup, open Settings -> Sync -> Devices. */
 export async function gotoSync(page: Page) {
-	await page.getByRole("button", { name: "Settings" }).click();
+	await openSettings(page);
 	await page.getByRole("button", { name: "Sync", exact: true }).click();
-	await expect(page.getByRole("heading", { name: "Device sync" })).toBeVisible();
+	await page.getByRole("button", { name: /^Devices/ }).click();
+	await expect(page.getByRole("heading", { name: "Devices" })).toBeVisible();
+}
+
+/** From an unlocked popup, open Settings -> Sync and one of its pages by its row's name. */
+export async function gotoSyncPage(page: Page, name: "Devices" | "Mailbox" | "Desktop app") {
+	await openSettings(page);
+	await page.getByRole("button", { name: "Sync", exact: true }).click();
+	await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+	await expect(page.getByRole("heading", { name })).toBeVisible();
 }
 
 /** From an unlocked popup, open Settings and select the Backups panel. */
 export async function gotoBackups(page: Page) {
-	await page.getByRole("button", { name: "Settings" }).click();
+	await openSettings(page);
 	await page.getByRole("button", { name: "Backups", exact: true }).click();
 	await expect(page.getByRole("heading", { name: "Cloud backups" })).toBeVisible();
 }
@@ -507,7 +588,7 @@ export async function addTapToUnlockKey(
 	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("button", { name: "Security", exact: true }).click();
 	await page.getByRole("button", { name: "Add", exact: true }).click();
-	if (label) await page.getByPlaceholder(/Name this key/i).fill(label);
+	if (label) await page.getByLabel(/Name this key/i).fill(label);
 	await page.getByRole("button", { name: kind, exact: true }).click();
 }
 

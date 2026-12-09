@@ -2,7 +2,8 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createVault, openPopup } from "./helpers";
 
-// #294: Strong counted every login that wasn't breached or reused, test / letr0237 included. And a
+// #294: the Overview's Strong counted every login that wasn't breached or reused, test / letr0237
+// included. And a
 // Reused badge gave no way to find the login it was about: search doesn't match passwords.
 
 const SHARED = "Vb2Tn-9wRx-4z8Kq-Lm7P";
@@ -23,9 +24,7 @@ async function addLogin(popup: Page, name: string, password: string) {
 	await expect(popup.getByText(name, { exact: true })).toBeVisible();
 }
 
-const card = (popup: Page, name: RegExp) => popup.getByRole("button", { name });
-
-test("Overview counts weak passwords At Risk, and a shared one lists its logins", async ({
+test("the status bar counts weak passwords at risk, and a shared one lists its logins", async ({
 	context,
 	extensionId,
 }) => {
@@ -37,8 +36,7 @@ test("Overview counts weak passwords At Risk, and a shared one lists its logins"
 	await addLogin(popup, "Test Site", "letr0237");
 	await addLogin(popup, "Mail", UNIQUE);
 
-	await expect(card(popup, /At Risk/)).toContainText("3");
-	await expect(card(popup, /Strong/)).toContainText("1");
+	await expect(popup.getByRole("button", { name: /at risk/ })).toHaveText("3 at risk");
 	await expect(popup.getByText("Reused", { exact: true })).toHaveCount(2);
 	await expect(popup.getByText("Weak", { exact: true })).toHaveCount(1);
 
@@ -49,7 +47,7 @@ test("Overview counts weak passwords At Risk, and a shared one lists its logins"
 	await expect(popup.getByText("Game", { exact: true })).toBeVisible();
 	await expect(popup.getByText("Mail", { exact: true })).toHaveCount(0);
 	await popup.getByRole("button", { name: "Show all items" }).click();
-	await expect(popup.getByText("Items (4)")).toBeVisible();
+	await expect(popup.getByText("4 items", { exact: true })).toBeVisible();
 
 	// From the list: the row's menu does the same.
 	const game = popup.locator("[data-entry-row]").filter({ hasText: "Game" });

@@ -1,12 +1,15 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createVault, expectUnlocked, openPopup } from "./helpers";
+import { setTextSize } from "./text-size-walk";
 
 async function openSettings(page: Page, extensionId: string) {
 	await createVault(page, extensionId);
 	await page.setViewportSize({ width: 500, height: 550 });
 	await openPopup(page, extensionId);
 	await expectUnlocked(page);
+	// At the default size the six text tabs fit the popup; larger text makes the strip scroll.
+	await setTextSize(page, 1.5);
 	await page.getByRole("button", { name: "Settings", exact: true }).click();
 	const tabs = page.getByRole("navigation", { name: "Settings sections" });
 	await expect(tabs).toBeVisible();

@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { html } from "../template";
+import { iconFor } from "./entry-icon";
 
 type GraphemeSegmenter = new (
 	locales?: string | string[],
@@ -26,22 +27,18 @@ function graphemes(text: string): string[] {
 // should read CM, not CI or CA.
 const NAME_SUFFIXES = new Set(["jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"]);
 
-/** Which of the nine avatar colours (.tp-hue-0 to .tp-hue-8) an entry gets: picked from its name,
- *  so an entry keeps its colour. Twin of autofill-ui.ts's. */
-function hueFor(name: string): number {
-	let hash = 0;
-	for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-	return hash % 9;
-}
-
 /** Uppercase avatar initials from grapheme clusters: first + last significant word, else the
  *  first two graphemes of a single-word name. Twin of autofill-ui.ts's `initials`. */
 function initials(name: string): string {
 	const trimmed = name.trim();
 	if (!trimmed) return "??";
-	const words = trimmed.split(/\s+/).filter(Boolean);
+	// A word's leading punctuation isn't its initial: "Example (work)" reads EW, not E(.
+	const words = trimmed
+		.split(/\s+/)
+		.map((word) => word.replace(/^\p{P}+/u, ""))
+		.filter(Boolean);
 	const significant = words.filter((word) => !NAME_SUFFIXES.has(word.toLowerCase()));
-	const firstWord = significant[0] ?? words[0] ?? "";
+	const firstWord = significant[0] ?? words[0] ?? trimmed;
 	const lastWord = significant.length > 1 ? significant[significant.length - 1]! : "";
 	if (lastWord) {
 		return (graphemes(firstWord)[0]! + graphemes(lastWord)[0]!).toUpperCase();
@@ -80,7 +77,7 @@ export function dropdownItem({
 	if (compact) {
 		return html`
 		<div class="tp-item tp-item-compact" data-entry-id="${id}" role="option" aria-selected="false">
-			<div class="tp-avatar tp-avatar-compact tp-hue-${hueFor(primary)}" aria-hidden="true" data-tp-text="${initials(primary)}"></div>
+			<div class="tp-avatar tp-avatar-compact tp-ic tp-ic-${iconFor(primary)}" aria-hidden="true" data-tp-text="${initials(primary)}"></div>
 			<div class="tp-text tp-text-compact">
 				<span class="tp-name" title="${primary}" data-tp-text="${primary}"></span>
 				<span class="tp-user" title="${detail}" data-tp-text="${detail}"></span>
@@ -91,7 +88,7 @@ export function dropdownItem({
 	}
 	return html`
 		<div class="tp-item" data-entry-id="${id}" role="option" aria-selected="false">
-			<div class="tp-avatar tp-hue-${hueFor(primary)}" aria-hidden="true" data-tp-text="${initials(primary)}"></div>
+			<div class="tp-avatar tp-ic tp-ic-${iconFor(primary)}" aria-hidden="true" data-tp-text="${initials(primary)}"></div>
 			<div class="tp-text">
 				<span class="tp-name" title="${primary}" data-tp-text="${primary}"></span>
 				<span class="tp-user" title="${detail}" data-tp-text="${detail}"></span>

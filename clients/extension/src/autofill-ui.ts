@@ -128,12 +128,41 @@ function graphemes(text: string): string[] {
 
 const NAME_SUFFIXES = new Set(["jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"]);
 
-/** Which of the nine avatar colours (.tp-hue-0 to .tp-hue-8) an entry gets: picked from its name,
- *  so an entry keeps its colour. Twin of content/html/dropdown-item.ts. */
-function hueFor(name: string): number {
-	let hash = 0;
-	for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-	return hash % 9;
+/** Which of the 64 tones (.tp-ic-0 to .tp-ic-63) an entry called `name` gets, as the app picks it.
+ *  Twin of content/html/entry-icon.ts's. */
+function iconFor(name: string): number {
+	let x = 2166136261;
+	for (const ch of name.trim().toLowerCase()) {
+		x ^= ch.codePointAt(0) ?? 0;
+		x = Math.imul(x, 16777619);
+	}
+	return ((x ^ (x >>> 13)) >>> 0) % 64;
+}
+
+/** The tiles' rules: each tone's lightness, chroma and hue, and the tile and letters they make in
+ *  light and dark, as the app's `.entry-icon`. Twin of content/html/entry-icon.ts's. */
+function iconTones(): string {
+	const tones = [
+		[85, 0.075],
+		[79, 0.105],
+		[89, 0.05],
+		[74, 0.085],
+	];
+	let css = `
+			.tp-ic {
+				background-color: oklch(var(--ic-l) var(--ic-c) var(--ic-h));
+				color: oklch(33% calc(var(--ic-c) * 1.15) var(--ic-h));
+			}
+			.tp-dark .tp-ic {
+				background-color: oklch(39% calc(var(--ic-c) * 0.8) var(--ic-h));
+				color: oklch(91% calc(var(--ic-c) * 0.9) var(--ic-h));
+			}
+`;
+	for (let i = 0; i < 64; i++) {
+		const [l, c] = tones[Math.floor(i / 16)] ?? [85, 0.075];
+		css += `\t\t\t.tp-ic-${i} { --ic-l: ${l}%; --ic-c: ${c}; --ic-h: ${Math.round((i % 16) * 22.5 + 8)}; }\n`;
+	}
+	return css;
 }
 
 /** Uppercase avatar initials from grapheme clusters: first + last significant word, else the
@@ -141,9 +170,13 @@ function hueFor(name: string): number {
 function initials(name: string): string {
 	const trimmed = name.trim();
 	if (!trimmed) return "??";
-	const words = trimmed.split(/\s+/).filter(Boolean);
+	// A word's leading punctuation isn't its initial: "Example (work)" reads EW, not E(.
+	const words = trimmed
+		.split(/\s+/)
+		.map((word) => word.replace(/^\p{P}+/u, ""))
+		.filter(Boolean);
 	const significant = words.filter((word) => !NAME_SUFFIXES.has(word.toLowerCase()));
-	const firstWord = significant[0] ?? words[0] ?? "";
+	const firstWord = significant[0] ?? words[0] ?? trimmed;
 	const lastWord = significant.length > 1 ? significant[significant.length - 1]! : "";
 	if (lastWord) {
 		return (graphemes(firstWord)[0]! + graphemes(lastWord)[0]!).toUpperCase();
@@ -163,32 +196,49 @@ const STYLE = `
 			.tp-list {
 				color-scheme: light;
 				--tp-surface: #ffffff; /* --popover */
-				--tp-foreground: oklch(20.5% 0 0); /* --popover-foreground */
-				--tp-muted: oklch(52% 0 0); /* --muted-foreground */
-				--tp-border: oklch(87% 0 0); /* --border */
-				--tp-primary: oklch(20.5% 0 0); /* --primary */
+				--tp-foreground: oklch(21% 0.0144 255); /* --popover-foreground */
+				--tp-muted: oklch(52% 0.0192 255); /* --muted-foreground */
+				--tp-border: oklch(21% 0.0144 255 / 0.13); /* --border */
+				--tp-primary: oklch(21% 0.0144 255); /* --primary */
 				--tp-on-primary: #ffffff; /* --primary-foreground */
+				--tp-fill: oklch(55% 0.024 255 / 0.13); /* --muted */
+				--tp-field-border: oklch(62% 0.0192 255); /* --input-border */
+				--tp-tint-h: 12;
+				--tp-tint-c: 0.075;
+				--tp-tint-l: 82%;
+				/* --tint-ink: the pastel is too pale to be text on white. */
+				--tp-ink: oklch(43% calc(var(--tp-tint-c) * 1.45) var(--tp-tint-h));
 			}
 			.tp-list.tp-dark {
 				color-scheme: dark;
-				--tp-surface: oklch(26.9% 0 0);
-				--tp-foreground: oklch(97% 0 0);
-				--tp-muted: oklch(70.8% 0 0);
-				--tp-border: oklch(37.1% 0 0);
-				--tp-primary: oklch(97% 0 0);
-				--tp-on-primary: oklch(20.5% 0 0);
+				--tp-surface: oklch(28.5% 0.012 255);
+				--tp-foreground: oklch(97% 0.0048 255);
+				--tp-muted: oklch(72% 0.0192 255);
+				--tp-border: oklch(97% 0.0048 255 / 0.14);
+				--tp-primary: oklch(97% 0.0048 255);
+				--tp-on-primary: oklch(22.5% 0.0096 255);
+				--tp-fill: oklch(70% 0.024 255 / 0.2);
+				--tp-field-border: oklch(58% 0.0192 255);
+				--tp-ink: oklch(var(--tp-tint-l) var(--tp-tint-c) var(--tp-tint-h));
 			}
+			.tp-list.tp-tint-berry { --tp-tint-h: 325; --tp-tint-c: 0.07; --tp-tint-l: 78%; }
+			.tp-list.tp-tint-leaf { --tp-tint-h: 135; --tp-tint-c: 0.09; --tp-tint-l: 82%; }
+			.tp-list.tp-tint-sky { --tp-tint-h: 235; --tp-tint-c: 0.065; --tp-tint-l: 85%; }
+			.tp-list.tp-tint-honey { --tp-tint-h: 85; --tp-tint-c: 0.12; --tp-tint-l: 85%; }
+			.tp-list.tp-tint-rust { --tp-tint-h: 50; --tp-tint-c: 0.12; --tp-tint-l: 83%; }
+			.tp-list.tp-tint-teal { --tp-tint-h: 180; --tp-tint-c: 0.07; --tp-tint-l: 87%; }
+			.tp-list.tp-tint-rose { --tp-tint-h: 350; --tp-tint-c: 0.11; --tp-tint-l: 82%; }
+			.tp-list.tp-tint-slate { --tp-tint-h: 240; --tp-tint-c: 0.035; --tp-tint-l: 82%; }
+			.tp-list.tp-tint-mono { --tp-ink: var(--tp-foreground); }
 			.tp-list {
 				container-type: inline-size;
 				background: var(--tp-surface);
 				border: 1px solid var(--tp-border);
-				border-radius: 8px;
-				/* Kept small and mostly under the card: the iframe renderer clips anything past its box. */
-				box-shadow:
-					0 20px 48px -22px rgba(0, 0, 0, 0.38),
-					0 3px 10px rgba(0, 0, 0, 0.06);
+				/* Its shadow is the frame's (picker.ts, relay-host.ts), outside this page, which ends at the
+				   menu's edge. */
+				border-radius: 20px;
 				font-family: system-ui, sans-serif;
-				font-size: calc(13px * var(--tp-text-scale, 1));
+				font-size: calc(14px * var(--tp-text-scale, 1));
 				color: var(--tp-foreground);
 				text-align: left;
 				letter-spacing: normal;
@@ -203,73 +253,54 @@ const STYLE = `
 				box-sizing: border-box;
 			}
 			.tp-item {
+				position: relative;
 				box-sizing: border-box;
-				padding: 10px 12px;
+				padding: 9px 10px;
 				cursor: pointer !important;
 				display: flex;
 				align-items: center;
 				gap: 12px;
-				border-radius: 4px;
+				border-radius: 14px;
 				transition: background 0.12s ease;
 				-webkit-tap-highlight-color: transparent;
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-item:hover {
-					background: color-mix(in oklab, var(--tp-foreground) 8%, transparent);
+					background: var(--tp-fill);
 				}
 			}
-			/* Keyboard navigation has no hover to lean on: the active row gets a stronger wash and a ring
-			   in the menu's ink. */
+			/* The row the keys are on, as the app marks its open entry: the fill, and a bar in the tint,
+			   since the fill alone is too faint to see. */
 			.tp-item.tp-active {
-				background: color-mix(in oklab, var(--tp-foreground) 12%, transparent);
-				outline: 2px solid var(--tp-foreground);
-				outline-offset: -2px;
+				background: var(--tp-fill);
+			}
+			.tp-item.tp-active::before {
+				content: "";
+				position: absolute;
+				left: 0;
+				top: 12px;
+				bottom: 12px;
+				width: 3px;
+				border-radius: 999px;
+				background: var(--tp-ink);
 			}
 			.tp-avatar {
-				width: 40px;
-				height: 40px;
-				border-radius: 11px;
+				width: 36px;
+				height: 36px;
+				border-radius: 999px;
 				display: flex;
 				align-items: center;
 				justify-content: center;
-				font-size: calc(15px * var(--tp-text-scale, 1));
-				font-weight: 700;
-				color: #fff;
+				font-size: calc(13px * var(--tp-text-scale, 1));
+				font-weight: 600;
 				flex-shrink: 0;
-				letter-spacing: 0.3px;
-				box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+				letter-spacing: 0.2px;
+				background: var(--tp-fill);
+				color: var(--tp-foreground);
 			}
-			/* An entry's own colour, picked from its name by hueFor so it stays the same. Classes, not a
-			   style attribute: a page's CSP style-src can block an inline style. */
-			.tp-hue-0 {
-				background: #7C3AED;
-			}
-			.tp-hue-1 {
-				background: #2563EB;
-			}
-			.tp-hue-2 {
-				background: #0E7490;
-			}
-			.tp-hue-3 {
-				background: #047857;
-			}
-			.tp-hue-4 {
-				background: #4D7C0F;
-			}
-			.tp-hue-5 {
-				background: #A16207;
-			}
-			.tp-hue-6 {
-				background: #C2410C;
-			}
-			.tp-hue-7 {
-				background: #DC2626;
-			}
-			.tp-hue-8 {
-				background: #DB2777;
-			}
+			/* An entry's own colour, picked from its name by iconFor as the app picks it. */
+${iconTones()}
 			.tp-avatar-locked {
-				background: color-mix(in oklab, var(--tp-foreground) 10%, transparent);
 				color: var(--tp-muted);
 			}
 			.tp-avatar-locked svg {
@@ -287,7 +318,7 @@ const STYLE = `
 			}
 			.tp-name {
 				font-weight: 600;
-				font-size: calc(15px * var(--tp-text-scale, 1));
+				font-size: calc(16px * var(--tp-text-scale, 1));
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
@@ -306,7 +337,7 @@ const STYLE = `
 			}
 			.tp-user {
 				color: var(--tp-muted);
-				font-size: calc(13px * var(--tp-text-scale, 1));
+				font-size: calc(13.5px * var(--tp-text-scale, 1));
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
@@ -321,7 +352,7 @@ const STYLE = `
 				padding: 3px 8px;
 				border-radius: 999px;
 				color: var(--tp-muted);
-				background: color-mix(in oklab, var(--tp-foreground) 10%, transparent);
+				background: var(--tp-fill);
 				transition: opacity 0.08s ease;
 			}
 			/* The trailing slot. The carried badge and the open action share one cell and swap on
@@ -364,7 +395,7 @@ const STYLE = `
 				height: 28px;
 				padding: 0;
 				border: 0;
-				border-radius: 7px;
+				border-radius: 999px;
 				background: transparent;
 				color: var(--tp-muted);
 				cursor: pointer !important;
@@ -394,7 +425,7 @@ const STYLE = `
 					color: var(--tp-foreground);
 				}
 				.tp-open:hover {
-					background: color-mix(in oklab, var(--tp-foreground) 10%, transparent);
+					background: var(--tp-fill);
 				}
 			}
 			@media (hover: none) {
@@ -429,16 +460,14 @@ const STYLE = `
 				}
 			}
 			.tp-avatar-suggest {
-				background: var(--tp-primary);
-				color: var(--tp-on-primary);
+				color: var(--tp-foreground);
 			}
 			.tp-avatar-suggest svg {
 				width: 20px;
 				height: 20px;
 			}
 			.tp-avatar-alias {
-				background: var(--tp-primary);
-				color: var(--tp-on-primary);
+				color: var(--tp-foreground);
 			}
 			.tp-avatar-alias svg {
 				width: 20px;
@@ -485,9 +514,10 @@ const STYLE = `
 				color: var(--tp-muted);
 				font-size: calc(12px * var(--tp-text-scale, 1));
 			}
-			/* A small button under the rows: a faint wash that deepens on hover, as a row's does. The
-			   divider above it is its own line, as far above the button as the list's padding is
-			   below it, so the label sits as far from the divider as from the menu's edge. */
+			/* A small button under the rows: a faint wash that deepens on hover, as a row's does, and its
+			   words in the tint, as the app's links are. The divider above it is its own line, as far
+			   above the button as the list's padding is below it, so the label sits as far from the
+			   divider as from the menu's edge. */
 			.tp-new-login {
 				position: relative;
 				display: flex;
@@ -495,13 +525,14 @@ const STYLE = `
 				gap: 6px;
 				width: 100%;
 				margin: 7px 0 0;
-				padding: 5px 10px;
+				padding: 7px 10px;
 				border: 0;
-				border-radius: 4px;
+				border-radius: 12px;
 				background: color-mix(in oklab, var(--tp-foreground) 5%, transparent);
-				color: var(--tp-muted);
+				color: var(--tp-ink);
 				font: inherit;
-				font-size: calc(12px * var(--tp-text-scale, 1));
+				font-size: calc(13.5px * var(--tp-text-scale, 1));
+				font-weight: 500;
 				text-align: left;
 				cursor: pointer;
 				transition: background 0.12s ease, color 0.12s ease;
@@ -516,13 +547,12 @@ const STYLE = `
 				border-top: 1px solid var(--tp-border);
 			}
 			.tp-new-login:focus-visible {
-				outline: 2px solid var(--tp-foreground);
+				outline: 2px solid var(--tp-ink);
 				outline-offset: -2px;
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-new-login:hover {
-					background: color-mix(in oklab, var(--tp-foreground) 9%, transparent);
-					color: var(--tp-foreground);
+					background: var(--tp-fill);
 				}
 			}
 			.tp-regenerate {
@@ -535,7 +565,7 @@ const STYLE = `
 				height: 32px;
 				padding: 0;
 				border: 0;
-				border-radius: 8px;
+				border-radius: 999px;
 				background: transparent;
 				color: var(--tp-muted);
 				cursor: pointer !important;
@@ -543,7 +573,7 @@ const STYLE = `
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-regenerate:hover {
-					background: color-mix(in oklab, var(--tp-foreground) 12%, transparent);
+					background: var(--tp-fill);
 					color: var(--tp-foreground);
 				}
 			}
@@ -555,10 +585,9 @@ const STYLE = `
 				min-height: 54px;
 			}
 			.tp-avatar-compact {
-				width: 30px;
-				height: 30px;
+				width: 28px;
+				height: 28px;
 				font-size: calc(11px * var(--tp-text-scale, 1));
-				border-radius: 10px;
 			}
 			.tp-text-compact {
 				flex-direction: row;
@@ -566,10 +595,10 @@ const STYLE = `
 				gap: 0;
 			}
 			.tp-text-compact .tp-name {
-				font-size: calc(13.5px * var(--tp-text-scale, 1));
+				font-size: calc(14.5px * var(--tp-text-scale, 1));
 			}
 			.tp-text-compact .tp-user {
-				font-size: calc(12px * var(--tp-text-scale, 1));
+				font-size: calc(12.5px * var(--tp-text-scale, 1));
 				margin: 0;
 				min-width: 0;
 			}
@@ -592,6 +621,7 @@ const STYLE = `
 				}
 				.tp-item { color: CanvasText; }
 				.tp-item.tp-active { outline: 2px solid Highlight; outline-offset: -2px; }
+				.tp-avatar { border: 1px solid CanvasText; }
 				.tp-badge {
 					--tp-badge-dot-bg: CanvasText;
 					background: Canvas;
@@ -637,7 +667,7 @@ function matchRow(m: MatchSummary, carried: boolean, compact: boolean): string {
 	if (compact) {
 		return html`
 		<div class="tp-item tp-item-compact" data-entry-id="${m.id}" role="option" aria-selected="false">
-			<div class="tp-avatar tp-avatar-compact tp-hue-${hueFor(primary)}" aria-hidden="true">${initials(primary)}</div>
+			<div class="tp-avatar tp-avatar-compact tp-ic tp-ic-${iconFor(primary)}" aria-hidden="true">${initials(primary)}</div>
 			<div class="tp-text tp-text-compact">
 				<span class="tp-name" title="${primary}">${primary}</span>
 				<span class="tp-user" title="${detail}">${detail}</span>
@@ -648,7 +678,7 @@ function matchRow(m: MatchSummary, carried: boolean, compact: boolean): string {
 	}
 	return html`
 		<div class="tp-item" data-entry-id="${m.id}" role="option" aria-selected="false">
-			<div class="tp-avatar tp-hue-${hueFor(primary)}" aria-hidden="true">${initials(primary)}</div>
+			<div class="tp-avatar tp-ic tp-ic-${iconFor(primary)}" aria-hidden="true">${initials(primary)}</div>
 			<div class="tp-text">
 				<span class="tp-name" title="${primary}">${primary}</span>
 				<span class="tp-user" title="${detail}">${detail}</span>
@@ -889,13 +919,20 @@ const COLOR_TOKENS = [
 ] as const;
 
 /** Paint `box` in the shared colours: dark or light by the Theme setting (System follows the OS),
- *  with the palette's colours for that scheme over Bramble's. Twin of content/theme-colors.ts's. */
+ *  with the palette's colours for that scheme over Bramble's, in the vault's tint. Twin of
+ *  content/theme-colors.ts's. */
 function paintColors(box: HTMLElement, colors: SharedColors | null): void {
 	const dark =
 		colors?.mode === "dark" ||
 		(colors?.mode !== "light" &&
 			window.matchMedia?.("(prefers-color-scheme: dark)").matches === true);
 	box.classList.toggle("tp-dark", dark);
+	// The shown vault's tint, a class per colour (theme-tokens.ts). None is Bramble's own.
+	for (const name of [...box.classList]) {
+		if (name.startsWith("tp-tint-")) box.classList.remove(name);
+	}
+	const tint = colors?.tint;
+	if (typeof tint === "string" && /^[a-z]+$/.test(tint)) box.classList.add(`tp-tint-${tint}`);
 	const set: Record<string, unknown> = (dark ? colors?.dark : colors?.light) ?? {};
 	for (const [prop, token] of COLOR_TOKENS) {
 		const value = set[token];

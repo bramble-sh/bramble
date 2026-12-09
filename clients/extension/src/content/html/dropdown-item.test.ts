@@ -45,6 +45,19 @@ describe("dropdownItem", () => {
 		expect(montgomery).toContain("CM");
 	});
 
+	it("skips a word's leading punctuation for its initial", async () => {
+		expect(await render({ name: "Example (work)" })).toContain('data-tp-text="EW"');
+		expect(await render({ name: "@jdoe" })).toContain('data-tp-text="JD"');
+		// Nothing but punctuation still gets something to draw.
+		expect(await render({ name: "!!" })).toContain('data-tp-text="!!"');
+	});
+
+	it("colours the tile as the app colours the same entry", async () => {
+		const { entryIconIndex } = await import("@core/app/components/entry-icon");
+		const html = await render({ name: "Example" });
+		expect(html).toContain(`class="tp-avatar tp-ic tp-ic-${entryIconIndex("Example")}"`);
+	});
+
 	it("still escapes the entry's own text", async () => {
 		const html = await render({ name: '<img src=x onerror="alert(1)">', carried: true });
 		expect(html).not.toContain("<img");

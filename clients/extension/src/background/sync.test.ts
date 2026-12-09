@@ -133,6 +133,33 @@ describe("maybeStartSync (per-vault)", () => {
 		expect(started).toBe(false);
 	});
 
+	it("records why sync didn't start for the Devices page, and clears it once it does", async () => {
+		stubChrome(
+			{
+				[VAULT_REGISTRY_KEY]: two,
+				"sync.group:b": { groupKey: "GROUP_B", roster: roster("b") },
+				"sync.deviceKeypair:b": { privateKey: "bpriv", publicKey: "bpub" },
+				"sync.relay": "relay.example.com",
+			},
+			{ [ACTIVE_VAULT_SESSION_KEY]: "b", "sync.openedVault": "b" },
+		);
+		const stopped = async () =>
+			(await chrome.storage.local.get("sync.stopped:b"))["sync.stopped:b"];
+		sendToOffscreen.mockImplementation(async (m) =>
+			m.type === "SYNC_ROSTER_SYNC"
+				? { ok: false, error: "Error: the relay URL isn't valid" }
+				: { ok: true },
+		);
+		const { maybeStartSync, stopSync } = await loadSync();
+		await maybeStartSync();
+		expect(await stopped()).toBe("relay");
+
+		sendToOffscreen.mockImplementation(async () => ({ ok: true }));
+		await stopSync();
+		await maybeStartSync();
+		expect(await stopped()).toBeUndefined();
+	});
+
 	it("does not resume a held sync start after stopSync wins", async () => {
 		stubChrome(
 			{

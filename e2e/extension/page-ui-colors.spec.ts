@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { cornerColors, createVault, expectUnlocked, openPopup } from "./helpers";
+import { cornerColors, cornerTint, createVault, expectUnlocked, openPopup } from "./helpers";
 
 // The save card and its Username box draw in the colours Bramble draws with: Settings > Appearance's
 // Mode and the vault's palette, as the autofill menu does (autofill-inline.spec.ts).
@@ -72,4 +72,41 @@ test("the save card and its Username box draw in the vault's palette and the The
 		.poll(() => cornerColors(page, ".tp-card"))
 		.toEqual({ background: "rgb(239, 241, 245)", ink: "rgb(76, 79, 105)", dark: false });
 	await expect.poll(box).toEqual({ ink: "rgb(76, 79, 105)", dark: false });
+});
+
+test("the save card is in the open vault's tint, as the app is", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await expectUnlocked(popup);
+	await popup.getByRole("button", { name: "Settings", exact: true }).click();
+	await popup
+		.getByRole("radiogroup", { name: "Vault color" })
+		.getByRole("radio", { name: "Sky" })
+		.click();
+
+	const page = await context.newPage();
+	await serve(page);
+	await page.goto("https://example.com/");
+	await page.locator("#user").fill("alice@example.com");
+	await page.locator("#pass").fill("Alice-Pw-0001");
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
+
+	// Sky's hue in its deep shade, on "Not now".
+	await expect
+		.poll(() => cornerTint(page), { timeout: 10_000 })
+		.toEqual({ tint: "tp-tint-sky", ink: expect.stringMatching(/ 235\)$/) });
+
+	// Another colour in Settings repaints the open card.
+	await popup
+		.getByRole("radiogroup", { name: "Vault color" })
+		.getByRole("radio", { name: "Leaf" })
+		.click();
+	await expect
+		.poll(() => cornerTint(page))
+		.toEqual({ tint: "tp-tint-leaf", ink: expect.stringMatching(/ 135\)$/) });
 });

@@ -1,4 +1,4 @@
-// The Bramble glyph (packages/core/src/assets/bramble-glyph.png) as a base64 data URL, so
+// The Bramble glyph (packages/theme/bramble-glyph.png) as a base64 data URL, so
 // the corner card can render it as a currentColor mask without a web-accessible resource.
 // Regenerate: base64 the PNG. Kept in its own module so the card templates stay readable.
 export const brambleGlyphDataUrl =

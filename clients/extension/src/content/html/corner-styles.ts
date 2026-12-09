@@ -2,7 +2,8 @@ import { brambleGlyphDataUrl } from "./bramble-glyph-data";
 import { themeTokens } from "./theme-tokens";
 
 // Colours reference the --tp-* tokens (./theme-tokens.ts), never literals: the card is drawn in the
-// colours Bramble draws with, as the menu is.
+// colours Bramble draws with, as the menu is. Its shape is the app's dialog: round, a bold title
+// with a close button, filled fields, and a tinted text button beside a black pill.
 export const cornerStyles = `
 			:host {
 				display: block;
@@ -12,12 +13,12 @@ ${themeTokens(".tp-card")}
 			.tp-card {
 				background: var(--tp-surface);
 				border: 1px solid var(--tp-border);
-				border-radius: 14px;
+				border-radius: 24px;
 				box-shadow:
-					0 16px 48px rgba(0, 0, 0, 0.4),
-					0 0 0 1px rgba(0, 0, 0, 0.15);
+					0 25px 50px -12px rgba(0, 0, 0, 0.3),
+					0 2px 8px rgba(0, 0, 0, 0.06);
 				font-family: system-ui, sans-serif;
-				font-size: calc(13px * var(--tp-text-scale, 1));
+				font-size: calc(14px * var(--tp-text-scale, 1));
 				/* A long unbroken username wraps rather than running off the card. */
 				overflow-wrap: anywhere;
 				color: var(--tp-foreground);
@@ -27,7 +28,7 @@ ${themeTokens(".tp-card")}
 				font-style: normal;
 				text-indent: 0;
 				margin: 0;
-				padding: 20px;
+				padding: 18px 20px 20px;
 				box-sizing: border-box;
 				/* Wider for larger text (--tp-text-scale, content/text-scale.ts), short of the window. */
 				width: calc(360px * min(var(--tp-text-scale, 1), 1.6));
@@ -42,7 +43,7 @@ ${themeTokens(".tp-card")}
 				align-items: flex-start;
 				justify-content: space-between;
 				gap: 12px;
-				margin-bottom: 18px;
+				margin-bottom: 16px;
 			}
 			.tp-head-main {
 				display: flex;
@@ -50,13 +51,13 @@ ${themeTokens(".tp-card")}
 				gap: 12px;
 				min-width: 0;
 			}
+			/* Bramble's glyph in the text's colour, as on the app's unlock screen. */
 			.tp-icon {
 				flex-shrink: 0;
 				width: 38px;
 				height: 38px;
-				border-radius: 11px;
-				background: color-mix(in oklab, var(--tp-foreground) 8%, transparent);
-				border: 1px solid var(--tp-border);
+				border-radius: 999px;
+				background: var(--tp-fill);
 				display: flex;
 				align-items: center;
 				justify-content: center;
@@ -73,33 +74,48 @@ ${themeTokens(".tp-card")}
 			[data-tp-text]::before {
 				content: attr(data-tp-text);
 			}
-			.tp-choices {
+			/* Rows to pick from, as the app's lists: no box around each, a fill under the pointer.
+			   They reach into the card's padding so their text lines up with the title. */
+			.tp-choices,
+			.tp-candidates {
 				display: flex;
 				flex-direction: column;
-				gap: 8px;
-				margin-bottom: 4px;
+				gap: 2px;
+				margin: 0 -10px 4px;
 			}
-			.tp-choice {
+			.tp-candidates {
+				margin-bottom: 14px;
+			}
+			.tp-choice,
+			.tp-candidate {
 				display: flex;
 				align-items: center;
 				gap: 12px;
 				width: 100%;
-				padding: 10px 12px;
-				background: color-mix(in oklab, var(--tp-foreground) 4%, transparent);
-				border: 1px solid var(--tp-border);
-				border-radius: 10px;
+				box-sizing: border-box;
+				padding: 9px 10px;
+				background: transparent;
+				border: 0;
+				border-radius: 14px;
 				color: inherit;
 				font: inherit;
 				text-align: left;
 				cursor: pointer;
 				transition:
 					background 0.1s ease,
-					border-color 0.1s ease,
 					transform 0.05s ease;
 			}
-			.tp-choice:hover {
-				background: color-mix(in oklab, var(--tp-foreground) 8%, transparent);
-				border-color: color-mix(in oklab, var(--tp-foreground) 20%, transparent);
+			.tp-choice:hover,
+			.tp-candidate:hover {
+				background: var(--tp-fill);
+			}
+			/* Its own rule: an engine without :has() drops only this one. */
+			.tp-candidate:has(input:checked) {
+				background: var(--tp-fill);
+			}
+			.tp-choice:focus-visible {
+				outline: 2px solid var(--tp-ink);
+				outline-offset: -2px;
 			}
 			.tp-choice:active {
 				transform: scale(0.99);
@@ -118,15 +134,14 @@ ${themeTokens(".tp-card")}
 				flex-shrink: 0;
 				width: 34px;
 				height: 34px;
-				border-radius: 50%;
-				background: color-mix(in oklab, var(--tp-foreground) 10%, transparent);
-				border: 1px solid var(--tp-border);
+				border-radius: 999px;
+				background: var(--tp-fill);
 				display: flex;
 				align-items: center;
 				justify-content: center;
 				font-size: calc(12px * var(--tp-text-scale, 1));
 				font-weight: 600;
-				letter-spacing: 0.3px;
+				letter-spacing: 0.2px;
 				color: var(--tp-foreground);
 			}
 			.tp-choice-text {
@@ -135,14 +150,14 @@ ${themeTokens(".tp-card")}
 				min-width: 0;
 			}
 			.tp-choice-primary {
-				font-size: calc(13px * var(--tp-text-scale, 1));
-				font-weight: 500;
+				font-size: calc(15px * var(--tp-text-scale, 1));
+				font-weight: 600;
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
 			}
 			.tp-choice-sub {
-				font-size: calc(12px * var(--tp-text-scale, 1));
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				color: var(--tp-muted);
 				margin-top: 1px;
 				white-space: nowrap;
@@ -150,62 +165,70 @@ ${themeTokens(".tp-card")}
 				text-overflow: ellipsis;
 			}
 			.tp-title {
-				font-weight: 600;
-				font-size: calc(16px * var(--tp-text-scale, 1));
-				line-height: 1.3;
+				font-weight: 700;
+				font-size: calc(18px * var(--tp-text-scale, 1));
+				letter-spacing: -0.01em;
+				line-height: 1.25;
 			}
 			.tp-host {
 				color: var(--tp-muted);
-				font-size: calc(12px * var(--tp-text-scale, 1));
-				margin-top: 4px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
+				margin-top: 2px;
 			}
 			.tp-note {
 				color: var(--tp-muted);
-				font-size: calc(13px * var(--tp-text-scale, 1));
+				font-size: calc(14px * var(--tp-text-scale, 1));
 				line-height: 1.45;
 				margin: 2px 0 6px;
 			}
 			.tp-close {
+				flex-shrink: 0;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				width: 30px;
+				height: 30px;
+				margin: -4px -6px 0 0;
+				padding: 0;
 				background: transparent;
 				border: 0;
+				border-radius: 999px;
 				color: var(--tp-muted);
 				cursor: pointer;
-				font-size: calc(18px * var(--tp-text-scale, 1));
+				font-size: calc(20px * var(--tp-text-scale, 1));
 				line-height: 1;
-				padding: 2px 6px;
-				border-radius: 6px;
 			}
 			.tp-close:hover {
-				background: color-mix(in oklab, var(--tp-foreground) 6%, transparent);
+				background: var(--tp-fill);
 				color: var(--tp-foreground);
 			}
 			.tp-row {
 				display: flex;
 				flex-direction: column;
-				gap: 7px;
-				margin-bottom: 14px;
+				gap: 6px;
+				margin-bottom: 12px;
 			}
 			.tp-label {
-				font-size: calc(11px * var(--tp-text-scale, 1));
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				color: var(--tp-muted);
-				text-transform: uppercase;
-				letter-spacing: 0.5px;
 				font-weight: 500;
 			}
+			/* The app's field: a soft fill inside an edge that clears 3:1, the tint's ring on focus. */
 			input.tp-input {
-				background: color-mix(in oklab, var(--tp-foreground) 6%, transparent);
-				border: 1px solid var(--tp-border);
-				border-radius: 8px;
+				background: var(--tp-fill);
+				border: 1px solid var(--tp-field-border);
+				border-radius: 14px;
 				color: var(--tp-foreground);
-				padding: 10px 12px;
+				padding: 10px 14px;
 				font: inherit;
-				font-size: calc(13px * var(--tp-text-scale, 1));
+				font-size: calc(14px * var(--tp-text-scale, 1));
 				outline: none;
 				width: 100%;
 				box-sizing: border-box;
 			}
 			input.tp-input:focus {
-				border-color: color-mix(in oklab, var(--tp-foreground) 70%, transparent);
+				border-color: var(--tp-ink);
+				box-shadow: inset 0 0 0 1px var(--tp-ink);
 			}
 			iframe.tp-field {
 				display: block;
@@ -229,37 +252,20 @@ ${themeTokens(".tp-card")}
 				transform: translateY(-50%);
 				background: transparent;
 				border: 0;
-				color: var(--tp-muted);
+				color: var(--tp-ink);
 				cursor: pointer;
-				font-size: calc(11px * var(--tp-text-scale, 1));
-				padding: 6px 8px;
-				border-radius: 6px;
+				font-size: calc(12.5px * var(--tp-text-scale, 1));
+				font-weight: 500;
+				padding: 5px 9px;
+				border-radius: 999px;
 			}
 			.tp-password-toggle:hover {
-				background: color-mix(in oklab, var(--tp-foreground) 8%, transparent);
-				color: var(--tp-foreground);
-			}
-			.tp-candidates {
-				display: flex;
-				flex-direction: column;
-				gap: 8px;
-				margin-bottom: 16px;
-			}
-			.tp-candidate {
-				display: flex;
-				align-items: center;
-				gap: 12px;
-				padding: 12px 14px;
-				background: color-mix(in oklab, var(--tp-foreground) 4%, transparent);
-				border: 1px solid var(--tp-border);
-				border-radius: 10px;
-				cursor: pointer;
-			}
-			.tp-candidate:hover {
-				background: color-mix(in oklab, var(--tp-foreground) 8%, transparent);
+				background: var(--tp-fill);
 			}
 			.tp-candidate input[type="radio"] {
-				accent-color: var(--tp-primary);
+				flex-shrink: 0;
+				margin: 0 2px;
+				accent-color: var(--tp-ink);
 			}
 			/* The username beside a single account's name on the update card. */
 			.tp-dim {
@@ -269,18 +275,20 @@ ${themeTokens(".tp-card")}
 			.tp-candidate .tp-cand-name {
 				display: block;
 				font-weight: 600;
-				font-size: calc(13px * var(--tp-text-scale, 1));
+				font-size: calc(15px * var(--tp-text-scale, 1));
 			}
 			.tp-candidate .tp-cand-user {
 				display: block;
 				color: var(--tp-muted);
-				font-size: calc(12px * var(--tp-text-scale, 1));
-				margin-top: 2px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
+				margin-top: 1px;
 			}
+			/* The app's dialog footer: what else there is on the left, then a text button and a pill. */
 			.tp-actions {
 				display: flex;
-				gap: 10px;
+				gap: 6px;
 				align-items: center;
+				justify-content: flex-end;
 				margin-top: 18px;
 				position: relative;
 			}
@@ -288,24 +296,26 @@ ${themeTokens(".tp-card")}
 				background: transparent;
 				color: var(--tp-foreground);
 				border: 1px solid var(--tp-border);
-				border-radius: 8px;
-				padding: 10px 16px;
+				border-radius: 999px;
+				padding: 8px 16px;
 				font: inherit;
-				font-size: calc(13px * var(--tp-text-scale, 1));
-				font-weight: 500;
+				font-size: calc(14px * var(--tp-text-scale, 1));
+				font-weight: 600;
 				cursor: pointer;
 				transition:
 					background 0.1s ease,
-					border-color 0.1s ease;
+					transform 0.05s ease;
 			}
 			.tp-btn:hover {
-				background: color-mix(in oklab, var(--tp-foreground) 6%, transparent);
-				border-color: color-mix(in oklab, var(--tp-foreground) 24%, transparent);
+				background: var(--tp-fill);
+			}
+			.tp-btn:active {
+				transform: scale(0.98);
 			}
 			button.tp-btn-primary {
 				background: var(--tp-primary);
 				color: var(--tp-on-primary);
-				border: 1px solid var(--tp-primary);
+				border-color: var(--tp-primary);
 			}
 			button.tp-btn-primary:hover {
 				background: color-mix(in oklab, var(--tp-primary) 88%, var(--tp-surface));
@@ -314,35 +324,58 @@ ${themeTokens(".tp-card")}
 			button.tp-btn-primary:disabled {
 				opacity: 0.4;
 				cursor: default;
+				transform: none;
 				background: var(--tp-primary);
 			}
-			.tp-overflow {
-				margin-left: auto;
+			/* Not now: words in the tint, as the app's Cancel. */
+			button.tp-btn-text {
+				border-color: transparent;
+				color: var(--tp-ink);
+				font-weight: 500;
+				padding-inline: 10px;
+			}
+			.tp-btn-text:hover {
 				background: transparent;
-				border: 1px solid transparent;
+				opacity: 0.8;
+			}
+			.tp-btn:focus-visible,
+			.tp-overflow:focus-visible,
+			.tp-close:focus-visible,
+			.tp-password-toggle:focus-visible {
+				outline: 2px solid var(--tp-ink);
+				outline-offset: 2px;
+			}
+			.tp-overflow {
+				margin-right: auto;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				width: 34px;
+				height: 34px;
+				padding: 0;
+				background: transparent;
+				border: 0;
 				color: var(--tp-muted);
 				cursor: pointer;
 				font-size: calc(18px * var(--tp-text-scale, 1));
-				padding: 6px 10px;
-				border-radius: 8px;
+				border-radius: 999px;
 				line-height: 1;
 			}
 			.tp-overflow:hover {
-				background: color-mix(in oklab, var(--tp-foreground) 6%, transparent);
-				border-color: var(--tp-border);
+				background: var(--tp-fill);
 				color: var(--tp-foreground);
 			}
 			.tp-menu {
 				position: absolute;
-				right: 0;
-				bottom: 52px;
+				left: 0;
+				bottom: 44px;
 				background: var(--tp-surface);
 				border: 1px solid var(--tp-border);
-				border-radius: 10px;
-				padding: 6px;
-				box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+				border-radius: 16px;
+				padding: 5px;
+				box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.25);
 				z-index: 1;
-				min-width: 160px;
+				min-width: 180px;
 			}
 			.tp-menu button {
 				background: transparent;
@@ -350,13 +383,13 @@ ${themeTokens(".tp-card")}
 				border: 0;
 				padding: 9px 12px;
 				font: inherit;
-				font-size: calc(13px * var(--tp-text-scale, 1));
+				font-size: calc(14px * var(--tp-text-scale, 1));
 				cursor: pointer;
-				border-radius: 6px;
+				border-radius: 11px;
 				width: 100%;
 				text-align: left;
 			}
 			.tp-menu button:hover {
-				background: color-mix(in oklab, var(--tp-foreground) 8%, transparent);
+				background: var(--tp-fill);
 			}
 `;

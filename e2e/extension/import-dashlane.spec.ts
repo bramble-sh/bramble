@@ -38,9 +38,9 @@ test("imports a Dashlane CSV export end to end", async ({ context, extensionId }
 	await expectUnlocked(popup);
 	const search = popup.getByLabel(/Search vault/i);
 	await search.fill("#shopping");
-	await expect(popup.getByText("Items (1)")).toBeVisible();
+	await expect(popup.getByText("1 item", { exact: true })).toBeVisible();
 	await search.fill("#dev");
-	await expect(popup.getByText("Items (1)")).toBeVisible();
+	await expect(popup.getByText("1 item", { exact: true })).toBeVisible();
 });
 
 // docs/identities.md, "Importing and exporting": with identities on, one person's name and email

@@ -143,7 +143,7 @@ export function showRelayHost(anchor: RelayedAnchor): void {
 	frame.src = `${AUTOFILL_UI_URL}?relayId=${encodeURIComponent(anchor.relayId)}&parentOrigin=${encodeURIComponent(location.origin)}`;
 	frame.setAttribute("scrolling", "no");
 	frame.style.cssText =
-		"display: block; width: 100%; height: 0; border: 0; margin: 0; background: transparent; color-scheme: light dark;";
+		"display: block; width: 100%; height: 0; border: 0; margin: 0; background: transparent; color-scheme: light dark; border-radius: 20px; box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.06);";
 	shadow.appendChild(frame);
 	document.body.appendChild(host);
 	hosted = { relayId: anchor.relayId, host, frame, rect: anchor.rect };

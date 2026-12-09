@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type BrowserContext, test as base, chromium } from "@playwright/test";
+import { POPOUT_SIZE } from "./helpers";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 /** The built, unpacked Chromium extension. Build it first: `pnpm --filter @vault/platform-extension build:chromium`.
@@ -80,6 +81,7 @@ export function olderExtension(want: { before?: string; atLeast?: string } = {})
 export async function launchExtensionContext(
 	reuseProfileDir?: string,
 	extensionPath = EXTENSION_PATH,
+	viewport?: { width: number; height: number },
 ): Promise<{
 	context: BrowserContext;
 	extensionId: string;
@@ -95,6 +97,7 @@ export async function launchExtensionContext(
 		channel: "chromium",
 		// The specs match English UI strings; a host in another locale would translate them.
 		locale: "en-US",
+		...(viewport ? { viewport } : {}),
 		...(process.env.HEADED ? { headless: false } : {}),
 		args: [
 			`--disable-extensions-except=${extensionPath}`,
@@ -113,6 +116,15 @@ export async function launchExtensionContext(
 	// back. The reap now spares records too young to distinguish from a create in progress and
 	// re-reads before writing, so racing it is safe (see clients/extension/src/storage.ts).
 	return { context, extensionId, profileDir };
+}
+
+/**
+ * A browser as one of a sync test's devices: its pages open at the pop-out's size, as a person's
+ * pop-out does. A 1280px tab would show the vault's two panes, with no Back from an entry. The
+ * extension suite's own pages stay 1280px tabs, which its websites need.
+ */
+export function launchPeerBrowser(reuseProfileDir?: string, extensionPath?: string) {
+	return launchExtensionContext(reuseProfileDir, extensionPath, POPOUT_SIZE);
 }
 
 /** Single-device fixture: `context` + `extensionId` for tests that only need one browser. */

@@ -139,7 +139,7 @@ test("saving while locked overwrites neither login", async ({ context, extension
 
 	await popup.bringToFront();
 	await unlock(popup);
-	await expect(popup.getByText("Items (3)")).toBeVisible({ timeout: 10_000 });
+	await expect(popup.getByText("3 items", { exact: true })).toBeVisible({ timeout: 10_000 });
 	expect(await passwordOf(popup, "example.com")).toContain("Family-New-Pw-2");
 	expect(await passwordOf(popup, "Family account")).toContain("Family-Old-Pw-1");
 	expect(await passwordOf(popup, "Org account")).toContain("Org-Acct-Pw-1");

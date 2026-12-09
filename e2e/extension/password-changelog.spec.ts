@@ -19,7 +19,7 @@ async function openExampleLogin(popup: Page) {
 async function rotatePassword(popup: Page, next: string) {
 	await popup.getByRole("button", { name: "Edit entry" }).click();
 	await popup.getByLabel("Password", { exact: true }).fill(next);
-	await popup.getByRole("button", { name: /Update Login/i }).click();
+	await popup.getByRole("button", { name: /Save Login/i }).click();
 	await expect(popup.getByRole("button", { name: "Edit entry" })).toBeVisible();
 }
 
@@ -91,7 +91,7 @@ test("an edit that leaves the password alone records nothing", async ({ context,
 	await openExampleLogin(popup);
 	await popup.getByRole("button", { name: "Edit entry" }).click();
 	await popup.getByLabel("Name", { exact: true }).fill("Example Login renamed");
-	await popup.getByRole("button", { name: /Update Login/i }).click();
+	await popup.getByRole("button", { name: /Save Login/i }).click();
 	await expect(popup.getByRole("button", { name: "Edit entry" })).toBeVisible();
 
 	await expect(popup.getByRole("button", { name: /Password changed/ })).toHaveCount(0);
@@ -113,7 +113,7 @@ test("an unrelated edit after a rotation keeps the changelog the form never carr
 
 	await popup.getByRole("button", { name: "Edit entry" }).click();
 	await popup.getByLabel("Name", { exact: true }).fill("Example Login renamed");
-	await popup.getByRole("button", { name: /Update Login/i }).click();
+	await popup.getByRole("button", { name: /Save Login/i }).click();
 	await expect(popup.getByRole("button", { name: "Edit entry" })).toBeVisible();
 
 	await popup.getByRole("button", { name: /Password changed/ }).click();

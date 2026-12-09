@@ -1,3 +1,4 @@
+import { iconTones } from "./entry-icon";
 import { themeTokens } from "./theme-tokens";
 
 // Colours reference the --tp-* tokens (./theme-tokens.ts), never literals. The iframe renderer
@@ -12,13 +13,13 @@ ${themeTokens(".tp-dropdown")}
 				container-type: inline-size;
 				background: var(--tp-surface);
 				border: 1px solid var(--tp-border);
-				border-radius: 8px;
-				/* Kept small and mostly under the card: the iframe renderer clips anything past its box. */
+				border-radius: 20px;
+				/* The iframe menu's, which its frame draws (picker.ts). */
 				box-shadow:
-					0 20px 48px -22px rgba(0, 0, 0, 0.38),
-					0 3px 10px rgba(0, 0, 0, 0.06);
+					0 16px 36px -14px rgba(0, 0, 0, 0.3),
+					0 2px 6px rgba(0, 0, 0, 0.06);
 				font-family: system-ui, sans-serif;
-				font-size: calc(13px * var(--tp-text-scale, 1));
+				font-size: calc(14px * var(--tp-text-scale, 1));
 				color: var(--tp-foreground);
 				text-align: left;
 				letter-spacing: normal;
@@ -49,73 +50,54 @@ ${themeTokens(".tp-dropdown")}
 				font-family: inherit;
 			}
 			.tp-item {
+				position: relative;
 				box-sizing: border-box;
-				padding: 10px 12px;
+				padding: 9px 10px;
 				cursor: pointer !important;
 				display: flex;
 				align-items: center;
 				gap: 12px;
-				border-radius: 4px;
+				border-radius: 14px;
 				transition: background 0.12s ease;
 				-webkit-tap-highlight-color: transparent;
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-item:hover {
-					background: color-mix(in oklab, var(--tp-foreground) 8%, transparent);
+					background: var(--tp-fill);
 				}
 			}
-			/* Keyboard navigation has no hover to lean on: the active row gets a stronger wash and a ring
-			   in the menu's ink. */
+			/* The row the keys are on, as the app marks its open entry: the fill, and a bar in the tint,
+			   since the fill alone is too faint to see. */
 			.tp-item.tp-active {
-				background: color-mix(in oklab, var(--tp-foreground) 12%, transparent);
-				outline: 2px solid var(--tp-foreground);
-				outline-offset: -2px;
+				background: var(--tp-fill);
+			}
+			.tp-item.tp-active::before {
+				content: "";
+				position: absolute;
+				left: 0;
+				top: 12px;
+				bottom: 12px;
+				width: 3px;
+				border-radius: 999px;
+				background: var(--tp-ink);
 			}
 			.tp-avatar {
-				width: 40px;
-				height: 40px;
-				border-radius: 11px;
+				width: 36px;
+				height: 36px;
+				border-radius: 999px;
 				display: flex;
 				align-items: center;
 				justify-content: center;
-				font-size: calc(15px * var(--tp-text-scale, 1));
-				font-weight: 700;
-				color: #fff;
+				font-size: calc(13px * var(--tp-text-scale, 1));
+				font-weight: 600;
 				flex-shrink: 0;
-				letter-spacing: 0.3px;
-				box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+				letter-spacing: 0.2px;
+				background: var(--tp-fill);
+				color: var(--tp-foreground);
 			}
-			/* An entry's own colour, picked from its name by hueFor so it stays the same. Classes, not a
-			   style attribute: a page's CSP style-src can block an inline style. */
-			.tp-hue-0 {
-				background: #7C3AED;
-			}
-			.tp-hue-1 {
-				background: #2563EB;
-			}
-			.tp-hue-2 {
-				background: #0E7490;
-			}
-			.tp-hue-3 {
-				background: #047857;
-			}
-			.tp-hue-4 {
-				background: #4D7C0F;
-			}
-			.tp-hue-5 {
-				background: #A16207;
-			}
-			.tp-hue-6 {
-				background: #C2410C;
-			}
-			.tp-hue-7 {
-				background: #DC2626;
-			}
-			.tp-hue-8 {
-				background: #DB2777;
-			}
+			/* An entry's own colour, picked from its name by iconFor as the app picks it. */
+${iconTones()}
 			.tp-avatar-locked {
-				background: color-mix(in oklab, var(--tp-foreground) 10%, transparent);
 				color: var(--tp-muted);
 			}
 			.tp-avatar-locked svg {
@@ -134,7 +116,7 @@ ${themeTokens(".tp-dropdown")}
 			}
 			.tp-name {
 				font-weight: 600;
-				font-size: calc(15px * var(--tp-text-scale, 1));
+				font-size: calc(16px * var(--tp-text-scale, 1));
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
@@ -153,7 +135,7 @@ ${themeTokens(".tp-dropdown")}
 			}
 			.tp-user {
 				color: var(--tp-muted);
-				font-size: calc(13px * var(--tp-text-scale, 1));
+				font-size: calc(13.5px * var(--tp-text-scale, 1));
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
@@ -168,7 +150,7 @@ ${themeTokens(".tp-dropdown")}
 				padding: 3px 8px;
 				border-radius: 999px;
 				color: var(--tp-muted);
-				background: color-mix(in oklab, var(--tp-foreground) 10%, transparent);
+				background: var(--tp-fill);
 				transition: opacity 0.08s ease;
 			}
 			/* The trailing slot. The carried badge and the open action share one cell and swap on
@@ -211,7 +193,7 @@ ${themeTokens(".tp-dropdown")}
 				height: 28px;
 				padding: 0;
 				border: 0;
-				border-radius: 7px;
+				border-radius: 999px;
 				background: transparent;
 				color: var(--tp-muted);
 				cursor: pointer !important;
@@ -241,7 +223,7 @@ ${themeTokens(".tp-dropdown")}
 					color: var(--tp-foreground);
 				}
 				.tp-open:hover {
-					background: color-mix(in oklab, var(--tp-foreground) 10%, transparent);
+					background: var(--tp-fill);
 				}
 			}
 			@media (hover: none) {
@@ -275,9 +257,10 @@ ${themeTokens(".tp-dropdown")}
 					color: var(--tp-foreground);
 				}
 			}
-			/* A small button under the rows: a faint wash that deepens on hover, as a row's does. The
-			   divider above it is its own line, as far above the button as the list's padding is
-			   below it, so the label sits as far from the divider as from the menu's edge. */
+			/* A small button under the rows: a faint wash that deepens on hover, as a row's does, and its
+			   words in the tint, as the app's links are. The divider above it is its own line, as far
+			   above the button as the list's padding is below it, so the label sits as far from the
+			   divider as from the menu's edge. */
 			.tp-new-login {
 				position: relative;
 				display: flex;
@@ -285,13 +268,14 @@ ${themeTokens(".tp-dropdown")}
 				gap: 6px;
 				width: 100%;
 				margin: 7px 0 0;
-				padding: 5px 10px;
+				padding: 7px 10px;
 				border: 0;
-				border-radius: 4px;
+				border-radius: 12px;
 				background: color-mix(in oklab, var(--tp-foreground) 5%, transparent);
-				color: var(--tp-muted);
+				color: var(--tp-ink);
 				font: inherit;
-				font-size: calc(12px * var(--tp-text-scale, 1));
+				font-size: calc(13.5px * var(--tp-text-scale, 1));
+				font-weight: 500;
 				text-align: left;
 				cursor: pointer;
 				transition: background 0.12s ease, color 0.12s ease;
@@ -306,22 +290,42 @@ ${themeTokens(".tp-dropdown")}
 				border-top: 1px solid var(--tp-border);
 			}
 			.tp-new-login:focus-visible {
-				outline: 2px solid var(--tp-foreground);
+				outline: 2px solid var(--tp-ink);
 				outline-offset: -2px;
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-new-login:hover {
-					background: color-mix(in oklab, var(--tp-foreground) 9%, transparent);
-					color: var(--tp-foreground);
+					background: var(--tp-fill);
 				}
 			}
 			.tp-avatar-suggest {
-				background: var(--tp-primary);
-				color: var(--tp-on-primary);
+				color: var(--tp-foreground);
 			}
 			.tp-avatar-suggest svg {
 				width: 20px;
 				height: 20px;
+			}
+			.tp-avatar-alias {
+				color: var(--tp-foreground);
+			}
+			.tp-avatar-alias svg {
+				width: 20px;
+				height: 20px;
+			}
+			.tp-alias-busy {
+				opacity: 0.75;
+				cursor: default;
+			}
+			.tp-alias-error .tp-user {
+				color: var(--tp-danger, #dc2626);
+			}
+			.tp-spin {
+				animation: tp-spin 0.9s linear infinite;
+			}
+			@keyframes tp-spin {
+				to {
+					transform: rotate(360deg);
+				}
 			}
 			.tp-suggest-pw {
 				font-family: monospace;
@@ -332,13 +336,13 @@ ${themeTokens(".tp-dropdown")}
 			.tp-more {
 				padding: 6px 10px 4px;
 				text-align: center;
-				font-size: 11px;
+				font-size: calc(11px * var(--tp-text-scale, 1));
 				line-height: 1.3;
 				color: var(--tp-muted);
 			}
 			.tp-fills {
 				padding: 6px 10px 4px;
-				font-size: 11px;
+				font-size: calc(11px * var(--tp-text-scale, 1));
 				line-height: 1.3;
 				color: var(--tp-muted);
 			}
@@ -352,7 +356,7 @@ ${themeTokens(".tp-dropdown")}
 				height: 32px;
 				padding: 0;
 				border: 0;
-				border-radius: 8px;
+				border-radius: 999px;
 				background: transparent;
 				color: var(--tp-muted);
 				cursor: pointer !important;
@@ -360,7 +364,7 @@ ${themeTokens(".tp-dropdown")}
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-regenerate:hover {
-					background: color-mix(in oklab, var(--tp-foreground) 12%, transparent);
+					background: var(--tp-fill);
 					color: var(--tp-foreground);
 				}
 			}
@@ -372,10 +376,9 @@ ${themeTokens(".tp-dropdown")}
 				min-height: 54px;
 			}
 			.tp-avatar-compact {
-				width: 30px;
-				height: 30px;
-				font-size: 11px;
-				border-radius: 10px;
+				width: 28px;
+				height: 28px;
+				font-size: calc(11px * var(--tp-text-scale, 1));
 			}
 			.tp-text-compact {
 				flex-direction: row;
@@ -383,10 +386,10 @@ ${themeTokens(".tp-dropdown")}
 				gap: 0;
 			}
 			.tp-text-compact .tp-name {
-				font-size: calc(13.5px * var(--tp-text-scale, 1));
+				font-size: calc(14.5px * var(--tp-text-scale, 1));
 			}
 			.tp-text-compact .tp-user {
-				font-size: calc(12px * var(--tp-text-scale, 1));
+				font-size: calc(12.5px * var(--tp-text-scale, 1));
 				margin: 0;
 				min-width: 0;
 			}
@@ -434,6 +437,7 @@ ${themeTokens(".tp-dropdown")}
 				}
 				.tp-item { color: CanvasText; }
 				.tp-item.tp-active { outline: 2px solid Highlight; outline-offset: -2px; }
+				.tp-avatar { border: 1px solid CanvasText; }
 				.tp-badge {
 					--tp-badge-dot-bg: CanvasText;
 					background: Canvas;

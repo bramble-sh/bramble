@@ -1,7 +1,14 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures";
-import { createVault, downloadAttachment, expectUnlocked, optionsUrl, popupUrl } from "./helpers";
+import {
+	createVault,
+	downloadAttachment,
+	expectUnlocked,
+	optionsUrl,
+	POPOUT_SIZE,
+	popupUrl,
+} from "./helpers";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) =>
@@ -29,6 +36,7 @@ test("imports a 1Password export's files onto the items that hold them", async (
 	await expect(page.getByText(/2 attachments came with them/i)).toBeVisible();
 
 	const popup = await context.newPage();
+	await popup.setViewportSize(POPOUT_SIZE);
 	await popup.goto(`${popupUrl(extensionId)}?detached=1`);
 	await expectUnlocked(popup);
 	expect((await downloadAttachment(popup, "Bank", "statement.pdf")).toString()).toBe(
@@ -62,11 +70,12 @@ test("imports a 1Password 7 data.1pif, and says its attachments stay behind", as
 	await expect(page.getByRole("heading", { name: /Imported 3 items/i })).toBeVisible();
 
 	const popup = await context.newPage();
+	await popup.setViewportSize(POPOUT_SIZE);
 	await popup.goto(`${popupUrl(extensionId)}?detached=1`);
 	await expectUnlocked(popup);
 	const search = popup.getByLabel(/Search vault/i);
 	await search.fill("#finance");
-	await expect(popup.getByText("Items (1)")).toBeVisible();
+	await expect(popup.getByText("1 item", { exact: true })).toBeVisible();
 	await expect(popup.getByText("Bank", { exact: true })).toBeVisible();
 });
 
@@ -89,6 +98,7 @@ test("imports a zipped 1Password 7 export folder with its attachments", async ({
 	await expect(page.getByText(/1 attachment came with them/i)).toBeVisible();
 
 	const popup = await context.newPage();
+	await popup.setViewportSize(POPOUT_SIZE);
 	await popup.goto(`${popupUrl(extensionId)}?detached=1`);
 	await expectUnlocked(popup);
 	expect((await downloadAttachment(popup, "House deed", "deed-scan.txt")).toString()).toBe(

@@ -12,6 +12,12 @@ const LONG = "Royal Bank of Canada online banking";
 const SIZES = [1, 2, 3.1];
 
 /** Switch the size the way another window of the app would, which the page follows at once. */
+/** The root font size at the default text size: Bramble's text is 14% larger than the web's 16px. */
+export const BASE_FONT_PX = 16 * 1.14;
+
+/** The root font size at a text size, as the browser reports it. */
+export const rootFontAt = (size: number) => `${Number((BASE_FONT_PX * size).toFixed(3))}px`;
+
 export async function setTextSize(page: Page, size: number | "system") {
 	await page.evaluate((s) => {
 		if (s === "system") localStorage.removeItem("vault-text-size");
@@ -21,7 +27,7 @@ export async function setTextSize(page: Page, size: number | "system") {
 	if (size !== "system") {
 		await expect
 			.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
-			.toBe(`${16 * size}px`);
+			.toBe(rootFontAt(size));
 	}
 }
 
@@ -123,13 +129,15 @@ export async function walkScreensAtEverySize(page: Page): Promise<string[]> {
 	await checkAtEverySize(page, "edit", found);
 	await page.getByRole("button", { name: "Cancel" }).click();
 
-	await page.getByRole("button", { name: "Go to vault" }).click();
+	// Back on the entry, whose screen has its own header: back to the list.
+	await page.getByRole("button", { name: "Go back" }).click();
 	await page.getByRole("button", { name: "Add New" }).click();
 	await checkAtEverySize(page, "add menu", found);
 	await page.getByRole("button", { name: "Add New" }).click();
 	for (const type of ["Login", "Payment card", "Secure note", "SSH key"]) {
 		await page.getByRole("button", { name: "Add New" }).click();
-		await page.getByRole("button", { name: new RegExp(`^${type}`) }).click();
+		// The menu item ("Login Add a new login"), not the list's type tab of the same name.
+		await page.getByRole("button", { name: new RegExp(`^${type} `) }).click();
 		await checkAtEverySize(page, `new ${type}`, found);
 		await page.getByRole("button", { name: "Cancel" }).click();
 	}

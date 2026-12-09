@@ -21,7 +21,7 @@ test("switches vaults from the header, landing on the other vault's unlock scree
 	await popup.getByTestId("active-vault-label").click();
 	await popup.getByRole("menuitem", { name: /Vault 1/ }).click();
 
-	await expect(popup.getByRole("heading", { name: /master password to unlock/i })).toBeVisible();
+	await expect(popup.getByLabel("Master password", { exact: true })).toBeVisible();
 	await expect(popup.getByRole("heading", { name: /Choose a vault/i })).toHaveCount(0);
 	await unlock(popup);
 	await expect(popup.getByTestId("active-vault-label")).toHaveText("Vault 1");
@@ -40,6 +40,8 @@ test("each vault gets its own colour once there are two, and keeps the one picke
 	await popup.getByRole("radio", { name: "Rose" }).click();
 	await expect(ring).toHaveAttribute("data-vault-color", "rose");
 
+	// The switcher is the vault name on the list; Settings has its own title.
+	await ring.click();
 	await popup.getByTestId("active-vault-label").click();
 	await popup.getByRole("menuitem", { name: /Vault 1/ }).click();
 	await unlock(popup);

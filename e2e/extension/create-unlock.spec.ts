@@ -46,6 +46,8 @@ test("a named vault keeps its entries when the popup reopens on it", async ({
 	await popup.getByRole("button", { name: "General", exact: true }).click();
 	await popup.getByLabel("Vault name").fill("Personal");
 	await popup.getByLabel("Vault name").blur();
+	// The name shows on the list, as its switcher; Settings has its own title.
+	await popup.getByRole("button", { name: "Go to vault" }).click();
 	await expect(popup.getByTestId("active-vault-label")).toHaveText("Personal");
 	await popup.close();
 
@@ -78,11 +80,10 @@ test("a newly created second vault opens directly, not the picker", async ({
 	await expect(popup.getByTestId("active-vault-label")).toHaveText("Vault 2");
 });
 
-// The outlined TextField draws its border with a fieldset/legend, so the label gap is a real
-// notch. The notch used to key off the group's :focus-within while the label keyed off the
-// input, and the password reveal button lives in that same group - so focusing the eye notched
-// the border open with no label in it (a visible cut in the border). Both must agree.
-test("the reveal button doesn't leave a gap in the master-password border", async ({
+// A field's label rests inside it. With an icon, as the master password has, it goes once the
+// field has a value. That keys off the INPUT, not the group's :focus-within: the password reveal
+// button lives in the same group, and focusing the eye of an empty field once moved the label.
+test("the reveal button doesn't move the master-password label", async ({
 	context,
 	extensionId,
 }) => {
@@ -91,37 +92,31 @@ test("the reveal button doesn't leave a gap in the master-password border", asyn
 	await openPopup(popup, extensionId);
 	await lock(popup);
 
-	// notch open <-> label floated, read off real layout (CSS-driven, so jsdom can't see it).
-	const state = () =>
+	// Read off real layout (CSS-driven, so jsdom can't see it).
+	const shown = () =>
 		popup.evaluate(() => {
 			const input = document.querySelector<HTMLInputElement>(
 				'input[type="password"], input[type="text"]',
 			);
 			const group = input?.closest(".group") as HTMLElement;
-			const legend = group.querySelector("legend") as HTMLElement;
-			const label = group.querySelector("label") as HTMLElement;
-			return {
-				notchOpen: legend.getBoundingClientRect().width > 4,
-				// Floated sits ~7px above the group's top edge; centred sits ~12px below it.
-				labelFloated: label.getBoundingClientRect().top - group.getBoundingClientRect().top < 3,
-			};
+			return getComputedStyle(group.querySelector("label") as HTMLElement).opacity === "1";
 		});
 
-	// Poll: the label/notch animate (150ms), so assert the settled state.
+	// Poll: the label animates (150ms), so assert the settled state.
 	await popup.locator('input[type="password"]').first().click();
-	await expect.poll(state).toEqual({ notchOpen: true, labelFloated: true });
+	await expect.poll(shown).toBe(true);
 
-	// Focus moves to the eye, off the (empty) input: the notch must close with the label.
+	// Focus moves to the eye, off the (empty) input: the label stays.
 	await popup.getByRole("button", { name: /Show password/i }).click();
-	await expect.poll(state).toEqual({ notchOpen: false, labelFloated: false });
+	await expect.poll(shown).toBe(true);
 
-	// With a value, both stay on even while the eye holds focus.
+	// With a value, it stays gone even while the eye holds focus.
 	await popup.locator('input[type="text"], input[type="password"]').first().fill("hunter2");
 	await popup
 		.getByRole("button", { name: /password/i })
 		.first()
 		.click();
-	await expect.poll(state).toEqual({ notchOpen: true, labelFloated: true });
+	await expect.poll(shown).toBe(false);
 });
 
 // A detached pop-out lives in its own popup-type window whose only tab is the extension page,
@@ -234,5 +229,5 @@ test("an open row menu is not covered by the rows below it", async ({ context, e
 
 	// And it is genuinely clickable (the covered menu used to route the click to the row below).
 	await edit.click();
-	await expect(popup.getByRole("button", { name: /Update Login/i })).toBeVisible();
+	await expect(popup.getByRole("button", { name: /Save Login/i })).toBeVisible();
 });

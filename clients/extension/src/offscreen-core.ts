@@ -978,7 +978,10 @@ export async function handleHostMessage(type: string, payload: unknown): Promise
 				const opts = RosterSyncMsgSchema.parse(payload);
 				const starting = rosterSyncInFlight.then(() => startSyncSessions(opts, bridge));
 				rosterSyncInFlight = starting.catch(() => {});
-				await starting;
+				await starting.catch((e) => {
+					reportSyncStatus(`sync error: ${(e as Error).message}`);
+					throw e;
+				});
 				return { ok: true };
 			}
 			case "SYNC_GENERATE_KEYPAIR": {

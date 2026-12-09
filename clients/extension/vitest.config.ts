@@ -11,6 +11,9 @@ export default defineConfig({
 	},
 	test: {
 		environment: "node",
+		// Vitest blanks CSS imports. The app's tokens are read as text (content/html/theme-tokens.test.ts),
+		// so that one file keeps its content.
+		css: { include: [/packages\/core\/src\/styles\/theme\.css/, /packages\/theme\/theme\.css/] },
 		include: ["src/**/*.test.ts"],
 		// CI runs about five times slower than a Mac, which put tests that take under a second here
 		// (one loads the whole background, one writes megabytes to IndexedDB) past the 5s default

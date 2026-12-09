@@ -8,6 +8,7 @@ import {
 	openExampleLogin,
 	openPopup,
 	optionsUrl,
+	POPOUT_SIZE,
 	popupUrl,
 	STRONG_PW,
 } from "./helpers";
@@ -56,7 +57,7 @@ test("a backup imported into another vault merges in, attachment and all", async
 		buffer: BODY,
 	});
 	await expect(popup.getByText("deed.pdf")).toBeVisible();
-	await popup.getByRole("button", { name: "Go to vault" }).click();
+	await popup.getByRole("button", { name: "Go back" }).click();
 	const backup = await exportBackup(popup);
 	expect(readFileSync(backup).subarray(0, 2).toString()).toBe("PK");
 
@@ -75,6 +76,7 @@ test("a backup imported into another vault merges in, attachment and all", async
 
 	// Opened from the vault it was merged into, byte for byte.
 	const view = await context.newPage();
+	await view.setViewportSize(POPOUT_SIZE);
 	await view.goto(`${popupUrl(extensionId)}?detached=1`);
 	// The popup reopens where it was last left: Settings, from the export.
 	await view.getByRole("button", { name: "Go to vault" }).click();
@@ -91,7 +93,7 @@ test("Settings' Import a backup brings back what this vault lost, and nothing tw
 	extensionId,
 }) => {
 	const popup = await openExampleLogin(context, extensionId);
-	await popup.getByRole("button", { name: "Go to vault" }).click();
+	await popup.getByRole("button", { name: "Go back" }).click();
 	const backup = await exportBackup(popup);
 
 	await popup.getByRole("button", { name: "Go to vault" }).click();
@@ -136,7 +138,7 @@ test("Import from another manager leaves .bramble files to Import a backup", asy
 	extensionId,
 }) => {
 	const popup = await openExampleLogin(context, extensionId);
-	await popup.getByRole("button", { name: "Go to vault" }).click();
+	await popup.getByRole("button", { name: "Go back" }).click();
 	await gotoBackups(popup);
 	const opening = context.waitForEvent("page");
 	await popup.getByRole("button", { name: "Import from another manager" }).click();
@@ -153,7 +155,7 @@ test("an entry changed since the backup doesn't come back as an old copy", async
 	extensionId,
 }) => {
 	const popup = await openExampleLogin(context, extensionId);
-	await popup.getByRole("button", { name: "Go to vault" }).click();
+	await popup.getByRole("button", { name: "Go back" }).click();
 	const backup = await exportBackup(popup);
 
 	await openPopup(popup, extensionId);
@@ -161,7 +163,7 @@ test("an entry changed since the backup doesn't come back as an old copy", async
 	await popup.getByText("Example Login").click();
 	await popup.getByRole("button", { name: "Edit entry" }).click();
 	await popup.getByLabel("Password", { exact: true }).fill("a-newer-password-02");
-	await popup.getByRole("button", { name: /Update Login/i }).click();
+	await popup.getByRole("button", { name: /Save Login/i }).click();
 	await expect(popup.getByRole("button", { name: "Edit entry" })).toBeVisible();
 
 	const page = await context.newPage();

@@ -95,7 +95,9 @@ async function scrollDeep(page: Page): Promise<string[]> {
 	}
 	await page.waitForTimeout(300);
 	const rows = await visibleRows(page);
-	expect(rows.length).toBeGreaterThan(3);
+	// The tests open the second row and expect the first back on top: three in view is enough, and
+	// at double text size the popup fits only three.
+	expect(rows.length).toBeGreaterThan(2);
 	expect(rows[0]).not.toBe("Open Entry 000");
 	return rows;
 }
@@ -203,7 +205,7 @@ test("saving a new item starts the list at the top", async ({ context, extension
 	await expect.poll(() => list(popup).evaluate((el) => el.scrollTop)).toBe(0);
 });
 
-test("Settings opened from a scrolled record starts at the top", async ({
+test("Settings opened after a scrolled record starts at the top", async ({
 	context,
 	extensionId,
 }) => {
@@ -217,6 +219,8 @@ test("Settings opened from a scrolled record starts at the top", async ({
 	await popup.mouse.wheel(0, 200);
 	await expect.poll(() => record.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 
+	// A record's screen has its own header; Settings is on the list's.
+	await popup.getByRole("button", { name: "Go back" }).click();
 	await popup.getByRole("button", { name: "Settings", exact: true }).click();
 	const settings = popup.getByRole("main").locator("..");
 	await expect(popup.getByRole("navigation", { name: "Settings sections" })).toBeVisible();

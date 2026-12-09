@@ -26,7 +26,7 @@ import {
 import { admissionStore, WaitingListSchema, type WaitingResult } from "@core/sync/admission-store";
 import { blobArrived } from "@core/sync/blob-arrivals";
 import { withSyncGroupLock } from "@core/sync/group-lock";
-import { syncKeyFor } from "@core/sync/sync-keys";
+import { noteSyncStart, syncKeyFor } from "@core/sync/sync-keys";
 import { withVaultWriteLock } from "@core/vault/write-lock";
 import { encodeVaultBlob, type VaultBlob } from "@core/vault-format";
 import { api } from "../platform-api";
@@ -347,7 +347,8 @@ export async function maybeStartSync(expectedVekEpoch?: number): Promise<void> {
 		syncVaultId = null;
 		return;
 	}
-	await sendToOffscreen({ type: "SYNC_ROSTER_SYNC", payload });
+	const started = await sendToOffscreen({ type: "SYNC_ROSTER_SYNC", payload });
+	await noteSyncStart(extensionStorage, ctx.vaultId, payload.relayUrl, started.ok);
 	// Hold the desktop link open for as long as sync runs, so the app's pushed frames have
 	// somewhere to arrive. Failure is silent and expected: most browsers have no desktop app
 	// paired, and the ones that do may not have it running.

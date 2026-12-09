@@ -225,26 +225,27 @@ async function fillShortcut(context: import("@playwright/test").BrowserContext) 
 }
 
 // The menu's own look in a light-scheme browser, whatever the field it opened from looks like.
+// The avatar is the app's soft tile: one of its 64 tones, with letters in a deep shade of it.
 const BRAMBLE_LOOK = {
-	radius: "8px",
+	radius: "20px",
 	surface: "rgb(255, 255, 255)",
 	systemFont: true,
-	avatarInk: "rgb(255, 255, 255)",
-	avatarHue: true,
+	avatarTone: true,
 };
 
 async function menuLook(frame: Frame): Promise<typeof BRAMBLE_LOOK> {
 	return frame.evaluate(() => {
 		const list = getComputedStyle(document.querySelector(".tp-list")!);
 		const avatar = document.querySelector(".tp-item .tp-avatar")!;
+		const tile = getComputedStyle(avatar);
 		return {
 			radius: list.borderTopLeftRadius,
 			surface: list.backgroundColor,
 			systemFont: list.fontFamily.startsWith("system-ui"),
-			avatarInk: getComputedStyle(avatar).color,
-			avatarHue:
-				/\btp-hue-[0-8]\b/.test(avatar.className) &&
-				getComputedStyle(avatar).backgroundColor !== "rgba(0, 0, 0, 0)",
+			avatarTone:
+				/\btp-ic-(?:[0-9]|[1-5][0-9]|6[0-3])\b/.test(avatar.className) &&
+				tile.backgroundColor !== "rgba(0, 0, 0, 0)" &&
+				tile.color !== "rgb(255, 255, 255)",
 		};
 	});
 }
@@ -683,7 +684,8 @@ test("a row's open action opens the entry details without filling", async ({
 	await frame.locator("[data-tp-open-entry]").click();
 	const details = await opened;
 	await expect(details).toHaveURL(/popup\.html\?detached=1/);
-	await expect(details.getByRole("heading", { name: "Example Login" })).toBeVisible({
+	// The window is wide enough to list the entry beside it: its title is the h2.
+	await expect(details.getByRole("heading", { level: 2, name: "Example Login" })).toBeVisible({
 		timeout: 15_000,
 	});
 	// Opening the entry is a navigation, not a pick: the page field must be untouched.
@@ -793,7 +795,7 @@ test("a second open action moves the existing Bramble window instead of duplicat
 	await pickerFrame(page)!.locator("[data-entry-id]").first().hover();
 	await pickerFrame(page)!.locator("[data-tp-open-entry]").first().click();
 	const details = await opened;
-	await expect(details.getByRole("heading", { name: "Work account" })).toBeVisible({
+	await expect(details.getByRole("heading", { level: 2, name: "Work account" })).toBeVisible({
 		timeout: 15_000,
 	});
 
@@ -807,7 +809,7 @@ test("a second open action moves the existing Bramble window instead of duplicat
 	await pickerFrame(page)!.locator("[data-entry-id]").nth(1).hover();
 	await pickerFrame(page)!.locator("[data-tp-open-entry]").nth(1).click();
 
-	await expect(details.getByRole("heading", { name: "Personal" })).toBeVisible({
+	await expect(details.getByRole("heading", { level: 2, name: "Personal" })).toBeVisible({
 		timeout: 10_000,
 	});
 	expect(context.pages().filter((p) => p.url().includes("popup.html?detached=1"))).toHaveLength(1);

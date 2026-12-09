@@ -41,9 +41,9 @@ test("imports a full LastPass export end to end", async ({ context, extensionId 
 	await expectUnlocked(popup);
 	const search = popup.getByLabel(/Search vault/i);
 	await search.fill("#dev");
-	await expect(popup.getByText("Items (5)")).toBeVisible();
+	await expect(popup.getByText("5 items", { exact: true })).toBeVisible();
 	await search.fill("#hosting");
-	await expect(popup.getByText("Items (1)")).toBeVisible();
+	await expect(popup.getByText("1 item", { exact: true })).toBeVisible();
 });
 
 test("imports a pre-TOTP export, whose columns sit one to the left", async ({

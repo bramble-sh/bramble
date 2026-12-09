@@ -335,12 +335,13 @@ test("keyboard nav drives the iframe: Down highlights, Enter fills, Escape dismi
 	// The active row must look active, not just carry the class: a keyboard user has no hover.
 	const background = () => row.evaluate((el) => getComputedStyle(el).backgroundColor);
 	expect(await background()).not.toBe("rgba(0, 0, 0, 0)");
-	// A tint alone barely shows (about 1.1:1); the ring is what a keyboard user follows.
-	const ring = await row.evaluate((el) => {
-		const cs = getComputedStyle(el);
-		return { style: cs.outlineStyle, width: cs.outlineWidth };
+	// A fill alone barely shows (about 1.2:1); the bar in the tint is what a keyboard user follows,
+	// as on the app's open entry.
+	const bar = await row.evaluate((el) => {
+		const cs = getComputedStyle(el, "::before");
+		return { content: cs.content, width: cs.width, ink: cs.backgroundColor !== "rgba(0, 0, 0, 0)" };
 	});
-	expect(ring).toEqual({ style: "solid", width: "2px" });
+	expect(bar).toEqual({ content: '""', width: "3px", ink: true });
 	await page.keyboard.press("Enter");
 	await expect(page.locator("#user")).toHaveValue("alice@example.com", { timeout: 10_000 });
 	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01");
@@ -577,7 +578,7 @@ test("click-to-unlock from the iframe: the pop-out closes and the match replaces
 		.toBe(1);
 	const popout = context.pages().find((p) => p.url().includes("detached=1"))!;
 
-	await expect(popout.getByRole("heading", { name: /master password to unlock/i })).toBeVisible({
+	await expect(popout.getByLabel("Master password", { exact: true })).toBeVisible({
 		timeout: 20_000,
 	});
 	await popout.locator('input[type="password"]').first().fill(STRONG_PW);

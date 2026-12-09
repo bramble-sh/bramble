@@ -6,6 +6,7 @@ import {
 	lock,
 	openExampleLogin,
 	optionsUrl,
+	POPOUT_SIZE,
 	popupUrl,
 	STRONG_PW,
 	seedExampleLogin,
@@ -37,6 +38,8 @@ test("attaches a file, then opens it byte for byte after a lock", async ({
 	// The name is sealed, so seeing it means the record's metadata opened again.
 	await expect(popup.getByText("tax return 2026.pdf")).toBeVisible();
 
+	// An entry's screen has its own header: locking is on the list's.
+	await popup.getByRole("button", { name: "Go back" }).click();
 	await lock(popup);
 	await unlock(popup);
 	await popup.getByText("Example Login").click();
@@ -78,6 +81,7 @@ async function listWithExampleLogin(
 ) {
 	await createVault(await context.newPage(), extensionId);
 	const popup = await context.newPage();
+	await popup.setViewportSize(POPOUT_SIZE);
 	await popup.goto(`${popupUrl(extensionId)}${detached ? "?detached=1" : ""}`);
 	await expect(popup.locator("#root")).not.toBeEmpty();
 	await seedExampleLogin(popup);
@@ -147,7 +151,7 @@ test("an exported backup carries the attachment into the vault it restores", asy
 	});
 	await expect(popup.getByText("deed.pdf")).toBeVisible();
 
-	await popup.getByRole("button", { name: "Go to vault" }).click();
+	await popup.getByRole("button", { name: "Go back" }).click();
 	await gotoBackups(popup);
 	const exporting = popup.waitForEvent("download");
 	await popup.getByRole("button", { name: "Export an encrypted backup" }).click();

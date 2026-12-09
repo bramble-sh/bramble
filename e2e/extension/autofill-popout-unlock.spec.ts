@@ -94,7 +94,7 @@ test("click-to-unlock closes the pop-out and re-surfaces the matches", async ({
 	const popout = context.pages().find((p) => p.url().includes("detached=1"))!;
 
 	// Unlock there.
-	await expect(popout.getByRole("heading", { name: /master password to unlock/i })).toBeVisible({
+	await expect(popout.getByLabel("Master password", { exact: true })).toBeVisible({
 		timeout: 20_000,
 	});
 	await popout.locator('input[type="password"]').first().fill(STRONG_PW);
@@ -144,7 +144,7 @@ test("with several vaults, the unlock pop-out opens on the last one used, not th
 		.toBe(1);
 	const popout = context.pages().find((p) => p.url().includes("detached=1"))!;
 
-	await expect(popout.getByRole("heading", { name: /master password to unlock/i })).toBeVisible({
+	await expect(popout.getByLabel("Master password", { exact: true })).toBeVisible({
 		timeout: 20_000,
 	});
 	await expect(popout.getByTestId("active-vault-label")).toHaveText("Vault 2");

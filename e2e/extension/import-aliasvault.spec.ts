@@ -36,9 +36,9 @@ test("imports an AliasVault CSV export end to end", async ({ context, extensionI
 	await expectUnlocked(popup);
 	const search = popup.getByLabel(/Search vault/i);
 	await search.fill("#personal");
-	await expect(popup.getByText("Items (1)")).toBeVisible();
+	await expect(popup.getByText("1 item", { exact: true })).toBeVisible();
 	await search.fill("#email");
-	await expect(popup.getByText("Items (1)")).toBeVisible();
+	await expect(popup.getByText("1 item", { exact: true })).toBeVisible();
 });
 
 test("names AliasVault when its export is given to the LastPass card", async ({

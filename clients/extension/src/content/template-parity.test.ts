@@ -8,6 +8,7 @@
 // notice, so this test compares the two implementations directly. If it fails, fix BOTH
 // copies; do not "resolve" it by importing one from the other.
 
+import { entryIconIndex, entryIconStyle } from "@core/app/components/entry-icon";
 import { describe, expect, it } from "vitest";
 import uiSource from "../autofill-ui.ts?raw";
 import { html as uiHtml } from "../autofill-ui-template";
@@ -19,6 +20,8 @@ import itemSource from "./html/dropdown-item.ts?raw";
 import moreSource from "./html/dropdown-more.ts?raw";
 import newLoginSource from "./html/dropdown-new-login.ts?raw";
 import stylesSource from "./html/dropdown-styles.ts?raw";
+import { iconFor, iconTones } from "./html/entry-icon";
+import iconSource from "./html/entry-icon.ts?raw";
 import { themeTokens } from "./html/theme-tokens";
 import { html as contentHtml } from "./template";
 import colorsSource from "./theme-colors.ts?raw";
@@ -156,27 +159,56 @@ describe("the avatar initials are identical in both renderers", () => {
 	});
 });
 
-// The avatar colour is picked the same way twice. Drifted, an entry would change colour between a
-// page where the menu is an iframe and one where it falls back to the shadow renderer.
-describe("the avatar colour is identical in both renderers", () => {
-	function hueSource(src: string): string {
-		const start = src.indexOf("function hueFor(");
+// The avatar colour is picked the same way twice, and the way the app picks it. Drifted, an entry
+// would change colour between a page where the menu is an iframe and one where it falls back to the
+// shadow renderer, or between the app's list and the page.
+describe("the avatar colour is identical in both renderers and the app", () => {
+	function fnSource(src: string, name: string): string {
+		const start = src.indexOf(`function ${name}(`);
 		expect(start).toBeGreaterThan(-1);
 		const end = src.indexOf("\n}\n", start);
 		expect(end).toBeGreaterThan(start);
 		return src.slice(start, end + 3);
 	}
 
-	it("picks the same colour", () => {
-		expect(hueSource(uiSource)).toBe(hueSource(itemSource));
+	it("picks and draws the same colours in both renderers", () => {
+		for (const name of ["iconFor", "iconTones"]) {
+			expect(fnSource(uiSource, name)).toBe(fnSource(iconSource, name));
+		}
+		// Each stylesheet draws the tones from its own copy: the placeholder as the source spells it.
+		for (const src of [uiSource, stylesSource]) {
+			// biome-ignore lint/suspicious/noTemplateCurlyInString: as above.
+			expect(src).toContain("${iconTones()}");
+		}
 	});
 
-	it("draws every colour it can pick in both stylesheets", () => {
-		for (const src of [uiSource, stylesSource]) {
-			for (let i = 0; i < 9; i++) expect(src).toContain(`.tp-hue-${i} {`);
-			expect(src).not.toContain(".tp-hue-9 {");
+	it("picks the app's colour for every name", () => {
+		const names = [
+			"Example",
+			"Example (work)",
+			"GitHub",
+			"github ",
+			"Bank of Avalon",
+			"Hydro-Québec",
+			"🦊 Fox",
+			"",
+			"Ünïcödé",
+		];
+		for (const name of names) expect(iconFor(name), name).toBe(entryIconIndex(name));
+	});
+
+	it("draws each of the 64 as the app does", () => {
+		const css = iconTones();
+		for (const name of ["Example", "GitHub", "Proton Mail", "Steam"]) {
+			const i = iconFor(name);
+			const style = entryIconStyle(name) as Record<string, unknown>;
+			const rule = css.match(new RegExp(`\\.tp-ic-${i} \\{([^}]*)\\}`))?.[1] ?? "";
+			expect(rule).toContain(`--ic-l: ${style["--ic-l"]};`);
+			expect(rule).toContain(`--ic-c: ${style["--ic-c"]};`);
+			expect(rule).toContain(`--ic-h: ${style["--ic-h"]};`);
 		}
-		expect(hueSource(itemSource)).toContain("% 9;");
+		expect(css).toContain(".tp-ic-63 {");
+		expect(css).not.toContain(".tp-ic-64 {");
 	});
 });
 

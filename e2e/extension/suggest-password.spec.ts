@@ -316,12 +316,10 @@ test("Unlock & Save commits the new login after unlocking, and confirms it with 
 	await waitOutPickerClickGuard(page);
 	await page.mouse.click(box!.x + 30, box!.y + Math.min(36, box!.height / 2));
 
-	// The locked card offers "Unlock & Save"; click it (bottom-left of the card).
+	// The locked card offers "Unlock & Save"; click it.
 	const card = page.locator("#bramble-corner-prompt");
 	await expect(card).toBeAttached({ timeout: 10_000 });
-	const cardBox = await card.boundingBox();
-	expect(cardBox).not.toBeNull();
-	await page.mouse.click(cardBox!.x + 92, cardBox!.y + 245);
+	await clickCornerAction(page, "save-unlock-first");
 	// The capture is parked for the unlock to pick up.
 	await expect
 		.poll(
@@ -344,7 +342,7 @@ test("Unlock & Save commits the new login after unlocking, and confirms it with 
 		timeout: 10_000,
 	});
 	// The saved login is really in the vault (the toast alone could lie).
-	await expect(popup.getByText("Items (1)")).toBeVisible({ timeout: 10_000 });
+	await expect(popup.getByText("1 item", { exact: true })).toBeVisible({ timeout: 10_000 });
 });
 
 test("click-to-unlock re-surfaces the matches in place, without refocusing (issue b)", async ({
@@ -563,6 +561,6 @@ test("the save card survives the signup replacing the page body, and still saves
 	await expect(card).toHaveCount(0);
 	await expect.poll(() => pendingUsername(context), { timeout: 10_000 }).toBeUndefined();
 	await openPopup(popup, extensionId);
-	await expect(popup.getByText("Items (1)")).toBeVisible({ timeout: 10_000 });
+	await expect(popup.getByText("1 item", { exact: true })).toBeVisible({ timeout: 10_000 });
 	await expect(popup.getByText("new@example.com")).toBeVisible();
 });

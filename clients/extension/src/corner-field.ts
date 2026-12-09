@@ -62,13 +62,20 @@ const COLOR_TOKENS = [
 ] as const;
 
 /** Paint `box` in the shared colours: dark or light by the Theme setting (System follows the OS),
- *  with the palette's colours for that scheme over Bramble's. Twin of content/theme-colors.ts's. */
+ *  with the palette's colours for that scheme over Bramble's, in the vault's tint. Twin of
+ *  content/theme-colors.ts's. */
 function paintColors(box: HTMLElement, colors: SharedColors | null): void {
 	const dark =
 		colors?.mode === "dark" ||
 		(colors?.mode !== "light" &&
 			window.matchMedia?.("(prefers-color-scheme: dark)").matches === true);
 	box.classList.toggle("tp-dark", dark);
+	// The shown vault's tint, a class per colour (theme-tokens.ts). None is Bramble's own.
+	for (const name of [...box.classList]) {
+		if (name.startsWith("tp-tint-")) box.classList.remove(name);
+	}
+	const tint = colors?.tint;
+	if (typeof tint === "string" && /^[a-z]+$/.test(tint)) box.classList.add(`tp-tint-${tint}`);
 	const set: Record<string, unknown> = (dark ? colors?.dark : colors?.light) ?? {};
 	for (const [prop, token] of COLOR_TOKENS) {
 		const value = set[token];

@@ -243,7 +243,7 @@ export const extensionShell: ShellAdapter = {
 	// COLORS_KEY, spelled out for the same reason as TEXT_SIZE_KEY above.
 	shareColors(colors) {
 		const COLORS_KEY = "display.colors";
-		const plain = colors.mode === "system" && !colors.light && !colors.dark;
+		const plain = colors.mode === "system" && !colors.light && !colors.dark && !colors.tint;
 		const done = plain
 			? api.storage.local.remove(COLORS_KEY)
 			: api.storage.local.set({ [COLORS_KEY]: colors });

@@ -1,7 +1,14 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures";
-import { createVault, downloadAttachment, expectUnlocked, optionsUrl, popupUrl } from "./helpers";
+import {
+	createVault,
+	downloadAttachment,
+	expectUnlocked,
+	optionsUrl,
+	POPOUT_SIZE,
+	popupUrl,
+} from "./helpers";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(dir, "../../clients/extension/src/fixtures/imports/protonpass-files.zip");
@@ -24,6 +31,7 @@ test("imports a Proton Pass export's files and every website", async ({ context,
 	await expect(page.getByText(/2 attachments came with them/i)).toBeVisible();
 
 	const popup = await context.newPage();
+	await popup.setViewportSize(POPOUT_SIZE);
 	await popup.goto(`${popupUrl(extensionId)}?detached=1`);
 	await expectUnlocked(popup);
 	expect((await downloadAttachment(popup, "Test", "sample.pdf")).toString()).toBe(

@@ -71,9 +71,9 @@ export function updateLoginBody({
 		${[candidatesBody]}
 		${[usernameRow]}
 		<div class="tp-actions">
-			<button class="tp-btn tp-btn-primary" data-tp-action="${primaryAction}" ${candidates.length > 1 ? "disabled" : ""}>${primaryLabel}</button>
-			<button class="tp-btn" data-tp-action="save-new" title="${t("saveAsNewHint")}">${t("saveAsNew")}</button>
 			<button class="tp-overflow" data-tp-action="toggle-menu" aria-label="More">⋯</button>
+			<button class="tp-btn" data-tp-action="save-new" title="${t("saveAsNewHint")}">${t("saveAsNew")}</button>
+			<button class="tp-btn tp-btn-primary" data-tp-action="${primaryAction}" ${candidates.length > 1 ? "disabled" : ""}>${primaryLabel}</button>
 		</div>
 	`;
 }

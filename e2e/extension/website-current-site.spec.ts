@@ -62,7 +62,7 @@ test("adds the page the user is on to an existing login, as its origin", async (
 	await expect(field).toHaveValue("https://example.com");
 	await expect(useSite).toHaveCount(0);
 
-	await popout.getByRole("button", { name: /Update Login/i }).click();
+	await popout.getByRole("button", { name: /Save Login/i }).click();
 	await expect(popout.getByRole("button", { name: "Edit entry" })).toBeVisible();
 	await expect(popout.getByText("https://example.com", { exact: true }).first()).toBeVisible();
 });

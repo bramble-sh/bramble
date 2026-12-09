@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, launchExtensionContext, test } from "./fixtures";
 import { createVault, expectUnlocked, openPopup, seedExampleLogin } from "./helpers";
-import { setTextSize, walkScreensAtEverySize } from "./text-size-walk";
+import { rootFontAt, setTextSize, walkScreensAtEverySize } from "./text-size-walk";
 
 // Display settings (docs/display-accessibility.md) in the extension popup: Text size, and the OS's
 // contrast, contrast themes and motion settings.
@@ -22,14 +22,14 @@ test("Text size applies at once, survives reopening, and goes back to the system
 	await expect(size).toHaveValue("system");
 	await size.selectOption("2");
 	const rootSize = () => page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
-	expect(await rootSize()).toBe("32px");
+	expect(await rootSize()).toBe(rootFontAt(2));
 
 	await openPopup(page, extensionId);
-	expect(await rootSize()).toBe("32px");
+	expect(await rootSize()).toBe(rootFontAt(2));
 
 	await page.getByRole("button", { name: "Settings", exact: true }).click();
 	await page.getByLabel("Size", { exact: true }).selectOption("system");
-	expect(await rootSize()).toBe("16px");
+	expect(await rootSize()).toBe(rootFontAt(1));
 });
 
 test("the popup reflows at every text size, with entry names in full", async ({
@@ -42,26 +42,6 @@ test("the popup reflows at every text size, with entry names in full", async ({
 	await openPopup(page, extensionId);
 	await expectUnlocked(page);
 	expect(await walkScreensAtEverySize(page)).toEqual([]);
-});
-
-test("above the default size the overview starts folded, and stays as the user leaves it", async ({
-	context,
-	extensionId,
-}) => {
-	const page = await context.newPage();
-	await createVault(page, extensionId);
-	await openPopup(page, extensionId);
-	await expectUnlocked(page);
-	const overview = page.getByRole("button", { name: "Overview" });
-	await expect(overview).toHaveAttribute("aria-expanded", "true");
-	// Its cards would fill a phone's first screen, ahead of the entries.
-	await setTextSize(page, 2);
-	await expect(overview).toHaveAttribute("aria-expanded", "false");
-	await overview.click();
-	await expect(overview).toHaveAttribute("aria-expanded", "true");
-	await setTextSize(page, 1);
-	await setTextSize(page, 2);
-	await expect(overview).toHaveAttribute("aria-expanded", "true");
 });
 
 test("a long website stays on one line, cut short, at every text size", async ({
@@ -109,8 +89,9 @@ test("System follows the browser's font size", async () => {
 		await createVault(page, extensionId);
 		await openPopup(page, extensionId);
 		await expectUnlocked(page);
+		// 125% of Bramble's own size.
 		expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
-			"20px",
+			rootFontAt(1.25),
 		);
 		await page.getByRole("button", { name: "Settings", exact: true }).click();
 		await expect(page.getByRole("option", { name: "System (125%)" })).toBeAttached();
@@ -148,7 +129,7 @@ test("Increase contrast follows the browser, or Settings when set on", async ({
 	const muted = await page.evaluate(() =>
 		getComputedStyle(document.documentElement).getPropertyValue("--muted-foreground").trim(),
 	);
-	expect(muted).toBe("oklch(38% 0 0)");
+	expect(muted).toMatch(/^oklch\(38% 0?\.0192 255\)$/);
 	await expect(page.getByRole("option", { name: "System (on)" })).toBeAttached();
 
 	await page.emulateMedia({ contrast: "no-preference" });
@@ -220,12 +201,12 @@ test("the picker on a page draws at the Text size chosen in Settings", async ({
 	}).toPass({ timeout: 20_000 });
 	const frame = picker()!;
 	await expect(frame.locator("[data-entry-id]")).toBeVisible({ timeout: 10_000 });
-	// 13px text at 200%, in a picker twice its usual 300px floor.
+	// 14px text at 200%, in a picker twice its usual 300px floor.
 	await expect
 		.poll(() =>
 			frame.evaluate(() => getComputedStyle(document.querySelector(".tp-list")!).fontSize),
 		)
-		.toBe("26px");
+		.toBe("28px");
 	const host = await page.locator('div[id^="tp-"]').boundingBox();
 	expect(host?.width).toBeGreaterThanOrEqual(600);
 });

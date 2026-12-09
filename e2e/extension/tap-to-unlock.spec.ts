@@ -126,7 +126,7 @@ test("the same security key is not added twice", async ({ context, extensionId }
 	await addTapToUnlockKey(popup, "Security key", "Spare key");
 	await expect(popup.getByText("Spare key")).toBeVisible();
 	await popup.getByRole("button", { name: "Add", exact: true }).click();
-	await popup.getByPlaceholder(/Name this key/i).fill("Spare key again");
+	await popup.getByLabel(/Name this key/i).fill("Spare key again");
 	await popup.getByRole("button", { name: "Security key", exact: true }).click();
 
 	await expect(popup.getByText("This key is already added.")).toBeVisible();
@@ -257,6 +257,7 @@ test("a key-only vault is asked for a master password before it can add a device
 	await expect(popup.getByText(/Off\. You unlock by tapping a key/i)).toBeVisible();
 
 	await popup.getByRole("button", { name: "Sync", exact: true }).click();
+	await popup.getByRole("button", { name: /^Devices/ }).click();
 	await popup.getByRole("button", { name: "Add a device", exact: true }).first().click();
 	await expect(popup.getByText("Adding a device needs a master password")).toBeVisible();
 	await expect(popup.getByText(/bramble-pair-1\./)).toHaveCount(0);
@@ -298,8 +299,10 @@ test("a synced vault keeps its master password until this device leaves sync", a
 	await expect(popup.getByText(/Pairing devices needs a master password/)).toBeVisible();
 
 	await gotoSync(popup);
-	await popup.getByRole("button", { name: "Disconnect" }).click();
-	await popup.getByRole("button", { name: "Confirm disconnect" }).click();
+	await popup.getByRole("button", { name: "Stop syncing this device" }).click();
+	await popup.getByRole("button", { name: "Stop syncing", exact: true }).click();
+	// The Devices page is a step into the Sync tab; Security is a tab beside it.
+	await popup.getByRole("button", { name: "Go back" }).click();
 	await popup.getByRole("button", { name: "Security", exact: true }).click();
 	await expect(toggle).toBeEnabled();
 	await toggle.click();

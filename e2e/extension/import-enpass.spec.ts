@@ -36,7 +36,7 @@ test("imports an Enpass .json export end to end", async ({ context, extensionId 
 	await expectUnlocked(popup);
 	const search = popup.getByLabel(/Search vault/i);
 	await search.fill("#work");
-	await expect(popup.getByText("Items (2)")).toBeVisible();
+	await expect(popup.getByText("2 items", { exact: true })).toBeVisible();
 	await search.fill("#clients");
-	await expect(popup.getByText("Items (1)")).toBeVisible();
+	await expect(popup.getByText("1 item", { exact: true })).toBeVisible();
 });

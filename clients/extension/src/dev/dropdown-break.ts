@@ -100,15 +100,6 @@ const host = document.getElementById("menu") as HTMLElement;
 const empty = document.getElementById("empty") as HTMLElement;
 const statusEl = document.getElementById("status") as HTMLElement;
 const shadow = host.attachShadow({ mode: "open" });
-// The dark values in dropdownStyles' prefers-color-scheme block.
-const DARK_TOKENS: [string, string][] = [
-	["--tp-surface", "oklch(26.9% 0 0)"],
-	["--tp-foreground", "oklch(97% 0 0)"],
-	["--tp-muted", "oklch(70.8% 0 0)"],
-	["--tp-border", "oklch(37.1% 0 0)"],
-	["--tp-primary", "oklch(97% 0 0)"],
-	["--tp-on-primary", "oklch(20.5% 0 0)"],
-];
 shadow.innerHTML = `<style>${dropdownStyles}</style><div class="tp-dropdown" role="listbox"></div>`;
 const list = shadow.querySelector<HTMLElement>(".tp-dropdown")!;
 
@@ -129,12 +120,9 @@ function rowsFor(next: State): Fixture[] {
 
 function render(): void {
 	document.body.classList.toggle("dark", theme === "dark");
-	// The menu's colours follow the OS (prefers-color-scheme). Dark applies the stylesheet's own dark
-	// tokens, so both themes can be checked without switching the OS.
-	for (const [name, value] of DARK_TOKENS) {
-		if (theme === "dark") host.style.setProperty(name, value);
-		else host.style.removeProperty(name);
-	}
+	// The menu is dark by the class paintColors sets (content/theme-colors.ts), so both themes can be
+	// checked without switching the OS or the Theme setting.
+	list.classList.toggle("tp-dark", theme === "dark");
 
 	empty.style.display = "none";
 	host.style.display = "block";
