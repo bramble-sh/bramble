@@ -149,8 +149,15 @@ class Mesh {
 		{ receive: (f: DataFrame) => void; close: () => void }
 	>();
 	private readonly known = new Set<string>();
-	/** Peers the caller skipped, until when, and against which roster. See PeerSession.skip. */
-	private readonly skipped = new Map<string, { until: number; roster?: number }>();
+	/** Peers the caller skipped, until when, against which roster, and whether a later offer was
+	 * already answered with `away`. See PeerSession.skip. */
+	private readonly skipped = new Map<
+		string,
+		{ until: number; roster?: number; reminded?: boolean }
+	>();
+	/** Devices that told this one to stay away, until when, and the WebRTC flag of a hello set aside
+	 * meanwhile. See holdBack. */
+	private readonly heldBack = new Map<string, { until: number; rtc?: boolean }>();
 	/** Peers whose WebRTC connection didn't open, or that moved to the relay first: relay-forwarded
 	 * for the rest of the session. */
 	private readonly viaRelay = new Set<string>();
@@ -327,23 +334,67 @@ class Mesh {
 		return timed;
 	}
 
-	/** The roster changed: end the timed skips decided against another one. */
+	/** The roster changed: end the timed skips decided against another one, and tell those devices. */
 	letBack(roster: number): void {
+		const now = Date.now();
+		let told = false;
 		for (const [remote, skip] of this.skipped) {
-			if (skip.until !== Infinity && skip.roster !== roster) this.skipped.delete(remote);
+			if (skip.until === Infinity || (skip.until > now && skip.roster === roster)) continue;
+			this.skipped.delete(remote);
+			if (skip.until <= now) continue;
+			void this.publish({ kind: "back", to: remote });
+			told = true;
 		}
+		if (told) this.sendHello();
 	}
 
 	private leaveAlone(remote: string, forMs?: number, roster?: number): void {
-		this.skipped.set(remote, {
-			until: forMs === undefined ? Infinity : Date.now() + forMs,
-			roster,
-		});
+		if (forMs === undefined) {
+			this.skipped.set(remote, { until: Infinity });
+			return;
+		}
+		this.skipped.set(remote, { until: Date.now() + forMs, roster });
+		void this.publish({ kind: "away", to: remote, ms: forMs });
 	}
 
 	private isSkipped(remote: string): boolean {
 		const until = this.skipped.get(remote)?.until;
 		return until !== undefined && Date.now() < until;
+	}
+
+	/** Its `away` may not have arrived: say it once more, to the first offer after it. */
+	private remindAway(remote: string): void {
+		const skip = this.skipped.get(remote);
+		if (!skip || skip.until === Infinity || skip.reminded) return;
+		skip.reminded = true;
+		void this.publish({ kind: "away", to: remote, ms: skip.until - Date.now() });
+	}
+
+	/** The other side turned this device away: start nothing toward it for that long, and end what
+	 * was starting without moving to the relay. Its offers and relay data are still answered. */
+	private holdBack(remote: string, ms: unknown): void {
+		if (typeof ms !== "number" || !(ms > 0)) return;
+		const forMs = Math.min(ms, AWAY_MS);
+		this.heldBack.set(remote, { until: Date.now() + forMs });
+		this.early.delete(remote);
+		this.peers.get(remote)?.close();
+		this.opts.onStatus(`${short(remote)}: asked to stay away for ${Math.ceil(forMs / 60_000)} min`);
+	}
+
+	/** Let back. A hello set aside while held starts the connection now, in case it got here first. */
+	private comeBack(remote: string): void {
+		const held = this.heldBack.get(remote);
+		this.heldBack.delete(remote);
+		if (!held) return;
+		this.opts.onStatus(`${short(remote)}: let back`);
+		if (held.rtc !== undefined) void this.discover(remote, held.rtc);
+	}
+
+	private isHeld(remote: string): boolean {
+		const until = this.heldBack.get(remote)?.until ?? 0;
+		if (until > Date.now()) return true;
+		this.heldBack.delete(remote);
+		return false;
 	}
 
 	private async publish(obj: unknown): Promise<void> {
@@ -414,6 +465,7 @@ class Mesh {
 			total?: number;
 			chunk?: string;
 			relayTo?: unknown;
+			ms?: unknown;
 		};
 		try {
 			payload = JSON.parse(await decryptSignal(this.opts.groupKey, ev.content));
@@ -428,6 +480,8 @@ class Mesh {
 			return this.discover(ev.pubkey, payload.rtc === true);
 		}
 		if (payload.to && payload.to !== this.opts.signer.pubkeyHex) return;
+		if (payload.kind === "away") return this.holdBack(ev.pubkey, payload.ms);
+		if (payload.kind === "back") return this.comeBack(ev.pubkey);
 		if (payload.kind === "data") {
 			// Never accepted on a WebRTC-only mesh, so nothing can arrive through the relay either.
 			if (this.opts.webrtcOnly) return;
@@ -440,6 +494,11 @@ class Mesh {
 	// late joiner still learns us over the store-nothing relay.
 	private async discover(remote: string, remoteRtc: boolean): Promise<void> {
 		if (this.known.has(remote) || this.isSkipped(remote)) return;
+		if (this.isHeld(remote)) {
+			const held = this.heldBack.get(remote);
+			if (held) held.rtc = remoteRtc;
+			return;
+		}
 		this.known.add(remote);
 		this.opts.onPeerState?.(remote, "found");
 		this.sendHello();
@@ -469,7 +528,12 @@ class Mesh {
 	}
 
 	private async routeSignal(remote: string, signal: PeerSignal): Promise<void> {
-		if (this.isSkipped(remote) || this.viaRelay.has(remote)) return;
+		if (this.isSkipped(remote)) {
+			if (signal.kind === "offer") this.remindAway(remote);
+			return;
+		}
+		if (this.viaRelay.has(remote)) return;
+		if (signal.kind === "offer") this.heldBack.delete(remote);
 		let peer = this.peers.get(remote);
 		// An offer means the other side started over, so whatever is held for it is finished.
 		if (peer && signal.kind === "offer") {
@@ -515,9 +579,15 @@ class Mesh {
 			const iceServers = this.opts.getIceServers
 				? await this.opts.getIceServers((await this.client?.ticket()) ?? null)
 				: this.opts.iceServers;
-			// The pair may have moved to the relay, or been turned away, while the credentials were on
-			// their way.
-			if (this.stopped || this.viaRelay.has(remote) || this.isSkipped(remote)) return;
+			// The pair may have moved to the relay, or either side turned the other away, while the
+			// credentials were on their way.
+			if (
+				this.stopped ||
+				this.viaRelay.has(remote) ||
+				this.isSkipped(remote) ||
+				this.isHeld(remote)
+			)
+				return;
 			return this.openPeer(remote, initiator, iceServers);
 		})().finally(() => this.pendingPeers.delete(remote));
 		this.pendingPeers.set(remote, setup);
@@ -586,7 +656,8 @@ class Mesh {
 
 	/** The other side moved our pair to the relay: follow it, ending any WebRTC attempt of ours. */
 	private followToRelay(remote: string): void {
-		if (this.opts.webrtcOnly || this.isSkipped(remote) || this.stopped) return;
+		if (this.opts.webrtcOnly || this.isSkipped(remote) || this.isHeld(remote) || this.stopped)
+			return;
 		if (this.viaRelay.has(remote)) return;
 		this.viaRelay.add(remote);
 		this.early.delete(remote);
@@ -599,6 +670,7 @@ class Mesh {
 	// Idempotent + lazy so it works whichever arrives first, a peer's hello or its data.
 	private routeData(remote: string, frame: DataFrame): void {
 		if (this.isSkipped(remote)) return;
+		this.heldBack.delete(remote);
 		this.followToRelay(remote);
 		this.ensureRelayPeer(remote, this.opts.signer.pubkeyHex < remote).receive(frame);
 	}

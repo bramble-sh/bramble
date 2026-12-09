@@ -114,6 +114,25 @@ async function offering() {
 	return side;
 }
 
+/** Connected to HIGH over WebRTC, with `ice` minting each connection's credentials. */
+async function connected(ice: () => Promise<RTCIceServer[]> = async () => []) {
+	const side = await start(LOW, false, ice);
+	await deliver(HIGH, { kind: "hello", rtc: true });
+	await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(1));
+	engine(0).onOpen();
+	return side;
+}
+
+const sent = async (kind: string) => (await published()).filter((p) => p.kind === kind);
+
+/** HIGH told this side to stay away, ending the attempt that was on its way. */
+async function toldAway(ms = 60_000) {
+	const side = await offering();
+	await deliver(HIGH, { kind: "away", to: LOW, ms });
+	await vi.waitFor(() => expect(connection(0).close).toHaveBeenCalledTimes(1));
+	return side;
+}
+
 beforeEach(() => {
 	sockets.length = 0;
 	vi.stubGlobal("WebSocket", FakeSocket);
@@ -283,15 +302,6 @@ describe("a WebRTC connection that ends some other way", () => {
 });
 
 describe("a device turned away for a time", () => {
-	/** Connected to HIGH over WebRTC, with `ice` minting each connection's credentials. */
-	async function connected(ice: () => Promise<RTCIceServer[]>) {
-		const side = await start(LOW, false, ice);
-		await deliver(HIGH, { kind: "hello", rtc: true });
-		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(1));
-		engine(0).onOpen();
-		return side;
-	}
-
 	it("leaves a skipped peer alone until the time runs out", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		const ice = vi.fn(async (): Promise<RTCIceServer[]> => []);
@@ -330,6 +340,131 @@ describe("a device turned away for a time", () => {
 		await settle();
 
 		expect(createPeer).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("away and back", () => {
+	it("tells a peer it skips for a time to stay away", async () => {
+		const { sessions } = await connected();
+		sessions[0]?.skip?.(60_000, 1);
+		await vi.waitFor(async () => expect(await sent("away")).toHaveLength(1));
+		expect(await sent("away")).toEqual([{ kind: "away", to: HIGH, ms: 60_000 }]);
+
+		await deliver(OTHER, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
+		engine(1).onOpen();
+		sessions[1]?.skip?.();
+		await settle();
+		expect(await sent("away")).toHaveLength(1);
+	});
+
+	it("answers one later offer from a skipped peer, then stays quiet", async () => {
+		const { sessions } = await connected();
+		sessions[0]?.skip?.(60_000, 1);
+		for (const sdp of ["one", "two", "three"]) {
+			await deliver(HIGH, { kind: "offer", to: LOW, sdp });
+			await settle();
+		}
+
+		const told = await sent("away");
+		expect(told).toHaveLength(2);
+		expect(told[1]).toMatchObject({ kind: "away", to: HIGH });
+		expect(told[1]?.ms).toBeGreaterThan(0);
+		expect(told[1]?.ms).toBeLessThanOrEqual(60_000);
+		expect(createPeer).toHaveBeenCalledTimes(1);
+	});
+
+	it("an offering device told away holds back without the relay fallback", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { sessions, status } = await toldAway();
+
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await settle();
+		expect(createPeer).toHaveBeenCalledTimes(1);
+		expect(sessions).toHaveLength(0);
+		expect(status).not.toContain(`${HIGH.slice(0, 8)}: no direct connection, using the relay`);
+		expect(await sent("data")).toHaveLength(0);
+		expect(await lastHello()).not.toHaveProperty("relayTo");
+
+		vi.setSystemTime(Date.now() + 61_000);
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
+	});
+
+	it("drops its own setup that was waiting on ICE when away came", async () => {
+		let release: ((servers: RTCIceServer[]) => void) | undefined;
+		await start(LOW, false, () => new Promise((resolve) => (release = resolve)));
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(release).toBeDefined());
+
+		await deliver(HIGH, { kind: "away", to: LOW, ms: 60_000 });
+		await settle();
+		release?.([]);
+		await settle();
+
+		expect(createPeer).not.toHaveBeenCalled();
+	});
+
+	it("a held-back device doesn't follow a hello that names it", async () => {
+		const { sessions } = await toldAway();
+		await deliver(HIGH, { kind: "hello", rtc: true, relayTo: [LOW] });
+		await settle();
+		expect(sessions).toHaveLength(0);
+	});
+
+	it("a device told back comes straight back", async () => {
+		await toldAway();
+		await deliver(HIGH, { kind: "back", to: LOW });
+		await settle();
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
+		await settle();
+		expect(createPeer).toHaveBeenCalledTimes(2);
+	});
+
+	it("comes back on a back that arrives after the hello sent with it", async () => {
+		await toldAway();
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await settle();
+		expect(createPeer).toHaveBeenCalledTimes(1);
+
+		await deliver(HIGH, { kind: "back", to: LOW });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
+		await settle();
+		expect(createPeer).toHaveBeenCalledTimes(2);
+	});
+
+	it("a held-back device still answers an offer from that peer", async () => {
+		await start(LOW);
+		await deliver(HIGH, { kind: "away", to: LOW, ms: 60_000 });
+		await settle();
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await settle();
+		expect(createPeer).not.toHaveBeenCalled();
+
+		await deliver(HIGH, { kind: "offer", to: LOW, sdp: "come in" });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(1));
+		expect(engine(0).initiator).toBe(false);
+
+		// The hold is over: once that connection drops, a hello is answered as usual.
+		engine(0).onOpen();
+		engine(0).onClose();
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
+	});
+
+	it("honours an away of at most an hour", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		await toldAway(86_400_000);
+
+		vi.setSystemTime(Date.now() + 59 * 60_000);
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await settle();
+		expect(createPeer).toHaveBeenCalledTimes(1);
+
+		vi.setSystemTime(Date.now() + 2 * 60_000);
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
 	});
 });
 

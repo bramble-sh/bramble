@@ -415,6 +415,21 @@ fails first, moves the pair to relay-forward for the rest of the session, and th
 see [firefox-port.md](firefox-port.md), "Firefox P2P transport". Connections the mesh closes itself
 (a newer offer, a skip, stopping) don't count. The blob session is WebRTC-only and keeps the 60 s.
 
+**A device turned away is left alone, and told so.** A device that isn't in the roster and isn't
+heard now (declined, revoked, a full line, a wait after its last hearing, or a session that holds no
+hearings) used to be closed plainly, so its next hello set the connection up again, with new TURN
+credentials each time, for as long as both ran; and when it was the side offering, the offer nobody
+answered moved the pair to the relay. Now the session skips it for the time the hearing gate gives, at
+most an hour (`PeerSession.skip(forMs, roster)`): its hellos, offers, candidates and relay data are
+ignored, and a setup still waiting on ICE is dropped. It is told with an addressed `away` carrying the
+time, said once more to its first offer after that in case the first was lost. A device told `away`
+starts nothing toward the sender until the time is up, ends what it was starting without the relay
+fallback, and still answers the sender's offers and relay data, which end the wait. While a device is
+left alone, roster-sync (every 4 s) and blob-sync (every 10 s) read the roster, and one unlike the
+roster the decision was made against ends the wait at once: a `back` to each such device, then one
+hello. One waiting in line is still closed plainly, so it keeps its place. Builds without `away` and
+`back` drop them, or take one as an empty candidate on a connection that is ending anyway.
+
 **Sync now restarts by hand.** Settings, Sync has a **Sync now** button (issue #230) that does what an
 unlock does, without the lock: it stops this vault's sessions and starts them again, so every peer is
 dropped and found afresh. A pairing in progress is left alone (the extension sends a roster stop, not

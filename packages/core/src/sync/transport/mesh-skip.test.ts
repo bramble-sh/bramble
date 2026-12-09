@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildSignalEvent, encryptSignal } from "..";
+import { buildSignalEvent, decryptSignal, encryptSignal } from "..";
 import { joinMesh, type PeerSession } from "./mesh";
 import { chunkMessage, padMessage } from "./relay-channel";
 
@@ -104,6 +104,17 @@ async function deliverData(socket: FakeSocket, from: string, text: string): Prom
 	for (const frame of chunkMessage(0, padMessage(text))) {
 		await deliver(socket, from, { kind: "data", to: SELF, ...frame });
 	}
+}
+
+/** Everything the mesh published, decrypted. */
+async function published(): Promise<Record<string, unknown>[]> {
+	const out: Record<string, unknown>[] = [];
+	for (const frame of sockets[0]?.sent ?? []) {
+		if (!frame.startsWith("[")) continue;
+		const msg = JSON.parse(frame);
+		if (msg[0] === "EVENT") out.push(JSON.parse(await decryptSignal(GROUP_KEY, msg[1].content)));
+	}
+	return out;
 }
 
 /** Joined, with a relay peer for each remote that said hello. */
@@ -212,6 +223,27 @@ describe("a peer turned away for a time", () => {
 
 		peer(B).skip?.();
 		expect(m.turningAway()).toBe(false);
+	});
+
+	it("letBack tells each device back and sends one hello", async () => {
+		const { m, peer } = await meshWith(A, B);
+		peer(A).skip?.(3_600_000, 1);
+		peer(B).skip?.(3_600_000, 1);
+		await settle();
+		const hellos = (await published()).filter((p) => p.kind === "hello").length;
+
+		m.letBack(2);
+		await settle();
+
+		const out = await published();
+		const backs = out.filter((p) => p.kind === "back");
+		expect(backs.map((p) => p.to).sort()).toEqual([A, B]);
+		expect(backs.every((p) => Object.keys(p).length === 2)).toBe(true);
+		expect(out.filter((p) => p.kind === "hello")).toHaveLength(hellos + 1);
+
+		m.letBack(3);
+		await settle();
+		expect(await published()).toHaveLength(out.length);
 	});
 
 	it("forgets skips that ran out", async () => {
