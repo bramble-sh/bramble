@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { hexToBase64, hexToBytes } from "../../util/bytes";
 import { sha256Hex } from "../../util/hash";
 import type { Channel } from "./channel";
@@ -100,6 +100,29 @@ describe("startMeshSession", () => {
 		j.opts()?.onPeer(fakePeer);
 		await new Promise((r) => setTimeout(r, 0));
 		expect(logs.some((l) => l.startsWith("peer error:"))).toBe(true);
+	});
+
+	it("hands on the joined mesh's turningAway and letBack", async () => {
+		const letBack = vi.fn();
+		const session = await startMeshSession({
+			...base,
+			join: async () => ({ stop: () => {}, turningAway: () => true, letBack }),
+		});
+
+		expect(session.turningAway?.()).toBe(true);
+		session.letBack?.(42);
+		expect(letBack).toHaveBeenCalledTimes(1);
+		expect(letBack).toHaveBeenCalledWith(42);
+	});
+
+	it("has neither for a local peer source", async () => {
+		const session = await startMeshSession({
+			...base,
+			peerSource: async () => ({ stop: () => {} }),
+		});
+
+		expect(session.turningAway).toBeUndefined();
+		expect(session.letBack).toBeUndefined();
 	});
 
 	it("stops the mesh and runs onStop once, idempotently", async () => {

@@ -38,7 +38,13 @@ export interface MeshSession {
 	/** Push this device's current payload to all peers now, rather than waiting for the rebroadcast
 	 * tick. Populated by roster-sync (ongoing sync); enrollment sessions omit it. */
 	broadcastNow?(): Promise<void>;
+	/** See Mesh.turningAway. Absent for a local peer source, which turns nobody away for a time. */
+	turningAway?(): boolean;
+	/** See Mesh.letBack. */
+	letBack?(roster: number): void;
 }
+
+type Joined = Stoppable & Partial<Pick<Mesh, "turningAway" | "letBack">>;
 
 export interface MeshSessionOptions {
 	relayUrl: string;
@@ -61,7 +67,7 @@ export interface MeshSessionOptions {
 	/** Caller cleanup beyond the mesh, e.g. a re-broadcast timer. Run once on stop(). */
 	onStop?: () => void;
 	/** The mesh joiner; overridden in tests with a fake. */
-	join?: (opts: MeshOptions) => Promise<Stoppable>;
+	join?: (opts: MeshOptions) => Promise<Joined>;
 	fetchIce?: (iceUrl: string, ticket?: string | null) => Promise<RTCIceServer[]>;
 	/** Take peers from here instead of the relay mesh. `relayUrl`, `groupKeyB64`, `iceUrl` and
 	 * `roomLabel` are then unused: there is no room to join and no signalling to do. */
@@ -88,7 +94,7 @@ export async function startMeshSession(opts: MeshSessionOptions): Promise<MeshSe
 			},
 		};
 	}
-	const join: (opts: MeshOptions) => Promise<Stoppable> = opts.join ?? joinMesh;
+	const join: (opts: MeshOptions) => Promise<Joined> = opts.join ?? joinMesh;
 	const fetchIce = opts.fetchIce ?? fetchIceServers;
 	const mesh = await join({
 		relayUrl: opts.relayUrl,
@@ -118,6 +124,8 @@ export async function startMeshSession(opts: MeshSessionOptions): Promise<MeshSe
 			opts.onStop?.();
 			mesh.stop();
 		},
+		turningAway: mesh.turningAway?.bind(mesh),
+		letBack: mesh.letBack?.bind(mesh),
 	};
 }
 

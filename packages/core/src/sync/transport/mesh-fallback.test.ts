@@ -134,6 +134,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	for (const mesh of meshes.splice(0)) mesh.stop();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 
@@ -278,6 +279,57 @@ describe("a WebRTC connection that ends some other way", () => {
 		mesh.stop();
 		expect(connection(0).close).toHaveBeenCalledTimes(1);
 		expect(sessions).toHaveLength(0);
+	});
+});
+
+describe("a device turned away for a time", () => {
+	/** Connected to HIGH over WebRTC, with `ice` minting each connection's credentials. */
+	async function connected(ice: () => Promise<RTCIceServer[]>) {
+		const side = await start(LOW, false, ice);
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(1));
+		engine(0).onOpen();
+		return side;
+	}
+
+	it("leaves a skipped peer alone until the time runs out", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const ice = vi.fn(async (): Promise<RTCIceServer[]> => []);
+		const { sessions } = await connected(ice);
+		sessions[0]?.skip?.(60_000, 1);
+
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await deliver(HIGH, { kind: "offer", to: LOW, sdp: "an offer" });
+		await deliver(HIGH, { kind: "candidate", to: LOW, candidate: { candidate: "c" } });
+		await settle();
+		expect(createPeer).toHaveBeenCalledTimes(1);
+		expect(ice).toHaveBeenCalledTimes(1);
+
+		vi.setSystemTime(Date.now() + 61_000);
+		await deliver(HIGH, { kind: "offer", to: LOW, sdp: "a later offer" });
+		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));
+		await settle();
+		expect(ice).toHaveBeenCalledTimes(2);
+		// Only the offer: the candidate sent while it was turned away wasn't kept for later.
+		expect(connection(1).handleSignal).toHaveBeenCalledTimes(1);
+	});
+
+	it("drops a setup that was waiting on ICE when the skip came", async () => {
+		let release: ((servers: RTCIceServer[]) => void) | undefined;
+		const ice = vi
+			.fn<() => Promise<RTCIceServer[]>>()
+			.mockResolvedValueOnce([])
+			.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+		const { sessions } = await connected(ice);
+
+		// It started over while this side was still deciding about it.
+		await deliver(HIGH, { kind: "offer", to: LOW, sdp: "a new offer" });
+		await vi.waitFor(() => expect(release).toBeDefined());
+		sessions[0]?.skip?.(60_000, 1);
+		release?.([]);
+		await settle();
+
+		expect(createPeer).toHaveBeenCalledTimes(1);
 	});
 });
 
