@@ -1214,7 +1214,10 @@ S3 secret (VEK-wrapped, or in the OS store on desktop).
   (`forAuthenticatingTransport`) and retry a 401 once, after Rust drops the refused token. So a
   vault backs up on schedule while locked, which the extension can't. Rust replies now carry
   headers, for Drive's `Location`. A newer sign-in replaces one abandoned in the browser, and
-  one left alone fails after ten minutes.
+  one left alone fails after ten minutes. The listener reads each connection on its own, for
+  up to five seconds, and answers anything without the sign-in's `state` with a 400 and keeps
+  waiting. So another program on the machine can neither end a sign-in nor stall it by
+  connecting and saying nothing.
 - **Dropbox's port is fixed.** Dropbox matches a loopback redirect's port, so desktop signs in on
   `http://127.0.0.1:53682/`, registered (with `http://localhost:53682/`) in the Dropbox App
   Console. Google takes any port. A busy 53682 fails with a message naming it.

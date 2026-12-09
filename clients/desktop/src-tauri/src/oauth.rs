@@ -223,37 +223,77 @@ async fn respond(stream: &mut TcpStream, status: &str, signed_in: bool) {
     let _ = stream.shutdown().await;
 }
 
-/// Wait for the provider to send the browser back with a code for `state`. Other requests (a
-/// favicon) are answered and ignored; a wrong state or a refusal ends the sign-in.
+/// How long one connection to the sign-in listener may take to send its request.
+const REQUEST_MS: u64 = if cfg!(test) { 300 } else { 5_000 };
+
+/// What one connection to the sign-in listener asked for, once it gave the right `state`.
+type Answer = (TcpStream, HashMap<String, String>);
+
+/// Read one connection's request under its own deadline. A request that isn't the provider's
+/// redirect (a favicon), or that gives the wrong `state`, is answered here and goes no further.
+async fn screen(mut stream: TcpStream, state: &str) -> Option<Answer> {
+    let target = tokio::time::timeout(
+        Duration::from_millis(REQUEST_MS),
+        request_target(&mut stream),
+    )
+    .await
+    .ok()??;
+    let url = reqwest::Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
+    let q: HashMap<String, String> = url.query_pairs().into_owned().collect();
+    if !q.contains_key("code") && !q.contains_key("error") {
+        respond(&mut stream, "404 Not Found", false).await;
+        return None;
+    }
+    if q.get("state").map(String::as_str) != Some(state) {
+        respond(&mut stream, "400 Bad Request", false).await;
+        return None;
+    }
+    Some((stream, q))
+}
+
+/// Ends a task when dropped: a sign-in that is replaced or times out lets go of its port.
+struct Stop(tauri::async_runtime::JoinHandle<()>);
+
+impl Drop for Stop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Wait for the provider to send the browser back with a code for `state`. Each connection is
+/// read on its own, so one that says nothing holds up no other. Anything without the right
+/// `state` is answered and ignored; a refusal with it ends the sign-in.
 pub async fn await_code(listener: TcpListener, state: &str, wait: Duration) -> Res<String> {
-    let sign_in = async {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Res<Answer>>();
+    let expected = state.to_string();
+    let _accepting = Stop(tauri::async_runtime::spawn(async move {
         loop {
-            let (mut stream, _) = listener
-                .accept()
-                .await
-                .map_err(|e| format!("sign-in listener: {e}"))?;
-            let Some(target) = request_target(&mut stream).await else {
-                continue;
+            let stream = match listener.accept().await {
+                Ok((stream, _)) => stream,
+                Err(e) => {
+                    let _ = tx.send(Err(format!("sign-in listener: {e}")));
+                    return;
+                }
             };
-            let Ok(url) = reqwest::Url::parse(&format!("http://127.0.0.1{target}")) else {
-                continue;
-            };
-            let q: HashMap<String, String> = url.query_pairs().into_owned().collect();
-            if !q.contains_key("code") && !q.contains_key("error") {
-                respond(&mut stream, "404 Not Found", false).await;
-                continue;
-            }
-            if q.get("state").map(String::as_str) != Some(state) {
-                respond(&mut stream, "400 Bad Request", false).await;
-                return Err("Sign-in could not be verified (state mismatch).".to_string());
-            }
-            if let Some(error) = q.get("error") {
-                respond(&mut stream, "200 OK", false).await;
-                return Err(format!("Sign-in was cancelled or failed: {error}"));
-            }
-            respond(&mut stream, "200 OK", true).await;
-            return Ok(q["code"].clone());
+            let (tx, expected) = (tx.clone(), expected.clone());
+            tauri::async_runtime::spawn(async move {
+                if let Some(answer) = screen(stream, &expected).await {
+                    let _ = tx.send(Ok(answer));
+                }
+            });
         }
+    }));
+    let sign_in = async {
+        let (mut stream, q) = rx
+            .recv()
+            .await
+            .ok_or_else(|| "sign-in listener closed".to_string())??;
+        if let Some(error) = q.get("error") {
+            respond(&mut stream, "200 OK", false).await;
+            return Err(format!("Sign-in was cancelled or failed: {error}"));
+        }
+        respond(&mut stream, "200 OK", true).await;
+        Ok(q["code"].clone())
     };
     tokio::time::timeout(wait, sign_in)
         .await
@@ -591,20 +631,74 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_wrong_state() {
+    fn refuses_a_wrong_state_and_keeps_waiting() {
         block_on(async {
             let (listener, redirect) = bind(Provider::Gdrive).await.unwrap();
             let addr = addr_of(&redirect);
-            let client =
-                tauri::async_runtime::spawn(async move { get(&addr, "/?state=evil&code=C").await });
-            let err = await_code(listener, "s", Duration::from_secs(5))
+            let client = tauri::async_runtime::spawn(async move {
+                let refused = [
+                    get(&addr, "/?state=evil&code=C").await,
+                    get(&addr, "/?error=Visit%20evil.example&state=evil").await,
+                ];
+                (refused, get(&addr, "/?state=s&code=C3").await)
+            });
+            let code = await_code(listener, "s", Duration::from_secs(5))
                 .await
-                .unwrap_err();
-            assert!(err.contains("could not be verified"), "{err}");
-            assert!(client
+                .unwrap();
+            assert_eq!(code, "C3");
+            let (refused, signed_in) = client.await.unwrap();
+            for reply in refused {
+                assert!(reply.starts_with("HTTP/1.1 400"), "{reply}");
+                assert!(reply.contains(&crate::i18n::t("oauth.not_signed_in")));
+            }
+            assert!(signed_in.contains(&crate::i18n::t("oauth.signed_in")));
+        });
+    }
+
+    #[test]
+    fn a_connection_that_says_nothing_holds_up_no_other_and_is_closed() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        block_on(async {
+            let (listener, redirect) = bind(Provider::Gdrive).await.unwrap();
+            let addr = addr_of(&redirect);
+            let client = tauri::async_runtime::spawn(async move {
+                let silent = tokio::net::TcpStream::connect(&addr).await.unwrap();
+                let mut partial = tokio::net::TcpStream::connect(&addr).await.unwrap();
+                partial
+                    .write_all(b"GET /?state=s&code=X HTTP/1.1\r\n")
+                    .await
+                    .unwrap();
+                get(&addr, "/?state=s&code=C4").await;
+                [silent, partial]
+            });
+            let started = std::time::Instant::now();
+            let code = await_code(listener, "s", Duration::from_secs(5))
                 .await
-                .unwrap()
-                .contains(&crate::i18n::t("oauth.not_signed_in")));
+                .unwrap();
+            assert_eq!(code, "C4");
+            assert!(started.elapsed() < Duration::from_millis(REQUEST_MS));
+            for mut held in client.await.unwrap() {
+                let mut buf = [0u8; 64];
+                let read = tokio::time::timeout(Duration::from_secs(2), held.read(&mut buf)).await;
+                assert!(matches!(read, Ok(Ok(0)) | Ok(Err(_))), "{read:?}");
+            }
+        });
+    }
+
+    #[test]
+    fn a_sign_in_that_ends_lets_go_of_its_port() {
+        block_on(async {
+            let (listener, redirect) = bind(Provider::Gdrive).await.unwrap();
+            let addr = addr_of(&redirect);
+            let waiting = await_code(listener, "s", Duration::from_secs(5));
+            assert!(tokio::time::timeout(Duration::from_millis(50), waiting)
+                .await
+                .is_err());
+            let deadline = std::time::Instant::now() + Duration::from_secs(2);
+            while tokio::net::TcpStream::connect(&addr).await.is_ok() {
+                assert!(std::time::Instant::now() < deadline, "still listening");
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
         });
     }
 
