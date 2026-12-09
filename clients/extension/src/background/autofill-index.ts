@@ -1040,8 +1040,8 @@ async function autofillQuery(
 		if (hasLogin) {
 			result.aliasReady = result.locked ? await aliasConfiguredAnywhere() : await aliasAvailable();
 		}
-		// Sliding session: any autofill activity extends the timer.
-		if (!result.locked) await scheduleAutoLock();
+		// Not a sliding-session touch: a page can make its content script query at will, so only
+		// a fill (a pick) pushes auto-lock back.
 		if (!autofillSessionIsStable(generation)) return { ok: false, error: "unavailable" };
 		return { ok: true, data: result };
 	} catch {

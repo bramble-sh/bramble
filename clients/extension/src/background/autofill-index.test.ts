@@ -398,6 +398,25 @@ describe("AUTOFILL_QUERY direct response transport", () => {
 		);
 		expect(bg.state.tabMessages.find((m) => m.message.type === "AUTOFILL_MATCHES")).toBeUndefined();
 	});
+
+	// A page can make its content script query as often as it likes (focus a field from script,
+	// swap the form), so a query must not count as use: it would hold the vault open for good.
+	it("does not push back auto-lock; a fill does", async () => {
+		const bg = await unlockedWithIndex();
+		delete bg.state.alarms["vault:autolock"];
+		const { resp } = await bg.send(
+			{ type: "AUTOFILL_QUERY", hasLogin: true },
+			pageSender("example.com", 42),
+		);
+		expect(resp.ok).toBe(true);
+		expect(bg.state.alarms["vault:autolock"]).toBeUndefined();
+
+		await bg.send(
+			{ type: "AUTOFILL_SELECT", payload: { entryId: "login1" } },
+			pageSender("example.com", 42),
+		);
+		expect(bg.state.alarms["vault:autolock"]).toBeDefined();
+	});
 });
 
 describe("exact logins on one host, told apart by port (#131)", () => {
