@@ -12,7 +12,10 @@
 //! Chrome passes the calling extension's origin as argv[1]. It is not forwarded, because a
 //! local process can run this binary directly with any argv it likes, so it would be no more
 //! trustworthy than the label the extension already sends. It is left available for a future
-//! parent-process check, which is the version of this that would carry weight. See
+//! parent-process check, which is the version of this that would carry weight.
+//!
+//! What it does check is the other end: on macOS a signed proxy relays only to an app Bramble's
+//! team signed (`ipc::peer_is_app`), so a socket put in the app's place gets nothing. See
 //! docs/desktop-port.md.
 
 use std::{
@@ -88,6 +91,13 @@ fn main() -> ExitCode {
         report_unavailable();
         return ExitCode::FAILURE;
     };
+    // Something running as this user could have put its own socket where the app's was. A
+    // signed proxy relays only to the app its team signed.
+    if !ipc::peer_is_app(&socket) {
+        eprintln!("bramble-proxy: what answered at {} is not Bramble", root.display());
+        report_unavailable();
+        return ExitCode::FAILURE;
+    }
     let Ok(socket_out) = ipc::try_clone(&socket) else {
         eprintln!("bramble-proxy: could not split the socket");
         return ExitCode::FAILURE;

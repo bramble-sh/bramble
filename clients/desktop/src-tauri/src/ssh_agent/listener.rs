@@ -71,7 +71,7 @@ pub fn listen(
     let address = ipc::named_endpoint(root, SSH_AGENT_NAME);
 
     stop(root);
-    let listener = ipc::Listener::bind_named(root, SSH_AGENT_NAME)
+    let mut listener = ipc::Listener::bind_named(root, SSH_AGENT_NAME)
         .map_err(|e| ListenError::Bind(e.to_string()))?;
     let stopped = Arc::new(AtomicBool::new(false));
     let open = Arc::new(AtomicUsize::new(0));

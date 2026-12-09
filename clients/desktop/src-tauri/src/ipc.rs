@@ -34,8 +34,11 @@ use std::{
 // is the app's and not the proxy's. Both are unused in some of the four builds this file is
 // compiled into.
 #[allow(unused_imports)]
+#[cfg(target_os = "macos")]
+pub use unix::peer_satisfies;
+#[allow(unused_imports)]
 #[cfg(unix)]
-pub use unix::{endpoint as unix_endpoint, named_endpoint, Listener, Stream};
+pub use unix::{endpoint as unix_endpoint, named_endpoint, peer_is_app, Listener, Stream};
 
 #[allow(unused_imports)]
 #[cfg(windows)]
@@ -94,7 +97,20 @@ mod unix {
     /// with.
     pub type Stream = UnixStream;
 
-    pub struct Listener(UnixListener);
+    /// How often a listener checks its socket file is still the one it bound.
+    const WATCH_MS: i32 = if cfg!(test) { 50 } else { 3_000 };
+
+    pub struct Listener {
+        socket: UnixListener,
+        path: PathBuf,
+        /// The socket file this bound, by device and inode.
+        file: Option<(u64, u64)>,
+    }
+
+    fn file_at(path: &Path) -> Option<(u64, u64)> {
+        use std::os::unix::fs::MetadataExt;
+        fs::symlink_metadata(path).ok().map(|m| (m.dev(), m.ino()))
+    }
 
     /// The socket file: the data directory plus one name.
     pub fn endpoint(root: &Path) -> PathBuf {
@@ -119,6 +135,14 @@ mod unix {
         }
 
         fn bind_path(path: &Path) -> io::Result<Self> {
+            Ok(Self {
+                socket: Self::bind_socket(path)?,
+                path: path.to_path_buf(),
+                file: file_at(path),
+            })
+        }
+
+        fn bind_socket(path: &Path) -> io::Result<UnixListener> {
             if path.exists() {
                 fs::remove_file(path)?;
             }
@@ -126,11 +150,49 @@ mod unix {
             // Owner-only. Does not stop a process running as this user, which is the threat
             // the pairing handshake exists for; it stops every *other* account on the machine.
             fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
-            Ok(Self(listener))
+            Ok(listener)
         }
 
-        pub fn incoming(&self) -> impl Iterator<Item = io::Result<Stream>> + '_ {
-            self.0.incoming()
+        pub fn incoming(&mut self) -> impl Iterator<Item = io::Result<Stream>> + '_ {
+            std::iter::from_fn(move || Some(self.accept()))
+        }
+
+        /// The next connection. While none comes, the socket file is checked every few seconds:
+        /// a program running as this user can delete it and bind its own in its place, and
+        /// every browser would reach that one until the app restarted. Bound again here instead.
+        fn accept(&mut self) -> io::Result<Stream> {
+            use std::os::fd::AsRawFd;
+            loop {
+                let mut ready = libc::pollfd {
+                    fd: self.socket.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                };
+                // SAFETY: one pollfd for a descriptor this listener owns.
+                let n = unsafe { libc::poll(&mut ready, 1, WATCH_MS) };
+                if n > 0 {
+                    return self.socket.accept().map(|(stream, _)| stream);
+                }
+                if n < 0 {
+                    let e = io::Error::last_os_error();
+                    if e.kind() != io::ErrorKind::Interrupted {
+                        return Err(e);
+                    }
+                }
+                if file_at(&self.path) != self.file {
+                    log::error!(
+                        "{} was replaced or removed by something other than Bramble; binding it again",
+                        self.path.display()
+                    );
+                    match Self::bind_socket(&self.path) {
+                        Ok(socket) => {
+                            self.socket = socket;
+                            self.file = file_at(&self.path);
+                        }
+                        Err(e) => log::error!("{}: {e}", self.path.display()),
+                    }
+                }
+            }
         }
     }
 
@@ -140,6 +202,80 @@ mod unix {
 
     pub fn connect_named(root: &Path, name: &str) -> io::Result<Stream> {
         UnixStream::connect(named_endpoint(root, name))
+    }
+
+    /// Whether the process at the other end of `stream` satisfies `requirement`, from the audit
+    /// token the kernel recorded when it connected (a pid could be reused by then).
+    #[cfg(target_os = "macos")]
+    pub fn peer_satisfies(stream: &UnixStream, requirement: &str) -> bool {
+        use core_foundation::{base::TCFType, data::CFData};
+        use security_framework::os::macos::code_signing::{
+            Flags, GuestAttributes, SecCode, SecRequirement,
+        };
+        use std::{ffi::c_int, os::fd::AsRawFd, str::FromStr};
+
+        // <sys/un.h>: SOL_LOCAL, LOCAL_PEERTOKEN; an audit_token_t is eight u32s.
+        const SOL_LOCAL: c_int = 0;
+        const LOCAL_PEERTOKEN: c_int = 6;
+        let mut token = [0u8; 32];
+        let mut len = token.len() as libc::socklen_t;
+        // SAFETY: the buffer and its length describe the same 32 bytes.
+        let got = unsafe {
+            libc::getsockopt(
+                stream.as_raw_fd(),
+                SOL_LOCAL,
+                LOCAL_PEERTOKEN,
+                token.as_mut_ptr().cast(),
+                &mut len,
+            )
+        };
+        if got != 0 || len as usize != token.len() {
+            return false;
+        }
+        let Ok(requirement) = SecRequirement::from_str(requirement) else {
+            return false;
+        };
+        let token = CFData::from_buffer(&token);
+        let mut attrs = GuestAttributes::new();
+        attrs.set_audit_token(token.as_concrete_TypeRef());
+        SecCode::copy_guest_with_attribues(None, &attrs, Flags::NONE)
+            .and_then(|code| code.check_validity(Flags::NONE, &requirement))
+            .is_ok()
+    }
+
+    /// Code Bramble's team signed.
+    #[cfg(target_os = "macos")]
+    pub(super) const TEAM: &str =
+        r#"anchor apple generic and certificate leaf[subject.OU] = "BHGR3PP64J""#;
+
+    /// The app, as Bramble's team signs it.
+    #[cfg(target_os = "macos")]
+    pub const APP: &str = r#"anchor apple generic and identifier "app.bramble.desktop" and certificate leaf[subject.OU] = "BHGR3PP64J""#;
+
+    /// Whether the app at the other end of `stream` is the app, for the proxy to check before it
+    /// relays a byte. Only a proxy Bramble's team signed holds the app to that signature: an
+    /// unsigned build (development, Nix) has nothing to hold it to.
+    #[cfg(target_os = "macos")]
+    pub fn peer_is_app(stream: &UnixStream) -> bool {
+        use security_framework::os::macos::code_signing::{Flags, SecCode, SecRequirement};
+        use std::str::FromStr;
+        let signed = SecRequirement::from_str(TEAM).is_ok_and(|team| {
+            SecCode::for_self(Flags::NONE)
+                .is_ok_and(|me| me.check_validity(Flags::NONE, &team).is_ok())
+        });
+        relays_to(signed, stream)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn relays_to(signed: bool, stream: &UnixStream) -> bool {
+        !signed || peer_satisfies(stream, APP)
+    }
+
+    /// Linux has no signature to check, and a process running as this user can already trace
+    /// the app or point the browser at a host of its own: see docs/desktop-port.md.
+    #[cfg(not(target_os = "macos"))]
+    pub fn peer_is_app(_stream: &UnixStream) -> bool {
+        true
     }
 }
 
@@ -201,7 +337,7 @@ mod windows {
             Ok(Self(listener))
         }
 
-        pub fn incoming(&self) -> impl Iterator<Item = io::Result<Stream>> + '_ {
+        pub fn incoming(&mut self) -> impl Iterator<Item = io::Result<Stream>> + '_ {
             self.0.incoming()
         }
     }
@@ -325,6 +461,12 @@ pub fn connect(root: &Path) -> io::Result<Stream> {
     }
 }
 
+/// A named pipe can't be taken from under the app (see `the_pipe_name_cannot_be_taken_twice`).
+#[cfg(windows)]
+pub fn peer_is_app(_stream: &Stream) -> bool {
+    true
+}
+
 /// Dial a named endpoint under `root`, such as the SSH agent's.
 pub fn connect_named(root: &Path, name: &str) -> io::Result<Stream> {
     #[cfg(unix)]
@@ -394,7 +536,7 @@ mod tests_windows {
     #[test]
     fn a_named_pipe_takes_a_connection() {
         let dir = tempfile::tempdir().unwrap();
-        let listener = Listener::bind_named(dir.path(), "ssh-agent").expect("bind");
+        let mut listener = Listener::bind_named(dir.path(), "ssh-agent").expect("bind");
         let server = std::thread::spawn(move || {
             let mut conn = listener.incoming().next().unwrap().unwrap();
             let mut buf = [0u8; 2];
@@ -411,7 +553,7 @@ mod tests_windows {
         // Covers the whole creation path: the SID lookup, the SDDL parse, the pipe, and a
         // client dialing the name the other end derived independently.
         let dir = tempfile::tempdir().unwrap();
-        let listener = Listener::bind(dir.path()).expect("bind");
+        let mut listener = Listener::bind(dir.path()).expect("bind");
 
         let server = std::thread::spawn(move || {
             let mut conn = listener
@@ -475,6 +617,99 @@ mod tests {
             root.join("ssh-agent.sock")
         );
         assert_eq!(unix_endpoint(root), root.join("bramble.sock"));
+    }
+
+    /// Serve `listener` on a thread, answering each connection with "ours", until one says "q".
+    #[cfg(unix)]
+    fn answer_as_ours(mut listener: Listener) -> std::thread::JoinHandle<()> {
+        use std::io::{Read, Write};
+        std::thread::spawn(move || {
+            for mut conn in listener.incoming().flatten() {
+                let _ = conn.write_all(b"ours");
+                let mut said = [0u8; 1];
+                if conn.read_exact(&mut said).is_ok() && &said == b"q" {
+                    return;
+                }
+            }
+        })
+    }
+
+    /// Whether a connection to the endpoint under `root` reaches `answer_as_ours` within 3 s.
+    #[cfg(unix)]
+    fn reaches_ours(root: &Path) -> bool {
+        use std::io::Read;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while std::time::Instant::now() < deadline {
+            if let Ok(mut conn) = connect(root) {
+                let _ = conn.set_read_timeout(Some(std::time::Duration::from_millis(100)));
+                let mut got = [0u8; 4];
+                if conn.read_exact(&mut got).is_ok() && &got == b"ours" {
+                    return true;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        false
+    }
+
+    #[cfg(unix)]
+    fn stop(root: &Path, server: std::thread::JoinHandle<()>) {
+        use std::io::{Read, Write};
+        let mut conn = connect(root).unwrap();
+        let mut got = [0u8; 4];
+        conn.read_exact(&mut got).unwrap();
+        conn.write_all(b"q").unwrap();
+        server.join().unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_socket_put_in_the_apps_place_is_taken_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let server = answer_as_ours(Listener::bind(dir.path()).unwrap());
+        assert!(reaches_ours(dir.path()));
+
+        let path = unix_endpoint(dir.path());
+        std::fs::remove_file(&path).unwrap();
+        let _theirs = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        assert!(reaches_ours(dir.path()));
+        stop(dir.path(), server);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_removed_socket_is_bound_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let server = answer_as_ours(Listener::bind_named(dir.path(), "ssh-agent").unwrap());
+        std::fs::remove_file(named_endpoint(dir.path(), "ssh-agent")).unwrap();
+        let back = (0..100).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            named_endpoint(dir.path(), "ssh-agent").exists()
+        });
+        assert!(back);
+        let mut conn = connect_named(dir.path(), "ssh-agent").unwrap();
+        let mut got = [0u8; 4];
+        std::io::Read::read_exact(&mut conn, &mut got).unwrap();
+        assert_eq!(&got, b"ours");
+        std::io::Write::write_all(&mut conn, b"q").unwrap();
+        server.join().unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn only_a_signed_proxy_holds_the_app_to_its_signature() {
+        use security_framework::os::macos::code_signing::SecRequirement;
+        use std::str::FromStr;
+        for requirement in [unix::APP, unix::TEAM] {
+            SecRequirement::from_str(requirement).unwrap();
+        }
+        let (ours, _theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+        // This test binary is not the app, and not signed by Bramble's team either, so it has
+        // no signature to hold the other end to.
+        assert!(!peer_satisfies(&ours, unix::APP));
+        assert!(peer_is_app(&ours));
+        assert!(unix::relays_to(false, &ours));
+        assert!(!unix::relays_to(true, &ours));
     }
 
     #[cfg(windows)]

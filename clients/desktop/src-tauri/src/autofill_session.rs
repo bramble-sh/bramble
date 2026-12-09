@@ -137,7 +137,7 @@ pub fn start(app: tauri::AppHandle) {
                     Effect::Unlock { vault_id, vek } => unlock_app(&app, vault_id, vek),
                 };
                 let trusted = |s: &std::os::unix::net::UnixStream| {
-                    let ok = peer_satisfies(s, EXTENSION_REQUIREMENT);
+                    let ok = crate::ipc::peer_satisfies(s, EXTENSION_REQUIREMENT);
                     if !ok {
                         log::warn!("[autofill] fill socket: caller is not Bramble's extension");
                     }
@@ -275,53 +275,6 @@ fn serve(
     stream.write_all(&(body.len() as u32).to_le_bytes())?;
     stream.write_all(&body)?;
     Ok(())
-}
-
-/// Whether the process at the other end of `stream` satisfies `requirement`, from the audit token
-/// the kernel recorded when it connected (a pid could be reused by then).
-#[cfg(target_os = "macos")]
-fn peer_satisfies(stream: &std::os::unix::net::UnixStream, requirement: &str) -> bool {
-    use core_foundation::{base::TCFType, data::CFData};
-    use security_framework::os::macos::code_signing::{
-        Flags, GuestAttributes, SecCode, SecRequirement,
-    };
-    use std::{ffi::c_int, os::fd::AsRawFd, str::FromStr};
-
-    // <sys/un.h>: SOL_LOCAL, LOCAL_PEERTOKEN; an audit_token_t is eight u32s.
-    const SOL_LOCAL: c_int = 0;
-    const LOCAL_PEERTOKEN: c_int = 6;
-    extern "C" {
-        fn getsockopt(
-            socket: c_int,
-            level: c_int,
-            name: c_int,
-            value: *mut std::ffi::c_void,
-            len: *mut u32,
-        ) -> c_int;
-    }
-    let mut token = [0u8; 32];
-    let mut len = token.len() as u32;
-    let got = unsafe {
-        getsockopt(
-            stream.as_raw_fd(),
-            SOL_LOCAL,
-            LOCAL_PEERTOKEN,
-            token.as_mut_ptr().cast(),
-            &mut len,
-        )
-    };
-    if got != 0 || len as usize != token.len() {
-        return false;
-    }
-    let Ok(requirement) = SecRequirement::from_str(requirement) else {
-        return false;
-    };
-    let token = CFData::from_buffer(&token);
-    let mut attrs = GuestAttributes::new();
-    attrs.set_audit_token(token.as_concrete_TypeRef());
-    SecCode::copy_guest_with_attribues(None, &attrs, Flags::NONE)
-        .and_then(|code| code.check_validity(Flags::NONE, &requirement))
-        .is_ok()
 }
 
 #[cfg(test)]
@@ -633,10 +586,10 @@ mod tests {
         fn the_peer_check_reads_the_callers_signature() {
             let (ours, _theirs) = UnixStream::pair().unwrap();
             // Any signed code satisfies "always", so this proves the audit token resolved to code.
-            assert!(peer_satisfies(&ours, "always"));
+            assert!(crate::ipc::peer_satisfies(&ours, "always"));
             // This test binary is not our extension.
-            assert!(!peer_satisfies(&ours, EXTENSION_REQUIREMENT));
-            assert!(!peer_satisfies(&ours, "not a requirement"));
+            assert!(!crate::ipc::peer_satisfies(&ours, EXTENSION_REQUIREMENT));
+            assert!(!crate::ipc::peer_satisfies(&ours, "not a requirement"));
         }
 
         #[cfg(target_os = "macos")]

@@ -444,6 +444,29 @@ private key, neither forged argv nor a replaced proxy gets an attacker anything.
 there is no signature to check at all, and peer-PID checks carry a reuse race, so this layer
 degrades to nothing there.
 
+**Verifying the app the proxy reached does help, on macOS.** A process running as this user can
+delete the socket file and bind its own in its place, and every browser that connects after
+that reaches it instead of the app. It can't read a paired browser's session, but it can play
+the desktop to a browser that is pairing, and it cuts every browser off from the app. Two things
+stop that:
+
+- **The app takes its socket back.** The listener (`ipc::Listener`, for the link and the SSH
+  agent) checks every 3 seconds that the socket file is still the one it bound, by device and
+  inode. If it was replaced or removed, the app logs it as an error and binds it again.
+- **A signed proxy relays only to the signed app.** Before relaying a byte, the proxy reads the
+  peer's audit token (`LOCAL_PEERTOKEN`) and checks that the app at the other end satisfies
+  Bramble's code requirement (`ipc::peer_is_app`), the way the AutoFill extension checks the
+  app on its fill socket. Only a proxy signed by Bramble's team checks this: a development or
+  Nix build has no signature to hold the app to. Anything else gets the same answer as no app
+  running.
+
+Linux checks nothing beyond the socket file. A process running as this user there can trace
+the app or preload code into it, so an executable-path check would mean nothing and would break
+the AppImage and Nix builds, whose app binary isn't beside the proxy. On every platform the
+browser's host manifest is a file in this user's profile that such a process could point
+elsewhere. Against all of that, the pairing's comparison of symbols on both screens is what
+holds.
+
 For reference, 1Password is not open either: it verifies the browser's code signature and
 requires an explicit first-run opt-in. The seamlessness is that you approve once and never
 think about it again, not that authentication is absent.

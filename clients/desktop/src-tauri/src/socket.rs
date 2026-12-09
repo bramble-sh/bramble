@@ -1309,7 +1309,7 @@ fn confirm_link(
 /// What "bind" means, and what keeps other accounts off it, is `ipc`'s business: a socket file
 /// in this directory on unix, a named pipe with a one-SID DACL on Windows.
 pub fn listen(root: &Path) -> std::io::Result<()> {
-    let listener = ipc::Listener::bind(root)?;
+    let mut listener = ipc::Listener::bind(root)?;
 
     let root = root.to_path_buf();
     thread::spawn(move || {

@@ -123,6 +123,10 @@ authenticator = { version = "0.5", default-features = false, features = ["crypto
 # themselves. The suite writes real files: the code under test is the filesystem behaviour.
 tempfile = "3"
 
+# poll(2) for the link socket's listener, and the peer's audit token on macOS. Already in the tree.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 # The macOS launch agent's tests run on Linux too, where nothing else needs the crate.
 [target.'cfg(unix)'.dev-dependencies]
 plist = "1.10"

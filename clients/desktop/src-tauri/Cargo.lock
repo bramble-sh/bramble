@@ -575,6 +575,7 @@ dependencies = [
  "hmac 0.12.1",
  "interprocess",
  "keyring",
+ "libc",
  "log",
  "objc2",
  "objc2-app-kit",
