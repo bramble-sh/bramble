@@ -25,7 +25,8 @@ export function sameHost(iceUrl: string, relayUrl: string): boolean {
 	}
 }
 
-/** What the relay answered, and how long its credentials live when it says (`ttl`, seconds). */
+/** What the relay answered, and how long its credentials live (`ttl`, seconds) when it also says
+ * they can be used again (`reuse: true`). Older relays send a ttl on every answer. */
 export interface IceAnswer {
 	servers: RTCIceServer[];
 	ttlSeconds: number | null;
@@ -96,8 +97,8 @@ export function hasTurn(servers: RTCIceServer[]): boolean {
 
 function lifetime(data: unknown): number | null {
 	if (!data || typeof data !== "object" || Array.isArray(data)) return null;
-	const ttl = (data as { ttl?: unknown }).ttl;
-	return typeof ttl === "number" && Number.isFinite(ttl) && ttl > 0 ? ttl : null;
+	const { ttl, reuse } = data as { ttl?: unknown; reuse?: unknown };
+	return reuse === true && typeof ttl === "number" && Number.isFinite(ttl) && ttl > 0 ? ttl : null;
 }
 
 const hasUrls = (s: { urls?: unknown }): boolean =>

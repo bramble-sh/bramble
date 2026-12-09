@@ -191,10 +191,11 @@ describe("turnAnswer", () => {
 		credential: "c",
 	};
 
-	it("a TURN answer says how long its credentials live", () => {
+	it("a TURN answer says how long its credentials live, and that they can be used again", () => {
 		assert.deepEqual(JSON.parse(turnAnswer({ iceServers: [x] }, 9000)), {
 			iceServers: [x],
 			ttl: 9000,
+			reuse: true,
 		});
 	});
 

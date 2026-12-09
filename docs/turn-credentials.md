@@ -21,7 +21,7 @@ vars; the rules are pure functions in `ice-policy.ts`, tested with `node --test`
 |---|---|---|
 | Per requester | 20 requests a minute | Counted in the guard, exact and global. Workers' rate-limit binding counts per location and is approximate by design |
 | Credential lifetime | 2.5 hours (was 2, and 24 before that) | A relayed connection drops at expiry and the mesh redials within 30 s; a file transfer resumes |
-| Reuse | Per device, while young | With `TURN_REUSE` "1" each answer carries `ttl`, and an app keeps it for its next connection to the same device for the first fifth of that, 30 minutes at most, so one credential never serves two devices and a connection made with it has two hours left |
+| Reuse | Per device, while young | With `TURN_REUSE` "1" each answer carries `ttl` and `reuse: true`, and an app keeps it for its next connection to the same device for the first fifth of that, 30 minutes at most, so one credential never serves two devices and a connection made with it has two hours left |
 | Monthly ceiling | 900 GB of TURN egress | The free tier is 1,000 GB per account. The 100 GB margin covers credentials already out and the check interval |
 | Per credential | 10 GB in a clock hour | Over it, the cron revokes the credential (up to 20 a run) and blocks its requester for a day |
 
@@ -94,7 +94,7 @@ relays, since neither Workers' WebCrypto nor Node's crypto verifies Nostr signat
 
 The same tickets, an in-process rate limit (`ICE_REQUESTS_PER_MINUTE` with a live ticket,
 `ICE_TICKETLESS_PER_MINUTE` without, per IPv4 address or IPv6 /64) answering STUN only past it,
-`ICE_REQUIRE_TICKET`, a 2.5-hour default lifetime, and `ttl` in answers only with `TURN_REUSE=1`.
+`ICE_REQUIRE_TICKET`, a 2.5-hour default lifetime, and `ttl` with `reuse: true` in answers only with `TURN_REUSE=1`.
 Behind a proxy every request comes from the proxy, so `TRUST_PROXY` names the proxy whose
 `X-Forwarded-For` is believed, and only it. Covered by
 `services/nostr-relay/node/relay.test.mjs`, which starts the relay and asks it as a client would.

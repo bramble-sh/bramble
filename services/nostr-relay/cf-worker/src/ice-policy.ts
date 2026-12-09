@@ -54,12 +54,12 @@ export const STUN_ONLY = {
 	iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.cloudflare.com:53"] }],
 };
 
-/** Cloudflare's answer as a client gets it: with `ttl` when reuse is on, which an app reads as leave
- * to keep the credentials for its next connection to the same device. */
+/** Cloudflare's answer as a client gets it: with `ttl` and `reuse: true` when reuse is on, which an
+ * app reads as leave to keep the credentials for its next connection to the same device. */
 export function turnAnswer(minted: unknown, ttlSeconds: number | null): string {
 	const plain =
 		ttlSeconds === null || !minted || typeof minted !== "object" || Array.isArray(minted);
-	return JSON.stringify(plain ? minted : { ...minted, ttl: ttlSeconds });
+	return JSON.stringify(plain ? minted : { ...minted, ttl: ttlSeconds, reuse: true });
 }
 
 /**

@@ -321,9 +321,10 @@ each connection the client fetches ICE servers from a minting endpoint (`POST /i
 relay Worker, which mints short-lived Cloudflare TURN credentials server-side, rationed as in
 [turn-credentials.md](turn-credentials.md)) and passes them to
 `RTCPeerConnection`; the fetch failing, or not answering in 10 s, degrades to host-only, not an
-error. When the answer says how long its credentials live (`ttl`), the next connection to the same
-device within the first fifth of that, 30 minutes at most, reuses them rather than asking again;
-one device's credentials never serve another device or another session. TURN only ever relays
+error. When the answer says how long its credentials live (`ttl`) and that they can be used again
+(`reuse: true`; older relays send a ttl alone), the next connection to the same device within the
+first fifth of that, 30 minutes at most, reuses them rather than asking again; one device's
+credentials never serve another device or another session. TURN only ever relays
 the **DTLS + Noise ciphertext**, so it is the same "dumb untrusted pipe" as the signaling relay
 (it learns that the two endpoints synced and the byte volume, nothing more; behind a VPN it sees
 the VPN's exit IP). The ICE endpoint **derives from the relay URL** by default (one Worker serves

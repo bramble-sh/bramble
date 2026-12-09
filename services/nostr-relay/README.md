@@ -66,10 +66,10 @@ requester's address under a salt the relay picks at startup, so your TURN
 server's logs can tell requesters apart without naming them. `TURN_TTL_SECONDS`
 defaults to 9000 (2.5 hours), matching the hosted Worker, and accepts an integer
 from 1 to 86400. `turns:` additionally requires TLS configured on the TURN server.
-With `TURN_REUSE=1` each answer also says how long its credentials live (`ttl`),
-and apps keep an answer for their next connection to the same device for the
-first fifth of that, 30 minutes at most; without it they fetch credentials for
-every new connection. Either way a running sync session can outlive this TTL.
+With `TURN_REUSE=1` each answer also says how long its credentials live (`ttl`)
+and that they can be used again (`reuse: true`), and apps keep an answer for
+their next connection to the same device for the first fifth of that, 30
+minutes at most; without it they fetch credentials for every new connection. Either way a running sync session can outlive this TTL.
 
 For Docker, put `ICE_SERVERS`, `TURN_SECRET` and optional `TURN_TTL_SECONDS`
 in an environment file and pass `--env-file /path/to/relay.env`. Docker env

@@ -318,7 +318,7 @@ function mintIceServers(requester, ticketed) {
 		iceServers: ICE_SERVERS.map((server) =>
 			server.urls.some(isTurnUrl) ? { ...server, username, credential } : server,
 		),
-		...(TURN_REUSE ? { ttl: TURN_TTL_SECONDS } : {}),
+		...(TURN_REUSE ? { ttl: TURN_TTL_SECONDS, reuse: true } : {}),
 	};
 }
 

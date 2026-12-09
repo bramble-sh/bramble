@@ -75,13 +75,22 @@ describe("fetchIceServers", () => {
 		stubFetch({ iceServers: [server, { username: "no-urls" }] });
 		expect((await fetchIceServers("https://x/ice")).servers).toEqual([server]);
 	});
-	it("reads the lifetime from { iceServers, ttl }", async () => {
-		stubFetch({ iceServers: [server], ttl: 9000 });
+	it("reads the lifetime from { iceServers, ttl, reuse: true }", async () => {
+		stubFetch({ iceServers: [server], ttl: 9000, reuse: true });
 		expect(await fetchIceServers("https://x/ice")).toEqual({ servers: [server], ttlSeconds: 9000 });
+	});
+	it("has no lifetime without reuse: true, as older relays send a ttl on every answer", async () => {
+		for (const reuse of [undefined, false, "true", 1]) {
+			stubFetch({ iceServers: [server], ttl: 9000, reuse });
+			expect(await fetchIceServers("https://x/ice")).toEqual({
+				servers: [server],
+				ttlSeconds: null,
+			});
+		}
 	});
 	it("has no lifetime for a bare array, or a missing, zero, negative or non-numeric ttl", async () => {
 		for (const ttl of [undefined, 0, -5, "9000", null, Number.NaN, Number.POSITIVE_INFINITY]) {
-			stubFetch({ iceServers: [server], ttl });
+			stubFetch({ iceServers: [server], ttl, reuse: true });
 			expect(await fetchIceServers("https://x/ice")).toEqual({
 				servers: [server],
 				ttlSeconds: null,

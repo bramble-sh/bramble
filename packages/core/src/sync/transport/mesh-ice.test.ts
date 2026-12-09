@@ -314,13 +314,15 @@ describe("ICE credentials for new peer connections", () => {
 
 describe("a peer's TURN credentials while they're young", () => {
 	let minted = 0;
-	/** A relay minting fresh credentials for each request, saying how long they live when given `ttl`. */
-	const relayMinting = (ttl?: number) => {
+	/** A relay minting fresh credentials for each request, saying how long they live when given `ttl`,
+	 * and that they can be used again unless `reuse` is false. */
+	const relayMinting = (ttl?: number, reuse = true) => {
 		const mint = vi.fn(async () => ({
 			ok: true,
 			json: async () => ({
 				iceServers: [server(`u${++minted}`)],
 				...(ttl === undefined ? {} : { ttl }),
+				...(ttl !== undefined && reuse ? { reuse: true } : {}),
 			}),
 		}));
 		vi.stubGlobal("fetch", mint);
@@ -365,6 +367,15 @@ describe("a peer's TURN credentials while they're young", () => {
 
 	it("asks per connection when the relay sends no ttl", async () => {
 		const mint = relayMinting();
+		await start();
+		drop(await connect(1));
+		minutesLater(10);
+		await connect(2);
+		expect(mint).toHaveBeenCalledTimes(2);
+	});
+
+	it("asks per connection from a relay that sends a ttl without saying reuse", async () => {
+		const mint = relayMinting(9000, false);
 		await start();
 		drop(await connect(1));
 		minutesLater(10);
