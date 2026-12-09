@@ -405,6 +405,7 @@ test.describe("an empty desktop vault, linked from a browser vault that holds so
 		await popup.getByRole("button", { name: "General", exact: true }).click();
 		await popup.getByLabel("Vault name").fill("Personal");
 		await popup.getByLabel("Vault name").blur();
+		await popup.getByRole("button", { name: "Go to vault" }).click();
 		await expect(popup.getByTestId("active-vault-label")).toHaveText("Personal");
 
 		await desktopConnect();
@@ -565,6 +566,8 @@ test.describe("the alias provider and backup targets of a vault combined in", ()
 			await expect(popup.getByText(/email alias provider/)).toHaveCount(0);
 			await expect(popup.getByText(/backup target/)).toHaveCount(0);
 
+			// The link leaves Settings on its Desktop app page, which hides the tabs.
+			await popup.getByRole("button", { name: "Go back" }).click();
 			await popup.getByRole("button", { name: "Aliases", exact: true }).click();
 			await expect(popup.getByLabel("Your domain")).toHaveValue("mine.example");
 
@@ -614,6 +617,7 @@ test.describe("the alias provider and backup targets of a vault combined in", ()
 
 			// The desktop's own stand, on both sides, and the vault it opened here has no target.
 			expect(await ext.storedKeys(`backup.targets:${await openVaultId(ext)}`)).toEqual([]);
+			await popup.getByRole("button", { name: "Go back" }).click();
 			await popup.getByRole("button", { name: "Aliases", exact: true }).click();
 			await expect(popup.getByLabel("Your domain")).toHaveValue("theirs.example");
 			expect(await desktopAliasDomain()).toBe("theirs.example");
