@@ -48,6 +48,15 @@ describe("generateSuggestion", () => {
 		for (const word of words) expect(word).toMatch(/^[a-z-]{3,}$/);
 	});
 
+	it("makes a password, not a PIN, when the generator was left on PIN", async () => {
+		const { generateSuggestion } = await load({
+			"pref.generator": { mode: "pin", pinLength: 6, length: 24 },
+		});
+		const password = await generateSuggestion();
+		expect(password).toHaveLength(24);
+		expect(password).not.toMatch(/^\d+$/);
+	});
+
 	it("falls back to the defaults when nothing is stored", async () => {
 		const { generateSuggestion } = await load();
 		expect(await generateSuggestion()).toHaveLength(20);

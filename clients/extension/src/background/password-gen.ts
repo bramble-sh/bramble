@@ -19,9 +19,9 @@ import { type MessageEnvelope, on } from "./router";
  */
 export async function generateSuggestion(): Promise<string> {
 	const settings = await getGeneratorSettings();
-	return settings.mode === "passphrase"
-		? generatePassphrase(settings, effWordlist())
-		: generatePassword(settings);
+	if (settings.mode === "passphrase") return generatePassphrase(settings, effWordlist());
+	// PIN mode is for a device's PIN. A website gets a password, from the password settings.
+	return generatePassword({ ...settings, mode: "password" });
 }
 
 async function handleGenerate(): Promise<MessageEnvelope> {
