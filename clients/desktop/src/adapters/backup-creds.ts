@@ -13,6 +13,7 @@ import type { BackupSecrets, BackupTargetConfig } from "@core/backup/config";
 import type { BackupHttpResponse } from "@core/backup/types";
 import { invoke } from "@tauri-apps/api/core";
 import { base64Json } from "./files";
+import { fromRaw, type Reply } from "./http";
 import { streamInto } from "./stream";
 
 const isOAuth = (provider: BackupTargetConfig["provider"]): provider is "dropbox" | "gdrive" =>
@@ -48,13 +49,10 @@ function inlineAuthFor(target: BackupTargetConfig, secrets: BackupSecrets) {
 	return { kind: "basicInline" as const, username: s.username, password: s.password };
 }
 
-/** The shell's `HttpReply`. Header names are lower-cased. */
-type ShellReply = { status: number; body: number[]; headers?: Record<string, string> };
-
-const reply = (res: ShellReply): BackupHttpResponse => ({
+const reply = (res: Reply): BackupHttpResponse => ({
 	status: res.status,
 	ok: res.status >= 200 && res.status < 300,
-	body: Uint8Array.from(res.body),
+	body: res.body instanceof Uint8Array ? res.body : Uint8Array.from(res.body),
 	headers: res.headers,
 });
 
@@ -80,20 +78,25 @@ async function send(
 	// A body goes as raw IPC bytes, with the rest of the request base64'd into one header (a raw
 	// body leaves no JSON arguments). As a number array, a backup archive of up to
 	// MAX_BACKUP_BYTES would be several hundred megabytes of JSON in this webview. Bodiless
-	// requests (list, delete) keep the plain JSON path.
+	// requests (list, delete, a download) send JSON. Every reply but a streamed upload's comes back
+	// as raw bytes, so a downloaded archive never crosses as numbers either.
 	const params = { vaultId, targetId, auth, method, url, headers: headers ?? {} };
 	// Too large for one IPC call, and to a provider that cannot take it in parts (WebDAV): the
 	// shell opens the request with the secret applied, and the body follows in chunks.
 	if (body && !(body instanceof Uint8Array)) {
 		const id = await invoke<number>("backup_stream_open", { ...params, size: body.size });
-		return reply(await streamInto<ShellReply>(id, body));
+		return reply(await streamInto<Reply>(id, body));
 	}
-	const res = body
-		? await invoke<ShellReply>("backup_send_raw", body, {
+	const raw = body
+		? await invoke<ArrayBuffer>("backup_send_raw", body, {
 				headers: { "x-bramble-request": base64Json(params) },
 			})
-		: await invoke<ShellReply>("backup_send", { ...params, body: null, archive: archive === true });
-	return reply(res);
+		: await invoke<ArrayBuffer>("backup_send", {
+				...params,
+				body: null,
+				archive: archive === true,
+			});
+	return reply(fromRaw(raw));
 }
 
 export const desktopBackupCreds: BackupCredentialsAdapter = {

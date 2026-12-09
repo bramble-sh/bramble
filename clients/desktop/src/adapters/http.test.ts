@@ -1,8 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The webview half of the native transport. What is under test is the marshalling, because that
-// is the part that can silently corrupt a request: Tauri's channel is JSON, so bodies have to
-// cross as number arrays and come back as bytes.
+// is the part that can silently corrupt a request: a body crosses as a number array, and the
+// reply comes back as raw bytes (a streamed upload's as JSON).
+
+/** A reply as the shell sends it raw: a 4-byte length, status and headers as JSON, the body. */
+function toRaw(status: number, body: number[], headers: Record<string, string> = {}): ArrayBuffer {
+	const head = new TextEncoder().encode(JSON.stringify({ status, headers }));
+	const out = new Uint8Array(4 + head.length + body.length);
+	new DataView(out.buffer).setUint32(0, head.length, true);
+	out.set(head, 4);
+	out.set(body, 4 + head.length);
+	return out.buffer;
+}
 
 const h = vi.hoisted(() => ({
 	calls: [] as { cmd: string; args: Record<string, unknown>; options?: unknown }[],
@@ -14,11 +24,12 @@ vi.mock("@tauri-apps/api/core", () => ({
 		h.calls.push({ cmd, args, ...(options ? { options } : {}) });
 		if (cmd === "http_stream_open") return 7;
 		if (cmd === "stream_write") return undefined;
-		return h.reply;
+		if (cmd === "stream_finish") return h.reply;
+		return toRaw(h.reply.status, h.reply.body);
 	},
 }));
 
-const { desktopHttp } = await import("./http");
+const { desktopHttp, fromRaw } = await import("./http");
 
 beforeEach(() => {
 	h.calls = [];
@@ -59,6 +70,19 @@ describe("desktopHttp", () => {
 		const res = await desktopHttp.send({ method: "GET", url: "https://p.example/x" });
 		expect(res.body).toBeInstanceOf(Uint8Array);
 		expect(new TextDecoder().decode(res.body)).toBe('{"email":"a@b.c"}');
+	});
+
+	// A restore downloads a whole backup this way: the body is a view of what the shell sent,
+	// never copied out of it or walked as numbers.
+	it("reads a raw reply's body where it lies", async () => {
+		const raw = toRaw(207, [0, 255, 7], { etag: '"x"' });
+		const reply = fromRaw(raw);
+		expect(reply).toEqual({
+			status: 207,
+			headers: { etag: '"x"' },
+			body: new Uint8Array([0, 255, 7]),
+		});
+		expect((reply.body as Uint8Array).buffer).toBe(raw);
 	});
 
 	// The shell reports the status and nothing else; `ok` is derived here, as the backup adapter

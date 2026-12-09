@@ -33,6 +33,23 @@ pub struct HttpReply {
     pub headers: HashMap<String, String>,
 }
 
+/// A reply as raw IPC bytes for the webview: its status and headers as JSON behind a 4-byte
+/// little-endian length, then the body (`fromRaw` in the desktop's adapters/http.ts). As JSON the
+/// body would be an array of numbers many times its size, which a restore's whole backup can't
+/// afford.
+pub fn into_raw(reply: HttpReply) -> tauri::ipc::Response {
+    let head = serde_json::to_vec(&serde_json::json!({
+        "status": reply.status,
+        "headers": reply.headers,
+    }))
+    .unwrap_or_default();
+    let mut out = Vec::with_capacity(4 + head.len() + reply.body.len());
+    out.extend_from_slice(&(head.len() as u32).to_le_bytes());
+    out.extend_from_slice(&head);
+    out.extend_from_slice(&reply.body);
+    tauri::ipc::Response::new(out)
+}
+
 /// Time to get a connection, everywhere. A host that accepts nothing fails fast whatever the
 /// caller is doing.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -184,7 +201,7 @@ pub async fn http_send(
     url: String,
     headers: HashMap<String, String>,
     body: Option<Vec<u8>>,
-) -> Res<HttpReply> {
+) -> Res<tauri::ipc::Response> {
     // A crate command is not gated by `capabilities/*.json` (those cover plugin permissions), so
     // without this check the always-on-top spotlight panel could reach any host on the internet,
     // and that window is deliberately the narrowest surface in the app.
@@ -201,6 +218,7 @@ pub async fn http_send(
         REPLY_LIMIT,
     )
     .await
+    .map(into_raw)
 }
 
 #[cfg(test)]
@@ -231,6 +249,25 @@ mod tests {
             Duration::from_secs(5),
             limit,
         ))
+    }
+
+    #[test]
+    fn a_raw_reply_is_its_head_then_its_body() {
+        let reply = HttpReply {
+            status: 207,
+            body: vec![0, 255, 7],
+            headers: HashMap::from([("etag".to_string(), "\"x\"".to_string())]),
+        };
+        let Ok(tauri::ipc::InvokeResponseBody::Raw(raw)) =
+            tauri::ipc::IpcResponse::body(into_raw(reply))
+        else {
+            panic!("not raw");
+        };
+        let len = u32::from_le_bytes(raw[..4].try_into().unwrap()) as usize;
+        let head: serde_json::Value = serde_json::from_slice(&raw[4..4 + len]).unwrap();
+        assert_eq!(head["status"], 207);
+        assert_eq!(head["headers"]["etag"], "\"x\"");
+        assert_eq!(&raw[4 + len..], &[0, 255, 7]);
     }
 
     #[test]

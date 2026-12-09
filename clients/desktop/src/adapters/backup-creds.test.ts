@@ -2,12 +2,24 @@ import type { BackupTargetConfig } from "@core/backup/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A backup body crosses to the shell raw. As a JSON number array, an archive of a vault with its
-// attachments (up to MAX_BACKUP_BYTES) would be several hundred megabytes of JSON.
+// attachments (up to MAX_BACKUP_BYTES) would be several hundred megabytes of JSON. The reply comes
+// back raw too, but for a streamed upload's.
+
+/** A reply as the shell sends it raw: a 4-byte length, status and headers as JSON, the body. */
+function toRaw(status: number, body: number[], headers: Record<string, string> = {}): ArrayBuffer {
+	const head = new TextEncoder().encode(JSON.stringify({ status, headers }));
+	const out = new Uint8Array(4 + head.length + body.length);
+	new DataView(out.buffer).setUint32(0, head.length, true);
+	out.set(head, 4);
+	out.set(body, 4 + head.length);
+	return out.buffer;
+}
 
 const h = vi.hoisted(() => ({
 	calls: [] as { cmd: string; args: unknown; options?: { headers?: Record<string, string> } }[],
 	failWrite: false,
 	replyHeaders: {} as Record<string, string>,
+	replyBody: [] as number[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -15,7 +27,8 @@ vi.mock("@tauri-apps/api/core", () => ({
 		h.calls.push({ cmd, args, options });
 		if (cmd === "backup_stream_open") return 7;
 		if (cmd === "stream_write" && h.failWrite) throw new Error("disk full");
-		return { status: 201, body: [], headers: h.replyHeaders };
+		if (cmd === "stream_finish") return { status: 201, body: [], headers: h.replyHeaders };
+		return toRaw(201, h.replyBody, h.replyHeaders);
 	},
 }));
 
@@ -36,6 +49,7 @@ beforeEach(() => {
 	h.calls = [];
 	h.failWrite = false;
 	h.replyHeaders = {};
+	h.replyBody = [];
 });
 
 /** What the shell would decode from the request header. */
@@ -147,6 +161,15 @@ describe("desktop backup transport", () => {
 		});
 		expect(h.calls[0]?.cmd).toBe("backup_send");
 		expect(h.calls[0]?.args).toMatchObject({ vaultId: "v1", method: "PROPFIND", body: null });
+	});
+
+	it("hands back a downloaded backup's bytes as the shell sent them", async () => {
+		h.replyBody = [0x50, 0x4b, 3, 4, 0, 255];
+		const res = await desktopBackupCreds
+			.transport?.("v1", target)
+			.send({ method: "GET", url: "https://dav.example/bramble/x.bramble", archive: true });
+		expect(res?.status).toBe(201);
+		expect(res?.body).toEqual(new Uint8Array([0x50, 0x4b, 3, 4, 0, 255]));
 	});
 
 	// The shell holds any other reply to a limit; a whole backup, which a restore downloads, has none.

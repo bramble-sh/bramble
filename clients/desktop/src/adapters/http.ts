@@ -8,12 +8,27 @@ import type { HttpResponse, HttpTransport } from "@core/adapters/http";
 import { invoke } from "@tauri-apps/api/core";
 import { streamInto } from "./stream";
 
-type Reply = { status: number; body: number[] };
+/** The shell's `HttpReply`. Header names are lower-cased. */
+export type Reply = {
+	status: number;
+	body: number[] | Uint8Array;
+	headers?: Record<string, string>;
+};
+
+/**
+ * A reply the shell sent as raw bytes (`into_raw` in net.rs): a 4-byte little-endian length, the
+ * status and headers as JSON, then the body, which is used where it lies rather than copied.
+ */
+export function fromRaw(raw: ArrayBuffer): Reply {
+	const len = new DataView(raw).getUint32(0, true);
+	const head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, len)));
+	return { status: head.status, headers: head.headers, body: new Uint8Array(raw, 4 + len) };
+}
 
 const toResponse = (res: Reply): HttpResponse => ({
 	status: res.status,
 	ok: res.status >= 200 && res.status < 300,
-	body: Uint8Array.from(res.body),
+	body: res.body instanceof Uint8Array ? res.body : Uint8Array.from(res.body),
 });
 
 export const desktopHttp: HttpTransport = {
@@ -29,14 +44,13 @@ export const desktopHttp: HttpTransport = {
 			});
 			return toResponse(await streamInto<Reply>(id, body));
 		}
-		// Bytes ride as number arrays, as vault blobs and backup bodies already do over this IPC
-		// (see adapters/storage and adapters/backup-creds): Tauri's channel is JSON.
-		const res = await invoke<Reply>("http_send", {
+		// A small body rides as a number array; the reply comes back as raw bytes.
+		const raw = await invoke<ArrayBuffer>("http_send", {
 			method,
 			url,
 			headers: headers ?? {},
 			body: body ? Array.from(body) : null,
 		});
-		return toResponse(res);
+		return toResponse(fromRaw(raw));
 	},
 };

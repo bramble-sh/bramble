@@ -613,7 +613,7 @@ pub async fn backup_send(
     headers: HashMap<String, String>,
     body: Option<Vec<u8>>,
     archive: Option<bool>,
-) -> Res<HttpReply> {
+) -> Res<tauri::ipc::Response> {
     let params = SendParams {
         vault_id,
         target_id,
@@ -623,7 +623,9 @@ pub async fn backup_send(
         headers,
         archive: archive.unwrap_or(false),
     };
-    send(&window, params, body.unwrap_or_default()).await
+    send(&window, params, body.unwrap_or_default())
+        .await
+        .map(crate::net::into_raw)
 }
 
 /// `backup_send`, with the body as raw IPC bytes instead of a JSON number array. A backup of a
@@ -632,7 +634,10 @@ pub async fn backup_send(
 /// rest of the request rides in one header, base64 because a URL or header value may not be
 /// ASCII and a header must be.
 #[tauri::command]
-pub async fn backup_send_raw(window: tauri::Window, request: Request<'_>) -> Res<HttpReply> {
+pub async fn backup_send_raw(
+    window: tauri::Window,
+    request: Request<'_>,
+) -> Res<tauri::ipc::Response> {
     let InvokeBody::Raw(body) = request.body() else {
         return Err("expected a raw request body".into());
     };
@@ -646,7 +651,9 @@ pub async fn backup_send_raw(window: tauri::Window, request: Request<'_>) -> Res
         .map_err(|e| format!("request parameters: {e}"))?;
     let params: SendParams =
         serde_json::from_slice(&json).map_err(|e| format!("request parameters: {e}"))?;
-    send(&window, params, body.clone()).await
+    send(&window, params, body.clone())
+        .await
+        .map(crate::net::into_raw)
 }
 
 /// Open an upload whose body the webview then writes in chunks (see `stream.rs`): a backup too

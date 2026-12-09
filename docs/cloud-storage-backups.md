@@ -448,7 +448,9 @@ the shell regardless, the credential has no reason to travel back to JavaScript.
   A reply is read whole, and refused past 32 MiB (`net::REPLY_LIMIT`), unless the
   request is marked `archive`: the download of a whole backup for a restore, which
   has no size limit. So a hostile server can't make a scheduled run hold
-  whatever it sends, and die with the app at every launch.
+  whatever it sends, and die with the app at every launch. The reply comes back
+  raw too (`net::into_raw`: a 4-byte length, status and headers as JSON, then
+  the body), so a downloaded backup is never an array of numbers in the window.
 - **Locked vaults are planned from a cached list.** Which attachments go in is
   sealed in the payload, so a locked vault's list cannot be read. The list cached
   at its last unlock stands in while the vault's bytes are unchanged; without one
