@@ -199,7 +199,16 @@ on `event.isTrusted === false`. Without this, page script could dispatch a
 synthetic `mousedown` at a dropdown row to drive `fetchFill` and read the filled
 value back. It matters most for cards, which are offered on every site (not
 hostname-scoped), so any page could otherwise have silently exfiltrated every
-stored card. The capture listeners gate on `isTrusted` for the same reason.
+stored card.
+
+Typing needs more than `isTrusted`. Page script's `document.execCommand("insertText")` produces
+a trusted `input` event with nobody at the keyboard, so a page could type a login for the user,
+raise the save card and narrow the picker's list (whose size the page can read). What execCommand
+never fires, in Chromium or Firefox, is a trusted `beforeinput`, while every real insertion does:
+keys, paste, drop, an IME, dictation, an emoji picker. So the capture and the picker's typed
+filter count an `input` only when a trusted `beforeinput` on the same field came just before it
+(`content/user-input.ts`). The browser's own autofill (`insertReplacementText`) still counts for
+capture, and the capture's submit listener takes only a trusted submit.
 
 The background re-checks the pick as defense-in-depth (`authorizeFill`): on
 `AUTOFILL_SELECT` it resolves the chosen entry and, **for a login**, requires

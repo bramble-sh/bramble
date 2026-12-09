@@ -252,6 +252,7 @@ await import("./content");
 document.addEventListener = nativeAddEventListener;
 // The content script's own affordance, imported once its chrome stub and mocks are in place.
 const { __shadowRootForTest, affordance } = await import("./affordance");
+const { noteBeforeInput } = await import("./user-input");
 const askedLiveAtLoad = safeRequest.mock.calls.some(
 	([m]) => (m as { type?: string }).type === "AUTOFILL_LAUNCH_LIVE",
 );
@@ -259,8 +260,34 @@ const askedLiveAtLoad = safeRequest.mock.calls.some(
 function dispatchTrustedInteraction(
 	type: "pointerdown" | "mousedown" | "input" | "keydown" | "focusin" | "click",
 	target: HTMLElement,
-	init?: { inputType?: string; key?: string; altKey?: boolean; clientX?: number; clientY?: number },
+	init?: {
+		inputType?: string;
+		key?: string;
+		altKey?: boolean;
+		clientX?: number;
+		clientY?: number;
+		/** Input with no beforeinput before it, as page script's execCommand typing is. */
+		untyped?: boolean;
+	},
 ): void {
+	// A person's typing fires a trusted beforeinput first; only then does its input count.
+	if (type === "input" && !init?.untyped && init?.inputType !== "insertReplacementText") {
+		const before = new InputEvent("beforeinput", {
+			bubbles: true,
+			composed: true,
+			inputType: init?.inputType ?? "insertText",
+		});
+		noteBeforeInput(
+			new Proxy(before, {
+				get(inner, property) {
+					if (property === "isTrusted") return true;
+					if (property === "composedPath") return () => [target, document.body, document, window];
+					const value = Reflect.get(inner, property, inner);
+					return typeof value === "function" ? value.bind(inner) : value;
+				},
+			}),
+		);
+	}
 	const nativeEvent =
 		type === "input"
 			? new InputEvent(type, {
@@ -874,6 +901,20 @@ describe("content: username filter on login picker", () => {
 			{ id: "1", name: "GitHub", secondary: "alice@example.com" },
 			{ id: "3", name: "Work", secondary: "alice.work@corp.com" },
 		]);
+	});
+
+	it("does not narrow for page script's typing, which fires no beforeinput", () => {
+		// execCommand("insertText") is a trusted input with nobody at the keyboard. Letting it
+		// filter would let the page walk the usernames off the picker's height.
+		const user = document.getElementById("user") as HTMLInputElement;
+		user.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins }) });
+		showMatches.mockClear();
+
+		user.value = "alice";
+		dispatchTrustedInteraction("input", user, { untyped: true });
+		expect(showMatches).not.toHaveBeenCalled();
 	});
 
 	it("still shows the single row when typing narrows to exactly one match", () => {

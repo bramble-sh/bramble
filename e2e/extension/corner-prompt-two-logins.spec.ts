@@ -168,3 +168,34 @@ test("a long username wraps inside the update card, with one login or several", 
 	expect(await cornerHas(page, ".tp-candidates")).toBe(true);
 	expect(await cornerSpills(page)).toEqual([]);
 });
+
+// document.execCommand("insertText") is trusted input, but no person typed it: no beforeinput
+// precedes it. A page that types a login itself and submits must not raise the card.
+test("a page that types a login itself raises no save card", async ({ context, extensionId }) => {
+	const popup = await context.newPage();
+	await twoAccounts(popup, extensionId);
+
+	const page = await context.newPage();
+	await page
+		.context()
+		.route(/example\.com/, (route) =>
+			route.request().resourceType() === "document"
+				? route.fulfill({ body: CHANGE, headers: { "content-type": "text/html" } })
+				: route.fulfill({ status: 200, body: "" }),
+		);
+	await page.goto("https://example.com/account/password");
+	await page.evaluate(() => {
+		for (const [id, value] of [
+			["cur", "Family-Old-Pw-1"],
+			["new", "Evil-Pw-0verwritten!"],
+			["confirm", "Evil-Pw-0verwritten!"],
+		]) {
+			document.getElementById(id)?.focus();
+			document.execCommand("insertText", false, value);
+		}
+		(document.getElementById("change") as HTMLFormElement).requestSubmit();
+	});
+
+	await page.waitForTimeout(2500);
+	await expect(page.locator(PROMPT)).toHaveCount(0);
+});

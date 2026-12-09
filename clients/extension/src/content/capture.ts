@@ -13,6 +13,7 @@ import {
 import { getLastFilledPassword } from "./fill";
 import { onTeardown, safeSendMessage } from "./lifecycle";
 import { isAccountCreationForm } from "./signup-detect";
+import { isBrowserReplacement, isUserInput, watchUserInput } from "./user-input";
 
 // Most recent user-typed password across all fields, or the suggestion once taken. Other values
 // we write are not edits: gated on `e.isTrusted` below. Cleared on submit, except for the suggestion.
@@ -281,12 +282,14 @@ export function resetCaptureState(): void {
 
 /** Wires the document-level listeners that feed the capture state machine. */
 export function installCaptureListeners(doc: Document = document): void {
-	// Track user-typed password edits. Only `e.isTrusted` events (real keystrokes,
-	// not our own `fillField` dispatches) count.
+	// Track user-typed password edits. Only the person's own typing counts: not our `fillField`
+	// dispatches (untrusted) and not page script's execCommand typing (trusted, but no beforeinput).
+	// The browser's own autofill still counts, as it always has.
+	if (doc.defaultView) watchUserInput(doc.defaultView);
 	doc.addEventListener(
 		"input",
 		(e) => {
-			if (!e.isTrusted) return;
+			if (!isUserInput(e) && !isBrowserReplacement(e)) return;
 			const target = composedTarget(e);
 			notePasswordEdit(target);
 			noteUsernameEdit(target);
@@ -296,7 +299,14 @@ export function installCaptureListeners(doc: Document = document): void {
 
 	// Capture phase so we see the event before any handler that preventDefaults and
 	// rebuilds the DOM.
-	doc.addEventListener("submit", (e) => onSubmit(e.target), true);
+	// Trusted only: page script's own synthetic submit is not the person signing in.
+	doc.addEventListener(
+		"submit",
+		(e) => {
+			if (e.isTrusted) onSubmit(e.target);
+		},
+		true,
+	);
 
 	// Formless SPA logins fire no submit event; the click is all we get.
 	doc.addEventListener(

@@ -86,6 +86,7 @@ import type {
 	MatchSummary,
 	QueryResult,
 } from "./types";
+import { isBrowserReplacement, isUserInput, watchUserInput } from "./user-input";
 
 /** The entries a field's kind would show, before the typed-login filter and the card carry. */
 function entriesForKind(
@@ -2390,12 +2391,15 @@ function bootstrap(): void {
 
 	// Surface/dismiss as the user types in an already-focused field (focusin
 	// doesn't fire then).
+	watchUserInput();
 	document.addEventListener(
 		"input",
 		(e) => {
 			// fillForm dispatches synthetic input/change events; reacting would
-			// reopen the dropdown the user just dismissed. Only trust real events.
-			if (!e.isTrusted) return;
+			// reopen the dropdown the user just dismissed. Only the person's own typing counts, or
+			// the browser's own autofill: page script's execCommand typing is trusted too, and
+			// letting it narrow the list would let a page read the rows off the picker's size.
+			if (!isUserInput(e) && !isBrowserReplacement(e)) return;
 			cancelOperations();
 			const target = composedTarget(e);
 			// What the person typed stays as typed; the browser's own autofill doesn't count.
