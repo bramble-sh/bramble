@@ -11,7 +11,7 @@
 import { entryIconIndex, entryIconStyle } from "@core/app/components/entry-icon";
 import { describe, expect, it } from "vitest";
 import uiSource from "../autofill-ui.ts?raw";
-import { html as uiHtml } from "../autofill-ui-template";
+import { type Nested, html as uiHtml, nest as uiNest } from "../autofill-ui-template";
 import fieldPage from "../corner-field.html?raw";
 import fieldSource from "../corner-field.ts?raw";
 import aliasSource from "./html/dropdown-alias.ts?raw";
@@ -23,7 +23,7 @@ import stylesSource from "./html/dropdown-styles.ts?raw";
 import { iconFor, iconTones } from "./html/entry-icon";
 import iconSource from "./html/entry-icon.ts?raw";
 import { themeTokens } from "./html/theme-tokens";
-import { html as contentHtml } from "./template";
+import { type Nested as ContentNested, html as contentHtml, nest as contentNest } from "./template";
 import colorsSource from "./theme-colors.ts?raw";
 
 const HOSTILE = [
@@ -40,18 +40,37 @@ const HOSTILE = [
 describe("autofill-ui and content templating stay identical", () => {
 	it("escapes every interpolation the same way", () => {
 		for (const value of HOSTILE) {
-			expect(uiHtml`<p>${value}</p>`).toBe(contentHtml`<p>${value}</p>`);
+			expect(uiHtml`<p>${value}</p>`).toBe(
+				contentHtml`<p>${value as unknown as ContentNested}</p>`,
+			);
 		}
 	});
 
-	it("treats arrays as pre-escaped markup in both", () => {
-		const parts = ["<b>", "kept", "</b>"];
-		expect(uiHtml`<div>${parts}</div>`).toBe(contentHtml`<div>${parts}</div>`);
+	it("joins only markup wrapped by its own nest() verbatim", () => {
+		expect(uiHtml`<div>${uiNest("<b>", "kept", "</b>")}</div>`).toBe("<div><b>kept</b></div>");
+		expect(contentHtml`<div>${contentNest("<b>", "kept", "</b>")}</div>`).toBe(
+			"<div><b>kept</b></div>",
+		);
+	});
+
+	it("escapes any other array, as a message field cloned from a page would be", () => {
+		// What a page posting RENDER_MATCHES with an array for a row's name would hand the template.
+		const forged = structuredClone(["<img src=x onerror=alert(1)>"]) as unknown as Nested;
+		const plain = ["<b>", "</b>"] as unknown as Nested;
+		for (const value of [forged, plain]) {
+			expect(uiHtml`<p>${value}</p>`).not.toContain("<img");
+			expect(uiHtml`<p>${value}</p>`).not.toContain("<b>");
+			expect(uiHtml`<p>${value}</p>`).toBe(
+				contentHtml`<p>${value as unknown as ContentNested}</p>`,
+			);
+		}
 	});
 
 	it("agrees on nullish and non-string values", () => {
 		for (const value of [null, undefined, 0, false, 12.5]) {
-			expect(uiHtml`<p>${value}</p>`).toBe(contentHtml`<p>${value}</p>`);
+			expect(uiHtml`<p>${value}</p>`).toBe(
+				contentHtml`<p>${value as unknown as ContentNested}</p>`,
+			);
 		}
 	});
 });

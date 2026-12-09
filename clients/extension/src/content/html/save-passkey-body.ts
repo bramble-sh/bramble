@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { html } from "../template";
+import { html, nest } from "../template";
 
 // Right chevron (lucide chevron-right): each row is click-to-act, so it cues "pick me".
 const chevron = `<svg class="tp-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`;
@@ -26,9 +26,9 @@ function choiceRow(value: string, primary: string, sub: string | undefined) {
 		<span class="tp-avatar" data-tp-text="${initialsOf(primary)}"></span>
 		<span class="tp-choice-text">
 			<span class="tp-choice-primary" data-tp-text="${primary}"></span>
-			${sub ? [html`<span class="tp-choice-sub" data-tp-text="${sub}"></span>`] : []}
+			${sub ? nest(html`<span class="tp-choice-sub" data-tp-text="${sub}"></span>`) : ""}
 		</span>
-		${[chevron]}
+		${nest(chevron)}
 	</button>`;
 }
 
@@ -78,7 +78,7 @@ export function savePasskeyBody({
 					? t("passkeyAddTitle")
 					: t("passkeySaveTitle");
 
-	// Nested html escapes interpolated values; array interpolations join markup verbatim.
+	// Nested html escapes interpolated values; only markup wrapped by nest() joins verbatim.
 	let middle: string[] = [];
 	if (locked) {
 		// Locked: the vault can't be read yet, so say what unlocking is for before the popup.
@@ -86,12 +86,12 @@ export function savePasskeyBody({
 		middle = [html`<div class="tp-note">${note}</div>`];
 	} else if (isGetList) {
 		middle = [
-			html`<div class="tp-choices">${passkeyChoices.map((c) => choiceRow(c.credentialId, c.label, undefined))}</div>`,
+			html`<div class="tp-choices">${nest(...passkeyChoices.map((c) => choiceRow(c.credentialId, c.label, undefined)))}</div>`,
 		];
 	} else if (isCreatePicker) {
 		const rows = (candidates ?? []).map((c) => choiceRow(c.id, c.name, c.username || undefined));
 		rows.push(choiceRow("new", t("passkeyCreateNewLogin"), undefined));
-		middle = [html`<div class="tp-choices">${rows}</div>`];
+		middle = [html`<div class="tp-choices">${nest(...rows)}</div>`];
 	} else {
 		const rows: string[] = [];
 		if (existingLoginName) {
@@ -137,8 +137,8 @@ export function savePasskeyBody({
 			</div>
 			<button class="tp-close" data-tp-action="passkey-dismiss" aria-label="Dismiss">×</button>
 		</div>
-		${requesterRow}
-		${middle}
-		${actions}
+		${nest(...requesterRow)}
+		${nest(...middle)}
+		${nest(...actions)}
 	`;
 }

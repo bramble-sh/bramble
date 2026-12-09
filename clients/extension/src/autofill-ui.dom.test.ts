@@ -269,3 +269,52 @@ describe("autofill-ui: the new-login link", () => {
 		expect(document.querySelector("[data-tp-new-login]")).toBeNull();
 	});
 });
+
+// Whoever holds the port is untrusted plumbing: a page that wins the race for it (or posts rows
+// through it) must not get markup into this extension-origin document.
+describe("autofill-ui: a render with the wrong shape draws nothing", () => {
+	const MARKUP = '<img id="evil" src="x"><meta http-equiv="refresh" content="0;url=popup.html">';
+	const settle = () => new Promise((r) => setTimeout(r, 20));
+
+	beforeEach(() => {
+		if (!adopted) throw new Error("the hand-over case did not leave a port");
+		document.body.innerHTML = "";
+	});
+
+	it("drops rows whose fields are not text", async () => {
+		for (const matches of [
+			[{ id: MATCH.id, name: [MARKUP], secondary: "" }],
+			[{ id: MATCH.id, name: "x", secondary: { html: MARKUP } }],
+			[{ id: [MARKUP], name: "x", secondary: "" }],
+			"not a list",
+		]) {
+			adopted!.port.postMessage({ type: "RENDER_MATCHES", matches });
+		}
+		adopted!.port.postMessage({ type: "RENDER_MATCHES", matches: [MATCH], fills: [MARKUP] });
+		adopted!.port.postMessage({
+			type: "RENDER_MATCHES",
+			matches: [MATCH],
+			alias: { state: "error", message: [MARKUP] },
+		});
+		adopted!.port.postMessage({
+			type: "RENDER_MATCHES",
+			matches: [MATCH],
+			suggest: { password: [MARKUP] },
+		});
+		await settle();
+
+		expect(document.querySelector("[data-entry-id]")).toBeNull();
+		expect(document.querySelector("#evil, meta")).toBeNull();
+	});
+
+	it("still draws markup sent as text as text", async () => {
+		adopted!.port.postMessage({
+			type: "RENDER_MATCHES",
+			matches: [{ id: MATCH.id, name: MARKUP, secondary: MARKUP }],
+		});
+		await vi.waitFor(() => expect(document.querySelector("[data-entry-id]")).not.toBeNull());
+
+		expect(document.querySelector("#evil, meta")).toBeNull();
+		expect(document.querySelector(".tp-name")?.textContent).toBe(MARKUP);
+	});
+});

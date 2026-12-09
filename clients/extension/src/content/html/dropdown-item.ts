@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { html } from "../template";
+import { html, nest } from "../template";
 import { iconFor } from "./entry-icon";
 
 type GraphemeSegmenter = new (
@@ -82,7 +82,7 @@ export function dropdownItem({
 				<span class="tp-name" title="${primary}" data-tp-text="${primary}"></span>
 				<span class="tp-user" title="${detail}" data-tp-text="${detail}"></span>
 			</div>
-			<div class="tp-trail">${[badge, open]}</div>
+			<div class="tp-trail">${nest(badge, open)}</div>
 		</div>
 	`;
 	}
@@ -93,7 +93,7 @@ export function dropdownItem({
 				<span class="tp-name" title="${primary}" data-tp-text="${primary}"></span>
 				<span class="tp-user" title="${detail}" data-tp-text="${detail}"></span>
 			</div>
-			<div class="tp-trail">${[badge, open]}</div>
+			<div class="tp-trail">${nest(badge, open)}</div>
 		</div>
 	`;
 }

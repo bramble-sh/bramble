@@ -2,7 +2,7 @@
 // docs/autofill.md ("UI isolation"). Self-contained so the bundle stays flat.
 
 import type { SharedColors } from "@core/app/palettes";
-import { html } from "./autofill-ui-template";
+import { html, nest } from "./autofill-ui-template";
 
 // A click this soon after the rows appear or move may have been aimed at whatever was there
 // before. The content script enforces the same window for the local renderer; a relayed pick
@@ -667,7 +667,7 @@ function matchRow(m: MatchSummary, carried: boolean, compact: boolean): string {
 				<span class="tp-name" title="${primary}">${primary}</span>
 				<span class="tp-user" title="${detail}">${detail}</span>
 			</div>
-			<div class="tp-trail">${[badge, open]}</div>
+			<div class="tp-trail">${nest(badge, open)}</div>
 		</div>
 	`;
 	}
@@ -678,7 +678,7 @@ function matchRow(m: MatchSummary, carried: boolean, compact: boolean): string {
 				<span class="tp-name" title="${primary}">${primary}</span>
 				<span class="tp-user" title="${detail}">${detail}</span>
 			</div>
-			<div class="tp-trail">${[badge, open]}</div>
+			<div class="tp-trail">${nest(badge, open)}</div>
 		</div>
 	`;
 }
@@ -1168,8 +1168,55 @@ window.addEventListener("message", (e) => {
 	port.postMessage({ type: "UI_CONNECTED" });
 });
 
+const isText = (v: unknown): v is string => typeof v === "string";
+const absentOr = (v: unknown, ok: (v: unknown) => boolean): boolean =>
+	v === undefined || v === null || ok(v);
+const isFlag = (v: unknown): boolean => typeof v === "boolean";
+const isSize = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v);
+
+/** A render has exactly the shape the content script sends, field by field. Whoever holds the port
+ *  is treated as untrusted plumbing (a page can win it), so anything else is not drawn at all. */
+function wellFormed(msg: Inbound): boolean {
+	const m = msg as Record<string, unknown>;
+	const common =
+		absentOr(m.animate, isFlag) && absentOr(m.above, isFlag) && absentOr(m.maxHeight, isSize);
+	if (msg.type === "RENDER_LOCKED") return common;
+	if (msg.type !== "RENDER_MATCHES") return true;
+	const alias = m.alias as Record<string, unknown> | null | undefined;
+	const suggest = m.suggest as Record<string, unknown> | null | undefined;
+	return (
+		common &&
+		Array.isArray(m.matches) &&
+		m.matches.every((row: unknown) => {
+			const r = row as Record<string, unknown> | null;
+			return (
+				!!r &&
+				typeof r === "object" &&
+				isText(r.id) &&
+				absentOr(r.name, isText) &&
+				absentOr(r.secondary, isText)
+			);
+		}) &&
+		absentOr(m.otpOnly, isFlag) &&
+		absentOr(m.compact, isFlag) &&
+		absentOr(m.more, isFlag) &&
+		absentOr(m.newLogin, isFlag) &&
+		absentOr(m.carriedId, isText) &&
+		absentOr(m.fills, isText) &&
+		absentOr(suggest, () => typeof suggest === "object" && isText(suggest?.password)) &&
+		absentOr(
+			alias,
+			() =>
+				typeof alias === "object" &&
+				(alias?.state === "idle" || alias?.state === "busy" || alias?.state === "error") &&
+				absentOr(alias?.message, isText),
+		)
+	);
+}
+
 function handleInbound(msg: Inbound | undefined): void {
-	switch (msg?.type) {
+	if (!msg || typeof msg !== "object" || !wellFormed(msg)) return;
+	switch (msg.type) {
 		case "RENDER_MATCHES": {
 			otpOnly = !!msg.otpOnly;
 			highlight = -1;

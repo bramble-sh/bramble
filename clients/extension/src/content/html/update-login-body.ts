@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { html } from "../template";
+import { html, nest } from "../template";
 
 type Candidate = { id: string; name: string; username: string };
 
@@ -21,7 +21,7 @@ export function updateLoginBody({
 	let candidatesBody = html`
 		<div class="tp-row">
 			<div class="tp-label">${t("fieldAccount")}</div>
-			<div><span data-tp-text="${candidates[0]?.name ?? ""}"></span>${candidates[0]?.username ? [html` <span class="tp-dim" data-tp-text="(${candidates[0].username})"></span>`] : []}</div>
+			<div><span data-tp-text="${candidates[0]?.name ?? ""}"></span>${candidates[0]?.username ? nest(html` <span class="tp-dim" data-tp-text="(${candidates[0].username})"></span>`) : ""}</div>
 			<input type="hidden" name="tp-update-target" value="${candidates[0]?.id ?? ""}" />
 		</div>
 	`;
@@ -31,8 +31,9 @@ export function updateLoginBody({
 	if (candidates.length > 1) {
 		candidatesBody = html`
 			<div class="tp-candidates">
-				${candidates.map(
-					(c) => html`
+				${nest(
+					...candidates.map(
+						(c) => html`
 						<label class="tp-candidate">
 							<input type="radio" name="tp-update-target" value="${c.id}" />
 							<div>
@@ -41,6 +42,7 @@ export function updateLoginBody({
 							</div>
 						</label>
 					`,
+					),
 				)}
 			</div>
 		`;
@@ -57,9 +59,8 @@ export function updateLoginBody({
 			`
 			: "";
 
-	// candidatesBody is nested html; interpolate via a one-element array so the html helper
-	// joins it verbatim, since a bare html string would be escaped as a scalar (renders the
-	// markup as literal text). The helper treats arrays, not strings, as trusted nested html.
+	// candidatesBody is nested html: a bare string would be escaped (rendering the markup as
+	// text), so it goes through nest(), the only way markup joins verbatim.
 	return html`
 		<div class="tp-head">
 			<div>
@@ -68,8 +69,8 @@ export function updateLoginBody({
 			</div>
 			<button class="tp-close" data-tp-action="dismiss" aria-label="Dismiss">×</button>
 		</div>
-		${[candidatesBody]}
-		${[usernameRow]}
+		${nest(candidatesBody)}
+		${nest(usernameRow)}
 		<div class="tp-actions">
 			<button class="tp-overflow" data-tp-action="toggle-menu" aria-label="More">⋯</button>
 			<button class="tp-btn" data-tp-action="save-new" title="${t("saveAsNewHint")}">${t("saveAsNew")}</button>
