@@ -400,6 +400,22 @@ describe("away and back", () => {
 		expect(createPeer).toHaveBeenCalledTimes(1);
 	});
 
+	it("answers an offer again a minute after its last reminder, for a device that started over", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { sessions } = await connected();
+		sessions[0]?.skip?.(3_600_000, 1);
+		for (const sdp of ["one", "two"]) await deliver(HIGH, { kind: "offer", to: LOW, sdp });
+		await settle();
+		expect(await sent("away")).toHaveLength(2);
+
+		vi.setSystemTime(Date.now() + 61_000);
+		await deliver(HIGH, { kind: "offer", to: LOW, sdp: "three" });
+		await deliver(HIGH, { kind: "offer", to: LOW, sdp: "four" });
+		await settle();
+		expect(await sent("away")).toHaveLength(3);
+		expect(createPeer).toHaveBeenCalledTimes(1);
+	});
+
 	it("an offering device told away holds back without the relay fallback", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		const { sessions, status } = await toldAway();

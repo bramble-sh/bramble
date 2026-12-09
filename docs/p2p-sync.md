@@ -426,9 +426,10 @@ credentials each time, for as long as both ran; and when it was the side offerin
 answered moved the pair to the relay. Now the session skips it for the time the hearing gate gives, at
 most an hour (`PeerSession.skip(forMs, roster)`): its hellos, offers, candidates and relay data are
 ignored, and a setup still waiting on ICE is dropped. It is told with an addressed `away` carrying the
-time, said once more to its first offer after that in case the first was lost. A device told `away`
-starts nothing toward the sender until the time is up, ends what it was starting without the relay
-fallback, and still answers the sender's offers and relay data, which end the wait. While a device is
+time, said again to its first offer after that in case the first was lost, and to a later offer at
+most once a minute, for a device that started its session over. A device told `away` starts nothing
+toward the sender until the time is up, ends what it was starting without the relay fallback, and
+still answers the sender's offers and relay data, which end the wait. While a device is
 left alone, roster-sync (every 4 s) and blob-sync (every 10 s) read the roster, and one unlike the
 roster the decision was made against ends the wait at once: the hellos name each such device in
 `back` until it connects or its time would have run out, so one hello lost on the way costs no more

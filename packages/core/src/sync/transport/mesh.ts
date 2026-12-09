@@ -136,6 +136,10 @@ const ANNOUNCE_MS = 30 * 1000;
 // TURN setup. A WebRTC-only session has nothing to move to, so it keeps the connection's own deadline.
 const DIRECT_WAIT_MS = 20_000;
 
+/** How often an offer from a device left alone is answered with `away` again: one that started its
+ * session over has forgotten the first. */
+const REMIND_MS = 60_000;
+
 /** The longest a device is left alone: a change this session never hears about takes effect within
  * the hour. */
 export const AWAY_MS = 60 * 60_000;
@@ -149,11 +153,11 @@ class Mesh {
 		{ receive: (f: DataFrame) => void; close: () => void }
 	>();
 	private readonly known = new Set<string>();
-	/** Peers the caller skipped, until when, against which roster, and whether a later offer was
-	 * already answered with `away`. See PeerSession.skip. */
+	/** Peers the caller skipped, until when, against which roster, and when a later offer was last
+	 * answered with `away`. See PeerSession.skip. */
 	private readonly skipped = new Map<
 		string,
-		{ until: number; roster?: number; reminded?: boolean }
+		{ until: number; roster?: number; remindedAt?: number }
 	>();
 	/** Devices that told this one to stay away, and until when. See holdBack. */
 	private readonly heldBack = new Map<string, number>();
@@ -366,12 +370,15 @@ class Mesh {
 		return until !== undefined && Date.now() < until;
 	}
 
-	/** Its `away` may not have arrived: say it once more, to the first offer after it. */
+	/** Its `away` may not have arrived, or it started over: say it again to the first offer after
+	 * it, and then at most once every REMIND_MS. */
 	private remindAway(remote: string): void {
 		const skip = this.skipped.get(remote);
-		if (!skip || skip.until === Infinity || skip.reminded) return;
-		skip.reminded = true;
-		void this.publish({ kind: "away", to: remote, ms: skip.until - Date.now() });
+		const now = Date.now();
+		if (!skip || skip.until === Infinity) return;
+		if (skip.remindedAt !== undefined && now - skip.remindedAt < REMIND_MS) return;
+		skip.remindedAt = now;
+		void this.publish({ kind: "away", to: remote, ms: skip.until - now });
 	}
 
 	/** The other side turned this device away: start nothing toward it for that long, and end what
