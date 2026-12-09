@@ -50,6 +50,15 @@ describe("isExtensionSender", () => {
 		);
 	});
 
+	// The picker and the save card's Username box are extension pages a web page hosts in a frame.
+	// The page decides when they load and what they show, so they get none of the privileges.
+	it("rejects an extension page framed in a web page", async () => {
+		const isExtensionSender = await loadSender();
+		const framed = { url: `${EXT_ORIGIN}/autofill-ui.html`, tab: { id: 1 }, frameId: 3 };
+		expect(isExtensionSender({ origin: EXT_ORIGIN, ...framed } as any)).toBe(false);
+		expect(isExtensionSender({ origin: EXT_ORIGIN, tab: { id: 1 }, frameId: 0 } as any)).toBe(true);
+	});
+
 	it("falls back to the same-extension id (tab-free) when origin and url are absent", async () => {
 		const isExtensionSender = await loadSender();
 		expect(isExtensionSender({ id: "testext" } as any)).toBe(true); // legit SW/offscreen, no origin

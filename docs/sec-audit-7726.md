@@ -130,6 +130,13 @@ the predicate layered and fail-safe in both directions:
    same-extension id fallback instead of being locked out; the `!sender.tab` guards only that
    ambiguous fallback (a content script always has `sender.url`, so it never reaches it). All
    comparisons are string-only at call time (no per-call `new URL`), so the predicate can't throw.
+
+   Later, the origin check alone proved too wide: the picker (`autofill-ui.html`) and the save
+   card's Username box (`corner-field.html`) are extension pages that web pages host in frames, and
+   they carry the extension origin too. `isExtensionSender` now also refuses a framed sender
+   (`sender.frameId` above 0), so the offscreen host, every `extensionOnly` route and the
+   desktop-link port take only top-level extension pages and the worker. The origin-only test
+   lives on as `isExtensionDocument`, for `CORNER_FIELD`, whose expected caller is that frame.
 2. **Reject with a diagnosable envelope, never a silent drop or hang.** In the offscreen listener,
    respond explicitly rather than returning `false`; a dropped message surfaces to the caller as the
    generic `"no response from offscreen"` in `deliver` (offscreen-client.ts:66), indistinguishable

@@ -15,7 +15,7 @@ import { withPasswordChangelog } from "@core/vault/password-changelog";
 import type { EncryptedEntry } from "@core/vault-format";
 import { type DedupeOutcome, effectivePort, hostnameMatches, registrableDomain } from "../dedupe";
 import { api } from "../platform-api";
-import { isExtensionSender } from "../sender";
+import { isExtensionDocument } from "../sender";
 import { CORNER_HANDOFF_KEY } from "../session-keys";
 import {
 	addLoginEntry,
@@ -553,7 +553,7 @@ async function cornerFlushHandoff(): Promise<MessageEnvelope> {
 
 /** True for the save card's Username frame: our corner-field.html, framed in a tab. */
 function isCornerFieldFrame(sender: chrome.runtime.MessageSender): boolean {
-	if (!isExtensionSender(sender) || sender.tab?.id === undefined || !sender.frameId) return false;
+	if (!isExtensionDocument(sender) || sender.tab?.id === undefined || !sender.frameId) return false;
 	try {
 		return new URL(sender.url ?? "").pathname === "/corner-field.html";
 	} catch {

@@ -72,6 +72,22 @@ describe("router dispatch", () => {
 		expect(resp).toEqual({ ok: true, data: "VEK_GENERATED" });
 	});
 
+	// The picker and the save card's Username box are extension pages framed in a web page. If
+	// script ever ran in one, it must not be the extension: the page chose when it loaded.
+	it("rejects CRYPTO_* and SYNC_* from an extension page framed in a web page", async () => {
+		const bg = await loadBackground({ sessionSeed: { [TEST_VEK_KEY]: "SEED" } });
+		const framed = {
+			...extensionSender,
+			url: `${extensionSender.origin}/autofill-ui.html`,
+			tab: { id: 3 },
+			frameId: 2,
+		};
+		for (const type of ["CRYPTO_GENERATE_VEK", "CRYPTO_EXPORT_VEK", "SYNC_LOCAL_PAYLOAD"]) {
+			const { resp } = await bg.send({ type, payload: {} }, framed);
+			expect(resp).toEqual({ ok: false, error: "forbidden" });
+		}
+	});
+
 	it("rejects SYNC_* from a content-script sender", async () => {
 		const bg = await loadBackground();
 		for (const type of ["SYNC_LOCAL_PAYLOAD", "SYNC_DEVICE_PUBKEY", "SYNC_APPLY_ROSTER"]) {
