@@ -9,7 +9,14 @@ import { withTimeout } from "../../util/with-timeout";
 import type { RosterPayload } from "..";
 import type { WaitingResult } from "../admission-store";
 import { eachValid, RosterKeySchema } from "../roster-limits";
-import { currentRoster, type HearingGate, type Stranger } from "./peer-auth";
+import { AWAY_MS } from "./mesh";
+import {
+	currentRoster,
+	type GateVerdict,
+	type HearingGate,
+	rosterFingerprint,
+	type Stranger,
+} from "./peer-auth";
 import { type JudgeOptions, judgeIntroduction } from "./roster-judge";
 import { parseFrame } from "./secure-channel";
 
@@ -58,6 +65,12 @@ const TURN_MS = HANDSHAKE_TURN_MS + HEARING_MS + JUDGE_MS + KEEP_MS;
  * order they came, while they keep coming back: a released build knocks every 30 s. */
 const LINE = 8;
 const LINE_LIVE_MS = 45_000;
+/** How long one there's no room for in line is left alone. */
+const BUSY_AWAY_MS = 60_000;
+/** How long one whose handshake died waits, doubling each time in a row, up to five minutes: it was
+ * answered "hear" at every knock before. */
+const ABANDONED_MS = 30_000;
+const ABANDONED_CAP_MS = 5 * 60_000;
 /** How many devices' next hearings a vault remembers. */
 const REMEMBERED = 256;
 
@@ -90,14 +103,6 @@ export interface Hearings extends HearingGate {
 	stop(): void;
 }
 
-/** A roster's fingerprint, to tell whether it changed since a refusal. */
-function fingerprint(roster: RosterPayload): number {
-	const s = JSON.stringify(roster);
-	let h = 0x811c9dc5;
-	for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
-	return h >>> 0;
-}
-
 /** Who a session hears out, and when: one at a time, from the handshake to the end of its hearing,
  * the ones that knock meanwhile in line behind it. `isDeclined` is the user's own word, asked before
  * any handshake; `log` keeps when each may be heard again across sessions. */
@@ -107,6 +112,8 @@ export function hearings(
 	const { isDeclined, log } = opts;
 	const recent: number[] = [];
 	const after = new Map<string, Omit<Wait, "key">>();
+	/** Handshakes that died in a row, by device, and until when it waits for the last one. */
+	const abandoned = new Map<string, { count: number; until: number }>();
 	const line: { key: string; seen: number }[] = [];
 	let turn: { peerPub: string; at: number; heard: boolean } | null = null;
 	let stopped = false;
@@ -126,46 +133,60 @@ export function hearings(
 			.map(([key, wait]) => ({ key, ...wait }));
 		saving = saving.then(() => log.save({ v: 1, after: kept }).catch(() => {}));
 	};
-	const window = (now: number) => {
+	/** How long until a hearing frees up, 0 while there's one. */
+	const windowWait = (now: number) => {
 		while (recent.length > 0 && now - (recent[0] as number) >= HEARING_WINDOW_MS) recent.shift();
-		return recent.length < HEARINGS;
+		return recent.length < HEARINGS ? 0 : (recent[0] as number) + HEARING_WINDOW_MS - now;
 	};
 	const free = (now: number) => {
 		if (turn && now - turn.at > (turn.heard ? TURN_MS : HANDSHAKE_TURN_MS)) turn = null;
 		while (line.length > 0 && now - (line[0] as { seen: number }).seen > LINE_LIVE_MS) line.shift();
 		return turn === null;
 	};
+	/** How long it still waits, after its hearing or a handshake that died; 0 when it doesn't. */
 	const waits = (peerPub: string, roster: RosterPayload, now: number) => {
 		const was = after.get(peerPub);
-		const changed = was?.roster !== undefined && was.roster !== fingerprint(roster);
-		return was !== undefined && was.until > now && !changed;
+		const changed = was?.roster !== undefined && was.roster !== rosterFingerprint(roster);
+		const heard = was && !changed ? was.until - now : 0;
+		return Math.max(heard, (abandoned.get(peerPub)?.until ?? 0) - now, 0);
 	};
+	const away = (ms: number): GateVerdict => ({ awayMs: Math.min(ms, AWAY_MS) });
 	return {
-		async mayHear(peerPub, roster) {
+		async verdict(peerPub, roster) {
 			await loaded;
-			if (stopped || roster.revokedKeys?.includes(peerPub) || waits(peerPub, roster, Date.now()))
-				return false;
-			// The user's own word, unread or not read in time: not heard this time, asked again next.
+			if (stopped || roster.revokedKeys?.includes(peerPub)) return away(AWAY_MS);
+			const wait = waits(peerPub, roster, Date.now());
+			if (wait > 0) return away(wait);
+			// The user's own word. Unread or not read in time: not heard this time, asked again next.
 			const declined = isDeclined
-				? await withTimeout(isDeclined(peerPub), GATE_READ_MS, "declined").catch(() => true)
+				? await withTimeout(isDeclined(peerPub), GATE_READ_MS, "declined").catch(() => null)
 				: false;
-			if (declined) return false;
+			if (declined === null) return away(0);
+			if (declined) return away(AWAY_MS);
 			const now = Date.now();
-			if (stopped || !window(now)) return false;
+			if (stopped) return away(AWAY_MS);
+			const full = windowWait(now);
+			if (full > 0) return away(full);
 			// Busy, or kept for the one first in line: wait in line, while there's room.
 			const head = free(now) ? line[0] : undefined;
 			if (turn === null && (head === undefined || head.key === peerPub)) {
 				if (head) line.shift();
 				turn = { peerPub, at: now, heard: false };
-				return true;
+				return "hear";
 			}
 			const queued = line.find((q) => q.key === peerPub);
 			if (queued) queued.seen = now;
 			else if (line.length < LINE) line.push({ key: peerPub, seen: now });
-			return false;
+			else return away(BUSY_AWAY_MS);
+			return away(0);
 		},
 		abandon(peerPub) {
 			if (turn?.peerPub === peerPub && !turn.heard) turn = null;
+			const count = (abandoned.get(peerPub)?.count ?? 0) + 1;
+			const wait = Math.min(ABANDONED_MS * 2 ** (count - 1), ABANDONED_CAP_MS);
+			abandoned.delete(peerPub);
+			abandoned.set(peerPub, { count, until: Date.now() + wait });
+			while (abandoned.size > REMEMBERED) abandoned.delete(abandoned.keys().next().value as string);
 		},
 		begin(peerPub) {
 			if (stopped || turn?.peerPub !== peerPub || turn.heard) return null;
@@ -177,6 +198,7 @@ export function hearings(
 		},
 		heard(peerPub, outcome, roster) {
 			const now = Date.now();
+			abandoned.delete(peerPub);
 			if (outcome === "kept" || outcome === "full") recent.push(now);
 			// Forgotten only long after its wait ran out: failures in a row count up until then.
 			for (const [key, was] of after) if (was.until + KEPT_AGAIN_MS <= now) after.delete(key);
@@ -192,7 +214,7 @@ export function hearings(
 				after.set(peerPub, {
 					until: now + REFUSED_AGAIN_MS,
 					failures,
-					roster: fingerprint(roster),
+					roster: rosterFingerprint(roster),
 				});
 			else
 				after.set(peerPub, {

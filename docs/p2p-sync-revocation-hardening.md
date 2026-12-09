@@ -637,7 +637,10 @@ past the bounds below.
   or not; a day after a final refusal, or as soon as this device's roster changes; ten minutes after
   a hearing that failed on the way or found the list full, doubling each time up to six hours. The
   vault keeps this (`sync.hearings`, 256 devices at most, the latest kept), so a lock and unlock or
-  Sync now doesn't hear a refused device again at once.
+  Sync now doesn't hear a refused device again at once. Thirty seconds after a handshake that died,
+  doubling each time in a row up to five minutes. A device told to wait is left alone for its wait,
+  an hour at most, or until this device's roster changes, instead of being connected again at its
+  every hello; one waiting in line is still closed plainly, so it comes back and keeps its place.
 - **After a hearing.** What the peer still sends is read and dropped until it has been quiet for
   twenty seconds, a minute at most: over the relay nothing tells it this end closed, and its next
   frame would open another connection. The hearing's Noise session is dropped. A session that stops

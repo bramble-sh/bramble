@@ -15,6 +15,7 @@ import type { RosterEntry, RosterPayload } from "../roster";
 import { makeChannel } from "./channel";
 import { hear, hearings, ROSTER_CHARS, readIntroduction } from "./hearing";
 import type { PeerSession } from "./mesh";
+import type { GateVerdict } from "./peer-auth";
 import type { MeshSession } from "./peer-session";
 import { type RosterSyncOptions, type RosterSyncWasm, startRosterSync } from "./roster-sync";
 
@@ -861,25 +862,99 @@ describe("when a device is heard again", () => {
 	});
 });
 
+describe("what the gate answers", () => {
+	const roster: RosterPayload = { devices: [Y], revoked: [] };
+	const S = "Strang01";
+
+	it("answers how long a device waits after its hearing, an hour at most", async () => {
+		const policy = hearings();
+		policy.heard(S, "unvouched", roster);
+		expect(await policy.verdict(S, roster)).toEqual({ awayMs: 1_800_000 });
+		policy.heard(S, "kept", roster);
+		expect(await policy.verdict(S, roster)).toEqual({ awayMs: 3_600_000 });
+		await vi.advanceTimersByTimeAsync(5.5 * HOUR);
+		expect(await policy.verdict(S, roster)).toEqual({ awayMs: 1_800_000 });
+	});
+
+	it("answers 0 to one in line, and a minute once the line is full", async () => {
+		const policy = hearings();
+		expect(await policy.verdict("Strang00", roster)).toBe("hear");
+		for (let n = 1; n <= 8; n++) {
+			expect(await policy.verdict(`Strang0${n}`, roster)).toEqual({ awayMs: 0 });
+		}
+		expect(await policy.verdict("Strang01", roster)).toEqual({ awayMs: 0 });
+		expect(await policy.verdict("Strang09", roster)).toEqual({ awayMs: 60_000 });
+	});
+
+	it("answers an hour for a revoked key, a device the user declined, or a stopped session", async () => {
+		const revoked = { ...roster, revokedKeys: [S] };
+		expect(await hearings().verdict(S, revoked)).toEqual({ awayMs: 3_600_000 });
+		const declined = hearings({ isDeclined: async (key) => key === S });
+		expect(await declined.verdict(S, roster)).toEqual({ awayMs: 3_600_000 });
+		const stopped = hearings();
+		stopped.stop();
+		expect(await stopped.verdict(S, roster)).toEqual({ awayMs: 3_600_000 });
+	});
+
+	it("answers how long until a hearing frees up when eight were heard in ten minutes", async () => {
+		const policy = hearings();
+		for (let n = 0; n < 8; n++) {
+			policy.heard(`Kept000${n}`, "kept", roster);
+			await vi.advanceTimersByTimeAsync(60_000);
+		}
+		// The first of the eight was heard eight minutes ago.
+		expect(await policy.verdict(S, roster)).toEqual({ awayMs: 120_000 });
+	});
+
+	it("waits 30 s after an abandoned handshake, doubling to 5 minutes", async () => {
+		const policy = hearings();
+		const waits: GateVerdict[] = [];
+		for (let n = 0; n < 5; n++) {
+			expect(await policy.verdict(S, roster)).toBe("hear");
+			policy.abandon?.(S);
+			const verdict = await policy.verdict(S, roster);
+			waits.push(verdict);
+			if (verdict !== "hear") await vi.advanceTimersByTimeAsync(verdict.awayMs);
+		}
+		expect(waits).toEqual(
+			[30_000, 60_000, 120_000, 240_000, 300_000].map((awayMs) => ({ awayMs })),
+		);
+		expect(await policy.verdict(S, roster)).toBe("hear");
+	});
+
+	it("keeps a real hearing's failure count through abandons", async () => {
+		const policy = hearings();
+		policy.heard(S, "failed", roster);
+		await vi.advanceTimersByTimeAsync(10 * 60_000);
+		expect(await policy.verdict(S, roster)).toBe("hear");
+		policy.abandon?.(S);
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(await policy.verdict(S, roster)).toBe("hear");
+		// Its second failure in a row: twenty minutes, not ten.
+		policy.heard(S, "failed", roster);
+		expect(await policy.verdict(S, roster)).toEqual({ awayMs: 1_200_000 });
+	});
+});
+
 describe("a hearing that hangs", () => {
-	/** What `mayHear` answers within ten seconds, or undefined while it hasn't. */
-	async function answerOf(policy: ReturnType<typeof hearings>): Promise<boolean | undefined> {
-		let answer: boolean | undefined;
-		void Promise.resolve(policy.mayHear("Strang01", { devices: [Y], revoked: [] })).then((a) => {
+	/** What the gate answers within ten seconds, or undefined while it hasn't. */
+	async function answerOf(policy: ReturnType<typeof hearings>): Promise<GateVerdict | undefined> {
+		let answer: GateVerdict | undefined;
+		void Promise.resolve(policy.verdict("Strang01", { devices: [Y], revoked: [] })).then((a) => {
 			answer = a;
 		});
 		await vi.advanceTimersByTimeAsync(10_000);
 		return answer;
 	}
 
-	it("doesn't wait on a declined check that never answers: it isn't heard this time", async () => {
+	it("answers 0 when the declined check doesn't answer in time", async () => {
 		const policy = hearings({ isDeclined: () => new Promise<boolean>(() => {}) });
-		expect(await answerOf(policy)).toBe(false);
+		expect(await answerOf(policy)).toEqual({ awayMs: 0 });
 	});
 
 	it("doesn't wait on a hearing log that never loads", async () => {
 		const hung = { load: () => new Promise<unknown>(() => {}), save: async () => {} };
-		expect(await answerOf(hearings({ log: hung, isDeclined: async () => false }))).toBe(true);
+		expect(await answerOf(hearings({ log: hung, isDeclined: async () => false }))).toBe("hear");
 	});
 
 	it("gives the turn back when keeping its device never answers", async () => {

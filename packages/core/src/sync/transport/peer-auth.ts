@@ -6,7 +6,7 @@
 import { withTimeout } from "../../util/with-timeout";
 import { decodeRoster, type RosterPayload } from "..";
 import { type Awaitable, type PumpWasm, runInitiator, runResponder } from "./handshake";
-import type { PeerSession } from "./mesh";
+import { AWAY_MS, type PeerSession } from "./mesh";
 
 /** The Noise KK roster-auth + transport exports. Returns are Awaitable so the native
  * plugin (async bridge) and the in-webview WASM module share one interface. */
@@ -66,15 +66,39 @@ export interface Stranger {
 	close(): void;
 }
 
+/** Hear it out now, or leave it alone for `awayMs`; 0 closes it plainly, so it knocks again. */
+export type GateVerdict = "hear" | { awayMs: number };
+
 /** Who to hear out: asked before any handshake with a peer the roster doesn't hold. */
 export interface HearingGate {
-	mayHear(peerPub: string, roster: RosterPayload): Awaitable<boolean>;
-	/** The handshake with a peer `mayHear` let through failed. */
+	verdict(peerPub: string, roster: RosterPayload): Awaitable<GateVerdict>;
+	/** The handshake with a peer the gate let through failed. */
 	abandon?(peerPub: string): void;
 }
 
 export function inRoster(roster: RosterPayload, pubkey: string): boolean {
 	return roster.devices.some((d) => d.publicKey === pubkey);
+}
+
+/** A roster's fingerprint, to tell whether it changed since a decision made against it. The decode
+ * fixes key order, so equal rosters give equal fingerprints. */
+export function rosterFingerprint(roster: RosterPayload): number {
+	const s = JSON.stringify(roster);
+	let h = 0x811c9dc5;
+	for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+	return h >>> 0;
+}
+
+/** This device's roster as stored now, or null when it isn't wired or can't be read. */
+export async function readRoster(
+	opts: Pick<PeerAuthOptions, "fetchLocalRoster">,
+): Promise<RosterPayload | null> {
+	if (!opts.fetchLocalRoster) return null;
+	try {
+		return decodeRoster(await opts.fetchLocalRoster());
+	} catch {
+		return null;
+	}
 }
 
 /** The CURRENT roster membership, read fresh each time (fetchLocalRoster hits storage) so a
@@ -83,12 +107,7 @@ export function inRoster(roster: RosterPayload, pubkey: string): boolean {
 export async function currentRoster(
 	opts: Pick<PeerAuthOptions, "roster" | "fetchLocalRoster">,
 ): Promise<RosterPayload> {
-	if (!opts.fetchLocalRoster) return opts.roster;
-	try {
-		return decodeRoster(await opts.fetchLocalRoster());
-	} catch {
-		return opts.roster;
-	}
+	return (await readRoster(opts)) ?? opts.roster;
 }
 
 /** Whether a claimed key could be one: base64 as long as this device's own. A relay frame that
@@ -133,10 +152,18 @@ async function authenticate(
 		const roster = await currentRoster(opts);
 		const member = inRoster(roster, peerPub);
 		if (!member) {
-			const shaped = keyShaped(peerPub, pub);
-			if (!(shaped && gate && (await gate.mayHear(peerPub, roster)))) {
-				if (shaped) opts.report(`⚠ ${peerPub.slice(0, 8)} not in roster, ignoring`);
+			// Not worth a skip either: between two members on relay-forward, a stray frame can arrive
+			// first and be read as the claim.
+			if (!keyShaped(peerPub, pub)) {
 				peer.close();
+				return null;
+			}
+			const verdict = gate ? await gate.verdict(peerPub, roster) : { awayMs: AWAY_MS };
+			if (verdict !== "hear") {
+				opts.report(`⚠ ${peerPub.slice(0, 8)} not in roster, ignoring`);
+				// Left alone for its wait, so its next hello isn't another connection.
+				if (verdict.awayMs > 0 && peer.skip) peer.skip(verdict.awayMs, rosterFingerprint(roster));
+				else peer.close();
 				return null;
 			}
 			heard = peerPub;

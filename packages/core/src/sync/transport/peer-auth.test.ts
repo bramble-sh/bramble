@@ -1,7 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { identityWasm, peerPipe, rosterOf } from "../../test/transport-fakes";
-import type { PeerSession } from "./mesh";
-import { authenticateMember, authenticateOrHear, type HearingGate } from "./peer-auth";
+import { AWAY_MS, type PeerSession } from "./mesh";
+import {
+	authenticateMember,
+	authenticateOrHear,
+	currentRoster,
+	type GateVerdict,
+	type HearingGate,
+	type PeerAuthOptions,
+	readRoster,
+	rosterFingerprint,
+} from "./peer-auth";
 
 describe("authenticateMember skipPeer", () => {
 	it("closes a peer it is told to skip before any handshake", async () => {
@@ -49,6 +58,7 @@ describe("authenticateMember skipPeer", () => {
 		);
 
 		expect(skip).toHaveBeenCalledOnce();
+		expect(skip).toHaveBeenCalledWith();
 		expect(closed()).toBe(0);
 	});
 
@@ -80,10 +90,10 @@ describe("a peer the roster doesn't hold", () => {
 		wasm: identityWasm(),
 		report: () => {},
 	});
-	const gate = (hear: boolean, asked: string[] = []): HearingGate => ({
-		mayHear: (p) => {
+	const gate = (verdict: GateVerdict, asked: string[] = []): HearingGate => ({
+		verdict: (p) => {
 			asked.push(p);
-			return hear;
+			return verdict;
 		},
 	});
 
@@ -101,7 +111,7 @@ describe("a peer the roster doesn't hold", () => {
 	it("is closed before any handshake unless the gate says to hear it", async () => {
 		const { a, b, closed } = peerPipe();
 		b.channel.send("bbbb");
-		expect(await authenticateOrHear(opts("aaaa", ["aaaa"]), a, gate(false))).toBeNull();
+		expect(await authenticateOrHear(opts("aaaa", ["aaaa"]), a, gate({ awayMs: 0 }))).toBeNull();
 		expect(closed()).toBe(1);
 	});
 
@@ -109,8 +119,8 @@ describe("a peer the roster doesn't hold", () => {
 		const { a, b } = peerPipe();
 		const asked: string[] = [];
 		const [fromA, fromB] = await Promise.all([
-			authenticateOrHear(opts("aaaa", ["aaaa"]), a, gate(true, asked)),
-			authenticateOrHear(opts("bbbb", ["aaaa", "bbbb"]), b, gate(true)),
+			authenticateOrHear(opts("aaaa", ["aaaa"]), a, gate("hear", asked)),
+			authenticateOrHear(opts("bbbb", ["aaaa", "bbbb"]), b, gate("hear")),
 		]);
 		expect(asked).toEqual(["bbbb"]);
 		expect(fromB).toMatchObject({ kind: "member", peerPub: "aaaa" });
@@ -133,12 +143,94 @@ describe("a peer the roster doesn't hold", () => {
 			const init = vi.spyOn(o.wasm, "handshake_start_initiator");
 			const resp = vi.spyOn(o.wasm, "handshake_start_responder");
 			b.channel.send(junk);
-			expect(await authenticateOrHear(o, a, gate(true, asked))).toBeNull();
+			expect(await authenticateOrHear(o, a, gate("hear", asked))).toBeNull();
 			expect(closed()).toBe(1);
 			expect(init).not.toHaveBeenCalled();
 			expect(resp).not.toHaveBeenCalled();
 		}
 		expect(asked).toEqual([]);
+	});
+
+	it("skips a stranger for as long as the gate says, against the roster it judged", async () => {
+		const { a, b, closed } = peerPipe();
+		const skip = vi.fn();
+		b.channel.send("bbbb");
+		const result = await authenticateOrHear(
+			opts("aaaa", ["aaaa"]),
+			{ ...a, skip },
+			gate({ awayMs: 120_000 }),
+		);
+		expect(result).toBeNull();
+		expect(skip).toHaveBeenCalledOnce();
+		expect(skip).toHaveBeenCalledWith(120_000, rosterFingerprint(rosterOf(["aaaa"])));
+		expect(closed()).toBe(0);
+	});
+
+	it("closes one waiting in line plainly, without a skip", async () => {
+		const { a, b, closed } = peerPipe();
+		const skip = vi.fn();
+		b.channel.send("bbbb");
+		expect(
+			await authenticateOrHear(opts("aaaa", ["aaaa"]), { ...a, skip }, gate({ awayMs: 0 })),
+		).toBeNull();
+		expect(closed()).toBe(1);
+		expect(skip).not.toHaveBeenCalled();
+	});
+
+	it("skips a stranger for an hour in a member-only session", async () => {
+		const { a, b, closed } = peerPipe();
+		const skip = vi.fn();
+		b.channel.send("bbbb");
+		expect(await authenticateMember(opts("aaaa", ["aaaa"]), { ...a, skip })).toBeNull();
+		expect(skip).toHaveBeenCalledOnce();
+		expect(skip).toHaveBeenCalledWith(AWAY_MS, rosterFingerprint(rosterOf(["aaaa"])));
+		expect(closed()).toBe(0);
+	});
+
+	it("closes plainly what isn't shaped like a key, even where the session can skip", async () => {
+		// Two members on relay-forward: a stray frame read as a claim mustn't make one ignore the other.
+		for (const junk of ["bm9pc2UtYmVhdA==", "aaa", "ct1~{}", "aa a"]) {
+			for (const authenticate of [
+				(o: PeerAuthOptions, p: PeerSession) => authenticateOrHear(o, p, gate("hear")),
+				(o: PeerAuthOptions, p: PeerSession) => authenticateMember(o, p),
+			]) {
+				const { a, b, closed } = peerPipe();
+				const skip = vi.fn();
+				const reports: string[] = [];
+				b.channel.send(junk);
+				const o = { ...opts("aaaa", ["aaaa"]), report: (r: string) => void reports.push(r) };
+				expect(await authenticate(o, { ...a, skip })).toBeNull();
+				expect(closed()).toBe(1);
+				expect(skip).not.toHaveBeenCalled();
+				expect(reports).toEqual([]);
+			}
+		}
+	});
+
+	it("closes a stranger where the session can't skip", async () => {
+		const { a, b, closed } = peerPipe();
+		b.channel.send("bbbb");
+		expect(
+			await authenticateOrHear(opts("aaaa", ["aaaa"]), a, gate({ awayMs: 120_000 })),
+		).toBeNull();
+		expect(closed()).toBe(1);
+	});
+});
+
+describe("reading this device's roster", () => {
+	it("reads no roster as null, and current falls back to the snapshot", async () => {
+		const snapshot = rosterOf(["aaaa"]);
+		const unreadable = [
+			async () => {
+				throw new Error("locked");
+			},
+			async () => "not a roster",
+		];
+		expect(await readRoster({})).toBeNull();
+		for (const fetchLocalRoster of unreadable) {
+			expect(await readRoster({ fetchLocalRoster })).toBeNull();
+			expect(await currentRoster({ roster: snapshot, fetchLocalRoster })).toBe(snapshot);
+		}
 	});
 });
 
@@ -156,7 +248,7 @@ describe("a stranger's Noise session", () => {
 					report: () => {},
 				},
 				a,
-				{ mayHear: () => true },
+				{ verdict: () => "hear" },
 			),
 			authenticateOrHear(
 				{
@@ -167,7 +259,7 @@ describe("a stranger's Noise session", () => {
 					report: () => {},
 				},
 				b as PeerSession,
-				{ mayHear: () => false },
+				{ verdict: () => ({ awayMs: 0 }) },
 			),
 		]);
 		if (stranger?.kind !== "stranger") throw new Error("expected a stranger");
@@ -200,7 +292,7 @@ describe("a handshake that doesn't finish", () => {
 		};
 		b.channel.send("bbbb");
 		b.channel.send("not noise");
-		expect(await authenticateOrHear(opts(wasm), a, { mayHear: () => true })).toBeNull();
+		expect(await authenticateOrHear(opts(wasm), a, { verdict: () => "hear" })).toBeNull();
 		expect(wasm.handshake_close).toHaveBeenCalledWith(1);
 	});
 
@@ -218,7 +310,7 @@ describe("a handshake that doesn't finish", () => {
 			handshake_close: vi.fn(),
 		};
 		b.channel.send("bbbb");
-		const result = authenticateOrHear(opts(wasm), a, { mayHear: () => true });
+		const result = authenticateOrHear(opts(wasm), a, { verdict: () => "hear" });
 		await vi.advanceTimersByTimeAsync(16_000);
 		expect(await result).toBeNull();
 		made(7);
