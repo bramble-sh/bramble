@@ -155,6 +155,10 @@
 		"message": "다른 비밀번호 생성",
 		"description": "Accessible label for the regenerate button on the suggested-password row."
 	},
+	"cardUseKeyboard": {
+		"message": "이 페이지에서는 Tab 키와 Enter 키를 사용하세요.",
+		"description": "Shown on the save or passkey card when a click was refused because the browser could not confirm the card is fully visible (something on the page covers or filters it). Tabbing to a button and pressing Enter still works."
+	},
 	"pickerUseKeyboard": {
 		"message": "이 페이지에서 채우려면 ↓ 키와 Enter 키를 사용하세요.",
 		"description": "Shown in the autofill dropdown when a click was refused because the browser could not confirm the list is fully visible (something on the page covers or filters it). The arrow-key and Enter path still works."

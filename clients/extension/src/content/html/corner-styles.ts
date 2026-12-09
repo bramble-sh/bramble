@@ -22,6 +22,8 @@ ${themeTokens(".tp-card")}
 				/* A long unbroken username wraps rather than running off the card. */
 				overflow-wrap: anywhere;
 				color: var(--tp-foreground);
+				/* Inherited through the shadow boundary, and it beats color: a page could blank the text. */
+				-webkit-text-fill-color: currentcolor;
 				text-align: left;
 				letter-spacing: normal;
 				text-transform: none;
@@ -284,6 +286,12 @@ ${themeTokens(".tp-card")}
 				margin-top: 1px;
 			}
 			/* The app's dialog footer: what else there is on the left, then a text button and a pill. */
+			/* The keyboard fallback when the card cannot vouch for a click. */
+			.tp-hint {
+				margin-top: 14px;
+				color: var(--tp-muted);
+				font-size: calc(12px * var(--tp-text-scale, 1));
+			}
 			.tp-actions {
 				display: flex;
 				gap: 6px;

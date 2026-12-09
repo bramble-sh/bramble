@@ -4,11 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Anti-clickjacking on the passkey card: a page could fade or cover the card while it sits under
 // the cursor, turning an ordinary click into consent to sign in or save a passkey.
 
-const h = vi.hoisted(() => ({ legible: true, sent: [] as unknown[] }));
+const h = vi.hoisted(() => ({ legible: true, vouched: true, sent: [] as unknown[] }));
 
 vi.mock("./legibility", () => ({
 	EARLY_CLICK_MS: 500,
 	hostIsTrustworthy: () => h.legible,
+}));
+vi.mock("./visibility-vouch", () => ({
+	vouchVisibility: () => ({ visible: () => h.vouched, stop: () => {} }),
 }));
 vi.mock("./lifecycle", () => ({
 	isExtensionAlive: () => true,
@@ -57,6 +60,7 @@ const approve = (root: ShadowRoot) =>
 beforeEach(() => {
 	vi.useFakeTimers();
 	h.legible = true;
+	h.vouched = true;
 	h.sent = [];
 });
 
@@ -86,6 +90,74 @@ describe("passkey card consent", () => {
 		expect(h.sent).toEqual([
 			{ type: "PASSKEY_PROMPT_RESPONSE", payload: { promptId: "p1", approved: true } },
 		]);
+	});
+});
+
+// The same rules hold for saving a login and for rotating one: a page that fakes a login can
+// otherwise get its password saved, or put over a real one, by a click aimed at something else.
+describe("save and update consent", () => {
+	const update = {
+		kind: "update-login" as const,
+		promptId: "p5",
+		hostname: "example.com",
+		locked: false,
+		candidates: [{ id: "e1", name: "Example", username: "alice" }],
+		newPassword: "pw2",
+	};
+	const updated = {
+		type: "CORNER_PROMPT_RESPONSE",
+		payload: { promptId: "p5", action: "update", chosenEntryId: "e1" },
+	};
+	/** A pointer click (detail 1), or the click a key press on a focused button makes (detail 0). */
+	const press = (root: ShadowRoot, action: string, detail: number) =>
+		root
+			.querySelector(`[data-tp-action="${action}"]`)
+			?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail }));
+
+	it("ignores Update in the first moments after the card appears", () => {
+		const root = mount(update);
+		press(root, "update", 1);
+		expect(h.sent).toEqual([]);
+		vi.advanceTimersByTime(600);
+		press(root, "update", 1);
+		expect(h.sent).toEqual([updated]);
+	});
+
+	it("ignores Update on a card the page has hidden or covered", () => {
+		const root = mount(update);
+		vi.advanceTimersByTime(1000);
+		h.legible = false;
+		press(root, "update", 1);
+		press(root, "save-new", 1);
+		expect(h.sent).toEqual([]);
+	});
+
+	it("refuses a click the browser can't vouch for, says to use the keyboard, and takes Enter", () => {
+		const root = mount(update);
+		vi.advanceTimersByTime(1000);
+		h.vouched = false;
+		press(root, "update", 1);
+		expect(h.sent).toEqual([]);
+		expect(root.querySelector(".tp-hint")?.textContent).toBe("cardUseKeyboard");
+		press(root, "update", 0);
+		expect(h.sent).toEqual([updated]);
+	});
+
+	it("refuses an unvouched click on a passkey card too", () => {
+		const root = mount();
+		vi.advanceTimersByTime(1000);
+		h.vouched = false;
+		press(root, "passkey-approve", 1);
+		expect(h.sent).toEqual([]);
+		expect(root.querySelector(".tp-hint")).not.toBeNull();
+	});
+
+	it("lets a dismiss through anyway", () => {
+		const root = mount(update);
+		h.vouched = false;
+		h.legible = false;
+		press(root, "dismiss", 1);
+		expect(document.getElementById("bramble-corner-prompt")).toBeNull();
 	});
 });
 
@@ -119,6 +191,8 @@ describe("save card username", () => {
 
 	function card(payload: CornerPromptPayload = save) {
 		const root = mount(payload);
+		// Past the moments a click is refused in, as a person reading the card would be.
+		vi.advanceTimersByTime(600);
 		const box = root.querySelector<HTMLInputElement>("#tp-username");
 		const frame = root.querySelector<HTMLIFrameElement>("iframe.tp-field");
 		if (!box || !frame) throw new Error("card has no Username box");

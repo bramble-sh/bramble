@@ -3,8 +3,10 @@ import { expect, test } from "./fixtures";
 import {
 	backgroundWorker,
 	clickCornerAction,
+	cornerHas,
 	createVault,
 	openPopup,
+	pressCornerAction,
 	seedExampleLogin,
 } from "./helpers";
 
@@ -100,4 +102,43 @@ test("'Save as new' on the update card adds a login and keeps the existing one",
 	expect(added).not.toContain("foo.example.com");
 	expect(added).toContain("bob@example.com");
 	expect(added).toContain("B0b-Second-Account-Pw");
+});
+
+test("a click through a decoy over the card changes nothing; the keyboard still does", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup, "https://foo.example.com");
+
+	const page = await context.newPage();
+	await serve(page, LOGIN);
+	await page.goto("https://bar.example.com/");
+	await page.locator("#user").fill("bob@example.com");
+	await page.locator("#pass").fill("B0b-Second-Account-Pw");
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
+	await expect.poll(() => hasPendingCapture(context)).toBe(true);
+
+	// Painted over the card, so the user aims at it, and clicks pass straight through it to the
+	// button. No hit test sees it; Chromium's IntersectionObserver v2 does.
+	await page.evaluate(() => {
+		const decoy = document.createElement("div");
+		decoy.style.cssText =
+			"position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgba(255,255,255,0.6)";
+		document.body.appendChild(decoy);
+	});
+	await clickCornerAction(page, "update");
+	await page.waitForTimeout(500);
+	await expect(page.locator(PROMPT)).toHaveCount(1);
+	expect(await cornerHas(page, ".tp-hint")).toBe(true);
+	expect(await hasPendingCapture(context)).toBe(true);
+
+	await pressCornerAction(page, "update");
+	await expect(page.locator(PROMPT)).toHaveCount(0);
+	await expect.poll(() => hasPendingCapture(context), { timeout: 10_000 }).toBe(false);
+	await openPopup(popup, extensionId);
+	expect(await readLogin(popup, "Example Login")).toContain("B0b-Second-Account-Pw");
 });

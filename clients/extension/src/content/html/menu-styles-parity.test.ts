@@ -43,10 +43,10 @@ const uiStyle = (() => {
 const iframe = rules(uiStyle);
 const shadow = rules(dropdownStyles);
 
-// Where they are meant to differ: each renderer's own frame, the iframe's extra notes, the shadow
-// menu's unfold (the iframe is placed and shown by the content script), and the suggested
-// password's font, which only the extension's own page may name.
-const IFRAME_ONLY = [/^html, body$/, /^:root$/, /\.tp-hint\b/];
+// Where they are meant to differ: each renderer's own frame, the shadow menu's unfold (the iframe
+// is placed and shown by the content script), and the suggested password's font, which only the
+// extension's own page may name.
+const IFRAME_ONLY = [/^html, body$/, /^:root$/];
 const SHADOW_ONLY = [/^:host/, /tp-animate/, /^@keyframes/, /prefers-reduced-motion/, /^button$/];
 const DIFFERENT = [/^\.tp-dropdown$/, /^\.tp-suggest-pw$/];
 

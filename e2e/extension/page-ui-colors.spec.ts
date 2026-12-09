@@ -56,9 +56,10 @@ test("the save card and its Username box draw in the vault's palette and the The
 	await expect
 		.poll(() => cornerColors(page, ".tp-card"), { timeout: 10_000 })
 		.toEqual({ background: "rgb(49, 50, 68)", ink: "rgb(205, 214, 244)", dark: true });
-	const box = () => {
+	// The frame can attach a beat after the card is painted; until it does, the poll goes again.
+	const box = async () => {
 		const frame = page.frames().find((f) => f.url().includes("corner-field.html"));
-		if (!frame) throw new Error("no Username box");
+		if (!frame) return null;
 		return frame.evaluate(() => {
 			const input = document.querySelector("input")!;
 			return { ink: getComputedStyle(input).color, dark: input.classList.contains("tp-dark") };

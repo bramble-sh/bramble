@@ -22,6 +22,7 @@ import { styleShadow } from "./shadow-style";
 import { applyTextScale, currentTextScale, textScaleIn, watchTextScale } from "./text-scale";
 import { applyColors } from "./theme-colors";
 import type { MatchSummary } from "./types";
+import { type VisibilityVouch, vouchVisibility } from "./visibility-vouch";
 
 // The autofill picker: an extension-origin iframe (primary) with a closed-shadow COEP fallback,
 // behind one facade for positioning, keyboard navigation and the clickjacking guard.
@@ -414,6 +415,7 @@ function stopPositionTracking(): void {
 const DROPDOWN_ID = "bramble-autofill-dropdown";
 
 let dropdownEl: HTMLElement | null = null;
+let dropdownVouch: VisibilityVouch | null = null;
 // The shadow renderer's root and keyboard highlight. The iframe keeps its own state in the UI
 // document; the COEP fallback has to provide the same arrow/Enter/Escape path here.
 let dropdownShadow: ShadowRoot | null = null;
@@ -432,6 +434,8 @@ function removeDropdown(): void {
 		dropdownEl.remove();
 		dropdownEl = null;
 	}
+	dropdownVouch?.stop();
+	dropdownVouch = null;
 	dropdownShadow = null;
 	shadowHighlight = -1;
 	shadowOtpOnly = false;
@@ -483,6 +487,7 @@ function mountDropdown(
 
 	dropdownEl = root;
 	document.body.appendChild(dropdownEl);
+	dropdownVouch = vouchVisibility(root);
 	positionDropdown(field);
 	startPositionTracking();
 	return shadow;
@@ -877,7 +882,25 @@ function iframeShow(field: HTMLInputElement, render: IframeRender): void {
 /** Gate for anything that fills: a click must also have waited out EARLY_CLICK_MS. */
 function pickAllowed(host: HTMLElement | null, pointer: unknown): boolean {
 	if (pointer === true && clickIsEarly()) return false;
-	return !!host && hostIsTrustworthy(host);
+	if (!host || !hostIsTrustworthy(host)) return false;
+	// The frame renderer vouches for its own clicks (autofill-ui.ts); the shadow one is vouched here.
+	if (pointer === true && host === dropdownEl && dropdownVouch && !dropdownVouch.visible()) {
+		showKeyboardHint();
+		return false;
+	}
+	return true;
+}
+
+/** Under a refused click, say how to fill from the keyboard instead. */
+function showKeyboardHint(): void {
+	const list = dropdownShadow?.querySelector(".tp-dropdown");
+	if (!list || list.querySelector(".tp-hint")) return;
+	const hint = document.createElement("div");
+	hint.className = "tp-hint";
+	hint.setAttribute("role", "status");
+	hint.textContent = t("pickerUseKeyboard");
+	list.append(hint);
+	if (anchorField) positionDropdown(anchorField);
 }
 
 // --- The visible host (shadow or iframe), positioning, and dismissal ---

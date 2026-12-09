@@ -48,8 +48,9 @@ Not yet run on a device: Android, iPhone, Firefox.
   to accept that, and it keeps everyday sign-ins one click.
 - **No gesture requirement on Firefox.** Requiring a user gesture for the bridge would break sites that
   call `get()` after an `await`. The card is the consent.
-- **The clickjacking guard covers passkey consent only** (approve and pick), not save-login, whose
-  worst case is an unwanted entry.
+- **The clickjacking guard covers saving and updating a login too**, not only passkey consent:
+  Update puts the page's password over a real one. See
+  [autofill.md](autofill.md#threat-model-what-the-fill-path-defends-against).
 - **Confirming with a key on Chrome.** A key tap inside an in-flight request ends that request; it
   is the proxy pause window described in
   [passkey-provider.md](passkey-provider.md#the-pause-window-is-a-hole-in-the-provider-and-it-is-structural).

@@ -1239,6 +1239,56 @@ test("COEP fallback: a hidden shadow menu cannot be picked with the keyboard", a
 	await expect(page.locator("#pass")).toHaveValue("");
 });
 
+test("COEP fallback: a click through a decoy over the menu does not fill; the keyboard does", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	const page = await context.newPage();
+	await page.route(/example\.com/, (route) =>
+		route.request().resourceType() === "document"
+			? route.fulfill({
+					body: SQUARE_LOGIN,
+					headers: {
+						"content-type": "text/html",
+						"Cross-Origin-Embedder-Policy": "require-corp",
+						"Cross-Origin-Opener-Policy": "same-origin",
+					},
+				})
+			: route.fulfill({ status: 200, body: "" }),
+	);
+	await page.goto("https://example.com/");
+	await page.locator("#user").click();
+	await markOn(page.locator("#user"));
+	await clickMark(page);
+	await page.waitForTimeout(1500);
+	const menu = await page.locator("#bramble-autofill-dropdown").boundingBox();
+	expect(menu).not.toBeNull();
+	// Painted over the menu, so the user aims at it, and clicks pass straight through it to the
+	// row. No hit test sees it; Chromium's IntersectionObserver v2 does.
+	await page.evaluate(() => {
+		const decoy = document.createElement("div");
+		decoy.style.cssText =
+			"position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgba(255,255,255,0.6)";
+		document.body.appendChild(decoy);
+	});
+	await page.waitForTimeout(600);
+	// The first row sits at the top of the menu.
+	await page.mouse.click(menu!.x + menu!.width / 2, menu!.y + 30);
+	await page.waitForTimeout(1000);
+	await expect(page.locator("#user")).toHaveValue("");
+	await expect(page.locator("#pass")).toHaveValue("");
+
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Enter");
+	await expect(page.locator("#user")).toHaveValue("alice@example.com");
+});
+
 test("the username mark reopens after a pick from its menu", async ({ context, extensionId }) => {
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);

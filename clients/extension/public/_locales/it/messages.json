@@ -155,6 +155,10 @@
 		"message": "Generare una password diversa",
 		"description": "Accessible label for the regenerate button on the suggested-password row."
 	},
+	"cardUseKeyboard": {
+		"message": "Premere Tab e Invio in questa pagina",
+		"description": "Shown on the save or passkey card when a click was refused because the browser could not confirm the card is fully visible (something on the page covers or filters it). Tabbing to a button and pressing Enter still works."
+	},
 	"pickerUseKeyboard": {
 		"message": "Premere ↓ e Invio per compilare in questa pagina",
 		"description": "Shown in the autofill dropdown when a click was refused because the browser could not confirm the list is fully visible (something on the page covers or filters it). The arrow-key and Enter path still works."

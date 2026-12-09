@@ -13,6 +13,7 @@ import { html } from "./template";
 import { applyTextScale, watchTextScale } from "./text-scale";
 import { applyColors } from "./theme-colors";
 import type { CornerPromptPayload } from "./types";
+import { type VisibilityVouch, vouchVisibility } from "./visibility-vouch";
 
 const CORNER_ID = "bramble-corner-prompt";
 
@@ -60,13 +61,41 @@ const remounter = new MutationObserver(() => {
 	document.body.appendChild(cornerPromptEl);
 });
 
-// Passkey consent counts only on a card the user can see, and not in its first moments (a click
-// aimed at whatever sat there before): a page could otherwise fade or cover it under the cursor.
-const PASSKEY_CONSENT = new Set(["passkey-approve", "passkey-pick"]);
+// Consent counts only on a card the user can see, and not in its first moments (a click aimed at
+// whatever sat there before): a page could otherwise fade or cover it under the cursor. A click
+// must also be vouched for by the browser; keys need not be, as the page can't focus the card.
+const CONSENT = new Set([
+	"passkey-approve",
+	"passkey-pick",
+	"save",
+	"save-new",
+	"update",
+	"save-unlock-first",
+]);
+let cornerVouch: VisibilityVouch | null = null;
 
-function consentClickCounts(): boolean {
+function consentCounts(e: Event): boolean {
 	if (!cornerPromptEl || !hostIsTrustworthy(cornerPromptEl)) return false;
-	return Date.now() - cornerShownAt >= EARLY_CLICK_MS;
+	if (Date.now() - cornerShownAt < EARLY_CLICK_MS) return false;
+	const pointer = (e as MouseEvent).detail > 0;
+	if (pointer && cornerVouch && !cornerVouch.visible()) {
+		showKeyboardHint();
+		return false;
+	}
+	return true;
+}
+
+/** Under a refused click, say how to answer from the keyboard instead. */
+function showKeyboardHint(): void {
+	const card = cornerShadow?.querySelector(".tp-card");
+	if (!card || card.querySelector(".tp-hint")) return;
+	const hint = document.createElement("div");
+	hint.className = "tp-hint";
+	hint.setAttribute("role", "status");
+	hint.textContent = t("cardUseKeyboard");
+	const actions = card.querySelector(".tp-actions");
+	if (actions) actions.before(hint);
+	else card.append(hint);
 }
 
 function removeCornerPrompt(): void {
@@ -75,6 +104,8 @@ function removeCornerPrompt(): void {
 		cornerPromptEl.remove();
 		cornerPromptEl = null;
 	}
+	cornerVouch?.stop();
+	cornerVouch = null;
 	cornerShadow = null;
 	currentPrompt = null;
 	usernameField = null;
@@ -264,7 +295,7 @@ function handleCornerCardClick(e: Event): void {
 	if (!actionEl || !cornerShadow?.contains(actionEl)) return;
 	const action = actionEl.dataset.tpAction;
 	if (!action || !currentPrompt) return;
-	if (PASSKEY_CONSENT.has(action) && !consentClickCounts()) return;
+	if (CONSENT.has(action) && !consentCounts(e)) return;
 
 	if (action === "toggle-password") {
 		const pw = cornerShadow.querySelector<HTMLInputElement>("#tp-password");
@@ -400,6 +431,7 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 	cornerShadow = shadow;
 	cornerShownAt = Date.now();
 	document.body.appendChild(root);
+	cornerVouch = vouchVisibility(root);
 	// Passkey cards are left alone: their consent rules assume the card was never moved.
 	if (payload.kind === "save-login" || payload.kind === "update-login") {
 		remounts = 0;

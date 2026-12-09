@@ -21,6 +21,8 @@ ${themeTokens(".tp-dropdown")}
 				font-family: system-ui, sans-serif;
 				font-size: calc(14px * var(--tp-text-scale, 1));
 				color: var(--tp-foreground);
+				/* Inherited through the shadow boundary, and it beats color: a page could blank the text. */
+				-webkit-text-fill-color: currentcolor;
 				text-align: left;
 				letter-spacing: normal;
 				text-transform: none;
@@ -345,6 +347,12 @@ ${iconTones()}
 				font-size: calc(11px * var(--tp-text-scale, 1));
 				line-height: 1.3;
 				color: var(--tp-muted);
+			}
+			/* The keyboard fallback when the picker cannot vouch for a click. */
+			.tp-hint {
+				padding: 8px 12px;
+				color: var(--tp-muted);
+				font-size: calc(12px * var(--tp-text-scale, 1));
 			}
 			.tp-regenerate {
 				margin-left: auto;

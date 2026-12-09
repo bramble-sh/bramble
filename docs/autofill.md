@@ -1230,13 +1230,27 @@ focused field) are deliberate and skip both:
   `elementFromPoint` while the user's click goes straight through it to a row.
   The iframe watches itself with IntersectionObserver v2 (`trackVisibility`) and
   refuses clicks unless the browser reports it unobscured, unfiltered and
-  opaque. A refused click shows "Use ↓ and Enter to fill on this page". It also
-  refuses under any filter on the page root, so with Dark Reader's filter mode
-  clicks don't fill in Chromium and the keyboard does.
+  opaque. The content script watches the shadow fallback the same way
+  (`content/visibility-vouch.ts`). A refused click shows "Use ↓ and Enter to
+  fill on this page". It also refuses under any filter on the page root, so with
+  Dark Reader's filter mode clicks don't fill in Chromium and the keyboard does.
+
+The save, update and passkey card takes the same three click gates on Save,
+Update, Save as new, Unlock and save, and the passkey buttons: on screen and
+uncovered, not in its first 500 ms, and vouched for by the browser. A refused
+click shows "Use Tab and Enter on this page"; a key press on a focused button
+skips the vouch, as the page can't move focus into the card. Dismissing is never
+gated.
+
+Both menus and the card reset `-webkit-text-fill-color`: it inherits through the
+shadow boundary and beats `color`, so a page could otherwise blank the text
+while every visibility check passes.
 
 Firefox has no `trackVisibility`, so a static `pointer-events: none` decoy is
 still open there; putting the picker in the top layer (`popover`) is the
-candidate fix. `picker-iframe.spec.ts` runs the decoy in Chromium.
+candidate fix. `picker-iframe.spec.ts`, `autofill-inline.spec.ts` (the shadow
+fallback) and `corner-prompt-save-new.spec.ts` (the card) run the decoy in
+Chromium.
 
 **Blast-radius containment.** If a fill is somehow triggered anyway,
 `authorizeFill` (background) still requires a **login** to match the verified
