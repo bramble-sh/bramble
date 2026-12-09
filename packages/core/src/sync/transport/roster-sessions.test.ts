@@ -2,10 +2,18 @@
 // most, the oldest going first, so one never closed would in time push out a live member's, whose
 // sends then fail. Over real sessions on in-memory pipes and fake timers.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeRelay, identityWasm, peerPipe, relayWasm, rosterOf } from "../../test/transport-fakes";
-import { encodeRoster } from "..";
+import {
+	fakeRelay,
+	identityWasm,
+	peerPipe,
+	relayWasm,
+	rosterOf,
+	turningAwayRelay,
+} from "../../test/transport-fakes";
+import { decodeRoster, encodeRoster } from "..";
 import type { RosterPayload } from "../roster";
 import type { PeerSession } from "./mesh";
+import { rosterFingerprint } from "./peer-auth";
 import type { MeshSession } from "./peer-session";
 import { type RosterSyncWasm, startRosterSync } from "./roster-sync";
 
@@ -140,5 +148,58 @@ describe("a send that fails", () => {
 		connect(y, a);
 		await vi.advanceTimersByTimeAsync(2 * TICK);
 		expect(a.got.at(-1)).toContain("v2-of-yyyy");
+	});
+});
+
+describe("a device left alone for a time", () => {
+	const R1 = rosterOf([Y, A]);
+	const R2 = rosterOf([Y, A, B]);
+	/** As the session reads it: decoded, which fixes key order. */
+	const fp = (r: RosterPayload) => rosterFingerprint(decodeRoster(encodeRoster(r)));
+
+	async function turning(away: boolean) {
+		const t = turningAwayRelay(away, R1);
+		sessions.push(
+			await startRosterSync({
+				relayUrl: "wss://relay.invalid",
+				groupKeyB64: "unused",
+				devicePrivB64: `priv-${Y}`,
+				devicePubB64: Y,
+				roster: R1,
+				wasm: host().wasm,
+				report: () => {},
+				fetchLocalPayload: async () => JSON.stringify({ entries: [], tombstones: [] }),
+				pushRemotePayload: async () => {},
+				fetchLocalRoster: t.fetchLocalRoster,
+				join: t.relay.join,
+			}),
+		);
+		return t;
+	}
+
+	it("reads the roster for turned-away devices only while there are some", async () => {
+		const t = await turning(false);
+		const before = t.reads();
+		await vi.advanceTimersByTimeAsync(3 * TICK);
+		expect(t.reads()).toBe(before);
+		expect(t.letBacks).toEqual([]);
+	});
+
+	it("lets a turned-away device back within a tick of a roster change", async () => {
+		const t = await turning(true);
+		const before = t.reads();
+		await vi.advanceTimersByTimeAsync(TICK);
+		expect(t.letBacks).toEqual([fp(R1)]);
+		t.switchTo(R2);
+		await vi.advanceTimersByTimeAsync(TICK);
+		expect(t.letBacks).toEqual([fp(R1), fp(R2)]);
+		expect(t.reads() - before).toBe(2);
+	});
+
+	it("lets nobody back when the roster can't be read", async () => {
+		const t = await turning(true);
+		t.switchTo(null);
+		await vi.advanceTimersByTimeAsync(TICK);
+		expect(t.letBacks).toEqual([]);
 	});
 });

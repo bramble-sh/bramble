@@ -101,6 +101,21 @@ export async function readRoster(
 	}
 }
 
+/** While a session leaves a device alone for a time, let it back as soon as this device's roster
+ * changes, which may change the answer. One read for all the sessions; one that fails lets nobody
+ * back. */
+export async function letBackOnChange(
+	opts: Pick<PeerAuthOptions, "fetchLocalRoster">,
+	sessions: { turningAway?(): boolean; letBack?(roster: number): void }[],
+): Promise<void> {
+	const turning = sessions.filter((s) => s.turningAway?.());
+	if (turning.length === 0) return;
+	const roster = await readRoster(opts);
+	if (!roster) return;
+	const fingerprint = rosterFingerprint(roster);
+	for (const s of turning) s.letBack?.(fingerprint);
+}
+
 /** The CURRENT roster membership, read fresh each time (fetchLocalRoster hits storage) so a
  * revocation takes effect on a live session instead of at the next lock/unlock. Falls back to
  * the initial snapshot when fetchLocalRoster is not wired or returns something unparseable. */

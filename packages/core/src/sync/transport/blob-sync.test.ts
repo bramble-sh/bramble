@@ -1,13 +1,16 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryBlobStore, sameBytes, sha256Hex } from "../../test/memory-blob-store";
 import {
 	identityWasm,
 	peerPipe,
+	relayWasm,
 	rosterOf,
 	sourceFor,
 	testBlobSession,
+	turningAwayRelay,
 } from "../../test/transport-fakes";
 import type { BlobStore } from "../../vault/blob-store";
+import { decodeRoster, encodeRoster, type RosterPayload } from "..";
 import {
 	type BlobSyncOptions,
 	type StatusSnapshot,
@@ -16,6 +19,7 @@ import {
 	WINDOW,
 } from "./blob-sync";
 import type { PeerSession } from "./mesh";
+import { rosterFingerprint } from "./peer-auth";
 import type { PeerSource } from "./peer-session";
 
 // What has to hold: a file moves only on request, arrives whole and verified, resumes where it
@@ -283,5 +287,64 @@ describe("a session's status", () => {
 		const alone = await testBlobSession("bbbb", idle, memoryBlobStore().store, [file]);
 		expect(await alone.status([file.hash])).toEqual({ [file.hash]: { state: "desktop-only" } });
 		alone.stop();
+	});
+});
+
+describe("a file session leaving a device alone", () => {
+	const R1 = rosterOf(["aaaa", "bbbb"]);
+	const R2 = rosterOf(["aaaa", "bbbb", "cccc"]);
+	const TICK = 10_000;
+	/** As the session reads it: decoded, which fixes key order. */
+	const fp = (r: RosterPayload) => rosterFingerprint(decodeRoster(encodeRoster(r)));
+	const started: { stop(): void }[] = [];
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["setInterval", "setTimeout", "Date"] });
+	});
+	afterEach(() => {
+		for (const s of started.splice(0)) s.stop();
+		vi.useRealTimers();
+	});
+
+	/** Its relay path only, over a relay whose mesh is or isn't turning a device away. */
+	async function turning(away: boolean) {
+		const t = turningAwayRelay(away, R1);
+		const unused = sourceFor(peerPipe().a).source;
+		started.push(
+			await testBlobSession("aaaa", unused, memoryBlobStore().store, [], {
+				relay: true,
+				localSources: [],
+				wasm: relayWasm(identityWasm()),
+				join: t.relay.join,
+				fetchLocalRoster: t.fetchLocalRoster,
+			}),
+		);
+		return t;
+	}
+
+	it("reads the roster for turned-away devices only while there are some", async () => {
+		const t = await turning(false);
+		const before = t.reads();
+		await vi.advanceTimersByTimeAsync(3 * TICK);
+		expect(t.reads()).toBe(before);
+		expect(t.letBacks).toEqual([]);
+	});
+
+	it("lets a turned-away device back within a tick of a roster change", async () => {
+		const t = await turning(true);
+		const before = t.reads();
+		await vi.advanceTimersByTimeAsync(TICK);
+		expect(t.letBacks).toEqual([fp(R1)]);
+		t.switchTo(R2);
+		await vi.advanceTimersByTimeAsync(TICK);
+		expect(t.letBacks).toEqual([fp(R1), fp(R2)]);
+		expect(t.reads() - before).toBe(2);
+	});
+
+	it("lets nobody back when the roster can't be read", async () => {
+		const t = await turning(true);
+		t.switchTo(null);
+		await vi.advanceTimersByTimeAsync(TICK);
+		expect(t.letBacks).toEqual([]);
 	});
 });

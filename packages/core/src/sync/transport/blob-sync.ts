@@ -23,8 +23,19 @@ import { liveFiles } from "../vault-merge";
 import type { Channel } from "./channel";
 import type { PeerSession } from "./mesh";
 import type { NostrWasm } from "./nostr-signer";
-import { authenticateMember, currentRoster, inRoster, type RosterHandshakeWasm } from "./peer-auth";
-import { type MeshSession, type PeerSource, startMeshSession } from "./peer-session";
+import {
+	authenticateMember,
+	currentRoster,
+	inRoster,
+	letBackOnChange,
+	type RosterHandshakeWasm,
+} from "./peer-auth";
+import {
+	type MeshSession,
+	type MeshSessionOptions,
+	type PeerSource,
+	startMeshSession,
+} from "./peer-session";
 import { recvSecure, sendSecure } from "./secure-channel";
 
 export type BlobSyncWasm = NostrWasm & RosterHandshakeWasm;
@@ -83,6 +94,8 @@ export interface BlobSyncOptions {
 	localSources?: PeerSource[];
 	/** Relay path only: a device to leave to the local link. */
 	skipPeer?: (peerPub: string) => boolean;
+	/** The relay mesh joiner; overridden in tests with a fake. */
+	join?: MeshSessionOptions["join"];
 }
 
 export interface BlobSyncSession extends MeshSession {
@@ -473,6 +486,7 @@ export async function startBlobSync(opts: BlobSyncOptions): Promise<BlobSyncSess
 					epochRooms: true,
 					webrtcOnly: true,
 					peerSource,
+					join: opts.join,
 					onPeerState: peerSource ? undefined : onPeerState,
 					onPeer: (peer) => onPeer(peer, path),
 				}),
@@ -497,6 +511,7 @@ export async function startBlobSync(opts: BlobSyncOptions): Promise<BlobSyncSess
 				if (changed || Date.now() - lastAnnounce >= HEARTBEAT_MS) return announce();
 			})
 			.catch(() => {});
+		void letBackOnChange(opts, paths).catch(() => {});
 	}, TICK_MS);
 
 	return {

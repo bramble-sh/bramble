@@ -20,6 +20,7 @@ import {
 	authenticateOrHear,
 	currentRoster,
 	inRoster,
+	letBackOnChange,
 	type RosterHandshakeWasm,
 	type Stranger,
 } from "./peer-auth";
@@ -212,6 +213,7 @@ export async function startRosterSync(opts: RosterSyncOptions): Promise<MeshSess
 	timer = setInterval(() => {
 		reapStale(opts, peers);
 		void broadcast(opts, peers);
+		void letBackOnChange(opts, [session]).catch(() => {});
 	}, REBROADCAST_MS);
 	opts.report("syncing — listening for peers…");
 	// broadcastNow lets the host push a local edit the instant it lands (see SYNC_BROADCAST_NOW)
