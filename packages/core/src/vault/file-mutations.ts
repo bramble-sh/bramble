@@ -57,7 +57,27 @@ export function decodeFileMeta(json: string): FileMeta {
 	if (typeof parsed.name !== "string" || typeof parsed.mime !== "string") {
 		throw new Error("file metadata is malformed");
 	}
-	return { name: parsed.name, mime: parsed.mime };
+	return { name: shownName(parsed.name), mime: parsed.mime };
+}
+
+// Draws nothing, yet reorders or hides what a name shows: "Invoice\u202Efdp.exe" reads as
+// "Invoiceexe.pdf". Bidi controls and invisible format characters; the desktop's file_name_for
+// (files.rs) drops the same set.
+const INVISIBLE_FORMAT =
+	/[\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: replacing them is the point
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+
+/** A sealed name as it may be shown and saved: a record from another device or an import never
+ * passed validateName, so this holds it to the same characters and length. */
+function shownName(name: string): string {
+	const cleaned = name.replace(INVISIBLE_FORMAT, "").replace(CONTROL, " ").trim();
+	let shown = "";
+	for (const ch of cleaned) {
+		if (shown.length + ch.length > MAX_NAME_LEN) break;
+		shown += ch;
+	}
+	return shown;
 }
 
 /** Plaintext bytes per sealed chunk, and the tag each adds. Mirrors core-rust's files.rs. */

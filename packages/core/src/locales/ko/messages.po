@@ -4989,6 +4989,10 @@ msgstr "값 표시"
 msgid "Show your logins below sign-in fields in Safari. macOS keeps their usernames and sites outside your vault."
 msgstr "Safari의 로그인 입력란 아래에 로그인을 표시합니다. macOS는 사용자 이름과 사이트를 보관함 밖에 보관합니다."
 
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Shown in its folder"
+msgstr "해당 폴더에 표시됨"
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Sign in"
 msgstr "로그인"

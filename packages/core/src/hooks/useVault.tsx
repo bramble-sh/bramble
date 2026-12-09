@@ -546,7 +546,8 @@ export interface VaultActions {
 	describeFile(record: FileRecord): Promise<FileMeta>;
 	/** Decrypt an attachment and hand it to the OS to open, share or save. Rejects where the
 	 * platform cannot, so check `canOpenFiles` first. */
-	openFile(record: FileRecord): Promise<void>;
+	/** "shown" when the file was shown in its folder rather than opened. See VaultFiles.present. */
+	openFile(record: FileRecord): Promise<"shown" | undefined>;
 	/** Decrypt an attachment into a place the user picks. False if they cancel. Rejects where
 	 * the platform cannot, so check `canSaveFiles` first. */
 	saveFile(record: FileRecord): Promise<boolean>;
@@ -1903,9 +1904,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		return vaultFiles.pick();
 	}, [vaultFiles]);
 	const openFile = useCallback(
-		async (record: FileRecord): Promise<void> => {
+		async (record: FileRecord): Promise<"shown" | undefined> => {
 			if (!vaultFiles?.present) throw new Error("this platform cannot open attachments");
-			await vaultFiles.present(record);
+			return vaultFiles.present(record);
 		},
 		[vaultFiles],
 	);

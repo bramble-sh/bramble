@@ -432,6 +432,19 @@ describe("file metadata", () => {
 		expect(() => decodeFileMeta(JSON.stringify({ name: "x" }))).toThrow(/malformed/);
 		expect(() => decodeFileMeta(JSON.stringify({ name: 1, mime: "a/b" }))).toThrow(/malformed/);
 	});
+
+	// Another device or an import sealed this name, so validateName never saw it.
+	it("shows a name as the type it is, whatever was sealed into it", () => {
+		const name = (sealed: string) =>
+			decodeFileMeta(encodeFileMeta({ name: sealed, mime: "application/pdf" })).name;
+		expect(name("Invoice 2026\u202Efdp.exe")).toBe("Invoice 2026fdp.exe");
+		expect(name("a\u2067b\u2069\u200F.exe")).toBe("ab.exe");
+		expect(name("report\n.pdf\u0085")).toBe("report .pdf");
+		// Joiners stay: scripts and emoji need them.
+		expect(name("می\u200Cخواهم.txt")).toBe("می\u200Cخواهم.txt");
+		expect(name("x".repeat(300))).toHaveLength(255);
+		expect(name(`${"x".repeat(254)}😀`)).toHaveLength(254);
+	});
 });
 
 describe("plaintextSize", () => {

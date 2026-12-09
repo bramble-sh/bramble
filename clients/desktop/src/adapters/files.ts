@@ -135,11 +135,12 @@ export const desktopFiles: FileAdapter = {
 				}),
 				sealer,
 				transferStatus: (hashes) => askBlobStatus(vaultId, hashes),
-				// Decrypted by the shell into its cache and opened with the OS default app. The
-				// copy is deleted on lock, not here: the other app reads it after this returns.
+				// Decrypted by the shell into its cache, then opened with the OS default app if it
+				// is a document or picture, else shown in its folder. The copy is deleted on lock,
+				// not here: the other app reads it after this returns.
 				present: async (record: FileRecord) => {
 					const meta = await sealer.describe(record);
-					await invoke<void>("files_open", {
+					const how = await invoke<"opened" | "shown">("files_open", {
 						vaultId,
 						hash: record.hash,
 						token: globalThis.crypto.randomUUID(),
@@ -148,6 +149,7 @@ export const desktopFiles: FileAdapter = {
 						fekIv: record.fekIv,
 						noncePrefix: record.noncePrefix,
 					});
+					return how === "shown" ? "shown" : undefined;
 				},
 				pick,
 			};

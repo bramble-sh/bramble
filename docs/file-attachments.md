@@ -456,6 +456,12 @@ the extension opens one into memory.
 share or save. It is optional, and `canOpenFiles` gates the Open button, since a
 platform may have no way to give a file to another app.
 
+A file's name and bytes can come from another device in the sync group or from an
+import, and neither passed `validateName`. So `decodeFileMeta` holds every name it
+opens to the same rules: it drops bidi controls and invisible format characters
+(`Invoice\u202Efdp.exe` would read as `Invoiceexe.pdf`), turns control characters
+into spaces and caps the length. Every platform describes and saves under that name.
+
 On mobile the file is decrypted natively, chunk by chunk, straight to a copy under
 `Cache/open/<uuid>/<name>`, so the plaintext never crosses the bridge, and that copy
 goes to the share sheet (`@capacitor/share`). A folder per open keeps two same-named
@@ -480,10 +486,19 @@ percent-encoded `file://` URIs. Hashes and UUIDs never needed it; a user's file 
 with a space does.
 
 Desktop does the same in the Rust shell (`src-tauri/src/files.rs`): `files_open`
-decrypts to `cache/open/<uuid>/<name>` under the app cache dir and hands it to the OS
-default app through the opener plugin, and the copies are swept at startup and on
-every lock. The sealed name is sanitized for every desktop filesystem first
-(separators, `:*?"<>|`, control characters, a leading dot).
+decrypts to `cache/open/<uuid>/<name>` under the app cache dir, and the copies are swept
+at startup and on every lock. The sealed name is sanitized for every desktop filesystem
+first (separators, `:*?"<>|`, control characters, a leading dot, and the same invisible
+characters core drops).
+
+Only a document or picture goes to the OS default app: PDF, the common image formats,
+plain text and the macro-free Office and OpenDocument formats, and only when its first
+bytes are what its extension says (`ops::opens_directly`). Anything else is shown in its
+folder instead, and the row says "Shown in its folder": a desktop's default app for an
+unknown file may run it (an `.exe`, a `.bat`, a macOS `.terminal` file). Every copy is
+also marked as downloaded, as a browser marks a download: `com.apple.quarantine` on
+macOS and a `Zone.Identifier` stream on Windows, so Gatekeeper or SmartScreen still
+warns if the user runs it from the folder. Linux has no such mark.
 
 ### The extension
 

@@ -167,6 +167,14 @@ describe("desktop open", () => {
 		expect(args.token).toMatch(/^[0-9a-f-]{36}$/);
 	});
 
+	it("says when the shell showed the file in its folder instead", async () => {
+		h.replies.files_open_meta = JSON.stringify({ name: "setup.exe", mime: "" });
+		h.replies.files_open = "shown";
+		expect(await desktopFiles.forVault(VAULT).present?.(record)).toBe("shown");
+		h.replies.files_open = "opened";
+		expect(await desktopFiles.forVault(VAULT).present?.(record)).toBeUndefined();
+	});
+
 	it("sweeps decrypted copies at start and on every lock, not on unlock", () => {
 		startOpenedCopySweeps();
 		const sweeps = () => h.calls.filter((c) => c.cmd === "files_sweep_opened").length;

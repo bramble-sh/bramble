@@ -60,7 +60,7 @@ async function decryptCopy(vaultId: string, sealer: FileSealer, record: FileReco
 
 /** Present one vault's attachment. */
 export function createMobilePresenter(vaultId: string, sealer: FileSealer) {
-	return async (record: FileRecord): Promise<void> => {
+	return async (record: FileRecord): Promise<undefined> => {
 		const { meta, dstPath } = await decryptCopy(vaultId, sealer, record);
 		// The share sheet backgrounds the app. Without the grace an "Immediately" auto-lock
 		// fires, and the lock's sweep deletes the copy before the chosen app can read it.

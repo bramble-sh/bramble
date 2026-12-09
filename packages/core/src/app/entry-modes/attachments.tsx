@@ -194,6 +194,7 @@ function AttachmentRow({
 	const [name, setName] = useState<string | null>(null);
 	const [confirmingRemove, setConfirmingRemove] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [shown, setShown] = useState(false);
 
 	// The filename is SEALED, so it has to be decrypted per row rather than read off the record.
 	// That is the point of sealing it: a manifest leaked without the VEK names nothing.
@@ -221,6 +222,11 @@ function AttachmentRow({
 						<ArrivalLine status={status} />
 					</p>
 				)}
+				{shown && !error && (
+					<p role="status" className="text-xs text-muted-foreground mt-0.5">
+						<Trans>Shown in its folder</Trans>
+					</p>
+				)}
 				{error && <p className="text-xs text-destructive mt-0.5">{error}</p>}
 			</div>
 			{canOpenFiles && held !== false && !confirmingRemove && (
@@ -233,8 +239,9 @@ function AttachmentRow({
 					onClick={async () => {
 						setOpening(true);
 						setError(null);
+						setShown(false);
 						try {
-							await openFile(record);
+							setShown((await openFile(record)) === "shown");
 						} catch (e) {
 							setError((e as Error).message);
 						} finally {

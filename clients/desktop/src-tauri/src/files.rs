@@ -368,11 +368,30 @@ pub(crate) mod ops {
         }
     }
 
+    /// Draws nothing, yet reorders or hides what a name shows: `Invoice\u{202E}fdp.exe` reads
+    /// as `Invoiceexe.pdf`. Bidi controls and invisible format characters, the set core's
+    /// `decodeFileMeta` drops too.
+    fn is_invisible_format(c: char) -> bool {
+        matches!(
+            c,
+            '\u{061C}'
+                | '\u{180E}'
+                | '\u{200B}'
+                | '\u{200E}'
+                | '\u{200F}'
+                | '\u{202A}'..='\u{202E}'
+                | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{2069}'
+                | '\u{FEFF}'
+        )
+    }
+
     /// A name safe as one path segment. The sealed name is shown to the user, so it can hold
     /// anything; a separator would become a folder and `..` would climb out of it.
     pub fn file_name_for(name: &str) -> String {
         let cleaned: String = name
             .chars()
+            .filter(|&c| !is_invisible_format(c))
             .map(|c| match c {
                 '/' | '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*' => '_',
                 c if c.is_control() => '_',
@@ -457,7 +476,8 @@ pub(crate) mod ops {
         sealed
     }
 
-    /// Decrypt one attachment to `<cache>/open/<token>/<name>` and return that path.
+    /// Decrypt one attachment to `<cache>/open/<token>/<name>`, marked as downloaded, and return
+    /// that path.
     #[allow(clippy::too_many_arguments)]
     pub fn open_copy(
         root: &Path,
@@ -481,7 +501,110 @@ pub(crate) mod ops {
         )
         .map_err(|e| e.to_string())?;
         restrict_file(&dst)?;
+        mark_downloaded(&dst)?;
         Ok(dst)
+    }
+
+    /// Mark a decrypted copy the way a browser marks a download, so the OS warns before running
+    /// it from its folder as it would a file from the web. Linux has no such mark.
+    #[cfg(target_os = "macos")]
+    pub fn mark_downloaded(path: &Path) -> CmdResult<()> {
+        use std::{
+            ffi::{c_char, c_int, c_void, CString},
+            os::unix::ffi::OsStrExt,
+            time::{SystemTime, UNIX_EPOCH},
+        };
+        extern "C" {
+            fn setxattr(
+                path: *const c_char,
+                name: *const c_char,
+                value: *const c_void,
+                size: usize,
+                position: u32,
+                options: c_int,
+            ) -> c_int;
+        }
+        let at = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        // Flags, time, agent, event id: what Safari and Firefox write, less the event id.
+        let value = format!("0281;{at:08x};Bramble;");
+        let c_path = CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| "mark attachment as downloaded: path holds a NUL".to_string())?;
+        // SAFETY: both strings are NUL-terminated and outlive the call; value is len bytes.
+        let rc = unsafe {
+            setxattr(
+                c_path.as_ptr(),
+                c"com.apple.quarantine".as_ptr(),
+                value.as_ptr().cast(),
+                value.len(),
+                0,
+                0,
+            )
+        };
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(format!("mark attachment as downloaded: {}", std::io::Error::last_os_error()))
+        }
+    }
+
+    #[cfg(windows)]
+    pub fn mark_downloaded(path: &Path) -> CmdResult<()> {
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        io(fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n"), "mark attachment as downloaded")
+    }
+
+    #[cfg(not(any(target_os = "macos", windows)))]
+    pub fn mark_downloaded(_path: &Path) -> CmdResult<()> {
+        Ok(())
+    }
+
+    /// Bytes read to judge a copy's type.
+    const HEAD_LEN: u64 = 8 * 1024;
+
+    /// Whether a copy may go straight to the OS default app: a document or picture whose first
+    /// bytes are what its extension says. Anything else could be a program, or a file whose
+    /// default app runs what is in it, so it is shown in its folder instead.
+    pub fn opens_directly(path: &Path) -> CmdResult<bool> {
+        let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+            return Ok(false);
+        };
+        let mut head = Vec::new();
+        io(
+            fs::File::open(path).and_then(|f| f.take(HEAD_LEN).read_to_end(&mut head)),
+            "read attachment",
+        )?;
+        let h = head.as_slice();
+        Ok(match ext.to_ascii_lowercase().as_str() {
+            "pdf" => h.starts_with(b"%PDF-"),
+            "png" => h.starts_with(b"\x89PNG\r\n\x1a\n"),
+            "jpg" | "jpeg" => h.starts_with(&[0xFF, 0xD8, 0xFF]),
+            "gif" => h.starts_with(b"GIF87a") || h.starts_with(b"GIF89a"),
+            "webp" => h.len() >= 12 && &h[..4] == b"RIFF" && &h[8..12] == b"WEBP",
+            "heic" | "heif" => {
+                h.len() >= 12
+                    && &h[4..8] == b"ftyp"
+                    && matches!(&h[8..12], b"heic" | b"heix" | b"mif1" | b"msf1")
+            }
+            "bmp" => h.starts_with(b"BM"),
+            "tif" | "tiff" => h.starts_with(b"II*\0") || h.starts_with(b"MM\0*"),
+            "txt" | "md" => is_plain_text(h),
+            // The macro-free Office and OpenDocument formats, all zip containers.
+            "docx" | "xlsx" | "pptx" | "odt" | "ods" | "odp" => h.starts_with(b"PK\x03\x04"),
+            _ => false,
+        })
+    }
+
+    /// UTF-8 with no NUL. The head may end partway through a character.
+    fn is_plain_text(head: &[u8]) -> bool {
+        !head.contains(&0)
+            && match std::str::from_utf8(head) {
+                Ok(_) => true,
+                Err(e) => e.error_len().is_none(),
+            }
     }
 
     /// A fresh folder for one KeePass import's attachments or one export, among the decrypted
@@ -732,9 +855,19 @@ pub fn files_reseal_meta(
     vault_crypto::reseal_file_meta(wrapped_fek, fek_iv, meta_json).map_err(|e| e.to_string())
 }
 
-/// Decrypt an attachment to a temporary copy and open it with the OS default app. The copy is
-/// deleted by `files_sweep_opened`, on lock and at startup: the other app reads the file after
-/// this returns, so it cannot be deleted here.
+/// What Open did with an attachment.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Presented {
+    /// Handed to the OS default app.
+    Opened,
+    /// Shown in its folder: not a type that is opened directly. See `ops::opens_directly`.
+    Shown,
+}
+
+/// Decrypt an attachment to a temporary copy, and open it with the OS default app or show it in
+/// its folder. The copy is deleted by `files_sweep_opened`, on lock and at startup: the other
+/// app reads the file after this returns, so it cannot be deleted here.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command(async)]
 pub fn files_open(
@@ -746,19 +879,25 @@ pub fn files_open(
     wrapped_fek: String,
     fek_iv: String,
     nonce_prefix: String,
-) -> CmdResult<()> {
+) -> CmdResult<Presented> {
     use tauri_plugin_opener::OpenerExt;
     let root = root(&window)?;
     let cache = cache_dir(window.app_handle())?;
     let copy = ops::open_copy(
         &root, &cache, &vault_id, &hash, &token, &name, &wrapped_fek, &fek_iv, &nonce_prefix,
     )?;
+    let opener = window.app_handle().opener();
+    if !ops::opens_directly(&copy)? {
+        opener
+            .reveal_item_in_dir(&copy)
+            .map_err(|e| format!("show attachment: {e}"))?;
+        return Ok(Presented::Shown);
+    }
     let copy = copy.to_str().ok_or("copy path is not valid UTF-8")?.to_owned();
-    window
-        .app_handle()
-        .opener()
+    opener
         .open_path(copy, None::<&str>)
-        .map_err(|e| format!("open attachment: {e}"))
+        .map_err(|e| format!("open attachment: {e}"))?;
+    Ok(Presented::Opened)
 }
 
 /// Where a KeePass import unpacks its attachments. See `ops::new_kdbx_dir`.
@@ -1031,6 +1170,82 @@ mod tests {
         assert_eq!(ops::file_name_for("   "), "attachment");
         assert_eq!(ops::file_name_for("ok name.pdf"), "ok name.pdf");
         assert_eq!(ops::file_name_for("bad\u{0}name"), "bad_name");
+    }
+
+    // A name shows and saves as the type it is, whatever another device sealed into it.
+    #[test]
+    fn a_name_cannot_hide_its_extension() {
+        assert_eq!(ops::file_name_for("Invoice 2026\u{202E}fdp.exe"), "Invoice 2026fdp.exe");
+        assert_eq!(ops::file_name_for("a\u{2067}b\u{2069}\u{200F}.exe"), "ab.exe");
+        assert_eq!(ops::file_name_for("\u{200B}\u{FEFF}"), "attachment");
+        // Joiners stay: scripts and emoji need them.
+        assert_eq!(ops::file_name_for("می\u{200C}خواهم.txt"), "می\u{200C}خواهم.txt");
+    }
+
+    // Only a document or picture whose bytes match its extension goes to the default app.
+    #[test]
+    fn only_documents_and_pictures_open_directly() {
+        let dir = tempfile::tempdir().unwrap();
+        let judge = |name: &str, bytes: &[u8]| {
+            let path = dir.path().join(name);
+            fs::write(&path, bytes).unwrap();
+            ops::opens_directly(&path).unwrap()
+        };
+        let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+        assert!(judge("scan.pdf", b"%PDF-1.7\n"));
+        assert!(judge("SCAN.PDF", b"%PDF-1.4\n"));
+        assert!(judge("photo.png", png));
+        assert!(judge("photo.jpeg", &[0xFF, 0xD8, 0xFF, 0xE0]));
+        assert!(judge("photo.heic", b"\0\0\0\x18ftypheic\0\0\0\0"));
+        assert!(judge("notes.txt", "café\nline two".as_bytes()));
+        assert!(judge("letter.docx", b"PK\x03\x04rest"));
+
+        assert!(!judge("invoice.pdf", b"MZ\x90\0"), "bytes that aren't a PDF");
+        assert!(!judge("photo.png", b"<svg onload=x>"));
+        assert!(!judge("notes.txt", b"MZ\0\0\x03"), "a NUL is not text");
+        for name in [
+            "setup.exe", "run.bat", "x.lnk", "x.hta", "report.terminal", "x.term", "x.command",
+            "x.app", "x.desktop", "x.sh", "page.html", "image.svg", "macro.docm", "sheet.csv",
+            "noextension",
+        ] {
+            assert!(!judge(name, b"%PDF-1.7\n"), "{name}");
+        }
+    }
+
+    // A decrypted copy carries the mark a browser puts on a download.
+    #[test]
+    fn a_decrypted_copy_is_marked_as_downloaded() {
+        let _vek = unlocked();
+        let dir = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let src = dir.path().join("setup.exe");
+        fs::write(&src, b"MZ\x90\0").unwrap();
+        let sealed = ops::seal(dir.path(), VAULT, "tok-m", &src, r#"{"name":"setup.exe","mime":""}"#)
+            .unwrap();
+        let copy = ops::open_copy(
+            dir.path(), cache.path(), VAULT, &sealed.hash, "open-m", "setup.exe",
+            &sealed.wrapped_fek, &sealed.fek_iv, &sealed.nonce_prefix,
+        )
+        .unwrap();
+        #[cfg(target_os = "macos")]
+        {
+            let out = std::process::Command::new("/usr/bin/xattr")
+                .args(["-p", "com.apple.quarantine"])
+                .arg(&copy)
+                .output()
+                .unwrap();
+            let mark = String::from_utf8(out.stdout).unwrap();
+            assert!(mark.starts_with("0281;") && mark.contains(";Bramble;"), "{mark:?}");
+        }
+        #[cfg(windows)]
+        {
+            let mut stream = copy.as_os_str().to_owned();
+            stream.push(":Zone.Identifier");
+            assert!(fs::read_to_string(stream).unwrap().contains("ZoneId=3"));
+        }
+        assert!(!ops::opens_directly(&copy).unwrap());
+        ops::sweep_opened(cache.path()).unwrap();
+        vault_crypto::lock();
     }
 
     // The webview names the folder to discard, so only one an import or export made may go.

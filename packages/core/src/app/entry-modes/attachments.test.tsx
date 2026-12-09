@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
 	scrubPref: true,
 	attached: [] as unknown[],
 	outcome: null as string | null,
+	presented: undefined as "shown" | undefined,
 }));
 
 vi.mock("../../hooks/usePrefs", () => ({
@@ -48,7 +49,7 @@ const actions = {
 		return h.status;
 	},
 	describeFile: async () => ({ name: "passport.pdf", mime: "application/pdf" }),
-	openFile: async () => {},
+	openFile: async () => h.presented,
 	saveFile: async (r: FileRecord) => {
 		h.saved.push(r.hash);
 		return true;
@@ -116,6 +117,7 @@ beforeEach(() => {
 	h.scrubPref = true;
 	h.attached = [];
 	h.outcome = null;
+	h.presented = undefined;
 	navigate.mockClear();
 });
 
@@ -145,6 +147,30 @@ describe("saving an attachment", () => {
 });
 
 afterEach(cleanup);
+
+// The desktop opens only documents and pictures itself; anything else it shows in its folder.
+describe("opening an attachment", () => {
+	it("says so when the file was shown in its folder instead", async () => {
+		h.held = new Set([record(1).hash]);
+		h.presented = "shown";
+		mount("desktop");
+		fireEvent.click(await screen.findByRole("button", { name: "Open attachment" }));
+		expect((await screen.findByRole("status")).textContent).toBe("Shown in its folder");
+	});
+
+	it("says nothing when it opened", async () => {
+		h.held = new Set([record(1).hash]);
+		mount("desktop");
+		fireEvent.click(await screen.findByRole("button", { name: "Open attachment" }));
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "Open attachment" })).not.toHaveProperty(
+				"disabled",
+				true,
+			),
+		);
+		expect(screen.queryByText("Shown in its folder")).toBeNull();
+	});
+});
 
 describe("a file not on this device yet", () => {
 	const H = record(1).hash;

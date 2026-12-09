@@ -5306,6 +5306,10 @@ msgstr "Afficher la valeur"
 msgid "Show your logins below sign-in fields in Safari. macOS keeps their usernames and sites outside your vault."
 msgstr "Afficher vos identifiants sous les champs de connexion dans Safari. macOS conserve leurs noms d’utilisateur et sites hors de votre coffre."
 
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Shown in its folder"
+msgstr "Affiché dans son dossier"
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Sign in"
 msgstr "Se connecter"

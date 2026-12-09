@@ -5298,6 +5298,10 @@ msgstr "মান দেখান"
 msgid "Show your logins below sign-in fields in Safari. macOS keeps their usernames and sites outside your vault."
 msgstr "Safari-তে সাইন-ইন ঘরের নিচে আপনার লগইন দেখান। macOS এগুলোর ব্যবহারকারীর নাম ও সাইট আপনার ভল্টের বাইরে রাখে।"
 
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Shown in its folder"
+msgstr "এর ফোল্ডারে দেখানো হয়েছে"
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Sign in"
 msgstr "সাইন ইন করুন"

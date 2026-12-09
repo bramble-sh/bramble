@@ -13,8 +13,11 @@ export interface VaultFiles {
 	 *
 	 * The decrypted copy is plaintext on disk for as long as the receiving app needs it, which
 	 * Bramble cannot know, so a platform deletes it when the vault locks rather than at once.
+	 *
+	 * "shown" when the file was shown in its folder instead: the desktop opens only documents and
+	 * pictures itself.
 	 */
-	present?(record: FileRecord): Promise<void>;
+	present?(record: FileRecord): Promise<"shown" | undefined>;
 	/**
 	 * Decrypt one attachment into a place the user picks with the OS's save dialog. True once
 	 * saved, false if they cancel. Absent where Open's own sheet already offers a save (iOS),
