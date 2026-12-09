@@ -47,6 +47,9 @@
    distance from the left of the page's safe area (the iPhone Duo opened out; clients/mobile/src/fold.ts). */
 @custom-variant fold (&:where([data-fold] *));
 
+/* Wider than tall and too short for a column of controls: a phone held sideways. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 32rem));
+
 /* Above the default size nothing is cut off with an ellipsis: an entry whose name is cut to
    "Royal Ba…" can't be told from the next one. Text that has to stay on one line (a floating
    label) says so with whitespace-nowrap. */

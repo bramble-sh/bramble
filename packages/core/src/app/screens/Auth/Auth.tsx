@@ -461,9 +461,10 @@ export function Auth() {
 				</Button>
 			)}
 			<div className="flex-1 min-h-0 overflow-y-auto">
-				<div className="min-h-full flex items-center px-7 py-8">
-					<div className="w-full max-w-[18.75rem] mx-auto">
-						<div className="mb-6 text-center">
+				<div className="min-h-full flex items-center px-7 py-8 short:py-5">
+					{/* Sideways on a phone: the vault on the left, the way in on the right. */}
+					<div className="w-full max-w-[18.75rem] mx-auto short:grid short:max-w-[38rem] short:grid-cols-2 short:items-center short:gap-10">
+						<div className="mb-6 text-center short:mb-0">
 							<div className="flex justify-center mb-3">
 								<BrambleGlyph
 									className={`${firstRun ? "size-[88px]" : "size-[60px]"} text-foreground`}
@@ -503,241 +504,247 @@ export function Auth() {
 							<TransferLine />
 						</div>
 
-						{firstRun && (
-							<>
-								{/* The first thing to do is make it yours: the ring and the screen take the colour
-								    at once, and the vault is created in it (first-vault-color.ts). */}
-								<div className="mb-6 flex flex-col items-center gap-3">
-									<p className="text-xs text-muted-foreground">{t`Pick a color for your first vault`}</p>
-									<VaultColorPicker
-										value={firstColor}
-										onChange={pickFirstColor}
-										withDefault
-										className="justify-center"
-									/>
-								</div>
-								<Button
-									variant="primary"
-									size="lg"
-									fullWidth
-									onClick={() => void handleOpenSetup()}
-									disabled={busy}
-									className="text-sm"
-								>
-									<Plus className="w-4 h-4" />
-									{busy ? t`Opening…` : t`Create your vault`}
-								</Button>
-								<div className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-1">
-									<Button
-										variant="text"
-										size="sm"
-										onClick={() => void handleOpenSetup("join")}
-										disabled={busy}
-									>
-										{t`Join from another device`}
-									</Button>
-									<Button
-										variant="text"
-										size="sm"
-										onClick={() => void handleOpenSetup("restore")}
-										disabled={busy}
-									>
-										{t`Restore a backup`}
-									</Button>
-								</div>
-							</>
-						)}
-
-						{!firstRun && showPasswordForm && (
-							<form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-								<div className="space-y-1.5">
-									<PasswordField
-										label={keyMode ? t`Security key PIN` : t`Master password`}
-										autoFocus
-										startAdornment={
-											keyMode ? <KeyRound className="w-4 h-4" /> : <LockIcon className="w-4 h-4" />
-										}
-										{...(keyMode ? { autoComplete: "off" } : {})}
-										error={
-											errors.masterPassword?.message ? (
-												<CryptoErrorText message={errors.masterPassword.message} />
-											) : undefined
-										}
-										{...register("masterPassword", {
-											required: keyMode
-												? t`Enter your security key's PIN.`
-												: t`Please enter your master password`,
-										})}
-									/>
-									{/* While the key works: what it needs. Before: plug it in, if it isn't. */}
-									{keyMode && (
-										<KeyStatusLine state={busy ? keyStatus : keyPresent ? null : "insert"} />
-									)}
-								</div>
-								<Button
-									type="submit"
-									variant="primary"
-									size="none"
-									fullWidth
-									disabled={busy}
-									// "Unlock" on the button; the full name says which way in it is.
-									aria-label={busy ? undefined : unlockName}
-									className="py-2 text-sm font-semibold"
-								>
-									{busy ? (keyMode ? t`Waiting for your key…` : t`Unlocking…`) : t`Unlock`}
-								</Button>
-							</form>
-						)}
-
-						{alternatives && (
-							<div className="mt-4 space-y-2.5">
-								{showPasswordForm && (
-									<div
-										aria-hidden
-										className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
-									>
-										<Trans>or</Trans>
+						<div>
+							{firstRun && (
+								<>
+									{/* The first thing to do is make it yours: the ring and the screen take the colour
+									    at once, and the vault is created in it (first-vault-color.ts). */}
+									<div className="mb-6 flex flex-col items-center gap-3">
+										<p className="text-xs text-muted-foreground">{t`Pick a color for your first vault`}</p>
+										<VaultColorPicker
+											value={firstColor}
+											onChange={pickFirstColor}
+											withDefault
+											className="justify-center"
+										/>
 									</div>
-								)}
-								{showBiometric && (
 									<Button
-										variant={showPasswordForm ? "secondary" : "primary"}
-										size="none"
+										variant="primary"
+										size="lg"
 										fullWidth
-										onClick={() => void handleBiometric()}
-										disabled={busy}
-										className="py-2 text-sm"
-									>
-										<BiometryIcon type={biometryType} className="w-4 h-4" />
-										{busy ? t`Verifying…` : biometricLabel}
-									</Button>
-								)}
-								{webauthnKeyAvailable && (
-									<Button
-										variant={showPasswordForm || showBiometric ? "secondary" : "primary"}
-										size="none"
-										fullWidth
-										// Where the PIN is typed in Bramble, this only turns the field around, and
-										// stays usable while the key waits: it is the way out for someone without it.
-										onClick={
-											inlineKey
-												? () => {
-														if (busy && keyMode) giveUpOnKey();
-														switchToKey(!keyMode);
-													}
-												: handleWebauthnKey
-										}
-										disabled={busy && !(inlineKey && keyMode)}
-										className="py-2 text-sm"
-									>
-										{inlineKey && keyMode ? (
-											<Asterisk className="w-4 h-4" />
-										) : (
-											<KeyRound className="w-4 h-4" />
-										)}
-										{inlineKey
-											? keyMode
-												? t`Use master password`
-												: t`Unlock with security key`
-											: busy
-												? t`Waiting for your key…`
-												: canPlatformKeys
-													? t`Tap to unlock`
-													: t`Unlock with security key`}
-									</Button>
-								)}
-							</div>
-						)}
-
-						{couldNotRead && (
-							<p className="mt-3 text-center text-xs text-muted-foreground">
-								<Trans>Your browser may ask for access to your vault file when you unlock.</Trans>
-							</p>
-						)}
-
-						{recoveryAvailable && showRecovery && (
-							<form onSubmit={handleRecovery} className="mt-5 space-y-3">
-								<p className="text-xs text-muted-foreground">
-									<Trans>
-										Enter your emergency code to unlock. Older copies call it a recovery code. After
-										signing in, generate a new one in Settings.
-									</Trans>
-								</p>
-								<input
-									type="text"
-									autoFocus
-									value={recoveryCode}
-									onChange={(e) => setRecoveryCode(e.target.value)}
-									placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
-									autoCapitalize="characters"
-									autoComplete="off"
-									spellCheck={false}
-									aria-label={t`Emergency code`}
-									disabled={busy}
-									className={cn(FIELD_BOX, "font-mono")}
-								/>
-								{recoveryError && (
-									<p className="text-xs text-destructive">
-										<CryptoErrorText message={recoveryError} />
-									</p>
-								)}
-								<Button
-									type="submit"
-									variant="primary"
-									size="none"
-									fullWidth
-									disabled={busy || !recoveryCode.trim()}
-									className="py-2.5 text-base font-semibold"
-								>
-									{busy ? t`Unlocking…` : t`Unlock`}
-								</Button>
-								<div className="flex justify-center">
-									<Button
-										variant="text"
-										size="none"
-										onClick={() => {
-											setShowRecovery(false);
-											setRecoveryCode("");
-											setRecoveryError(null);
-										}}
-										disabled={busy}
-										className="px-2 py-1 text-sm"
-									>
-										<Trans>Cancel</Trans>
-									</Button>
-								</div>
-							</form>
-						)}
-
-						{!firstRun && !(recoveryAvailable && showRecovery) && (
-							<div className="mt-5 flex flex-col items-center gap-1">
-								{recoveryAvailable && (
-									<Button
-										variant="text"
-										size="none"
-										onClick={() => {
-											setRecoveryError(null);
-											setShowRecovery(true);
-										}}
-										className="py-1 text-sm"
-									>
-										<Trans>Unlock with emergency code</Trans>
-									</Button>
-								)}
-								{/* One vault: making another starts here. With several, the vault picker does it. */}
-								{!couldNotRead && !multipleVaults && (
-									<Button
-										variant="text"
-										size="none"
 										onClick={() => void handleOpenSetup()}
 										disabled={busy}
-										className="py-1 text-sm"
+										className="text-sm"
 									>
-										<Trans>Create another vault</Trans>
+										<Plus className="w-4 h-4" />
+										{busy ? t`Opening…` : t`Create your vault`}
 									</Button>
-								)}
-							</div>
-						)}
+									<div className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-1">
+										<Button
+											variant="text"
+											size="sm"
+											onClick={() => void handleOpenSetup("join")}
+											disabled={busy}
+										>
+											{t`Join from another device`}
+										</Button>
+										<Button
+											variant="text"
+											size="sm"
+											onClick={() => void handleOpenSetup("restore")}
+											disabled={busy}
+										>
+											{t`Restore a backup`}
+										</Button>
+									</div>
+								</>
+							)}
+
+							{!firstRun && showPasswordForm && (
+								<form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+									<div className="space-y-1.5">
+										<PasswordField
+											label={keyMode ? t`Security key PIN` : t`Master password`}
+											autoFocus
+											startAdornment={
+												keyMode ? (
+													<KeyRound className="w-4 h-4" />
+												) : (
+													<LockIcon className="w-4 h-4" />
+												)
+											}
+											{...(keyMode ? { autoComplete: "off" } : {})}
+											error={
+												errors.masterPassword?.message ? (
+													<CryptoErrorText message={errors.masterPassword.message} />
+												) : undefined
+											}
+											{...register("masterPassword", {
+												required: keyMode
+													? t`Enter your security key's PIN.`
+													: t`Please enter your master password`,
+											})}
+										/>
+										{/* While the key works: what it needs. Before: plug it in, if it isn't. */}
+										{keyMode && (
+											<KeyStatusLine state={busy ? keyStatus : keyPresent ? null : "insert"} />
+										)}
+									</div>
+									<Button
+										type="submit"
+										variant="primary"
+										size="none"
+										fullWidth
+										disabled={busy}
+										// "Unlock" on the button; the full name says which way in it is.
+										aria-label={busy ? undefined : unlockName}
+										className="py-2 text-sm font-semibold"
+									>
+										{busy ? (keyMode ? t`Waiting for your key…` : t`Unlocking…`) : t`Unlock`}
+									</Button>
+								</form>
+							)}
+
+							{alternatives && (
+								<div className="mt-4 space-y-2.5">
+									{showPasswordForm && (
+										<div
+											aria-hidden
+											className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+										>
+											<Trans>or</Trans>
+										</div>
+									)}
+									{showBiometric && (
+										<Button
+											variant={showPasswordForm ? "secondary" : "primary"}
+											size="none"
+											fullWidth
+											onClick={() => void handleBiometric()}
+											disabled={busy}
+											className="py-2 text-sm"
+										>
+											<BiometryIcon type={biometryType} className="w-4 h-4" />
+											{busy ? t`Verifying…` : biometricLabel}
+										</Button>
+									)}
+									{webauthnKeyAvailable && (
+										<Button
+											variant={showPasswordForm || showBiometric ? "secondary" : "primary"}
+											size="none"
+											fullWidth
+											// Where the PIN is typed in Bramble, this only turns the field around, and
+											// stays usable while the key waits: it is the way out for someone without it.
+											onClick={
+												inlineKey
+													? () => {
+															if (busy && keyMode) giveUpOnKey();
+															switchToKey(!keyMode);
+														}
+													: handleWebauthnKey
+											}
+											disabled={busy && !(inlineKey && keyMode)}
+											className="py-2 text-sm"
+										>
+											{inlineKey && keyMode ? (
+												<Asterisk className="w-4 h-4" />
+											) : (
+												<KeyRound className="w-4 h-4" />
+											)}
+											{inlineKey
+												? keyMode
+													? t`Use master password`
+													: t`Unlock with security key`
+												: busy
+													? t`Waiting for your key…`
+													: canPlatformKeys
+														? t`Tap to unlock`
+														: t`Unlock with security key`}
+										</Button>
+									)}
+								</div>
+							)}
+
+							{couldNotRead && (
+								<p className="mt-3 text-center text-xs text-muted-foreground">
+									<Trans>Your browser may ask for access to your vault file when you unlock.</Trans>
+								</p>
+							)}
+
+							{recoveryAvailable && showRecovery && (
+								<form onSubmit={handleRecovery} className="mt-5 space-y-3">
+									<p className="text-xs text-muted-foreground">
+										<Trans>
+											Enter your emergency code to unlock. Older copies call it a recovery code.
+											After signing in, generate a new one in Settings.
+										</Trans>
+									</p>
+									<input
+										type="text"
+										autoFocus
+										value={recoveryCode}
+										onChange={(e) => setRecoveryCode(e.target.value)}
+										placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+										autoCapitalize="characters"
+										autoComplete="off"
+										spellCheck={false}
+										aria-label={t`Emergency code`}
+										disabled={busy}
+										className={cn(FIELD_BOX, "font-mono")}
+									/>
+									{recoveryError && (
+										<p className="text-xs text-destructive">
+											<CryptoErrorText message={recoveryError} />
+										</p>
+									)}
+									<Button
+										type="submit"
+										variant="primary"
+										size="none"
+										fullWidth
+										disabled={busy || !recoveryCode.trim()}
+										className="py-2.5 text-base font-semibold"
+									>
+										{busy ? t`Unlocking…` : t`Unlock`}
+									</Button>
+									<div className="flex justify-center">
+										<Button
+											variant="text"
+											size="none"
+											onClick={() => {
+												setShowRecovery(false);
+												setRecoveryCode("");
+												setRecoveryError(null);
+											}}
+											disabled={busy}
+											className="px-2 py-1 text-sm"
+										>
+											<Trans>Cancel</Trans>
+										</Button>
+									</div>
+								</form>
+							)}
+
+							{!firstRun && !(recoveryAvailable && showRecovery) && (
+								<div className="mt-5 flex flex-col items-center gap-1">
+									{recoveryAvailable && (
+										<Button
+											variant="text"
+											size="none"
+											onClick={() => {
+												setRecoveryError(null);
+												setShowRecovery(true);
+											}}
+											className="py-1 text-sm"
+										>
+											<Trans>Unlock with emergency code</Trans>
+										</Button>
+									)}
+									{/* One vault: making another starts here. With several, the vault picker does it. */}
+									{!couldNotRead && !multipleVaults && (
+										<Button
+											variant="text"
+											size="none"
+											onClick={() => void handleOpenSetup()}
+											disabled={busy}
+											className="py-1 text-sm"
+										>
+											<Trans>Create another vault</Trans>
+										</Button>
+									)}
+								</div>
+							)}
+						</div>
 					</div>
 				</div>
 			</div>
