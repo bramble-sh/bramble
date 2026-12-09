@@ -7,7 +7,9 @@ import { TRANSFER_INTERRUPTED } from "../../../../adapters/http";
 import {
 	type BackupFrequency,
 	type BackupTargetConfig,
+	credsOriginOf,
 	FOREIGN_CREDS_ERROR,
+	MOVED_CREDS_ERROR,
 	normalizeS3,
 } from "../../../../backup/config";
 import { isOAuthConfigured, OAUTH_PROVIDERS, type OAuthProviderId } from "../../../../backup/oauth";
@@ -465,6 +467,11 @@ function TargetCard({
 											Its credentials were entered in another vault, so this one cannot open them.
 											Edit the target and enter them again to back up now.
 										</Trans>
+									) : target.lastError === MOVED_CREDS_ERROR ? (
+										<Trans>
+											Its address changed since its credentials were saved. Edit the target and
+											enter them again.
+										</Trans>
 									) : (
 										<>
 											<Trans>Failed</Trans>: {target.lastError}
@@ -651,11 +658,23 @@ export function BackupSection() {
 	// The endpoint must be a real URL, not the R2-style "<account-id>" placeholder.
 	const s3EndpointOk = /^https?:\/\//i.test(s3Fields.endpoint) && !s3Fields.endpoint.includes("<");
 	const baseFilled = isS3 ? Boolean(s3Fields.bucket) && s3EndpointOk : Boolean(serverUrl.trim());
+	// Saved credentials only ever go to the address they were saved for, so a new one needs them
+	// entered again.
+	const editedTarget =
+		modal?.step === "form" ? targets?.find((t) => t.id === modal.editingId) : undefined;
+	const addressChanged =
+		editedTarget !== undefined &&
+		credsOriginOf(editedTarget) !==
+			credsOriginOf(
+				isS3
+					? { provider: "s3", endpoint: s3Fields.endpoint }
+					: { provider: "webdav", serverUrl: serverUrl.trim() },
+			);
 	const canSave = Boolean(
 		modalDef &&
 			modalDef.kind !== "oauth" &&
 			baseFilled &&
-			(editing ? !credsTouched || credsFilled : credsFilled),
+			(editing && !addressChanged ? !credsTouched || credsFilled : credsFilled),
 	);
 
 	const doSave = async () => {
@@ -925,7 +944,11 @@ export function BackupSection() {
 
 							{editing && (
 								<p className="text-xs text-muted-foreground">
-									<Trans>Leave the credential fields blank to keep the ones you saved.</Trans>
+									{addressChanged ? (
+										<Trans>A new address needs its credentials entered again.</Trans>
+									) : (
+										<Trans>Leave the credential fields blank to keep the ones you saved.</Trans>
+									)}
 								</p>
 							)}
 

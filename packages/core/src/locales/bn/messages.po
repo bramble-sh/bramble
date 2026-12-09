@@ -508,6 +508,10 @@ msgstr "একটি ডিভাইস অনলাইনে আছে, কি�
 msgid "A device is trying to sync with this one."
 msgstr "একটি ডিভাইস এই ডিভাইসটির সাথে সিঙ্ক করার চেষ্টা করছে।"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "A new address needs its credentials entered again."
+msgstr "নতুন ঠিকানার জন্য এর লগইন তথ্য আবার দিতে হবে।"
+
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "A new vault alongside your others, with its own master password."
 msgstr "আপনার অন্যান্য ভল্টের পাশাপাশি একটি নতুন ভল্ট, যার নিজস্ব মাস্টার পাসওয়ার্ড থাকবে।"
@@ -3148,6 +3152,10 @@ msgstr "আইটেম"
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Items with attachments"
 msgstr "সংযুক্তিসহ আইটেম"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Its address changed since its credentials were saved. Edit the target and enter them again."
+msgstr "এর লগইন তথ্য সংরক্ষণের পর থেকে এর ঠিকানা পরিবর্তিত হয়েছে। ব্যাকআপের গন্তব্য এডিট করে সেগুলো আবার দিন।"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Its credentials were entered in another vault, so this one cannot open them. Edit the target and enter them again to back up now."

@@ -50,7 +50,11 @@ describe("connectBackupOAuth (desktop)", () => {
 	it("with no keychain, keeps the refresh token sealed under the vault key", async () => {
 		h.connected = { stored: false, refreshToken: "RT" };
 		await connectBackupOAuth("dropbox", { vaultId: "v1" });
-		expect(targets()[0]!.creds).toEqual({ iv: "IV", ciphertext: 'sealed:{"refreshToken":"RT"}' });
+		// With the provider it is for, so it can't be handed to another one.
+		expect(targets()[0]!.creds).toEqual({
+			iv: "IV",
+			ciphertext: 'sealed:{"provider":"dropbox","origin":null,"secrets":{"refreshToken":"RT"}}',
+		});
 	});
 
 	it("reconnect keeps the target id and clears its error", async () => {

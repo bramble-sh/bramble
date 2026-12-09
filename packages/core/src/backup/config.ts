@@ -150,6 +150,79 @@ type WebdavSecrets = { username: string; password: string };
 type DropboxSecrets = { refreshToken: string };
 export type BackupSecrets = S3Secrets | WebdavSecrets | DropboxSecrets;
 
+type CredsBinding = Pick<BackupTargetConfig, "provider" | "endpoint" | "serverUrl">;
+
+/** The one origin a target's credentials may be sent to: its S3 endpoint's or its WebDAV server's.
+ * Null for Dropbox and Google Drive, which reach only their own fixed APIs, and for an address
+ * that does not parse. */
+export function credsOriginOf(t: CredsBinding): string | null {
+	const raw = t.provider === "s3" ? t.endpoint : t.provider === "webdav" ? t.serverUrl : undefined;
+	try {
+		return raw ? new URL(raw).origin : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * What goes under the vault key for a target's credentials: the secrets, and the provider and
+ * origin they are for.
+ *
+ * The target's address is stored in the clear beside its sealed credentials, so anything that can
+ * write that storage could otherwise point the next backup, and the credentials, at its own
+ * server. Sealed with them, the address cannot be changed without the vault key: `openSealedSecrets`
+ * refuses credentials whose sealed address is not the target's.
+ */
+export function sealedSecrets(secrets: BackupSecrets, t: CredsBinding): string {
+	return JSON.stringify({ provider: t.provider, origin: credsOriginOf(t), secrets });
+}
+
+/** `lastError` for credentials sealed for another address or provider than the target now names.
+ * A code, like FOREIGN_CREDS_ERROR, so the panel can say it in the reader's language. */
+export const MOVED_CREDS_ERROR = "backup/moved-creds";
+
+/**
+ * Open the plaintext of a target's vault-sealed credentials, refusing (MOVED_CREDS_ERROR) any
+ * sealed for another address or provider. `legacy` marks credentials sealed before the address
+ * went in with them: they are accepted, and the caller seals them again, bound to the address the
+ * target has now.
+ */
+export function openSealedSecrets(
+	plaintext: string,
+	t: CredsBinding,
+): { secrets: BackupSecrets; legacy: boolean } {
+	const sealed: unknown = JSON.parse(plaintext);
+	if (typeof sealed !== "object" || sealed === null) throw new Error("Unreadable credentials");
+	if (!("secrets" in sealed) || typeof sealed.secrets !== "object" || sealed.secrets === null) {
+		return { secrets: sealed as BackupSecrets, legacy: true };
+	}
+	const { provider, origin } = sealed as { provider?: unknown; origin?: unknown };
+	if (provider !== t.provider || origin !== credsOriginOf(t)) {
+		throw new Error(MOVED_CREDS_ERROR);
+	}
+	return { secrets: sealed.secrets as BackupSecrets, legacy: false };
+}
+
+/** Credentials opened in their pre-address form and sealed again with it, by target id. */
+export type Resealed = Map<string, { from: WrappedCreds; to: WrappedCreds }>;
+
+/** Put re-sealed credentials in place of the ones they were opened from, unless a target's
+ * credentials were changed since (an edit wins). */
+export function applyResealed(
+	targets: BackupTargetConfig[],
+	resealed: Resealed,
+): BackupTargetConfig[] {
+	return targets.map((t) => {
+		const r = resealed.get(t.id);
+		const unchanged =
+			r &&
+			!credsAreOsHeld(t.creds) &&
+			t.creds.iv === r.from.iv &&
+			t.creds.ciphertext === r.from.ciphertext;
+		return unchanged ? { ...t, creds: r.to } : t;
+	});
+}
+
 /** Combine a target's non-secret config with unwrapped secrets into a ProviderConfig. */
 export function toProviderConfig(cfg: BackupTargetConfig, secrets: BackupSecrets): ProviderConfig {
 	if (cfg.provider === "s3") {

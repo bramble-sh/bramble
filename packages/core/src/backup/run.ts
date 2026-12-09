@@ -1,10 +1,14 @@
 import type { BackupBlocked, BackupBody, BackupPlan } from "./archive";
 import {
 	applyBackupOutcomes,
+	applyResealed,
 	type BackupOutcome,
 	type BackupSecrets,
 	type BackupTargetConfig,
 	credsAreOsHeld,
+	openSealedSecrets,
+	type Resealed,
+	sealedSecrets,
 	type WrappedCreds,
 } from "./config";
 import { isDue, selectDueTargets } from "./schedule";
@@ -22,9 +26,16 @@ export interface VaultBackup {
 	isDefault: boolean;
 }
 
+/** A target's vault-sealed credentials, opened: their plaintext, and how to seal a replacement
+ * under the same key. */
+export interface OpenedCreds {
+	plaintext: string;
+	reseal(plaintext: string): Promise<WrappedCreds>;
+}
+
 export interface ScheduledBackupDeps {
 	/** Every local vault's sealed blob. Reading one needs no VEK, so a locked vault still has
-	 * bytes to upload; whether it can is decided by decryptSecrets. */
+	 * bytes to upload; whether it can is decided by openCreds. */
 	listVaults(): Promise<VaultBackup[]>;
 	loadTargets(vaultId: string): Promise<BackupTargetConfig[]>;
 	saveTargets(vaultId: string, targets: BackupTargetConfig[]): Promise<void>;
@@ -33,10 +44,11 @@ export interface ScheduledBackupDeps {
 	/** Why this vault cannot be backed up whole right now, if it cannot. Its due targets are then
 	 * marked waiting and nothing is uploaded: a partial backup is never made in its place. */
 	blocked?(vault: VaultBackup): Promise<BackupBlocked | undefined>;
-	/** Unwrap a target's credentials, or null when no resident VEK opens them (that vault is
+	/** Open a target's credentials, or null when no resident VEK opens them (that vault is
 	 * locked). Null is a skip, not a failure: nothing is wrong, the run just can't happen yet.
-	 * Not called at all for a target whose credentials the OS holds (desktop). */
-	decryptSecrets(vaultId: string, creds: WrappedCreds): Promise<BackupSecrets | null>;
+	 * Not called at all for a target whose credentials the OS holds (desktop). The runner checks
+	 * what it opens against the target's address (see openSealedSecrets). */
+	openCreds(vaultId: string, creds: WrappedCreds): Promise<OpenedCreds | null>;
 	/** Upload one vault's backup to one of its targets. `secrets` is null when the platform holds
 	 * them outside the vault, in which case its transport authenticates instead. */
 	upload(
@@ -51,7 +63,7 @@ export interface ScheduledBackupResult {
 	attempted: number;
 	succeeded: { vaultId: string; id: string }[];
 	failed: { vaultId: string; id: string; error: string }[];
-	/** Targets left for later because their vault is locked (see decryptSecrets). */
+	/** Targets left for later because their vault is locked (see openCreds). */
 	skipped: number;
 	/** Due targets not backed up because their vault could not be backed up whole. */
 	waiting: number;
@@ -140,6 +152,8 @@ export async function runScheduledBackups(
 		}
 
 		const outcome = new Map<string, BackupOutcome>();
+		// Credentials sealed before their address went in with them, sealed again with it.
+		const resealed: Resealed = new Map();
 		// Sequential: callers back a shared crypto host whose key injection can't race.
 		for (const t of toRun) {
 			try {
@@ -147,10 +161,16 @@ export async function runScheduledBackups(
 				// vault still meet its schedule there; everywhere else the VEK has to open them.
 				let secrets: BackupSecrets | null = null;
 				if (!credsAreOsHeld(t.creds)) {
-					secrets = await deps.decryptSecrets(vault.id, t.creds);
-					if (secrets === null) {
+					const opened = await deps.openCreds(vault.id, t.creds);
+					if (opened === null) {
 						result.skipped += 1;
 						continue;
+					}
+					const open = openSealedSecrets(opened.plaintext, t);
+					secrets = open.secrets;
+					if (open.legacy) {
+						const to = await opened.reseal(sealedSecrets(secrets, t)).catch(() => null);
+						if (to) resealed.set(t.id, { from: t.creds, to });
 					}
 				}
 				await deps.upload(vault.id, t, secrets, vault);
@@ -161,8 +181,9 @@ export async function runScheduledBackups(
 		}
 		if (outcome.size === 0) continue;
 
-		// Re-read the list (it may have changed during the uploads) and fold results in by id.
-		const latest = await deps.loadTargets(vault.id);
+		// Re-read the list (it may have changed during the uploads) and fold results in by id. A
+		// credential sealed again replaces the one it was opened from, unless that was edited since.
+		const latest = applyResealed(await deps.loadTargets(vault.id), resealed);
 		await deps.saveTargets(vault.id, applyBackupOutcomes(latest, outcome, now));
 
 		for (const [id, r] of outcome) {

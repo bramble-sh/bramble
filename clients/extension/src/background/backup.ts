@@ -9,7 +9,6 @@
 import { createTarget, runBackup, signingTransport } from "@core/backup";
 import { planBackup } from "@core/backup/archive";
 import {
-	type BackupSecrets,
 	type BackupTargetConfig,
 	backupTargetsKeyFor,
 	keyVaultIdFor,
@@ -19,7 +18,12 @@ import {
 	toProviderConfig,
 	type WrappedCreds,
 } from "@core/backup/config";
-import { backupPlanner, runScheduledBackups, type VaultBackup } from "@core/backup/run";
+import {
+	backupPlanner,
+	type OpenedCreds,
+	runScheduledBackups,
+	type VaultBackup,
+} from "@core/backup/run";
 import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { idbBlobStore } from "../files/idb";
 import { api } from "../platform-api";
@@ -72,13 +76,31 @@ export async function scheduleBackups(): Promise<void> {
 	}
 }
 
-// Unwrap a target's VEK-wrapped credentials via the offscreen crypto host. A target belongs to one
+/** Seal a target's credentials under one vault's key via the offscreen crypto host (the active
+ * vault's when none is named). */
+export async function sealCreds(
+	vaultId: string | undefined,
+	plaintext: string,
+): Promise<WrappedCreds> {
+	const res = await sendToOffscreen({
+		type: "CRYPTO_ENCRYPT_OUTER",
+		vaultId,
+		payload: { plaintext },
+	});
+	if (!res.ok || !res.data || typeof res.data !== "object") {
+		throw new Error("Couldn't secure the credentials.");
+	}
+	const { iv, ciphertext } = res.data as { iv: string; ciphertext: string };
+	return { iv, ciphertext };
+}
+
+// Open a target's VEK-wrapped credentials via the offscreen crypto host. A target belongs to one
 // vault, so its own vek comes first; targets carried over from the old device-global list were
 // wrapped under whichever vault happened to be active back then, so fall back to the other
 // unlocked veks (bounded) rather than dropping those backups. Null means no resident vek opened
 // them — that vault is locked, which is a skip, not a failure. The durable fix (wrap under a
 // device key, not a vault VEK) is deferred; see docs/multiple-vaults.md "Backup cred decrypt".
-async function decryptSecrets(vaultId: string, creds: WrappedCreds): Promise<BackupSecrets | null> {
+async function openCreds(vaultId: string, creds: WrappedCreds): Promise<OpenedCreds | null> {
 	const unlocked = unlockedVaultIds();
 	const candidates = [
 		...(unlocked.includes(vaultId) ? [vaultId] : []),
@@ -90,7 +112,9 @@ async function decryptSecrets(vaultId: string, creds: WrappedCreds): Promise<Bac
 			vaultId: id,
 			payload: { iv: creds.iv, ciphertext: creds.ciphertext },
 		});
-		if (dec.ok && typeof dec.data === "string") return JSON.parse(dec.data) as BackupSecrets;
+		if (dec.ok && typeof dec.data === "string") {
+			return { plaintext: dec.data, reseal: (plaintext) => sealCreds(id, plaintext) };
+		}
 	}
 	return null;
 }
@@ -157,9 +181,9 @@ export async function runDueBackups(
 				// One vault's own fingerprint, so editing one vault no longer re-uploads the others.
 				hashVault: async (vault) => (sessionCurrent() ? planner.fingerprint(vault) : ""),
 				blocked: planner.blocked,
-				decryptSecrets: async (vaultId, creds) => {
+				openCreds: async (vaultId, creds) => {
 					if (!sessionCurrent()) throw new Error("vault session changed");
-					return decryptSecrets(vaultId, creds);
+					return openCreds(vaultId, creds);
 				},
 				upload: async (_vaultId, t, secrets, vault) => {
 					if (!sessionCurrent()) throw new Error("vault session changed");

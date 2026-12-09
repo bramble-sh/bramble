@@ -16,7 +16,6 @@
 import { createTarget, runBackup } from "@core/backup";
 import { planBackup } from "@core/backup/archive";
 import {
-	type BackupSecrets,
 	type BackupTargetConfig,
 	backupTargetsKeyFor,
 	forAuthenticatingTransport,
@@ -110,11 +109,15 @@ export async function runDueBackups(): Promise<void> {
 				// Only reached for a VEK-wrapped target (the OS-held ones never come through here).
 				// The Rust side holds one VEK for the active vault, so a locked vault yields null,
 				// which the runner treats as "not yet" rather than as a failure.
-				decryptSecrets: async (_vaultId, creds) => {
+				openCreds: async (_vaultId, creds) => {
 					try {
-						return JSON.parse(
-							await desktopCrypto.decryptWithVek(creds.iv, creds.ciphertext),
-						) as BackupSecrets;
+						return {
+							plaintext: await desktopCrypto.decryptWithVek(creds.iv, creds.ciphertext),
+							reseal: async (plaintext) => {
+								const { iv, ciphertext } = await desktopCrypto.encryptWithVek(plaintext);
+								return { iv, ciphertext };
+							},
+						};
 					} catch {
 						return null;
 					}

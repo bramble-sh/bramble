@@ -10,11 +10,7 @@
 // (Google Drive) signs in through oauth-redirect.ts instead: a loopback launchWebAuthFlow on
 // Firefox, a tab on Chromium. See docs/cloud-storage-backups.md.
 
-import {
-	type BackupTargetConfig,
-	backupTargetsKeyFor,
-	type WrappedCreds,
-} from "@core/backup/config";
+import { type BackupTargetConfig, backupTargetsKeyFor, sealedSecrets } from "@core/backup/config";
 import {
 	exchangeCodeForTokens,
 	generatePkce,
@@ -23,6 +19,7 @@ import {
 } from "@core/backup/oauth";
 import { api } from "../platform-api";
 import { extensionStorage } from "../storage";
+import { sealCreds } from "./backup";
 import {
 	captureRedirectFromTab,
 	isGeckoRedirect,
@@ -30,7 +27,6 @@ import {
 	randomPort,
 	type TabsLike,
 } from "./oauth-redirect";
-import { sendToOffscreen } from "./offscreen-client";
 import { extensionOnly, type MessageEnvelope, on } from "./router";
 import { getActiveVaultId, vaultLocked } from "./session";
 
@@ -38,21 +34,6 @@ import { getActiveVaultId, vaultLocked } from "./session";
 function keepAlive(): () => void {
 	const id = setInterval(() => void api.runtime.getPlatformInfo().catch(() => {}), 20_000);
 	return () => clearInterval(id);
-}
-
-// VEK-wrap the refresh token via the offscreen crypto host (same shape as useBackup.wrap). Tag
-// the active vault so decryptSecrets can find the wrapping vek (it tries the active vault first).
-async function wrapSecret(plaintext: string): Promise<WrappedCreds> {
-	const res = await sendToOffscreen({
-		type: "CRYPTO_ENCRYPT_OUTER",
-		vaultId: getActiveVaultId() ?? undefined,
-		payload: { plaintext },
-	});
-	if (!res.ok || !res.data || typeof res.data !== "object") {
-		throw new Error("Couldn't secure the credentials.");
-	}
-	const { iv, ciphertext } = res.data as { iv: string; ciphertext: string };
-	return { iv, ciphertext };
 }
 
 async function connectOAuth(message: {
@@ -118,7 +99,11 @@ async function connectOAuth(message: {
 		codeVerifier: pkce.verifier,
 		redirectUri,
 	});
-	const creds = await wrapSecret(JSON.stringify({ refreshToken: tokens.refreshToken }));
+	// Under the active vault's key, which openCreds tries first.
+	const creds = await sealCreds(
+		getActiveVaultId() ?? undefined,
+		sealedSecrets({ refreshToken: tokens.refreshToken }, { provider: providerId }),
+	);
 
 	// The target belongs to the vault that connected it (unlocked, so there is an active id).
 	const activeVaultId = getActiveVaultId();

@@ -15,7 +15,6 @@ import type { BackupActivityAdapter } from "@core/adapters/backup-activity";
 import { createTarget, runBackup, signingTransport } from "@core/backup";
 import { planBackup } from "@core/backup/archive";
 import {
-	type BackupSecrets,
 	type BackupTargetConfig,
 	backupTargetsKeyFor,
 	keyVaultIdFor,
@@ -130,14 +129,18 @@ export async function runDueBackups(): Promise<void> {
 					mobileStorage.setMeta(backupTargetsKeyFor(vaultId), targets),
 				hashVault: planner.fingerprint,
 				blocked: planner.blocked,
-				decryptSecrets: async (_vaultId, creds) => {
+				openCreds: async (_vaultId, creds) => {
 					// No VEK once locked, and no new work either: this target stays due and goes next
 					// time, rather than failing.
 					if (!unlocked) return null;
 					try {
-						return JSON.parse(
-							await mobileCrypto.decryptWithVek(creds.iv, creds.ciphertext),
-						) as BackupSecrets;
+						return {
+							plaintext: await mobileCrypto.decryptWithVek(creds.iv, creds.ciphertext),
+							reseal: async (plaintext) => {
+								const { iv, ciphertext } = await mobileCrypto.encryptWithVek(plaintext);
+								return { iv, ciphertext };
+							},
+						};
 					} catch {
 						// Null is a skip, not a failure: this is what a target wrapped under another
 						// vault's key looks like, and nothing is wrong with the run.

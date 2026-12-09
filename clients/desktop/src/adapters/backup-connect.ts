@@ -7,6 +7,7 @@
 import {
 	type BackupTargetConfig,
 	backupTargetsKeyFor,
+	sealedSecrets,
 	type TargetCreds,
 } from "@core/backup/config";
 import { invoke } from "@tauri-apps/api/core";
@@ -34,7 +35,10 @@ export async function connectBackupOAuth(
 	let creds: TargetCreds = { wrap: "os" };
 	if (!connected.stored) {
 		const sealed = await desktopCrypto.encryptWithVek(
-			JSON.stringify({ refreshToken: connected.refreshToken }),
+			sealedSecrets(
+				{ refreshToken: connected.refreshToken ?? "" },
+				{ provider: providerId as BackupTargetConfig["provider"] },
+			),
 		);
 		creds = { iv: sealed.iv, ciphertext: sealed.ciphertext };
 	}

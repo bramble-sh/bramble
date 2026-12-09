@@ -508,6 +508,10 @@ msgstr "Un dispositivo è online ma non riesce a connettersi a questo."
 msgid "A device is trying to sync with this one."
 msgstr "Un dispositivo sta tentando di sincronizzarsi con questo dispositivo."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "A new address needs its credentials entered again."
+msgstr "Un nuovo indirizzo richiede che le credenziali vengano inserite nuovamente."
+
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "A new vault alongside your others, with its own master password."
 msgstr "Un nuovo vault accanto agli altri, con la propria password principale."
@@ -3148,6 +3152,10 @@ msgstr "elementi"
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Items with attachments"
 msgstr "Elementi con allegati"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Its address changed since its credentials were saved. Edit the target and enter them again."
+msgstr "L'indirizzo è cambiato da quando sono state salvate le credenziali. Modifichi la destinazione e le inserisca nuovamente."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Its credentials were entered in another vault, so this one cannot open them. Edit the target and enter them again to back up now."

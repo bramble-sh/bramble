@@ -492,6 +492,21 @@ mean moving the whole orchestration into Rust, which forks object naming and
 retention into two implementations. Destruction of backups by an attacker who
 already owns the renderer is the lesser evil.
 
+**Where the vault key holds the credential, the address is sealed with it.** On
+the extension, on mobile and on a desktop with no credential store, a target's
+config sits in plain local storage and only its credential is sealed. When the
+sealed half was the bare secret, anything that could write that storage could
+point `serverUrl` or `endpoint` at its own server, and the next backup after an
+unlock sent it the vault and, for WebDAV, the password. The sealed plaintext is
+now `{ provider, origin, secrets }` (`sealedSecrets` in config.ts), and every
+opener goes through `openSealedSecrets`, which refuses a mismatch with
+`backup/moved-creds`: the scheduled runner on all three platforms, Back up now,
+and the move into the OS store. Credentials sealed before this are accepted once
+and sealed again with the address the target has then, so a target rewritten
+before its first run after the update is the window that remains. Changing a
+target's address in the form needs the credentials again, which also covers the
+OS-held case, where keeping them used to fail later at the pin.
+
 ### Where credentials go: a ladder the app climbs for you
 
 Three tiers, tried in order, per target, at save time:

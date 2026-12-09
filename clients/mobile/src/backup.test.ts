@@ -190,7 +190,7 @@ describe("mobile backup runs", () => {
 
 		lock();
 		expect(await deps.listVaults()).toEqual([]);
-		expect(await deps.decryptSecrets("v1", { iv: "i", ciphertext: "c" })).toBeNull();
+		expect(await deps.openCreds("v1", { iv: "i", ciphertext: "c" })).toBeNull();
 		// Reads, the hash and the save all still work, so a finished upload can be recorded...
 		expect(await deps.loadTargets("v1")).toEqual([]);
 		// A vault without attachments is fingerprinted by its own hash, as it always was.
@@ -207,7 +207,7 @@ describe("mobile backup runs", () => {
 		unlock();
 		await runDueBackups();
 		h.decryptOk = false;
-		expect(await h.deps?.decryptSecrets("v1", { iv: "i", ciphertext: "c" })).toBeNull();
+		expect(await h.deps?.openCreds("v1", { iv: "i", ciphertext: "c" })).toBeNull();
 	});
 
 	// The whole reason mobile can do this at all: signed here with the secret just unwrapped,

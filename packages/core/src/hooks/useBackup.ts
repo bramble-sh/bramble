@@ -4,6 +4,7 @@ import { createTarget, runBackup, signingTransport } from "../backup";
 import { planBackup } from "../backup/archive";
 import {
 	applyBackupOutcomes,
+	applyResealed,
 	type BackupFrequency,
 	type BackupSecrets,
 	type BackupTargetConfig,
@@ -11,10 +12,14 @@ import {
 	backupTargetsKeyFor,
 	clearBackoff,
 	credsAreOsHeld,
+	credsOriginOf,
 	FOREIGN_CREDS_ERROR,
 	forAuthenticatingTransport,
 	keyVaultIdFor,
 	migrateBackupTargetsToVaults,
+	openSealedSecrets,
+	type Resealed,
+	sealedSecrets,
 	type TargetCreds,
 	targetPrefixFor,
 	toProviderConfig,
@@ -42,20 +47,6 @@ const newId = () => globalThis.crypto.randomUUID();
 // Placeholder secret fields for a target whose credentials the OS holds: its transport
 // authenticates, so nothing reads these. toProviderConfig still needs the shape.
 const EMPTY_SECRETS = { username: "", password: "" } as const;
-
-/** The single origin a target's credentials belong to, or null when it has no usable one. */
-function originOf(t: {
-	provider: BackupTargetConfig["provider"];
-	endpoint?: string;
-	serverUrl?: string;
-}): string | null {
-	const raw = t.provider === "s3" ? t.endpoint : t.serverUrl;
-	try {
-		return raw ? new URL(raw).origin : null;
-	} catch {
-		return null;
-	}
-}
 
 /**
  * Manual cloud backup across the active vault's device-local targets, each with credentials
@@ -145,20 +136,23 @@ export function useBackup() {
 			try {
 				const moved = new Map<string, TargetCreds>();
 				for (const t of stale) {
-					const origin = originOf(t);
+					const origin = credsOriginOf(t);
 					if (!origin) continue;
 					try {
-						const secrets = JSON.parse(
+						// Only to the address the credential was sealed for: a stored address that
+						// differs is refused here as it would be at a backup.
+						const { secrets } = openSealedSecrets(
 							await crypto.decryptWithVek(
 								(t.creds as WrappedCreds).iv,
 								(t.creds as WrappedCreds).ciphertext,
 							),
-						) as BackupSecrets;
+							t,
+						);
 						await backupCreds.save(vaultId, t.id, secrets, origin);
 						moved.set(t.id, { wrap: "os" });
 					} catch {
 						// A credential that will not unwrap (wrapped under another vault's key, from
-						// the device-global era) stays where it is and keeps working as it does.
+						// the device-global era), or not for this address, stays where it is.
 					}
 				}
 				if (moved.size > 0) {
@@ -194,12 +188,12 @@ export function useBackup() {
 		): Promise<TargetCreds> => {
 			// The origin the credential is being handed over FOR. A target with no usable one has
 			// nothing to pin against, so it takes the vault-key path instead of a looser store.
-			const origin = originOf(input);
+			const origin = credsOriginOf(input);
 			if (origin && vaultId && backupCreds && (await backupCreds.status()).unattended) {
 				await backupCreds.save(vaultId, targetId, secrets, origin);
 				return { wrap: "os" };
 			}
-			const w = await crypto.encryptWithVek(JSON.stringify(secrets));
+			const w = await crypto.encryptWithVek(sealedSecrets(secrets, input));
 			return { iv: w.iv, ciphertext: w.ciphertext };
 		},
 		[crypto, backupCreds, vaultId],
@@ -326,6 +320,7 @@ export function useBackup() {
 			// Carried by a failed outcome too, so an interrupted repeat of a finished backup is not flagged.
 			const blobHash = plan.fingerprint;
 			setRunningIds(new Set(toRun.map((t) => t.id)));
+			const resealed: Resealed = new Map();
 			const results = await Promise.all(
 				toRun.map(async (t) => {
 					try {
@@ -342,15 +337,23 @@ export function useBackup() {
 						if (credsAreOsHeld(creds)) {
 							secrets = EMPTY_SECRETS;
 						} else {
+							let plaintext: string;
 							try {
-								secrets = JSON.parse(
-									await crypto.decryptWithVek(creds.iv, creds.ciphertext),
-								) as BackupSecrets;
+								plaintext = await crypto.decryptWithVek(creds.iv, creds.ciphertext);
 							} catch {
 								// Locked meanwhile (the app was left, and auto-lock took the key): the run was
 								// cut off rather than refused, so it is interrupted and goes again next time.
 								const locked = await crypto.isLocked?.().catch(() => false);
 								throw new Error(locked ? TRANSFER_INTERRUPTED : FOREIGN_CREDS_ERROR);
+							}
+							// Refused when sealed for another address than the target names now; sealed
+							// again with it when sealed before addresses went in, as the scheduler does.
+							const open = openSealedSecrets(plaintext, t);
+							secrets = open.secrets;
+							if (open.legacy) {
+								const w = await crypto.encryptWithVek(sealedSecrets(secrets, t)).catch(() => null);
+								if (w)
+									resealed.set(t.id, { from: creds, to: { iv: w.iv, ciphertext: w.ciphertext } });
 							}
 						}
 						// Which transport, if any, and it turns on two separate questions: can this
@@ -393,7 +396,7 @@ export function useBackup() {
 			const latest = vaultId
 				? ((await storage.getMeta<BackupTargetConfig[]>(backupTargetsKeyFor(vaultId))) ?? list)
 				: list;
-			await persist(applyBackupOutcomes(latest, byId, Date.now()));
+			await persist(applyBackupOutcomes(applyResealed(latest, resealed), byId, Date.now()));
 			setRunningIds(new Set());
 		},
 		[targets, storage, crypto, persist, vaultId, isDefault, backupCreds, http, files],

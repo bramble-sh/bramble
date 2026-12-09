@@ -429,6 +429,10 @@ msgstr "기기가 온라인 상태이지만 이 기기에 연결할 수 없습�
 msgid "A device is trying to sync with this one."
 msgstr "기기가 이 기기와 동기화를 시도하고 있습니다."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "A new address needs its credentials entered again."
+msgstr "새 주소에는 자격 증명을 다시 입력해야 합니다."
+
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "A new vault alongside your others, with its own master password."
 msgstr "기존 보관함과 별개로 고유한 마스터 비밀번호를 사용하는 새 보관함입니다."
@@ -2959,6 +2963,10 @@ msgstr "항목"
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Items with attachments"
 msgstr "첨부 파일이 있는 항목"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Its address changed since its credentials were saved. Edit the target and enter them again."
+msgstr "자격 증명이 저장된 후 주소가 변경되었습니다. 대상을 편집하고 다시 입력하세요."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Its credentials were entered in another vault, so this one cannot open them. Edit the target and enter them again to back up now."
