@@ -129,6 +129,39 @@ describe("the fill shortcut (#215)", () => {
 		await bg.flush();
 		expect((await select(bg)).ok).toBe(false);
 	});
+
+	// "When off, it's never auto-filled": the shortcut chooses for the user, so it passes over a
+	// login with its own autofill off. A pick from the list still fills it.
+	describe("a login with its own autofill off", () => {
+		const offLogin = async (opts: ChromeMockOptions = {}) => {
+			const bg = await loadBackground({ sessionSeed: { [TEST_VEK_KEY]: "SEED" }, ...opts });
+			await setAutofillIndex(bg, [{ ...LOGIN, autofillEnabled: false }]);
+			return bg;
+		};
+		const chosen = async (bg: Bg, shortcut: boolean) =>
+			(
+				await bg.send(
+					{
+						type: "AUTOFILL_SELECT",
+						payload: { entryId: "login1", ...(shortcut ? { shortcut } : {}) },
+					},
+					pageSender("example.com", TAB),
+				)
+			).resp;
+
+		it("is not filled by the shortcut with autofill on web pages off", async () => {
+			const bg = await offLogin(OFF);
+			await press(bg);
+			expect((await chosen(bg, false)).ok).toBe(false);
+		});
+
+		it("is not filled by the shortcut with autofill on web pages on, but is by a pick", async () => {
+			const bg = await offLogin();
+			await press(bg);
+			expect((await chosen(bg, true)).ok).toBe(false);
+			expect((await chosen(bg, false)).ok).toBe(true);
+		});
+	});
 });
 
 describe("Fill in Bramble's own window (#215)", () => {

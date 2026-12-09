@@ -2120,6 +2120,32 @@ describe("content: the fill shortcut picks the login for the typed username", ()
 			}),
 		);
 	});
+
+	// "When off, it's never auto-filled": the shortcut chooses for the user, so it passes over a
+	// login with its own autofill off, typed username or not, and says the fill is its choice.
+	it("passes over a login whose own autofill is off", async () => {
+		const user = document.getElementById("user") as HTMLInputElement;
+		user.value = "ali";
+		user.focus();
+		send({ type: "AUTOFILL_SHORTCUT" });
+		await Promise.resolve();
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({
+				trigger: "shortcut",
+				logins: [
+					{ id: "alice", name: "Alice", secondary: "alice@example.com", autofillEnabled: false },
+					{ id: "bob", name: "Bob", secondary: "bob@example.com" },
+				],
+			}),
+		});
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(safeRequest).toHaveBeenCalledWith({
+			type: "AUTOFILL_SELECT",
+			payload: { entryId: "bob", isAuto: false, otpOnly: false, shortcut: true },
+		});
+	});
 });
 
 describe("content: the rendered match list is capped", () => {

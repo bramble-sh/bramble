@@ -537,7 +537,9 @@ merely claims a password type, or a real login input the page has parked off-scr
 secrets.
 
 `fill-login` chooses the login whose username starts with what is typed in the username field,
-else whose name does, else the site's first. The background issues a one-shot, in-memory grant for
+else whose name does, else the site's first. It passes over a login whose own autofill is off, which
+only a pick fills: the content script skips it, and the background refuses it to a select marked
+`shortcut` or riding the grant below. The background issues a one-shot, in-memory grant for
 the tab, so this command also fills while **Autofill on web pages** is off; the grant is spent by
 the fill, expires after 30 seconds, and dies with the session. Locked, the command opens the
 unlock-only pop-out instead of asking the page for anything.

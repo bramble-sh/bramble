@@ -587,6 +587,8 @@ function validSelectPayload(payload: unknown): payload is {
 	slots?: IdentitySlot[];
 	langs?: string[];
 	followUp?: string;
+	/** Chosen by the fill shortcut, not picked by the user. */
+	shortcut?: boolean;
 } {
 	if (!payload || typeof payload !== "object") return false;
 	const p = payload as Record<string, unknown>;
@@ -596,6 +598,7 @@ function validSelectPayload(payload: unknown): payload is {
 		p.entryId.length <= 256 &&
 		(p.isAuto === undefined || typeof p.isAuto === "boolean") &&
 		(p.otpOnly === undefined || typeof p.otpOnly === "boolean") &&
+		(p.shortcut === undefined || typeof p.shortcut === "boolean") &&
 		(p.slots === undefined ||
 			(Array.isArray(p.slots) &&
 				p.slots.length >= 1 &&
@@ -995,9 +998,10 @@ async function autofillSelect(
 	const { followUp } = message.payload;
 	const pickHeld =
 		typeof followUp === "string" && heldPick(followUp, message.payload.entryId, sender) !== null;
-	if (!pickHeld && !(await getAutofillEnabled()) && !shortcutGrantLive(sender.tab?.id)) {
-		return { ok: false, error: "unavailable" };
-	}
+	const switchOn = pickHeld || (await getAutofillEnabled());
+	// With the switch off, only the shortcut's grant opens a fill, and the shortcut chose the login.
+	const shortcut = message.payload.shortcut === true || !switchOn;
+	if (!switchOn && !shortcutGrantLive(sender.tab?.id)) return { ok: false, error: "unavailable" };
 	try {
 		await hydrateAutofillIndexFromDisk();
 		await scheduleAutoLock();
@@ -1005,6 +1009,10 @@ async function autofillSelect(
 		if (!autofillSessionIsCurrent(generation)) return { ok: false, error: "unavailable" };
 		authorizeFill(message.payload.entryId, page.hostname, effectivePort(page));
 		const entry = currentIndex()?.get(message.payload.entryId);
+		// A login whose own autofill is off is filled only when the user picks it.
+		if (shortcut && entry?.type === "login" && entry.autofillEnabled === false) {
+			return { ok: false, error: "unavailable" };
+		}
 		if (entry?.type === "identity") {
 			const { slots, langs = [] } = message.payload;
 			if (!slots) throw new Error("an identity pick names its slots");

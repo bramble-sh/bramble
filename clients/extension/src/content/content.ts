@@ -1120,6 +1120,7 @@ function selectMatch(
 	otpOnly = false,
 	into: HTMLInputElement | null = anchorField(),
 	pageIsLive: () => boolean = documentIsActive,
+	shortcut = false,
 ): Promise<boolean> {
 	const target = into;
 	const identity = !!cachedResult?.identities?.some((entry) => entry.id === entryId);
@@ -1149,7 +1150,9 @@ function selectMatch(
 	dropRelayed(true);
 	return safeRequest<AutofillSelectResponse>({
 		type: "AUTOFILL_SELECT",
-		payload: section ? { entryId, slots, langs } : { entryId, isAuto, otpOnly },
+		payload: section
+			? { entryId, slots, langs }
+			: { entryId, isAuto, otpOnly, ...(shortcut ? { shortcut } : {}) },
 	}).then((response) => applySelectResponse(intent, response, pageIsLive));
 }
 
@@ -1309,6 +1312,9 @@ async function freshMatches(otp: boolean): Promise<MatchSummary[] | null> {
 	return otp ? (otps ?? []) : logins;
 }
 
+/** The shortcut chooses for the user, so it passes over a login whose own autofill is off. */
+const shortcutMayChoose = (match: MatchSummary): boolean => match.autofillEnabled !== false;
+
 /**
  * The fill shortcut (#215): fill this page's login, the one `shortcutPick` chooses, or on a 2FA
  * field the code of the site's first login that has one. Every frame of the tab gets it; only the
@@ -1325,15 +1331,15 @@ async function fillFromShortcut(): Promise<void> {
 		return;
 	}
 	if (focused && currentTargetKind(focused) === "otp" && isOnScreen(focused)) {
-		const [first] = (await freshMatches(true)) ?? [];
-		if (first) fillAndReport(focused, first.id, first.name, { otpOnly: true });
+		const [first] = ((await freshMatches(true)) ?? []).filter(shortcutMayChoose);
+		if (first) fillAndReport(focused, first.id, first.name, { otpOnly: true, shortcut: true });
 		return;
 	}
 	const into = loginTarget();
 	if (!into) return;
-	const logins = await freshMatches(false);
+	const logins = (await freshMatches(false))?.filter(shortcutMayChoose);
 	const pick = logins && shortcutPick(logins, getPageFields().login.username?.value ?? "");
-	if (pick) fillAndReport(into, pick.id, pick.name);
+	if (pick) fillAndReport(into, pick.id, pick.name, { shortcut: true });
 }
 
 /** What the in-field mark would offer here: the one-time hint and the number of entries behind it. */
@@ -1495,9 +1501,11 @@ function fillAndReport(
 	field: HTMLInputElement,
 	entryId: string,
 	name: string,
-	opts?: { otpOnly?: boolean },
+	opts?: { otpOnly?: boolean; shortcut?: boolean },
 ): void {
-	void selectMatch(entryId, false, opts?.otpOnly === true, field).then((filled) => {
+	const otpOnly = opts?.otpOnly === true;
+	const shortcut = opts?.shortcut === true;
+	void selectMatch(entryId, false, otpOnly, field, documentIsActive, shortcut).then((filled) => {
 		if (filled) affordance.flash(field, name);
 		else if (field.isConnected) affordance.flash(field, t("hudFillRefused"));
 	});
