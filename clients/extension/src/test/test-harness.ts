@@ -53,6 +53,8 @@ export interface ChromeMockOptions {
 	openTabs?: Array<{ id?: number; url?: string }>;
 	/** Model Chrome delivering session onChanged after set/remove has already resolved. */
 	deferSessionStorageChanges?: boolean;
+	/** Session reads wait on this, so a test can send while hydration is still in flight. */
+	holdSessionReads?: Promise<unknown>;
 }
 
 export interface BackgroundHarness {
@@ -275,7 +277,10 @@ function makeChrome(opts: ChromeMockOptions): { chrome: any; state: HarnessState
 	};
 
 	const area = (store: Record<string, unknown>, areaName: string) => ({
-		get: vi.fn(async (query?: unknown) => read(store, query ?? null)),
+		get: vi.fn(async (query?: unknown) => {
+			if (areaName === "session") await opts.holdSessionReads;
+			return read(store, query ?? null);
+		}),
 		set: vi.fn(async (obj: Record<string, unknown>) => {
 			const changes: Record<string, unknown> = {};
 			for (const [key, value] of Object.entries(obj)) {

@@ -81,17 +81,18 @@ describe("router dispatch", () => {
 	});
 
 	it("awaits hydration before running handlers (seeded VEK is visible)", async () => {
-		// Seed an unlocked session; AUTOFILL_QUERY should schedule the auto-lock
-		// alarm only when unlocked, proving hydration completed first.
-		const bg = await loadBackground({ sessionSeed: { [TEST_VEK_KEY]: "SEED" } });
-		await setAutofillIndex(bg, []);
-		const before = { ...bg.state.alarms };
-		await bg.send(
-			{ type: "AUTOFILL_QUERY", hasLogin: true },
-			{ origin: "https://example.com", url: "https://example.com/login", tab: { id: 3 } },
-		);
-		expect("vault:autolock" in bg.state.alarms).toBe(true);
-		expect("vault:autolock" in before).toBe(true); // SET_INDEX already scheduled it
+		// Session reads are held, so the message lands while the seeded VEK is still loading.
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const bg = await loadBackground({
+			sessionSeed: { [TEST_VEK_KEY]: "SEED" },
+			holdSessionReads: held,
+		});
+		const owner = bg.send({ type: "AUTOFILL_GET_SESSION_OWNER" });
+		release();
+		expect((await owner).resp.ok).toBe(true);
 	});
 });
 
