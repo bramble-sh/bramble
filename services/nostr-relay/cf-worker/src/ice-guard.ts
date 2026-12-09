@@ -77,16 +77,17 @@ export class IceGuard extends DurableObject<GuardEnv> {
 	 * record, once a credential exists. `ticketed`: the request named a live socket on this relay.
 	 */
 	async admit(ip: string, ticketed: boolean): Promise<"turn" | IceOutcome> {
-		const verdict = await this.verdict(ip, ticketed);
+		const now = Date.now();
+		const who = await this.requester(ip, now);
+		await this.countRequester(who);
+		const verdict = await this.verdict(who, ticketed, now);
 		if (verdict !== "turn") await this.count(verdict);
 		return verdict;
 	}
 
-	private async verdict(ip: string, ticketed: boolean): Promise<"turn" | IceOutcome> {
-		const now = Date.now();
+	private async verdict(who: string, ticketed: boolean, now: number): Promise<"turn" | IceOutcome> {
 		const policy = this.policy();
 		if (!ticketed && policy.requireTicket) return "stun-ticket";
-		const who = await this.requester(ip, now);
 		const blockedUntil = await this.ctx.storage.get<number>(`block:${who}`);
 		if (blockedUntil && blockedUntil > now) return "stun-blocked";
 		const { window, allowed } = countRequest(
@@ -122,13 +123,29 @@ export class IceGuard extends DurableObject<GuardEnv> {
 		await this.ctx.storage.put("counts", counts);
 	}
 
+	/** One more request from this requester, for the next summary, which logs only how many asked
+	 * and the most from one. */
+	private async countRequester(who: string): Promise<void> {
+		const key = `asked:${who}`;
+		await this.ctx.storage.put(key, ((await this.ctx.storage.get<number>(key)) ?? 0) + 1);
+	}
+
 	/** Log how requests were answered since the last summary, and the month so far; then reset. */
 	private async summarize(now: number, monthBytes: number | null): Promise<void> {
 		const counts = (await this.ctx.storage.get<IceCounts>("counts")) ?? {};
 		const since = (await this.ctx.storage.get<number>("countsSince")) ?? now;
+		const asked = await this.ctx.storage.list<number>({ prefix: "asked:" });
+		let busiest = 0;
+		for (const n of asked.values()) busiest = Math.max(busiest, n);
 		const minutes = Math.max(1, Math.round((now - since) / 60_000));
-		console.log(summaryLine(counts, minutes, monthBytes, this.policy().monthlyCeilingBytes));
+		console.log(
+			summaryLine(counts, minutes, monthBytes, this.policy().monthlyCeilingBytes, {
+				requesters: asked.size,
+				busiest,
+			}),
+		);
 		await this.ctx.storage.put({ counts: {}, countsSince: now });
+		await this.deleteAll([...asked.keys()]);
 	}
 
 	/** The cron's work: refresh the month total, revoke credentials over the cap, prune. */
@@ -216,8 +233,12 @@ export class IceGuard extends DurableObject<GuardEnv> {
 		for (const [key, window] of await this.ctx.storage.list<RateWindow>({ prefix: "rate:" })) {
 			if (now - window.start > 2 * 60_000) stale.push(key);
 		}
-		// delete() takes at most 128 keys at a time.
-		for (let i = 0; i < stale.length; i += 128)
-			await this.ctx.storage.delete(stale.slice(i, i + 128));
+		await this.deleteAll(stale);
+	}
+
+	/** delete() takes at most 128 keys at a time. */
+	private async deleteAll(keys: string[]): Promise<void> {
+		for (let i = 0; i < keys.length; i += 128)
+			await this.ctx.storage.delete(keys.slice(i, i + 128));
 	}
 }

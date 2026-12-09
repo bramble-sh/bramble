@@ -11,6 +11,7 @@ import {
 	policyFrom,
 	summaryLine,
 	turnAllowed,
+	turnAnswer,
 	turnUsernames,
 	type UsageState,
 	withheldBy,
@@ -24,10 +25,16 @@ describe("policyFrom", () => {
 	it("defaults to the free-tier ceiling with room to spare", () => {
 		assert.equal(policy.monthlyCeilingBytes, 900 * GB);
 		assert.equal(policy.credentialCapBytesPerHour, 10 * GB);
-		assert.equal(policy.ttlSeconds, 7200);
+		assert.equal(policy.ttlSeconds, 9000);
 		assert.equal(policy.requestsPerMinute, 20);
 		assert.equal(policy.ticketlessPerMinute, 4);
 		assert.equal(policy.requireTicket, false);
+	});
+
+	it("reads TURN_REUSE", () => {
+		assert.equal(policyFrom({ TURN_REUSE: "1" }).reuse, true);
+		assert.equal(policyFrom({}).reuse, false);
+		assert.equal(policyFrom({ TURN_REUSE: "0" }).reuse, false);
 	});
 
 	it("requires a ticket only when told to", () => {
@@ -40,7 +47,7 @@ describe("policyFrom", () => {
 		const p = policyFrom({ TURN_MONTHLY_CEILING_GB: "500", ICE_REQUESTS_PER_MINUTE: "nope" });
 		assert.equal(p.monthlyCeilingBytes, 500 * GB);
 		assert.equal(p.requestsPerMinute, 20);
-		assert.equal(policyFrom({ TURN_TTL_SECONDS: "-1" }).ttlSeconds, 7200);
+		assert.equal(policyFrom({ TURN_TTL_SECONDS: "-1" }).ttlSeconds, 9000);
 	});
 });
 
@@ -177,6 +184,25 @@ describe("turnUsernames", () => {
 	});
 });
 
+describe("turnAnswer", () => {
+	const x = {
+		urls: ["turn:turn.cloudflare.com:3478?transport=udp"],
+		username: "u1",
+		credential: "c",
+	};
+
+	it("a TURN answer says how long its credentials live", () => {
+		assert.deepEqual(JSON.parse(turnAnswer({ iceServers: [x] }, 9000)), {
+			iceServers: [x],
+			ttl: 9000,
+		});
+	});
+
+	it("says nothing with reuse off", () => {
+		assert.deepEqual(JSON.parse(turnAnswer({ iceServers: [x] }, null)), { iceServers: [x] });
+	});
+});
+
 describe("withheldBy", () => {
 	it("names the reason the month withholds TURN", () => {
 		const state: UsageState = { month: "2026-10", egressBytes: 0, checkedAt: NOW, since: NOW };
@@ -197,14 +223,22 @@ describe("summaryLine", () => {
 				10,
 				8.11 * GB,
 				900 * GB,
+				{ requesters: 9, busiest: 12 },
 			),
-			"[ice-guard] last 10 min: 41 TURN (38 ticketed), 3 STUN (rate 2, no ticket 1); month 8.1 of 900 GB",
+			"[ice-guard] last 10 min: 41 TURN (38 ticketed), 3 STUN (rate 2, no ticket 1), 9 requesters, busiest 12; month 8.1 of 900 GB",
+		);
+	});
+
+	it("the summary names requesters and the busiest, one requester as one", () => {
+		assert.equal(
+			summaryLine({ "turn-ticketed": 1 }, 10, null, 900 * GB, { requesters: 1, busiest: 1 }),
+			"[ice-guard] last 10 min: 1 TURN (1 ticketed), 0 STUN, 1 requester, busiest 1; month not checked",
 		);
 	});
 
 	it("says so when nothing asked, or the month went unchecked", () => {
 		assert.equal(
-			summaryLine({}, 10, null, 900 * GB),
+			summaryLine({}, 10, null, 900 * GB, { requesters: 0, busiest: 0 }),
 			"[ice-guard] last 10 min: no ICE requests; month not checked",
 		);
 	});

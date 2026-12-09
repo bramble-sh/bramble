@@ -20,19 +20,22 @@ vars; the rules are pure functions in `ice-policy.ts`, tested with `node --test`
 | Measure | Value | How |
 |---|---|---|
 | Per requester | 20 requests a minute | Counted in the guard, exact and global. Workers' rate-limit binding counts per location and is approximate by design |
-| Credential lifetime | 2 hours (was 24) | A relayed connection drops at expiry and the mesh redials within 30 s; a file transfer resumes |
+| Credential lifetime | 2.5 hours (was 2, and 24 before that) | A relayed connection drops at expiry and the mesh redials within 30 s; a file transfer resumes |
+| Reuse | Per device, while young | With `TURN_REUSE` "1" each answer carries `ttl`, and an app keeps it for its next connection to the same device for the first fifth of that, 30 minutes at most, so one credential never serves two devices and a connection made with it has two hours left |
 | Monthly ceiling | 900 GB of TURN egress | The free tier is 1,000 GB per account. The 100 GB margin covers credentials already out and the check interval |
 | Per credential | 10 GB in a clock hour | Over it, the cron revokes the credential (up to 20 a run) and blocks its requester for a day |
 
 A requester is the HMAC of its address under a random salt that changes monthly; IPv6 is cut to
 its /64 first, so stepping through one subscriber's block doesn't buy a fresh allowance. Raw
 addresses are never stored. Records last as long as their purpose: rate windows two minutes,
-credentials two hours, blocks a day.
+request counts until the next summary, credentials two and a half hours, blocks a day.
 
 Each cron run logs one line: how requests were answered since the last run (TURN with and without
-a ticket, STUN by reason) and the month's egress against the ceiling, for example
-`[ice-guard] last 10 min: 41 TURN (38 ticketed), 3 STUN (rate 2, no ticket 1); month 8.1 of 900 GB`.
-That is what shows whether the limits turn away real users and when to require tickets.
+a ticket, STUN by reason), how many requesters asked and the most from one, and the month's egress
+against the ceiling, for example
+`[ice-guard] last 10 min: 41 TURN (38 ticketed), 3 STUN (rate 2, no ticket 1), 9 requesters, busiest 12; month 8.1 of 900 GB`.
+That is what shows whether the limits turn away real users, when to require tickets, and whether a
+few devices make most of the requests.
 
 Whenever TURN is withheld (ceiling, rate limit, block, or any failure in the guard or the mint),
 the answer is still a 200 carrying Cloudflare's free STUN servers. Clients read anything else as no
@@ -91,8 +94,9 @@ relays, since neither Workers' WebCrypto nor Node's crypto verifies Nostr signat
 
 The same tickets, an in-process rate limit (`ICE_REQUESTS_PER_MINUTE` with a live ticket,
 `ICE_TICKETLESS_PER_MINUTE` without, per IPv4 address or IPv6 /64) answering STUN only past it,
-`ICE_REQUIRE_TICKET`, and a 2-hour default lifetime. Behind a proxy every request comes from the proxy, so
-`TRUST_PROXY` names the proxy whose `X-Forwarded-For` is believed, and only it. Covered by
+`ICE_REQUIRE_TICKET`, a 2.5-hour default lifetime, and `ttl` in answers only with `TURN_REUSE=1`.
+Behind a proxy every request comes from the proxy, so `TRUST_PROXY` names the proxy whose
+`X-Forwarded-For` is believed, and only it. Covered by
 `services/nostr-relay/node/relay.test.mjs`, which starts the relay and asks it as a client would.
 
 No ceiling and no revocation: those rest on Cloudflare's billing data and revoke API, and a

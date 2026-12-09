@@ -64,10 +64,12 @@ as `base64(HMAC-SHA1(TURN_SECRET, username))`. The TURN server verifies the cred
 and expiry; the shared secret stays on the servers. The tag is an HMAC of the
 requester's address under a salt the relay picks at startup, so your TURN
 server's logs can tell requesters apart without naming them. `TURN_TTL_SECONDS`
-defaults to 7200 (2 hours), matching the hosted Worker, and accepts an integer
+defaults to 9000 (2.5 hours), matching the hosted Worker, and accepts an integer
 from 1 to 86400. `turns:` additionally requires TLS configured on the TURN server.
-Clients fetch credentials before each new WebRTC connection, including late
-pairing attempts and reconnects, so a running sync session can outlive this TTL.
+With `TURN_REUSE=1` each answer also says how long its credentials live (`ttl`),
+and apps keep an answer for their next connection to the same device for the
+first fifth of that, 30 minutes at most; without it they fetch credentials for
+every new connection. Either way a running sync session can outlive this TTL.
 
 For Docker, put `ICE_SERVERS`, `TURN_SECRET` and optional `TURN_TTL_SECONDS`
 in an environment file and pass `--env-file /path/to/relay.env`. Docker env
@@ -137,7 +139,8 @@ denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 
 # Allocations per credential (each username starts with its expiry, so this is
-# per credential), and for the whole server.
+# per credential), and for the whole server. With TURN_REUSE=1 apps use one
+# credential for several connections to the same device: raise user-quota to 48.
 user-quota=12
 total-quota=1200
 # Bytes per second: per session (about 100 Mbit/s) and for the whole server.

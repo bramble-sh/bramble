@@ -14,7 +14,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import type { GuardEnv } from "./ice-guard";
-import { policyFrom, STUN_ONLY, TICKET_ACTIVE_MS, turnUsernames } from "./ice-policy";
+import { policyFrom, STUN_ONLY, TICKET_ACTIVE_MS, turnAnswer, turnUsernames } from "./ice-policy";
 import {
 	ephemeralEvent,
 	matches,
@@ -86,7 +86,7 @@ async function handleIceServers(req: Request, env: RelayEnv): Promise<Response> 
 		console.error("[ice-guard] admit failed", e);
 		return jsonCors(JSON.stringify(STUN_ONLY));
 	}
-	const { ttlSeconds } = policyFrom(env as unknown as Record<string, unknown>);
+	const { ttlSeconds, reuse } = policyFrom(env as unknown as Record<string, unknown>);
 	const res = await fetch(
 		`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`,
 		{
@@ -99,16 +99,18 @@ async function handleIceServers(req: Request, env: RelayEnv): Promise<Response> 
 		await guard.count("stun-mint-failed").catch(() => {});
 		return jsonCors(JSON.stringify({ ...STUN_ONLY, error: `turn ${res.status}` }));
 	}
-	const body = await res.text();
+	let minted: unknown;
+	let usernames: string[];
 	try {
-		const usernames = turnUsernames(JSON.parse(body));
+		minted = await res.json();
+		usernames = turnUsernames(minted);
 		await guard.record(ip, usernames, Date.now() + ttlSeconds * 1000, ticketed);
 	} catch (e) {
 		// Unrecorded, the credential escapes the per-credential cap: don't hand it out.
 		console.error("[ice-guard] record failed", e);
 		return jsonCors(JSON.stringify(STUN_ONLY));
 	}
-	return jsonCors(body);
+	return jsonCors(turnAnswer(minted, reuse && usernames.length > 0 ? ttlSeconds : null));
 }
 
 /** A subscriber's REQ filters, keyed by subscription id. */

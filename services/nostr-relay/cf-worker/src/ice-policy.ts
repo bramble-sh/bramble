@@ -10,6 +10,8 @@ export const TICKET_ACTIVE_MS = 5 * MINUTE;
 
 export interface IcePolicy {
 	ttlSeconds: number;
+	/** Say in each TURN answer how long its credentials live, so a client may use them again. */
+	reuse: boolean;
 	/** For a request whose ticket names a live socket on this relay. */
 	requestsPerMinute: number;
 	/** For one without: released apps send none, and neither does a device on another relay. */
@@ -34,7 +36,8 @@ function positive(vars: Vars, key: string, fallback: number): number {
 
 export function policyFrom(vars: Vars): IcePolicy {
 	return {
-		ttlSeconds: Math.floor(positive(vars, "TURN_TTL_SECONDS", 7200)),
+		ttlSeconds: Math.floor(positive(vars, "TURN_TTL_SECONDS", 9000)),
+		reuse: vars.TURN_REUSE === "1" || vars.TURN_REUSE === "true",
 		requestsPerMinute: Math.floor(positive(vars, "ICE_REQUESTS_PER_MINUTE", 20)),
 		ticketlessPerMinute: Math.floor(positive(vars, "ICE_TICKETLESS_PER_MINUTE", 4)),
 		requireTicket: vars.ICE_REQUIRE_TICKET === "1" || vars.ICE_REQUIRE_TICKET === "true",
@@ -50,6 +53,14 @@ export function policyFrom(vars: Vars): IcePolicy {
 export const STUN_ONLY = {
 	iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.cloudflare.com:53"] }],
 };
+
+/** Cloudflare's answer as a client gets it: with `ttl` when reuse is on, which an app reads as leave
+ * to keep the credentials for its next connection to the same device. */
+export function turnAnswer(minted: unknown, ttlSeconds: number | null): string {
+	const plain =
+		ttlSeconds === null || !minted || typeof minted !== "object" || Array.isArray(minted);
+	return JSON.stringify(plain ? minted : { ...minted, ttl: ttlSeconds });
+}
 
 /**
  * The address a limit applies to. IPv6 is cut to its /64, the block one subscriber is given, so
@@ -160,6 +171,7 @@ export function summaryLine(
 	minutes: number,
 	monthBytes: number | null,
 	ceilingBytes: number,
+	asked: { requesters: number; busiest: number },
 ): string {
 	const ticketed = counts["turn-ticketed"] ?? 0;
 	const turn = ticketed + (counts["turn-ticketless"] ?? 0);
@@ -167,10 +179,11 @@ export function summaryLine(
 		([k, label]) => `${label} ${counts[k]}`,
 	);
 	const stun = STUN_LABELS.reduce((n, [k]) => n + (counts[k] ?? 0), 0);
+	const who = `${asked.requesters} requester${asked.requesters === 1 ? "" : "s"}, busiest ${asked.busiest}`;
 	const answers =
 		turn + stun === 0
 			? "no ICE requests"
-			: `${turn} TURN (${ticketed} ticketed), ${stun} STUN${reasons.length ? ` (${reasons.join(", ")})` : ""}`;
+			: `${turn} TURN (${ticketed} ticketed), ${stun} STUN${reasons.length ? ` (${reasons.join(", ")})` : ""}, ${who}`;
 	const month =
 		monthBytes === null
 			? "month not checked"
@@ -201,7 +214,7 @@ export function monthTotalQuery(accountTag: string, now: number): GraphqlRequest
 	};
 }
 
-/** The heaviest (credential, hour) pairs since two hours ago, the longest a credential lives. */
+/** The heaviest (credential, hour) pairs since two hours ago: the clock hours overCap checks. */
 export function heavyCredentialsQuery(accountTag: string, now: number): GraphqlRequest {
 	return {
 		query: `query heavyCredentials($accountTag: string!, $dateFrom: Date!, $dateTo: Date!) {

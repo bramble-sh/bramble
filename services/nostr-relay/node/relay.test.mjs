@@ -119,21 +119,36 @@ function opens(url) {
 }
 
 describe("TURN credentials", () => {
-	it("last two hours, and carry a tag for their requester rather than its address", async () => {
+	it("last two and a half hours, and carry a tag for their requester rather than its address", async () => {
 		const relay = await start({ ICE_SERVERS: ICE, TURN_SECRET: SECRET });
 		try {
 			const before = Math.floor(Date.now() / 1000);
 			const first = await ice(relay);
 			const turn = turnOf(first.body);
 			const [expiry, tag] = turn.username.split(":");
-			assert.equal(first.body.ttl, 7200);
-			assert.ok(Math.abs(Number(expiry) - (before + 7200)) <= 5);
+			assert.equal(first.body.ttl, undefined);
+			assert.ok(Math.abs(Number(expiry) - (before + 9000)) <= 5);
 			assert.match(tag, /^[0-9a-f]{16}$/);
 			assert.equal(turn.credential, createHmac("sha1", SECRET).update(turn.username).digest("base64"));
 			const again = turnOf((await ice(relay)).body);
 			assert.equal(again.username.split(":")[1], tag);
 		} finally {
 			await relay.stop();
+		}
+	});
+
+	it("say how long they live only with TURN_REUSE=1", async () => {
+		const relay = await start({ ICE_SERVERS: ICE, TURN_SECRET: SECRET, TURN_REUSE: "1" });
+		try {
+			assert.equal((await ice(relay)).body.ttl, 9000);
+		} finally {
+			await relay.stop();
+		}
+		const stunOnly = await start({ ICE_SERVERS: JSON.stringify([{ urls: ["stun:s.example:3478"] }]), TURN_REUSE: "1" });
+		try {
+			assert.equal((await ice(stunOnly)).body.ttl, undefined);
+		} finally {
+			await stunOnly.stop();
 		}
 	});
 

@@ -165,7 +165,9 @@ function secretEnv(name) {
 }
 
 let TURN_SECRET = "";
-const TURN_TTL_SECONDS = Number(process.env.TURN_TTL_SECONDS ?? 7200);
+const TURN_TTL_SECONDS = Number(process.env.TURN_TTL_SECONDS ?? 9000);
+// Say in each TURN answer how long it lives, which apps read as leave to reuse it. See ../README.md.
+const TURN_REUSE = process.env.TURN_REUSE === "1";
 const ICE_REQUESTS_PER_MINUTE = Number(process.env.ICE_REQUESTS_PER_MINUTE ?? 20);
 // For an ICE request without a live ticket (an app predating tickets, or a device on another
 // relay); with ICE_REQUIRE_TICKET=1 those get STUN only. In parity with cf-worker.
@@ -316,7 +318,7 @@ function mintIceServers(requester, ticketed) {
 		iceServers: ICE_SERVERS.map((server) =>
 			server.urls.some(isTurnUrl) ? { ...server, username, credential } : server,
 		),
-		ttl: TURN_TTL_SECONDS,
+		...(TURN_REUSE ? { ttl: TURN_TTL_SECONDS } : {}),
 	};
 }
 
