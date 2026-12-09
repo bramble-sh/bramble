@@ -15,7 +15,7 @@ Not yet run on a device: Android, iPhone, Firefox.
 
 | # | Finding | Severity | Fix |
 |---|---------|----------|-----|
-| 1 | Chrome took the origin from the focused tab, so a background page on a sibling subdomain got the focused page's assertion and PRF output | Critical | The origin is Chrome's own stamp on each proxied request (`remoteDesktopClientOverride`); a top-level request from a tab that isn't focused is refused (9893acc9) |
+| 1 | Chrome took the origin from the focused tab, so a background page on a sibling subdomain got the focused page's assertion and PRF output | Critical | The origin is Chrome's own stamp on each proxied request (`remoteDesktopClientOverride`); a top-level request from a tab that isn't focused is refused (9893acc9); a cross-origin frame's must be in the focused tab, and the card and confirm window show its whole origin |
 | 2 | Android never bound the rpId to the caller: any app could name a site and get its PRF output for its own salts | High | A caller needs a verified privileged browser origin on that site, or the rpId's `assetlinks.json` vouching for the app (41a4f394) |
 | 3 | `userVerified: true` on every approved ceremony; a card click (extension) or a stale keep-unlocked session (Android) released UV=1 and PRF | High / Medium | UV is claimed only after a verification in this ceremony. UV "required" and PRF force one: a confirm-it's-you window in the extension, a fresh unlock on Android. Otherwise UV=0 (85280a1e, 41a4f394) |
 | 4 | The Firefox bridge served requests from any frame | Medium | Only the top frame or a same-origin child, judged from the message sender (9893acc9) |

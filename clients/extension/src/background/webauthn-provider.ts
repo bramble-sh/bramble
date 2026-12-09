@@ -84,7 +84,8 @@ function cardPayload(
 		intent: req.kind,
 		rpId: req.rpId,
 		rpName: req.kind === "create" ? req.rpName : undefined,
-		requester: new URL(req.origin).hostname,
+		// The whole origin: a scheme or port is part of who is asking.
+		requester: req.origin,
 		userName: req.kind === "create" ? req.userName : undefined,
 		...extra,
 	};
@@ -132,7 +133,7 @@ async function verifyUser(
 		}, timeoutMs);
 	});
 	const windowId = await openPopoutAt(
-		`/passkey-verify?${new URLSearchParams({ id, rp: req.rpId })}`,
+		`/passkey-verify?${new URLSearchParams({ id, rp: req.rpId, from: req.origin })}`,
 	);
 	const { verified, keepWindow } = await answer;
 	if (windowId !== undefined && !keepWindow) await api.windows.remove(windowId).catch(() => {});

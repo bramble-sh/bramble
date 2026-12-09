@@ -161,7 +161,12 @@ describe("every stylesheet", () => {
 describe("text nodes", () => {
 	// t() answers with the message key here, so a text node is a label key, a symbol, or the page's
 	// own words. Vault text below has spaces or punctuation, so it can't pass for a key.
-	const PAGE = ["example.com", "Example Site (example.com)", "page-user", "other.example.com"];
+	const PAGE = [
+		"example.com",
+		"Example Site (example.com)",
+		"page-user",
+		"https://other.example.com",
+	];
 	const allowed = (text: string) =>
 		/^[a-z][A-Za-z]+$/.test(text) || ["×", "⋯"].includes(text) || PAGE.includes(text);
 
@@ -211,8 +216,8 @@ describe("text nodes", () => {
 				intent: "create",
 				userName: "page-user",
 				existingLoginName: "Vault Login",
-				requester: "other.example.com",
-				pageHost: "example.com",
+				requester: "https://other.example.com",
+				pageOrigin: "https://example.com",
 			}),
 			savePasskeyBody({ ...passkey, intent: "get", locked: true }),
 			saveLoginBody({

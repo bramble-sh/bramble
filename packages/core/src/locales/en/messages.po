@@ -4736,6 +4736,10 @@ msgstr "Replacing…"
 msgid "Report an issue"
 msgstr "Report an issue"
 
+#: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+msgid "Requested by {from}"
+msgstr "Requested by {from}"
+
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Require master password to unlock"
 msgstr "Require master password to unlock"

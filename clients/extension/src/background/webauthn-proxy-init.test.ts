@@ -36,6 +36,8 @@ const h = vi.hoisted(() => ({
 	},
 	/** The tab the user is looking at, as tabs.query reports it. */
 	activeTab: { id: 1, url: "https://example.com/page" } as { id: number; url: string } | undefined,
+	/** The origins of the frames in that tab, each of which answers for itself. */
+	frames: ["https://example.com"] as string[],
 	/** Hold the handler mid-ceremony, which is where a real one spends most of its life. */
 	holdHandler: false,
 	release: undefined as (() => void) | undefined,
@@ -82,7 +84,13 @@ vi.mock("../platform-api", () => ({
 		get webAuthenticationProxy() {
 			return h.hasProxy ? proxy : undefined;
 		},
-		tabs: { query: async () => (h.activeTab ? [h.activeTab] : []) },
+		tabs: {
+			query: async () => (h.activeTab ? [h.activeTab] : []),
+			sendMessage: async (_tabId: number, m: { type: string; origin: string }) => {
+				if (m.type === "PASSKEY_FRAME_HERE" && h.frames.includes(m.origin)) return true;
+				throw new Error("The message port closed before a response was received.");
+			},
+		},
 	},
 }));
 
@@ -132,6 +140,7 @@ async function load({ hasProxy = true } = {}) {
 	h.holdHandler = false;
 	h.release = undefined;
 	h.activeTab = { id: 1, url: "https://example.com/page" };
+	h.frames = ["https://example.com"];
 	return import("./webauthn-proxy-init");
 }
 
@@ -347,16 +356,32 @@ describe("binding a request to the page that made it", () => {
 		expect(h.completed).toEqual([{ requestId: 4, kind: "create", error: expect.any(String) }]);
 	});
 
-	it("serves a cross-origin iframe, marked as cross-origin", async () => {
+	it("serves a cross-origin iframe in the focused tab, marked as cross-origin", async () => {
 		const { handleGet } = await import("./webauthn-proxy");
 		const m = await load();
 		await m.initWebauthnProxy();
+		h.frames = ["https://example.com", "https://pay.example.net"];
 		h.fire.get?.({ requestId: 5, requestDetailsJson: stamped("https://pay.example.net", false) });
 		await settle();
 		expect(vi.mocked(handleGet).mock.calls.at(-1)?.[3]).toEqual({
 			origin: "https://pay.example.net",
 			crossOrigin: true,
 		});
+	});
+
+	// The same iframe in a background tab must not borrow the focused tab's approval either.
+	it("refuses a cross-origin iframe the focused tab doesn't hold", async () => {
+		const m = await load();
+		await m.initWebauthnProxy();
+		vi.useFakeTimers();
+		try {
+			h.fire.get?.({ requestId: 7, requestDetailsJson: stamped("https://pay.example.net", false) });
+			await vi.advanceTimersByTimeAsync(4000);
+		} finally {
+			vi.useRealTimers();
+		}
+		await settle();
+		expect(h.completed).toEqual([{ requestId: 7, kind: "get", error: expect.any(String) }]);
 	});
 
 	it("refuses a request the browser didn't stamp with its requester", async () => {

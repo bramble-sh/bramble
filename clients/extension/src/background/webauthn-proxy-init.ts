@@ -27,18 +27,36 @@ async function focusedTab(): Promise<{ id: number; origin: string | null } | nul
 	}
 }
 
+// A frame that asks as it loads can beat its content script, which runs once the frame is idle.
+const FRAME_WAIT_MS = 3000;
+const FRAME_POLL_MS = 150;
+
+/** Whether tab `tabId` holds a frame of `origin`. The content script in each frame answers for
+ *  its own; no answer within FRAME_WAIT_MS is a no. */
+async function tabHasFrameOf(tabId: number, origin: string): Promise<boolean> {
+	const until = Date.now() + FRAME_WAIT_MS;
+	for (;;) {
+		const here = await api.tabs
+			.sendMessage(tabId, { type: "PASSKEY_FRAME_HERE", origin })
+			.catch(() => undefined);
+		if (here === true) return true;
+		if (Date.now() >= until) return false;
+		await new Promise((resolve) => setTimeout(resolve, FRAME_POLL_MS));
+	}
+}
+
 /**
  * The requester (Chrome's stamp) and the tab its card goes to, or null to refuse. WebAuthn needs a
- * focused page but Chrome skips that check on the proxy path, so a top-level request must come
- * from the focused tab: otherwise a background tab on a sibling subdomain could borrow this tab's
- * approval. A cross-origin iframe can't be matched to a tab; its card names it instead.
+ * focused page but Chrome skips that check on the proxy path, so a request must come from the
+ * focused tab: otherwise a page in a background tab could borrow this tab's approval. A top-level
+ * request is the tab's own origin; a cross-origin iframe's must be a frame the focused tab holds.
  */
 async function bindRequest(json: string): Promise<{ caller: RequestCaller; tabId: number } | null> {
 	const caller = proxyCaller(json);
 	const tab = await focusedTab();
 	if (!caller || !tab) return null;
-	if (!caller.crossOrigin && caller.origin !== tab.origin) return null;
-	return { caller, tabId: tab.id };
+	if (!caller.crossOrigin) return caller.origin === tab.origin ? { caller, tabId: tab.id } : null;
+	return (await tabHasFrameOf(tab.id, caller.origin)) ? { caller, tabId: tab.id } : null;
 }
 
 // Pause the proxy while Bramble runs its OWN WebAuthn (security-key PRF) ceremony, so

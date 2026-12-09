@@ -4423,6 +4423,10 @@ msgstr "교체하는 중…"
 msgid "Report an issue"
 msgstr "문제 신고"
 
+#: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+msgid "Requested by {from}"
+msgstr "요청한 곳: {from}"
+
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Require master password to unlock"
 msgstr "잠금 해제에 마스터 비밀번호 필요"

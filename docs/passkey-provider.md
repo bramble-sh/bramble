@@ -475,7 +475,11 @@ local "which provider made this passkey" UIs. Worth doing for attribution, not l
   passkey-only accounts and on sites that treat UV as a second factor.
 - **Caller binding.** Android binds every rpId to its caller: a verified privileged browser's origin
   must be that site, and an app needs the rpId's `assetlinks.json` to vouch for it. Chrome takes the
-  origin from its own stamp on the proxied request, Firefox from the message sender.
+  origin from its own stamp on the proxied request, Firefox from the message sender. Chrome's proxy
+  skips WebAuthn's focus check, so a request is served only from the focused tab: a top-level one
+  must be that tab's origin, and a cross-origin frame's must be a frame the tab holds, which the
+  content script in each frame answers for (`PASSKEY_FRAME_HERE`, given 3 s for a frame that asks
+  before its content script runs). The card and the confirm window name a frame by its whole origin.
 - **Response JSON completeness (device-verified against webauthn.io).** Chrome validates
   `completeCreateRequest` against the W3C `RegistrationResponseJSON` and rejects a partial one with
   `Invalid responseJson: field missing or invalid: <field>` (which makes `create()` hang, so the RP

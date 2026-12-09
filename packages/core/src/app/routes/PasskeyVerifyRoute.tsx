@@ -13,7 +13,7 @@ import { useWebauthnUnlock } from "../hooks/useWebauthnUnlock";
  * site requires user verification, or asked for its PRF key. The extension's passkey provider
  * opens this in a detached window and waits for the answer (docs/passkey-prf.md).
  */
-export function PasskeyVerify({ id, rp }: { id: string; rp: string }) {
+export function PasskeyVerify({ id, rp, from = "" }: { id: string; rp: string; from?: string }) {
 	const { hasPasswordSlot, hasWebauthnSlot, verifyMasterPassword, verifyWithWebauthnKey } =
 		useVault();
 	const canTap = useWebauthnUnlock() && hasWebauthnSlot;
@@ -79,6 +79,11 @@ export function PasskeyVerify({ id, rp }: { id: string; rp: string }) {
 			<p className="text-sm text-muted-foreground">
 				<Trans>{rp} wants to use your passkey. Confirm it's you to continue.</Trans>
 			</p>
+			{from && hostOf(from) !== rp && (
+				<p className="text-sm text-muted-foreground">
+					<Trans>Requested by {from}</Trans>
+				</p>
+			)}
 			{hasPasswordSlot && (
 				<PasswordField
 					label={t`Master password`}
@@ -113,8 +118,16 @@ export function PasskeyVerify({ id, rp }: { id: string; rp: string }) {
 	);
 }
 
-/** The /passkey-verify route: the request id and site come from the window's URL. */
+function hostOf(origin: string): string {
+	try {
+		return new URL(origin).hostname;
+	} catch {
+		return "";
+	}
+}
+
+/** The /passkey-verify route: the request id, site and asking page come from the window's URL. */
 export function PasskeyVerifyRoute() {
-	const { id, rp } = useSearch({ from: "/_app/passkey-verify" });
-	return <PasskeyVerify id={id} rp={rp} />;
+	const { id, rp, from } = useSearch({ from: "/_app/passkey-verify" });
+	return <PasskeyVerify id={id} rp={rp} from={from} />;
 }

@@ -2175,6 +2175,14 @@ document.addEventListener(
 
 try {
 	api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+		// The passkey provider asks the focused tab whether it holds the frame a cross-origin
+		// request came from (background/webauthn-proxy-init.ts). Only a frame of that origin says so.
+		if (message?.type === "PASSKEY_FRAME_HERE") {
+			if (message.origin !== location.origin) return false;
+			sendResponse(true);
+			return false;
+		}
+
 		if (message?.type === "CORNER_FIELD") {
 			sendResponse(handleCornerField(message.payload));
 			return false;

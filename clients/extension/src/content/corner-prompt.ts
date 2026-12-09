@@ -413,7 +413,7 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 			primaryLabel: label,
 			locked: payload.locked,
 			requester: payload.requester,
-			pageHost: location.hostname,
+			pageOrigin: location.origin,
 		});
 	}
 	// The card's box styling lives on the inner .tp-card (not :host) so a host

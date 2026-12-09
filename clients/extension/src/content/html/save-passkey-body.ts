@@ -46,7 +46,7 @@ export function savePasskeyBody({
 	primaryLabel,
 	locked,
 	requester,
-	pageHost,
+	pageOrigin,
 }: {
 	rpId: string;
 	rpName?: string;
@@ -57,9 +57,9 @@ export function savePasskeyBody({
 	passkeyChoices?: { credentialId: string; label: string }[];
 	primaryLabel: string;
 	locked?: boolean;
-	/** Host of the page that made the request, and of the page this card is shown on. */
+	/** Origin of the page that made the request, and of the page this card is shown on. */
 	requester?: string;
-	pageHost?: string;
+	pageOrigin?: string;
 }) {
 	// Avoid "x (x)" when the RP's display name equals its id.
 	const site = rpName && rpName !== rpId ? `${rpName} (${rpId})` : rpId;
@@ -109,7 +109,7 @@ export function savePasskeyBody({
 
 	// The card shows on the focused page; a request from any other page (an iframe) says where.
 	const requesterRow =
-		requester && requester !== pageHost
+		requester && requester !== pageOrigin
 			? [
 					html`<div class="tp-row"><div class="tp-label">${t("passkeyRequestedBy")}</div><div>${requester}</div></div>`,
 				]

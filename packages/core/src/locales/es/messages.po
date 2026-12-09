@@ -4720,6 +4720,10 @@ msgstr "Reemplazando…"
 msgid "Report an issue"
 msgstr "Informar de un problema"
 
+#: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+msgid "Requested by {from}"
+msgstr "Solicitado por {from}"
+
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Require master password to unlock"
 msgstr "Requerir contraseña maestra para desbloquear"

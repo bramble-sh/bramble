@@ -4720,6 +4720,10 @@ msgstr "প্রতিস্থাপন করা হচ্ছে…"
 msgid "Report an issue"
 msgstr "সমস্যা জানান"
 
+#: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+msgid "Requested by {from}"
+msgstr "{from} কর্তৃক অনুরোধিত"
+
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Require master password to unlock"
 msgstr "আনলক করতে মাস্টার পাসওয়ার্ড লাগবে"

@@ -39,10 +39,10 @@ vi.mock("../../context/PlatformContext", () => ({
 	}),
 }));
 
-function mount() {
+function mount(from = "") {
 	return render(
 		<I18nProvider i18n={i18n}>
-			<PasskeyVerify id="req-1" rp="example.com" />
+			<PasskeyVerify id="req-1" rp="example.com" from={from} />
 		</I18nProvider>,
 	);
 }
@@ -65,6 +65,19 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.restoreAllMocks();
+});
+
+// A frame embedded in the site can ask for its passkey too; the window says which page asked.
+describe("who is asking", () => {
+	it("names an embedded page by its whole origin", () => {
+		mount("https://pay.example.net:8443");
+		expect(screen.getByText("Requested by https://pay.example.net:8443")).toBeTruthy();
+	});
+
+	it("adds nothing when the site itself asked", () => {
+		mount("https://example.com");
+		expect(screen.queryByText(/Requested by/)).toBeNull();
+	});
 });
 
 describe("PasskeyVerify", () => {
