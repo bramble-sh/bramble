@@ -197,10 +197,16 @@ pub(crate) mod ops {
             .map(|m| m.len()))
     }
 
+    /// Up to `length` bytes from `offset`. Room is made for what the file holds there, not for
+    /// `length`, which the webview chose: one the allocator can't give would abort the app.
     fn read_range(path: &Path, offset: u64, length: u64) -> CmdResult<Vec<u8>> {
         let mut file = io(fs::File::open(path), "open")?;
+        let size = io(file.metadata(), "stat")?.len();
+        let length = length.min(size.saturating_sub(offset));
         io(file.seek(SeekFrom::Start(offset)), "seek")?;
-        let mut out = Vec::with_capacity(length as usize);
+        let mut out = Vec::new();
+        out.try_reserve_exact(usize::try_from(length).map_err(|e| e.to_string())?)
+            .map_err(|e| format!("read: {e}"))?;
         io(file.take(length).read_to_end(&mut out), "read")?;
         Ok(out)
     }
@@ -1159,6 +1165,22 @@ mod tests {
         assert_eq!(listed.len(), 1);
         assert_eq!(ops::read(dir.path(), VAULT, HASH, 0, 100).unwrap(), b"partial");
         assert_eq!(ops::read(dir.path(), VAULT, HASH, 2, 3).unwrap(), b"rti");
+    }
+
+    #[test]
+    fn a_read_makes_room_only_for_what_the_file_holds() {
+        let dir = tempfile::tempdir().unwrap();
+        ops::append_staged(dir.path(), VAULT, HASH, b"partial").unwrap();
+        let staged = ops::read_staged(dir.path(), VAULT, HASH, 2, 1 << 30).unwrap();
+        assert_eq!(staged, b"rtial");
+        assert!(staged.capacity() <= 7, "{}", staged.capacity());
+        ops::publish_staged(dir.path(), VAULT, HASH).unwrap();
+        let whole = ops::read(dir.path(), VAULT, HASH, 0, u64::MAX).unwrap();
+        assert_eq!(whole, b"partial");
+        assert!(whole.capacity() <= 7, "{}", whole.capacity());
+        assert!(ops::read(dir.path(), VAULT, HASH, 100, 5)
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
