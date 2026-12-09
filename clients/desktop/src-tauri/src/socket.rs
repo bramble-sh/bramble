@@ -110,10 +110,9 @@ struct SealedFrame {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 enum Request {
-    /// Metadata for a hostname. Never answers with a secret.
+    /// Metadata for a hostname. Never answers with a secret: a credential reaches the browser
+    /// only in a fill the user asks for in the panel.
     Query { hostname: String },
-    /// The credential for one entry, which is the call that hands one over.
-    Fetch { id: String },
     /// The invite a browser needs to join this vault's sync group.
     ///
     /// Answered ONLY while the user has an invite armed, which means they clicked the button and
@@ -205,13 +204,6 @@ struct Answer {
     /// Set for a vault-summary request, and only then.
     #[serde(skip_serializing_if = "Option::is_none")]
     summary: Option<VaultSummary>,
-    /// Set for a fetch, and only then.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    username: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    password: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    totp: Option<String>,
     /// Set for a caps request, and only then.
     #[serde(skip_serializing_if = "Option::is_none")]
     caps: Option<Vec<String>>,
@@ -793,9 +785,7 @@ fn read_loop(
             // Before the lock gate in answer_for: what a connection speaks says nothing about
             // any vault, and a browser reconnecting to a locked app still needs to learn it.
             Ok(Request::Caps { caps }) => answer_caps(peer_id, link, &caps),
-            Ok(Request::Query { .. } | Request::Fetch { .. })
-                if !pairing::listed(root, peer_id) =>
-            {
+            Ok(Request::Query { .. }) if !pairing::listed(root, peer_id) => {
                 Answer::error(PAIRING_PENDING)
             }
             // Says nothing about any vault either; the webview's sync ignores it while locked.
@@ -866,18 +856,6 @@ fn answer_for(request: Request, peer_id: &str) -> Answer {
         Request::Query { hostname } => Answer {
             matches: Some(index_store::query(&hostname)),
             ..Answer::ok()
-        },
-        Request::Fetch { id } => match index_store::secret_for(&id) {
-            Some(entry) => {
-                crate::autolock::touch();
-                Answer {
-                    username: Some(entry.username),
-                    password: Some(entry.password),
-                    totp: entry.totp,
-                    ..Answer::ok()
-                }
-            }
-            None => Answer::error("unknown entry"),
         },
         // Both handled before this, in read_loop: relayed or recorded, not answered.
         Request::Sync { .. } => Answer::error("sync frames are not answered"),
@@ -1990,7 +1968,7 @@ mod tests {
     }
 
     #[test]
-    fn a_fill_over_the_link_counts_as_activity_and_a_query_does_not() {
+    fn a_query_over_the_link_is_not_activity() {
         let _g = pairing::test_lock();
         vault_crypto::unlock_with_vek(vault_crypto::generate_vek().unwrap()).unwrap();
         index_store::set(vec![index_store::IndexEntry {
@@ -2014,9 +1992,6 @@ mod tests {
         );
         // A page can ask on its own, so a query is not the user doing anything.
         assert!(crate::autolock::last_activity_ms() < before);
-
-        answer_for(Request::Fetch { id: "a".into() }, "peer");
-        assert!(crate::autolock::last_activity_ms() >= before);
         index_store::clear();
         vault_crypto::lock();
     }
@@ -2234,7 +2209,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pending_browser_gets_no_credentials_until_its_pairing_is_complete() {
+    fn a_pending_browser_learns_nothing_until_its_pairing_is_complete() {
         // Served for the claim and the copy only: a pairing abandoned part way had nothing else.
         let _g = pairing::test_lock();
         let dir = started();
@@ -2245,13 +2220,35 @@ mod tests {
         link.send(serde_json::json!({ "op": "query", "hostname": "github.com" }));
         let refused = link.recv();
         assert_eq!(refused["ok"], false, "{refused}");
-        link.send(serde_json::json!({ "op": "fetch", "id": "gh" }));
-        assert_eq!(link.recv()["ok"], false);
 
         link.send(serde_json::json!({ "op": "linkComplete" }));
         assert_eq!(link.recv()["ok"], true);
+        link.send(serde_json::json!({ "op": "query", "hostname": "github.com" }));
+        let answered = link.recv();
+        assert_eq!(answered["matches"][0]["id"], "gh", "{answered}");
+        index_store::clear();
+        vault_crypto::lock();
+        handshake::handshake_close(link.session_id);
+    }
+
+    #[test]
+    fn a_linked_browser_cannot_ask_for_a_credential() {
+        // Only the panel's fill, which the user asks for, hands one over.
+        let _g = pairing::test_lock();
+        let dir = started();
+        github_indexed();
+        let mut link = Linked::connect(&dir, pending_client(&dir));
+        link.await_registered(true);
+        link.send(serde_json::json!({ "op": "linkComplete" }));
+        assert_eq!(link.recv()["ok"], true);
+
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let before = crate::autolock::now_ms();
         link.send(serde_json::json!({ "op": "fetch", "id": "gh" }));
-        assert_eq!(link.recv()["password"], "hunter2");
+        let answer = link.recv();
+        assert_eq!(answer["ok"], false, "{answer}");
+        assert!(!answer.to_string().contains("hunter2"), "{answer}");
+        assert!(crate::autolock::last_activity_ms() < before);
         index_store::clear();
         vault_crypto::lock();
         handshake::handshake_close(link.session_id);

@@ -394,7 +394,7 @@ The extension asks the running app rather than holding a session of its own
   as before.
 - Answers come from `index_store`, the index the browser link serves, set on unlock and cleared
   on lock and auto-lock. `fetch` hands over one login's username, password and TOTP key, and
-  counts as use of the app, as the link's fetch does. `list` gives the sheet the open vault's
+  counts as use of the app. `list` gives the sheet the open vault's
   logins with no secrets. A locked app, another vault or an unknown id gets `ok: false`.
 - The VEK never leaves the app. A keychain session like iOS's would have kept a copy on disk,
   against the desktop's promise that the key lives only in memory, and would keep filling after
