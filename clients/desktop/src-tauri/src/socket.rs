@@ -895,7 +895,10 @@ fn reply(stream: &mut ipc::Stream, reply: &Reply) -> std::io::Result<()> {
 /// cannot complete the handshake has no business learning whether it failed because no
 /// pairing was open, because the code was wrong, or because its key is not allowlisted.
 fn serve(root: &Path, stream: &mut ipc::Stream) -> Result<(), String> {
-    let Some(first) = read_frame(stream).map_err(|e| format!("read hello: {e}"))? else {
+    // A connection that never says hello would otherwise hold its thread for as long as it
+    // stays open. A browser says it as soon as it connects.
+    let Some(first) = read_frame_within(stream, Duration::from_millis(HELLO_MS), || false) else {
+        ipc::shutdown(stream);
         return Ok(());
     };
     let hello: Hello = serde_json::from_slice(&first).map_err(|e| format!("bad hello: {e}"))?;
@@ -1003,6 +1006,9 @@ struct PendingLink {
 }
 
 static NEXT_PENDING: AtomicU64 = AtomicU64::new(1);
+
+/// How long a connection may take to say hello.
+const HELLO_MS: u64 = if cfg!(test) { 300 } else { 30_000 };
 
 /// How long one emoji-link handshake message may take. Bounds how long a relaying attacker can
 /// spend searching for matching emoji, and frees the window if a browser stalls.
@@ -1850,6 +1856,22 @@ mod tests {
         assert_eq!(told["ok"], false, "{told}");
         assert_eq!(told["error"], pairing::UNLINKED);
         handshake::handshake_close(again.session_id);
+    }
+
+    #[test]
+    fn a_connection_that_never_says_hello_is_closed() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        let mut client = Client::connect(dir.path());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut byte = [0u8; 1];
+            let _ = tx.send(client.stream.read(&mut byte).map_err(|e| e.kind()));
+        });
+        let read = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("still open");
+        assert!(!matches!(read, Ok(n) if n > 0), "{read:?}");
     }
 
     #[test]
