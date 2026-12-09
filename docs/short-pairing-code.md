@@ -1,7 +1,11 @@
 # Short pairing code (design)
 
-Status (2026-12-07): **design, not built.** Assumes the reader knows "Pairing code" in
-[p2p-sync.md](p2p-sync.md) and the CPace password exchange in
+Status (2026-12-07): **built, unreleased**, on top of the redesign; lands on main with it.
+Tested in unit tests, against the real WASM, and end to end with two browsers over a local relay.
+Owed by hand on devices: a Mac to a Linux laptop on the hosted relay, a phone inviting a laptop, a
+self-hosted relay (the code ends in `@ host`), and the Argon2 wait on a phone inviter.
+
+Assumes the reader knows "Pairing code" in [p2p-sync.md](p2p-sync.md) and the CPace password exchange in
 [p2p-sync-revocation-hardening.md](p2p-sync-revocation-hardening.md#pairing-proves-the-password-2026-11-27).
 
 A new computer joins a vault by typing a 16-digit code from the device that has it, instead of
@@ -94,7 +98,9 @@ The short code is a courier for the full code. Nothing about enrollment changes 
    joiner checks that tag and stops on a mismatch. Otherwise it sends its own tag. The inviter
    checks it, and only then sends the full code, sealed with `handshake_encrypt`. The joiner
    answers with a sealed receipt and both close the session. A joiner whose check fails sends a
-   mismatch notice and closes, so the inviter counts the try at once.
+   mismatch notice and closes, so the inviter counts the try at once. Closing straight after the
+   last frame relies on the mesh's `stop()` letting frames still being sealed reach the relay;
+   before it did, both the notice and the receipt were lost on the relay transport.
 7. **Then as today.** The joiner calls `startJoin` with the full code: pinned inviter key,
    XXpsk3 with the invite's PSK, the master-password exchange, the symbols, Approve.
 
@@ -114,26 +120,34 @@ moves a few hundred bytes, so the relay path costs nothing noticeable.
 
 ### Limits
 
-- **Wrong tries.** A try counts from the moment the inviter sends its answer, because the answer's
-  tag already lets the peer test its guess. It is uncounted only by a joiner tag that verifies. So
-  a failed tag, an explicit mismatch notice and a peer that goes quiet or leaves after the answer
+- **Wrong tries.** A try counts from the moment the inviter starts CPace on a peer's message: the
+  answer's tag lets the peer test its guess, and the Argon2 in front of it is the inviter's cost.
+  It is uncounted only by a joiner tag that verifies. So a CPace message the inviter can't use, a
+  failed tag, an explicit mismatch notice and a peer that goes quiet or leaves after its message
   all count. Each raises `short-code-wrong-try` ("A wrong code was entered on another device"),
   shown under the code without spending it, so a typo can be fixed by typing again. At **5** the
   host leaves the short-code room and raises `short-code-withdrawn`. The screen then hides the
   short code and says why. The QR and the full code stay valid until the invite ends.
-- **One at a time.** The inviter runs one CPace exchange at a time and refuses others while one is
-  running, so a crowd in the room can't stack Argon2 runs on it. A peer takes the slot only once
-  its Noise handshake is done, so one that never speaks doesn't hold it.
+- **One at a time.** The inviter runs one CPace exchange at a time, so a crowd in the room can't
+  stack Argon2 runs on it. Others wait their turn, for up to 30 s, rather than being refused, so a
+  second device arriving mid-exchange isn't failed. A peer joins that line only once its Noise
+  handshake is done, so one that never speaks doesn't hold it up.
+- **At most 4 peers at once.** Counted from the moment a peer shows up; any more are closed
+  straight away. Hellos from many throwaway keys would otherwise each open a Noise session and
+  crowd out the host's handshakes for enrollment and sync.
 - **Bounded.** Each exchange has a deadline (30 s, covering the Argon2 on both sides). A peer that
-  stalls before the inviter's answer is dropped and not counted; one that stalls after it is
-  counted (above).
+  stalls before its CPace message is dropped and not counted; one that stalls after it is counted
+  (above).
 - **Lifetime.** The short code lives inside the invite: claimed, expired, rejected or closed, the
-  room is left with it. A successful courier exchange spends the short code too.
+  room is left with it. A successful courier exchange spends the short code too. Once it is spent,
+  or when its room can't open, the host raises `short-code-ended` and the screen shows the full
+  code in its place.
 - **Joiner.** Tries up to 4 peers in the room at once, keeps the first whose tag checks out and
-  closes the rest. It gives up after 60 s, longer than one inviter-side exchange so a busy slot
-  doesn't fail it, with "Couldn't reach your other device. Check the code,
-  and that Add a device is still open there." A failed tag from every peer reads "That code didn't
-  work. Check it and try again."
+  closes the rest. It waits up to 60 s for the inviter's answer, longer than one inviter-side
+  exchange, since the inviter may be serving another device first. It gives up after that with
+  "Couldn't reach your other device. Check the code, including anything after @, and that Add a
+  device is still open there." So does a failure on the joining device's own host. A failed tag
+  from every peer reads "That code didn't work. Check it and try again."
 
 Two inviters that drew the same room number don't disturb each other: both wait as Noise
 responders, and neither counts a peer that never speaks. A joiner arriving in that room tries
@@ -151,7 +165,7 @@ Rules the build must keep:
    learns nothing that lasts (compare item 3 in [pairing-hardening.md](pairing-hardening.md)).
 4. **Relay-only,** so a room squatter sees no IP addresses.
 5. **Capped wrong tries per invite, one exchange at a time,** with a try counted from the
-   inviter's answer, not from a failed confirmation. Counting only failed confirmations would let a
+   inviter's CPace run, not from a failed confirmation. Counting only failed confirmations would let a
    guesser check the answer's tag and hang up, uncounted, as often as it liked.
 
 | Who | What they get |
@@ -218,7 +232,8 @@ old joiner then finds an empty room and times out with the message above.
 
 - Unit: format and parse round trips, separators, suffix forms, every single-digit error and
   neighbour swap caught by the check digit; the courier over in-memory channels (right code, wrong
-  code, a peer that leaves after the answer, cap, one at a time, stall, two inviters in one room,
+  code, a peer that leaves after the answer, cap, one at a time, a joiner waiting its turn, at
+  most 4 peers, stall, two inviters in one room,
   rule 1 checked by asserting no sent frame contains or depends on the secret); the courier again
   with the real WASM core, as `enroll-pin.integration.test.ts` does for enrollment.
 - Mesh: a `relayOnly` session sends no offer, answer or candidate and makes no ICE request.

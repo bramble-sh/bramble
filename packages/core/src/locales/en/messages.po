@@ -536,6 +536,10 @@ msgstr "A security code is 3 or 4 digits."
 msgid "A server you're connected to with ssh -A wants to see and use your keys until Bramble locks."
 msgstr "A server you're connected to with ssh -A wants to see and use your keys until Bramble locks."
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "A short code has 16 digits."
+msgstr "A short code has 16 digits."
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "A small Bramble mark appears in the field. Click it to see saved logins."
 msgstr "A small Bramble mark appears in the field. Click it to see saved logins."
@@ -543,6 +547,10 @@ msgstr "A small Bramble mark appears in the field. Click it to see saved logins.
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "A token is at least 16 letters, digits, dashes or underscores"
 msgstr "A token is at least 16 letters, digits, dashes or underscores"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "A wrong code was entered on another device."
+msgstr "A wrong code was entered on another device."
 
 #: packages/core/src/app/screens/Settings/components/AboutSection.tsx
 #: packages/core/src/app/screens/Settings/Settings.tsx
@@ -1954,6 +1962,10 @@ msgstr "Couldn't open this vault. The file may be missing or unreadable."
 msgid "Couldn't reach the transfer service on this device."
 msgstr "Couldn't reach the transfer service on this device."
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "Couldn't reach your other device. Check the code, including anything after @, and that Add a device is still open there."
+msgstr "Couldn't reach your other device. Check the code, including anything after @, and that Add a device is still open there."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Couldn't read that transfer."
 msgstr "Couldn't read that transfer."
@@ -2445,6 +2457,10 @@ msgstr "Endpoint"
 msgid "Enter a new password"
 msgstr "Enter a new password"
 
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Enter code instead"
+msgstr "Enter code instead"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Enter just the server's address, like https://mailbox.example.com"
 msgstr "Enter just the server's address, like https://mailbox.example.com"
@@ -2470,6 +2486,10 @@ msgstr "Enter the master password shared with your other device."
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Enter the pairing code from your other device to sync its vault onto this one."
 msgstr "Enter the pairing code from your other device to sync its vault onto this one."
+
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Enter the pairing code from your other device."
+msgstr "Enter the pairing code from your other device."
 
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Enter the password for your {providerLabel} database"
@@ -4075,8 +4095,12 @@ msgstr "Open Bramble on this computer, go to Settings → Sync → Browsers and 
 #~ msgstr "Open Bramble on this computer, go to Settings and choose Connect a browser, then press Link. Both screens will show the same symbols."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Open Bramble on your other device and scan the code, or paste it there."
-msgstr "Open Bramble on your other device and scan the code, or paste it there."
+msgid "Open Bramble on your other device and scan the code, or enter it there."
+msgstr "Open Bramble on your other device and scan the code, or enter it there."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "Open Bramble on your other device and scan the code, or paste it there."
+#~ msgstr "Open Bramble on your other device and scan the code, or paste it there."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on your other devices and enter your master password there."
@@ -4150,6 +4174,10 @@ msgstr "or"
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 msgid "Or something honest, either works. Reviews are how people find Bramble."
 msgstr "Or something honest, either works. Reviews are how people find Bramble."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Or type this code on your other device:"
+msgstr "Or type this code on your other device:"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Other vendors"
@@ -4316,16 +4344,16 @@ msgid "Passwords don't match"
 msgstr "Passwords don't match"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
-msgid "Paste code instead"
-msgstr "Paste code instead"
+#~ msgid "Paste code instead"
+#~ msgstr "Paste code instead"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
-msgid "Paste the code from your other device's \"Add a device\" screen"
-msgstr "Paste the code from your other device's \"Add a device\" screen"
+#~ msgid "Paste the code from your other device's \"Add a device\" screen"
+#~ msgstr "Paste the code from your other device's \"Add a device\" screen"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
-msgid "Paste the pairing code from your other device."
-msgstr "Paste the pairing code from your other device."
+#~ msgid "Paste the pairing code from your other device."
+#~ msgstr "Paste the pairing code from your other device."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Path prefix (optional)"
@@ -4969,6 +4997,10 @@ msgstr "Scan the QR on a site's 2FA page, or paste an otpauth:// URI or setup ke
 msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
 msgstr "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Scan this on your other device, or type the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
+msgstr "Scan this on your other device, or type the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scanning…"
 msgstr "Scanning…"
@@ -5181,6 +5213,10 @@ msgstr "Settings sections"
 msgid "Share"
 msgstr "Share"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Short code"
+msgstr "Short code"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Shortcut only"
 msgstr "Shortcut only"
@@ -5231,6 +5267,10 @@ msgstr "Show CVV"
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "Show everything tagged {tag}"
 msgstr "Show everything tagged {tag}"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Show full code (for older versions)"
+msgstr "Show full code (for older versions)"
 
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Show items with attachments"
@@ -5645,6 +5685,14 @@ msgid "That browser asks for its master password next time. Remove the key in th
 msgstr "That browser asks for its master password next time. Remove the key in that browser too."
 
 #: packages/core/src/hooks/useVault.tsx
+msgid "That code didn't work. Check it and try again."
+msgstr "That code didn't work. Check it and try again."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "That code has a typo. Check it against your other device."
+msgstr "That code has a typo. Check it against your other device."
+
+#: packages/core/src/hooks/useVault.tsx
 msgid "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync > Devices, under Advanced."
 msgstr "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync > Devices, under Advanced."
 
@@ -5702,6 +5750,10 @@ msgstr "That QR is an authenticator export holding several accounts, not a setup
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "That QR sets up {0}, so it holds no key to save. On the site, choose to use a different authenticator app, then scan the code it offers."
 msgstr "That QR sets up {0}, so it holds no key to save. On the site, choose to use a different authenticator app, then scan the code it offers."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "That relay address after @ isn't valid."
+msgstr "That relay address after @ isn't valid."
 
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "That shortcut is taken or can't be used. Try another."
@@ -6060,6 +6112,10 @@ msgstr "This device can't add devices right now: your other devices no longer re
 msgid "This device can't check new devices."
 msgstr "This device can't check new devices."
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "This device can't use short codes yet. Use the full code."
+msgstr "This device can't use short codes yet. Use the full code."
+
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "This device doesn't trust the mailbox's certificate"
 msgstr "This device doesn't trust the mailbox's certificate"
@@ -6315,6 +6371,10 @@ msgstr "Toggle unlock on open"
 msgid "Too many failed attempts. Unlock your device with its passcode first, or use your master password."
 msgstr "Too many failed attempts. Unlock your device with its passcode first, or use your master password."
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Too many wrong tries. Scan the QR code, or generate a new code."
+msgstr "Too many wrong tries. Scan the QR code, or generate a new code."
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "Total Items"
 #~ msgstr "Total Items"
@@ -6435,6 +6495,10 @@ msgstr "Type"
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Type {0} to confirm"
 msgstr "Type {0} to confirm"
+
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Type the 16-digit code, or paste the full code"
+msgstr "Type the 16-digit code, or paste the full code"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Umbrella"

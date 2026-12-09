@@ -1,3 +1,4 @@
+import type { SyncEvent } from "@core/index";
 import type { AdmissionRecord } from "@core/sync/admission";
 import type { RosterEntry } from "@core/sync/roster";
 import type { InviteAdmission, JoinerVerdict } from "@core/sync/transport/enroll-judge";
@@ -9,6 +10,10 @@ const h = vi.hoisted(() => ({
 		admission?: InviteAdmission;
 		approve?: (sas: { digits: string; emoji: number[] }, label: string) => Promise<boolean>;
 		onInviteExpired?: () => void;
+		shortCode?: unknown;
+		onShortCodeWrongTry?: (triesLeft: number) => void;
+		onShortCodeWithdrawn?: () => void;
+		onShortCodeEnded?: () => void;
 	} | null,
 	/** Every enroll session started, newest last, and how often each was stopped. */
 	sessions: [] as { role: string; stopped: number }[],
@@ -57,17 +62,22 @@ vi.mock("../secure-storage", () => ({
 	},
 }));
 vi.mock("../wasm-loader", () => ({ loadWasm: async () => ({}) }));
+const courier = vi.hoisted(() => ({ claimShortCode: vi.fn(async () => "bramble-pair-1.e30=") }));
+vi.mock("@core/sync/transport/short-code-courier", () => courier);
 
 // Loaded once, outside any test: compiling this graph is slow under a parallel run, and inside a
 // test it counts against that test's timeout.
 const {
 	approveEnrollment,
+	claimShortCode,
 	endInviteOnLock,
 	getPendingEnrollApproval,
+	onSyncEvent,
 	onSyncStatus,
 	startEnrollInvite,
 	startEnrollJoin,
 } = await import("./sync-manager");
+const { nativeSyncCrypto } = await import("../native-crypto");
 
 const JOINER: RosterEntry = {
 	id: "joiner-id",
@@ -167,5 +177,46 @@ describe("locking with an invite open", () => {
 		lock();
 		off();
 		expect(lines).toEqual([]);
+	});
+});
+
+describe("a short code", () => {
+	const CODE = { room: "4821", secret: "73914562830", relayUrl: null };
+	const shortCode = { code: CODE, pairingCode: "bramble-pair-1.e30=" };
+	const inviteWithShortCode = () =>
+		startEnrollInvite({
+			relayUrl: "wss://relay.invalid",
+			groupKeyB64: "k",
+			psk: "psk",
+			roster: { devices: [], revoked: [] },
+			entries: { entries: [], tombstones: [] },
+			shortCode,
+		});
+
+	it("rides along with the invite", async () => {
+		await inviteWithShortCode();
+		expect(h.enrollOpts?.shortCode).toEqual(shortCode);
+	});
+
+	it("tells the app about wrong tries, the withdrawal and the end", async () => {
+		const events: SyncEvent[] = [];
+		const unsubscribe = onSyncEvent((e) => events.push(e));
+		await inviteWithShortCode();
+		h.enrollOpts?.onShortCodeWrongTry?.(3);
+		h.enrollOpts?.onShortCodeWithdrawn?.();
+		h.enrollOpts?.onShortCodeEnded?.();
+		unsubscribe();
+		expect(events).toEqual([
+			{ kind: "short-code-wrong-try", triesLeft: 3 },
+			{ kind: "short-code-withdrawn" },
+			{ kind: "short-code-ended" },
+		]);
+	});
+
+	it("claims a short code with the phone's crypto", async () => {
+		await expect(claimShortCode(CODE)).resolves.toBe("bramble-pair-1.e30=");
+		expect(courier.claimShortCode).toHaveBeenCalledWith(
+			expect.objectContaining({ code: CODE, wasm: nativeSyncCrypto }),
+		);
 	});
 });

@@ -287,9 +287,12 @@ import {
 	formatHlc,
 	type Hlc,
 	type HybridClock,
+	INVITE_TTL_MS,
 	liveFiles,
 	makeClock,
 	mergeEntriesPayload,
+	PAIRING_CODE_EXPIRED,
+	pairingCodeExpired,
 	type RosterEntry,
 	type SyncedSettings,
 	shownFiles,
@@ -297,6 +300,16 @@ import {
 import { deviceNameKey, givenDeviceName } from "../sync/device-names";
 import { formerGroups, groupFingerprint, sameVault, withFormerGroup } from "../sync/former-groups";
 import { withSyncGroupLock } from "../sync/group-lock";
+import {
+	formatShortCode,
+	parseShortCode,
+	SHORT_CODE_BAD_RELAY,
+	SHORT_CODE_LENGTH,
+	SHORT_CODE_MISMATCH,
+	SHORT_CODE_TYPO,
+	SHORT_CODE_UNREACHABLE,
+	type ShortCode,
+} from "../sync/short-code";
 import {
 	holdGroup,
 	letGoOfGroup,
@@ -655,15 +668,16 @@ export interface VaultActions {
 	unlockWithBiometric(allowPasscode: boolean): Promise<void>;
 	/** Re-probe biometric availability + enabled (e.g. when Settings opens). */
 	refreshBiometric(): Promise<void>;
-	/** Start adding a device: returns a one-time pairing code and listens for the joiner. `password`
-	 * is the re-entered master password (Item A) that admission-signs the joiner; a vault without
-	 * one may not pair (MasterPasswordRequiredError). */
+	/** Start adding a device: returns a one-time pairing code, and a short code that fetches it (null
+	 * over the link), and listens for the joiner. `password` is the re-entered master password
+	 * (Item A) that admission-signs the joiner; a vault without one may not pair
+	 * (MasterPasswordRequiredError). See docs/short-pairing-code.md. */
 	inviteDevice(
 		relayUrl: string,
 		iceUrl: string | undefined,
 		password: string,
 		opts?: { viaLink?: boolean },
-	): Promise<string>;
+	): Promise<{ code: string; shortCode: string | null }>;
 	/** Join an existing group from a pairing code; rebuilds this device's vault under the chosen unlock method. */
 	joinGroup(pairingCode: string, unlock: JoinUnlock, opts?: { viaLink?: boolean }): Promise<void>;
 	/** Setup-flow join: create a NEW vault from a pairing code, then run the join in that vault's
@@ -2671,14 +2685,66 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
 	groupPasswordChange.current = changeGroupPassword;
 
+	// The other device hands the full code over once. Kept for a retry after a failure here, such
+	// as a wrong password, until it pairs or its invite runs out: it carries the group key.
+	const lastClaim = useRef<{
+		short: string;
+		code: string;
+		timer: ReturnType<typeof setTimeout>;
+	} | null>(null);
+	const forgetClaim = useCallback(() => {
+		clearTimeout(lastClaim.current?.timer);
+		lastClaim.current = null;
+	}, []);
+	/** A typed or pasted code as a full pairing code: a short one is fetched from the other device. */
+	const resolvePairingInput = useCallback(
+		async (text: string): Promise<string> => {
+			// The core says these in English, across the extension's message hop too.
+			const inLanguage: Record<string, string> = {
+				[SHORT_CODE_LENGTH]: t`A short code has 16 digits.`,
+				[SHORT_CODE_TYPO]: t`That code has a typo. Check it against your other device.`,
+				[SHORT_CODE_BAD_RELAY]: t`That relay address after @ isn't valid.`,
+				[SHORT_CODE_MISMATCH]: t`That code didn't work. Check it and try again.`,
+				[SHORT_CODE_UNREACHABLE]: t`Couldn't reach your other device. Check the code, including anything after @, and that Add a device is still open there.`,
+			};
+			const said = (e: unknown) => {
+				const message = (e as Error).message;
+				return message in inLanguage ? new Error(inLanguage[message]) : e;
+			};
+			let short: ShortCode | null;
+			try {
+				short = parseShortCode(text);
+			} catch (e) {
+				throw said(e);
+			}
+			if (!short) return text.trim();
+			const key = formatShortCode(short);
+			if (lastClaim.current?.short === key) return lastClaim.current.code;
+			if (!shell.claimShortCode) {
+				throw new Error(t`This device can't use short codes yet. Use the full code.`);
+			}
+			const code = await shell.claimShortCode(short).catch((e) => {
+				// Any other failure is the host's, in English, and means the same to the user.
+				const known = (e as Error).message in inLanguage;
+				throw known ? said(e) : new Error(inLanguage[SHORT_CODE_UNREACHABLE]);
+			});
+			forgetClaim();
+			// Its invite opened before this claim, so it is over by then.
+			lastClaim.current = { short: key, code, timer: setTimeout(forgetClaim, INVITE_TTL_MS) };
+			return code;
+		},
+		[shell, t, forgetClaim],
+	);
+
 	/** Pair this vault again with the group that replaced its own when another device rotated the
 	 * key: it takes the group's key, and what changed here is re-sealed and merged in one verified
 	 * write. The code has to name this vault's group. See docs/vault-key-rotation.md. */
 	const pairAgain = useCallback(
-		async (pairingCode: string, password: string, opts?: { viaLink?: boolean }) => {
+		async (typed: string, password: string, opts?: { viaLink?: boolean }) => {
 			setError(null);
 			if (await crypto.isLocked()) throw new Error(t`Unlock the vault before pairing it again.`);
-			const code = decodePairingCode(pairingCode.trim());
+			const pairingCode = await resolvePairingInput(typed);
+			const code = decodePairingCode(pairingCode);
 			const group = await storage.getMeta<{ groupKey?: string }>(syncKey("sync.group"));
 			if (group?.groupKey === code.groupKey) {
 				throw new Error(t`This device is already in that sync group.`);
@@ -2817,6 +2883,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				await crypto.lock().catch(() => {});
 				setIsLocked(true);
 			});
+			forgetClaim();
 			await shell.syncNow?.().catch((e) => {
 				console.warn(
 					"[sync] starting sync after pairing again failed; the next unlock retries:",
@@ -2825,6 +2892,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			});
 		},
 		[
+			forgetClaim,
 			crypto,
 			t,
 			storage,
@@ -2841,6 +2909,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			afterRekey,
 			adoptGroup,
 			loadEntries,
+			resolvePairingInput,
 		],
 	);
 	const confirmSyncPassword = useCallback(
@@ -2935,7 +3004,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	// rides the in-flight join instead. See docs/multiple-vaults.md.
 	const startJoin = useCallback(
 		(
-			pairingCode: string,
+			typed: string,
 			method: JoinUnlock,
 			label?: string,
 			opts?: { viaLink?: boolean; openIfHeld?: boolean },
@@ -2943,7 +3012,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			if (joinInFlightRef.current) return joinInFlightRef.current;
 			const run = (async () => {
 				setJoinError(null);
-				const code = decodePairingCode(pairingCode.trim()); // validate before creating anything
+				const pairingCode = await resolvePairingInput(typed);
+				const code = decodePairingCode(pairingCode); // validate before creating anything
+				if (pairingCodeExpired(code)) throw new Error(PAIRING_CODE_EXPIRED);
 				// Dedup: a vault already syncs this group, so no duplicate. Peers ignore a removed device
 				// and it still holds the group, so only the link flow, which can tell, may just open it.
 				for (const v of vaults) {
@@ -2981,13 +3052,25 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			})();
 			joinInFlightRef.current = run;
 			void run
-				.catch(() => {})
+				.then(forgetClaim, () => {})
 				.finally(() => {
 					joinInFlightRef.current = null;
 				});
 			return run;
 		},
-		[vaults, storage, createRecord, shell, selectVault, activeId, crypto, pairAgain, t],
+		[
+			vaults,
+			storage,
+			createRecord,
+			shell,
+			selectVault,
+			activeId,
+			crypto,
+			pairAgain,
+			resolvePairingInput,
+			forgetClaim,
+			t,
+		],
 	);
 
 	// Run the deferred join once the new vault is active (joinGroup is now scoped to it). One-shot.

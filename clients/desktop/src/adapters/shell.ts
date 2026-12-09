@@ -25,6 +25,7 @@ import {
 } from "../sync/roster";
 import {
 	approveEnrollment,
+	claimShortCode,
 	getPendingEnrollApproval,
 	resetSyncState,
 	startEnrollInvite,
@@ -231,6 +232,7 @@ export const desktopShell: ShellAdapter = {
 	syncNow: restartRosterSync,
 	startEnrollInvite,
 	startEnrollJoin,
+	claimShortCode,
 	approveEnrollment,
 	getPendingEnrollApproval,
 	mailboxSyncNow: () => mailboxDriver.syncNow(),

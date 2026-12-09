@@ -40,9 +40,9 @@ async function pairAgain(page: Page, code: string): Promise<void> {
 	await openAdvanced(page);
 	await page.getByRole("button", { name: "Pair again" }).click();
 	const dialog = page.getByRole("dialog");
-	const paste = dialog.getByRole("button", { name: /Paste code instead/i });
+	const paste = dialog.getByRole("button", { name: /Enter code instead/i });
 	if (await paste.isVisible().catch(() => false)) await paste.click();
-	await dialog.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+	await dialog.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 	await dialog.getByLabel(/Master password/i).fill(PW);
 	await dialog.getByRole("button", { name: "Pair again" }).click();
 }
@@ -100,9 +100,9 @@ test("a device cut off by a rotation pairs again and keeps what it changed", asy
 		.getByRole("button", { name: /Join a device/i })
 		.first()
 		.click();
-	const paste = mobile.page.getByRole("button", { name: /Paste code instead/i });
+	const paste = mobile.page.getByRole("button", { name: /Enter code instead/i });
 	if (await paste.isVisible().catch(() => false)) await paste.click();
-	await mobile.page.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+	await mobile.page.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 	await mobile.page.getByLabel(/Master password/i).fill(PW);
 	await mobile.page.getByRole("button", { name: /Join vault/i }).click();
 	await expect(mobile.page.getByText(/choose Pair again in Settings > Sync/i)).toBeVisible();
@@ -183,9 +183,7 @@ test("attachments keep opening after a rotation, and on a device that pairs agai
 	await gotoSync(ext.page);
 	await useLocalRelay(ext.page);
 	await ext2.page.getByRole("button", { name: /Join a device/i }).click();
-	await ext2.page
-		.getByPlaceholder(/Paste the code from your other device/i)
-		.fill(await invite(ext.page));
+	await ext2.page.getByPlaceholder(/Type the 16-digit code/i).fill(await invite(ext.page));
 	await ext2.page.getByLabel(/Master password/i).fill(PW);
 	await ext2.page.getByRole("button", { name: /Join vault/i }).click();
 	await approve(ext.page);

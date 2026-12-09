@@ -112,6 +112,9 @@ What limits the damage is the **invite lifecycle**, not the code's contents:
    stops to compare the digits, which punishes the one behaviour the SAS depends on.
 5. **The SAS gate** below, which is what makes a race visible rather than silent.
 
+A computer that can't scan types a 16-digit short code instead, which fetches this code over a
+CPace-checked session and never carries it: [short-pairing-code.md](short-pairing-code.md).
+
 #### Short authentication string (SAS)
 
 After the handshake, **the joiner speaks first**: it sends its roster entry, and the inviter

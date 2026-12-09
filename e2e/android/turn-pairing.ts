@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
+import { fullCode } from "../sync/fixtures";
 import { adbShell, expect } from "./fixtures";
 
 // The extension paired with the app on a phone over the hosted relay and Cloudflare's TURN, the
@@ -154,7 +155,7 @@ export async function pairOverHostedRelay(
 			.click();
 		await popup.locator('input[type="password"]').first().fill(STRONG_PW);
 		await popup.getByRole("button", { name: "Continue", exact: true }).click();
-		const code = await popup.locator("textarea[readonly]").inputValue();
+		const code = await fullCode(popup);
 		expect(code).toMatch(/^bramble-pair-1\./);
 
 		// Another vault left open offers no other until it locks.
@@ -167,9 +168,9 @@ export async function pairOverHostedRelay(
 		if (!(await picker.isVisible())) await switchLink.click();
 		await device.getByRole("button", { name: /Create new vault/i }).click();
 		await device.getByRole("button", { name: /Join a device/i }).click();
-		const paste = device.getByRole("button", { name: /Paste code instead/i });
+		const paste = device.getByRole("button", { name: /Enter code instead/i });
 		if (await paste.isVisible().catch(() => false)) await paste.click();
-		await device.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+		await device.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 		await device.getByLabel(/Master password/i).fill(STRONG_PW);
 		await device.getByRole("button", { name: /Join vault/i }).click();
 		await expect(popup.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 120_000 });

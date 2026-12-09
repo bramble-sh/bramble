@@ -4,6 +4,7 @@ import {
 	createVault,
 	enterCode,
 	expect,
+	fullCode,
 	gotoSync,
 	type Peer,
 	PW,
@@ -27,9 +28,7 @@ async function inviteWith(page: Page): Promise<string> {
 		.click();
 	await page.locator('input[type="password"]').first().fill(PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	const codeField = page.locator("textarea[readonly]");
-	await expect(codeField).toBeVisible();
-	return codeField.inputValue();
+	return fullCode(page);
 }
 
 async function closeInvite(page: Page): Promise<void> {
@@ -74,8 +73,8 @@ test("a device with an older code is told so, and joins with the current one", a
 	await expectToldApart(ext.page, ext2.page);
 
 	// The way out the message gives: the code on screen now.
-	const current = await ext.page.locator("textarea[readonly]").inputValue();
-	await ext2.page.getByPlaceholder(/Paste the code from your other device/i).fill(current);
+	const current = await fullCode(ext.page);
+	await ext2.page.getByPlaceholder(/Type the 16-digit code/i).fill(current);
 	await ext2.page.getByLabel(/Master password/i).fill(PW);
 	await ext2.page.getByRole("button", { name: /Join vault/i }).click();
 	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });

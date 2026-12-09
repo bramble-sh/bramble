@@ -1,5 +1,14 @@
 import { popupUrl } from "../extension/helpers";
-import { createVault, enterCode, expect, gotoSync, invite, test, useLocalRelay } from "./fixtures";
+import {
+	createVault,
+	enterCode,
+	expect,
+	gotoSync,
+	invite,
+	shortCodeField,
+	test,
+	useLocalRelay,
+} from "./fixtures";
 
 // Rejecting the SAS prompt must send nothing AND burn the code. The burn is the half that is easy
 // to get wrong: re-arming a refused invite would hand a second attempt to whoever the code reached,
@@ -29,6 +38,7 @@ test("rejecting the prompt sends nothing and kills the code", async ({ ext, mobi
 	// the code itself go away, so a dead code can't be left on screen to be scanned.
 	await expect(ext.page.getByText(/Is this your device\?/i)).toBeHidden();
 	await expect(ext.page.locator("textarea[readonly]")).toBeHidden();
+	await expect(shortCodeField(ext.page)).toBeHidden();
 
 	// The joiner is TOLD, rather than being left on a spinner until its own wait expires. That wait
 	// is the whole invite window, so without the explicit notice the real device sits there for

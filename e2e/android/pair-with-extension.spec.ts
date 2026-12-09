@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
+import { fullCode } from "../sync/fixtures";
 import { adbReverse, expect, test } from "./fixtures";
 
 // The most realistic test we can run: the browser extension pairs with the SHIPPED Android app on
@@ -92,7 +93,7 @@ test("the extension pairs with the app on the device and its data lands there", 
 		// Exact: other buttons on the way also match /Continue/i.
 		await inviter.page.getByRole("button", { name: "Continue", exact: true }).click();
 
-		const code = await inviter.page.locator("textarea[readonly]").inputValue();
+		const code = await fullCode(inviter.page);
 		expect(code).toMatch(/^bramble-pair-1\./);
 		// The device resolves this URL literally, via adb reverse, so it has to be OUR relay —
 		// otherwise the test would quietly pair through production infrastructure.
@@ -108,9 +109,9 @@ test("the extension pairs with the app on the device and its data lands there", 
 		if (!(await picker.isVisible().catch(() => false))) await switchLink.click();
 		await device.getByRole("button", { name: /Create new vault/i }).click();
 		await device.getByRole("button", { name: /Join a device/i }).click();
-		const paste = device.getByRole("button", { name: /Paste code instead/i });
+		const paste = device.getByRole("button", { name: /Enter code instead/i });
 		if (await paste.isVisible().catch(() => false)) await paste.click();
-		await device.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+		await device.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 		await device.getByLabel(/Master password/i).fill(STRONG_PW);
 		await device.getByRole("button", { name: /Join vault/i }).click();
 

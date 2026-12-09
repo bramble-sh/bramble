@@ -95,7 +95,7 @@ const categories: Category[] = [
 				// The latest release can skip macOS (`--skip=macos`), leaving no disk image at this
 				// version. The releases list holds the newest one that has one.
 				action: DOWNLOADS.macos
-					? { href: DOWNLOADS.macos, label: "Download the .dmg" }
+					? { href: DOWNLOADS.macos, label: "Download for macOS" }
 					: { href: DESKTOP_RELEASES, label: "Open the releases page", external: true },
 				meta: DOWNLOADS.macos ? `Version ${DESKTOP_VERSION}` : undefined,
 				alt: { shell: BREW_INSTALL },

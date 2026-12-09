@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { attachmentRow, optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
+import { fullCode } from "../sync/fixtures";
 import { adb, adbReverse, adbShell, expect, test } from "./fixtures";
 
 // An attachment crosses between the extension and the SHIPPED Android app, both ways, over the
@@ -92,7 +93,7 @@ test("an attachment crosses between the extension and the phone, both ways", asy
 			.click();
 		await inviter.page.locator('input[type="password"]').first().fill(STRONG_PW);
 		await inviter.page.getByRole("button", { name: "Continue", exact: true }).click();
-		const code = await inviter.page.locator("textarea[readonly]").inputValue();
+		const code = await fullCode(inviter.page);
 
 		// --- joiner: the app on the device ---
 		const joinTab = device.getByRole("button", { name: /^Join a device$/i });
@@ -103,9 +104,9 @@ test("an attachment crosses between the extension and the phone, both ways", asy
 			await device.getByRole("button", { name: /Create new vault/i }).click();
 		}
 		await joinTab.click();
-		const paste = device.getByRole("button", { name: /Paste code instead/i });
+		const paste = device.getByRole("button", { name: /Enter code instead/i });
 		if (await paste.isVisible().catch(() => false)) await paste.click();
-		await device.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+		await device.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 		await device.getByLabel(/Master password/i).fill(STRONG_PW);
 		await device.getByRole("button", { name: /Join vault/i }).click();
 		await expect(inviter.page.getByText(/Is this your device\?/i)).toBeVisible({

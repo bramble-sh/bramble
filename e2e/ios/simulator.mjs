@@ -97,7 +97,12 @@ export async function connectApp() {
 		},
 		readonly() {
 			const input = [...document.querySelectorAll("textarea[readonly]")].find((i) => i.offsetParent);
-			return input ? input.value : null;
+			if (input) return input.value;
+			const show = [...document.querySelectorAll("button[aria-expanded=false]")].find(
+				(b) => b.offsetParent && /^Show full code/.test(b.textContent.trim()),
+			);
+			show?.click();
+			return null;
 		},
 		text() { return document.body.innerText; },
 	}; true`;
@@ -131,4 +136,13 @@ export async function launchExtension(extension) {
 	if (!sw) sw = await context.waitForEvent("serviceworker");
 	const id = new URL(sw.url()).host;
 	return { context, sw, id, profileDir };
+}
+
+/** The full pairing code on an extension page's open invite, opening "Show full code" first. */
+export async function fullCode(page) {
+	const field = page.locator("textarea[readonly]");
+	const show = page.getByRole("button", { name: /Show full code/i });
+	await field.or(show).first().waitFor();
+	if ((await show.isVisible()) && (await show.getAttribute("aria-expanded")) !== "true") await show.click();
+	return field.inputValue();
 }

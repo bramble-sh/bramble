@@ -7,7 +7,16 @@ import {
 	popupUrl,
 	selectVault,
 } from "../extension/helpers";
-import { createVault, expect, gotoSync, type Peer, PW, test, useLocalRelay } from "./fixtures";
+import {
+	createVault,
+	expect,
+	fullCode,
+	gotoSync,
+	type Peer,
+	PW,
+	test,
+	useLocalRelay,
+} from "./fixtures";
 
 // A vault opened while a synced one is still unlocked must never receive the synced vault's peer
 // entries: one sealed under another vault's key fails that vault's unlock with "aead::Error".
@@ -22,9 +31,7 @@ async function invite(page: Page): Promise<string> {
 		.click();
 	await page.locator('input[type="password"]').first().fill(PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	const codeField = page.locator("textarea[readonly]");
-	await expect(codeField).toBeVisible();
-	return codeField.inputValue();
+	return fullCode(page);
 }
 
 /** Pair the two peers over the local relay, approving the SAS as a user would. */
@@ -43,9 +50,9 @@ async function pair(ext: Peer & { extensionId: string }, mobile: Peer): Promise<
 
 	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
 	await mobile.page.getByRole("button", { name: /Join a device/i }).click();
-	const paste = mobile.page.getByRole("button", { name: /Paste code instead/i });
+	const paste = mobile.page.getByRole("button", { name: /Enter code instead/i });
 	if (await paste.isVisible().catch(() => false)) await paste.click();
-	await mobile.page.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+	await mobile.page.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 	await mobile.page.getByLabel(/Master password/i).fill(PW);
 	await mobile.page.getByRole("button", { name: /Join vault/i }).click();
 

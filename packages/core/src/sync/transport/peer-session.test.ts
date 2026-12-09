@@ -72,6 +72,23 @@ describe("startMeshSession", () => {
 		expect(typeof opts?.signer.pubkeyHex).toBe("string");
 	});
 
+	it("a relay-only session joins relay-only and never fetches ICE", async () => {
+		const j = fakeJoin();
+		let fetched = 0;
+		await startMeshSession({
+			...base,
+			relayOnly: true,
+			fetchIce: async () => {
+				fetched++;
+				return { servers: [], ttlSeconds: null };
+			},
+			join: j.join,
+		});
+		expect(j.opts()?.relayOnly).toBe(true);
+		expect(j.opts()?.getIceServers).toBeUndefined();
+		expect(fetched).toBe(0);
+	});
+
 	it("forwards each connected peer to onPeer", async () => {
 		const j = fakeJoin();
 		let got: PeerSession | undefined;

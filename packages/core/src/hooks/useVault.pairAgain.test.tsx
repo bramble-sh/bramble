@@ -2,8 +2,9 @@
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Platform } from "../context/PlatformContext";
-import { encodePairingCode } from "../sync/enrollment";
+import { encodePairingCode, INVITE_TTL_MS } from "../sync/enrollment";
 import { groupFingerprint } from "../sync/former-groups";
+import { formatShortCode } from "../sync/short-code";
 import { mountVaultActions } from "../test/vault-harness";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
 
@@ -294,6 +295,90 @@ describe("pairAgain", () => {
 		);
 		expect(h.steps.at(-1)).toBe("sync-now");
 		expect(h.locks).toBe(0);
+	});
+
+	it("takes a short code, fetching the full one first", async () => {
+		const h = makePlatform();
+		const get = await actions(h);
+		const full = await codeFor([await groupFingerprint(OLD_GROUP)]);
+		const claimShortCode = vi.fn(async () => full);
+		Object.assign(h.platform.shell, { claimShortCode });
+		const short = { room: "4821", secret: "73914562830", relayUrl: null };
+
+		await act(async () => {
+			await get().pairAgain(formatShortCode(short), "hunter2");
+		});
+
+		expect(claimShortCode).toHaveBeenCalledWith(short);
+		expect((h.meta["sync.group:v1"] as { groupKey: string }).groupKey).toBe(NEW_GROUP);
+	});
+
+	// The other device hands the full code over once. A wrong password here leaves its invite open,
+	// so typing the same short code again has to work.
+	it("takes the same short code again after a wrong password", async () => {
+		const h = makePlatform();
+		const verify = h.platform.crypto.verifyPasswordSlot as ReturnType<typeof vi.fn>;
+		verify.mockResolvedValueOnce(false);
+		const get = await actions(h);
+		const full = await codeFor([await groupFingerprint(OLD_GROUP)]);
+		const claimShortCode = vi.fn(async () => full);
+		Object.assign(h.platform.shell, { claimShortCode });
+		const short = formatShortCode({ room: "4821", secret: "73914562830", relayUrl: null });
+
+		await act(async () => {
+			await expect(get().pairAgain(short, "nope")).rejects.toThrow(/incorrect/i);
+		});
+		await act(async () => {
+			await get().pairAgain(short.replaceAll("-", " "), "hunter2");
+		});
+
+		expect(claimShortCode).toHaveBeenCalledTimes(1);
+		expect((h.meta["sync.group:v1"] as { groupKey: string }).groupKey).toBe(NEW_GROUP);
+	});
+
+	// The full code carries the group key, so it goes once it has done its job.
+	it("forgets the fetched code once it has paired", async () => {
+		const h = makePlatform();
+		const get = await actions(h);
+		const full = await codeFor([await groupFingerprint(OLD_GROUP)]);
+		const claimShortCode = vi.fn(async () => full);
+		Object.assign(h.platform.shell, { claimShortCode });
+		const short = formatShortCode({ room: "4821", secret: "73914562830", relayUrl: null });
+
+		await act(async () => {
+			await get().pairAgain(short, "hunter2");
+		});
+		await act(async () => {
+			await expect(get().pairAgain(short, "hunter2")).rejects.toThrow(/already in that sync group/);
+		});
+
+		expect(claimShortCode).toHaveBeenCalledTimes(2);
+	});
+
+	it("forgets the fetched code once the invite it came from has run out", async () => {
+		const h = makePlatform();
+		const verify = h.platform.crypto.verifyPasswordSlot as ReturnType<typeof vi.fn>;
+		verify.mockResolvedValueOnce(false);
+		const get = await actions(h);
+		const full = await codeFor([await groupFingerprint(OLD_GROUP)]);
+		const claimShortCode = vi.fn(async () => full);
+		Object.assign(h.platform.shell, { claimShortCode });
+		const short = formatShortCode({ room: "4821", secret: "73914562830", relayUrl: null });
+
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			await act(async () => {
+				await expect(get().pairAgain(short, "nope")).rejects.toThrow(/incorrect/i);
+			});
+			vi.advanceTimersByTime(INVITE_TTL_MS);
+		} finally {
+			vi.useRealTimers();
+		}
+		await act(async () => {
+			await get().pairAgain(short, "hunter2");
+		});
+
+		expect(claimShortCode).toHaveBeenCalledTimes(2);
 	});
 
 	// A vault that itself rotated earlier knows the group it left; that is the same vault too.

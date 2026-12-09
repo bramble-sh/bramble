@@ -54,7 +54,7 @@ export function JoinCard({ onJoin, busy, error, again, onCancel }: JoinCardProps
 		e.preventDefault();
 		setLocalError(null);
 		if (!code.trim()) {
-			setLocalError(t`Paste the pairing code from your other device.`);
+			setLocalError(t`Enter the pairing code from your other device.`);
 			return;
 		}
 		if (!password) {
@@ -109,7 +109,7 @@ export function JoinCard({ onJoin, busy, error, again, onCancel }: JoinCardProps
 							onClick={() => setShowPaste(true)}
 							className="px-2 py-1 text-sm"
 						>
-							<Trans>Paste code instead</Trans>
+							<Trans>Enter code instead</Trans>
 						</Button>
 					</div>
 				</div>
@@ -122,7 +122,7 @@ export function JoinCard({ onJoin, busy, error, again, onCancel }: JoinCardProps
 						id="pairing-code"
 						value={code}
 						onChange={(e) => setCode(e.target.value)}
-						placeholder={t`Paste the code from your other device's "Add a device" screen`}
+						placeholder={t`Type the 16-digit code, or paste the full code`}
 						rows={3}
 						autoComplete="off"
 						spellCheck={false}

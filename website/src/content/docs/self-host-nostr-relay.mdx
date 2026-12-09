@@ -68,7 +68,7 @@ Prefer not to run a server? The same relay also runs as a Cloudflare Worker. The
 3. Clear **TURN / ICE servers URL**, so it uses your relay too. Left as it is, your devices keep asking Bramble's server for connection help.
 4. Lock Bramble and unlock it again. The new relay is only used after that.
 
-**Setting up sync for the first time?** Do this on the device that creates the pairing code, before you create it. A device that joins with that code picks up the same settings.
+**Setting up sync for the first time?** Do this on the device that creates the pairing code, before you create it. A device that joins with that code picks up the same settings.<Since commit="62709a1e"> The 16-digit code then ends in **@** and your relay's address, like `@ relay.example.com`: type all of it on the new device.</Since>
 
 **Already syncing?** Do this on every device. The setting doesn't sync, and devices on different relays can't find each other.
 
@@ -94,7 +94,7 @@ Set `RELAY_TOKEN` to a random value of at least 16 letters and numbers, and the 
 
 Then use `wss://relay.example.com/?token=your-long-random-token` as the **Nostr relay URL**, and keep **TURN / ICE servers URL** clear.
 
-Pairing codes carry the token, so anyone who sees a code learns it. Change the token if one leaks.
+Pairing codes carry the token<Since commit="62709a1e">, and a 16-digit code shows it after the **@**</Since>, so anyone who sees a code learns it. Change the token if one leaks.
 
 ## Use a standard Nostr relay instead
 

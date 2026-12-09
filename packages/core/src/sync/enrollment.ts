@@ -48,6 +48,9 @@ export const PairingCodeSchema = z.object({
 });
 export type PairingCode = z.infer<typeof PairingCodeSchema>;
 
+export const PAIRING_CODE_EXPIRED =
+	"That pairing code has expired. Generate a new one and try again.";
+
 /** True when this code's window has passed, so the joiner can refuse it before prompting for a
  * password or spinning up a mesh. A code without `exp` (an older inviter) never expires here;
  * that inviter has no deadline to honour anyway. */

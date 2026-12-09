@@ -209,8 +209,8 @@ export function BrowserPairingSection() {
 		if (!pairing.armSyncInvite) return; // link only: this platform cannot deliver an invite
 		const relay = relayOrDefault(await storage.getMeta<string>("sync.relay"));
 		const iceUrl = (await storage.getMeta<string>("sync.iceUrl")) ?? undefined;
-		const invite = await inviteDevice(relay, iceUrl || undefined, password, { viaLink: true });
-		await pairing.armSyncInvite(invite, WINDOW_SECONDS * 1000);
+		const { code } = await inviteDevice(relay, iceUrl || undefined, password, { viaLink: true });
+		await pairing.armSyncInvite(code, WINDOW_SECONDS * 1000);
 	};
 
 	/** What this vault holds, for the browser deciding whether to take, combine or ask. */

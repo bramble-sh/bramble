@@ -3,6 +3,7 @@ import type { PasskeyCredential } from "../hooks/useVault";
 import type { EntriesPayload, RosterEntry, RosterPayload, WireRecoverySlot } from "../sync";
 import type { AdmissionRecord } from "../sync/admission";
 import type { MailboxStatusRecord, MembersResponse } from "../sync/mailbox";
+import type { ShortCode } from "../sync/short-code";
 import type { InviteAdmission } from "../sync/transport/enroll-judge";
 import type { AutofillDensity } from "../util/autofill-density";
 import type { AutofillTrigger } from "../util/autofill-trigger";
@@ -440,7 +441,13 @@ export interface ShellAdapter {
 		/** Delivered to a browser over the desktop link: the copy stays on the link and needs no
 		 * second check, because only the browser that paired in that dialog can claim it. */
 		viaLink?: boolean;
+		/** Also hand `pairingCode` to a device that types `code`, while the invite lives. Not with
+		 * `viaLink`. See docs/short-pairing-code.md. */
+		shortCode?: { code: ShortCode; pairingCode: string };
 	}): Promise<void>;
+	/** Joiner: fetch the full pairing code from the device showing this short one. Throws a message
+	 * for the user. */
+	claimShortCode?(code: ShortCode): Promise<string>;
 	/** Enrollment (joiner): connect to the inviter from a decoded pairing code; the offscreen rebuilds the vault, unlocked by a password or a security-key slot (exactly one). `ownEntry` is handed to the inviter so both rosters end up symmetric. */
 	startEnrollJoin(opts: {
 		relayUrl: string;
@@ -498,4 +505,7 @@ export interface SyncEvent {
 	label?: string;
 	/** For kind "synced": epoch ms of the reconcile, carrying the "last synced" tick to the UI (mobile). */
 	at?: number;
+	/** For kind "short-code-wrong-try": wrong short codes left before it stops working
+	 * ("short-code-withdrawn"). "short-code-ended": it stopped working for another reason. */
+	triesLeft?: number;
 }

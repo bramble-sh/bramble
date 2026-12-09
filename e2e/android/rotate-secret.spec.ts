@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { addLogin, lock, optionsUrl, popupUrl, STRONG_PW, unlock } from "../extension/helpers";
+import { fullCode } from "../sync/fixtures";
 import { adbReverse, attachApp, expect, stopApp, test } from "./fixtures";
 
 // Rotate secret and Pair again with the real app on a device as one side: the native crypto core
@@ -40,7 +41,7 @@ async function invite(page: Page): Promise<string> {
 		.click();
 	await page.locator('input[type="password"]').first().fill(STRONG_PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	return page.locator("textarea[readonly]").inputValue();
+	return fullCode(page);
 }
 
 async function rotate(page: Page): Promise<void> {
@@ -60,9 +61,9 @@ async function pairAgain(page: Page, code: string): Promise<void> {
 	await page.getByRole("button", { name: "Advanced" }).first().click();
 	await page.getByRole("button", { name: "Pair again" }).click();
 	const dialog = page.getByRole("dialog");
-	const paste = dialog.getByRole("button", { name: /Paste code instead/i });
+	const paste = dialog.getByRole("button", { name: /Enter code instead/i });
 	if (await paste.isVisible().catch(() => false)) await paste.click();
-	await dialog.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+	await dialog.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 	await dialog.getByLabel(/Master password/i).fill(STRONG_PW);
 	await dialog.getByRole("button", { name: "Pair again" }).click();
 }
@@ -119,10 +120,10 @@ test("rotating and pairing again between the extension and the app on a device",
 		await device()
 			.getByRole("button", { name: /Join a device/i })
 			.click();
-		const paste = device().getByRole("button", { name: /Paste code instead/i });
+		const paste = device().getByRole("button", { name: /Enter code instead/i });
 		if (await paste.isVisible().catch(() => false)) await paste.click();
 		await device()
-			.getByPlaceholder(/Paste the code from your other device/i)
+			.getByPlaceholder(/Type the 16-digit code/i)
 			.fill(first);
 		await device()
 			.getByLabel(/Master password/i)

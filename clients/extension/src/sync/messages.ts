@@ -22,6 +22,14 @@ export const RosterSyncMsgSchema = z.object({
 });
 export type RosterSyncMsg = z.infer<typeof RosterSyncMsgSchema>;
 
+/** popup -> background -> offscreen (SYNC_SHORT_CODE_CLAIM): fetch the full pairing code for a
+ * short one. Also the short code an invite serves. */
+export const ShortCodeMsgSchema = z.object({
+	room: z.string().regex(/^\d{4}$/),
+	secret: z.string().regex(/^\d{11}$/),
+	relayUrl: z.string().nullable(),
+});
+
 /** popup -> background -> offscreen: start enrollment as the inviter. The
  * background injects devicePrivB64; the popup never sees the private key. */
 export const EnrollInviteMsgSchema = z.object({
@@ -58,6 +66,7 @@ export const EnrollInviteMsgSchema = z.object({
 	// local roster itself (reliable on Firefox, where the popup can be gone when enrollment finishes).
 	// See offscreen-core `addEnrolledToLocalRoster` and docs/multiple-vaults.md.
 	admission: z.object({ password: z.string(), saltB64: z.string(), ownKey: z.string() }).optional(),
+	shortCode: z.object({ code: ShortCodeMsgSchema, pairingCode: z.string().min(1) }).optional(),
 });
 export type EnrollInviteMsg = z.infer<typeof EnrollInviteMsgSchema>;
 
@@ -177,6 +186,7 @@ export const SyncEventMsgSchema = z.object({
 	sas: z.string().optional(),
 	sasEmoji: z.array(z.number().int()).optional(),
 	label: z.string().optional(),
+	triesLeft: z.number().int().optional(),
 });
 export type SyncEventMsg = z.infer<typeof SyncEventMsgSchema>;
 

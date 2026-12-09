@@ -17,6 +17,7 @@ import type {
 	WireRecoverySlot,
 } from "@core/index";
 import type { AdmissionRecord } from "@core/sync/admission";
+import type { ShortCode } from "@core/sync/short-code";
 import { startEnroll } from "@core/sync/transport/enroll-host";
 import {
 	type InviteAdmission,
@@ -24,6 +25,7 @@ import {
 	joinerRoster,
 } from "@core/sync/transport/enroll-judge";
 import type { MeshSession } from "@core/sync/transport/peer-session";
+import { claimShortCode as claimOverRelay } from "@core/sync/transport/short-code-courier";
 import { listen } from "@tauri-apps/api/event";
 import { desktopCrypto } from "../adapters/crypto";
 import { onVaultStateChange } from "../adapters/vault-session";
@@ -120,6 +122,8 @@ export async function startEnrollInvite(opts: {
 	/** Delivered to a browser over the link: the copy runs on the link, only with the browser
 	 * that paired in this dialog, and needs no second check. Never set for a phone's invite. */
 	viaLink?: boolean;
+	/** Served over the relay only: a browser over the link already has the full code. */
+	shortCode?: { code: ShortCode; pairingCode: string };
 }): Promise<void> {
 	const { privateKey, publicKey } = await deviceKeypair();
 	// Pinned now, for the same reason the VEK is: an invite stays open as long as the code is on
@@ -183,6 +187,10 @@ export async function startEnrollInvite(opts: {
 				emit({ kind: "enroll-failed", message });
 			},
 			onEnrollAttemptFailed: (message) => emit({ kind: "enroll-attempt-failed", message }),
+			shortCode: overLink ? undefined : opts.shortCode,
+			onShortCodeWrongTry: (triesLeft) => emit({ kind: "short-code-wrong-try", triesLeft }),
+			onShortCodeWithdrawn: () => emit({ kind: "short-code-withdrawn" }),
+			onShortCodeEnded: () => emit({ kind: "short-code-ended" }),
 			// Write the roster here FIRST, then tell the UI. It does the same write, so ordering the
 			// two makes its read see this one rather than racing it.
 			onEnrolled: (entryJson) => {
@@ -254,6 +262,11 @@ export async function startEnrollJoin(opts: {
 		onJoined: (r) => emit({ kind: "joined", vaultBlobB64: r.vaultBlobB64, roster: r.roster }),
 		onJoinError: (message) => emit({ kind: "join-error", message }),
 	});
+}
+
+/** Fetch the full pairing code from the device showing this short one. */
+export function claimShortCode(code: ShortCode): Promise<string> {
+	return claimOverRelay({ code, wasm: desktopSyncCrypto, report });
 }
 
 /**

@@ -5,11 +5,11 @@ import {
 	enterCode,
 	expect,
 	expectPaired,
+	fullCode,
 	gotoSync,
 	invite,
 	PHONE_SIZE,
 	PW,
-	pairingCodeField,
 	test,
 	useLocalRelay,
 	withoutWebRTC,
@@ -45,8 +45,7 @@ async function inviteAgain(page: Page): Promise<string> {
 	await page.getByRole("button", { name: /^Add a device$/i }).click();
 	await page.locator('input[type="password"]').first().fill(PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	await expect(pairingCodeField(page)).toBeVisible();
-	return pairingCodeField(page).inputValue();
+	return fullCode(page);
 }
 
 async function deleteVault(page: Page): Promise<void> {

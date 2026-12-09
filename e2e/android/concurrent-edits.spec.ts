@@ -11,6 +11,7 @@ import {
 	openEntry,
 	saveForm,
 } from "../sync/entry-edits";
+import { fullCode } from "../sync/fixtures";
 import { adbReverse, attachApp, expect, stopApp, test } from "./fixtures";
 
 // The concurrent-edit scenarios of e2e/sync/concurrent-edits.spec.ts with the real app on a device
@@ -70,7 +71,7 @@ async function invite(): Promise<{ inviter: Inviter; code: string }> {
 		.click();
 	await page.locator('input[type="password"]').first().fill(STRONG_PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	const code = await page.locator("textarea[readonly]").inputValue();
+	const code = await fullCode(page);
 	const decoded = JSON.parse(
 		Buffer.from(code.replace("bramble-pair-1.", ""), "base64").toString("utf8"),
 	) as { relay: string };
@@ -86,9 +87,9 @@ async function join(device: Page, inviter: Page, code: string): Promise<void> {
 	if (!(await picker.isVisible())) await switchLink.click();
 	await device.getByRole("button", { name: /Create new vault/i }).click();
 	await device.getByRole("button", { name: /Join a device/i }).click();
-	const paste = device.getByRole("button", { name: /Paste code instead/i });
+	const paste = device.getByRole("button", { name: /Enter code instead/i });
 	if (await paste.isVisible().catch(() => false)) await paste.click();
-	await device.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+	await device.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 	await device.getByLabel(/Master password/i).fill(STRONG_PW);
 	await device.getByRole("button", { name: /Join vault/i }).click();
 	await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });

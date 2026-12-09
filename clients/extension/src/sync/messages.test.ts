@@ -4,6 +4,7 @@ import {
 	EnrollInviteMsgSchema,
 	EnrollJoinMsgSchema,
 	RosterSyncMsgSchema,
+	ShortCodeMsgSchema,
 	SyncEventMsgSchema,
 	SyncStatusMsgSchema,
 } from "./messages";
@@ -69,6 +70,24 @@ describe("EnrollInviteMsgSchema", () => {
 		expect(EnrollInviteMsgSchema.safeParse(bad).success).toBe(false);
 	});
 
+	it("keeps the short code it serves", () => {
+		const shortCode = {
+			code: { room: "4821", secret: "73914562830", relayUrl: null },
+			pairingCode: "bramble-pair-1.e30=",
+		};
+		const ok = {
+			vaultId: "v1",
+			relayUrl: "wss://r",
+			groupKeyB64: "g",
+			psk: "p",
+			devicePrivB64: "priv",
+			roster,
+			entries,
+			shortCode,
+		};
+		expect(EnrollInviteMsgSchema.parse(ok).shortCode).toEqual(shortCode);
+	});
+
 	it("rejects an inviter payload missing entries", () => {
 		const bad = { relayUrl: "wss://r", groupKeyB64: "g", psk: "p", devicePrivB64: "priv", roster };
 		expect(EnrollInviteMsgSchema.safeParse(bad).success).toBe(false);
@@ -118,6 +137,20 @@ describe("EnrollJoinMsgSchema", () => {
 	});
 });
 
+describe("ShortCodeMsgSchema", () => {
+	const code = { room: "4821", secret: "73914562830", relayUrl: "wss://relay.example.org" };
+
+	it("accepts a short code, with or without a relay", () => {
+		expect(ShortCodeMsgSchema.parse(code)).toEqual(code);
+		expect(ShortCodeMsgSchema.parse({ ...code, relayUrl: null }).relayUrl).toBeNull();
+	});
+
+	it("rejects a secret or a room of the wrong length", () => {
+		expect(ShortCodeMsgSchema.safeParse({ ...code, secret: "7391456283" }).success).toBe(false);
+		expect(ShortCodeMsgSchema.safeParse({ ...code, room: "482" }).success).toBe(false);
+	});
+});
+
 describe("ApplyRemoteMsgSchema", () => {
 	it("requires a payloadJson string and the vault it is for", () => {
 		expect(ApplyRemoteMsgSchema.parse({ vaultId: "v1", payloadJson: "{}" })).toEqual({
@@ -131,6 +164,12 @@ describe("ApplyRemoteMsgSchema", () => {
 });
 
 describe("SyncEventMsgSchema", () => {
+	it("keeps how many wrong short codes are left", () => {
+		expect(SyncEventMsgSchema.parse({ kind: "short-code-wrong-try", triesLeft: 3 }).triesLeft).toBe(
+			3,
+		);
+	});
+
 	it("accepts a joined event with the rebuilt blob", () => {
 		const ok = { kind: "joined", vaultBlobB64: "blob", roster };
 		expect(SyncEventMsgSchema.parse(ok)).toEqual(ok);

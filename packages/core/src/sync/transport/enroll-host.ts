@@ -25,6 +25,7 @@ import {
 } from "../admission";
 import { type PairingSas, pairingSas } from "../pairing-sas";
 import { carriesRevokedKey, emptyRoster, mergeRosters } from "../roster";
+import type { ShortCode } from "../short-code";
 import type { Channel } from "./channel";
 import {
 	type InviteAdmission,
@@ -55,9 +56,11 @@ import {
 	type MeshSession,
 	type MeshSessionOptions,
 	type PeerSource,
+	type Stoppable,
 	startMeshSession,
 } from "./peer-session";
 import { recvSecure, sendSecure } from "./secure-channel";
+import { serveShortCode } from "./short-code-courier";
 
 // Per-frame, and machine-speed only: handshake, introduction, continuation frames.
 const ENROLL_TIMEOUT_MS = 30_000;
@@ -102,6 +105,8 @@ interface EnrollHandshakeWasm extends PumpWasm {
 		pskB64: string,
 	): Awaitable<{ sessionId: number; message: string }>;
 	handshake_enroll_responder(privB64: string, pskB64: string): Awaitable<number>;
+	/** Throwaway keys for the short-code session. */
+	handshake_generate_keypair(): Awaitable<{ privateKey: string; publicKey: string }>;
 	handshake_encrypt(sessionId: number, plaintext: string): Awaitable<string>;
 	handshake_decrypt(sessionId: number, ciphertextB64: string): Awaitable<string>;
 	handshake_close(sessionId: number): Awaitable<void>;
@@ -209,6 +214,15 @@ export interface EnrollOptions {
 	/** Inviter: an attempt failed WITHOUT consuming the invite, so the code is still good. Distinct
 	 * from onEnrollFailed: the UI keeps the QR up and just notes it. */
 	onEnrollAttemptFailed?: (message: string) => void;
+	/** Inviter: also hand this invite's full code to a device that types the short one, until the
+	 * invite is claimed, stopped or expires. Ignored over a local link. */
+	shortCode?: { code: ShortCode; pairingCode: string };
+	/** Inviter: someone typed a wrong short code. */
+	onShortCodeWrongTry?: (triesLeft: number) => void;
+	/** Inviter: too many wrong tries, so the short code no longer works. The full code still does. */
+	onShortCodeWithdrawn?: () => void;
+	/** Inviter: the short code no longer works because its room couldn't open or it was used. */
+	onShortCodeEnded?: () => void;
 	/** Mesh joiner + ICE fetch, overridden in tests with fakes. Same seam as MeshSessionOptions. */
 	join?: MeshSessionOptions["join"];
 	fetchIce?: MeshSessionOptions["fetchIce"];
@@ -221,6 +235,13 @@ export interface EnrollOptions {
 export async function startEnroll(role: EnrollRole, opts: EnrollOptions): Promise<MeshSession> {
 	let session: MeshSession | null = null;
 	let expiry: ReturnType<typeof setTimeout> | undefined;
+	let courier: Stoppable | null = null;
+	// Set for good: the claim can land while the short-code room is still opening.
+	let courierDone = false;
+	const stopCourier = () => {
+		courierDone = true;
+		courier?.stop();
+	};
 	// The inviter serves one device then stops itself; the joiner is stopped by the host.
 	// Swapping one deadline for the other the moment the code is claimed. Until then the timer
 	// bounds how long the code is CLAIMABLE, which is what it is for. After, it cannot: the
@@ -236,6 +257,7 @@ export async function startEnroll(role: EnrollRole, opts: EnrollOptions): Promis
 	// from when there is finally something to compare.
 	const restartAsApprovalDeadline = () => {
 		clearTimeout(expiry);
+		stopCourier();
 		if (role !== "inviter") return;
 		expiry = setTimeout(() => {
 			opts.report("nobody confirmed the code in time: generate a new one to add a device");
@@ -257,7 +279,10 @@ export async function startEnroll(role: EnrollRole, opts: EnrollOptions): Promis
 		wasm: opts.wasm,
 		report: opts.report,
 		onPeer: handlePeer,
-		onStop: () => clearTimeout(expiry),
+		onStop: () => {
+			clearTimeout(expiry);
+			stopCourier();
+		},
 		join: opts.join,
 		fetchIce: opts.fetchIce,
 		peerSource: opts.peerSource,
@@ -272,6 +297,31 @@ export async function startEnroll(role: EnrollRole, opts: EnrollOptions): Promis
 			opts.onInviteExpired?.();
 			session?.stop();
 		}, INVITE_TTL_MS);
+	}
+	// Armed before the short-code room opens: a claim during the opening swaps it for the approval
+	// deadline, which this must not overwrite.
+	if (role === "inviter" && opts.shortCode && !opts.peerSource) {
+		const { code, pairingCode } = opts.shortCode;
+		try {
+			courier = await serveShortCode({
+				code,
+				pairingCode,
+				wasm: opts.wasm,
+				report: opts.report,
+				join: opts.join,
+				onWrongTry: (left) => opts.onShortCodeWrongTry?.(left),
+				onWithdrawn: () => opts.onShortCodeWithdrawn?.(),
+				onClaimed: () => {
+					opts.report("short code used: connecting…");
+					opts.onShortCodeEnded?.();
+				},
+			});
+			if (courierDone) courier.stop();
+		} catch (e) {
+			// The full code still works, so the invite goes on without it.
+			opts.report(`⚠ short code unavailable: ${(e as Error).message}`);
+			opts.onShortCodeEnded?.();
+		}
 	}
 	opts.report(role === "inviter" ? "waiting for a device to join…" : "connecting to inviter…");
 	return session;

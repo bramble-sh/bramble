@@ -19,6 +19,7 @@ vi.mock("../sync/keys", () => ({
 }));
 vi.mock("../sync/transport", () => ({
 	approveEnrollment: vi.fn(),
+	claimShortCode: vi.fn(),
 	getPendingEnrollApproval: vi.fn(),
 	resetSyncState: vi.fn(),
 	startEnrollInvite: vi.fn(),

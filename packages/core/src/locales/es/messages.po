@@ -532,6 +532,10 @@ msgstr "El código de seguridad tiene 3 o 4 dígitos."
 msgid "A server you're connected to with ssh -A wants to see and use your keys until Bramble locks."
 msgstr "Un servidor al que está conectado con ssh -A desea ver y usar sus claves hasta que Bramble se bloquee."
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "A short code has 16 digits."
+msgstr "Un código corto tiene 16 dígitos."
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "A small Bramble mark appears in the field. Click it to see saved logins."
 msgstr "Aparece una pequeña marca de Bramble en el campo. Haz clic en ella para ver los inicios de sesión guardados."
@@ -539,6 +543,10 @@ msgstr "Aparece una pequeña marca de Bramble en el campo. Haz clic en ella para
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "A token is at least 16 letters, digits, dashes or underscores"
 msgstr "Un token debe tener al menos 16 letras, números, guiones o guiones bajos"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "A wrong code was entered on another device."
+msgstr "Se introdujo un código incorrecto en otro dispositivo."
 
 #: packages/core/src/app/screens/Settings/components/AboutSection.tsx
 #: packages/core/src/app/screens/Settings/Settings.tsx
@@ -1946,6 +1954,10 @@ msgstr "No se pudo abrir esta bóveda. Puede que el archivo falte o no se pueda 
 msgid "Couldn't reach the transfer service on this device."
 msgstr "No se pudo contactar con el servicio de transferencia en este dispositivo."
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "Couldn't reach your other device. Check the code, including anything after @, and that Add a device is still open there."
+msgstr "No se pudo conectar con su otro dispositivo. Compruebe el código, incluido todo lo que aparezca después de @, y que Añadir un dispositivo siga abierto allí."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Couldn't read that transfer."
 msgstr "No se pudo leer esa transferencia."
@@ -2433,6 +2445,10 @@ msgstr "Punto final"
 msgid "Enter a new password"
 msgstr "Introducir una nueva contraseña"
 
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Enter code instead"
+msgstr "Introducir código en su lugar"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Enter just the server's address, like https://mailbox.example.com"
 msgstr "Introduzca solo la dirección del servidor, como https://mailbox.example.com"
@@ -2458,6 +2474,10 @@ msgstr "Ingrese la contraseña maestra compartida con su otro dispositivo."
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Enter the pairing code from your other device to sync its vault onto this one."
 msgstr "Ingrese el código de emparejamiento de su otro dispositivo para sincronizar su bóveda en este."
+
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Enter the pairing code from your other device."
+msgstr "Introduzca el código de emparejamiento de su otro dispositivo."
 
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Enter the password for your {providerLabel} database"
@@ -4059,8 +4079,12 @@ msgstr "Abra Bramble en este ordenador, vaya a Configuración → Sincronizació
 #~ msgstr "Abra Bramble en este equipo, vaya a Configuración y elija Conectar un navegador; después, pulse Vincular. Ambas pantallas mostrarán los mismos símbolos."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Open Bramble on your other device and scan the code, or paste it there."
-msgstr "Abra Bramble en su otro dispositivo y escanee el código o péguelo allí."
+msgid "Open Bramble on your other device and scan the code, or enter it there."
+msgstr "Abra Bramble en su otro dispositivo y escanee el código, o introdúzcalo allí."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "Open Bramble on your other device and scan the code, or paste it there."
+#~ msgstr "Abra Bramble en su otro dispositivo y escanee el código o péguelo allí."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on your other devices and enter your master password there."
@@ -4134,6 +4158,10 @@ msgstr "o"
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 msgid "Or something honest, either works. Reviews are how people find Bramble."
 msgstr "O algo sincero, cualquiera de las dos opciones funciona. Las reseñas son la forma en que la gente descubre Bramble."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Or type this code on your other device:"
+msgstr "O escriba este código en su otro dispositivo:"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Other vendors"
@@ -4300,16 +4328,16 @@ msgid "Passwords don't match"
 msgstr "Las contraseñas no coinciden"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
-msgid "Paste code instead"
-msgstr "Pegar código en su lugar"
+#~ msgid "Paste code instead"
+#~ msgstr "Pegar código en su lugar"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
-msgid "Paste the code from your other device's \"Add a device\" screen"
-msgstr "Pegue el código de la pantalla «Añadir dispositivo» de su otro dispositivo."
+#~ msgid "Paste the code from your other device's \"Add a device\" screen"
+#~ msgstr "Pegue el código de la pantalla «Añadir dispositivo» de su otro dispositivo."
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
-msgid "Paste the pairing code from your other device."
-msgstr "Pegue el código de emparejamiento de su otro dispositivo."
+#~ msgid "Paste the pairing code from your other device."
+#~ msgstr "Pegue el código de emparejamiento de su otro dispositivo."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Path prefix (optional)"
@@ -4953,6 +4981,10 @@ msgstr "Escanee el código QR en la página de 2FA de un sitio o pegue una URI o
 msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
 msgstr "Escanee esto en su otro dispositivo o copie el código que aparece a continuación. Manténgalo privado: cualquier persona que lo vea mientras esta ventana esté abierta podría intentar unirse. Confirmará que los símbolos coinciden en ambos dispositivos antes de que se envíe su bóveda."
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Scan this on your other device, or type the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
+msgstr "Escanee esto en su otro dispositivo o escriba el código que aparece abajo. Manténgalo en privado: cualquiera que lo vea mientras esta ventana esté abierta podría intentar unirse. Tendrá que confirmar que los símbolos coinciden en ambos dispositivos antes de que se envíe su bóveda."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scanning…"
 msgstr "Escaneando…"
@@ -5165,6 +5197,10 @@ msgstr "Secciones de configuración"
 msgid "Share"
 msgstr "Compartir"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Short code"
+msgstr "Código corto"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Shortcut only"
 msgstr "Solo atajo"
@@ -5215,6 +5251,10 @@ msgstr "Mostrar CVV"
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "Show everything tagged {tag}"
 msgstr "Mostrar todo lo etiquetado con {tag}"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Show full code (for older versions)"
+msgstr "Mostrar código completo (para versiones anteriores)"
 
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Show items with attachments"
@@ -5629,6 +5669,14 @@ msgid "That browser asks for its master password next time. Remove the key in th
 msgstr "Ese navegador pedirá su contraseña maestra la próxima vez. Elimine también la clave de ese navegador."
 
 #: packages/core/src/hooks/useVault.tsx
+msgid "That code didn't work. Check it and try again."
+msgstr "Ese código no funcionó. Revíselo e inténtelo de nuevo."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "That code has a typo. Check it against your other device."
+msgstr "Ese código tiene una errata. Compárelo con el de su otro dispositivo."
+
+#: packages/core/src/hooks/useVault.tsx
 msgid "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync > Devices, under Advanced."
 msgstr "Ese código es para {name}, cuya clave se cambió en otro dispositivo. Abra {name} y elija Volver a emparejar en Configuración > Sincronización > Dispositivos, en Avanzado."
 
@@ -5686,6 +5734,10 @@ msgstr "Ese QR es una exportación de autenticador con varias cuentas, no un có
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "That QR sets up {0}, so it holds no key to save. On the site, choose to use a different authenticator app, then scan the code it offers."
 msgstr "Ese QR configura {0}, así que no contiene ninguna clave que guardar. En el sitio, elige usar otra aplicación de autenticación y escanea el código que ofrezca."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "That relay address after @ isn't valid."
+msgstr "La dirección de retransmisión que aparece después de @ no es válida."
 
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "That shortcut is taken or can't be used. Try another."
@@ -6036,6 +6088,10 @@ msgstr "Este dispositivo no puede añadir dispositivos ahora mismo: sus otros di
 msgid "This device can't check new devices."
 msgstr "Este dispositivo no puede verificar dispositivos nuevos."
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "This device can't use short codes yet. Use the full code."
+msgstr "Este dispositivo todavía no puede usar códigos cortos. Use el código completo."
+
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "This device doesn't trust the mailbox's certificate"
 msgstr "Este dispositivo no confía en el certificado del buzón"
@@ -6291,6 +6347,10 @@ msgstr "Alternar desbloqueo al abrir"
 msgid "Too many failed attempts. Unlock your device with its passcode first, or use your master password."
 msgstr "Demasiados intentos fallidos. Desbloquee primero su dispositivo con su código de acceso o utilice su contraseña maestra."
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Too many wrong tries. Scan the QR code, or generate a new code."
+msgstr "Demasiados intentos fallidos. Escanee el código QR o genere un código nuevo."
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "Total Items"
 #~ msgstr "Total de elementos"
@@ -6411,6 +6471,10 @@ msgstr "Tipo"
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Type {0} to confirm"
 msgstr "Escriba {0} para confirmar"
+
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Type the 16-digit code, or paste the full code"
+msgstr "Escriba el código de 16 dígitos o pegue el código completo"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Umbrella"

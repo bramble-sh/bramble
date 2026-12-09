@@ -51,6 +51,16 @@ keywords:
   - code disappeared
   - locked while sending the code
   - Immediate auto-lock
+  - 16-digit code
+  - short code
+  - That code didn't work
+  - That code has a typo
+  - A short code has 16 digits
+  - That relay address after @ isn't valid
+  - Couldn't reach your other device
+  - A wrong code was entered on another device
+  - Too many wrong tries
+  - Enter the pairing code from your other device
 updatedDate: 2026-11-07
 ---
 
@@ -64,7 +74,7 @@ updatedDate: 2026-11-07
 
 ## Stuck on “Connecting to your other device…”
 
-The new device can't reach your other device. Give it half a minute first: devices that can't connect directly take about 20 seconds to switch to the relay. Try these in order:
+The new device can't reach your other device.<Since commit="62709a1e"> With the 16-digit code it says **Couldn't reach your other device.** after a minute: check the code, including anything after **@**, and that **Add a device** is still open there.</Since> Give it half a minute first: devices that can't connect directly take about 20 seconds to switch to the relay. Try these in order:
 
 1. Make sure the code hasn't expired. If it has, choose **Generate a new code**.
 2. Try a different network, or allow Bramble through your VPN or firewall.
@@ -80,10 +90,10 @@ The new device can't reach your other device. Give it half a minute first: devic
 | Your other device didn't confirm this pairing. That code is now used up. | The other device chose **Reject**, closed the screen or locked. Make a new code and approve the symbols. |
 | That device is running an older version of Bramble: update it there, then generate a new code. | Update Bramble on the other device, then make a new code. |
 | That device couldn't be verified, so nothing was sent. Or: That device stopped responding. Generate a new code and try again. | Make a new code and try again. Keep Bramble open on the new device until it finishes. |
-| A device tried to connect but didn't finish. This code still works. Or: A device tried to join with a different code. Use the code shown here. | Try joining again from the new device with the same code. If the new device says **That code is out of date**, it has an older code: paste the one this device shows now. |
-| No QR code detected. Try again, or paste the code. | Hold the camera steady in good light, or choose **Paste code instead**. |
+| A device tried to connect but didn't finish. This code still works. Or: A device tried to join with a different code. Use the code shown here.<Since commit="62709a1e"> Or: A wrong code was entered on another device. Or: Too many wrong tries. Scan the QR code, or generate a new code.</Since> | Try joining again from the new device with the same code. If the new device says **That code is out of date**, it has an older code: paste the one this device shows now.<Since commit="62709a1e"> After 5 wrong tries the 16-digit code stops working: scan the QR code, or make a new code. If you didn't type a wrong code, someone else did: close the screen.</Since> |
+| No QR code detected. Try again, or paste the code. | Hold the camera steady in good light, or choose <Since commit="62709a1e">**Enter code instead**</Since><Until commit="62709a1e">**Paste code instead**</Until>. |
 | Camera permission denied. | Allow camera access for Bramble in your phone's settings, or paste the code. |
-| That isn't a Bramble pairing code. Or: That code is incomplete. Copy the whole code from your other device. | Copy the whole code with **Copy** on your other device and paste it again. |
+| That isn't a Bramble pairing code. Or: That code is incomplete. Copy the whole code from your other device.<Since commit="62709a1e"> Or: A short code has 16 digits. Or: That code has a typo. Check it against your other device. Or: That relay address after @ isn't valid. Or: That code didn't work. Check it and try again.</Since> | Copy the whole code with **Copy** on your other device and paste it again.<Since commit="62709a1e"> For the 16-digit code, check every digit, and anything after **@**, against your other device and type it again. A device that says **That isn't a Bramble pairing code** to a 16-digit code runs an older version: update it, or use **Show full code (for older versions)**.</Since> |
 | Not syncing: your other devices no longer recognize this one. | This device was removed from the group. Choose <Since commit="62e3aa81">**Stop syncing this device** in **Settings → Sync → Devices**</Since><Until commit="62e3aa81">**Disconnect**</Until>, then [join again](/docs/add-a-device) with a new code. |
 
 ## The symbols don't match

@@ -1,6 +1,6 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Copy, MoreHorizontal, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, MoreHorizontal, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCan, usePlatform } from "../../../../context/PlatformContext";
@@ -134,6 +134,15 @@ export function SyncConnectSection() {
 	const [relayUrl, setRelayUrl] = useState(DEFAULT_RELAY);
 	const [iceUrl, setIceUrl] = useState(() => deriveIceUrl(DEFAULT_RELAY));
 	const [pairingCode, setPairingCode] = useState<string | null>(null);
+	/** Typed on the other device to fetch `pairingCode`. Null when this invite has none. */
+	const [offeredShort, setOfferedShort] = useState<string | null>(null);
+	/** The host stopped serving it: its room never opened, or a device used it. Can arrive before
+	 * the invite returns, so it's a flag cleared before asking rather than clearing the code. */
+	const [shortEnded, setShortEnded] = useState(false);
+	const shortCode = shortEnded ? null : offeredShort;
+	/** Too many wrong short codes: the host stopped serving it. The QR and full code still work. */
+	const [shortWithdrawn, setShortWithdrawn] = useState(false);
+	const [showFullCode, setShowFullCode] = useState(false);
 	// Seconds left on the open invite. Cosmetic: the host enforces the window with its own timer.
 	const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 	// The last gate before the vault leaves this device: until it is answered the joiner is
@@ -251,9 +260,16 @@ export function SyncConnectSection() {
 			if (e.kind === "enroll-attempt-failed") setAttemptNote(e.message || null);
 			// A later attempt got further, so the earlier note is stale.
 			if (e.kind === "enroll-approval") setAttemptNote(null);
+			if (e.kind === "short-code-wrong-try")
+				setAttemptNote(t`A wrong code was entered on another device.`);
+			if (e.kind === "short-code-ended") setShortEnded(true);
+			if (e.kind === "short-code-withdrawn") {
+				setShortWithdrawn(true);
+				setAttemptNote(null);
+			}
 		});
 		return off;
-	}, [shell]);
+	}, [shell, t]);
 
 	// The roster also changes underneath this panel without a sync event: the phase-1 signature
 	// backfill writes it from a post-unlock effect in this same context, so the device it just
@@ -443,9 +459,16 @@ export function SyncConnectSection() {
 			setHostExpired(false);
 			setInviteError(null);
 			setAttemptNote(null);
-			setPairingCode(
-				await inviteDevice(relayOrDefault(relayUrl), iceUrl.trim() || undefined, password),
+			setShortEnded(false);
+			const invite = await inviteDevice(
+				relayOrDefault(relayUrl),
+				iceUrl.trim() || undefined,
+				password,
 			);
+			setOfferedShort(invite.shortCode);
+			setShortWithdrawn(false);
+			setShowFullCode(false);
+			setPairingCode(invite.code);
 			await refreshGroup();
 		});
 	// "Add device" entry point: confirm the master password first (it admission-signs the joiner).
@@ -732,7 +755,7 @@ export function SyncConnectSection() {
 					</div>
 					{!paired && !notSyncing && !didntStart && (
 						<p className="-mt-2 text-xs text-muted-foreground">
-							<Trans>Open Bramble on your other device and scan the code, or paste it there.</Trans>
+							<Trans>Open Bramble on your other device and scan the code, or enter it there.</Trans>
 						</p>
 					)}
 
@@ -1039,11 +1062,19 @@ export function SyncConnectSection() {
 						) : (
 							<>
 								<p className="text-xs text-muted-foreground">
-									<Trans>
-										Scan this on your other device, or copy the code below. Keep it private: anyone
-										who sees it while this window is open could try to join. You'll confirm matching
-										symbols on both devices before your vault is sent.
-									</Trans>
+									{shortCode !== null ? (
+										<Trans>
+											Scan this on your other device, or type the code below. Keep it private:
+											anyone who sees it while this window is open could try to join. You'll confirm
+											matching symbols on both devices before your vault is sent.
+										</Trans>
+									) : (
+										<Trans>
+											Scan this on your other device, or copy the code below. Keep it private:
+											anyone who sees it while this window is open could try to join. You'll confirm
+											matching symbols on both devices before your vault is sent.
+										</Trans>
+									)}
 								</p>
 								{/* A failed attempt that did NOT spend the code, so it sits alongside rather
 								    than replacing it. */}
@@ -1056,43 +1087,81 @@ export function SyncConnectSection() {
 										className="h-auto w-full"
 									/>
 								</div>
+								{shortCode !== null &&
+									(shortWithdrawn ? (
+										<p className="text-xs text-warning">
+											<Trans>Too many wrong tries. Scan the QR code, or generate a new code.</Trans>
+										</p>
+									) : (
+										<div className="space-y-1 text-center">
+											<p className="text-xs text-muted-foreground">
+												<Trans>Or type this code on your other device:</Trans>
+											</p>
+											<input
+												readOnly
+												aria-label={t`Short code`}
+												value={shortCode}
+												spellCheck={false}
+												onFocus={(e) => e.currentTarget.select()}
+												className="w-full bg-transparent text-center font-mono text-2xl tracking-wider focus:outline-none"
+											/>
+										</div>
+									))}
+								{shortCode !== null && (
+									<Button
+										variant="link"
+										size="none"
+										onClick={() => setShowFullCode((v) => !v)}
+										className="gap-1.5 text-xs"
+										aria-expanded={showFullCode}
+									>
+										{showFullCode ? (
+											<ChevronDown className="w-3 h-3 shrink-0" />
+										) : (
+											<ChevronRight className="w-3 h-3 shrink-0" />
+										)}
+										<Trans>Show full code (for older versions)</Trans>
+									</Button>
+								)}
 								{/* Wrapped, not one line: a one-line field showed a few dozen of its ~300
 									    characters, and that part got typed by hand (issue #283). */}
-								<div className="flex items-start gap-2">
-									<textarea
-										readOnly
-										aria-label={t`Pairing code`}
-										value={pairingCode}
-										rows={4}
-										spellCheck={false}
-										onFocus={(e) => e.currentTarget.select()}
-										className={`${inputClass} flex-1 break-all resize-none`}
-									/>
-									<div className="flex flex-col gap-2">
-										<Button
-											variant="secondary"
-											size="sm"
-											onClick={() => {
-												carryingCode();
-												void navigator.clipboard?.writeText(pairingCode);
-											}}
-										>
-											<Trans>Copy</Trans>
-										</Button>
-										{shell.shareText && (
+								{(shortCode === null || showFullCode) && (
+									<div className="flex items-start gap-2">
+										<textarea
+											readOnly
+											aria-label={t`Pairing code`}
+											value={pairingCode}
+											rows={4}
+											spellCheck={false}
+											onFocus={(e) => e.currentTarget.select()}
+											className={`${inputClass} flex-1 break-all resize-none`}
+										/>
+										<div className="flex flex-col gap-2">
 											<Button
 												variant="secondary"
 												size="sm"
 												onClick={() => {
 													carryingCode();
-													void shell.shareText?.(pairingCode);
+													void navigator.clipboard?.writeText(pairingCode);
 												}}
 											>
-												<Trans>Share</Trans>
+												<Trans>Copy</Trans>
 											</Button>
-										)}
+											{shell.shareText && (
+												<Button
+													variant="secondary"
+													size="sm"
+													onClick={() => {
+														carryingCode();
+														void shell.shareText?.(pairingCode);
+													}}
+												>
+													<Trans>Share</Trans>
+												</Button>
+											)}
+										</div>
 									</div>
-								</div>
+								)}
 								{secondsLeft !== null && (
 									<p className="text-xs text-muted-foreground text-center">
 										<Trans>

@@ -13,6 +13,7 @@ import {
 import {
 	createVault,
 	expect,
+	fullCode,
 	gotoSync,
 	type Peer,
 	PW,
@@ -35,9 +36,7 @@ async function invite(page: Page): Promise<string> {
 		.click();
 	await page.locator('input[type="password"]').first().fill(PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	const codeField = page.locator("textarea[readonly]");
-	await expect(codeField).toBeVisible();
-	return codeField.inputValue();
+	return fullCode(page);
 }
 
 /** Pair the two peers over the local relay, then share one login between them. */
@@ -56,9 +55,9 @@ async function pairWithSharedLogin(ext: Peer & { extensionId: string }, mobile: 
 
 	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
 	await mobile.page.getByRole("button", { name: /Join a device/i }).click();
-	const paste = mobile.page.getByRole("button", { name: /Paste code instead/i });
+	const paste = mobile.page.getByRole("button", { name: /Enter code instead/i });
 	if (await paste.isVisible().catch(() => false)) await paste.click();
-	await mobile.page.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+	await mobile.page.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 	await mobile.page.getByLabel(/Master password/i).fill(PW);
 	await mobile.page.getByRole("button", { name: /Join vault/i }).click();
 	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });

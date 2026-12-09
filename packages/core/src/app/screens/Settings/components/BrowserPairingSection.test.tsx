@@ -41,7 +41,7 @@ vi.mock("../../../../hooks/useVault", async (importOriginal) => ({
 				h.inviteFailures--;
 				throw new Error("The invite could not be prepared.");
 			}
-			return "invite";
+			return { code: "invite", shortCode: null };
 		},
 	}),
 }));

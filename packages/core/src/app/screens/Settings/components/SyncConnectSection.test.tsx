@@ -463,7 +463,7 @@ describe("the relay setting", () => {
 
 	it("invites over the hosted relay with the field cleared", async () => {
 		h.verifyMasterPassword.mockResolvedValueOnce(true);
-		h.inviteDevice.mockResolvedValueOnce("bramble-pair-1.x");
+		h.inviteDevice.mockResolvedValueOnce({ code: "bramble-pair-1.x", shortCode: null });
 		mount({ group: groupOf("me", "other") });
 		fireEvent.change(await relayField(), { target: { value: "" } });
 
@@ -482,7 +482,7 @@ describe("the relay setting", () => {
 	it("shows the whole pairing code, wrapped over several lines", async () => {
 		const long = `bramble-pair-1.${"x".repeat(300)}`;
 		h.verifyMasterPassword.mockResolvedValueOnce(true);
-		h.inviteDevice.mockResolvedValueOnce(long);
+		h.inviteDevice.mockResolvedValueOnce({ code: long, shortCode: null });
 		mount({ group: groupOf("me", "other") });
 
 		fireEvent.click(await screen.findByRole("button", { name: "Add a device" }));
@@ -513,7 +513,7 @@ describe("carrying the code to another app", () => {
 
 	async function openInvite() {
 		h.verifyMasterPassword.mockResolvedValueOnce(true);
-		h.inviteDevice.mockResolvedValueOnce(CODE);
+		h.inviteDevice.mockResolvedValueOnce({ code: CODE, shortCode: null });
 		fireEvent.click(await screen.findByRole("button", { name: "Add a device" }));
 		fireEvent.change(await screen.findByLabelText("Master password"), {
 			target: { value: "pw" },
@@ -560,6 +560,108 @@ describe("carrying the code to another app", () => {
 		mount({ group: groupOf("me", "other") });
 		await openInvite();
 		expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+	});
+});
+
+describe("the short code", () => {
+	const SHORT = "4821-0937-5562-1847";
+	const FULL = "bramble-pair-1.x";
+
+	async function openInvite(shortCode: string | null) {
+		h.verifyMasterPassword.mockResolvedValueOnce(true);
+		h.inviteDevice.mockResolvedValueOnce({ code: FULL, shortCode });
+		const mounted = mount({ group: groupOf("me", "other") });
+		fireEvent.click(await screen.findByRole("button", { name: "Add a device" }));
+		fireEvent.change(await screen.findByLabelText("Master password"), {
+			target: { value: "pw" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+		await screen.findByText("Add a device", { selector: "h2" });
+		return mounted;
+	}
+	const fullCode = () => screen.queryByRole("textbox", { name: "Pairing code" });
+	const shortCode = () =>
+		screen.queryByRole("textbox", { name: "Short code" }) as HTMLInputElement | null;
+	const showFull = () =>
+		screen.getByRole("button", { name: "Show full code (for older versions)" });
+
+	it("the waiting hint asks for the code to be entered, not pasted", async () => {
+		mount({ group: groupOf("me") });
+		expect(
+			await screen.findByText(
+				"Open Bramble on your other device and scan the code, or enter it there.",
+			),
+		).toBeTruthy();
+	});
+
+	it("shows the short code under the QR and the full code behind a disclosure", async () => {
+		await openInvite(SHORT);
+		expect(((await screen.findByLabelText("Short code")) as HTMLInputElement).value).toBe(SHORT);
+		expect(shortCode()?.readOnly).toBe(true);
+		expect(screen.getByText("Or type this code on your other device:")).toBeTruthy();
+		expect(fullCode()).toBeNull();
+		expect(showFull().getAttribute("aria-expanded")).toBe("false");
+
+		fireEvent.click(showFull());
+		expect((fullCode() as HTMLTextAreaElement).value).toBe(FULL);
+		expect(showFull().getAttribute("aria-expanded")).toBe("true");
+	});
+
+	it("notes a wrong try and keeps the short code up", async () => {
+		const { emit } = await openInvite(SHORT);
+		await screen.findByLabelText("Short code");
+		emit({ kind: "short-code-wrong-try", triesLeft: 4 });
+		expect(screen.getByText("A wrong code was entered on another device.")).toBeTruthy();
+		expect(shortCode()?.value).toBe(SHORT);
+	});
+
+	it("takes the short code down after too many wrong tries, keeping the QR and the full code", async () => {
+		const { emit } = await openInvite(SHORT);
+		await screen.findByLabelText("Short code");
+		emit({ kind: "short-code-withdrawn" });
+		expect(shortCode()).toBeNull();
+		expect(screen.queryByDisplayValue(SHORT)).toBeNull();
+		expect(
+			screen.getByText("Too many wrong tries. Scan the QR code, or generate a new code."),
+		).toBeTruthy();
+		fireEvent.click(showFull());
+		expect((fullCode() as HTMLTextAreaElement).value).toBe(FULL);
+	});
+
+	it("shows the full code in its place once the short code stops working", async () => {
+		const { emit } = await openInvite(SHORT);
+		await screen.findByLabelText("Short code");
+		emit({ kind: "short-code-ended" });
+		expect(shortCode()).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: "Show full code (for older versions)" }),
+		).toBeNull();
+		expect((fullCode() as HTMLTextAreaElement).value).toBe(FULL);
+	});
+
+	it("never shows a short code whose room failed before the invite came back", async () => {
+		h.verifyMasterPassword.mockResolvedValueOnce(true);
+		const { emit } = mount({ group: groupOf("me", "other") });
+		h.inviteDevice.mockImplementationOnce(async () => {
+			emit({ kind: "short-code-ended" });
+			return { code: FULL, shortCode: SHORT };
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Add a device" }));
+		fireEvent.change(await screen.findByLabelText("Master password"), {
+			target: { value: "pw" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+		await screen.findByRole("textbox", { name: "Pairing code" });
+		expect(shortCode()).toBeNull();
+	});
+
+	it("shows the full code as before when there is no short code", async () => {
+		await openInvite(null);
+		expect(shortCode()).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: "Show full code (for older versions)" }),
+		).toBeNull();
+		expect((fullCode() as HTMLTextAreaElement).value).toBe(FULL);
 	});
 });
 
@@ -989,6 +1091,6 @@ describe("Pair again", () => {
 			expect(screen.queryByRole("button", { name: "Stop syncing this device" })).toBeNull(),
 		);
 		expect(screen.getByRole("dialog")).toBeTruthy();
-		expect(screen.getByPlaceholderText(/Paste the code from your other device/i)).toBeTruthy();
+		expect(screen.getByPlaceholderText(/Type the 16-digit code/i)).toBeTruthy();
 	});
 });

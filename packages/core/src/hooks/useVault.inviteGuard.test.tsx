@@ -3,6 +3,7 @@ import { act, cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Platform } from "../context/PlatformContext";
 import type { RosterPayload } from "../sync";
+import { formatShortCode, type ShortCode } from "../sync/short-code";
 import { mountVaultActions } from "../test/vault-harness";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
 import { SLOT_KIND_PASSWORD } from "../vault-format";
@@ -131,6 +132,51 @@ describe("inviting from this device", () => {
 			});
 		});
 		expect(startEnrollInvite).toHaveBeenCalledWith(expect.objectContaining({ viaLink: true }));
+	});
+
+	it("hands the host a short code that fetches the code it returns", async () => {
+		const { platform, startEnrollInvite } = makePlatform(CURRENT_PUB);
+		const actions = await mount(platform);
+		let invite = { code: "", shortCode: null as string | null };
+		await act(async () => {
+			invite = await actions().inviteDevice("wss://relay.example", undefined, "master password");
+		});
+		const sent = (
+			startEnrollInvite.mock.calls[0] as unknown as [
+				{ shortCode?: { code: ShortCode; pairingCode: string } },
+			]
+		)[0].shortCode;
+		expect(sent?.pairingCode).toBe(invite.code);
+		expect(sent?.code.relayUrl).toBe("wss://relay.example");
+		expect(invite.shortCode).toBe(formatShortCode(sent!.code));
+	});
+
+	it("serves no short code for an invite over the link", async () => {
+		const { platform, startEnrollInvite } = makePlatform(CURRENT_PUB);
+		const actions = await mount(platform);
+		let invite = { code: "", shortCode: "" as string | null };
+		await act(async () => {
+			invite = await actions().inviteDevice("wss://relay.example", undefined, "master password", {
+				viaLink: true,
+			});
+		});
+		expect(invite.shortCode).toBeNull();
+		expect(startEnrollInvite).toHaveBeenCalledWith(
+			expect.not.objectContaining({ shortCode: expect.anything() }),
+		);
+	});
+
+	it("leaves the short code out when the relay can't be one, so the invite fails as before", async () => {
+		const { platform, startEnrollInvite } = makePlatform(CURRENT_PUB);
+		const actions = await mount(platform);
+		let invite = { code: "", shortCode: "" as string | null };
+		await act(async () => {
+			invite = await actions().inviteDevice("not a relay", undefined, "master password");
+		});
+		expect(invite.shortCode).toBeNull();
+		expect(startEnrollInvite).toHaveBeenCalledWith(
+			expect.not.objectContaining({ shortCode: expect.anything() }),
+		);
 	});
 
 	it("is refused when its own entry carries a key it no longer has", async () => {

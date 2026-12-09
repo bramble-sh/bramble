@@ -11,7 +11,7 @@
 //   BRAMBLE_EXTENSION=<dist-chromium> IOS_INSPECT_PORT=9322 node e2e/ios/sync-on-simulator.mjs
 
 import { rmSync } from "node:fs";
-import { connectApp, launchExtension } from "./simulator.mjs";
+import { connectApp, fullCode, launchExtension } from "./simulator.mjs";
 
 const PW = "Zx9-mQ2-vLp7-wK4-tR8";
 const EXTENSION = process.env.BRAMBLE_EXTENSION;
@@ -52,14 +52,14 @@ try {
 	await setup.getByRole("button", { name: /^Add a device$/i }).last().click();
 	await setup.locator('input[type="password"]').first().fill(PW);
 	await setup.getByRole("button", { name: "Continue", exact: true }).click();
-	const code = await setup.locator("textarea[readonly]").inputValue();
+	const code = await fullCode(setup);
 	log("invite ready");
 
 	// --- the app joins ---
 	if (await app.call("has", "Create your vault")) await app.call("click", "Create your vault");
 	await app.clickWhenThere("^Join a device");
-	if (await app.call("has", "Paste code instead")) await app.call("click", "Paste code instead");
-	await app.until("the code field", () => app.call("fill", "Paste the code from your other device", code));
+	if (await app.call("has", "Enter code instead")) await app.call("click", "Enter code instead");
+	await app.until("the code field", () => app.call("fill", "Type the 16-digit code", code));
 	await app.until("the password field", () => app.call("fill", "Master password", PW));
 	await app.clickWhenThere("^Join vault");
 	await setup.getByText(/Is this your device\?/i).waitFor({ timeout: 120_000 });

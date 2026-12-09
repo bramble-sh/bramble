@@ -7,6 +7,7 @@ import {
 	enterCode,
 	expect,
 	expectPaired,
+	fullCode,
 	gotoSync,
 	type Peer,
 	PW,
@@ -41,7 +42,7 @@ async function newcomerWhileAway(
 		await mobile.page.getByRole("button", { name: /^Add a device$/i }).click();
 		await mobile.page.locator('input[type="password"]').first().fill(PW);
 		await mobile.page.getByRole("button", { name: "Continue", exact: true }).click();
-		const code = await mobile.page.locator("textarea[readonly]").inputValue();
+		const code = await fullCode(mobile.page);
 		await second.page.getByRole("button", { name: /Join a device/i }).click();
 		await enterCode(second.page, code);
 		await expect(mobile.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });

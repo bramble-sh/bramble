@@ -117,6 +117,33 @@ describe("sync now and the sync log", () => {
 	});
 });
 
+describe("claiming a short code", () => {
+	const code = { room: "4821", secret: "73914562830", relayUrl: null };
+	async function shellWith(sendMessage: (msg: unknown) => Promise<unknown>) {
+		vi.stubGlobal("chrome", {
+			runtime: { getManifest: () => ({ name: "Bramble", version: "0.0.0" }), getURL, sendMessage },
+		});
+		return (await import("./shell")).extensionShell;
+	}
+
+	it("returns the full code the sync host fetched", async () => {
+		const sendMessage = vi.fn(async () => ({ ok: true, data: "bramble-pair-1.e30=" }));
+		const shell = await shellWith(sendMessage);
+		await expect(shell.claimShortCode?.(code)).resolves.toBe("bramble-pair-1.e30=");
+		expect(sendMessage).toHaveBeenCalledWith({ type: "SYNC_SHORT_CODE_CLAIM", payload: code });
+	});
+
+	it("throws the host's message for the user", async () => {
+		const shell = await shellWith(async () => ({
+			ok: false,
+			error: "That code didn't work. Check it and try again.",
+		}));
+		await expect(shell.claimShortCode?.(code)).rejects.toThrow(
+			"That code didn't work. Check it and try again.",
+		);
+	});
+});
+
 describe("onPopOutReuse (another view pops out while this window is open)", () => {
 	type Listener = (msg: unknown, sender: unknown, respond: (r: unknown) => void) => unknown;
 	const FROM_BACKGROUND = { origin: EXT_ORIGIN };

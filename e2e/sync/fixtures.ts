@@ -196,24 +196,45 @@ export function pairingCodeField(page: Page) {
 	return page.locator('textarea[readonly], input[readonly][value^="bramble-pair-"]');
 }
 
+/** The short code an inviter shows under the QR, when it has one. */
+export const shortCodeField = (page: Page) => page.getByRole("textbox", { name: "Short code" });
+
 /**
- * Run the inviter flow from the Sync panel and return the pairing code. Re-auth included: adding
- * a device is authorised by the master password, not just an unlocked session.
- *
- * Only the inviter needs the relay configured, because the code carries it, so the code is
- * decoded and must name the local relay. Otherwise a spec would be silently exercising
- * production infrastructure.
+ * The full pairing code on an open invite. This build keeps it behind "Show full code" when a
+ * short code is shown; released ones show it outright.
  */
-export async function invite(page: Page): Promise<string> {
+export async function fullCode(page: Page): Promise<string> {
+	const field = pairingCodeField(page);
+	const show = page.getByRole("button", { name: /Show full code/i });
+	await expect(field.or(show).first()).toBeVisible();
+	if ((await show.isVisible()) && (await show.getAttribute("aria-expanded")) !== "true") {
+		await show.click();
+	}
+	await expect(field).toBeVisible();
+	return field.inputValue();
+}
+
+/** Open an invite from the Sync panel. Re-auth included: adding a device is authorised by the
+ * master password, not just an unlocked session. */
+async function openInvite(page: Page): Promise<void> {
 	await page
 		.getByRole("button", { name: /^Add a device$/i })
 		.last()
 		.click();
 	await page.locator('input[type="password"]').first().fill(PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	const codeField = pairingCodeField(page);
-	await expect(codeField).toBeVisible();
-	const code = await codeField.inputValue();
+}
+
+/**
+ * Run the inviter flow and return the full pairing code.
+ *
+ * Only the inviter needs the relay configured, because the code carries it, so the code is
+ * decoded and must name the local relay. Otherwise a spec would be silently exercising
+ * production infrastructure.
+ */
+export async function invite(page: Page): Promise<string> {
+	await openInvite(page);
+	const code = await fullCode(page);
 	expect(code).toMatch(/^bramble-pair-1\./);
 	const { relay } = JSON.parse(
 		Buffer.from(code.replace("bramble-pair-1.", ""), "base64").toString("utf8"),
@@ -222,12 +243,23 @@ export async function invite(page: Page): Promise<string> {
 	return code;
 }
 
+/** Run the inviter flow and return the short code, which must name the local relay after @. */
+export async function inviteShort(page: Page): Promise<string> {
+	await openInvite(page);
+	const field = shortCodeField(page);
+	await expect(field).toBeVisible();
+	const code = await field.inputValue();
+	expect(code).toMatch(/^\d{4}-\d{4}-\d{4}-\d{4} @ /);
+	expect(code, "the short code must name the local relay").toContain(LOCAL_RELAY_HOST);
+	return code;
+}
+
 /** Enter a pairing code on a joiner already on the join form, taking the paste path where a
  * camera scanner is offered first. */
 export async function enterCode(joiner: Page, code: string): Promise<void> {
-	const paste = joiner.getByRole("button", { name: /Paste code instead/i });
+	const paste = joiner.getByRole("button", { name: /Enter code instead/i });
 	if (await paste.isVisible().catch(() => false)) await paste.click();
-	await joiner.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+	await joiner.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 	await joiner.getByLabel(/Master password/i).fill(PW);
 	await joiner.getByRole("button", { name: /Join vault/i }).click();
 }

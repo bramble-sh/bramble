@@ -4,6 +4,7 @@ import { bodyToBlob, type HttpBodySource } from "@core/adapters/http";
 import type { OptionsScreen, PopOutHandoff, ShellAdapter } from "@core/adapters/shell";
 import { MailboxStatusRecordSchema } from "@core/sync/mailbox";
 import { MembersResponseSchema } from "@core/sync/mailbox/protocol";
+import { SHORT_CODE_UNREACHABLE } from "@core/sync/short-code";
 import { loginHosts } from "@core/vault/autofill-index";
 import { UNLOCK_RP_ID } from "@core/vault/reserved-rp";
 import { setWebauthnInterceptionPauser, setWebauthnRpId } from "@core/vault/webauthn-ceremony";
@@ -438,6 +439,15 @@ export const extensionShell: ShellAdapter = {
 	},
 	async startEnrollJoin(opts) {
 		await syncStart("SYNC_ENROLL_JOIN", opts);
+	},
+	async claimShortCode(code) {
+		const res = (await api.runtime.sendMessage({ type: "SYNC_SHORT_CODE_CLAIM", payload: code })) as
+			| { ok?: boolean; data?: unknown; error?: string }
+			| undefined;
+		if (!res?.ok || typeof res.data !== "string") {
+			throw new Error(res?.error ?? SHORT_CODE_UNREACHABLE);
+		}
+		return res.data;
 	},
 	onSyncEvent(callback) {
 		// From the extension only: an enrolled event adds a device to the roster.

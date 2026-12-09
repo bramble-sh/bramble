@@ -6,10 +6,10 @@ import {
 	createVault,
 	deviceRows,
 	expect,
+	fullCode,
 	gotoSync,
 	type Peer,
 	PW,
-	pairingCodeField,
 	pairWithPhone,
 	test,
 	timeEdit,
@@ -43,16 +43,14 @@ async function inviteWith(page: Page, password: string): Promise<string> {
 		.click();
 	await page.locator('input[type="password"]').first().fill(password);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	const codeField = pairingCodeField(page);
-	await expect(codeField).toBeVisible();
-	return codeField.inputValue();
+	return fullCode(page);
 }
 
 async function joinWith(joiner: Page, code: string): Promise<void> {
 	await joiner.getByRole("button", { name: /Join a device/i }).click();
-	const paste = joiner.getByRole("button", { name: /Paste code instead/i });
+	const paste = joiner.getByRole("button", { name: /Enter code instead/i });
 	if (await paste.isVisible().catch(() => false)) await paste.click();
-	await joiner.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+	await joiner.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 	await joiner.getByLabel(/Master password/i).fill(PW);
 	await joiner.getByRole("button", { name: /Join vault/i }).click();
 }

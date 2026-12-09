@@ -35,6 +35,7 @@ import { blobArrived } from "@core/sync/blob-arrivals";
 import { answerBlobStatus } from "@core/sync/blob-status";
 import { mergeRosterIntoGroup, withSyncGroupLock } from "@core/sync/group-lock";
 import { mayEnroll, mergeRosters } from "@core/sync/roster";
+import type { ShortCode } from "@core/sync/short-code";
 import { noteSyncStart, syncKeyFor, vaultSyncGroups } from "@core/sync/sync-keys";
 import {
 	type BlobSyncSession,
@@ -50,6 +51,7 @@ import {
 import type { MeshSession } from "@core/sync/transport/peer-session";
 import { relayOrDefault } from "@core/sync/transport/relay-url";
 import { judgeRosterEnvelope, startRosterSync } from "@core/sync/transport/roster-sync";
+import { claimShortCode as claimOverRelay } from "@core/sync/transport/short-code-courier";
 import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { mobileCrypto } from "../adapters/crypto";
 import { mobileFiles } from "../adapters/files";
@@ -288,6 +290,7 @@ export async function startEnrollInvite(opts: {
 	recoverySlots?: WireRecoverySlot[];
 	/** The material to admission-sign the joiner (a password vault). */
 	admission?: Admission;
+	shortCode?: { code: ShortCode; pairingCode: string };
 }): Promise<void> {
 	const { admission } = opts;
 	const wasm = await loadSyncCrypto();
@@ -336,6 +339,10 @@ export async function startEnrollInvite(opts: {
 			emit({ kind: "enroll-failed", message });
 		},
 		onEnrollAttemptFailed: (message) => emit({ kind: "enroll-attempt-failed", message }),
+		shortCode: opts.shortCode,
+		onShortCodeWrongTry: (triesLeft) => emit({ kind: "short-code-wrong-try", triesLeft }),
+		onShortCodeWithdrawn: () => emit({ kind: "short-code-withdrawn" }),
+		onShortCodeEnded: () => emit({ kind: "short-code-ended" }),
 		relayUrl: opts.relayUrl,
 		iceUrl: opts.iceUrl,
 		groupKeyB64: opts.groupKeyB64,
@@ -385,6 +392,11 @@ async function addJoiner(vaultId: string, entryJson: string): Promise<void> {
 	} catch (e) {
 		report(`sync: could not add the new device to the roster (${(e as Error).message})`);
 	}
+}
+
+/** Fetch the full pairing code from the device showing this short one. */
+export async function claimShortCode(code: ShortCode): Promise<string> {
+	return claimOverRelay({ code, wasm: await loadSyncCrypto(), report });
 }
 
 export async function startEnrollJoin(opts: {

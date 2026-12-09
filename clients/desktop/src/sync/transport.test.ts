@@ -1,3 +1,4 @@
+import type { SyncEvent } from "@core/index";
 import { type AdmissionRecord, canonicalAdmit } from "@core/sync/admission";
 import type { RosterEntry } from "@core/sync/roster";
 import {
@@ -104,6 +105,8 @@ vi.mock("./keys", () => ({
 	clearSyncIdentity: async () => {},
 }));
 vi.mock("../sync-crypto", () => ({ desktopSyncCrypto: {} }));
+const courier = vi.hoisted(() => ({ claimShortCode: vi.fn(async () => "bramble-pair-1.e30=") }));
+vi.mock("@core/sync/transport/short-code-courier", () => courier);
 
 const VAULT = "vault-a";
 
@@ -435,5 +438,63 @@ describe("locking with an invite open", () => {
 		lock();
 		off();
 		expect(lines).toEqual([]);
+	});
+});
+
+describe("a short code", () => {
+	const base = {
+		relayUrl: "wss://relay.invalid",
+		groupKeyB64: "k",
+		psk: "psk",
+		roster: { devices: [INVITER], revoked: [] },
+		entries: { entries: [], tombstones: [] },
+	};
+	const CODE = { room: "4821", secret: "73914562830", relayUrl: null };
+	const shortCode = { code: CODE, pairingCode: "bramble-pair-1.e30=" };
+	type ShortCodeOpts = {
+		shortCode?: unknown;
+		onShortCodeWrongTry: (triesLeft: number) => void;
+		onShortCodeWithdrawn: () => void;
+		onShortCodeEnded: () => void;
+	};
+	const opts = () => h.enrollOpts as unknown as ShortCodeOpts;
+
+	it("rides along with an invite over the relay", async () => {
+		const mod = await loadTransport();
+		await mod.startEnrollInvite({ ...base, shortCode });
+		expect(opts().shortCode).toEqual(shortCode);
+	});
+
+	it("stays off an invite over the link", async () => {
+		const mod = await loadTransport();
+		await mod.startEnrollInvite({ ...base, viaLink: true, shortCode });
+		h.linkPaired?.({ payload: { peerId: "browser" } });
+		await vi.waitFor(() => expect(h.enrollOpts).not.toBeNull());
+		expect(opts().shortCode).toBeUndefined();
+	});
+
+	it("tells the window about wrong tries, the withdrawal and the end", async () => {
+		const mod = await loadTransport();
+		const { onSyncEvent } = await import("./bus");
+		const events: SyncEvent[] = [];
+		onSyncEvent((e) => events.push(e));
+		await mod.startEnrollInvite({ ...base, shortCode });
+		opts().onShortCodeWrongTry(3);
+		opts().onShortCodeWithdrawn();
+		opts().onShortCodeEnded();
+		expect(events).toEqual([
+			{ kind: "short-code-wrong-try", triesLeft: 3 },
+			{ kind: "short-code-withdrawn" },
+			{ kind: "short-code-ended" },
+		]);
+	});
+
+	it("claims a short code with the desktop's crypto", async () => {
+		const mod = await loadTransport();
+		const { desktopSyncCrypto } = await import("../sync-crypto");
+		await expect(mod.claimShortCode(CODE)).resolves.toBe("bramble-pair-1.e30=");
+		expect(courier.claimShortCode).toHaveBeenCalledWith(
+			expect.objectContaining({ code: CODE, wasm: desktopSyncCrypto }),
+		);
 	});
 });

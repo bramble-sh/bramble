@@ -47,6 +47,7 @@ import {
 	type RosterSyncWasm,
 	startRosterSync,
 } from "@core/sync/transport/roster-sync";
+import { claimShortCode } from "@core/sync/transport/short-code-courier";
 import { base64ToBytes } from "@core/util/bytes";
 import type { PortableVaultBlob } from "@core/wasm";
 import {
@@ -105,6 +106,7 @@ import {
 	type RosterSyncMsg,
 	RosterSyncMsgSchema,
 	RosterVerifyHostMsgSchema,
+	ShortCodeMsgSchema,
 	SigVerifyHostMsgSchema,
 	type SyncEventMsg,
 	type SyncStatusMsg,
@@ -1154,6 +1156,10 @@ export async function handleHostMessage(type: string, payload: unknown): Promise
 					onEnrollFailed: (msg) => broadcastSyncEvent({ kind: "enroll-failed", message: msg }),
 					onEnrollAttemptFailed: (msg) =>
 						broadcastSyncEvent({ kind: "enroll-attempt-failed", message: msg }),
+					onShortCodeWrongTry: (triesLeft) =>
+						broadcastSyncEvent({ kind: "short-code-wrong-try", triesLeft }),
+					onShortCodeWithdrawn: () => broadcastSyncEvent({ kind: "short-code-withdrawn" }),
+					onShortCodeEnded: () => broadcastSyncEvent({ kind: "short-code-ended" }),
 					onJoined: (result) => broadcastSyncEvent({ kind: "joined", ...result }),
 					onJoinError: (msg) => broadcastSyncEvent({ kind: "join-error", message: msg }),
 					onEnrolled: (entryJson) => {
@@ -1164,6 +1170,19 @@ export async function handleHostMessage(type: string, payload: unknown): Promise
 					},
 				});
 				return { ok: true };
+			}
+			case "SYNC_SHORT_CODE_CLAIM": {
+				const code = ShortCodeMsgSchema.parse(payload);
+				const w = await getWasm();
+				try {
+					return {
+						ok: true,
+						data: await claimShortCode({ code, wasm: w, report: reportSyncStatus }),
+					};
+				} catch (e) {
+					// Its message is for the user, so without the "Error:" prefix the catch-all adds.
+					return { ok: false, error: (e as Error).message };
+				}
 			}
 			default: {
 				// Everything else is a CRYPTO_* message for the shared adapter; anything else is unknown.

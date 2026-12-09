@@ -18,6 +18,7 @@ import { mailboxDriver, mailboxVaultSwitching } from "../sync/mailbox";
 import {
 	ACTIVE_VAULT_KEY,
 	approveEnrollment,
+	claimShortCode,
 	getPendingEnrollApproval,
 	onSyncEvent,
 	onSyncStatus,
@@ -210,6 +211,7 @@ export const mobileShell: ShellAdapter = {
 	syncAdmissionSign,
 	startEnrollInvite,
 	startEnrollJoin,
+	claimShortCode,
 	onSyncEvent,
 	mailboxSyncNow: () => mailboxDriver.syncNow(),
 	mailboxMembers: () => mailboxDriver.members(),

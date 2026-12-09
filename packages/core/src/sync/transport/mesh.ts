@@ -3,6 +3,7 @@
 // events), opens a data channel to each, and hands the open channel to onPeer. The
 // lower pubkey initiates the offer so there's no glare. See docs/p2p-sync.md.
 
+import { withTimeout } from "../../util/with-timeout";
 import {
 	buildSignalEvent,
 	clockAheadMinutes,
@@ -67,6 +68,9 @@ export interface MeshOptions {
 	 * small messages were never meant to carry. See docs/file-attachments.md (Transfer).
 	 */
 	webrtcOnly?: boolean;
+	/** Relay-forwarded only, never WebRTC: no SDP or ICE candidates, so a room whose key is public
+	 * shows no one's IP addresses. The short-code room. See docs/short-pairing-code.md. */
+	relayOnly?: boolean;
 	/** A device's hello arrived ("found"), or its WebRTC connection opened or closed. Lets a
 	 * session tell "nobody is online" from "someone is, but can't be reached". */
 	onPeerState?: (remote: string, state: "found" | "open" | "closed") => void;
@@ -78,6 +82,8 @@ const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 30_000;
 /** Candidates kept per peer while its offer is on the way: a connection gathers a handful. */
 const MAX_EARLY_CANDIDATES = 32;
+/** How long stop() waits for frames still being sealed before it closes the socket anyway. */
+const STOP_FLUSH_MS = 5_000;
 
 const nowSec = (): number => Math.floor(Date.now() / 1000);
 const short = (pubkey: string): string => pubkey.slice(0, 8);
@@ -180,6 +186,8 @@ class Mesh {
 	private rejectionWarned = false;
 	/** Set by stop(), so a socket closing during teardown is not treated as a drop. */
 	private stopped = false;
+	/** Publishes still being sealed. stop() waits for them, or a channel's last frame never leaves. */
+	private readonly sealing = new Set<Promise<void>>();
 	private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 	/** Consecutive failed attempts, for the backoff. Reset by a connection that opens. */
 	private attempts = 0;
@@ -326,7 +334,14 @@ class Mesh {
 		if (this.announceTimer) clearInterval(this.announceTimer);
 		for (const peer of this.peers.values()) peer.close();
 		for (const relay of this.relayPeers.values()) relay.close();
-		this.client?.close();
+		const client = this.client;
+		if (this.sealing.size === 0) {
+			client?.close();
+			return;
+		}
+		void withTimeout(Promise.allSettled(this.sealing), STOP_FLUSH_MS, "flush")
+			.catch(() => {})
+			.then(() => client?.close());
 	}
 
 	/** Whether a device is being left alone for a time, forgetting those whose time ran out. */
@@ -406,7 +421,14 @@ class Mesh {
 		return false;
 	}
 
-	private async publish(obj: unknown): Promise<void> {
+	private publish(obj: unknown): Promise<void> {
+		const sealed = this.sealAndPublish(obj);
+		this.sealing.add(sealed);
+		void sealed.finally(() => this.sealing.delete(sealed));
+		return sealed;
+	}
+
+	private async sealAndPublish(obj: unknown): Promise<void> {
 		try {
 			const content = await encryptSignal(this.opts.groupKey, JSON.stringify(obj));
 			const event = await buildSignalEvent(
@@ -434,7 +456,7 @@ class Mesh {
 		const back = [...this.lettingBack.keys()];
 		void this.publish({
 			kind: "hello",
-			rtc: webrtcAvailable(),
+			rtc: !this.opts.relayOnly && webrtcAvailable(),
 			...(relayTo.length ? { relayTo } : {}),
 			...(back.length ? { back } : {}),
 		});
@@ -461,7 +483,8 @@ class Mesh {
 	}
 
 	private async handleEvent(ev: NostrEvent): Promise<void> {
-		if (ev.pubkey === this.opts.signer.pubkeyHex) return; // our own echo
+		// A stopped mesh's socket stays open only to flush its last frames (see stop).
+		if (this.stopped || ev.pubkey === this.opts.signer.pubkeyHex) return;
 		if (!(await verifyEvent(this.opts.signer.verifier, ev))) {
 			// A peer whose events fail verification never gets discovered; say so rather
 			// than dropping it silently (e.g. a cross-impl sign/verify mismatch).
@@ -488,6 +511,7 @@ class Mesh {
 		} catch {
 			return; // not encrypted under our group key
 		}
+		if (this.stopped) return;
 		if (payload.kind === "hello") {
 			if (Array.isArray(payload.back) && payload.back.includes(this.opts.signer.pubkeyHex)) {
 				this.comeBack(ev.pubkey);
@@ -521,7 +545,7 @@ class Mesh {
 		const initiator = this.opts.signer.pubkeyHex < remote;
 		// WebRTC only when both sides have it and it hasn't already failed to open this session;
 		// otherwise relay-forward (Firefox, WebRTC disabled). See docs/firefox-port.md.
-		if (webrtcAvailable() && remoteRtc && !this.viaRelay.has(remote)) {
+		if (!this.opts.relayOnly && webrtcAvailable() && remoteRtc && !this.viaRelay.has(remote)) {
 			if (initiator) {
 				this.opts.onStatus(`peer ${short(remote)} found — initiating (webrtc)`);
 				try {
@@ -544,6 +568,7 @@ class Mesh {
 	}
 
 	private async routeSignal(remote: string, signal: PeerSignal): Promise<void> {
+		if (this.opts.relayOnly) return;
 		if (this.isSkipped(remote)) {
 			if (signal.kind === "offer") this.remindAway(remote);
 			return;

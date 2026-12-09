@@ -6,9 +6,9 @@ import {
 	addLogin,
 	createVault,
 	enterCode,
+	fullCode,
 	gotoSync,
 	PW,
-	pairingCodeField,
 	useLocalRelay,
 } from "../sync/fixtures";
 import { adbReverse, attachApp, expect, stopApp, test } from "./fixtures";
@@ -60,7 +60,7 @@ async function codeFrom(page: Page): Promise<string> {
 			.click();
 	await page.locator('input[type="password"]').first().fill(PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	const code = await pairingCodeField(page).inputValue();
+	const code = await fullCode(page);
 	const { relay } = JSON.parse(
 		Buffer.from(code.replace("bramble-pair-1.", ""), "base64").toString("utf8"),
 	) as { relay: string };

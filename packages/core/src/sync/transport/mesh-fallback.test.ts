@@ -51,6 +51,7 @@ async function start(
 	self: string,
 	webrtcOnly = false,
 	getIceServers?: () => Promise<RTCIceServer[]>,
+	relayOnly = false,
 ) {
 	const sessions: PeerSession[] = [];
 	const status: string[] = [];
@@ -67,6 +68,7 @@ async function start(
 		onPeer: (p) => sessions.push(p),
 		webrtcOnly,
 		getIceServers,
+		relayOnly,
 	});
 	meshes.push(mesh);
 	sockets.at(-1)?.open();
@@ -569,5 +571,28 @@ describe("a WebRTC-only mesh", () => {
 
 		expect(sessions).toHaveLength(0);
 		expect(await published()).not.toContainEqual(expect.objectContaining({ kind: "data" }));
+	});
+});
+
+describe("a relay-only mesh", () => {
+	it("announces no WebRTC", async () => {
+		await start(LOW, false, undefined, true);
+		await vi.waitFor(async () => expect(await lastHello()).toBeDefined());
+		expect((await lastHello())?.rtc).toBe(false);
+	});
+
+	it("relay-forwards a peer that has WebRTC", async () => {
+		const side = await start(LOW, false, undefined, true);
+		await deliver(HIGH, { kind: "hello", rtc: true });
+		await vi.waitFor(() => expect(side.sessions).toHaveLength(1));
+		expect(createPeer).not.toHaveBeenCalled();
+	});
+
+	it("ignores an offer", async () => {
+		const side = await start(HIGH, false, undefined, true);
+		await deliver(LOW, { kind: "offer", to: HIGH, sdp: "v=0" });
+		await settle();
+		expect(createPeer).not.toHaveBeenCalled();
+		expect(side.sessions).toHaveLength(0);
 	});
 });

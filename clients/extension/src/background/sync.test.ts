@@ -34,12 +34,22 @@ vi.mock("./offscreen-client", () => ({
 	ensureOffscreen: vi.fn(async () => {}),
 	markOffscreenKey: vi.fn(),
 }));
+const { extensionOnlyHandlers } = vi.hoisted(() => ({ extensionOnlyHandlers: new Set<unknown>() }));
 vi.mock("./router", () => ({
 	on: vi.fn(),
 	onPrefix: vi.fn(),
-	extensionOnly: (fn: unknown) => fn,
+	extensionOnly: (fn: unknown) => {
+		extensionOnlyHandlers.add(fn);
+		return fn;
+	},
 	setReady: vi.fn(),
 }));
+const keepalive = vi.hoisted(() => ({
+	keepEventPageAlive: vi.fn(),
+	releaseEventPage: vi.fn(),
+	eventPageKeptAlive: vi.fn(() => false),
+}));
+vi.mock("./event-page-keepalive", () => keepalive);
 vi.mock("../offscreen-core", () => ({ setSyncBridge: vi.fn() }));
 vi.mock("./sync-clock", () => ({ witnessStamp: vi.fn(async () => {}), witnessStamps: vi.fn() }));
 
@@ -91,6 +101,16 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 });
+
+type Handler = (m: unknown) => Promise<{ ok: boolean; data?: unknown; error?: string }>;
+/** The handler ./sync registers for `type`, from a fresh import. */
+async function handler(type: string): Promise<Handler> {
+	await loadSync();
+	const { on } = await import("./router");
+	const call = vi.mocked(on).mock.calls.find((c) => c[0] === type);
+	if (!call) throw new Error(`no ${type} handler`);
+	return call[1] as unknown as Handler;
+}
 
 describe("maybeStartSync (per-vault)", () => {
 	it("syncs the active vault's group, not the primary's", async () => {
@@ -689,14 +709,6 @@ describe("one merge at a time per vault", () => {
 // A device in a sync group must never mint a new identity: a fresh key would make it a stranger to
 // every peer, with no way back short of re-pairing.
 describe("sync identity for a vault in a group", () => {
-	type Handler = (m: unknown) => Promise<{ ok: boolean; data?: unknown; error?: string }>;
-	async function handler(type: string): Promise<Handler> {
-		await loadSync();
-		const { on } = await import("./router");
-		const call = vi.mocked(on).mock.calls.find((c) => c[0] === type);
-		if (!call) throw new Error(`no ${type} handler`);
-		return call[1] as unknown as Handler;
-	}
 	const one = addVault(EMPTY_REGISTRY, { id: "a", label: "", createdAt: 1 });
 	const own = (sigKey?: string) => ({
 		devices: [
@@ -766,5 +778,47 @@ describe("sync identity for a vault in a group", () => {
 		const res = await (await handler("SYNC_SIGNING_PUBKEY"))({});
 		expect(res.ok).toBe(false);
 		expect(generated()).toHaveLength(0);
+	});
+});
+
+describe("a short-code claim", () => {
+	const claim = {
+		type: "SYNC_SHORT_CODE_CLAIM",
+		payload: { room: "4821", secret: "73914562830", relayUrl: null },
+	};
+
+	it("is taken only from the extension's own pages", async () => {
+		stubChrome();
+		expect(extensionOnlyHandlers.has(await handler("SYNC_SHORT_CODE_CLAIM"))).toBe(true);
+	});
+
+	it("goes to the sync host, keeping the event page awake until it answers", async () => {
+		stubChrome();
+		sendToOffscreen.mockImplementation(async () => {
+			expect(keepalive.keepEventPageAlive).toHaveBeenCalled();
+			expect(keepalive.releaseEventPage).not.toHaveBeenCalled();
+			return { ok: true, data: "bramble-pair-1.e30=" } as never;
+		});
+		const res = await (await handler("SYNC_SHORT_CODE_CLAIM"))(claim);
+		expect(res).toEqual({ ok: true, data: "bramble-pair-1.e30=" });
+		expect(sendToOffscreen).toHaveBeenCalledWith(claim);
+		expect(keepalive.releaseEventPage).toHaveBeenCalledOnce();
+	});
+
+	it("lets the event page sleep again when the claim fails", async () => {
+		stubChrome();
+		sendToOffscreen.mockImplementation(async () => {
+			throw new Error("offscreen gone");
+		});
+		await expect((await handler("SYNC_SHORT_CODE_CLAIM"))(claim)).rejects.toThrow("offscreen gone");
+		expect(keepalive.releaseEventPage).toHaveBeenCalledOnce();
+	});
+
+	it("leaves the event page awake for whatever kept it awake before", async () => {
+		stubChrome();
+		keepalive.eventPageKeptAlive.mockReturnValueOnce(true);
+		sendToOffscreen.mockResolvedValue({ ok: true, data: "bramble-pair-1.e30=" } as never);
+		await (await handler("SYNC_SHORT_CODE_CLAIM"))(claim);
+		expect(keepalive.releaseEventPage).not.toHaveBeenCalled();
 	});
 });

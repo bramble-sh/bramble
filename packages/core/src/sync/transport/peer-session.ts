@@ -61,6 +61,8 @@ export interface MeshSessionOptions {
 	/** WebRTC only, direct or by TURN, never relay-forwarded through the signalling relay. For
 	 * the blob session. See MeshOptions.webrtcOnly. */
 	webrtcOnly?: boolean;
+	/** See MeshOptions.relayOnly. Also skips the ICE fetch, which would mint TURN for nothing. */
+	relayOnly?: boolean;
 	/** See MeshOptions.onPeerState. */
 	onPeerState?: MeshOptions["onPeerState"];
 	/** Handle one authenticated peer (run the handshake + the role's phase). */
@@ -112,9 +114,10 @@ export async function startMeshSession(opts: MeshSessionOptions): Promise<MeshSe
 		// Asked for at each new connection, reconnects included: the inviter may wait longer than a
 		// credential lives, and a mesh outlives many. Per session and per peer, a young answer is
 		// reused for that peer's next connection (ice-cache.ts).
-		getIceServers: iceFor,
+		getIceServers: opts.relayOnly ? undefined : iceFor,
 		epochRooms: opts.epochRooms,
 		webrtcOnly: opts.webrtcOnly,
+		relayOnly: opts.relayOnly,
 		onPeerState: opts.onPeerState,
 		onStatus: opts.report,
 		onPeer: (peer) => void opts.onPeer(peer).catch((e) => opts.report(`peer error: ${String(e)}`)),

@@ -40,6 +40,11 @@ export function keepEventPageAlive(suspends: boolean, maxMs = DEFAULT_MAX_MS): v
 	}, PING_MS);
 }
 
+/** Whether something is keeping the event page awake right now. */
+export function eventPageKeptAlive(): boolean {
+	return timer !== null;
+}
+
 /** Stop keeping the event page alive; lets it suspend normally again. Safe to call when inactive. */
 export function releaseEventPage(): void {
 	if (timer) {

@@ -3,6 +3,7 @@ import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Platform } from "../context/PlatformContext";
 import { encodePairingCode } from "../sync/enrollment";
+import { formatShortCode, SHORT_CODE_MISMATCH } from "../sync/short-code";
 import { mountVaultActions } from "../test/vault-harness";
 import { VAULT_REGISTRY_KEY, type VaultRegistry } from "../vault/vault-registry";
 
@@ -283,5 +284,139 @@ describe("a join handed over by the desktop app", () => {
 		expect(platform.shell.startEnrollJoin).toHaveBeenCalledWith(
 			expect.objectContaining({ viaLink: true }),
 		);
+	});
+});
+
+describe("joining with a short code", () => {
+	const SHORT = { room: "4821", secret: "73914562830", relayUrl: null };
+	const typed = formatShortCode(SHORT);
+	const withTypo = `${typed.slice(0, -1)}${(Number(typed.at(-1)) + 1) % 10}`;
+
+	function joinable(claim: (code: unknown) => Promise<string>) {
+		const made = makePlatform();
+		const claimShortCode = vi.fn(claim);
+		Object.assign(made.platform.shell, {
+			claimShortCode,
+			syncDevicePublicKey: vi.fn(async () => "bWU="),
+			onSyncEvent: vi.fn(() => () => {}),
+		});
+		Object.assign(made.platform.storage, { removeMeta: vi.fn(async () => {}) });
+		return { ...made, claimShortCode };
+	}
+
+	it("claims the full code and joins with it", async () => {
+		const { platform, claimShortCode } = joinable(async () => CODE);
+		const getActions = mountVaultActions(platform);
+		await act(async () => {});
+
+		await act(async () => {
+			void getActions().startJoin(typed, { kind: "password", password: "pw" });
+		});
+		await act(async () => {});
+
+		expect(claimShortCode).toHaveBeenCalledWith(SHORT);
+		expect(platform.shell.startEnrollJoin).toHaveBeenCalledWith(
+			expect.objectContaining({ psk: "cHNr", groupKeyB64: "Z3JvdXA=" }),
+		);
+	});
+
+	it("stops at a typo before asking the other device", async () => {
+		const { platform, storage, claimShortCode } = joinable(async () => CODE);
+		const getActions = mountVaultActions(platform);
+		await act(async () => {});
+
+		await act(async () => {
+			await expect(
+				getActions().startJoin(withTypo, { kind: "password", password: "pw" }),
+			).rejects.toThrow("That code has a typo. Check it against your other device.");
+		});
+		expect(claimShortCode).not.toHaveBeenCalled();
+		expect(createdLabels(storage)).toEqual([]);
+	});
+
+	it("creates no vault when the claim fails", async () => {
+		const { platform, storage } = joinable(async () => {
+			throw new Error(SHORT_CODE_MISMATCH);
+		});
+		const getActions = mountVaultActions(platform);
+		await act(async () => {});
+
+		await act(async () => {
+			await expect(
+				getActions().startJoin(typed, { kind: "password", password: "pw" }),
+			).rejects.toThrow(SHORT_CODE_MISMATCH);
+		});
+		expect(createdLabels(storage)).toEqual([]);
+	});
+
+	it("says the other device is out of reach when the claim fails some other way", async () => {
+		const { platform } = joinable(async () => {
+			throw new Error("no response from offscreen");
+		});
+		const getActions = mountVaultActions(platform);
+		await act(async () => {});
+
+		await act(async () => {
+			await expect(
+				getActions().startJoin(typed, { kind: "password", password: "pw" }),
+			).rejects.toThrow(
+				"Couldn't reach your other device. Check the code, including anything after @, and that Add a device is still open there.",
+			);
+		});
+	});
+
+	it("says a claimed code has expired", async () => {
+		const expired = encodePairingCode({
+			v: 1,
+			groupKey: "Z3JvdXA=",
+			inviterPub: "cHVi",
+			psk: "cHNr",
+			relay: "wss://relay.example",
+			// Past the minute a joiner allows for a fast clock.
+			exp: Date.now() - 10 * 60_000,
+		});
+		const { platform, storage } = joinable(async () => expired);
+		const getActions = mountVaultActions(platform);
+		await act(async () => {});
+
+		await act(async () => {
+			await expect(
+				getActions().startJoin(typed, { kind: "password", password: "pw" }),
+			).rejects.toThrow("That pairing code has expired. Generate a new one and try again.");
+		});
+		expect(createdLabels(storage)).toEqual([]);
+	});
+
+	it("forgets the fetched code once the join is done", async () => {
+		const { platform, storage, claimShortCode } = joinable(async () => CODE);
+		const meta: Record<string, unknown> = {
+			[VAULT_REGISTRY_KEY]: { vaults: [{ id: "v-home", label: "", createdAt: 1 }] },
+			"sync.group:v-home": { groupKey: "Z3JvdXA=" },
+		};
+		storage.getMeta.mockImplementation((async (k: string) => meta[k]) as never);
+		const getActions = mountVaultActions(platform);
+		await act(async () => {});
+
+		for (let i = 0; i < 2; i++) {
+			await act(async () => {
+				await getActions().startJoin(typed, { kind: "password", password: "pw" }, undefined, {
+					openIfHeld: true,
+				});
+			});
+		}
+		expect(claimShortCode).toHaveBeenCalledTimes(2);
+	});
+
+	it("asks for the full code on a device that can't claim one", async () => {
+		const { platform, storage } = makePlatform();
+		const getActions = mountVaultActions(platform);
+		await act(async () => {});
+
+		await act(async () => {
+			await expect(
+				getActions().startJoin(typed, { kind: "password", password: "pw" }),
+			).rejects.toThrow("This device can't use short codes yet. Use the full code.");
+		});
+		expect(createdLabels(storage)).toEqual([]);
 	});
 });

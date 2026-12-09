@@ -72,7 +72,7 @@ import {
 	sendSyncFrame,
 	setEnrollFrameSink,
 } from "./desktop-link";
-import { keepEventPageAlive, releaseEventPage } from "./event-page-keepalive";
+import { eventPageKeptAlive, keepEventPageAlive, releaseEventPage } from "./event-page-keepalive";
 import { sendToOffscreen, setInProcessSyncBridge, useOffscreenDoc } from "./offscreen-client";
 import { extensionOnly, type MessageEnvelope, on } from "./router";
 import { witnessStamps } from "./sync-clock";
@@ -179,6 +179,21 @@ const withDeviceKey = async (message: {
 };
 on("SYNC_ENROLL_INVITE", extensionOnly(withDeviceKey));
 on("SYNC_ENROLL_JOIN", extensionOnly(withDeviceKey));
+
+// Fetching the full code for a short one can take a minute (another joiner may hold the inviter).
+on(
+	"SYNC_SHORT_CODE_CLAIM",
+	extensionOnly(async (message) => {
+		// An invite or a mailbox fetch may already hold it; their wait isn't over when this one is.
+		const held = eventPageKeptAlive();
+		keepEventPageAlive(syncHostSuspends);
+		try {
+			return await sendToOffscreen(message);
+		} finally {
+			if (!held) releaseEventPage();
+		}
+	}),
+);
 
 // The user's answer to the pairing prompt, and a read-back for a popup that was closed and
 // reopened while the host was still holding a joiner. Pure forwarding: the pending approval

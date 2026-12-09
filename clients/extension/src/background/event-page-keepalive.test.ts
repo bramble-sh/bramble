@@ -57,4 +57,17 @@ describe("event-page keepalive", () => {
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(getPlatformInfo).toHaveBeenCalledTimes(1); // stays stopped
 	});
+
+	it("says whether something is keeping the page awake", async () => {
+		stubChrome();
+		const { eventPageKeptAlive, keepEventPageAlive, releaseEventPage } = await load();
+
+		expect(eventPageKeptAlive()).toBe(false);
+		keepEventPageAlive(false);
+		expect(eventPageKeptAlive()).toBe(false);
+		keepEventPageAlive(true, 30_000);
+		expect(eventPageKeptAlive()).toBe(true);
+		releaseEventPage();
+		expect(eventPageKeptAlive()).toBe(false);
+	});
 });

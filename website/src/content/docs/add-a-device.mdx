@@ -30,6 +30,11 @@ keywords:
   - share the code
   - send the code to my computer
   - code disappears when I switch apps
+  - short code
+  - 16-digit code
+  - type the code
+  - Show full code
+  - Enter code instead
 updatedDate: 2026-11-07
 ---
 
@@ -44,7 +49,7 @@ updatedDate: 2026-11-07
 
 1. Open <Since commit="62e3aa81">**Settings → Sync → Devices** and choose **Add a device**.</Since><Until commit="62e3aa81">**Settings → Sync**. Under **Device sync**, choose **Add a device**.</Until>
 2. Enter your master password and choose **Continue**.
-3. Bramble shows a QR code and a text code. Keep this screen open: the code lasts 3 minutes. Locking Bramble ends it.
+3. Bramble shows a QR code<Since commit="62709a1e"> and a 16-digit code under it</Since><Until commit="62709a1e"> and a text code</Until>. Keep this screen open: the code lasts 3 minutes. Locking Bramble ends it.
 
 <Callout type="warning" title="Keep the code private">
 Anyone who sees the code while it's on screen could try to join with it. Show it only to the device you're adding. [Why this matters](/docs/pairing-code-safety).
@@ -56,21 +61,21 @@ Anyone who sees the code while it's on screen could try to join with it. Show it
 <div slot="mobile">
 
 1. Open Bramble, choose **Create your vault**, then the **Join a device** tab. If this phone already has a vault, choose **Create another vault** on the unlock screen first.
-2. Choose **Scan QR code** and point the camera at the code. Or choose **Paste code instead** and paste the text code.
+2. Choose **Scan QR code** and point the camera at the code. Or choose <Since commit="62709a1e">**Enter code instead** and type the 16-digit code</Since><Until commit="62709a1e">**Paste code instead** and paste the text code</Until>.
 3. Enter the master password of the device that made the code, and choose **Join vault**.
 
 </div>
 <div slot="computer">
 
 1. Open the Bramble browser extension or desktop app, choose **Create your vault**, then the **Join a device** tab. If it already has a vault, choose **Create another vault** on the unlock screen first.<Since commit="62e3aa81" on="chromium firefox"> In the browser extension, you can also choose **Join a device** in **Settings → Sync → Devices**.</Since>
-2. Paste the text code into **Pairing code**. On the other device, **Copy** puts the code on the clipboard.
+2. <Since commit="62709a1e">Type the 16-digit code into **Pairing code**. If it ends in **@** and an address, type that too.</Since><Until commit="62709a1e">Paste the text code into **Pairing code**. On the other device, **Copy** puts the code on the clipboard.</Until>
 3. Enter the master password of the device that made the code, and choose **Join vault**.
 
 </div>
 </PlatformTabs>
 
 <Callout type="tip">
-Adding a computer while your vault is only on your phone? The computer can't scan, so copy the code on the phone and paste it on the computer. Apple's Universal Clipboard does this between an iPhone and a Mac. Or choose **Share** to send it to yourself, by email for example. Copying or sharing it keeps Bramble unlocked while you send it, even with auto-lock set to **Immediate**.
+<Since commit="62709a1e">A device on an older version of Bramble can't take the 16-digit code. Choose **Show full code (for older versions)**, then **Copy**, or **Share** to send it to yourself.</Since><Until commit="62709a1e">Adding a computer while your vault is only on your phone? The computer can't scan, so copy the code on the phone and paste it on the computer. Apple's Universal Clipboard does this between an iPhone and a Mac. Or choose **Share** to send it to yourself, by email for example.</Until> Copying or sharing it keeps Bramble unlocked while you send it, even with auto-lock set to **Immediate**.
 </Callout>
 
 ## Check the symbols

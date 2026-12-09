@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
+import { fullCode } from "../sync/fixtures";
 import { adbReverse, expect, test } from "./fixtures";
 
 // Pairing proves the master password (docs/p2p-sync-revocation-hardening.md, "Pairing proves the
@@ -45,14 +46,14 @@ async function inviteFrom(page: Page): Promise<string> {
 		.click();
 	await page.locator('input[type="password"]').first().fill(STRONG_PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	return page.locator("textarea[readonly]").inputValue();
+	return fullCode(page);
 }
 
 async function joinWith(page: Page, code: string, password: string): Promise<void> {
 	await page.getByRole("button", { name: /Join a device/i }).click();
-	const paste = page.getByRole("button", { name: /Paste code instead/i });
+	const paste = page.getByRole("button", { name: /Enter code instead/i });
 	if (await paste.isVisible().catch(() => false)) await paste.click();
-	await page.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+	await page.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 	await page.getByLabel(/Master password/i).fill(password);
 	await page.getByRole("button", { name: /Join vault/i }).click();
 }

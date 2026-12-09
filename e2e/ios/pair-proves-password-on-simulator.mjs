@@ -15,7 +15,7 @@
 //     node e2e/ios/pair-proves-password-on-simulator.mjs
 
 import { rmSync } from "node:fs";
-import { connectApp, launchExtension } from "./simulator.mjs";
+import { connectApp, fullCode, launchExtension } from "./simulator.mjs";
 
 const PW = "Zx9-mQ2-vLp7-wK4-tR8";
 const WRONG_PW = "Not-the-same-password-9!";
@@ -41,14 +41,14 @@ async function extensionInvites(ext) {
 	await page.getByRole("button", { name: /^Add a device$/i }).last().click();
 	await page.locator('input[type="password"]').first().fill(PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	return { page, code: await page.locator("textarea[readonly]").inputValue() };
+	return { page, code: await fullCode(page) };
 }
 
 async function appJoins(app, code, password) {
 	if (await app.call("has", "Create your vault")) await app.call("click", "Create your vault");
 	await app.clickWhenThere("^Join a device");
-	if (await app.call("has", "Paste code instead")) await app.call("click", "Paste code instead");
-	await app.until("the code field", () => app.call("fill", "Paste the code from your other device", code));
+	if (await app.call("has", "Enter code instead")) await app.call("click", "Enter code instead");
+	await app.until("the code field", () => app.call("fill", "Type the 16-digit code", code));
 	await app.until("the password field", () => app.call("fill", "Master password", password));
 	await app.clickWhenThere("^Join vault");
 }
@@ -86,6 +86,7 @@ try {
 		await app.until("the vault", () => app.call("has", "^Lock vault"), 60_000);
 		await app.clickWhenThere("^Settings");
 		await app.clickWhenThere("^Sync$");
+		await app.clickWhenThere("^Devices");
 		await app.clickWhenThere("^Add a device$");
 		await app.until("the invite password", () => app.call("fillPassword", PW));
 		await app.clickWhenThere("^Continue$");
@@ -95,9 +96,9 @@ try {
 		const page = await ext.context.newPage();
 		await page.goto(`chrome-extension://${ext.id}/options.html`);
 		await page.getByRole("button", { name: /Join a device/i }).click();
-		const paste = page.getByRole("button", { name: /Paste code instead/i });
+		const paste = page.getByRole("button", { name: /Enter code instead/i });
 		if (await paste.isVisible().catch(() => false)) await paste.click();
-		await page.getByPlaceholder(/Paste the code from your other device/i).fill(code);
+		await page.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 		await page.getByLabel(/Master password/i).fill(PW);
 		await page.getByRole("button", { name: /Join vault/i }).click();
 
