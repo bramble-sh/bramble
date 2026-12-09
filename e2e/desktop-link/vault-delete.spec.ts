@@ -33,7 +33,7 @@ test("a vault deleted in Settings leaves the list (#261)", async ({ desktop }) =
 	const picker = await desk<string>(`
 		await front();
 		await waitFor(() => /Choose a vault to unlock|Enter your master password/.test(text()), 10000);
-		if (find(/^Choose a different vault$/)) await click(/^Choose a different vault$/);
+		if (find(/choose a different vault$/i)) await click(/choose a different vault$/i);
 		return text();
 	`);
 	expect(picker).not.toContain("Doomed");
@@ -49,8 +49,8 @@ test("a closed vault is deleted from the unlock screen, by name, without opening
 	await desk(`
 		await front();
 		await click(/^Lock vault$/);
-		await waitFor(() => find(/^Choose a different vault$/) || /Choose a vault to unlock/.test(text()));
-		if (find(/^Choose a different vault$/)) await click(/^Choose a different vault$/);
+		await waitFor(() => find(/choose a different vault$/i) || /Choose a vault to unlock/.test(text()));
+		if (find(/choose a different vault$/i)) await click(/choose a different vault$/i);
 	`);
 	await desk(`
 		await front();

@@ -53,7 +53,7 @@ async function desktopFinishImport(count: number): Promise<string[]> {
 		await click(/Import ${count} items/);
 		await waitFor(() => /Imported ${count} items/.test(text()), 20000);
 		await click(/^Done$/);
-		await waitFor(() => /Items \\(${count}\\)/.test(text()));
+		await waitFor(() => /\\b${count} items\\b/.test(text()));
 		return [...document.querySelectorAll('[aria-label^="Holds "]')]
 			.map((el) => el.getAttribute("aria-label"))
 			.sort();

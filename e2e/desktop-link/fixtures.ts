@@ -193,7 +193,7 @@ async function setUpDesktopVault(): Promise<void> {
 		await fill("input[name=username]", "octocat@example.com");
 		await fill('input[type="password"]', "Desk-only-pw-123");
 		await click(/^Save Login$/);
-		await waitFor(() => /Items \\(1\\)/.test(text()));
+		await waitFor(() => /\\b1 item\\b/.test(text()));
 	`);
 	// After the vault exists: creating it resets the relay (see e2e/sync/fixtures.ts).
 	await desk(`

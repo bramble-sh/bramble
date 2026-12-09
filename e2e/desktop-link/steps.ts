@@ -123,10 +123,10 @@ export async function desktopCreateAnotherVault(name: string): Promise<void> {
 		await click(/^Lock vault$/);
 		// One vault: the unlock screen offers it. Several: the picker does, in its own words.
 		const create = /^Create (another|new) vault$/;
-		await waitFor(() => find(create) || find(/^Choose a different vault$/));
-		if (!find(create)) await click(/^Choose a different vault$/);
+		await waitFor(() => find(create) || find(/choose a different vault$/i));
+		if (!find(create)) await click(/choose a different vault$/i);
 		await click(create);
-		await fill("#vault-name", ${JSON.stringify(name)});
+		await fillLabel(/^Vault name/, ${JSON.stringify(name)});
 		await fillPasswords(${JSON.stringify(DESKTOP_PW)});
 		await click(/^Create vault$/);
 		await click(/I've saved it/);
@@ -134,12 +134,14 @@ export async function desktopCreateAnotherVault(name: string): Promise<void> {
 	`);
 }
 
-/** Point the open vault at the local relay: a new vault starts on the hosted one. */
+/** Point the open vault at the local relay, from the Devices page's Advanced: a new vault starts
+ * on the hosted one. */
 export async function desktopUseLocalRelay(): Promise<void> {
 	await desk(`
 		await front();
 		await click(/^Settings$/);
 		await click(/^Sync$/);
+		await click(/^Devices/);
 		await click(/^Advanced$/);
 		await fillLabel(/Nostr relay URL/, ${JSON.stringify(RELAY_URL)});
 		await fillLabel(/TURN \\/ ICE servers URL/, "");
@@ -152,7 +154,7 @@ export async function desktopOpenVault(title: string): Promise<void> {
 	await desk(`
 		await front();
 		await click(/^Lock vault$/);
-		await click(/^Choose a different vault$/);
+		await click(/choose a different vault$/i);
 		// Each row reads initials, title, then the date it was made.
 		await click(new RegExp(${JSON.stringify(title)}));
 		await fillPasswords(${JSON.stringify(DESKTOP_PW)});
