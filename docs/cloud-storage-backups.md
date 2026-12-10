@@ -275,6 +275,13 @@ tested: `readPickedBackup` classifies the file, and `commitRestore` runs once th
 is verified, in a fixed order (record, vault, attachments, unlock) so the restored vault
 never opens with its files missing.
 
+The password is checked by opening the backup's vault (`checkBackupPassword`), which also
+counts the attachments its list names that the file does not carry. A backup made from a
+rewritten list, or a vault file restored on its own, comes through with those missing, and
+the finished screen says how many and that an older backup may have them, even when
+embedded in vault setup, which otherwise moves straight on. Where the vault won't open that
+way, only the password slot is checked and nothing is counted.
+
 ### Backups with attachments
 
 A vault with [file attachments](file-attachments.md) is backed up as **one
@@ -320,6 +327,18 @@ refuse loudly, never to drop data quietly.
   its key, so it is exactly right. Anything else waits for an unlock. An empty store says
   nothing on its own, because synced records can name files that never arrived; treating
   it as "no attachments" would upload a vault without them.
+
+  The list sits in plain storage that anything running as the user can rewrite, and a
+  shorter one would send a vault up without attachments, stamped a success, for keep-N to
+  retire the complete snapshots with. So it is stored with an HMAC-SHA256 tag over the vault
+  id, the vault hash and the hashes, and a list counts only with a tag that checks. The key
+  (`storedTagKey`) is kept out of that storage: the desktop's in the OS credential store
+  (`backup.attachmentListKey`), the extension's in `storage.session`, mobile's in process
+  memory. Where none is to be had, nothing is cached and a locked vault waits. A list from
+  before the key, or from an earlier browser or app session where the key is session-held,
+  does not count; the next unlock writes a new one. What this does not cover: on Linux and
+  Windows any process running as the user can read the desktop's key from the credential
+  store, as it can the credentials beside it.
 - **Every writer packs the same way.** The scheduled runner, "Back up now" and "Export a
   backup" all go through `planBackup` and store the same fingerprint (the vault's hash
   plus the attachment hashes), so a manual backup is not followed by a redundant
@@ -862,7 +881,7 @@ bad property for a feature whose whole promise is that it works while you are no
 **Dropbox on desktop.** The OAuth connect is extension-only (`shell.connectBackupOAuth`), so the
 desktop shows the S3 and WebDAV tiles and hides one-click sign-in.
 
-**The extension's cross-vault credential fallback is temporary by design.** `decryptSecrets` tries
+**The extension's cross-vault credential fallback is temporary by design.** `openCreds` tries
 every resident vek because targets migrated off the device-global list were wrapped under whichever
 vault happened to be active then. Once those have aged out (every migrated target re-saved, or
 gone), it should be narrowed to the owning vault, which is what a per-vault model should mean.

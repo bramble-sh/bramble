@@ -1,4 +1,7 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { expect, test } from "./fixtures";
 import {
 	createVault,
@@ -170,6 +173,7 @@ test("an exported backup carries the attachment into the vault it restores", asy
 	await restore.locator('input[type="password"]').first().fill(STRONG_PW);
 	await restore.getByRole("button", { name: /Restore vault/i }).click();
 	await expect(restore.getByRole("heading", { name: /Vault added/i })).toBeVisible();
+	await expect(restore.getByText(/isn't in this backup/)).toHaveCount(0);
 
 	// Open the restored vault and read the file back out of its own store. Restoring locked this
 	// popup, and it reads the vault list when it opens, so reopen it as a user would.
@@ -182,4 +186,46 @@ test("an exported backup carries the attachment into the vault it restores", asy
 	await popup.getByRole("button", { name: "Open attachment" }).click();
 	const saved = readFileSync((await (await downloading).path()) as string);
 	expect(saved.equals(BODY)).toBe(true);
+});
+
+// A backup that went up without its attachments (made while the vault was locked, from a list
+// that was wrong) still restores, and says what it is missing while the file is still to hand.
+test("restoring a backup without the attachments its vault lists says so", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await openExampleLogin(context, extensionId, { detached: true });
+	await popup.locator('input[type="file"]').setInputFiles({
+		name: "deed.pdf",
+		mimeType: "application/pdf",
+		buffer: BODY,
+	});
+	await expect(popup.getByText("deed.pdf")).toBeVisible();
+	await popup.getByRole("button", { name: "Go back" }).click();
+	await gotoBackups(popup);
+	const exporting = popup.waitForEvent("download");
+	await popup.getByRole("button", { name: "Export an encrypted backup" }).click();
+	const archive = (await (await exporting).path()) as string;
+	// Just the vault, as a backup without its attachments would be.
+	const bare = path.join(mkdtempSync(path.join(tmpdir(), "bramble-bare-")), "bare.bramble");
+	writeFileSync(bare, execFileSync("unzip", ["-p", archive, "vault.bramble"]));
+
+	const note = "1 attachment the vault lists isn't in this backup";
+	const restore = await context.newPage();
+	await restore.goto(`${optionsUrl(extensionId)}?screen=restore`);
+	await restore.locator('input[type="file"]').setInputFiles(bare);
+	await restore.locator('input[type="password"]').first().fill(STRONG_PW);
+	await restore.getByRole("button", { name: /Restore vault/i }).click();
+	await expect(restore.getByRole("heading", { name: /Vault added/i })).toBeVisible();
+	await expect(restore.getByText(note, { exact: false })).toBeVisible();
+
+	// Restoring from Add a vault, which otherwise moves straight on, stops to say so too.
+	const adding = await context.newPage();
+	await adding.goto(optionsUrl(extensionId));
+	await adding.getByRole("button", { name: /Restore from backup/i }).click();
+	await adding.locator('input[type="file"]').setInputFiles(bare);
+	await adding.locator('input[type="password"]').first().fill(STRONG_PW);
+	await adding.getByRole("button", { name: /Restore vault/i }).click();
+	await expect(adding.getByText(note, { exact: false })).toBeVisible();
+	await expect(adding.getByRole("button", { name: "Done" })).toBeVisible();
 });

@@ -1,5 +1,4 @@
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { fakeWebDav } from "./fake-webdav";
 import { expect, test } from "./fixtures";
 import {
 	backgroundWorker,
@@ -15,79 +14,13 @@ import {
 // sealed with them, so rewriting it in storage sends the next backup nowhere, and the credentials
 // with it, rather than to whatever server it names.
 
-/** A WebDAV server that keeps what is put to it, and every request it was sent. */
-async function davServer() {
-	const files = new Map<string, number>();
-	const requests: { method: string; path: string; auth?: string }[] = [];
-	const server: Server = createServer((req, res) => {
-		const body: Buffer[] = [];
-		req.on("data", (c: Buffer) => body.push(c));
-		req.on("end", () => {
-			const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
-			requests.push({ method: req.method ?? "", path, auth: req.headers.authorization });
-			res.setHeader("Access-Control-Allow-Origin", "*");
-			res.setHeader("Access-Control-Allow-Methods", "GET, PUT, MKCOL, MOVE, PROPFIND, DELETE");
-			res.setHeader("Access-Control-Allow-Headers", "*");
-			switch (req.method) {
-				case "OPTIONS":
-					res.writeHead(204).end();
-					return;
-				case "MKCOL":
-					res.writeHead(201).end();
-					return;
-				case "PUT":
-					files.set(path, Buffer.concat(body).length);
-					res.writeHead(201).end();
-					return;
-				case "MOVE": {
-					const to = decodeURIComponent(new URL(String(req.headers.destination)).pathname);
-					files.set(to, files.get(path) ?? 0);
-					files.delete(path);
-					res.writeHead(201).end();
-					return;
-				}
-				case "DELETE":
-					files.delete(path);
-					res.writeHead(204).end();
-					return;
-				case "PROPFIND": {
-					const listed =
-						req.headers.depth === "0"
-							? [...files].filter(([name]) => name === path)
-							: [...files].filter(([name]) => name.startsWith(path));
-					const responses = listed
-						.map(
-							([name, size]) =>
-								`<d:response><d:href>${encodeURI(name)}</d:href><d:propstat><d:prop><d:getcontentlength>${size}</d:getcontentlength></d:prop></d:propstat></d:response>`,
-						)
-						.join("");
-					res
-						.writeHead(207, { "Content-Type": "application/xml" })
-						.end(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">${responses}</d:multistatus>`);
-					return;
-				}
-				default:
-					res.writeHead(405).end();
-			}
-		});
-	});
-	await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-	const { port } = server.address() as AddressInfo;
-	return {
-		url: `http://127.0.0.1:${port}/dav/`,
-		requests,
-		snapshots: () => [...files.keys()].filter((name) => /\/bramble-[^/]*\.bramble$/.test(name)),
-		close: () => new Promise((done) => server.close(done)),
-	};
-}
-
 test("a backup target's address can't be changed without its credentials", async ({
 	context,
 	extensionId,
 }) => {
 	test.setTimeout(180_000);
-	const own = await davServer();
-	const other = await davServer();
+	const own = await fakeWebDav();
+	const other = await fakeWebDav();
 	try {
 		await createVault(await context.newPage(), extensionId);
 		const popup = await context.newPage();

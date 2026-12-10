@@ -2,7 +2,7 @@ import { zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
 import type { FileAdapter } from "../adapters/files";
 import { memoryBlobStore, sha256Hex } from "../test/memory-blob-store";
-import { fill, testVaultBytes } from "../test/vault-fixtures";
+import { fileRecord, fill, testVaultBytes } from "../test/vault-fixtures";
 import {
 	encodeVaultBlob,
 	LEN_HMAC_SECRET_SALT,
@@ -14,7 +14,12 @@ import {
 	SLOT_KIND_WEBAUTHN,
 } from "../vault-format";
 import { VAULT_ENTRY } from "./archive";
-import { commitRestore, fileSource, readPickedBackup as readSource } from "./restore";
+import {
+	checkBackupPassword,
+	commitRestore,
+	fileSource,
+	readPickedBackup as readSource,
+} from "./restore";
 import { bytesSource } from "./zip";
 
 const readPickedBackup = (bytes: Uint8Array) => readSource(bytesSource(bytes));
@@ -195,5 +200,73 @@ describe("commitRestore", () => {
 		const outcome = await commitRestore(h.deps, read.picked, "pw");
 		expect(h.calls).not.toContain("receive");
 		expect(outcome).toEqual({ addedNew: true, restored: 0, rejected: 0, unstorable: 0 });
+	});
+});
+
+// A backup made while its vault was locked carries what a cached list named. The restore is where a
+// short one has to show, because its vault still lists every file.
+describe("checkBackupPassword", () => {
+	const listing = (hashes: string[]) =>
+		JSON.stringify({
+			entries: [],
+			tombstones: [],
+			files: hashes.map((hash, i) => fileRecord({ id: `f${i}`, hash })),
+		});
+
+	async function picked(carried: Uint8Array[]) {
+		const archive = await archiveWith(carried);
+		const read = await readPickedBackup(archive.bytes);
+		if (!read.ok) throw new Error(read.reason);
+		return { picked: read.picked, hashes: archive.hashes };
+	}
+
+	it("counts what the vault lists and the backup doesn't carry", async () => {
+		const { picked: p, hashes } = await picked([fill(8, 1)]);
+		const crypto = {
+			openPortableVault: vi.fn(async () => listing([...hashes, "b".repeat(64), "c".repeat(64)])),
+			verifyPasswordSlot: vi.fn(async () => true),
+		};
+		expect(await checkBackupPassword(crypto, p, "pw")).toEqual({ notCarried: 2 });
+		expect(crypto.verifyPasswordSlot).not.toHaveBeenCalled();
+	});
+
+	it("counts nothing for a whole backup", async () => {
+		const { picked: p, hashes } = await picked([fill(8, 1), fill(8, 2)]);
+		const crypto = {
+			openPortableVault: vi.fn(async () => listing(hashes)),
+			verifyPasswordSlot: vi.fn(async () => true),
+		};
+		expect(await checkBackupPassword(crypto, p, "pw")).toEqual({ notCarried: 0 });
+	});
+
+	it("refuses a wrong password", async () => {
+		const { picked: p } = await picked([]);
+		const crypto = {
+			openPortableVault: vi.fn(async () => null),
+			verifyPasswordSlot: vi.fn(async () => true),
+		};
+		expect(await checkBackupPassword(crypto, p, "pw")).toBe(false);
+	});
+
+	it("only checks the password where the vault won't open this way", async () => {
+		const { picked: p } = await picked([]);
+		expect(
+			await checkBackupPassword({ verifyPasswordSlot: vi.fn(async () => true) }, p, "pw"),
+		).toEqual({ notCarried: null });
+		expect(
+			await checkBackupPassword({ verifyPasswordSlot: vi.fn(async () => false) }, p, "pw"),
+		).toBe(false);
+		const failing = {
+			openPortableVault: vi.fn(async () => {
+				throw new Error("not available");
+			}),
+			verifyPasswordSlot: vi.fn(async () => true),
+		};
+		expect(await checkBackupPassword(failing, p, "pw")).toEqual({ notCarried: null });
+		const unreadable = {
+			openPortableVault: vi.fn(async () => "not a vault"),
+			verifyPasswordSlot: vi.fn(async () => true),
+		};
+		expect(await checkBackupPassword(unreadable, p, "pw")).toEqual({ notCarried: null });
 	});
 });

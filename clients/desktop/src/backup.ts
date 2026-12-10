@@ -22,6 +22,7 @@ import {
 	keyVaultIdFor,
 	metaListCache,
 	migrateBackupTargetsToVaults,
+	storedTagKey,
 	targetPrefixFor,
 	toProviderConfig,
 } from "@core/backup/config";
@@ -78,6 +79,14 @@ async function listVaults(): Promise<VaultBackup[]> {
 
 let running = false;
 
+// Tags each vault's cached attachment list, from the OS credential store: the list itself sits in
+// a plain file, and a locked vault's backup carries what it names (see metaListCache).
+const LIST_TAG_KEY = "backup.attachmentListKey";
+const listTagKey = storedTagKey({
+	get: () => invoke<string | null>("secure_get", { key: LIST_TAG_KEY }),
+	set: (value) => invoke("secure_set", { key: LIST_TAG_KEY, value }),
+});
+
 /** Run whatever is due. Safe to call at any time; it no-ops unless a target is due and changed. */
 export async function runDueBackups(): Promise<void> {
 	if (running) return;
@@ -89,7 +98,7 @@ export async function runDueBackups(): Promise<void> {
 			// One VEK in the shell, the active vault's; any other vault's list cannot be read, and
 			// is the one cached at its last unlock, valid only while its bytes are unchanged.
 			decryptWithVek: (iv, ct) => desktopCrypto.decryptWithVek(iv, ct),
-			listCache: metaListCache(desktopStorage, vault.id),
+			listCache: metaListCache(desktopStorage, vault.id, listTagKey),
 		}),
 	);
 	try {

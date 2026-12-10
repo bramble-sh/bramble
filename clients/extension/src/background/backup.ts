@@ -14,6 +14,7 @@ import {
 	keyVaultIdFor,
 	metaListCache,
 	migrateBackupTargetsToVaults,
+	storedTagKey,
 	targetPrefixFor,
 	toProviderConfig,
 	type WrappedCreds,
@@ -119,6 +120,16 @@ async function openCreds(vaultId: string, creds: WrappedCreds): Promise<OpenedCr
 	return null;
 }
 
+// Tags each vault's cached attachment list. Session storage is memory only, so nothing that writes
+// the profile on disk can read it; a list from an earlier browser session is not trusted, and a
+// locked vault waits until it is next unlocked (see metaListCache).
+const LIST_TAG_KEY = "backup.attachmentListKey";
+const listTagKey = storedTagKey({
+	get: async () =>
+		(await api.storage.session.get(LIST_TAG_KEY))[LIST_TAG_KEY] as string | undefined,
+	set: (value) => api.storage.session.set({ [LIST_TAG_KEY]: value }),
+});
+
 let running = false;
 
 /** Every registered vault's sealed blob. Backups copy the encrypted blob (no VEK needed), so a
@@ -165,7 +176,7 @@ export async function runDueBackups(
 				if (!dec.ok || typeof dec.data !== "string") throw new Error(dec.error ?? "locked");
 				return dec.data;
 			},
-			listCache: metaListCache(extensionStorage, vault.id),
+			listCache: metaListCache(extensionStorage, vault.id, listTagKey),
 		}),
 	);
 	try {

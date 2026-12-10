@@ -2,6 +2,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { ArchiveRestore, ArrowLeft, Loader2, LockIcon, Tag, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
+	checkBackupPassword,
 	commitRestore,
 	fileSource,
 	type PickedBackup,
@@ -12,8 +13,6 @@ import {
 import { usePlatform } from "../../../context/PlatformContext";
 import { useVault } from "../../../hooks/useVault";
 import { useVaultRegistry } from "../../../hooks/useVaultRegistry";
-import { bytesToBase64 } from "../../../util/bytes";
-import { verifierPrefix } from "../../../vault-format";
 import { CryptoErrorText } from "../../components/CryptoErrorText";
 import { FilePickerRow } from "../../components/FilePickerRow";
 import { DoneMark, GlyphHeader } from "../../components/GlyphHeader";
@@ -102,7 +101,7 @@ export function RestoreShell({
 	const [addedNew, setAddedNew] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	// What happened to the backup's attachments, for the finish screen.
-	const [outcome, setOutcome] = useState<RestoreOutcome | null>(null);
+	const [outcome, setOutcome] = useState<(RestoreOutcome & { notCarried: number }) | null>(null);
 
 	const pickError = (reason: PickFailure): string => {
 		switch (reason) {
@@ -143,14 +142,8 @@ export function RestoreShell({
 		try {
 			// Verify the backup's password BEFORE replacing anything, so a typo can't
 			// destroy the vault currently on this device.
-			const ok = await crypto.verifyPasswordSlot({
-				password,
-				saltB64: bytesToBase64(picked.slot.salt),
-				slotIdB64: bytesToBase64(picked.slot.slotId),
-				verifierB64: bytesToBase64(picked.slot.verifier),
-				magicVersion: verifierPrefix(),
-			});
-			if (!ok) {
+			const checked = await checkBackupPassword(crypto, picked, password);
+			if (!checked) {
 				setError(t`Incorrect master password for this backup.`);
 				return;
 			}
@@ -179,11 +172,12 @@ export function RestoreShell({
 				password,
 				label,
 			);
-			setOutcome(result);
+			const notCarried = checked.notCarried ?? 0;
+			setOutcome({ ...result, notCarried });
 			// Anything to say about the attachments is shown here even when embedded, because the
 			// embedding flow's own finish screen would drop it, and "keep the backup file" is not a
 			// message to lose. A clean restore hands straight back as before.
-			const needsNote = result.rejected > 0 || result.unstorable > 0;
+			const needsNote = result.rejected > 0 || result.unstorable > 0 || notCarried > 0;
 			if (onRestored && !needsNote) onRestored({ addedNew: result.addedNew });
 			else {
 				setAddedNew(result.addedNew);
@@ -238,6 +232,15 @@ export function RestoreShell({
 								value={outcome.rejected}
 								one="# attachment in the backup file was damaged and wasn't restored. The vault still lists it."
 								other="# attachments in the backup file were damaged and weren't restored. The vault still lists them."
+							/>
+						</p>
+					)}
+					{outcome && outcome.notCarried > 0 && (
+						<p className="text-sm text-warning">
+							<Plural
+								value={outcome.notCarried}
+								one="# attachment the vault lists isn't in this backup, so it wasn't restored. An older backup may have it."
+								other="# attachments the vault lists aren't in this backup, so they weren't restored. An older backup may have them."
 							/>
 						</p>
 					)}

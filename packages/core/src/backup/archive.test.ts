@@ -15,6 +15,7 @@ import {
 	restoreAttachments,
 	VAULT_ENTRY,
 } from "./archive";
+import { metaListCache, storedTagKey } from "./config";
 import { sha256Hex } from "./sigv4";
 import { bytesSource, crc32, layoutZip, type RandomAccessSource } from "./zip";
 
@@ -257,6 +258,148 @@ describe("a backup is whole or it is not made", () => {
 		});
 		expect(locked.blocked).toBeUndefined();
 		expect(await readWhole(await locked.body())).toEqual(vault);
+	});
+});
+
+// The cached list lives in the app's plain storage, which anything running as the user can
+// rewrite. Taken at its word, an emptied list sends a locked vault up without its attachments.
+describe("a locked vault's cached list counts only as the app wrote it", () => {
+	async function setUp() {
+		const a = await sealed(21);
+		const { store } = memoryBlobStore();
+		await store.put(a.hash, a.bytes);
+		const vault = vaultWith(payload([a.record]));
+		const meta = new Map<string, unknown>();
+		const storage = {
+			getMeta: async <T>(k: string) => meta.get(k) as T | undefined,
+			setMeta: async (k: string, v: unknown) => {
+				meta.set(k, v);
+			},
+		};
+		let secret: string | undefined;
+		const tagKey = storedTagKey({
+			get: async () => secret,
+			set: async (v) => {
+				secret = v;
+			},
+		});
+		const cache = metaListCache(storage, "vault-1", tagKey);
+		await planBackup({ vault, blobs: store, decryptWithVek: decrypt, listCache: cache });
+		const key = [...meta.keys()][0] as string;
+		const locked = () =>
+			planBackup({ vault, blobs: store, decryptWithVek: wrongKey, listCache: cache });
+		return { meta, key, locked, vault, storage, tagKey };
+	}
+
+	it("stands in for the list it read", async () => {
+		const { locked } = await setUp();
+		const plan = await locked();
+		expect(plan.blocked).toBeUndefined();
+		expect(plan.attachments).toBe(1);
+	});
+
+	it("waits instead when the list was emptied or replaced", async () => {
+		const { meta, key, locked, vault } = await setUp();
+		const written = meta.get(key) as { tag: string };
+		meta.set(key, { ...written, hashes: [] });
+		expect((await locked()).blocked).toEqual({ reason: "locked" });
+		meta.set(key, { vaultHash: await sha256Hex(vault), hashes: [] });
+		expect((await locked()).blocked).toEqual({ reason: "locked" });
+	});
+
+	it("waits instead when an older list is passed off as the current one", async () => {
+		const { meta, key, locked, storage, tagKey } = await setUp();
+		const current = meta.get(key) as { vaultHash: string };
+		const { store } = memoryBlobStore();
+		await planBackup({
+			vault: vaultWith(payload([])),
+			blobs: store,
+			decryptWithVek: decrypt,
+			listCache: metaListCache(storage, "vault-1", tagKey),
+		});
+		const older = meta.get(key) as { hashes: string[]; tag: string };
+		expect(older.hashes).toEqual([]);
+		meta.set(key, { ...older, vaultHash: current.vaultHash });
+		expect((await locked()).blocked).toEqual({ reason: "locked" });
+	});
+
+	it("waits instead when the list is another vault's", async () => {
+		const { meta, key, vault, storage, tagKey } = await setUp();
+		const other = metaListCache(storage, "vault-2", tagKey);
+		meta.set(key.replace("vault-1", "vault-2"), meta.get(key));
+		const { store } = memoryBlobStore();
+		const plan = await planBackup({
+			vault,
+			blobs: store,
+			decryptWithVek: wrongKey,
+			listCache: other,
+		});
+		expect(plan.blocked).toEqual({ reason: "locked" });
+	});
+
+	it("is neither kept nor trusted without a key", async () => {
+		const { meta, key, vault } = await setUp();
+		const writes: string[] = [];
+		const keyless = metaListCache(
+			{
+				getMeta: async <T>(k: string) => meta.get(k) as T | undefined,
+				setMeta: async (k: string) => {
+					writes.push(k);
+				},
+			},
+			"vault-1",
+			async () => null,
+		);
+		expect(meta.has(key)).toBe(true);
+		const { store } = memoryBlobStore();
+		const plan = await planBackup({
+			vault,
+			blobs: store,
+			decryptWithVek: wrongKey,
+			listCache: keyless,
+		});
+		expect(plan.blocked).toEqual({ reason: "locked" });
+		await planBackup({ vault, blobs: store, decryptWithVek: decrypt, listCache: keyless });
+		expect(writes).toEqual([]);
+	});
+});
+
+describe("storedTagKey", () => {
+	it("makes a key once and reads it back after", async () => {
+		const stored: string[] = [];
+		let secret: string | undefined;
+		const store = {
+			get: async () => secret,
+			set: async (v: string) => {
+				stored.push(v);
+				secret = v;
+			},
+		};
+		const first = await storedTagKey(store)();
+		const again = await storedTagKey(store)();
+		expect(stored).toHaveLength(1);
+		expect(base64ToBytes(stored[0] as string)).toHaveLength(32);
+		const data = new TextEncoder().encode("x");
+		if (!first || !again) throw new Error("no key");
+		const tag = await crypto.subtle.sign("HMAC", first, data);
+		expect(await crypto.subtle.verify("HMAC", again, tag, data)).toBe(true);
+	});
+
+	it("gives no key when the store fails, and asks again next time", async () => {
+		let fail = true;
+		let secret: string | undefined;
+		const key = storedTagKey({
+			get: async () => {
+				if (fail) throw new Error("store locked");
+				return secret;
+			},
+			set: async (v) => {
+				secret = v;
+			},
+		});
+		expect(await key()).toBeNull();
+		fail = false;
+		expect(await key()).not.toBeNull();
 	});
 });
 

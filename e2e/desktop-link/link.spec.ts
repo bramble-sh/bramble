@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
+import { basicAuth, fakeWebDav } from "../extension/fake-webdav";
 import { createVault, optionsUrl } from "../extension/helpers";
-import { basicAuth, fakeWebDav } from "./fake-webdav";
 import {
 	BROWSER_PW,
 	type Browser,

@@ -33,6 +33,11 @@ msgstr "{0, plural, one {이 백업의 첨부 파일 #개를 읽을 수 없어 �
 msgid "{0, plural, one {# attachment restored with it.} other {# attachments restored with it.}}"
 msgstr "{0, plural, one {첨부 파일 #개가 함께 복원되었습니다.} other {첨부 파일 #개가 함께 복원되었습니다.}}"
 
+#. placeholder {0}: outcome.notCarried
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+msgid "{0, plural, one {# attachment the vault lists isn't in this backup, so it wasn't restored. An older backup may have it.} other {# attachments the vault lists aren't in this backup, so they weren't restored. An older backup may have them.}}"
+msgstr "{0, plural, one {보관함에 나열된 첨부 파일 #개가 이 백업에 없어 복원되지 않았습니다. 이전 백업에 있을 수 있습니다.} other {보관함에 나열된 첨부 파일 #개가 이 백업에 없어 복원되지 않았습니다. 이전 백업에 있을 수 있습니다.}}"
+
 #. placeholder {0}: leftBehind.unreadableTargets
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "{0, plural, one {# backup target couldn't be opened, so it wasn't brought over.} other {# backup targets couldn't be opened, so they weren't brought over.}}"

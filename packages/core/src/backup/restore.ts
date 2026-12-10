@@ -4,8 +4,18 @@
 // Reason codes only, no messages: this is a .ts file, which the Lingui macro transform does not
 // cover, so the screen maps each code to translated copy.
 
+import type { CryptoAdapter } from "../adapters/crypto";
 import type { FileAdapter } from "../adapters/files";
-import { decodeVaultBlob, findPasswordSlot, type PasswordSlot } from "../vault-format";
+import { readPortableVaultFile } from "../export/portable-vault";
+import { decodeEntriesPayload } from "../sync/entries-payload";
+import { liveFiles } from "../sync/vault-merge";
+import { bytesToBase64 } from "../util/bytes";
+import {
+	decodeVaultBlob,
+	findPasswordSlot,
+	type PasswordSlot,
+	verifierPrefix,
+} from "../vault-format";
 import {
 	type ArchivedAttachment,
 	BackupArchiveError,
@@ -61,6 +71,42 @@ export async function readPickedBackup(
 	}
 	if (!slot) return { ok: false, reason: "no-password" };
 	return { ok: true, picked: { vault, slot, source, attachments } };
+}
+
+/**
+ * Check a picked backup's password by opening its vault, and count what a restore from it will be
+ * missing: attachments the vault lists that the file does not carry. A backup made while the vault
+ * was locked carries what a cached list named, so a restore is where a short one shows. False for
+ * a wrong password. Where the vault won't open this way, only the password is checked.
+ */
+export async function checkBackupPassword(
+	crypto: Pick<CryptoAdapter, "openPortableVault" | "verifyPasswordSlot">,
+	picked: PickedBackup,
+	password: string,
+): Promise<false | { notCarried: number | null }> {
+	const magicVersion = verifierPrefix();
+	const file = readPortableVaultFile(picked.vault);
+	if (file && crypto.openPortableVault) {
+		const json = await crypto
+			.openPortableVault({ file, password, magicVersion })
+			.catch(() => undefined);
+		if (json === null) return false;
+		if (json !== undefined) {
+			try {
+				const carried = new Set(picked.attachments.map((a) => a.hash));
+				const listed = new Set(liveFiles(decodeEntriesPayload(json)).map((r) => r.hash));
+				return { notCarried: [...listed].filter((hash) => !carried.has(hash)).length };
+			} catch {}
+		}
+	}
+	const ok = await crypto.verifyPasswordSlot({
+		password,
+		saltB64: bytesToBase64(picked.slot.salt),
+		slotIdB64: bytesToBase64(picked.slot.slotId),
+		verifierB64: bytesToBase64(picked.slot.verifier),
+		magicVersion,
+	});
+	return ok ? { notCarried: null } : false;
 }
 
 export interface RestoreDeps {

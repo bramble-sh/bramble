@@ -1,4 +1,5 @@
 import { TRANSFER_INTERRUPTED } from "../adapters/http";
+import { base64ToBytes, bytesToBase64 } from "../util/bytes";
 import type { AttachmentListCache, BackupBlocked } from "./archive";
 import type { ProviderConfig } from "./types";
 
@@ -396,17 +397,108 @@ function attachmentListKeyFor(vaultId: string): string {
 	return `backup.attachments:${vaultId}`;
 }
 
-/** An AttachmentListCache in the platform's meta storage, scoped to one vault. */
+/**
+ * The key that tags cached attachment lists, or null where there is none. Kept somewhere a process
+ * that can only write the app's own storage cannot read: the OS credential store on the desktop,
+ * session memory elsewhere.
+ */
+export type ListTagKey = () => Promise<CryptoKey | null>;
+
+/** A ListTagKey kept in `store`: made on first use, then read back. A store that fails gives no
+ * key, and is asked again next time. */
+export function storedTagKey(store: {
+	get(): Promise<string | null | undefined>;
+	set(value: string): Promise<void>;
+}): ListTagKey {
+	let pending: Promise<CryptoKey | null> | undefined;
+	return () => {
+		if (!pending) {
+			const loading = (async () => {
+				try {
+					let raw = await store.get();
+					if (!raw) {
+						raw = bytesToBase64(globalThis.crypto.getRandomValues(new Uint8Array(32)));
+						await store.set(raw);
+					}
+					return await globalThis.crypto.subtle.importKey(
+						"raw",
+						new Uint8Array(base64ToBytes(raw)),
+						{ name: "HMAC", hash: "SHA-256" },
+						false,
+						["sign", "verify"],
+					);
+				} catch {
+					return null;
+				}
+			})();
+			pending = loading;
+			void loading.then((k) => {
+				if (!k && pending === loading) pending = undefined;
+			});
+		}
+		return pending;
+	};
+}
+
+/** What a list's tag covers: the vault, the exact bytes it was read from, and what it names. */
+function listTagged(
+	vaultId: string,
+	list: { vaultHash: string; hashes: string[] },
+): Uint8Array<ArrayBuffer> {
+	return new TextEncoder().encode(
+		JSON.stringify(["bramble.attachment-list", vaultId, list.vaultHash, list.hashes]),
+	);
+}
+
+/**
+ * An AttachmentListCache in the platform's meta storage, scoped to one vault, and tagged.
+ *
+ * The meta storage is a plain file anything running as the user can rewrite, and a locked vault's
+ * backup takes from this list what it carries: an empty list in its place would send up the vault
+ * without its attachments, stamped a success, and keep-N would retire the complete snapshots. So a
+ * list counts only with the tag this app gave it. Without a key nothing is cached, and a locked
+ * vault waits until it is unlocked, as it would with no list at all.
+ */
 export function metaListCache(
 	meta: {
 		getMeta<T>(key: string): Promise<T | null | undefined>;
 		setMeta(key: string, value: unknown): Promise<void>;
 	},
 	vaultId: string,
+	tagKey: ListTagKey,
 ): AttachmentListCache {
 	const key = attachmentListKeyFor(vaultId);
 	return {
-		get: async () => (await meta.getMeta<{ vaultHash: string; hashes: string[] }>(key)) ?? null,
-		set: (list) => meta.setMeta(key, list),
+		get: async () => {
+			const k = await tagKey();
+			if (!k) return null;
+			const stored = await meta.getMeta<{ vaultHash?: unknown; hashes?: unknown; tag?: unknown }>(
+				key,
+			);
+			if (
+				!stored ||
+				typeof stored.vaultHash !== "string" ||
+				!Array.isArray(stored.hashes) ||
+				!stored.hashes.every((h) => typeof h === "string") ||
+				typeof stored.tag !== "string"
+			) {
+				return null;
+			}
+			const list = { vaultHash: stored.vaultHash, hashes: stored.hashes as string[] };
+			let tag: Uint8Array<ArrayBuffer>;
+			try {
+				tag = new Uint8Array(base64ToBytes(stored.tag));
+			} catch {
+				return null;
+			}
+			const ok = await globalThis.crypto.subtle.verify("HMAC", k, tag, listTagged(vaultId, list));
+			return ok ? list : null;
+		},
+		set: async (list) => {
+			const k = await tagKey();
+			if (!k) return;
+			const tag = await globalThis.crypto.subtle.sign("HMAC", k, listTagged(vaultId, list));
+			await meta.setMeta(key, { ...list, tag: bytesToBase64(new Uint8Array(tag)) });
+		},
 	};
 }

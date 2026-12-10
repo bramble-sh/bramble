@@ -19,6 +19,7 @@ import {
 	backupTargetsKeyFor,
 	keyVaultIdFor,
 	metaListCache,
+	storedTagKey,
 	targetPrefixFor,
 	toProviderConfig,
 } from "@core/backup/config";
@@ -36,6 +37,17 @@ import { onVaultStateChange } from "./adapters/vault-session";
  * only the crypto adapter knows when it appears and disappears. Starts locked, because it is. */
 let unlocked = false;
 let running = false;
+
+// Tags each vault's cached attachment list. Held in memory only, so nothing that writes the app's
+// stored settings can read it; a list from an earlier run of the app is not trusted, and a locked
+// vault waits until it is next unlocked (see metaListCache).
+let listTagSecret: string | undefined;
+const listTagKey = storedTagKey({
+	get: async () => listTagSecret,
+	set: async (value) => {
+		listTagSecret = value;
+	},
+});
 
 /** Targets this runner is uploading right now, for the settings screen to show. */
 const uploading = new Set<string>();
@@ -110,7 +122,7 @@ export async function runDueBackups(): Promise<void> {
 			// vault whose targets can run here. Any other vault's list is the one cached at its last
 			// unlock, or the vault waits.
 			decryptWithVek: (iv, ct) => mobileCrypto.decryptWithVek(iv, ct),
-			listCache: metaListCache(mobileStorage, vault.id),
+			listCache: metaListCache(mobileStorage, vault.id, listTagKey),
 		}),
 	);
 	try {

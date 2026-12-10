@@ -2,12 +2,13 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
 /**
- * Just enough of a WebDAV server to take a backup, and to show the password it came with. Nothing
- * else reads a carried target's credentials for real, and they only open under the right key.
+ * Just enough of a WebDAV server to take a backup, and to show what it was sent: every request,
+ * and the password each came with.
  */
 export async function fakeWebDav() {
 	const files = new Map<string, Buffer>();
 	const auths = new Set<string>();
+	const requests: { method: string; path: string; auth?: string }[] = [];
 	const response = (path: string, size?: number) =>
 		`<d:response><d:href>${path}</d:href><d:propstat><d:prop>${
 			size === undefined
@@ -24,9 +25,10 @@ export async function fakeWebDav() {
 		const chunks: Buffer[] = [];
 		req.on("data", (c: Buffer) => chunks.push(c));
 		req.on("end", () => {
+			const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+			requests.push({ method: req.method ?? "", path, auth: req.headers.authorization });
 			if (req.method === "OPTIONS") return send(204);
 			auths.add(req.headers.authorization ?? "");
-			const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
 			switch (req.method) {
 				case "MKCOL":
 					return send(201);
@@ -67,6 +69,9 @@ export async function fakeWebDav() {
 		url: `http://localhost:${port}/dav/`,
 		/** Finished snapshots: an upload counts once it is moved into place. */
 		snapshots: () => [...files.keys()].filter((name) => name.endsWith(".bramble")),
+		/** What was stored at `path`. */
+		file: (path: string) => files.get(path),
+		requests,
 		/** Every Authorization header any request came with. */
 		auths: () => [...auths],
 		close: () => new Promise((resolve) => server.close(resolve)),

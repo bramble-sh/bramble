@@ -33,6 +33,11 @@ msgstr "{0, plural, one {# allegato in questo backup non può essere letto, quin
 msgid "{0, plural, one {# attachment restored with it.} other {# attachments restored with it.}}"
 msgstr "{0, plural, one {# allegato ripristinato con esso.} other {# allegati ripristinati con esso.}}"
 
+#. placeholder {0}: outcome.notCarried
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+msgid "{0, plural, one {# attachment the vault lists isn't in this backup, so it wasn't restored. An older backup may have it.} other {# attachments the vault lists aren't in this backup, so they weren't restored. An older backup may have them.}}"
+msgstr "{0, plural, one {# allegato elencato nella cassaforte non è presente in questo backup, quindi non è stato ripristinato. Un backup precedente potrebbe contenerlo.} other {# allegati elencati nella cassaforte non sono presenti in questo backup, quindi non sono stati ripristinati. Un backup precedente potrebbe contenerli.}}"
+
 #. placeholder {0}: leftBehind.unreadableTargets
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "{0, plural, one {# backup target couldn't be opened, so it wasn't brought over.} other {# backup targets couldn't be opened, so they weren't brought over.}}"

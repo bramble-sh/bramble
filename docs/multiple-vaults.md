@@ -1273,7 +1273,7 @@ the single-VEK assumption.
   `reencryptOuterWithEntryChange` gain the ctx's `vaultId`. `resolveSyncVault()` already
   picks active-then-primary.
 - **Backup cred decrypt** (`background/backup.ts`): uploads copy the sealed blob (no vek
-  needed), but `decryptSecrets` unwraps the backup **target credentials**, which are
+  needed), but `openCreds` unwraps the backup **target credentials**, which are
   VEK-wrapped. Targets are per-vault now, so the decrypt is tagged with the **target's own
   vault** first, then retried under each other unlocked vault (bounded) — the retry is what
   keeps targets migrated off the old device-global list working, since those were wrapped
