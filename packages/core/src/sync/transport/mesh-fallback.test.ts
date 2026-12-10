@@ -376,7 +376,7 @@ describe("away and back", () => {
 		const { sessions } = await connected();
 		sessions[0]?.skip?.(60_000, 1);
 		await vi.waitFor(async () => expect(await sent("away")).toHaveLength(1));
-		expect(await sent("away")).toEqual([{ kind: "away", to: HIGH, ms: 60_000 }]);
+		expect(await sent("away")).toEqual([{ kind: "away", to: HIGH, ms: 60_000, kk: 2 }]);
 
 		await deliver(OTHER, { kind: "hello", rtc: true });
 		await vi.waitFor(() => expect(createPeer).toHaveBeenCalledTimes(2));

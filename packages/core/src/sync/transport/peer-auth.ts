@@ -1,10 +1,14 @@
 // The authentication every ongoing session runs on a fresh peer, whatever it then carries: swap
 // device static keys, check the peer is in the CURRENT roster, then complete Noise KK keyed by
-// those statics. A relay is not in the roster, so it can never complete it. Shared by entry sync
-// and blob sync so the two cannot drift into two ideas of who may connect. See docs/p2p-sync.md.
+// those statics, with a key from the group key mixed in (KKpsk2) when the peer's build speaks it.
+// A relay is not in the roster, so it can never complete it. Shared by entry sync and blob sync so
+// the two cannot drift into two ideas of who may connect. See docs/p2p-sync.md and
+// docs/post-quantum.md.
 
+import { base64ToBytes, bytesToBase64 } from "../../util/bytes";
 import { withTimeout } from "../../util/with-timeout";
 import { decodeRoster, type RosterPayload } from "..";
+import { deriveKkPsk } from "../nostr";
 import { type Awaitable, type PumpWasm, runInitiator, runResponder } from "./handshake";
 import { AWAY_MS, type PeerSession } from "./mesh";
 
@@ -39,6 +43,8 @@ const HANDSHAKE_TIMEOUT_MS = 15_000;
 export interface PeerAuthOptions {
 	devicePrivB64: string;
 	devicePubB64: string;
+	/** Mixed into the handshake with a peer whose build speaks KKpsk2. See deriveKkPsk. */
+	kkPskB64: string;
 	roster: RosterPayload;
 	/** Read this device's roster (JSON), so a revocation applies to a live session. */
 	fetchLocalRoster?: () => Promise<string>;
@@ -142,6 +148,22 @@ function keyShaped(claimed: string, own: string): boolean {
 	);
 }
 
+/** `kkPskB64` for the sessions of the group with this key. */
+export async function kkPskFor(groupKeyB64: string): Promise<string> {
+	return bytesToBase64(await deriveKkPsk(base64ToBytes(groupKeyB64)));
+}
+
+/** The key to mix into the handshake with this peer: none for a build from before KKpsk2, said in
+ * the log, and none off the mesh, where there is no flag to read. */
+function kkPsk(opts: PeerAuthOptions, peer: PeerSession, peerPub: string): string | undefined {
+	if (!peer.peerKk) return undefined;
+	if (peer.peerKk() >= 2) return opts.kkPskB64;
+	opts.report(
+		`${peerPub.slice(0, 8)} runs an older version: syncing without post-quantum protection`,
+	);
+	return undefined;
+}
+
 /** Swap keys, check the roster, and finish the handshake: with members, and with a peer the roster
  * doesn't hold only when `gate` says to hear it. */
 async function authenticate(
@@ -194,13 +216,14 @@ async function authenticate(
 			}
 			heard = peerPub;
 		}
+		const psk = kkPsk(opts, peer, peerPub);
 		const sess = await withTimeout(
 			pub < peerPub
 				? runInitiator(wasm, channel, async () =>
-						track(await wasm.handshake_start_initiator(priv, peerPub)),
+						track(await wasm.handshake_start_initiator(priv, peerPub, psk)),
 					)
 				: runResponder(wasm, channel, async () =>
-						track(await wasm.handshake_start_responder(priv, peerPub)),
+						track(await wasm.handshake_start_responder(priv, peerPub, psk)),
 					),
 			HANDSHAKE_TIMEOUT_MS,
 			"handshake",

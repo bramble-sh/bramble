@@ -27,6 +27,7 @@ import {
 	authenticateMember,
 	currentRoster,
 	inRoster,
+	kkPskFor,
 	letBackOnChange,
 	type RosterHandshakeWasm,
 } from "./peer-auth";
@@ -221,6 +222,7 @@ interface Transfer {
 }
 
 export async function startBlobSync(opts: BlobSyncOptions): Promise<BlobSyncSession> {
+	const keyed = { ...opts, kkPskB64: await kkPskFor(opts.groupKeyB64) };
 	const peers = new Map<string, BlobPeer>();
 	let held = new Set<string>();
 	let wanted = new Map<string, number>(); // hash -> size
@@ -385,7 +387,7 @@ export async function startBlobSync(opts: BlobSyncOptions): Promise<BlobSyncSess
 		const viaRelay = opts.relay !== false && path === 0;
 		// Members only: a device the roster doesn't hold is never heard out over a file session.
 		const authed = await authenticateMember(
-			viaRelay ? opts : { ...opts, skipPeer: undefined },
+			viaRelay ? keyed : { ...keyed, skipPeer: undefined },
 			peerSession,
 		);
 		if (!authed || stopped) return;

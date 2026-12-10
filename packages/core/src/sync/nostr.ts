@@ -11,11 +11,12 @@ const EPHEMERAL_KIND = 20000;
 const ROOM_LABEL = "bramble/signal";
 const ROOM_TAG = "d";
 
-// Domain-separation contexts so the room-id MAC key and the signaling AES key are
-// independent subkeys of the group key, never the same raw bytes fed to two
-// primitives.
+// Domain-separation contexts so the room-id MAC key, the signaling AES key and the sync
+// handshake's PSK are independent subkeys of the group key, never the same raw bytes fed to
+// two primitives.
 const ROOM_KDF_INFO = "bramble/room-id";
 const SIGNAL_KDF_INFO = "bramble/signal-key";
+const KK_PSK_KDF_INFO = "bramble/sync/kk-psk/v1";
 
 export interface NostrEvent {
 	id: string;
@@ -63,6 +64,13 @@ async function deriveSubkey(groupKey: Uint8Array, info: string): Promise<Uint8Ar
 		256,
 	);
 	return new Uint8Array(bits);
+}
+
+/** The key a sync session mixes into its handshake (KKpsk2), so recording it today and breaking
+ * X25519 later doesn't open it: only the group's devices hold the group key. See
+ * docs/post-quantum.md. */
+export function deriveKkPsk(groupKey: Uint8Array): Promise<Uint8Array> {
+	return deriveSubkey(groupKey, KK_PSK_KDF_INFO);
 }
 
 /** The NIP-01 canonical serialization an event id is the sha256 of. */

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { identityWasm, peerPipe, rosterOf } from "../../test/transport-fakes";
+import { bytesToBase64 } from "../../util/bytes";
 import { decodeRoster, encodeRoster, type RosterEntry, type RosterPayload } from "..";
 import type { AdmissionRecord } from "../admission";
+import { deriveKkPsk } from "../nostr";
 import type { Channel } from "./channel";
 import type { PeerSession } from "./mesh";
 import { currentRoster } from "./peer-auth";
@@ -793,5 +795,43 @@ describe("what each tick sends", () => {
 		expect(gotB).toHaveLength(1);
 		await vi.advanceTimersByTimeAsync(3 * TICK);
 		expect(gotB).toEqual(["vault-1", "vault-1"]);
+	});
+});
+
+describe("the key entry sync hands auth", () => {
+	it("is derived from the group key, the same on both ends", async () => {
+		const groupKey = crypto.getRandomValues(new Uint8Array(32));
+		const { a, b } = peerPipe();
+		const wasmA = identityWasm();
+		const wasmB = identityWasm();
+		const opened = vi.spyOn(wasmA, "handshake_start_initiator");
+		const answered = vi.spyOn(wasmB, "handshake_start_responder");
+		const authed: string[] = [];
+		const side = (pub: string, peer: PeerSession, wasm: RosterSyncWasm) =>
+			startRosterSync({
+				relayUrl: "wss://relay.invalid",
+				groupKeyB64: bytesToBase64(groupKey),
+				devicePrivB64: `priv-${pub}`,
+				devicePubB64: pub,
+				roster: rosterOf(["aaaa", "bbbb"]),
+				wasm,
+				report: () => {},
+				fetchLocalPayload: async () => pub,
+				pushRemotePayload: async () => {},
+				peerSource: async ({ onPeer }) => {
+					onPeer({ ...peer, peerKk: () => 2 });
+					return { stop() {} };
+				},
+				onAuthenticated: (p) => authed.push(p),
+			});
+		const sessions = [await side("aaaa", a, wasmA), await side("bbbb", b, wasmB)];
+		try {
+			await vi.waitFor(() => expect(authed.sort()).toEqual(["aaaa", "bbbb"]));
+			const psk = bytesToBase64(await deriveKkPsk(groupKey));
+			expect(opened.mock.calls).toEqual([["priv-aaaa", "bbbb", psk]]);
+			expect(answered.mock.calls).toEqual([["priv-bbbb", "aaaa", psk]]);
+		} finally {
+			for (const s of sessions) s.stop();
+		}
 	});
 });

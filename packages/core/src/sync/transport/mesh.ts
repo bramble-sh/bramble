@@ -42,6 +42,9 @@ export interface PeerSession {
 	/** Hear that the peer has gone, from a source that can tell. A relay peer has no such signal
 	 * and is dropped for going silent; a local one's host knows the moment its pipe dies. */
 	onGone?(cb: () => void): void;
+	/** The sync handshake the peer's build speaks, from the `kk` on its relay payloads: 2 or more is
+	 * KKpsk2, 1 a build from before it. Absent off the mesh, on the local link. */
+	peerKk?(): number;
 }
 
 export interface MeshOptions {
@@ -84,6 +87,9 @@ const RECONNECT_MAX_MS = 30_000;
 const MAX_EARLY_CANDIDATES = 32;
 /** How long stop() waits for frames still being sealed before it closes the socket anyway. */
 const STOP_FLUSH_MS = 5_000;
+/** The sync handshake this build speaks, said on every payload: 2 is KKpsk2. See
+ * docs/post-quantum.md. */
+const KK = 2;
 
 const nowSec = (): number => Math.floor(Date.now() / 1000);
 const short = (pubkey: string): string => pubkey.slice(0, 8);
@@ -175,6 +181,8 @@ class Mesh {
 	private readonly viaRelay = new Set<string>();
 	/** Candidates that arrived before the offer they belong to, by peer. See routeSignal. */
 	private readonly early = new Map<string, PeerSignal[]>();
+	/** The highest `kk` each peer has said, so a replayed older payload can't talk it down. */
+	private readonly kk = new Map<string, number>();
 	private socket!: WebSocket;
 	private client!: SignalingClient;
 	private epoch = 0;
@@ -334,6 +342,7 @@ class Mesh {
 		if (this.announceTimer) clearInterval(this.announceTimer);
 		for (const peer of this.peers.values()) peer.close();
 		for (const relay of this.relayPeers.values()) relay.close();
+		this.kk.clear();
 		const client = this.client;
 		if (this.sealing.size === 0) {
 			client?.close();
@@ -421,16 +430,20 @@ class Mesh {
 		return false;
 	}
 
-	private publish(obj: unknown): Promise<void> {
+	private peerKk(remote: string): number {
+		return this.kk.get(remote) ?? 1;
+	}
+
+	private publish(obj: object): Promise<void> {
 		const sealed = this.sealAndPublish(obj);
 		this.sealing.add(sealed);
 		void sealed.finally(() => this.sealing.delete(sealed));
 		return sealed;
 	}
 
-	private async sealAndPublish(obj: unknown): Promise<void> {
+	private async sealAndPublish(obj: object): Promise<void> {
 		try {
-			const content = await encryptSignal(this.opts.groupKey, JSON.stringify(obj));
+			const content = await encryptSignal(this.opts.groupKey, JSON.stringify({ ...obj, kk: KK }));
 			const event = await buildSignalEvent(
 				this.opts.signer.signer,
 				this.publishRoom,
@@ -505,6 +518,7 @@ class Mesh {
 			relayTo?: unknown;
 			back?: unknown;
 			ms?: unknown;
+			kk?: unknown;
 		};
 		try {
 			payload = JSON.parse(await decryptSignal(this.opts.groupKey, ev.content));
@@ -512,6 +526,10 @@ class Mesh {
 			return; // not encrypted under our group key
 		}
 		if (this.stopped) return;
+		// Before routing: a relayed frame may be the claim auth reads next.
+		if (typeof payload.kk === "number" && payload.kk > this.peerKk(ev.pubkey)) {
+			this.kk.set(ev.pubkey, payload.kk);
+		}
 		if (payload.kind === "hello") {
 			if (Array.isArray(payload.back) && payload.back.includes(this.opts.signer.pubkeyHex)) {
 				this.comeBack(ev.pubkey);
@@ -663,6 +681,7 @@ class Mesh {
 						this.leaveAlone(remote, forMs, roster);
 						peer.close();
 					},
+					peerKk: () => this.peerKk(remote),
 				});
 			},
 			onClose: () => {
@@ -753,6 +772,7 @@ class Mesh {
 				this.leaveAlone(remote, forMs, roster);
 				entry.close();
 			},
+			peerKk: () => this.peerKk(remote),
 		});
 		return entry;
 	}

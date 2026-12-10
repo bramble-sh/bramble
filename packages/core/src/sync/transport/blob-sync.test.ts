@@ -9,8 +9,10 @@ import {
 	testBlobSession,
 	turningAwayRelay,
 } from "../../test/transport-fakes";
+import { bytesToBase64 } from "../../util/bytes";
 import type { BlobStore } from "../../vault/blob-store";
 import { decodeRoster, encodeRoster, type RosterPayload } from "..";
+import { deriveKkPsk } from "../nostr";
 import {
 	type BlobSyncOptions,
 	type StatusSnapshot,
@@ -346,5 +348,35 @@ describe("a file session leaving a device alone", () => {
 		t.switchTo(null);
 		await vi.advanceTimersByTimeAsync(TICK);
 		expect(t.letBacks).toEqual([]);
+	});
+});
+
+describe("the key file sync hands auth", () => {
+	it("is derived from the group key, the same on both ends", async () => {
+		const groupKey = crypto.getRandomValues(new Uint8Array(32));
+		const groupKeyB64 = bytesToBase64(groupKey);
+		const link = peerPipe();
+		const wasmA = identityWasm();
+		const wasmB = identityWasm();
+		const opened = vi.spyOn(wasmA, "handshake_start_initiator");
+		const answered = vi.spyOn(wasmB, "handshake_start_responder");
+		const current = (peer: PeerSession): PeerSession => ({ ...peer, peerKk: () => 2 });
+		const a = await start("aaaa", current(link.a), memoryBlobStore().store, [], {
+			groupKeyB64,
+			wasm: wasmA,
+		});
+		const b = await start("bbbb", current(link.b), memoryBlobStore().store, [], {
+			groupKeyB64,
+			wasm: wasmB,
+		});
+		try {
+			await vi.waitFor(() => expect(answered).toHaveBeenCalled());
+			const psk = bytesToBase64(await deriveKkPsk(groupKey));
+			expect(opened.mock.calls).toEqual([["priv-aaaa", "bbbb", psk]]);
+			expect(answered.mock.calls).toEqual([["priv-bbbb", "aaaa", psk]]);
+		} finally {
+			a.stop();
+			b.stop();
+		}
 	});
 });

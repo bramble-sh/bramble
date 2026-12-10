@@ -20,7 +20,9 @@ import {
 	authenticateOrHear,
 	currentRoster,
 	inRoster,
+	kkPskFor,
 	letBackOnChange,
+	type PeerAuthOptions,
 	type RosterHandshakeWasm,
 	type Stranger,
 } from "./peer-auth";
@@ -184,6 +186,7 @@ function hearingFor(opts: RosterSyncOptions): Hearing | null {
 }
 
 export async function startRosterSync(opts: RosterSyncOptions): Promise<MeshSession> {
+	const keyed = { ...opts, kkPskB64: await kkPskFor(opts.groupKeyB64) };
 	const peers = new Map<string, AuthedPeer>();
 	const hearing = hearingFor(opts);
 	let timer: ReturnType<typeof setInterval> | undefined;
@@ -197,7 +200,7 @@ export async function startRosterSync(opts: RosterSyncOptions): Promise<MeshSess
 		epochRooms: true, // rotate the (long-lived, high-traffic) sync room per epoch
 		peerSource: opts.peerSource,
 		join: opts.join,
-		onPeer: (peer) => syncPeer(opts, peer, peers, hearing),
+		onPeer: (peer) => syncPeer(keyed, peer, peers, hearing),
 		onStop: () => {
 			if (timer) clearInterval(timer);
 			for (const peer of peers.values()) peer.close();
@@ -283,7 +286,7 @@ export function reapStale(
 }
 
 async function syncPeer(
-	opts: RosterSyncOptions,
+	opts: RosterSyncOptions & Pick<PeerAuthOptions, "kkPskB64">,
 	peer: PeerSession,
 	peers: Map<string, AuthedPeer>,
 	hearing: Hearing | null,

@@ -25,6 +25,7 @@ describe("authenticateMember skipPeer", () => {
 			{
 				devicePrivB64: "priv-aaaa",
 				devicePubB64: "aaaa",
+				kkPskB64: "PSK",
 				roster: rosterOf(["aaaa", "bbbb"]),
 				wasm,
 				report: (r) => reports.push(r),
@@ -49,6 +50,7 @@ describe("authenticateMember skipPeer", () => {
 			{
 				devicePrivB64: "priv-aaaa",
 				devicePubB64: "aaaa",
+				kkPskB64: "PSK",
 				roster: rosterOf(["aaaa", "bbbb"]),
 				wasm: identityWasm(),
 				report: () => {},
@@ -69,6 +71,7 @@ describe("authenticateMember skipPeer", () => {
 				{
 					devicePrivB64: `priv-${pub}`,
 					devicePubB64: pub,
+					kkPskB64: "PSK",
 					roster: rosterOf(["aaaa", "bbbb"]),
 					wasm: identityWasm(),
 					report: () => {},
@@ -86,6 +89,7 @@ describe("a peer the roster doesn't hold", () => {
 	const opts = (pub: string, roster: string[]) => ({
 		devicePrivB64: `priv-${pub}`,
 		devicePubB64: pub,
+		kkPskB64: "PSK",
 		roster: rosterOf(roster),
 		wasm: identityWasm(),
 		report: () => {},
@@ -264,6 +268,7 @@ describe("a stranger's Noise session", () => {
 				{
 					devicePrivB64: "priv-aaaa",
 					devicePubB64: "aaaa",
+					kkPskB64: "PSK",
 					roster: rosterOf(["aaaa"]),
 					wasm,
 					report: () => {},
@@ -275,6 +280,7 @@ describe("a stranger's Noise session", () => {
 				{
 					devicePrivB64: "priv-bbbb",
 					devicePubB64: "bbbb",
+					kkPskB64: "PSK",
 					roster: rosterOf(["aaaa", "bbbb"]),
 					wasm: identityWasm(),
 					report: () => {},
@@ -297,6 +303,7 @@ describe("a handshake that doesn't finish", () => {
 	const opts = (wasm: ReturnType<typeof identityWasm>) => ({
 		devicePrivB64: "priv-aaaa",
 		devicePubB64: "aaaa",
+		kkPskB64: "PSK",
 		roster: rosterOf(["aaaa"]),
 		wasm,
 		report: () => {},
@@ -337,5 +344,71 @@ describe("a handshake that doesn't finish", () => {
 		made(7);
 		await vi.advanceTimersByTimeAsync(0);
 		expect(wasm.handshake_close).toHaveBeenCalledWith(7);
+	});
+});
+
+describe("the handshake a peer gets", () => {
+	/** Both ends authenticating, each reading the other's mesh flag as `kk` (undefined: a session
+	 * with none, as on the local link). What A's initiator and B's responder were handed. */
+	async function both(kk: number | undefined) {
+		const { a, b } = peerPipe();
+		const reports: string[] = [];
+		const side = (pub: string, peer: PeerSession) => {
+			const wasm = identityWasm();
+			const starts = [
+				vi.spyOn(wasm, "handshake_start_initiator"),
+				vi.spyOn(wasm, "handshake_start_responder"),
+			];
+			const authed = authenticateMember(
+				{
+					devicePrivB64: `priv-${pub}`,
+					devicePubB64: pub,
+					kkPskB64: "PSK",
+					roster: rosterOf(["aaaa", "bbbb"]),
+					wasm,
+					report: (r) => reports.push(r),
+				},
+				kk === undefined ? peer : { ...peer, peerKk: () => kk },
+			);
+			return { authed, starts };
+		};
+		const fromA = side("aaaa", a);
+		const fromB = side("bbbb", b);
+		const [authedA, authedB] = await Promise.all([fromA.authed, fromB.authed]);
+		expect([authedA?.peerPub, authedB?.peerPub]).toEqual(["bbbb", "aaaa"]);
+		// "aaaa" sorts first, so it opens.
+		expect(fromA.starts[1]).not.toHaveBeenCalled();
+		expect(fromB.starts[0]).not.toHaveBeenCalled();
+		const args = (spy: (typeof fromA.starts)[number]) =>
+			spy.mock.calls.map(([priv, pub, psk]) => ({ priv, pub, psk }));
+		return { initiator: args(fromA.starts[0]!), responder: args(fromB.starts[1]!), reports };
+	}
+
+	it("a current peer gets KKpsk2", async () => {
+		const { initiator, responder, reports } = await both(2);
+		expect(initiator).toStrictEqual([{ priv: "priv-aaaa", pub: "bbbb", psk: "PSK" }]);
+		expect(responder).toStrictEqual([{ priv: "priv-bbbb", pub: "aaaa", psk: "PSK" }]);
+		expect(reports).toEqual([]);
+	});
+
+	it("a later build's kk 3 reads as current", async () => {
+		const { initiator, responder } = await both(3);
+		expect([initiator[0]?.psk, responder[0]?.psk]).toEqual(["PSK", "PSK"]);
+	});
+
+	it("an older peer gets plain KK and the log says why", async () => {
+		const { initiator, responder, reports } = await both(1);
+		expect(initiator).toStrictEqual([{ priv: "priv-aaaa", pub: "bbbb", psk: undefined }]);
+		expect(responder).toStrictEqual([{ priv: "priv-bbbb", pub: "aaaa", psk: undefined }]);
+		expect(reports.sort()).toEqual([
+			"aaaa runs an older version: syncing without post-quantum protection",
+			"bbbb runs an older version: syncing without post-quantum protection",
+		]);
+	});
+
+	it("a session with no flag, as on the local link, gets plain KK and says nothing", async () => {
+		const { initiator, responder, reports } = await both(undefined);
+		expect([initiator[0]?.psk, responder[0]?.psk]).toEqual([undefined, undefined]);
+		expect(reports).toEqual([]);
 	});
 });

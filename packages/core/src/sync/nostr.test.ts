@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { bytesToHex } from "../util/bytes";
 import {
 	buildSignalEvent,
 	computeEventId,
 	decryptSignal,
+	deriveKkPsk,
 	deriveRoomId,
 	encryptSignal,
 	type NostrSigner,
@@ -94,5 +96,39 @@ describe("serialization / filter", () => {
 
 	it("builds a room subscription filter", () => {
 		expect(signalFilter("room123")).toEqual({ kinds: [20000], "#d": ["room123"] });
+	});
+});
+
+describe("the sync handshake's pre-shared key", () => {
+	const groupKey = Uint8Array.from({ length: 32 }, (_, i) => i);
+	const subkey = async (info: string) => {
+		const base = await crypto.subtle.importKey("raw", groupKey, "HKDF", false, ["deriveBits"]);
+		const bits = await crypto.subtle.deriveBits(
+			{
+				name: "HKDF",
+				hash: "SHA-256",
+				salt: new Uint8Array(0),
+				info: new TextEncoder().encode(info),
+			},
+			base,
+			256,
+		);
+		return new Uint8Array(bits);
+	};
+
+	it("is 32 bytes, the same every time, and unlike the room and signalling keys", async () => {
+		const psk = await deriveKkPsk(groupKey);
+		expect(psk).toHaveLength(32);
+		expect(await deriveKkPsk(groupKey)).toEqual(psk);
+		expect(await deriveKkPsk(groupKey.map((b) => b ^ 1))).not.toEqual(psk);
+		expect(psk).not.toEqual(await subkey("bramble/room-id"));
+		expect(psk).not.toEqual(await subkey("bramble/signal-key"));
+	});
+
+	it("matches a vector computed outside the repo", async () => {
+		// HKDF-SHA256, empty salt, info "bramble/sync/kk-psk/v1", over bytes 0x00..0x1f.
+		expect(bytesToHex(await deriveKkPsk(groupKey))).toBe(
+			"df38229d4bcfe4722a389cd13d2b0bb51b423aa1997f951e7391b8c68294ed25",
+		);
 	});
 });

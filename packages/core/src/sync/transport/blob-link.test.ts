@@ -9,6 +9,8 @@ import {
 	type LinkBrowser,
 } from "./blob-link";
 import { WINDOW } from "./blob-sync";
+import type { PeerSession } from "./mesh";
+import type { PeerSource } from "./peer-session";
 
 // Files between a browser and the desktop app over their local link. The link is simulated
 // here (it is a native pipe in life, relayed by the background and the app's socket), but the
@@ -250,5 +252,45 @@ describe("files over the desktop link", () => {
 		await link.listener.send("browser-key", stream, "current");
 		await vi.waitFor(() => expect(received).toEqual(["current"]));
 		stop.stop();
+	});
+});
+
+describe("the handshake over the desktop link", () => {
+	it("is plain KK: neither end's peer has a peerKk", async () => {
+		const f = await file(1000, 5);
+		const app = memoryBlobStore().store;
+		await app.put(f.hash, f.body);
+		const browser = memoryBlobStore().store;
+		const link = simulatedLink();
+		const offered: PeerSession[][] = [[], []];
+		const watched =
+			(source: PeerSource, into: PeerSession[]): PeerSource =>
+			(handlers) =>
+				source({
+					...handlers,
+					onPeer: (peer) => {
+						into.push(peer);
+						handlers.onPeer(peer);
+					},
+				});
+		const a = await testBlobSession(
+			"aaaa",
+			watched(blobLinkListener(link.listener), offered[0]!),
+			app,
+			[f],
+		);
+		const b = await testBlobSession(
+			"bbbb",
+			watched(blobLinkDialer(link.dialer), offered[1]!),
+			browser,
+			[f],
+		);
+		await vi.waitFor(async () => expect(await browser.has(f.hash)).toBe(true), {
+			timeout: 10_000,
+		});
+		a.stop();
+		b.stop();
+		expect(offered.map((peers) => peers.length > 0)).toEqual([true, true]);
+		expect(offered.flat().filter((peer) => peer.peerKk !== undefined)).toEqual([]);
 	});
 });
