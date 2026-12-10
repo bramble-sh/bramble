@@ -266,6 +266,7 @@ mod tests {
             ("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into(), ["287082", "081804", "005924", "279037", "353130"]),
             ("otpauth://totp/GitHub:octocat?secret=JBSWY3DPEHPK3PXP&issuer=GitHub".into(), ["996554", "071271", "742275", "890699", "752434"]),
             ("otpauth://totp/?secret=JBSW%20Y3DP%20EHPK%203PXP&period=30.0".into(), ["996554", "071271", "742275", "890699", "752434"]),
+            ("otpauth://totp/X?secret=JBSW+Y3DP+EHPK+3PXP".into(), ["996554", "071271", "742275", "890699", "752434"]),
             (format!("otpauth://totp/X?secret={SHA512_KEY}&algorithm=sha-512&digits=8&period=60"), ["47562277", "64529471", "68546314", "76738871", "76050559"]),
             ("otpauth://totp/X?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&algorithm=SHA256&digits=8".into(), ["46119246", "68084774", "91819424", "90698825", "77737706"]),
             ("otpauth://totp/X?SECRET=JBSWY3DPEHPK3PXP&Algorithm=SHA2-384&digits=10".into(), ["1124302495", "0713639456", "1930228093", "1186539320", "0154098039"]),
@@ -274,6 +275,8 @@ mod tests {
             ("otpauth://steam/me?secret=JBSWY3DPEHPK3PXP".into(), ["2YXGV", "CWDGV", "K8G5W", "HNCVQ", "M9WG3"]),
             ("steam://JBSWY3DPEHPK3PXP".into(), ["2YXGV", "CWDGV", "K8G5W", "HNCVQ", "M9WG3"]),
             ("JBSWY3DPEHPK3PXP====".into(), ["996554", "071271", "742275", "890699", "752434"]),
+            ("otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=60&PERIOD=30".into(), ["996554", "071271", "742275", "890699", "752434"]),
+            ("otpauth://totp/X?secret=AAAA&digits=8&SECRET=JBSWY3DPEHPK3PXP&Digits=6".into(), ["996554", "071271", "742275", "890699", "752434"]),
         ];
         for (key, expected) in &cases {
             for (at, want) in TIMES.iter().zip(expected) {
@@ -291,6 +294,14 @@ mod tests {
             "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=11",
             "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=0",
             "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=",
+            "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=1e-300",
+            "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=0.5",
+            "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=30.5",
+            "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=-30",
+            "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=30d",
+            "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=0x1p4",
+            "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=30&period=0.001",
+            "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=abc",
             "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=MD5",
             "otpauth://totp/X?secret====",
             // A `?` inside the label leaves no `secret` parameter.

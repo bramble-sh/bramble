@@ -34,6 +34,25 @@ describe("parseTotp", () => {
 		expect(p?.totp.digits).toBe(8);
 	});
 
+	// Android and iOS AutoFill (Totp.kt, Totp.swift) and the desktop panel (totp.rs) read a key
+	// the same way, so the code they fill is the one shown here.
+	it("takes a repeated parameter's last value, whatever its case", () => {
+		const code = (uri: string) => totpAt(parseTotp(uri)!.totp, 1_111_111_109_000).code;
+		expect(code("otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=60&PERIOD=30")).toBe("071271");
+		expect(code("otpauth://totp/X?secret=AAAA&digits=8&SECRET=JBSWY3DPEHPK3PXP&Digits=6")).toBe(
+			"071271",
+		);
+		expect(parseTotp("otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=30&period=0.001")).toBeNull();
+		expect(code("otpauth://totp/X?secret=JBSW+Y3DP+EHPK+3PXP")).toBe("071271");
+	});
+
+	it.each(["0.5", "1e-300", "30.5", "-30", "30d", "0x1p4", "abc"])(
+		"refuses a period of %s",
+		(period) => {
+			expect(parseTotp(`otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=${period}`)).toBeNull();
+		},
+	);
+
 	it("rejects empty input, junk, and counter-based HOTP", () => {
 		expect(parseTotp("")).toBeNull();
 		expect(parseTotp("   ")).toBeNull();
