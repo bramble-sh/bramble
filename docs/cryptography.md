@@ -84,7 +84,9 @@ slot's verifier. It does **not** generate a new VEK. The reasons:
 Keeping the VEK stable lets those other slots survive a password change
 untouched. The cost is no VEK forward-secrecy on password change. That is
 acceptable because a leaked *password* is still fully addressed: its KEK and
-verifier are replaced, so the old password no longer unlocks. Entries are never
+verifier are replaced, so the old password no longer unlocks, and an older copy
+of the file put back is refused (see "Older files" in
+[vault-format.md](vault-format.md)). Entries are never
 re-encrypted (same VEK), so a bad write can only damage the password-unlock path,
 not the data. The write is verified after the fact and rolled back from backup if
 the post-write verifier check fails.

@@ -26,6 +26,11 @@ function Cards({ only }: { only?: (keyof VaultListCards)[] }) {
 	return (
 		<VaultListCard
 			cards={{
+				// Only when asked for: it goes ahead of every other card.
+				restoredCopy:
+					only?.includes("restoredCopy") && offer("restoredCopy")
+						? { onClose: end("restoredCopy") }
+						: null,
 				appUpdate: offer("appUpdate")
 					? { version: "0.34.0", url: "https://example.com/a.apk", onDismiss: end("appUpdate") }
 					: null,
@@ -95,6 +100,65 @@ const showing = () => ({
 	support: !!screen.queryByText("Support Bramble"),
 	review: !!screen.queryByText(/Say something nice/),
 	defaultManager: !!screen.queryByText(/default password manager/),
+});
+
+describe("the vault's own file", () => {
+	const none = {
+		appUpdate: null,
+		whatsNew: null,
+		mailboxExpiry: null,
+		supportAsk: null,
+		reviewNudge: null,
+		defaultManager: null,
+		waitingDevice: null,
+	};
+	const damaged = () => screen.queryByText(/was damaged, so its previous copy was opened/);
+	const older = () => screen.queryByText(/so nothing is being saved/);
+
+	it("says a damaged file was replaced, ahead of the other cards, and closes", () => {
+		mount(["restoredCopy", "appUpdate"]);
+		expect(damaged()).toBeTruthy();
+		expect(showing().update).toBe(false);
+		fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+		expect(damaged()).toBeNull();
+		expect(showing().update).toBe(false);
+	});
+
+	it("says saves stopped, even after a card was closed, and offers only Lock", () => {
+		const onLock = vi.fn();
+		const view = render(
+			<I18nProvider i18n={i18n}>
+				<CardSlotProvider>
+					<VaultListCard
+						cards={{
+							...none,
+							appUpdate: {
+								version: "0.34.0",
+								url: "https://example.com/a.apk",
+								onDismiss: () => {},
+							},
+						}}
+					/>
+				</CardSlotProvider>
+			</I18nProvider>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+		expect(showing().update).toBe(false);
+		view.rerender(
+			<I18nProvider i18n={i18n}>
+				<CardSlotProvider>
+					<VaultListCard
+						cards={{ ...none, olderFile: { onLock }, restoredCopy: { onClose() {} } }}
+					/>
+				</CardSlotProvider>
+			</I18nProvider>,
+		);
+		expect(older()).toBeTruthy();
+		expect(damaged()).toBeNull();
+		expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Lock" }));
+		expect(onLock).toHaveBeenCalledTimes(1);
+	});
 });
 
 describe("a device waiting to sync", () => {

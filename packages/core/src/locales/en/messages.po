@@ -1971,6 +1971,10 @@ msgstr "Couldn't export the backup: {0}"
 msgid "Couldn't let it in."
 msgstr "Couldn't let it in."
 
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "Couldn't open it. Try again."
+msgstr "Couldn't open it. Try again."
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Couldn't open this database."
 msgstr "Couldn't open this database."
@@ -2304,6 +2308,7 @@ msgstr "Disconnect this device from sync before turning off the master password.
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 #: packages/core/src/app/components/SupportCard.tsx
 #: packages/core/src/app/components/UpdateCard.tsx
+#: packages/core/src/app/components/VaultFileCards.tsx
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
 #: packages/core/src/app/components/WhatsNewCard.tsx
 msgid "Dismiss"
@@ -3010,6 +3015,10 @@ msgstr "If the site asks for a code to finish setting up, enter this one."
 msgid "If they differ, someone else is trying to join. Reject it there and start again with a new code."
 msgstr "If they differ, someone else is trying to join. Reject it there and start again with a new code."
 
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "If you open it, change your master password and check your security keys."
+msgstr "If you open it, change your master password and check your security keys."
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Immediate"
 msgstr "Immediate"
@@ -3210,6 +3219,10 @@ msgstr "Its password is different from the version shown."
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "its private key is on a security key"
 msgstr "its private key is on a security key"
+
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "Its unlock methods aren't the ones last saved on this device. An older copy may have been put back to bring back a password or security key you replaced."
+msgstr "Its unlock methods aren't the ones last saved on this device. An older copy may have been put back to bring back a password or security key you replaced."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
@@ -3491,6 +3504,7 @@ msgid "Lion"
 msgstr "Lion"
 
 #: packages/core/src/app/components/SasDisplay.tsx
+#: packages/core/src/app/components/VaultFileCards.tsx
 msgid "Lock"
 msgstr "Lock"
 
@@ -4149,6 +4163,10 @@ msgstr "Open Email Protection settings"
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Open in window"
 msgstr "Open in window"
+
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "Open it anyway"
+msgstr "Open it anyway"
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/OptionsApp.tsx
@@ -6314,6 +6332,22 @@ msgstr "This vault's colors, and light or dark mode"
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "This vault's entries didn't copy into the desktop's vault. They are still in the old vault."
 msgstr "This vault's entries didn't copy into the desktop's vault. They are still in the old vault."
+
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "This vault's file is older than expected"
+msgstr "This vault's file is older than expected"
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "This vault's file is older than the last one saved on this device, so nothing is being saved."
+msgstr "This vault's file is older than the last one saved on this device, so nothing is being saved."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "This vault's file is older than the last one saved on this device. Nothing was saved."
+msgstr "This vault's file is older than the last one saved on this device. Nothing was saved."
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "This vault's file was damaged, so its previous copy was opened. Your last change may be missing."
+msgstr "This vault's file was damaged, so its previous copy was opened. Your last change may be missing."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "This vault's folder: {folder}"

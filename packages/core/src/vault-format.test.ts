@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	decodeVaultBlob,
+	encodeSlots,
 	encodeVaultBlob,
 	findPasswordSlot,
 	findRecoverySlots,
@@ -80,6 +81,22 @@ describe("encodeVaultBlob", () => {
 	it("rejects wrong-length password slot fields", () => {
 		const slot = { ...makePasswordSlot(), salt: new Uint8Array(LEN_SALT - 1) };
 		expect(() => encodeVaultBlob(makeBlob(0, [slot]))).toThrow(/salt/);
+	});
+});
+
+describe("encodeSlots", () => {
+	it("is the file's slot section, count first, whatever the entries", () => {
+		const slots = [makePasswordSlot(), makePasswordSlot(1)];
+		const file = encodeVaultBlob(makeBlob(32, slots));
+		const section = file.subarray(MAGIC.length + 1, file.length - LEN_IV - 32);
+		expect(encodeSlots(slots)).toEqual(section);
+		expect(encodeSlots(slots)).toEqual(encodeSlots(decodeVaultBlob(file).slots));
+		expect(encodeSlots(slots)).not.toEqual(encodeSlots([makePasswordSlot()]));
+	});
+
+	it("refuses what a file can't hold", () => {
+		expect(() => encodeSlots([])).toThrow(/at least one slot/);
+		expect(() => encodeSlots([{ ...makePasswordSlot(), salt: new Uint8Array(1) }])).toThrow(/salt/);
 	});
 });
 

@@ -79,6 +79,8 @@ it("opens from the saved copy when the live file's entries won't open", async ()
 	expect(state().entries.map((e) => e.name)).toEqual(["Kept"]);
 	expect(restores).toEqual(["v1"]);
 	expect(files.live).toEqual(files.bak);
+	// Never a silent swap: the vault says its last save may be missing.
+	expect(state().restoredCopy).toBe(true);
 });
 
 it("touches nothing where the platform keeps no copy", async () => {

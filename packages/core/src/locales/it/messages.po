@@ -1963,6 +1963,10 @@ msgstr "Non è stato possibile esportare il backup: {0}"
 msgid "Couldn't let it in."
 msgstr "Non è stato possibile autorizzarne l'accesso."
 
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "Couldn't open it. Try again."
+msgstr "Non è stato possibile aprirlo. Riprovi."
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Couldn't open this database."
 msgstr "Impossibile aprire questo database."
@@ -2296,6 +2300,7 @@ msgstr "Disconnetta questo dispositivo dalla sincronizzazione prima di disattiva
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 #: packages/core/src/app/components/SupportCard.tsx
 #: packages/core/src/app/components/UpdateCard.tsx
+#: packages/core/src/app/components/VaultFileCards.tsx
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
 #: packages/core/src/app/components/WhatsNewCard.tsx
 msgid "Dismiss"
@@ -2998,6 +3003,10 @@ msgstr "Se il sito chiede un codice per completare la configurazione, inserisca 
 msgid "If they differ, someone else is trying to join. Reject it there and start again with a new code."
 msgstr "Se i simboli sono diversi, qualcun altro sta tentando di unirsi. Lo rifiuti da lì e ricominci con un nuovo codice."
 
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "If you open it, change your master password and check your security keys."
+msgstr "Se lo apre, cambi la password principale e controlli le chiavi di sicurezza."
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Immediate"
 msgstr "Immediato"
@@ -3198,6 +3207,10 @@ msgstr "La sua password è diversa da quella della versione visualizzata."
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "its private key is on a security key"
 msgstr "la sua chiave privata è su una chiave di sicurezza"
+
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "Its unlock methods aren't the ones last saved on this device. An older copy may have been put back to bring back a password or security key you replaced."
+msgstr "I metodi di sblocco di questa cassaforte non sono quelli salvati l'ultima volta su questo dispositivo. Potrebbe essere stata ripristinata una copia precedente per recuperare una password o una chiave di sicurezza che è stata sostituita."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
@@ -3479,6 +3492,7 @@ msgid "Lion"
 msgstr "Leone"
 
 #: packages/core/src/app/components/SasDisplay.tsx
+#: packages/core/src/app/components/VaultFileCards.tsx
 msgid "Lock"
 msgstr "Bloccare"
 
@@ -4133,6 +4147,10 @@ msgstr "Aprire le impostazioni di Email Protection"
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Open in window"
 msgstr "Apri nella finestra"
+
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "Open it anyway"
+msgstr "Aprire comunque"
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/OptionsApp.tsx
@@ -6290,6 +6308,22 @@ msgstr "I colori di questa cassaforte e la modalità chiara o scura"
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "This vault's entries didn't copy into the desktop's vault. They are still in the old vault."
 msgstr "Le voci di questa cassaforte non sono state copiate nella cassaforte del desktop. Sono ancora nella vecchia cassaforte."
+
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "This vault's file is older than expected"
+msgstr "Il file di questa cassaforte è più vecchio del previsto"
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "This vault's file is older than the last one saved on this device, so nothing is being saved."
+msgstr "Il file di questa cassaforte è più vecchio dell'ultimo file salvato su questo dispositivo, quindi non viene salvato nulla."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "This vault's file is older than the last one saved on this device. Nothing was saved."
+msgstr "Il file di questa cassaforte è più vecchio dell'ultimo file salvato su questo dispositivo. Non è stato salvato nulla."
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "This vault's file was damaged, so its previous copy was opened. Your last change may be missing."
+msgstr "Il file di questa cassaforte era danneggiato, quindi è stata aperta la copia precedente. L'ultima modifica potrebbe mancare."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "This vault's folder: {folder}"

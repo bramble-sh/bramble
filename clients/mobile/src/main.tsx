@@ -26,6 +26,7 @@ import { mobileFiles } from "./adapters/files";
 import { mobileHttp } from "./adapters/http";
 import { installSecurityKeys } from "./adapters/security-key";
 import { mobileShell, mobileTarget, registerOpenSetup, resolveAppVersion } from "./adapters/shell";
+import { mobileSlotMarks } from "./adapters/slot-marks";
 import { mobileStorage } from "./adapters/storage";
 import { startAutoLock } from "./auto-lock";
 import { createPendingSaves } from "./autofill-pending";
@@ -68,6 +69,7 @@ const platform: Platform = {
 	// particular device can actually exchange. Kept off the async boot path on purpose.
 	exchange: resolveExchange(),
 	files: mobileFiles,
+	slotMarks: mobileSlotMarks,
 };
 
 let deviceLocale: string | undefined;

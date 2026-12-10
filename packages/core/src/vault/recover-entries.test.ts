@@ -138,6 +138,19 @@ describe("decryptEntriesOrRecover", () => {
 		expect(d.storage.restoreVaultFromBackup).not.toHaveBeenCalled();
 	});
 
+	it("opens nothing, and reports nothing, when the restore itself is refused", async () => {
+		const d = deps({ opens: [SNAPSHOT] });
+		d.storage.restoreVaultFromBackup.mockImplementation(async () => {
+			throw new Error("refused");
+		});
+		await expect(decryptEntriesOrRecover(d, testVaultBlob(LIVE))).rejects.toThrow("refused");
+		expect(d.onRestored).not.toHaveBeenCalled();
+
+		d.storage.restoreVaultFromBackup.mockImplementation(async () => false);
+		await expect(decryptEntriesOrRecover(d, testVaultBlob(LIVE))).rejects.toThrow(/aead/);
+		expect(d.onRestored).not.toHaveBeenCalled();
+	});
+
 	it("keeps a save that replaced the live file after the caller read it", async () => {
 		const SAVED = new Uint8Array([3, 3, 3, 3]);
 		const d = deps({ opens: [SAVED, SNAPSHOT], live: SAVED });

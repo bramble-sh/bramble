@@ -9,10 +9,15 @@ import { MailboxExpiryCard } from "./MailboxExpiryCard";
 import { ReviewNudgeCard } from "./ReviewNudgeCard";
 import { SupportCard } from "./SupportCard";
 import { UpdateCard } from "./UpdateCard";
+import { OlderFileCard, RestoredCopyCard } from "./VaultFileCards";
 import { WaitingDeviceCard, type WaitingDeviceNotice } from "./WaitingDeviceCard";
 import { WhatsNewCard } from "./WhatsNewCard";
 
 export interface VaultListCards {
+	/** The open vault's file is older than the last one saved here, so saves are refused. */
+	olderFile?: { onLock(): void } | null;
+	/** A damaged vault file was replaced by the copy saved before it. */
+	restoredCopy?: { onClose(): void } | null;
 	appUpdate: AppUpdateNotice | null;
 	whatsNew: WhatsNewNotice | null | undefined;
 	mailboxExpiry: MailboxExpiry | null;
@@ -31,9 +36,13 @@ export interface VaultListCards {
  * it has ended that card can't be closed, so it holds back the rest until it is acted on. The
  * donation card (docs/support-ask.md) comes once a fortnight, so it goes ahead of the cards that
  * wait to be acted on, which could otherwise hold it back for good. See docs/whats-new.md.
+ *
+ * Ahead of them all, the vault's own file: one older than the last saved here shows even after a
+ * card was closed, as nothing is saved until it is dealt with; then a damaged one that was replaced.
  */
 export function VaultListCard({ cards }: { cards: VaultListCards }) {
 	const slot = useCardSlot();
+	if (cards.olderFile) return <OlderFileCard onLock={cards.olderFile.onLock} />;
 	if (slot.closed) return null;
 	const closing =
 		<A extends unknown[]>(fn: (...args: A) => void) =>
@@ -42,7 +51,8 @@ export function VaultListCard({ cards }: { cards: VaultListCards }) {
 			slot.close();
 		};
 	const { appUpdate, whatsNew, mailboxExpiry, supportAsk, reviewNudge, defaultManager } = cards;
-	const { waitingDevice } = cards;
+	const { waitingDevice, restoredCopy } = cards;
+	if (restoredCopy) return <RestoredCopyCard onClose={closing(restoredCopy.onClose)} />;
 	if (appUpdate)
 		return <UpdateCard update={{ ...appUpdate, onDismiss: closing(appUpdate.onDismiss) }} />;
 	// Ahead of the rest: a device is held back from syncing until this one can check it.

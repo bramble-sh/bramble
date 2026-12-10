@@ -1959,6 +1959,10 @@ msgstr "ব্যাকআপ এক্সপোর্ট করা যায়ন
 msgid "Couldn't let it in."
 msgstr "এটিকে প্রবেশ করানো যায়নি।"
 
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "Couldn't open it. Try again."
+msgstr "এটি খোলা যায়নি। আবার চেষ্টা করুন।"
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Couldn't open this database."
 msgstr "এই ডেটাবেস খোলা যায়নি।"
@@ -2292,6 +2296,7 @@ msgstr "মাস্টার পাসওয়ার্ড বন্ধ কর
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 #: packages/core/src/app/components/SupportCard.tsx
 #: packages/core/src/app/components/UpdateCard.tsx
+#: packages/core/src/app/components/VaultFileCards.tsx
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
 #: packages/core/src/app/components/WhatsNewCard.tsx
 msgid "Dismiss"
@@ -2998,6 +3003,10 @@ msgstr "সেটআপ শেষ করতে সাইটটি কোনো �
 msgid "If they differ, someone else is trying to join. Reject it there and start again with a new code."
 msgstr "না মিললে অন্য কেউ যুক্ত হওয়ার চেষ্টা করছে। ওই ডিভাইসে অনুরোধটি বাতিল করে নতুন কোড দিয়ে আবার শুরু করুন।"
 
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "If you open it, change your master password and check your security keys."
+msgstr "যদি আপনি এটি খোলেন, আপনার মাস্টার পাসওয়ার্ড পরিবর্তন করুন এবং আপনার নিরাপত্তা কীগুলো পরীক্ষা করুন।"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Immediate"
 msgstr "সাথে সাথে"
@@ -3198,6 +3207,10 @@ msgstr "এর পাসওয়ার্ড দেখানো ভার্স
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "its private key is on a security key"
 msgstr "এর প্রাইভেট কী একটি সিকিউরিটি কী-তে আছে"
+
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "Its unlock methods aren't the ones last saved on this device. An older copy may have been put back to bring back a password or security key you replaced."
+msgstr "এর আনলক পদ্ধতিগুলো এই ডিভাইসে সর্বশেষ সংরক্ষিত পদ্ধতিগুলোর সাথে মেলে না। আপনার প্রতিস্থাপন করা কোনো পাসওয়ার্ড বা নিরাপত্তা কী ফিরিয়ে আনতে একটি পুরোনো অনুলিপি পুনরুদ্ধার করা হয়ে থাকতে পারে।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
@@ -3475,6 +3488,7 @@ msgid "Lion"
 msgstr "সিংহ"
 
 #: packages/core/src/app/components/SasDisplay.tsx
+#: packages/core/src/app/components/VaultFileCards.tsx
 msgid "Lock"
 msgstr "লক"
 
@@ -4133,6 +4147,10 @@ msgstr "ইমেইল সুরক্ষার সেটিংস খুলু
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Open in window"
 msgstr "উইন্ডোতে খুলুন"
+
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "Open it anyway"
+msgstr "তবুও খুলুন"
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/OptionsApp.tsx
@@ -6286,6 +6304,22 @@ msgstr "এই ভল্টের রং, এবং লাইট বা ডা�
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "This vault's entries didn't copy into the desktop's vault. They are still in the old vault."
 msgstr "এই ভল্টের এন্ট্রিগুলো ডেস্কটপের ভল্টে কপি হয়নি। সেগুলো এখনো পুরোনো ভল্টে আছে।"
+
+#: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
+msgid "This vault's file is older than expected"
+msgstr "এই ভল্টের ফাইলটি প্রত্যাশার চেয়ে পুরোনো"
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "This vault's file is older than the last one saved on this device, so nothing is being saved."
+msgstr "এই ভল্টের ফাইলটি এই ডিভাইসে সর্বশেষ সংরক্ষিত ফাইলটির চেয়ে পুরোনো, তাই কিছুই সংরক্ষণ করা হচ্ছে না।"
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "This vault's file is older than the last one saved on this device. Nothing was saved."
+msgstr "এই ভল্টের ফাইলটি এই ডিভাইসে সর্বশেষ সংরক্ষিত ফাইলটির চেয়ে পুরোনো। কিছুই সংরক্ষণ করা হয়নি।"
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "This vault's file was damaged, so its previous copy was opened. Your last change may be missing."
+msgstr "এই ভল্টের ফাইলটি ক্ষতিগ্রস্ত ছিল, তাই এর পূর্ববর্তী অনুলিপি খোলা হয়েছে। আপনার সর্বশেষ পরিবর্তনটি অনুপস্থিত থাকতে পারে।"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "This vault's folder: {folder}"

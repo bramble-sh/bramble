@@ -42,6 +42,7 @@ import {
 	platformKeyAutoOffered,
 	shouldAutoPromptBiometric,
 } from "./auto-biometric";
+import { OlderVaultFile } from "./OlderVaultFile";
 
 interface FormValues {
 	masterPassword: string;
@@ -76,6 +77,7 @@ export function Auth() {
 		rearmBiometric,
 		refreshBiometric,
 		vaultError,
+		olderVaultFile,
 	} = useVault();
 	const { shell, securityKeyPin } = usePlatform();
 	// The desktop: "Tap to unlock" would read as its own Touch ID row, so a key is named a key.
@@ -194,17 +196,26 @@ export function Auth() {
 	);
 
 	const couldNotRead = hasVault && vaultError !== null && !hasPasswordSlot && !hasWebauthnSlot;
+	// Nothing unlocks a file this device didn't last save until the user chooses to open it.
+	const olderFile = hasVault && olderVaultFile !== null;
+	// The panel says why the vault didn't open, so the failed attempt's error goes with it.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: olderFile is the change trigger
+	useEffect(() => {
+		clearErrors("masterPassword");
+		setRecoveryError(null);
+	}, [olderFile, clearErrors]);
 	// A vault exists but its blob couldn't be read yet (commonly an FSA file whose
 	// read permission needs a user gesture). Rather than a scary error + extra step,
 	// show the unlock controls optimistically: the unlock click is itself a gesture,
 	// so it grants file access, reads, and unlocks in one go. We can't know which
 	// methods the vault has until it's read, so offer both password and security key.
-	const showPasswordForm = hasVault && (hasPasswordSlot || couldNotRead);
+	const showPasswordForm = hasVault && !olderFile && (hasPasswordSlot || couldNotRead);
 	// Hidden where it can't work (mobile): no PRF, so offering it would be a dead end even for
 	// a vault synced from a browser with a registered key. Declared up here because it doubles as
 	// the handoff's readiness gate: a resume before this is true would unlock against no active
 	// vault. See useWebauthnHandoff.
-	const webauthnKeyAvailable = hasVault && canWebauthnUnlock && (hasWebauthnSlot || couldNotRead);
+	const webauthnKeyAvailable =
+		hasVault && !olderFile && canWebauthnUnlock && (hasWebauthnSlot || couldNotRead);
 
 	// Resume an unlock the popup could not host (Firefox); no-op everywhere else.
 	const onResume = useCallback(
@@ -322,10 +333,10 @@ export function Auth() {
 
 	const firstRun = !hasVault;
 	const showDifferentVault = !firstRun && multipleVaults;
-	const recoveryAvailable = hasVault && hasRecoveryCode;
+	const recoveryAvailable = hasVault && !olderFile && hasRecoveryCode;
 	// Device-local biometric is the fast path when set up; the password/security-key/
 	// recovery methods stay as the fallback below it.
-	const showBiometric = hasVault && biometricEnabled && biometricAvailable;
+	const showBiometric = hasVault && !olderFile && biometricEnabled && biometricAvailable;
 	// Opt-in fast unlock: present the gate as soon as this screen is up, one attempt per mount
 	// (= per lock episode, since the guard bounces here on every lock). docs/auth-and-unlock.md.
 	const autoPromptedRef = useRef(false);
@@ -505,6 +516,7 @@ export function Auth() {
 						</div>
 
 						<div>
+							{olderFile && <OlderVaultFile />}
 							{firstRun && (
 								<>
 									{/* The first thing to do is make it yours: the ring and the screen take the colour

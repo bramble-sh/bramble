@@ -29,6 +29,8 @@ const h = vi.hoisted(() => ({
 	locked: false,
 	/** Thrown by the next session start, as one refusing its relay address does. */
 	startFails: null as Error | null,
+	/** The mark of the vault's unlock methods, as the Keychain holds it. */
+	slotMark: null as string | null,
 	/** The native crypto bridge, as far as an invite and an admission use it. */
 	syncCrypto: {
 		export_vek: async () => "vek",
@@ -61,15 +63,27 @@ vi.mock("@core/index", async (importOriginal) => {
 
 // The on-disk byte layout is not what's under test; routing is. Mocked at @core/vault-format
 // because entries-blob.ts imports it relatively, so mocking @core/index would miss it.
-vi.mock("@core/vault-format", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@core/vault-format")>()),
-	decodeVaultBlob: () => ({
-		slots: [],
-		entriesIv: new Uint8Array(12),
-		entriesCiphertext: new Uint8Array(),
-	}),
-	encodeVaultBlob: () => new Uint8Array([1, 2, 3]),
-}));
+vi.mock("@core/vault-format", async (importOriginal) => {
+	const f = await importOriginal<typeof import("@core/vault-format")>();
+	// A real file never decodes without an unlock method, and the slot check reads them.
+	const slot = {
+		kind: f.SLOT_KIND_PASSWORD,
+		slotId: new Uint8Array(f.LEN_SLOT_ID),
+		salt: new Uint8Array(f.LEN_SALT),
+		verifier: new Uint8Array(f.LEN_VERIFIER),
+		wrapIv: new Uint8Array(f.LEN_WRAP_IV),
+		wrappedVek: new Uint8Array(f.LEN_WRAPPED_VEK),
+	};
+	return {
+		...f,
+		decodeVaultBlob: () => ({
+			slots: [slot],
+			entriesIv: new Uint8Array(12),
+			entriesCiphertext: new Uint8Array(),
+		}),
+		encodeVaultBlob: () => new Uint8Array([1, 2, 3]),
+	};
+});
 
 vi.mock("@core/sync/transport/roster-sync", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@core/sync/transport/roster-sync")>()),
@@ -155,6 +169,16 @@ vi.mock("../secure-storage", () => ({
 	},
 }));
 vi.mock("../wasm-loader", () => ({ loadWasm: async () => ({}) }));
+vi.mock("../adapters/slot-marks", () => ({
+	mobileSlotMarks: {
+		get: async () => h.slotMark,
+		set: async (_id: string, mark: string) => {
+			h.slotMark = mark;
+		},
+		remove: async () => {},
+	},
+}));
+const { subtle } = globalThis.crypto;
 
 /** A schema-valid empty remote payload; decodeEntriesPayload is the real one. */
 const PAYLOAD = JSON.stringify({ entries: [], tombstones: [] });
@@ -215,7 +239,12 @@ beforeEach(() => {
 	h.enrollOpts = null;
 	h.locked = false;
 	h.startFails = null;
-	vi.stubGlobal("crypto", { randomUUID: () => "id", getRandomValues: (a: Uint8Array) => a });
+	h.slotMark = null;
+	vi.stubGlobal("crypto", {
+		randomUUID: () => "id",
+		getRandomValues: (a: Uint8Array) => a,
+		subtle,
+	});
 });
 
 describe("session vault binding", () => {
@@ -544,6 +573,28 @@ describe("what the mailbox shares with P2P", () => {
 			deps.sync as unknown as { store: { writeEntriesBlob: (p: unknown) => Promise<void> } }
 		).store.writeEntriesBlob({ entries: [], tombstones: [] });
 		expect(h.blobWrites).toEqual([{ vaultId: VAULT_A }]);
+	});
+
+	it("won't merge into a file holding unlock methods this device didn't last save", async () => {
+		h.meta.set("active-vault", VAULT_A);
+		enrol(VAULT_A);
+		const mod = await loadManager();
+		const store = (
+			mod.mailboxVaultDeps(VAULT_A).sync as unknown as {
+				store: { writeEntriesBlob: (p: unknown) => Promise<void> };
+			}
+		).store;
+		await store.writeEntriesBlob({ entries: [], tombstones: [] });
+		expect(h.slotMark).not.toBeNull();
+		expect(h.blobWrites).toHaveLength(1);
+
+		h.slotMark = JSON.stringify({ slots: "0".repeat(64) });
+		// The module is loaded fresh per test, so its error class isn't this file's.
+		await expect(store.writeEntriesBlob({ entries: [], tombstones: [] })).rejects.toMatchObject({
+			name: "OlderVaultFileError",
+			copy: "live",
+		});
+		expect(h.blobWrites).toHaveLength(1);
 	});
 
 	it("writes a roster into the vault's own group and tells the devices list", async () => {

@@ -79,6 +79,8 @@ function makePlatform(
 		silentJoin?: boolean;
 		ownPayload?: object;
 		group?: string | null;
+		/** The marks of each vault's unlock methods (vault/slot-mark), where kept. */
+		marks?: Map<string, string>;
 	} = {},
 ): Harness {
 	const h: Harness = {
@@ -131,6 +133,8 @@ function makePlatform(
 			onDisk = 1;
 			return true;
 		}),
+		// The copy kept from before the one write: this vault's own.
+		readVaultBackup: vi.fn(async () => new Uint8Array([1])),
 	};
 	const crypto = {
 		isLocked: vi.fn(async () => false),
@@ -208,12 +212,20 @@ function makePlatform(
 			});
 		}),
 	};
+	const { marks } = over;
 	h.platform = {
 		storage,
 		crypto,
 		autofill: { clearIndex: vi.fn(async () => {}), setIndex: vi.fn(async () => {}) },
 		shell,
 		clipboard: {},
+		...(marks && {
+			slotMarks: {
+				get: async (id: string) => marks.get(id) ?? null,
+				set: async (id: string, mark: string) => void marks.set(id, mark),
+				remove: async (id: string) => void marks.delete(id),
+			},
+		}),
 	} as unknown as Platform;
 	return h;
 }
@@ -527,6 +539,34 @@ describe("pairAgain", () => {
 		expect(h.steps).toContain("restore");
 		expect(h.locks).toBe(1);
 		expect((h.meta["sync.group:v1"] as { groupKey: string }).groupKey).toBe(OLD_GROUP);
+	});
+});
+
+describe("pairAgain, where the device keeps a mark of the vault's unlock methods", () => {
+	it("moves the mark to the group's, and back with the file when the merge doesn't verify", async () => {
+		const marks = new Map<string, string>();
+		const code = await codeFor([await groupFingerprint(OLD_GROUP)]);
+		const ok = makePlatform({ marks });
+		const okGet = await actions(ok);
+		// The first read of the file marks it.
+		await vi.waitFor(() => expect(marks.get("v1")).toBeDefined());
+		const own = marks.get("v1");
+		await act(async () => {
+			await okGet().pairAgain(code, "hunter2");
+		});
+		expect(marks.get("v1")).not.toBe(own);
+		cleanup();
+
+		const failing = new Map<string, string>();
+		const h = makePlatform({ failVerify: true, marks: failing });
+		const get = await actions(h);
+		await vi.waitFor(() => expect(failing.get("v1")).toBeDefined());
+		const before = failing.get("v1");
+		await act(async () => {
+			await expect(get().pairAgain(code, "hunter2")).rejects.toThrow(/nothing was changed/i);
+		});
+		expect(h.steps).toContain("restore");
+		expect(failing.get("v1")).toBe(before);
 	});
 });
 

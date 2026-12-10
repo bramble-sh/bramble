@@ -364,6 +364,7 @@ import {
 	generateRecoveryCode as makeRecoveryCode,
 	normalizeRecoveryCode,
 } from "../vault/recovery-code";
+import { makeSlotGuard, type OlderCopy, OlderVaultFileError } from "../vault/slot-mark";
 import {
 	addWebauthnSlot,
 	describeWebauthnKeys,
@@ -464,6 +465,13 @@ export interface VaultState {
 	error: string | null;
 	/** A vault exists on disk but its blob couldn't be read/decoded; null when readable. */
 	vaultError: string | null;
+	/** The vault's file holds unlock methods this device didn't last save (vault/slot-mark): in
+	 * the live file, or in the copy saved before it that would replace a damaged one. Nothing opens
+	 * or saves until the user chooses to open it anyway. */
+	olderVaultFile: OlderCopy | null;
+	/** A damaged vault file was replaced by the copy saved before it, so the last save may be
+	 * missing. Stays until dismissed. */
+	restoredCopy: boolean;
 	/** Platform exposes a device-local biometric gate (mobile). Gates the biometric UI entirely. */
 	biometricSupported: boolean;
 	/** Biometric hardware is present and enrolled, so enabling can be offered. */
@@ -496,6 +504,11 @@ export interface VaultActions {
 	 * caught up through React state yet (restore's first vault). Omit it to unlock the active one. */
 	unlock(password: string, vaultId?: string): Promise<void>;
 	lock(): Promise<void>;
+	/** Open the vault although its file holds unlock methods this device didn't last save
+	 * (`olderVaultFile`): the user's call. Its methods become the ones kept to from here. */
+	openOlderVaultFile(): Promise<void>;
+	/** Close the notice that a damaged vault file was replaced by the copy saved before it. */
+	dismissRestoredCopy(): void;
 	/** Lock the open vault and select another, landing on its unlock screen. Never opens the other
 	 * first: one vault's key at a time. See docs/multiple-vaults.md "Switching from the header". */
 	switchVault(id: string): Promise<void>;
@@ -764,6 +777,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		backupCreds,
 		files: fileAdapter,
 		desktopLink,
+		slotMarks,
 	} = usePlatform();
 	// Vault actions reject with copy the screens render directly, so it has to be translated
 	// here rather than at each call site. Internal invariants below stay untranslated on purpose.
@@ -782,10 +796,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		selectVault,
 		refresh: refreshRegistry,
 	} = useVaultRegistry();
-	const storage = useMemo(
-		() => makeVaultScopedStorage(platformStorage, activeId),
-		[platformStorage, activeId],
+	// Every write through here keeps the mark of the vault's unlock methods (vault/slot-mark).
+	const slotGuard = useMemo(
+		() => makeSlotGuard(makeVaultScopedStorage(platformStorage, activeId), slotMarks, activeId),
+		[platformStorage, slotMarks, activeId],
 	);
+	const storage = slotGuard.storage;
 	// Scope crypto to the active vault the same way storage is scoped, so every VEK-scoped op
 	// targets the right vault's key in the background's per-vault map. createVault binds
 	// explicitly to the NEW id (below), since the active id lags a fresh vault by a render.
@@ -836,14 +852,38 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	// Set when a vault exists on disk but its blob can't be read/decoded (e.g. an
 	// FSA file whose read permission needs a fresh user gesture, or a corrupt blob).
 	const [vaultError, setVaultError] = useState<string | null>(null);
+	// Both belong to the vault they were seen in, so another vault shows neither.
+	const [olderSeen, setOlderSeen] = useState<{ vault?: string; copy: OlderCopy } | null>(null);
+	const [restoredSeen, setRestoredSeen] = useState<{ vault?: string } | null>(null);
+	const olderVaultFile = olderSeen && olderSeen.vault === activeId ? olderSeen.copy : null;
+	const restoredCopy = restoredSeen !== null && restoredSeen.vault === activeId;
+	const sawOlderFile = useCallback(
+		(copy: OlderCopy | null) => setOlderSeen(copy && { vault: activeId, copy }),
+		[activeId],
+	);
+	const sawRestoredCopy = useCallback(() => setRestoredSeen({ vault: activeId }), [activeId]);
 	const [webauthnKeyLabels, setWebauthnKeyLabels] = useState<Record<string, StoredKeyLabel>>({});
 
 	// Latest render's reactive state, mirrored to a ref so action callbacks can read
 	// current entries / labels / lock state without listing them as deps. That keeps every
 	// action referentially stable (its own context, never re-firing pure-action subscribers).
 	// Assigned during render: idempotent, the blessed idiom for a latest-value ref.
-	const latestRef = useRef({ entries, webauthnKeyLabels, isLocked, biometricEnabled, activeId });
-	latestRef.current = { entries, webauthnKeyLabels, isLocked, biometricEnabled, activeId };
+	const latestRef = useRef({
+		entries,
+		webauthnKeyLabels,
+		isLocked,
+		biometricEnabled,
+		activeId,
+		olderVaultFile,
+	});
+	latestRef.current = {
+		entries,
+		webauthnKeyLabels,
+		isLocked,
+		biometricEnabled,
+		activeId,
+		olderVaultFile,
+	};
 
 	// Sync metadata kept alongside (not on) the user-facing Entry: per-entry HLC
 	// stamps and the deletion graveyard. Held in refs because mutations thread
@@ -911,21 +951,43 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		clockRef.current = null;
 	}, [storage, syncKey]);
 
+	/** Refuse a file whose unlock methods this device didn't last save, and say so on screen. */
+	const olderFile = useCallback(
+		(e: unknown) => {
+			if (!(e instanceof OlderVaultFileError)) return e;
+			sawOlderFile(e.copy);
+			return new OlderVaultFileError(
+				e.copy,
+				t`This vault's file is older than the last one saved on this device. Nothing was saved.`,
+			);
+		},
+		[t, sawOlderFile],
+	);
+
 	/** Read+decode the vault, falling back to the backup snapshot on decode failure. */
 	const readDecodedBlob = useCallback(async () => {
 		const tryDecode = async () => {
 			const bytes = await storage.readVaultBlob();
 			return { bytes, blob: decodeVaultBlob(bytes) };
 		};
+		let read: Awaited<ReturnType<typeof tryDecode>>;
 		try {
-			return await tryDecode();
+			read = await tryDecode();
 		} catch (firstError) {
-			const restored = await storage.restoreVaultFromBackup().catch(() => false);
+			const restored = await storage.restoreVaultFromBackup().catch((e: unknown) => {
+				if (e instanceof OlderVaultFileError) throw olderFile(e);
+				return false;
+			});
 			if (!restored) throw firstError;
-			console.warn("[vault] live vault file failed to decode; restored from backup snapshot");
-			return tryDecode();
+			sawRestoredCopy();
+			read = await tryDecode();
 		}
-	}, [storage]);
+		await slotGuard.check(read.blob).catch((e: unknown) => {
+			throw olderFile(e);
+		});
+		sawOlderFile(null);
+		return read;
+	}, [storage, slotGuard, olderFile, sawOlderFile, sawRestoredCopy]);
 
 	const refreshSlotMetadata = useCallback(async () => {
 		try {
@@ -941,14 +1003,27 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		} catch (e) {
 			// Don't swallow: a vault that exists but can't be read must surface, not
 			// silently degrade to a passwordless/security-key-only unlock screen.
-			console.error("[vault] could not read vault for slot metadata:", e);
+			// An older file reads fine: the unlock screen shows the choice it needs instead.
+			const older = e instanceof OlderVaultFileError;
+			if (!older) console.error("[vault] could not read vault for slot metadata:", e);
 			setWebauthnSlots([]);
 			setHasPasswordSlot(false);
 			setHasRecoveryCode(false);
 			setWebauthnKeyLabels({});
-			setVaultError((e as Error).message);
+			setVaultError(older ? null : (e as Error).message);
 		}
 	}, [readDecodedBlob, storage]);
+
+	const openOlderVaultFile = useCallback(async () => {
+		const copy = latestRef.current.olderVaultFile;
+		if (!copy) return;
+		await withVaultWriteLock(() => slotGuard.accept(copy));
+		sawOlderFile(null);
+		if (copy === "snapshot") sawRestoredCopy();
+		await refreshSlotMetadata();
+	}, [slotGuard, sawOlderFile, sawRestoredCopy, refreshSlotMetadata]);
+
+	const dismissRestoredCopy = useCallback(() => setRestoredSeen(null), []);
 
 	/**
 	 * Publish the autofill index, best-effort.
@@ -1002,14 +1077,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			// A blob that decodes but won't decrypt is the issue-#27 signature; recover from the
 			// verified snapshot where one exists. See vault/recover-entries.
 			const outerJson = await decryptEntriesOrRecover(
-				{
-					crypto,
-					storage,
-					onRestored: () =>
-						console.warn("[vault] entries failed to decrypt; restoring the verified snapshot"),
-				},
+				{ crypto, storage, onRestored: sawRestoredCopy },
 				blob,
-			);
+			).catch((e: unknown) => {
+				throw olderFile(e);
+			});
 			// The blob decrypted, so the key is right; a decode failure here means the
 			// payload shape is from an incompatible (older) format. Surface an actionable
 			// message instead of leaking raw decoder/zod internals to the unlock screen.
@@ -1107,7 +1179,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			}
 			return { diskSeen, payload, decrypted };
 		},
-		[readDecodedBlob, crypto, storage, ensureClock],
+		[readDecodedBlob, crypto, storage, ensureClock, olderFile, sawRestoredCopy],
 	);
 
 	/** Decrypt all entries and push the autofill index. */
@@ -2178,11 +2250,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 					}));
 				if (!ok) throw new Error("password slot failed post-write verify");
 			} catch {
-				await storage.restoreVaultFromBackup().catch(() => false);
+				await slotGuard.undoWrite().catch(() => false);
 				throw new Error(t`Couldn't save the master password. Please try again.`);
 			}
 		},
-		[readDecodedBlob, crypto, storage, t],
+		[readDecodedBlob, crypto, slotGuard, t],
 	);
 
 	/**
@@ -2479,7 +2551,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				} catch (e) {
 					console.error("[vault] rotation failed; restoring", e);
 					// Only this rotation's own write is undone: before one, the backup is the last save's.
-					if (wrote) restored = await storage.restoreVaultFromBackup().catch(() => false);
+					if (wrote) restored = await slotGuard.undoWrite().catch(() => false);
 					// The loaded key is now the new one, which the restored file knows nothing about.
 					// Locking makes the next unlock read the old key back out of the restored slots.
 					await crypto.lock().catch(() => {});
@@ -2523,6 +2595,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			verifyRekeyedVault,
 			afterRekey,
 			loadEntries,
+			slotGuard,
 		],
 	);
 
@@ -2851,7 +2924,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 					} catch (e) {
 						// Only this write is undone: before it, the backup is the last save's.
 						if (run.wrote) {
-							run.restored = await storage.restoreVaultFromBackup().catch(() => false);
+							run.restored = await slotGuard.undoWrite().catch(() => false);
 						}
 						throw e;
 					}
@@ -2930,6 +3003,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			loadEntries,
 			resolvePairingInput,
 			unwrapPassword,
+			slotGuard,
 		],
 	);
 	const confirmSyncPassword = useCallback(
@@ -3148,6 +3222,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			conflicts,
 			error,
 			vaultError,
+			olderVaultFile,
+			restoredCopy,
 			hasWebauthnSlot,
 			hasPasswordSlot,
 			hasRecoveryCode,
@@ -3178,6 +3254,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			conflicts,
 			error,
 			vaultError,
+			olderVaultFile,
+			restoredCopy,
 			hasWebauthnSlot,
 			hasPasswordSlot,
 			hasRecoveryCode,
@@ -3353,6 +3431,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		() => ({
 			unlock,
 			lock,
+			openOlderVaultFile,
+			dismissRestoredCopy,
 			switchVault,
 			createVault,
 			deleteVault,
@@ -3418,6 +3498,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		[
 			unlock,
 			lock,
+			openOlderVaultFile,
+			dismissRestoredCopy,
 			switchVault,
 			createVault,
 			deleteVault,

@@ -61,6 +61,41 @@ device is running, a synced vault can have an entry that is archived on one
 device and listed (and autofilled) on another. Degraded, not corrupted, and it
 resolves when the older device updates.
 
+## Older files
+
+Nothing in the file says how recent its slots are, and they are in the clear. An
+older copy put back over the file, or the copy kept from before the last save
+(the `.bak` every platform writes before an overwrite) restored over a damaged
+one, would otherwise bring back a master password, security key or recovery
+code the user has since replaced.
+
+So each device keeps a mark of the slots it last wrote, outside the file, in the
+platform's protected store: the OS credential store on desktop, the Keychain or
+Keystore on a phone (`vault/slot-mark.ts`, `SlotMarkAdapter`). The mark is the
+SHA-256 of the slots as encoded here, plus the new slots while a write that
+changes them is in progress, and nothing else. Slots never sync (a merge keeps
+the file's own), so every change to them is made on the device that holds the
+mark.
+
+- Every read checks the file's slots against the mark. Other slots are refused:
+  the unlock screen says the file is older than the last one saved on this
+  device, and opens it only if the user chooses to; an open vault stops saving
+  and says so. The background merges on desktop and mobile refuse too.
+- A write that changes slots records them as pending first, so a write cut short
+  is settled by the next read either way, then settles the mark after.
+- The copy kept from before is restored only when its slots match the mark. One
+  that doesn't leaves the damaged file in place until the user decides.
+- A vault with no mark yet (one from before the mark, or a new one) is marked
+  from its first read. Where the store can't be read (a Linux desktop with no
+  keyring, a locked phone) nothing is checked, rather than nothing opening.
+
+Every restore of the copy kept from before is shown in the app, not only logged.
+
+Limits: the extension has no store a process writing the vault couldn't also
+write, so it keeps no mark. On Linux and Windows any process of the user can
+write the credential store, so there the mark stops a backup or sync tool
+putting an old file back, not malware.
+
 ## Verifier prefix
 
 `verifierPrefix()` returns `MAGIC || VERSION` (`"VLT1" || 0x02`). This is the

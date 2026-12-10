@@ -66,8 +66,9 @@ export async function decryptEntriesOrRecover(
 			if (live !== null) return live;
 			const recovered = await openStored(crypto, () => readVaultBackup());
 			if (recovered === null) throw err;
+			// Refused or gone by now (vault/slot-mark): nothing was swapped, so nothing opens.
+			if (!(await storage.restoreVaultFromBackup())) throw err;
 			onRestored?.();
-			await storage.restoreVaultFromBackup();
 			return recovered;
 		});
 	}

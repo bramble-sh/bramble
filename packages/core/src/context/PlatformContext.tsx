@@ -12,6 +12,7 @@ import type { HttpTransport } from "../adapters/http";
 import type { PairingAdapter } from "../adapters/pairing";
 import type { SecurityKeyPinAdapter } from "../adapters/security-key";
 import type { ShellAdapter } from "../adapters/shell";
+import type { SlotMarkAdapter } from "../adapters/slot-marks";
 import type { SshAgentAdapter } from "../adapters/ssh-agent";
 import type { StorageAdapter } from "../adapters/storage";
 import { type CapabilityKey, can, type Surface, surfaceOf, type Target } from "../flags";
@@ -54,6 +55,9 @@ export interface Platform {
 	/** The SSH agent's settings and requests. Desktop only; where it is undefined the Settings
 	 * section and the request cards do not render. See docs/ssh-agent.md. */
 	sshAgent?: SshAgentAdapter;
+	/** Where the mark of each vault's unlock methods is kept, outside its file (vault/slot-mark).
+	 * Desktop and mobile; the extension has no store a process writing its vault couldn't write too. */
+	slotMarks?: SlotMarkAdapter;
 }
 
 const PlatformContext = createContext<Platform | null>(null);

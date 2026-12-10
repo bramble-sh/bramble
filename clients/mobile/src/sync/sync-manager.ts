@@ -52,9 +52,11 @@ import type { MeshSession } from "@core/sync/transport/peer-session";
 import { relayOrDefault } from "@core/sync/transport/relay-url";
 import { judgeRosterEnvelope, startRosterSync } from "@core/sync/transport/roster-sync";
 import { claimShortCode as claimOverRelay } from "@core/sync/transport/short-code-courier";
+import { checkSlotMark } from "@core/vault/slot-mark";
 import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { mobileCrypto } from "../adapters/crypto";
 import { mobileFiles } from "../adapters/files";
+import { mobileSlotMarks } from "../adapters/slot-marks";
 import { mobileStorage } from "../adapters/storage";
 import { notifyExternalChange, onVaultStateChange } from "../adapters/vault-session";
 import { nativeSyncCrypto, type SyncCrypto } from "../native-crypto";
@@ -516,9 +518,12 @@ function makeBlobStore(vaultId: string) {
 	return createEntriesBlobStore({
 		crypto: mobileCrypto,
 		storage: pinned,
-		readDecodedBlob: async () => ({
-			blob: decodeVaultBlob(await mobileStorage.readVaultBlob(vaultId)),
-		}),
+		// A merge never seals new entries into a file whose unlock methods were put back.
+		readDecodedBlob: async () => {
+			const blob = decodeVaultBlob(await mobileStorage.readVaultBlob(vaultId));
+			await checkSlotMark(mobileSlotMarks, vaultId, blob);
+			return { blob };
+		},
 		// The backstop behind the id pinning above: merges are the one writer that can be holding a
 		// key belonging to a different vault, because the VEK here is process-global.
 		verifyVekBeforeWrite: true,
