@@ -239,7 +239,9 @@ first; both platform phases then reduce to delivery.
   so is opening the same link twice. Each arrival is its own `TotpHandoff` object, and
   `useTotpHandoffRoute` remembers the one it last routed: a new arrival routes even with the same
   key, while the shell's held handoff does not reopen the screen after every unlock. Comparing the
-  key text instead dropped a repeated link. A setup screen already open takes the new key through
+  key text instead dropped a repeated link. Once routed, App reports the arrival taken and the
+  shell (`useHeldTotpHandoff`, shared by mobile and desktop) drops it, so App mounting afresh after
+  Import or Create vault can't reopen a screen the user already backed out of. A setup screen already open takes the new key through
   `onPendingTotp`, since navigating to the route it is on would not remount it.
 - **`otpauth-migration://`.** Google Authenticator's export blob. `parseTotp` rejects it
   today by design, and the classifier already explains why. **Do not register that
@@ -284,6 +286,9 @@ is shared and already built, so the desktop reuses it unchanged.
    once taken, per "An inbound URI is untrusted and is a secret" above.
 5. **Tests.** A Rust test that only `otpauth:` URLs are kept and that a parked URL is taken
    once, and a desktop adapter test that the event reaches the pending-TOTP park.
+   `e2e/desktop-link/totp-handoff.spec.ts` drives the real app: nothing makes macOS open a link
+   for a bare binary, so a debug build parks one from `BRAMBLE_E2E_OTPAUTH_FILE` when the window
+   takes, and the test raises `totp-handoff` itself.
 6. **Device checklist.**
    - Bramble appears under Set Up Codes In, and selecting it sticks across an app update
      (the updater replaces the bundle; re-check, as the AutoFill designation was).

@@ -43,6 +43,15 @@ fn park<'a>(urls: impl IntoIterator<Item = &'a str>) -> bool {
 }
 
 fn take() -> Option<String> {
+    // Debug builds only: the desktop e2e's setup link, as nothing makes macOS open one for a bare
+    // binary. The test writes it, then raises the waiting event from the window.
+    #[cfg(debug_assertions)]
+    if let Some(path) = std::env::var_os("BRAMBLE_E2E_OTPAUTH_FILE") {
+        if let Ok(url) = std::fs::read_to_string(&path) {
+            let _ = std::fs::remove_file(&path);
+            park([url.trim()]);
+        }
+    }
     PARKED.lock().unwrap_or_else(|e| e.into_inner()).take()
 }
 

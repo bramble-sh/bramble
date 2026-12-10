@@ -1,4 +1,11 @@
-import { App, OptionsApp, type OptionsScreen, type Platform, PlatformProvider } from "@core/index";
+import {
+	App,
+	OptionsApp,
+	type OptionsScreen,
+	type Platform,
+	PlatformProvider,
+	useHeldTotpHandoff,
+} from "@core/index";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -57,7 +64,9 @@ function Root() {
 	// "app" = vault/unlock UI; the rest render OptionsApp and dismiss back to "app".
 	// One window, so these are views rather than the extension's separate options page.
 	const [view, setView] = useState<"app" | "setup" | OptionsScreen>("app");
-	const [pendingTotp, setPendingTotp] = useState<{ uri: string } | null>(null);
+	// A 2FA key from a setup link, with Bramble picked under Set Up Codes In. App routes it once
+	// the vault is unlocked.
+	const [pendingTotp, totpTaken] = useHeldTotpHandoff(onTotpHandoff);
 
 	useEffect(() => registerOpenSetup((screen?: OptionsScreen) => setView(screen ?? "setup")), []);
 
@@ -82,10 +91,6 @@ function Root() {
 	// The menu's "Check for Updates…", which is where people look for it rather than in Settings.
 	useEffect(() => listenForMenuUpdateCheck(), []);
 
-	// A 2FA key from a setup link, with Bramble picked under Set Up Codes In. App routes it once
-	// the vault is unlocked.
-	useEffect(() => onTotpHandoff((uri) => setPendingTotp({ uri })), []);
-
 	// Locking clears the search index, so a panel left open would go on accepting typing and
 	// answering "No matches" to everything the vault still holds. Dismiss it instead: the hotkey
 	// already routes to this window while locked, so there is a way back.
@@ -97,7 +102,7 @@ function Root() {
 		[],
 	);
 
-	if (view === "app") return <App pendingTotp={pendingTotp ?? undefined} />;
+	if (view === "app") return <App pendingTotp={pendingTotp} onPendingTotpTaken={totpTaken} />;
 	return (
 		<OptionsApp onComplete={() => setView("app")} screen={view === "setup" ? undefined : view} />
 	);

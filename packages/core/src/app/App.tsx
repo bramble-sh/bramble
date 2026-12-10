@@ -42,6 +42,8 @@ interface AppProps {
 	// An `otpauth://` key the OS handed over (Set Up Codes In on iOS and macOS, an Android
 	// otpauth:// intent), routed to the setup screen once unlocked.
 	pendingTotp?: TotpHandoff;
+	/** Told when `pendingTotp` is on the setup screen, so the host drops it. */
+	onPendingTotpTaken?: (handoff: TotpHandoff) => void;
 	// BCP-47 tag the host detected (mobile reads Capacitor Device.getLanguageTag,
 	// which is reliable where WKWebView's navigator.language is clamped to the app
 	// bundle's localizations). Falls back to navigator.language.
@@ -62,11 +64,13 @@ function InnerApp({
 	pendingLogin,
 	onPendingLoginTaken,
 	pendingTotp,
+	onPendingTotpTaken,
 }: {
 	router: AppRouter;
 	pendingLogin?: PendingLogin;
 	onPendingLoginTaken?: (login: PendingLogin) => void;
 	pendingTotp?: TotpHandoff;
+	onPendingTotpTaken?: (handoff: TotpHandoff) => void;
 }) {
 	const { isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway } = useVault();
 	const { ready: registryReady, vaults, activeId } = useVaultRegistry();
@@ -172,7 +176,7 @@ function InnerApp({
 		() => void router.navigate({ to: "/vault/totp-setup" }),
 		[router],
 	);
-	useTotpHandoffRoute(pendingTotp, ready && !isLocked, openTotpSetup);
+	useTotpHandoffRoute(pendingTotp, ready && !isLocked, openTotpSetup, onPendingTotpTaken);
 
 	return <RouterProvider router={router} context={{ vault, registry }} />;
 }
@@ -185,6 +189,7 @@ export default function App({
 	pendingLogin,
 	onPendingLoginTaken,
 	pendingTotp,
+	onPendingTotpTaken,
 	preferredLocale,
 }: AppProps = {}) {
 	// One router per tree, seeded once with the handed-over path.
@@ -216,6 +221,7 @@ export default function App({
 														pendingLogin={pendingLogin}
 														onPendingLoginTaken={onPendingLoginTaken}
 														pendingTotp={pendingTotp}
+														onPendingTotpTaken={onPendingTotpTaken}
 													/>
 													<SshAgentRequests />
 												</SshAgentRequestsProvider>

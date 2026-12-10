@@ -9,6 +9,7 @@ import {
 	type Platform,
 	PlatformProvider,
 	tryAppBack,
+	useHeldTotpHandoff,
 } from "@core/index";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -77,7 +78,10 @@ function Root() {
 	const [view, setView] = useState<"app" | "setup" | OptionsScreen>("app");
 	const [saves] = useState(createPendingSaves);
 	const pendingLogin = useSyncExternalStore(saves.subscribe, saves.next);
-	const [pendingTotp, setPendingTotp] = useState<{ uri: string } | null>(null);
+	// A 2FA key handed over by another app or the OS. Held here until App can route it,
+	// which is after the vault unlocks: with the default "Immediately" auto-lock, being
+	// launched from another app means arriving locked almost every time.
+	const [pendingTotp, totpTaken] = useHeldTotpHandoff(onTotpHandoff);
 	// The back-button listener is registered once; read the current view through a ref.
 	const viewRef = useRef(view);
 	viewRef.current = view;
@@ -124,11 +128,6 @@ function Root() {
 		};
 	}, [saves]);
 
-	// A 2FA key handed over by another app or the OS. Held here until App can route it,
-	// which is after the vault unlocks: with the default "Immediately" auto-lock, being
-	// launched from another app means arriving locked almost every time.
-	useEffect(() => onTotpHandoff((uri) => setPendingTotp({ uri })), []);
-
 	// Auto-lock after the configured inactivity timeout (background time counts as
 	// inactivity); honors the "Never" setting. onExternalLock then re-locks the UI.
 	useEffect(() => startAutoLock(), []);
@@ -146,7 +145,8 @@ function Root() {
 			<App
 				pendingLogin={pendingLogin}
 				onPendingLoginTaken={saves.take}
-				pendingTotp={pendingTotp ?? undefined}
+				pendingTotp={pendingTotp}
+				onPendingTotpTaken={totpTaken}
 				preferredLocale={deviceLocale}
 			/>
 		);

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { toAppHeader } from "../extension/helpers";
 import { createVault, expect, PW, test } from "./fixtures";
 
 // A 2FA setup link handed to Bramble (Set Up Codes In on iOS and macOS, Android's chooser).
@@ -84,6 +85,29 @@ test("the same link opened twice without a lock offers it twice", async ({ mobil
 	await page.getByRole("button", { name: "Go back" }).click();
 	await expect(setupScreen(page)).toHaveCount(0);
 
+	await openLink(page);
+	await expect(setupScreen(page)).toBeVisible();
+});
+
+// Leaving for Import and back remounts the app; a key already shown must not come back.
+test("a setup screen backed out of stays closed after the app remounts", async ({ mobile }) => {
+	const { page } = mobile;
+	await freshVault(page);
+
+	await openLink(page);
+	await expect(setupScreen(page)).toBeVisible();
+	await page.getByRole("button", { name: "Go back" }).click();
+	await expect(setupScreen(page)).toHaveCount(0);
+
+	await toAppHeader(page);
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("button", { name: "Backups", exact: true }).click();
+	await page.getByRole("button", { name: "Import from another manager" }).click();
+	await page.getByRole("button", { name: "Close import" }).click();
+	await expect(page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible();
+	await expect(setupScreen(page)).toHaveCount(0);
+
+	// A link opened after that still opens.
 	await openLink(page);
 	await expect(setupScreen(page)).toBeVisible();
 });
