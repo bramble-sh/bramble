@@ -4,8 +4,8 @@
 // holding the group key can knock, so every step is bounded. See
 // docs/p2p-sync-revocation-hardening.md, "A device the roster doesn't hold".
 
-import { z } from "zod";
 import { withTimeout } from "../../util/with-timeout";
+import { z } from "../../zod";
 import type { RosterPayload } from "..";
 import type { WaitingResult } from "../admission-store";
 import { eachValid, RosterKeySchema } from "../roster-limits";

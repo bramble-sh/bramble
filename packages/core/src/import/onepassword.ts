@@ -1,9 +1,9 @@
-import { z } from "zod";
 import type { CardEntryData, EntryData, LoginEntryData } from "../hooks/useVault";
 import { cardBrand } from "../util/card";
 import { deriveKeyType } from "../util/ssh";
 import { mimeFor } from "../vault/mime";
 import { normalizeTags } from "../vault/tags";
+import { z } from "../zod";
 import { type IdentityFieldMap, toIdentity } from "./identity";
 import { dayOf, PIF_FORMAT_ERROR, parseOnePif, pifPaths } from "./onepassword-1pif";
 import {

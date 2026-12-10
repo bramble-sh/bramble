@@ -4,8 +4,8 @@
 // sole authenticator of the joiner. What limits the damage is the invite lifecycle (expiry,
 // single use, the SAS gate), not the code's contents. See docs/p2p-sync.md "Pairing code".
 
-import { z } from "zod";
 import { bytesToBase64 } from "../util/bytes";
+import { z } from "../zod";
 import { EntriesPayloadSchema, forSending } from "./entries-payload";
 import { RosterPayloadSchema } from "./roster";
 

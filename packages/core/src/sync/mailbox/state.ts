@@ -2,9 +2,9 @@
 // last posted, what it has seen from each sender, and what it still owes. Parsed on load, and a
 // state that does not parse starts fresh rather than stopping sync.
 
-import { z } from "zod";
 import type { StorageAdapter } from "../../adapters/storage";
 import { bytesToBase64Url } from "../../util/bytes";
+import { z } from "../../zod";
 import { BlobHashSchema, MAX_MEMBERS, MessageIdSchema, SigKeySchema } from "./protocol";
 
 export const SenderTrackSchema = z.object({

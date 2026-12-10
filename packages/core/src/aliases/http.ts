@@ -1,10 +1,10 @@
-import { type ZodType, z } from "zod";
 import {
 	fetchTransport,
 	type HttpResponse,
 	type HttpTransport,
 	TRANSFER_INTERRUPTED,
 } from "../adapters/http";
+import { type ZodType, z } from "../zod";
 import { AliasError, type AliasErrorKind } from "./types";
 
 // The one place an alias provider is spoken to. Every provider goes through `request` so the

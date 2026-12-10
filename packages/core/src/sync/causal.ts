@@ -4,7 +4,7 @@
 // H(V) is every event (writer, stamp) with stamp <= V.floor, or stamp <= V.vv[writer]. A version
 // with no vv was written by an older build and claims, LWW-style, every event up to its own stamp.
 
-import { z } from "zod";
+import { z } from "../zod";
 import { compareHlc, formatHlc, type Hlc, HlcSchema, isFutureStamp } from "./hlc";
 
 /** Per writer key, the stamp of that writer's latest event in a version's history. */

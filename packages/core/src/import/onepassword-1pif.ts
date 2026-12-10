@@ -3,11 +3,11 @@
 // beside it. The Mac apps write `typeName` + `secureContents`, the Windows apps `category` +
 // `overview` + `details`; both are read. docs/onepassword-1pif-import.md records the format.
 
-import { z } from "zod";
 import type { CardEntryData, EntryData, LoginEntryData } from "../hooks/useVault";
 import { cardBrand } from "../util/card";
 import { mimeFor } from "../vault/mime";
 import { normalizeTags } from "../vault/tags";
+import { z } from "../zod";
 import { type IdentityFieldMap, toIdentity } from "./identity";
 import { hostLabel, type RawField, summarize, toCustomFields } from "./shared";
 import type { ImportAttachment, ImportParserContext, ImportResult } from "./types";

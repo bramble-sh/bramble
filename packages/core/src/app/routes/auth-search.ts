@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../zod";
 
 // The unlock screen's search: `redirect` is the screen a lock interrupted, reopened once
 // `vault`, the vault it locked, unlocks. Only an in-app path is taken; anything else falls back

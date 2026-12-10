@@ -3,7 +3,7 @@
 // name (app/hooks/useVaultName.ts), kept for the screens that show it while the vault is locked.
 // See docs/multiple-vaults.md.
 
-import { z } from "zod";
+import { z } from "../zod";
 import type { VaultColor } from "./vault-colors";
 
 /** Device-global metadata key the registry is persisted under (via the storage adapter's meta store). */

@@ -2,10 +2,10 @@
 // says the target holds the copy, and what the source may then delete. See docs/multiple-vaults.md
 // "Moving and copying entries between vaults".
 
-import { z } from "zod";
 import type { CryptoAdapter, VekEncrypted } from "../adapters/crypto";
 import type { EntryData } from "../hooks/useVault";
 import { formatHlc, type Hlc } from "../sync/hlc";
+import { z } from "../zod";
 import { entryContentKey } from "./entry-identity";
 
 /** Sealed under the source vault's key: what is moving out, by id and the stamp it moved at. */

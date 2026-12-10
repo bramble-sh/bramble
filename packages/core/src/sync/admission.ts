@@ -4,8 +4,8 @@
 // takes another's word for which key counts. Everything here is pure: callers verify signatures
 // first, in the crypto host.
 
-import { z } from "zod";
 import { bytesToBase64 } from "../util/bytes";
+import { z } from "../zod";
 import { MAX_MEMBERS } from "./mailbox/protocol";
 import type { RosterEntry } from "./roster";
 import {

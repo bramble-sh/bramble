@@ -4,8 +4,8 @@
 // silently re-added by a stale peer. Lives in the encrypted payload, so the
 // VLT1 binary container in vault-format.ts is unchanged.
 
-import { z } from "zod";
 import { type EncryptedEntry, EncryptedEntrySchema } from "../vault-format";
+import { z } from "../zod";
 import { isFutureVersion, VersionVectorSchema } from "./causal";
 import { HlcSchema, isFutureStamp } from "./hlc";
 import { BLOB_HASH_RE } from "./mailbox/protocol";

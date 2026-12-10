@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../zod";
 
 /**
  * Best-effort payment-card issuer detection from the leading digits (for icon,

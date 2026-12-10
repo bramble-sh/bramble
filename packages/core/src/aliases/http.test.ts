@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 import { type HttpRequest, TRANSFER_INTERRUPTED } from "../adapters/http";
+import { z } from "../zod";
 import { request } from "./http";
 import { AliasError } from "./types";
 

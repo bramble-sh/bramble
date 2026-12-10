@@ -10,7 +10,7 @@
 // field we don't model can't fail the parse. The strict shape is whatever `to-cxf.ts`
 // emits, pinned by its tests rather than by this schema.
 
-import { z } from "zod";
+import { z } from "../zod";
 
 /** CXF EditableField types. Unknown values degrade to "string" rather than failing the item. */
 const cxfFieldTypeSchema = z.enum([

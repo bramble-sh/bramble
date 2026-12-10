@@ -1,8 +1,8 @@
 // VLT1 v2 multi-key vault blob format. See docs/vault-format.md.
 
-import { z } from "zod";
 import { VersionVectorSchema } from "./sync/causal";
 import { HlcSchema } from "./sync/hlc";
+import { z } from "./zod";
 
 export const MAGIC = new Uint8Array([0x56, 0x4c, 0x54, 0x31]);
 export const VERSION = 0x02;

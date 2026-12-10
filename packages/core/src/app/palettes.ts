@@ -4,8 +4,8 @@
 import catppuccinFrappe from "@vault/theme/palettes/catppuccin-frappe.json";
 import catppuccinMacchiato from "@vault/theme/palettes/catppuccin-macchiato.json";
 import catppuccinMocha from "@vault/theme/palettes/catppuccin-mocha.json";
-import { z } from "zod";
 import type { VaultColor } from "../vault/vault-colors";
+import { z } from "../zod";
 
 /** The tokens a palette may set: the theme.css colors the UI actually draws with. */
 export const PALETTE_TOKENS = [

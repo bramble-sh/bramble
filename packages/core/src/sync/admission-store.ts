@@ -2,8 +2,8 @@
 // vault beside `sync.group`. Shared by every host, so each stores them the same way. See
 // docs/p2p-sync-revocation-hardening.md, "Group admission key".
 
-import { z } from "zod";
 import type { StorageAdapter } from "../adapters/storage";
+import { z } from "../zod";
 import {
 	ADMISSION_STATE_KEY,
 	type AdmissionRecord,

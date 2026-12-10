@@ -92,6 +92,23 @@
 			}
 		},
 		{
+			"includes": ["packages/core/src/**", "!packages/core/src/zod.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"paths": {
+									"zod": "Import z from src/zod.ts, which turns Zod's eval probe off first."
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		{
 			"includes": ["**/*.css"],
 			"linter": {
 				"rules": {

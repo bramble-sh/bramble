@@ -1,10 +1,10 @@
-import { z } from "zod";
 import type { SubdomainMatchMode } from "../adapters/autofill";
 import type { EntryData, PasskeyCredential } from "../hooks/useVault";
 import { bytesToBase64, hexToBytes } from "../util/bytes";
 import { cardBrand } from "../util/card";
 import { deriveKeyType } from "../util/ssh";
 import { normalizeTags } from "../vault/tags";
+import { z } from "../zod";
 import { type IdentityFieldMap, toIdentity } from "./identity";
 import {
 	bareBase64UrlToBase64,

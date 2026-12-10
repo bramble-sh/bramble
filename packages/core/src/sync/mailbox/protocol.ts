@@ -1,8 +1,12 @@
 // The mailbox wire protocol, shared by every client and both servers (docs/mailbox-service.md).
 // Imports only zod: services/mailbox runs this file directly under Node, which cannot resolve
-// this package's extensionless imports or @core aliases.
+// this package's extensionless imports or @core aliases. So it turns jitless on itself, as
+// src/zod.ts does for the rest of core.
 
+// biome-ignore lint/style/noRestrictedImports: zod is the one import the server can resolve
 import { z } from "zod";
+
+z.config({ jitless: true });
 
 export const SIGNING_DOMAIN = "bramble-mailbox/v1";
 

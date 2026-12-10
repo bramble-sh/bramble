@@ -3,7 +3,7 @@
 // The joiner's first message goes in its hello; these carry the inviter's answer and the joiner's
 // confirmation, then its record.
 
-import { z } from "zod";
+import { z } from "../../zod";
 import { AdmissionRecordSchema } from "../admission";
 import type { Awaitable } from "./handshake";
 

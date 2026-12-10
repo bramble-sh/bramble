@@ -5,8 +5,8 @@
 // (VEK-wrapped, like other creds) and mint a short-lived access token on demand.
 // See docs/cloud-storage-backups.md.
 
-import { z } from "zod";
 import { bytesToBase64Url } from "../util/bytes";
+import { z } from "../zod";
 
 export type OAuthProviderId = "dropbox" | "gdrive";
 

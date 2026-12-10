@@ -3,10 +3,10 @@
 // importer (bitwarden/clients, libs/importer/src/importers/enpass) and its test data. Every
 // template field is exported whether filled or not, so blank fields are the norm, not a fault.
 
-import { z } from "zod";
 import type { CardEntryData, EntryData, LoginEntryData } from "../hooks/useVault";
 import { cardBrand, cardBrandNamed } from "../util/card";
 import { normalizeTags } from "../vault/tags";
+import { z } from "../zod";
 import { type IdentityFieldMap, toIdentity } from "./identity";
 import {
 	asText,

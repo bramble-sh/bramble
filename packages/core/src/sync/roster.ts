@@ -5,7 +5,7 @@
 // newer stamp) brings it back. The roster syncs with the vault so every device
 // knows the membership. See docs/p2p-sync.md.
 
-import { z } from "zod";
+import { z } from "../zod";
 import { type AdmissionRecord, AdmissionRecordSchema, named, unionRecords } from "./admission";
 import { type Tombstone, TombstoneSchema } from "./entries-payload";
 import { type Hlc, HlcSchema, isFutureStamp } from "./hlc";

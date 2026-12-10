@@ -5,7 +5,7 @@
 // device. receive() advances past observed remote stamps, so causality holds
 // even when wall clocks drift.
 
-import { z } from "zod";
+import { z } from "../zod";
 
 /** A hybrid logical clock stamp. */
 export interface Hlc {

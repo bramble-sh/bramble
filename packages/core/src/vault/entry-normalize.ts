@@ -1,7 +1,7 @@
-import { z } from "zod";
 import type { EntryData } from "../hooks/useVault";
 import { HlcSchema } from "../sync/hlc";
 import { undoEpochShift } from "../util/epoch-shift";
+import { z } from "../zod";
 import { isPrfSecret, largeBlobSchema } from "./passkey";
 
 // Runtime mirror of EntryData; the z.ZodType<EntryData> annotation fails the

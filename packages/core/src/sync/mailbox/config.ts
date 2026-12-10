@@ -2,7 +2,7 @@
 // or a server of the user's own. A vault-scoped synced setting, so one device switching it on
 // switches on every device it reaches; a device can still opt out for itself.
 
-import { z } from "zod";
+import { z } from "../../zod";
 import type { SyncedSettings } from "../entries-payload";
 import type { MailboxServer } from "./api";
 import { AccountStatusResponseSchema, HOSTED_MAILBOX_URL, parseAccountNumber } from "./protocol";

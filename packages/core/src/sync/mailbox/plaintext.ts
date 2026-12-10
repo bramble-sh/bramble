@@ -1,7 +1,7 @@
 // What a mailbox message seals (docs/mailbox-service.md, "Messages"). The kind and the sender's
 // sequence number live only in here, so the server never sees them.
 
-import { z } from "zod";
+import { z } from "../../zod";
 import { EntriesPayloadSchema } from "../entries-payload";
 import { RosterPayloadSchema } from "../roster";
 import { MessageIdSchema, SigKeySchema } from "./protocol";

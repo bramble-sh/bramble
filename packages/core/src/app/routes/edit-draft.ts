@@ -2,9 +2,9 @@
 // from the detached window still supersedes that version (docs/sync-conflicts.md, "Saving the edit
 // form"). The previous build handed over the bare form values.
 
-import { z } from "zod";
 import { HlcSchema, VersionVectorSchema } from "../../sync";
 import type { OpenedVersion } from "../../vault/entry-mutations";
+import { z } from "../../zod";
 import type { EntryFormDraft } from "../screens/CreateEntry/EntryForm";
 
 export interface EditDraft {

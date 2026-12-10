@@ -1,5 +1,5 @@
-import { z } from "zod";
 import type { HttpTransport } from "../adapters/http";
+import { z } from "../zod";
 import { providerFailure, requestVia } from "./http";
 import {
 	type AliasAccount,

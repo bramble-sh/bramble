@@ -3,8 +3,8 @@
 // secret; the full code leaves only after the joiner's tag verifies. Enrollment proper runs
 // afterwards, unchanged. See docs/short-pairing-code.md.
 
-import { z } from "zod";
 import { withTimeout } from "../../util/with-timeout";
+import { z } from "../../zod";
 import { decodePairingCode } from "../enrollment";
 import {
 	SHORT_CODE_MISMATCH,

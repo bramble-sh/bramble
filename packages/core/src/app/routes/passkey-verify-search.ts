@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../zod";
 
 // Kept apart from the screen so the router's eager import doesn't pull in the lazy route.
 export const passkeyVerifySearchSchema = z.object({

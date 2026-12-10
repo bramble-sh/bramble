@@ -1,8 +1,8 @@
-import { z } from "zod";
 import type { EntryData } from "../hooks/useVault";
 import { cardBrand } from "../util/card";
 import { mimeFor } from "../vault/mime";
 import { normalizeTags } from "../vault/tags";
+import { z } from "../zod";
 import { type IdentityFieldMap, toIdentity } from "./identity";
 import { type ConversionTally, systemicFailureWarning } from "./passkey-fields";
 import { importProtonPasskeys } from "./protonpass-passkey";

@@ -3,11 +3,11 @@
 // scalar out of that key and send it through the same PKCS#8 import every other source uses.
 // See docs/passkey-import.md.
 
-import { z } from "zod";
 import { pkcs8FromScalar } from "../exchange/passkey-key";
 import type { PasskeyCredential } from "../hooks/useVault";
 import { base64ToBytes, base64UrlToBase64, bytesToBase64 } from "../util/bytes";
 import { decodeMsgpack, type MsgpackValue } from "../util/msgpack";
+import { z } from "../zod";
 import {
 	type ConversionTally,
 	MAX_CREDENTIAL_ID_BYTES,

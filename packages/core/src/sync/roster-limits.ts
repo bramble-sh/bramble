@@ -3,7 +3,7 @@
 // platform. Anything far past these is junk, kept out so that no device, removal or record can fill
 // a device's storage or every roster it reaches. See docs/p2p-sync-revocation-hardening.md.
 
-import { z } from "zod";
+import { z } from "../zod";
 
 export const ID_CHARS = 128;
 export const KEY_CHARS = 256;

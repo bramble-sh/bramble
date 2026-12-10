@@ -5,7 +5,6 @@
 // share one canonical placement rule, and so it is unit-tested without any IO.
 // See docs/passkey-provider.md.
 
-import { z } from "zod";
 import type {
 	Entry,
 	LoginEntryData,
@@ -13,6 +12,7 @@ import type {
 	UnlockKeyEntryData,
 } from "../hooks/useVault";
 import { base64ToBytes } from "../util/bytes";
+import { z } from "../zod";
 import { extractHostname } from "./autofill-index";
 import { isReservedRpId } from "./reserved-rp";
 

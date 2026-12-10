@@ -1,7 +1,7 @@
 // Pure filter + sort for the vault list; the test surface behind VaultHome.
 
-import { z } from "zod";
 import type { EntryType } from "../../../hooks/useVault";
+import { z } from "../../../zod";
 
 /** Type filter values; "all" disables the filter. */
 const TYPE_FILTERS = ["all", "login", "card", "note", "ssh-key", "identity"] as const;
