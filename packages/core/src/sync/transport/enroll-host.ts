@@ -8,10 +8,12 @@ import { withTimeout } from "../../util/with-timeout";
 import { buildVaultBytes, type VaultBuildCrypto, wrapPasswordSlot } from "../../vault/build-vault";
 import { type RecoverySlot, SLOT_KIND_RECOVERY, verifierPrefix } from "../../vault-format";
 import {
+	claimsKeyBinding,
 	decodeEnrollmentBundle,
 	type EntriesPayload,
 	encodeEnrollmentBundle,
 	INVITE_TTL_MS,
+	isKeyBoundId,
 	mayEnroll,
 	type RosterEntry,
 	type RosterPayload,
@@ -801,9 +803,12 @@ async function recvJoinerHello(
 	// Pin the entry's key to the one the joiner actually proved, so it can't seat a key it doesn't
 	// control (or a third party's) into the roster. This used to run AFTER the bundle was sent,
 	// which made it a roster hygiene check rather than the access check it reads as.
+	// A new device's id is bound to the key it just proved, so it can't present a member's. An older
+	// version's isn't; mayEnroll keeps it off the ids this device knows.
 	if (
 		!entry ||
 		entry.publicKey !== sess.remoteStatic ||
+		(claimsKeyBinding(entry.id) && !isKeyBoundId(entry.id, entry.publicKey)) ||
 		!mayEnroll(opts.roster ?? { devices: [], revoked: [] }, entry)
 	) {
 		opts.report("⚠ the joining device sent an invalid introduction, not enrolling");

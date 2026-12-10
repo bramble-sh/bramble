@@ -192,6 +192,32 @@ test("a released build added while this one was away is heard out, and let in", 
 	}
 });
 
+test("a released build that was away hears out a device this build added, and lets it in", async ({
+	ext2,
+	mobile,
+}) => {
+	// The newcomer's id is this build's: one a released build refused to hear out was never shown.
+	const old = olderExtension({ atLeast: "1.45.0" });
+	test.skip(!old.path, old.why);
+	test.setTimeout(420_000);
+	const older = await launchPeerBrowser(undefined, old.path ?? undefined);
+	try {
+		const page = await older.context.newPage();
+		await page.goto(optionsUrl(older.extensionId));
+		await page.locator("#root").waitFor();
+		const away = { context: older.context, page, extensionId: older.extensionId };
+		const first = await newcomerWhileAway(away, ext2, mobile);
+		// Its own words for the row may differ from this build's: the button is the same.
+		const sync = await syncSettings(away);
+		await sync.getByRole("button", { name: /^Let .+ in$/ }).click({ timeout: 90_000 });
+		await expectPaired(sync, 3, 30_000);
+		await syncsWith(first, ext2);
+	} finally {
+		await older.context.close();
+		rmSync(older.profileDir, { recursive: true, force: true });
+	}
+});
+
 /** The keys of the stored admission states, read from an extension page. */
 async function admissionKeys(): Promise<string[]> {
 	const all = await chrome.storage.local.get(null);

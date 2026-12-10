@@ -381,6 +381,12 @@ describe("mayEnroll (a joiner's id is bound to the key it proved)", () => {
 	it("refuses a revoked id", () => {
 		expect(mayEnroll(roster, device("old", 200))).toBe(false);
 	});
+
+	it("refuses the id of a member it holds back, which only a record names", () => {
+		const held = { ...roster, records: [record("admitter", device("tablet", 120))] };
+		expect(mayEnroll(held, { ...device("tablet", 200), publicKey: "pk-attacker" })).toBe(false);
+		expect(mayEnroll(held, device("tablet", 200))).toBe(true);
+	});
 });
 
 describe("roster merge", () => {

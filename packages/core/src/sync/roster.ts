@@ -309,11 +309,17 @@ export function removedKeys(roster: RosterPayload): string[] {
 }
 
 /** Whether a joiner's entry may be enrolled: a fresh id, or a member re-presenting its own key. A
- * taken id under another key would evict that member by LWW. */
+ * taken id under another key would evict that member by LWW, and one a record names under another
+ * key belongs to a member this roster holds back (its admitter removed, say). */
 export function mayEnroll(roster: RosterPayload, entry: RosterEntry): boolean {
 	if (roster.revoked.some((t) => t.id === entry.id)) return false;
 	const held = roster.devices.find((d) => d.id === entry.id);
-	return !held || held.publicKey === entry.publicKey;
+	if (held && held.publicKey !== entry.publicKey) return false;
+	return !(roster.records ?? []).some(
+		(r) =>
+			r.kind === "admit" &&
+			r.devices.some((d) => d.id === entry.id && d.publicKey !== entry.publicKey),
+	);
 }
 
 /** Revoke a device and its keys. `hlc` must be a freshly stamped revocation stamp. */

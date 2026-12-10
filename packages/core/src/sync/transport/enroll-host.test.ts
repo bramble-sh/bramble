@@ -8,6 +8,7 @@ import {
 import { base64ToBytes, bytesToBase64 } from "../../util/bytes";
 import { decodeVaultBlob, findRecoverySlots } from "../../vault-format";
 import type { AdmissionRecord } from "../admission";
+import { keyBoundId } from "../device-clock";
 import {
 	decodeEnrollmentBundle,
 	encodeEnrollmentBundle,
@@ -78,12 +79,14 @@ const CHECK = { saltB64: b64(16), slotIdB64: b64(16), verifierB64: b64(32) };
 
 const sess: Session = { sessionId: 1, remoteStatic: "joinerpub" };
 
+// A joiner's id is bound to the key it proves in the handshake.
+const JOINER_ID = keyBoundId("joinerpub");
 const ownEntry: RosterEntry = {
-	id: "joiner",
+	id: JOINER_ID,
 	publicKey: "joinerpub",
 	label: "Joiner",
 	addedAt: 0,
-	hlc: { wall: 0, counter: 0, node: "joiner" },
+	hlc: { wall: 0, counter: 0, node: JOINER_ID },
 };
 
 // Fixed, correctly-sized crypto outputs so buildVaultBytes -> encodeVaultBlob (which
@@ -989,6 +992,61 @@ describe("invite lifecycle — single use + bounded waits", () => {
 		expect(peer.sent).toEqual([]);
 		expect(approve).not.toHaveBeenCalled();
 		expect(onEnrolled).not.toHaveBeenCalled();
+	});
+
+	describe("the joiner's id", () => {
+		const LEGACY = "7f1c4a52-0b6e-4e5f-9a3d-2c8b1e6f4d70";
+		const withId = (id: string): RosterEntry => ({
+			...ownEntry,
+			id,
+			hlc: { ...ownEntry.hlc, node: id },
+		});
+		/** A joiner that knows the master password, presenting `entry`, to an inviter sharing `roster`. */
+		async function join(entry: RosterEntry, roster = emptyRoster()) {
+			const approve = vi.fn(async () => true);
+			const onEnrollFailed = vi.fn();
+			const handle = makeEnrollHandler(
+				"inviter",
+				hostOpts({ approve, onEnrollFailed, roster }),
+				vi.fn(),
+			);
+			const peer = invitePeer("aaaaaaaa");
+			prove(peer, entry);
+			peer.push(RECEIPT);
+			await handle(peer.peer);
+			return { approve, onEnrollFailed, sent: peer.sent };
+		}
+
+		it("is refused when made for another key, before the prompt", async () => {
+			const { approve, onEnrollFailed, sent } = await join(withId(keyBoundId("someone-elses-key")));
+			expect(sent).toEqual([]);
+			expect(approve).not.toHaveBeenCalled();
+			expect(onEnrollFailed).toHaveBeenCalledWith(
+				"That device couldn't be verified, so nothing was sent. Generate a new code and try again.",
+			);
+		});
+
+		it("can be an older version's, which isn't bound to a key", async () => {
+			const { approve } = await join(withId(LEGACY));
+			expect(approve).toHaveBeenCalledOnce();
+		});
+
+		it("can't be one a record names for a member this inviter holds back", async () => {
+			const roster = {
+				...emptyRoster(),
+				records: [
+					{
+						kind: "admit" as const,
+						key: "admitter",
+						devices: [{ id: LEGACY, publicKey: "the-members-key", addedAt: 0 }],
+						sig: "s",
+					},
+				],
+			};
+			const { approve, sent } = await join(withId(LEGACY), roster);
+			expect(sent).toEqual([]);
+			expect(approve).not.toHaveBeenCalled();
+		});
 	});
 
 	it("shows the user the SAS and the joiner's label, and sends only once approved", async () => {

@@ -13,6 +13,7 @@ import {
 	encodePairingCode,
 	type HybridClock,
 	INVITE_TTL_MS,
+	keyBoundId,
 	mayEnroll,
 	mergeRosters,
 	PAIRING_CODE_EXPIRED,
@@ -146,7 +147,7 @@ export interface SyncEnrollmentDeps {
 	ensureClock: () => Promise<HybridClock>;
 	/** Mint a fresh device id (clears the persisted id + cached clock). Called before a join so a
 	 * re-added device never reuses an id that may be tombstoned in the group (B1). */
-	rotateDeviceId: () => Promise<void>;
+	rotateDeviceId: (id: string) => Promise<void>;
 	readDecodedBlob: () => Promise<{ blob: VaultBlob }>;
 	unlock: (password: string) => Promise<void>;
 	/** Finish a security-key unlock with an in-hand PRF secret (no extra tap). */
@@ -740,10 +741,11 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 				throw new Error(PAIRING_CODE_EXPIRED);
 			}
 			// Enter the group as a fresh device: mint a new id first, so a device re-added after being
-			// revoked doesn't reuse its old (now-tombstoned) id, which would be dropped everywhere.
-			await rotateDeviceId();
-			// Build our roster entry up front so we can hand it to the inviter in the ack.
+			// revoked doesn't reuse its old (now-tombstoned) id, which would be dropped everywhere. The
+			// id is bound to this device's key, which the inviter checks.
 			const ownPub = await shell.syncDevicePublicKey();
+			await rotateDeviceId(keyBoundId(ownPub));
+			// Build our roster entry up front so we can hand it to the inviter in the ack.
 			const clock = await ensureClock();
 			const hlc = clock.send();
 			const ownEntry = await signOwnEntry(shell, {

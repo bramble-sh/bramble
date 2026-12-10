@@ -2,6 +2,7 @@
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Platform } from "../context/PlatformContext";
+import { isKeyBoundId } from "../sync/device-clock";
 import { encodePairingCode } from "../sync/enrollment";
 import { formatShortCode, SHORT_CODE_MISMATCH } from "../sync/short-code";
 import { mountVaultActions } from "../test/vault-harness";
@@ -270,7 +271,6 @@ describe("a join handed over by the desktop app", () => {
 			syncDevicePublicKey: vi.fn(async () => "bWU="),
 			onSyncEvent: vi.fn(() => () => {}),
 		});
-		Object.assign(platform.storage, { removeMeta: vi.fn(async () => {}) });
 		const getActions = mountVaultActions(platform);
 		await act(async () => {});
 
@@ -283,6 +283,17 @@ describe("a join handed over by the desktop app", () => {
 
 		expect(platform.shell.startEnrollJoin).toHaveBeenCalledWith(
 			expect.objectContaining({ viaLink: true }),
+		);
+		// It joins as a new device, under an id only its own key checks out against.
+		const [{ ownEntry }] = vi.mocked(platform.shell.startEnrollJoin).mock.calls[0] as unknown as [
+			{ ownEntry: { id: string; publicKey: string; hlc: { node: string } } },
+		];
+		expect(ownEntry.publicKey).toBe("bWU=");
+		expect(isKeyBoundId(ownEntry.id, "bWU=")).toBe(true);
+		expect(ownEntry.hlc.node).toBe(ownEntry.id);
+		expect(platform.storage.setMeta).toHaveBeenCalledWith(
+			expect.stringContaining("sync.deviceId"),
+			ownEntry.id,
 		);
 	});
 });

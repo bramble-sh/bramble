@@ -941,15 +941,18 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		return clockRef.current.clock;
 	}, [storage, syncKey, activeId]);
 
-	/** Mint a fresh device id for a (re)join. A device id is stable and persisted, and a tombstoned id
+	/** Take a fresh device id for a (re)join. A device id is stable and persisted, and a tombstoned id
 	 * stays dead forever (sticky revocation, B1) — so a device re-added after being revoked must NOT
 	 * reuse its old id, or the group's tombstone drops its entry everywhere (it can't see itself and
-	 * peers can't see it). Clearing the id + cached clock makes the next ensureClock() generate a new
-	 * one, so the joiner enters as a genuinely new member. See docs/p2p-sync-revocation-hardening.md. */
-	const rotateDeviceId = useCallback(async (): Promise<void> => {
-		await storage.removeMeta(syncKey(DEVICE_ID_KEY));
-		clockRef.current = null;
-	}, [storage, syncKey]);
+	 * peers can't see it). The clock moves to `id` with it, so the joiner enters as a genuinely new
+	 * member. See docs/p2p-sync-revocation-hardening.md. */
+	const rotateDeviceId = useCallback(
+		async (id: string): Promise<void> => {
+			await storage.setMeta(syncKey(DEVICE_ID_KEY), id);
+			clockRef.current = { vaultId: activeId ?? null, clock: makeClock(id) };
+		},
+		[storage, syncKey, activeId],
+	);
 
 	/** Refuse a file whose unlock methods this device didn't last save, and say so on screen. */
 	const olderFile = useCallback(
