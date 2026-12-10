@@ -1,4 +1,5 @@
 // Which logins a page is offered first: run with `pnpm test:appex` in clients/desktop.
+import AuthenticationServices
 import Foundation
 
 @main
@@ -34,6 +35,20 @@ struct AutofillMatchTests {
 		check(
 			offered(saved, on: ["example.com"]).first == "example.com",
 			"on the parent domain itself, its own login first")
+
+		// A request names hosts by domain or URL; an app's App ID is not one, whatever it spells.
+		let named = AutofillMatch.hosts([
+			ASCredentialServiceIdentifier(identifier: "https://www.GitHub.com/login", type: .URL),
+			ASCredentialServiceIdentifier(identifier: "example.com", type: .domain),
+		])
+		check(named == ["github.com", "example.com"], "URL and domain identifiers name hosts: \(named)")
+		if #available(macOS 26.2, *) {
+			let app = AutofillMatch.hosts([
+				ASCredentialServiceIdentifier(identifier: "A1B2C3D4E5.accounts.google.com", type: .app),
+				ASCredentialServiceIdentifier(identifier: "google.com", type: .domain),
+			])
+			check(app == ["google.com"], "an app identifier names no host: \(app)")
+		}
 
 		if failures > 0 {
 			print("\(failures) check(s) failed")

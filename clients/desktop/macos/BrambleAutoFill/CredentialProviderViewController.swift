@@ -71,7 +71,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 	// MARK: Passwords and codes
 
 	override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
-		start(.passwords(hosts: hosts(serviceIdentifiers), recordId: nil))
+		start(.passwords(hosts: AutofillMatch.hosts(serviceIdentifiers), recordId: nil))
 	}
 
 	override func prepareInterfaceToProvideCredential(for credentialIdentity: ASPasswordCredentialIdentity) {
@@ -116,7 +116,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
 	@available(macOS 15.0, *)
 	override func prepareOneTimeCodeCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
-		start(.codes(hosts: hosts(serviceIdentifiers), recordId: nil))
+		start(.codes(hosts: AutofillMatch.hosts(serviceIdentifiers), recordId: nil))
 	}
 
 	// MARK: Passkeys
@@ -633,10 +633,6 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 	}
 
 	// MARK: Plumbing
-
-	private func hosts(_ ids: [ASCredentialServiceIdentifier]) -> [String] {
-		ids.map { AutofillMatch.normalizeHost($0.identifier) }.filter { !$0.isEmpty }
-	}
 
 	private func show<V: View>(_ content: V) {
 		unlockResize = nil

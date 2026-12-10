@@ -1,9 +1,18 @@
 // Which saved logins fit the page asking, and in what order: pure, so it is tested without the
 // Rust core (pnpm test:appex in clients/desktop). Shared by the iOS and macOS extensions.
 
+import AuthenticationServices
 import Foundation
 
 enum AutofillMatch {
+	/// The hosts a request names. Only a domain or URL names one: an app identifier (iOS and
+	/// macOS 26.2) is an App ID the app chose, so read as a host it could name itself after any site.
+	static func hosts(_ ids: [ASCredentialServiceIdentifier]) -> [String] {
+		ids.filter { $0.type == .domain || $0.type == .URL }
+			.map { normalizeHost($0.identifier) }
+			.filter { !$0.isEmpty }
+	}
+
 	static func normalizeHost(_ raw: String) -> String {
 		var s = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 		if s.isEmpty { return s }

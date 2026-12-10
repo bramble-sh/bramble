@@ -777,7 +777,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 	override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
 		// Safari passes the full page URL here (e.g. https://github.com/login), while the
 		// stored services are bare hostnames; normalize both to a host so they compare.
-		pendingHosts = serviceIdentifiers.map { AutofillMatch.normalizeHost($0.identifier) }.filter { !$0.isEmpty }
+		pendingHosts = AutofillMatch.hosts(serviceIdentifiers)
 		pendingRecordId = nil
 		pendingOneTimeCode = false
 		resume()
@@ -796,7 +796,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 	override func prepareOneTimeCodeCredentialList(
 		for serviceIdentifiers: [ASCredentialServiceIdentifier]
 	) {
-		pendingHosts = serviceIdentifiers.map { AutofillMatch.normalizeHost($0.identifier) }.filter { !$0.isEmpty }
+		pendingHosts = AutofillMatch.hosts(serviceIdentifiers)
 		pendingRecordId = nil
 		pendingOneTimeCode = true
 		resume()
