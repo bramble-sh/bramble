@@ -1119,7 +1119,6 @@ function selectMatch(
 	isAuto: boolean,
 	otpOnly = false,
 	into: HTMLInputElement | null = anchorField(),
-	pageIsLive: () => boolean = documentIsActive,
 	shortcut = false,
 ): Promise<boolean> {
 	const target = into;
@@ -1153,7 +1152,7 @@ function selectMatch(
 		payload: section
 			? { entryId, slots, langs }
 			: { entryId, isAuto, otpOnly, ...(shortcut ? { shortcut } : {}) },
-	}).then((response) => applySelectResponse(intent, response, pageIsLive));
+	}).then((response) => applySelectResponse(intent, response));
 }
 
 /**
@@ -1505,7 +1504,7 @@ function fillAndReport(
 ): void {
 	const otpOnly = opts?.otpOnly === true;
 	const shortcut = opts?.shortcut === true;
-	void selectMatch(entryId, false, otpOnly, field, documentIsActive, shortcut).then((filled) => {
+	void selectMatch(entryId, false, otpOnly, field, shortcut).then((filled) => {
 		if (filled) affordance.flash(field, name);
 		else if (field.isConnected) affordance.flash(field, t("hudFillRefused"));
 	});
