@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
 import { fullCode } from "../sync/fixtures";
-import { adbReverse, expect, test } from "./fixtures";
+import { adbReverse, deleteActiveVault, expect, test, toCreateNew } from "./fixtures";
 
 // Pairing proves the master password (docs/p2p-sync-revocation-hardening.md, "Pairing proves the
 // password") with the app on a real device, so the exchange runs in the Android native core: a
@@ -56,20 +56,6 @@ async function joinWith(page: Page, code: string, password: string): Promise<voi
 	await page.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 	await page.getByLabel(/Master password/i).fill(password);
 	await page.getByRole("button", { name: /Join vault/i }).click();
-}
-
-/** From wherever the app is, to the vault picker's "Create new vault". */
-async function toCreateNew(device: Page): Promise<void> {
-	await device.reload();
-	await device.locator("#root").waitFor();
-	const lock = device.getByRole("button", { name: "Lock vault", exact: true });
-	if (await lock.isVisible().catch(() => false)) await lock.click();
-	const switchLink = device.getByRole("button", { name: /Choose a different vault/i });
-	if (await switchLink.isVisible().catch(() => false)) await switchLink.click();
-	await device
-		.getByRole("button", { name: /Create (new|another) vault/i })
-		.first()
-		.click();
 }
 
 test("a wrong password typed on the device is refused on both screens", async ({
@@ -136,31 +122,7 @@ test("the device invites and the extension joins", async ({ page: device }) => {
 			timeout: 90_000,
 		});
 	} finally {
-		if (created) {
-			try {
-				await device.reload();
-				await device.locator("#root").waitFor();
-				const unlock = device.getByLabel(/Master password/i);
-				if (await unlock.isVisible().catch(() => false)) {
-					await unlock.fill(STRONG_PW);
-					await device.keyboard.press("Enter");
-				}
-				await device.getByRole("button", { name: "Settings" }).click();
-				await device.getByRole("button", { name: "General", exact: true }).click();
-				await device
-					.getByRole("button", { name: /Delete this vault/i })
-					.first()
-					.click();
-				await device.getByLabel(/Master password/i).fill(STRONG_PW);
-				await device
-					.getByRole("button", { name: /Delete this vault/i })
-					.last()
-					.click();
-				await expect(device.getByText(/Choose a vault|Welcome to Bramble/i).first()).toBeVisible();
-			} catch {
-				// Leave it rather than flailing: a stray vault named e2e-invite-* is obvious.
-			}
-		}
+		if (created) await deleteActiveVault(device, STRONG_PW);
 		await joiner.context.close();
 		rmSync(joiner.profileDir, { recursive: true, force: true });
 		stopReverse();

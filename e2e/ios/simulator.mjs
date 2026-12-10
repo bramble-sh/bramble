@@ -104,6 +104,10 @@ export async function connectApp() {
 			show?.click();
 			return null;
 		},
+		shortCode() {
+			const input = [...document.querySelectorAll("input[readonly][aria-label='Short code']")].find((i) => i.offsetParent);
+			return input ? input.value : null;
+		},
 		text() { return document.body.innerText; },
 	}; true`;
 	await evaluate(helpers);
@@ -136,6 +140,13 @@ export async function launchExtension(extension) {
 	if (!sw) sw = await context.waitForEvent("serviceworker");
 	const id = new URL(sw.url()).host;
 	return { context, sw, id, profileDir };
+}
+
+/** The short code on an extension page's open invite. */
+export async function shortCode(page) {
+	const field = page.getByRole("textbox", { name: "Short code" });
+	await field.waitFor();
+	return field.inputValue();
 }
 
 /** The full pairing code on an extension page's open invite, opening "Show full code" first. */
