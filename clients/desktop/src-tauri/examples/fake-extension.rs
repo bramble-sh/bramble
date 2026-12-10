@@ -168,8 +168,8 @@ fn reconnect() {
 
     // KK needs the peer's static key up front, which is exactly what makes completing it
     // proof that both ends are who the allowlist says.
-    let start =
-        handshake::handshake_start_initiator(private, app_public_key()).expect("start initiator");
+    let start = handshake::handshake_start_initiator(private, app_public_key(), None)
+        .expect("start initiator");
 
     send(
         &mut child,

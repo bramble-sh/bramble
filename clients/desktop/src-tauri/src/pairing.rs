@@ -635,8 +635,9 @@ pub fn accept_known(root: &Path, peer_public_key: &str) -> Res<Handshake> {
     if !admitted(root, peer_public_key) {
         return Err(NOT_LINKED.into());
     }
-    let session_id = handshake::handshake_start_responder(priv_key, peer_public_key.to_string())
-        .map_err(|e| format!("start responder: {e:?}"))?;
+    let session_id =
+        handshake::handshake_start_responder(priv_key, peer_public_key.to_string(), None)
+            .map_err(|e| format!("start responder: {e:?}"))?;
     Ok(Handshake {
         session_id,
         link_label: None,
@@ -649,8 +650,9 @@ pub fn accept_known(root: &Path, peer_public_key: &str) -> Res<Handshake> {
 /// handshake and learns nothing.
 pub fn accept_refused(root: &Path, peer_public_key: &str) -> Res<Handshake> {
     let (priv_key, _) = identity(root)?;
-    let session_id = handshake::handshake_start_responder(priv_key, peer_public_key.to_string())
-        .map_err(|e| format!("start responder: {e:?}"))?;
+    let session_id =
+        handshake::handshake_start_responder(priv_key, peer_public_key.to_string(), None)
+            .map_err(|e| format!("start responder: {e:?}"))?;
     Ok(Handshake {
         session_id,
         link_label: None,

@@ -1423,7 +1423,7 @@ mod tests {
 
         // No dialog open: KK authenticates from the allowlist alone.
         let app_pub = pairing::public_key(dir.path()).unwrap();
-        let start = handshake::handshake_start_initiator(client_priv, app_pub).unwrap();
+        let start = handshake::handshake_start_initiator(client_priv, app_pub, None).unwrap();
 
         let mut client = Client::connect(dir.path());
         client.send(serde_json::json!({
@@ -1442,7 +1442,7 @@ mod tests {
         let (client_priv, client_pub) = linked_client(dir);
 
         let app_pub = pairing::public_key(dir.path()).unwrap();
-        let start = handshake::handshake_start_initiator(client_priv, app_pub).unwrap();
+        let start = handshake::handshake_start_initiator(client_priv, app_pub, None).unwrap();
         let mut client = Client::connect(dir.path());
         client.send(serde_json::json!({
             "kind": "hello", "v": 1, "publicKey": client_pub
@@ -1485,7 +1485,7 @@ mod tests {
 
         fn connect(dir: &TempDir, (client_priv, client_pub): (String, String)) -> Self {
             let app_pub = pairing::public_key(dir.path()).unwrap();
-            let start = handshake::handshake_start_initiator(client_priv, app_pub).unwrap();
+            let start = handshake::handshake_start_initiator(client_priv, app_pub, None).unwrap();
             let mut client = Client::connect(dir.path());
             client.send(serde_json::json!({
                 "kind": "hello", "v": 1, "publicKey": client_pub
@@ -1884,7 +1884,8 @@ mod tests {
         pairing::forget_peer(dir.path(), &linked_pub).unwrap();
         let impostor = handshake::handshake_generate_keypair().unwrap();
         let app_pub = pairing::public_key(dir.path()).unwrap();
-        let start = handshake::handshake_start_initiator(impostor.private_key, app_pub).unwrap();
+        let start =
+            handshake::handshake_start_initiator(impostor.private_key, app_pub, None).unwrap();
 
         let mut client = Client::connect(dir.path());
         client.send(serde_json::json!({ "kind": "hello", "v": 1, "publicKey": linked_pub }));

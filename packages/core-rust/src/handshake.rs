@@ -7,7 +7,9 @@
 //! parties are roster members. A non-member (a relay) has no matching static key
 //! and cannot complete it, which reduces the relay to an untrusted pipe even if
 //! it tampers with signaling. Runs on top of the channel's DTLS as app-layer auth.
-//! See docs/p2p-sync.md.
+//! See docs/p2p-sync.md. Given a PSK derived from the group key, the pattern is
+//! `Noise_KKpsk2_25519_ChaChaPoly_SHA256`, so a recorded session stays sealed if X25519
+//! falls (docs/post-quantum.md).
 //!
 //! Handshakes are stateful across messages, so sessions live in a registry keyed
 //! by a u32 handle (the mesh runs several at once). The core functions work on
@@ -26,6 +28,7 @@ use crate::CryptoError;
 use wasm_bindgen::prelude::*;
 
 const NOISE_PARAMS: &str = "Noise_KK_25519_ChaChaPoly_SHA256";
+const NOISE_PARAMS_PSK: &str = "Noise_KKpsk2_25519_ChaChaPoly_SHA256";
 // Noise caps a single message at 65535 bytes (incl. the 16-byte tag); the
 // transport layer chunks anything larger.
 const MAX_MSG: usize = 65535;
@@ -61,6 +64,28 @@ fn params() -> Result<NoiseParams, String> {
     NOISE_PARAMS
         .parse()
         .map_err(|e| format!("noise params: {e}"))
+}
+
+/// KK between roster keys, with the PSK mixed in after the second message when there is one.
+/// snow refuses a PSK that isn't 32 bytes when the handshake is built.
+fn kk_builder<'a>(
+    local_priv: &'a [u8],
+    remote_pub: &'a [u8],
+    psk: Option<&'a [u8]>,
+) -> Result<Builder<'a>, String> {
+    let name = if psk.is_some() {
+        NOISE_PARAMS_PSK
+    } else {
+        NOISE_PARAMS
+    };
+    let params: NoiseParams = name.parse().map_err(|e| format!("noise params: {e}"))?;
+    let builder = Builder::new(params)
+        .local_private_key(local_priv)
+        .remote_public_key(remote_pub);
+    Ok(match psk {
+        Some(psk) => builder.psk(2, psk),
+        None => builder,
+    })
 }
 
 /// Handshakes in progress kept at once, and sessions of any kind: past either, the oldest of that
@@ -136,10 +161,12 @@ pub(crate) fn gen_keypair() -> Result<(Vec<u8>, Vec<u8>), String> {
     Ok((kp.private, kp.public))
 }
 
-fn start_initiator(local_priv: &[u8], remote_pub: &[u8]) -> Result<(u32, Vec<u8>), String> {
-    let mut hs = Builder::new(params()?)
-        .local_private_key(local_priv)
-        .remote_public_key(remote_pub)
+fn start_initiator(
+    local_priv: &[u8],
+    remote_pub: &[u8],
+    psk: Option<&[u8]>,
+) -> Result<(u32, Vec<u8>), String> {
+    let mut hs = kk_builder(local_priv, remote_pub, psk)?
         .build_initiator()
         .map_err(|e| format!("build initiator: {e}"))?;
     let mut buf = vec![0u8; 1024];
@@ -152,10 +179,12 @@ fn start_initiator(local_priv: &[u8], remote_pub: &[u8]) -> Result<(u32, Vec<u8>
     Ok((id, msg))
 }
 
-fn start_responder(local_priv: &[u8], remote_pub: &[u8]) -> Result<u32, String> {
-    let hs = Builder::new(params()?)
-        .local_private_key(local_priv)
-        .remote_public_key(remote_pub)
+fn start_responder(
+    local_priv: &[u8],
+    remote_pub: &[u8],
+    psk: Option<&[u8]>,
+) -> Result<u32, String> {
+    let hs = kk_builder(local_priv, remote_pub, psk)?
         .build_responder()
         .map_err(|e| format!("build responder: {e}"))?;
     let mut reg = registry().lock().unwrap();
@@ -433,9 +462,15 @@ fn generate_keypair_core() -> Result<KeypairResult, CryptoError> {
 fn start_initiator_core(
     local_priv_b64: &str,
     remote_pub_b64: &str,
+    psk_b64: Option<&str>,
 ) -> Result<StartResult, CryptoError> {
-    let (session_id, msg) =
-        start_initiator(&b64dec(local_priv_b64)?, &b64dec(remote_pub_b64)?).map_err(ce)?;
+    let psk = psk_b64.map(b64dec).transpose()?;
+    let (session_id, msg) = start_initiator(
+        &b64dec(local_priv_b64)?,
+        &b64dec(remote_pub_b64)?,
+        psk.as_deref(),
+    )
+    .map_err(ce)?;
     Ok(StartResult {
         session_id,
         message: B64.encode(msg),
@@ -475,8 +510,15 @@ fn read_core(session_id: u32, message_b64: &str) -> Result<ReadResult, CryptoErr
 pub fn handshake_start_responder(
     local_priv_b64: String,
     remote_pub_b64: String,
+    psk_b64: Option<String>,
 ) -> Result<u32, CryptoError> {
-    start_responder(&b64dec(&local_priv_b64)?, &b64dec(&remote_pub_b64)?).map_err(ce)
+    let psk = psk_b64.as_deref().map(b64dec).transpose()?;
+    start_responder(
+        &b64dec(&local_priv_b64)?,
+        &b64dec(&remote_pub_b64)?,
+        psk.as_deref(),
+    )
+    .map_err(ce)
 }
 
 /// Encrypt an app message over an established session. Returns base64 ciphertext.
@@ -571,9 +613,14 @@ pub fn handshake_generate_keypair() -> Result<KeypairResult, CryptoError> {
 pub fn handshake_start_initiator(
     local_priv_b64: String,
     remote_pub_b64: String,
+    psk_b64: Option<String>,
 ) -> Result<JsValue, CryptoError> {
-    serde_wasm_bindgen::to_value(&start_initiator_core(&local_priv_b64, &remote_pub_b64)?)
-        .map_err(|e| ce(format!("serialize: {e}")))
+    serde_wasm_bindgen::to_value(&start_initiator_core(
+        &local_priv_b64,
+        &remote_pub_b64,
+        psk_b64.as_deref(),
+    )?)
+    .map_err(|e| ce(format!("serialize: {e}")))
 }
 
 #[cfg(any(feature = "ffi", feature = "native"))]
@@ -581,8 +628,9 @@ pub fn handshake_start_initiator(
 pub fn handshake_start_initiator(
     local_priv_b64: String,
     remote_pub_b64: String,
+    psk_b64: Option<String>,
 ) -> Result<StartResult, CryptoError> {
-    start_initiator_core(&local_priv_b64, &remote_pub_b64)
+    start_initiator_core(&local_priv_b64, &remote_pub_b64, psk_b64.as_deref())
 }
 
 /// Begin enrollment as the joiner (initiator). `psk_b64` is the pairing secret from
@@ -679,8 +727,8 @@ mod tests {
         let (b_priv, b_pub) = gen_keypair().unwrap();
 
         // Each side knows the other's roster public key.
-        let (init, msg1) = start_initiator(&a_priv, &b_pub).unwrap();
-        let resp = start_responder(&b_priv, &a_pub).unwrap();
+        let (init, msg1) = start_initiator(&a_priv, &b_pub, None).unwrap();
+        let resp = start_responder(&b_priv, &a_pub, None).unwrap();
 
         // Responder consumes msg1, replies with msg2, and is done.
         let (reply, resp_done) = read(resp, &msg1).unwrap();
@@ -709,8 +757,8 @@ mod tests {
         let (_imp_priv, imp_pub) = gen_keypair().unwrap();
 
         // alice initiates, but the responder expects the impostor's key as peer.
-        let (_init, msg1) = start_initiator(&a_priv, &b_pub).unwrap();
-        let resp = start_responder(&b_priv, &imp_pub).unwrap();
+        let (_init, msg1) = start_initiator(&a_priv, &b_pub, None).unwrap();
+        let resp = start_responder(&b_priv, &imp_pub, None).unwrap();
         assert!(
             read(resp, &msg1).is_err(),
             "mismatched roster key must fail"
@@ -721,9 +769,84 @@ mod tests {
     fn transport_before_completion_errors() {
         let (a_priv, _a_pub) = gen_keypair().unwrap();
         let (_b_priv, b_pub) = gen_keypair().unwrap();
-        let (init, _msg1) = start_initiator(&a_priv, &b_pub).unwrap();
+        let (init, _msg1) = start_initiator(&a_priv, &b_pub, None).unwrap();
         assert!(encrypt(init, b"too soon").is_err());
         close(init);
+    }
+
+    use super::{handshake_start_responder, start_initiator_core, B64};
+    use base64::Engine;
+
+    /// A KK handshake run to the end, each side with its own PSK or none: both session ids, or
+    /// the first error.
+    fn kk(psk_a: Option<&[u8]>, psk_b: Option<&[u8]>) -> Result<(u32, u32), String> {
+        let (a_priv, a_pub) = gen_keypair().unwrap();
+        let (b_priv, b_pub) = gen_keypair().unwrap();
+        let (init, msg1) = start_initiator(&a_priv, &b_pub, psk_a)?;
+        let resp = start_responder(&b_priv, &a_pub, psk_b)?;
+        let done: Result<(u32, u32), String> = (|| {
+            let (msg2, _) = read(resp, &msg1)?;
+            read(init, &msg2.ok_or("no reply")?)?;
+            Ok((init, resp))
+        })();
+        if done.is_err() {
+            close(init);
+            close(resp);
+        }
+        done
+    }
+
+    #[test]
+    fn kk_psk2_completes_with_the_same_psk() {
+        let psk = [9u8; 32];
+        let (init, resp) = kk(Some(&psk), Some(&psk)).unwrap();
+        let ct = encrypt(init, b"sync hello").unwrap();
+        assert_eq!(decrypt(resp, &ct).unwrap(), b"sync hello");
+        let ct2 = encrypt(resp, b"ack").unwrap();
+        assert_eq!(decrypt(init, &ct2).unwrap(), b"ack");
+        close(init);
+        close(resp);
+    }
+
+    #[test]
+    fn kk_psk2_fails_with_a_different_psk() {
+        assert!(kk(Some(&[9u8; 32]), Some(&[8u8; 32])).is_err());
+    }
+
+    #[test]
+    fn kk_psk2_and_plain_kk_never_complete_together() {
+        assert!(kk(Some(&[9u8; 32]), None).is_err());
+        assert!(kk(None, Some(&[9u8; 32])).is_err());
+    }
+
+    #[test]
+    fn kk_psk2_still_needs_the_roster_key() {
+        let psk = [9u8; 32];
+        let (a_priv, _a_pub) = gen_keypair().unwrap();
+        let (b_priv, b_pub) = gen_keypair().unwrap();
+        let (_imp_priv, imp_pub) = gen_keypair().unwrap();
+        let (init, msg1) = start_initiator(&a_priv, &b_pub, Some(&psk)).unwrap();
+        let resp = start_responder(&b_priv, &imp_pub, Some(&psk)).unwrap();
+        assert!(read(resp, &msg1).is_err());
+        close(init);
+    }
+
+    #[test]
+    fn a_psk_that_is_not_32_bytes_is_refused() {
+        let (a_priv, a_pub) = gen_keypair().unwrap();
+        let (_b_priv, b_pub) = gen_keypair().unwrap();
+        assert!(start_initiator(&a_priv, &b_pub, Some(&[9u8; 31])).is_err());
+        assert!(start_responder(&a_priv, &b_pub, Some(&[9u8; 33])).is_err());
+        let (priv_b64, b_pub_b64) = (B64.encode(&a_priv), B64.encode(&b_pub));
+        for psk in [
+            B64.encode([9u8; 16]),
+            B64.encode([]),
+            "not base64!".to_string(),
+        ] {
+            assert!(start_initiator_core(&priv_b64, &b_pub_b64, Some(&psk)).is_err());
+            let a_pub_b64 = B64.encode(&a_pub);
+            assert!(handshake_start_responder(priv_b64.clone(), a_pub_b64, Some(psk)).is_err());
+        }
     }
 
     use super::{insert_bounded, params, Registry, Session};

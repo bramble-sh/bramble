@@ -36,6 +36,7 @@ pub fn sync_handshake_start_initiator(
     map(handshake::handshake_start_initiator(
         local_priv_b64,
         remote_pub_b64,
+        None,
     ))
 }
 
@@ -47,6 +48,7 @@ pub fn sync_handshake_start_responder(
     map(handshake::handshake_start_responder(
         local_priv_b64,
         remote_pub_b64,
+        None,
     ))
 }
 
