@@ -70,8 +70,7 @@ The Bramble browser extension fills logins, 2FA codes and payment cards on web p
 - Type in the username field to narrow the list to matching usernames.<Since commit="34c8c15f" on="chromium firefox"> To have the list open as soon as you click into a field, or only with the keyboard shortcut, see [Choose when the autofill list opens](/docs/choose-when-autofill-opens).</Since>
 - Bramble lists a login when one of its **Websites** matches the site. A login for `accounts.example.com` also shows on `www.example.com`. Phones match more narrowly.
 - If your vault is locked, <Since commit="34c8c15f" on="chromium firefox">the Bramble icon opens the unlock window. Unlock, then pick a login.</Since><Until commit="34c8c15f" on="chromium firefox">the list shows **Vault locked**. Click it, unlock in the window that opens, then pick a login.</Until>
-- To save another login for this site, click **New login** under the list on the username field.
-- In Bramble's own window, from the toolbar button or the pop-out, logins for the page you're on have a **Fill** button. It fills that page, even with **Autofill on web pages** off.
+- To save another login for this site, click **New login** under the list on the username field.<Until commit="28f233a0" on="chromium firefox"> In Bramble's own window, from the toolbar button or the pop-out, logins for the page you're on have a **Fill** button. It fills that page, even with **Autofill on web pages** off.</Until>
 
 ## Fill with a keyboard shortcut
 
@@ -141,7 +140,7 @@ Passwords your browser already saved stay in the browser. To move them to Brambl
 
 ## Settings that change autofill
 
-- **Settings → General → Autofill on web pages** turns the list on pages on or off. When it's off, use the [keyboard shortcut](#fill-with-a-keyboard-shortcut), the **Fill** button in Bramble's window, or copy from your vault.
+- **Settings → General → Autofill on web pages** turns the list on pages on or off. When it's off, use the [keyboard shortcut](#fill-with-a-keyboard-shortcut),<Until commit="28f233a0" on="chromium firefox"> the **Fill** button in Bramble's window,</Until> or copy from your vault.
 - In a login's editor, under **Advanced**:
   - **Auto-submit after fill** submits the form right after Bramble fills it. Bramble skips this when the page shows a CAPTCHA.
   - **Subdomain match** sets which addresses the login is offered on. See [Why isn't a field filled?](/docs/browser-field-not-filled#the-login-doesnt-show-up)
