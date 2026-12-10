@@ -184,7 +184,9 @@ class Mesh {
 	private readonly viaRelay = new Set<string>();
 	/** Candidates that arrived before the offer they belong to, by peer. See routeSignal. */
 	private readonly early = new Map<string, PeerSignal[]>();
-	/** The highest `kk` each peer has said, so a replayed older payload can't talk it down. */
+	/** The highest `kk` each peer has said, so a replayed older payload can't talk it down. Kept for
+	 * the mesh's life, past a peer's close and stop: relayInstead hands over a session with no new
+	 * payload, and a handshake still under way reads it after stop. */
 	private readonly kk = new Map<string, number>();
 	private socket!: WebSocket;
 	private client!: SignalingClient;
@@ -345,7 +347,6 @@ class Mesh {
 		if (this.announceTimer) clearInterval(this.announceTimer);
 		for (const peer of this.peers.values()) peer.close();
 		for (const relay of this.relayPeers.values()) relay.close();
-		this.kk.clear();
 		const client = this.client;
 		if (this.sealing.size === 0) {
 			client?.close();

@@ -187,9 +187,9 @@ describe("the sync handshake a peer speaks", () => {
 		expect(peer.peerKk?.()).toBe(2);
 	});
 
-	it("a stopped mesh forgets what its peers said", async () => {
+	it("a peer's flag outlives stop, so a handshake still under way doesn't read it as older", async () => {
 		const { mesh, peer } = await relayPeer({ kind: "hello", rtc: false, kk: 2 });
 		mesh.stop();
-		expect(peer.peerKk?.()).toBe(1);
+		expect(peer.peerKk?.()).toBe(2);
 	});
 });
