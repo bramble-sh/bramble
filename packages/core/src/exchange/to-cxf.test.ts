@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, PasskeyCredential } from "../hooks/useVault";
-import { base64UrlToBytes, bytesToBase64 } from "../util/bytes";
+import { base64ToBase64Url, base64UrlToBytes, bytesToBase64 } from "../util/bytes";
 import { toCxf } from "./to-cxf";
 import { type CxfCredential, cxfCredentialSchema } from "./types";
 
@@ -154,7 +154,33 @@ describe("toCxf: logins", () => {
 	it("leaves behind a passkey whose key isn't a P-256 scalar, and says so", () => {
 		const e = login({ passkeys: [passkey({ privateKey: bytesToBase64(new Uint8Array(3)) })] });
 		expect(cred(e, "passkey")).toBeUndefined();
-		expect(run(e).warnings[0]).toMatch(/passkey/);
+		expect(run(e).warnings).toEqual([expect.stringMatching(/uses a key we can't export/)]);
+	});
+
+	// Apple's decoder refuses the whole transfer over one id it can't read, and a file import or
+	// a sync peer can store one that isn't base64 at all.
+	it.each([
+		["credentialId", "ada@example.com"],
+		["userHandle", "ada@example.com"],
+		["credentialId", "AAAAA"],
+		["userHandle", ""],
+	])("leaves behind a passkey whose %s %j can't go, and sends the rest", (member, value) => {
+		const good = passkey({ credentialId: bytesToBase64(new Uint8Array(16).fill(7)) });
+		const e = login({ passkeys: [passkey({ [member]: value }), good] });
+		const sent = creds(e).filter((c) => c.type === "passkey");
+		expect(sent).toHaveLength(1);
+		expect(sent[0]).toMatchObject({ credentialId: base64ToBase64Url(good.credentialId) });
+		expect(run(e).warnings).toEqual([
+			'A passkey on "GitHub" has an ID Bramble can\'t read and was left behind.',
+		]);
+	});
+
+	it("still sends an id stored as base64url", () => {
+		const c = cred(
+			login({ passkeys: [passkey({ credentialId: "-_--", userHandle: "AQ" })] }),
+			"passkey",
+		);
+		expect(c).toMatchObject({ credentialId: "-_--", userHandle: "AQ" });
 	});
 });
 
@@ -206,6 +232,33 @@ describe("toCxf: passkey extensions", () => {
 		]);
 		expect(passkeys[0]?.fido2Extensions).toEqual({ credBlob: "AQ" });
 		expect(warnings).toEqual([expect.stringMatching(/large blob Bramble can't read/)]);
+	});
+
+	it("leaves out a large blob whose length no base64url has, and says so", () => {
+		const largeBlob = { uncompressedSize: 3, data: "AAAAA" };
+		const { passkeys, warnings } = exported([passkey({ fido2Extensions: { largeBlob } })]);
+		expect(passkeys[0] && "fido2Extensions" in passkeys[0]).toBe(false);
+		expect(warnings).toEqual([expect.stringMatching(/large blob Bramble can't read/)]);
+	});
+
+	// PRF secrets go out only from the checked `prf`; one stored among the extensions could be
+	// anything, and Apple refuses the whole transfer over a bad one.
+	it("never sends an hmacCredentials stored among the extensions", () => {
+		const stored = { algorithm: "hmac-sha256", credWithUV: "@@", credWithoutUV: "A" };
+		const alone = exported([
+			passkey({ fido2Extensions: { hmacCredentials: stored, credBlob: "AQ" } }),
+		]);
+		expect(alone.passkeys[0]?.fido2Extensions).toEqual({ credBlob: "AQ" });
+		expect(alone.warnings).toEqual([expect.stringMatching(/PRF secrets Bramble can't read/)]);
+
+		const withPrf = exported([passkey({ prf: PRF, fido2Extensions: { hmacCredentials: stored } })]);
+		expect(withPrf.passkeys[0]?.fido2Extensions).toEqual({
+			hmacCredentials: expect.objectContaining({
+				credWithUV: base64ToBase64Url(PRF.credWithUV),
+				credWithoutUV: base64ToBase64Url(PRF.credWithoutUV),
+			}),
+		});
+		expect(withPrf.warnings).toEqual([]);
 	});
 
 	it("omits fido2Extensions for a passkey with none", () => {

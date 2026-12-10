@@ -18,7 +18,7 @@ import { base64ToBase64Url, bytesToBase64Url } from "../util/bytes";
 import { parseTotp } from "../util/totp";
 import { withScheme } from "../util/url";
 import { flattenUnknownFields } from "../vault/flatten-fields";
-import { COSE_ES256, isPrfSecret, keptExtensions } from "../vault/passkey";
+import { COSE_ES256, cxfId, isPrfSecret, keptExtensions } from "../vault/passkey";
 import { visibleEntries } from "../vault/visible";
 import { pkcs8FromScalar } from "./passkey-key";
 import {
@@ -75,30 +75,41 @@ function toUrls(urls: readonly string[]): string[] {
 	return out;
 }
 
-/** Null when the stored key isn't a P-256 scalar we can express as PKCS#8. */
+/**
+ * Null, with a warning, when the passkey can't go: an id Apple's decoder would refuse (which would
+ * fail the whole transfer), or a stored key that isn't a P-256 scalar we can express as PKCS#8.
+ */
 function passkeyCredential(
 	p: PasskeyCredential,
 	warnings: string[],
 	name: string,
 ): CxfCredential | null {
+	const credentialId = cxfId(p.credentialId);
+	const userHandle = cxfId(p.userHandle);
+	if (credentialId === null || userHandle === null) {
+		warnings.push(`A passkey on "${name}" has an ID Bramble can't read and was left behind.`);
+		return null;
+	}
 	// pkcs8FromScalar wraps ANY 32 bytes in a P-256 PKCS#8 prefix, and an Ed25519 seed is also
 	// 32 bytes, so without this gate an imported EdDSA passkey would export as a corrupt P-256
-	// key that decodes fine and then verifies against nothing. Skipping is warned about upstream.
-	if (p.alg !== COSE_ES256) return null;
+	// key that decodes fine and then verifies against nothing.
 	// CXF's `key` is PKCS#8 DER; we store the bare 32-byte scalar. Sending the scalar as-is
 	// decodes cleanly on the far side and then fails when the importer tries to USE it, which
 	// is what "contains unsupported data" looks like from the user's end.
-	const key = pkcs8FromScalar(p.privateKey);
-	if (!key) return null;
+	const key = p.alg === COSE_ES256 ? pkcs8FromScalar(p.privateKey) : null;
+	if (!key) {
+		warnings.push(`A passkey on "${name}" uses a key we can't export and was left behind.`);
+		return null;
+	}
 	// Both halves always go out: Apple rejects the whole payload when credWithoutUV is missing, or
 	// when one won't decode, so an unreadable pair is left out rather than sinking the transfer.
 	const prf =
 		p.prf && isPrfSecret(p.prf.credWithUV) && isPrfSecret(p.prf.credWithoutUV) ? p.prf : undefined;
-	if (p.prf && !prf)
+	const { kept, badLargeBlob, strayPrf } = keptExtensions(p.fido2Extensions);
+	if ((p.prf || strayPrf) && !prf)
 		warnings.push(
 			`A passkey on "${name}" has PRF secrets Bramble can't read; it went without them.`,
 		);
-	const { kept, badLargeBlob } = keptExtensions(p.fido2Extensions);
 	if (badLargeBlob)
 		warnings.push(
 			`A passkey on "${name}" has a large blob Bramble can't read; it went without it.`,
@@ -117,12 +128,12 @@ function passkeyCredential(
 	};
 	return {
 		type: "passkey",
-		credentialId: base64ToBase64Url(p.credentialId),
+		credentialId,
 		rpId: p.rpId,
 		// Required by CXF where ours are optional; an empty string is the honest default.
 		username: p.userName ?? "",
 		userDisplayName: p.userDisplayName ?? p.userName ?? "",
-		userHandle: base64ToBase64Url(p.userHandle),
+		userHandle,
 		key,
 		...(Object.keys(fido2Extensions).length ? { fido2Extensions } : {}),
 	};
@@ -196,7 +207,6 @@ function loginCredentials(e: LoginEntryData, warnings: string[]): CxfCredential[
 	for (const p of e.passkeys ?? []) {
 		const credential = passkeyCredential(p, warnings, e.name);
 		if (credential) out.push(credential);
-		else warnings.push(`A passkey on "${e.name}" uses a key we can't export and was left behind.`);
 	}
 	return [...out, ...customFieldsOrNothing(extra)];
 }

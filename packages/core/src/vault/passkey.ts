@@ -11,7 +11,7 @@ import type {
 	PasskeyCredential,
 	UnlockKeyEntryData,
 } from "../hooks/useVault";
-import { base64ToBytes } from "../util/bytes";
+import { base64ToBase64Url, base64ToBytes } from "../util/bytes";
 import { z } from "../zod";
 import { extractHostname } from "./autofill-index";
 import { isReservedRpId } from "./reserved-rp";
@@ -45,16 +45,44 @@ export const largeBlobSchema = z.object({
 	data: z.string().regex(/^[A-Za-z0-9_-]*$/),
 });
 
-/** The `fido2Extensions` members worth keeping: all of them but a malformed large blob. */
+/** Unpadded base64url Apple's decoder reads: a length of 1 mod 4 holds no whole byte. */
+function decodesAsBase64Url(s: string): boolean {
+	return /^[A-Za-z0-9_-]*$/.test(s) && s.length % 4 !== 1;
+}
+
+/**
+ * A stored passkey id (`credentialId`, `userHandle`) as CXF's base64url, or null when Apple's
+ * decoder would refuse it. One refused id fails the whole transfer, and a file import or a sync
+ * peer can store one that isn't base64 at all.
+ */
+export function cxfId(stored: string): string | null {
+	const id = base64ToBase64Url(stored);
+	return id && decodesAsBase64Url(id) ? id : null;
+}
+
+/**
+ * The `fido2Extensions` members worth keeping: all of them but a malformed large blob, and never
+ * a stored `hmacCredentials` (`strayPrf`). PRF secrets go out only from the passkey's checked
+ * `prf`, so one kept here could carry anything.
+ */
 export function keptExtensions(ext: Record<string, unknown> | undefined): {
 	kept?: Record<string, unknown>;
 	badLargeBlob: boolean;
+	strayPrf: boolean;
 } {
-	if (!ext) return { badLargeBlob: false };
-	const badLargeBlob = "largeBlob" in ext && !largeBlobSchema.safeParse(ext.largeBlob).success;
-	const { largeBlob, ...others } = ext;
-	const kept = badLargeBlob ? others : ext;
-	return { kept: Object.keys(kept).length ? kept : undefined, badLargeBlob };
+	if (!ext) return { badLargeBlob: false, strayPrf: false };
+	const blob = largeBlobSchema.safeParse(ext.largeBlob);
+	const badLargeBlob = "largeBlob" in ext && !(blob.success && decodesAsBase64Url(blob.data.data));
+	const kept = Object.fromEntries(
+		Object.entries(ext).filter(
+			([key]) => key !== "hmacCredentials" && !(key === "largeBlob" && badLargeBlob),
+		),
+	);
+	return {
+		kept: Object.keys(kept).length ? kept : undefined,
+		badLargeBlob,
+		strayPrf: "hmacCredentials" in ext,
+	};
 }
 
 export interface PasskeyMatch {

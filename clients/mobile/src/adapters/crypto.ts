@@ -3,6 +3,7 @@ import { Directory, Filesystem } from "@capacitor/filesystem";
 import type { CryptoAdapter, SavedKdbx, SaveKdbxInput } from "@core/adapters/crypto";
 import { buildCryptoAdapter } from "@core/index";
 import { base64ToBytes } from "@core/util/bytes";
+import { wellFormedJson } from "@core/util/well-formed";
 import { loadNativeCrypto, nativeFileCrypto, newKdbxFolder } from "../native-crypto";
 import { loadWasm } from "../wasm-loader";
 import { blobDirFor } from "./blob-store";
@@ -49,9 +50,10 @@ async function saveKdbx(input: SaveKdbxInput): Promise<SavedKdbx> {
 	try {
 		const path = `${folder.path}/${input.name}`;
 		const { value: size } = await nativeFileCrypto.saveKdbx4({
-			entriesJson: JSON.stringify(input.entries),
+			// serde_json refuses a lone surrogate, which would fail the whole export.
+			entriesJson: wellFormedJson(input.entries),
 			password: input.password,
-			filesJson: JSON.stringify(files),
+			filesJson: wellFormedJson(files),
 			outPath: path,
 		});
 		return {

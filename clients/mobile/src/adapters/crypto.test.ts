@@ -85,6 +85,19 @@ describe("mobile KeePass export", () => {
 		expect(h.released).toBe(1);
 	});
 
+	// serde_json refuses a lone surrogate escape, which would fail the whole export.
+	it("hands the writer well-formed text, a lone surrogate as U+FFFD", async () => {
+		await mobileCrypto.saveKdbx?.({
+			...input,
+			entries: [{ strings: [{ key: "Title", value: "Git\uD800Hub" }] }],
+			files: [{ ...input.files[0], name: "scan\uDC00.pdf" }],
+		} as typeof input);
+		const sent = h.saves[0];
+		expect(`${sent?.entriesJson}${sent?.filesJson}`).not.toMatch(/\\ud[89a-f]/i);
+		expect(JSON.parse(sent?.entriesJson ?? "")[0].strings[0].value).toBe("Git\uFFFDHub");
+		expect(JSON.parse(sent?.filesJson ?? "")[0].name).toBe("scan\uFFFD.pdf");
+	});
+
 	it("leaves nothing behind when the native writer refuses", async () => {
 		h.fail = true;
 		await expect(mobileCrypto.saveKdbx?.(input)).rejects.toThrow(/hasn't reached this device/);

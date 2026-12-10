@@ -4,6 +4,7 @@
 import type { CredentialExchangeAdapter } from "../adapters/exchange";
 import type { Entry } from "../hooks/useVault";
 import type { ImportParserContext, ImportResult } from "../import/types";
+import { wellFormedJson } from "../util/well-formed";
 import { parseCxf } from "./from-cxf";
 import { toCxf } from "./to-cxf";
 
@@ -52,7 +53,8 @@ export async function exportToOs(
 			passkeyExtensions,
 		});
 		warnings = out.warnings;
-		return JSON.stringify(out.payload);
+		// Apple's decoder refuses the whole transfer over one lone surrogate anywhere in it.
+		return wellFormedJson(out.payload);
 	});
 	return warnings;
 }

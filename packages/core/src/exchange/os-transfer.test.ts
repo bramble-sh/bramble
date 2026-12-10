@@ -84,6 +84,19 @@ describe("exportToOs", () => {
 		expect(payload.accounts[0].items[0].title).toBe("GitHub");
 	});
 
+	// Apple's decoder refuses the whole transfer over one lone surrogate anywhere in it.
+	it("sends text with a lone surrogate as U+FFFD, not as an escape the decoder refuses", async () => {
+		let built = "";
+		const ex = adapter({
+			exportToApp: async (build) => {
+				built = await build("1.0");
+			},
+		});
+		await exportToOs(ex, [{ ...login, name: "Git\uD800Hub" }], "Bramble", 1_760_000);
+		expect(built).not.toMatch(/\\ud[89a-f]/i);
+		expect(JSON.parse(built).accounts[0].items[0].title).toBe("Git\uFFFDHub");
+	});
+
 	it("surfaces the mapper's warnings", async () => {
 		const ssh: Entry = {
 			id: "s1",
