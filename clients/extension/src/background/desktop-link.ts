@@ -876,10 +876,12 @@ let linkWanted = false;
 export interface DesktopFill {
 	username: string;
 	password: string;
+	/** The one-time code as of the fill, which is what the app sends. */
+	totpCode?: string | null;
 	/**
-	 * The authenticator KEY, not a code: the app has no TOTP implementation and sends what its
-	 * index holds. Named for what it is, because filling it as though it were a code would put
-	 * the seed on the page. The fill side computes the digits.
+	 * The authenticator KEY, not a code, as app versions before `totpCode` send it. Named for what
+	 * it is, because filling it as though it were a code would put the seed on the page. The fill
+	 * side computes the digits.
 	 */
 	totpKey?: string | null;
 }
@@ -887,10 +889,12 @@ export interface DesktopFill {
 /** Where a fill the app asked for goes. Set by the autofill side. */
 let onFillRequest: ((fill: DesktopFill) => void) | null = null;
 
-/** A fill as the app frames it. Its `totp` is the authenticator key. */
+/** A fill as the app frames it. Its `code` is the one-time code; an older app's `totp` is the
+ *  authenticator key. */
 interface WireFill {
 	username?: string;
 	password?: string;
+	code?: string | null;
 	totp?: string | null;
 }
 
@@ -1282,7 +1286,8 @@ async function routeInbound(link: HeldLink, sealed: string): Promise<void> {
 		onFillRequest?.({
 			username: parsed.fill.username ?? "",
 			password: parsed.fill.password,
-			// `totp` on the wire, and a key rather than a code; see DesktopFill.
+			totpCode: typeof parsed.fill.code === "string" ? parsed.fill.code : null,
+			// `totp` on the wire from an older app, and a key rather than a code; see DesktopFill.
 			totpKey: parsed.fill.totp ?? null,
 		});
 		return;

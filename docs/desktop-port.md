@@ -842,6 +842,14 @@ credential for a page it is not on. It is a second line, not the only one, which
 shows the target: the user sees where it is going. Hardening it properly means the app learning
 the frontmost window itself rather than trusting a report `[unverified: needs NSWorkspace work]`.
 
+**What crosses, and over which connection.** The fill goes over the one connection that reported
+the page (`queue_on`, by its link number), not to whatever connection holds that browser's key
+when Enter is pressed: a second connection under the same key has reported nothing and gets
+nothing. If that connection is gone, the fill is refused rather than redirected. An entry with an
+authenticator key sends the code as of the fill (`code` on the wire), never the key, so what the
+browser receives is good for one sign-in. The extension still reads an older app's `totp`, which
+was the key, and turns it into a code before filling.
+
 **Limits, deliberate.** The fill goes to the top frame only, so a form inside an iframe is not
 filled. Enter also copies the password, because the browser may refuse the page or not be running,
 and an action that sometimes silently does nothing is worse than one that always does something.

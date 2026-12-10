@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { loadBackground } from "../test/test-harness";
 
-// What the desktop app pushes is the authenticator KEY, because it holds the same index this
-// browser does and has no TOTP implementation of its own. Filling that verbatim would type the
-// seed into the page's one-time-code field: the wrong value, and the one secret a page must
-// never see. The code is computed on this side, exactly as it is for a local fill.
+// The desktop app pushes the one-time code as of the fill. An older app pushed the authenticator
+// KEY instead; filling that verbatim would type the seed into the page's one-time-code field: the
+// wrong value, and the one secret a page must never see. So from a key the code is computed on
+// this side, exactly as it is for a local fill.
 
 const h = vi.hoisted(() => ({
 	/** The handler the autofill side registers for a fill the app pushes. */
@@ -36,12 +36,15 @@ const SEED = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 const CODE_AT_59S = "287082";
 
 /** Push one fill from the app and return the payload the page was sent. */
-async function fillFromApp(totpKey: string | null): Promise<Record<string, unknown> | undefined> {
+async function fillFromApp(
+	totpKey: string | null,
+	totpCode?: string,
+): Promise<Record<string, unknown> | undefined> {
 	const bg = await loadBackground({ openTabs: [{ id: 11, url: "https://example.com/login" }] });
 	expect(h.onFill).toBeTypeOf("function");
 	// Pinned so the assertion is a fixed vector rather than whatever the clock says.
 	const clock = vi.spyOn(Date, "now").mockReturnValue(59_000);
-	h.onFill?.({ username: "octocat", password: "hunter2", totpKey });
+	h.onFill?.({ username: "octocat", password: "hunter2", totpKey, totpCode });
 	await bg.flush();
 	clock.mockRestore();
 	const sent = bg.state.tabMessages.find((m) => m.message.type === "DESKTOP_FILL");
@@ -49,7 +52,12 @@ async function fillFromApp(totpKey: string | null): Promise<Record<string, unkno
 }
 
 describe("a fill pushed by the desktop app", () => {
-	it("fills the live code for an otpauth key, and never the key", async () => {
+	it("fills the code the app sends", async () => {
+		const payload = await fillFromApp(null, "123456");
+		expect(payload).toEqual({ username: "octocat", password: "hunter2", totp: "123456" });
+	});
+
+	it("fills the live code for an older app's otpauth key, and never the key", async () => {
 		const payload = await fillFromApp(
 			`otpauth://totp/Example:octocat?secret=${SEED}&issuer=Example`,
 		);

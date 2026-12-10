@@ -263,8 +263,8 @@ fn forget_page(peer_id: &str, link: u64) {
     }
 }
 
-/// Each reporting browser and its page, the most recent first.
-fn reports_newest_first() -> Vec<(String, String)> {
+/// Each reporting browser and its page, the most recent first, with the connection it came on.
+fn reports_newest_first() -> Vec<(String, String, u64)> {
     let Ok(map) = reported().lock() else {
         return Vec::new();
     };
@@ -272,23 +272,23 @@ fn reports_newest_first() -> Vec<(String, String)> {
     reports.sort_by(|a, b| b.1.seq.cmp(&a.1.seq));
     reports
         .into_iter()
-        .map(|(peer, r)| (peer.clone(), r.hostname.clone()))
+        .map(|(peer, r)| (peer.clone(), r.hostname.clone(), r.link))
         .collect()
 }
 
 /// The browser a panel fill is for: the most recent reporter whose pairing is complete. One still
 /// pairing reports too, and must not take the fill from one that has finished.
-fn fill_target() -> Option<(String, String)> {
+fn fill_target() -> Option<(String, String, u64)> {
     reports_newest_first()
         .into_iter()
-        .find(|(peer, _)| listed_peer(peer))
+        .find(|(peer, _, _)| listed_peer(peer))
 }
 
 /// Where a fill from the panel would land, as the browser last reported it. Empty when no
 /// browser is connected or it is not on a page worth naming.
 #[tauri::command]
 pub fn spotlight_active_tab() -> Option<String> {
-    fill_target().map(|(_, host)| host)
+    fill_target().map(|(_, host, _)| host)
 }
 
 /// Fill an entry on the page in front of the user, through a browser that need not be unlocked.
@@ -309,7 +309,7 @@ pub fn spotlight_request_fill(id: String) -> Result<(), String> {
     }
     let entry = index_store::secret_for(&id).ok_or("unknown entry")?;
     // The browser that last reported a page is the one being filled; with none, nothing is sent.
-    let (peer_id, page) = fill_target().ok_or("no browser page")?;
+    let (peer_id, page, link) = fill_target().ok_or("no browser page")?;
     if !listed_peer(&peer_id) {
         return Err(PAIRING_PENDING.into());
     }
@@ -323,14 +323,26 @@ pub fn spotlight_request_fill(id: String) -> Result<(), String> {
     {
         return Err(format!("that entry is not for {page}"));
     }
+    // The code as of now, never the authenticator key: a code is good for one sign-in.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs();
+    let code = entry
+        .totp
+        .as_deref()
+        .and_then(crate::totp::Totp::parse)
+        .map(|t| t.code_at(now));
     let frame = serde_json::json!({
         "fill": {
             "username": entry.username,
             "password": entry.password,
-            "totp": entry.totp,
+            "code": code,
         }
     });
-    queue(&peer_id, frame, false)?;
+    // Only over the connection that reported the page. Another connection under the same key
+    // (a copy of the browser's key, connecting after it) never reported anything.
+    queue_on(&peer_id, link, frame)?;
     log::info!("panel fill: asked the browser on {page}");
     Ok(())
 }
@@ -537,6 +549,23 @@ pub fn link_sync_send(peer_id: String, frame: String, room: Option<String>) -> R
         body["room"] = serde_json::Value::String(room);
     }
     queue(&peer_id, body, false)
+}
+
+/// Send a fill, only while `link` is still the browser's connection and its pairing complete.
+/// Checked again here under the outbox lock, since either can change after the target was picked.
+fn queue_on(peer_id: &str, link: u64, body: serde_json::Value) -> Result<(), String> {
+    let boxes = outboxes().lock().map_err(|_| "outbox lock poisoned")?;
+    let outbox = boxes.get(peer_id).ok_or("no such peer")?;
+    if outbox.link != link {
+        return Err("the browser that reported the page has gone".into());
+    }
+    if !pairing::listed(&outbox.root, peer_id) {
+        return Err(PAIRING_PENDING.into());
+    }
+    outbox
+        .tx
+        .send(body.to_string())
+        .map_err(|_| "link closed".to_string())
 }
 
 /// Queue a frame for one browser. A file frame goes only to a connection that said it speaks
@@ -2166,7 +2195,10 @@ mod tests {
     /// Wait until the most recent reporter is `want` (peer id and page), or nobody reported.
     /// The most recent reporter and its page, listed or not.
     fn reported_page() -> Option<(String, String)> {
-        reports_newest_first().into_iter().next()
+        reports_newest_first()
+            .into_iter()
+            .next()
+            .map(|(peer, host, _)| (peer, host))
     }
 
     fn await_reported(want: Option<(&str, &str)>) {
@@ -2345,6 +2377,77 @@ mod tests {
         vault_crypto::lock();
         handshake::handshake_close(a.session_id);
         handshake::handshake_close(b.session_id);
+    }
+
+    // A copy of a browser's key, connecting after it, takes over that key's connection. It has
+    // reported no page, so the panel's fill is not sent to it.
+    #[test]
+    fn a_fill_goes_only_over_the_connection_that_reported_the_page() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        github_indexed();
+        let keys = linked_client(&dir);
+        let mut real = Linked::connect(&dir, keys.clone());
+        real.await_registered(true);
+        real.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
+        await_reported(Some((&real.public_key, "github.com")));
+        let mut copy = Linked::connect(&dir, keys);
+        copy.await_registered(true);
+
+        assert_eq!(
+            spotlight_request_fill("gh".into()),
+            Err("the browser that reported the page has gone".to_string())
+        );
+        assert_eq!(next_after_marker(&mut copy, "marker")["sync"], "marker");
+
+        // What it reports itself is what the panel names, and where a fill then goes.
+        copy.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
+        for _ in 0..200 {
+            if spotlight_request_fill("gh".into()).is_ok() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(copy.recv()["fill"]["password"], "hunter2");
+        index_store::clear();
+        vault_crypto::lock();
+        handshake::handshake_close(real.session_id);
+        handshake::handshake_close(copy.session_id);
+    }
+
+    // The code is good for one sign-in; the key would make every code from now on.
+    #[test]
+    fn a_fill_carries_the_code_never_the_authenticator_key() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        unlocked();
+        index_store::set(vec![index_store::IndexEntry {
+            id: "gh".into(),
+            kind: "login".into(),
+            name: "GitHub".into(),
+            hostnames: vec!["github.com".into()],
+            username: "octocat".into(),
+            password: "hunter2".into(),
+            totp: Some("otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP".into()),
+            subdomain_match: None,
+        }]);
+        let mut link = Linked::open(&dir);
+        link.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
+        await_reported(Some((&link.public_key, "github.com")));
+
+        spotlight_request_fill("gh".into()).expect("fill");
+
+        let frame = link.recv();
+        let code = frame["fill"]["code"].as_str().expect("a code");
+        assert!(
+            code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()),
+            "{code}"
+        );
+        assert!(frame["fill"].get("totp").is_none(), "{frame}");
+        assert!(!frame.to_string().contains("JBSWY3DPEHPK3PXP"), "{frame}");
+        index_store::clear();
+        vault_crypto::lock();
+        handshake::handshake_close(link.session_id);
     }
 
     #[test]

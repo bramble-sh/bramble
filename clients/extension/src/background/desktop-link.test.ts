@@ -583,6 +583,26 @@ describe("the held sync link", () => {
 	});
 });
 
+describe("a fill the app asks for", () => {
+	it("hands on the one-time code the app sends, and an older app's key as a key", async () => {
+		const mod = await load();
+		const fills: unknown[] = [];
+		mod.onDesktopFillRequest((fill) => fills.push(fill));
+		await open(mod, []);
+
+		const fill = { username: "ana", password: "pw" };
+		deliver({ sealed: `sealed:${JSON.stringify({ fill: { ...fill, code: "123456" } })}` });
+		deliver({
+			sealed: `sealed:${JSON.stringify({ fill: { ...fill, totp: "otpauth://totp/x?secret=JBSWY3DP" } })}`,
+		});
+		await vi.waitFor(() => expect(fills).toHaveLength(2));
+		expect(fills).toEqual([
+			{ ...fill, totpCode: "123456", totpKey: null },
+			{ ...fill, totpCode: null, totpKey: "otpauth://totp/x?secret=JBSWY3DP" },
+		]);
+	});
+});
+
 describe("files over the held link", () => {
 	it("routes the app's file frames and pokes, and sends file frames it can read", async () => {
 		const mod = await load();

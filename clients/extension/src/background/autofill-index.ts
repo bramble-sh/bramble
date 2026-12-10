@@ -1252,10 +1252,10 @@ async function fillFromDesktop(fill: DesktopFill): Promise<void> {
 		console.warn("[bramble:link] fill: no active tab to fill");
 		return;
 	}
-	// The app sends the authenticator KEY, the same seed its own index holds, and the code is
-	// computed here rather than there: this is where the one TOTP implementation lives. Passing
-	// the key through would type the seed itself into the page's one-time-code field.
-	const totp = liveTotpCode(fill.totpKey);
+	// The app sends the code. An older app sent the authenticator KEY instead, so the code is
+	// computed here from that: passing the key through would type the seed itself into the
+	// page's one-time-code field.
+	const totp = fill.totpCode || liveTotpCode(fill.totpKey);
 	if (fill.totpKey && !totp) console.warn("[bramble:link] fill: unusable authenticator key");
 	const reply = await api.tabs
 		.sendMessage(
