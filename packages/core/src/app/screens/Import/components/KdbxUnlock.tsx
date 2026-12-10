@@ -71,7 +71,7 @@ export function KdbxUnlock({
 							// Keep the vault unlocked while the OS picker backgrounds the app (mobile).
 							onClick={() => shell.notifyFilePickerOpening?.()}
 							onChange={(e) => setKeyfile(e.currentTarget.files?.[0] ?? null)}
-							className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-full file:border file:border-border file:bg-transparent file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-foreground hover:file:bg-muted"
+							className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-control file:border file:border-border file:bg-transparent file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-foreground hover:file:bg-muted"
 						/>
 					</label>
 				)}

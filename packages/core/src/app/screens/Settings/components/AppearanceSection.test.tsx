@@ -142,6 +142,16 @@ describe("AppearanceSection colors", () => {
 		expect(h.setPalette).toEqual(["catppuccin-frappe"]);
 	});
 
+	it("offers the old look as Legacy, after Bramble", () => {
+		mount();
+		expect(Array.from(colors().options, (o) => o.textContent).slice(0, 2)).toEqual([
+			"Bramble",
+			"Legacy",
+		]);
+		fireEvent.change(colors(), { target: { value: "legacy" } });
+		expect(h.setPalette).toEqual(["legacy"]);
+	});
+
 	it("lists Catppuccin's flavors under one heading", () => {
 		mount();
 		const group = colors().querySelector("optgroup");

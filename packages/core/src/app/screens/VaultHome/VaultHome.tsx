@@ -17,6 +17,7 @@ import { EntryRow } from "../../components/EntryRow";
 import { Button } from "../../components/ui/button";
 import type { CopyItem } from "../../entry-modes/types";
 import { useTextLarge, useTextScale } from "../../hooks/useDisplay";
+import { drawnPalette } from "../../palettes";
 import { SelectionBar } from "./SelectionBar";
 import { StatusBar } from "./StatusBar";
 import {
@@ -44,8 +45,9 @@ export const VAULT_LIST_SCROLL_ID = "vault-list";
 /**
  * Row heights the list measured before it last unmounted, by row key. A restored scroll offset is
  * in pixels, so it only lands on the same row if every row above it is as tall as it was: with
- * names that wrap at a large text size, no single estimate is. The key carries the text scale, so
- * heights measured at one size are never reused at another.
+ * names that wrap at a large text size, no single estimate is. The key carries the text scale
+ * and the palette (Legacy's rows are smaller), so heights measured at one size are never reused at
+ * another.
  */
 let measuredRows: VirtualItem[] = [];
 
@@ -240,6 +242,7 @@ export function VaultHome({
 	// visible rows, not every EntryRow at once (the main open-time render cost).
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const scale = useTextScale();
+	const palette = drawnPalette();
 	// Above the default text size the search, the overview and the list header would leave the
 	// list no room, so the whole screen scrolls as one instead and the list reads that scroll,
 	// starting `scrollMargin` below its top.
@@ -276,7 +279,7 @@ export function VaultHome({
 		overscan: 8,
 		initialOffset: initialScrollOffset,
 		initialMeasurementsCache: measuredRows,
-		getItemKey: (index) => `${filtered[index]?.id ?? index}@${scale}`,
+		getItemKey: (index) => `${filtered[index]?.id ?? index}@${scale}:${palette}`,
 	});
 	const leave = useRef(onLeave);
 	useEffect(() => {

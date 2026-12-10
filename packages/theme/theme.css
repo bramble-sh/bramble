@@ -233,6 +233,6 @@
 }
 @utility font-heading {
   font-family: var(--font-heading);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.012em;
+  font-weight: var(--heading-weight, var(--font-weight-bold));
+  letter-spacing: var(--heading-tracking, -0.012em);
 }

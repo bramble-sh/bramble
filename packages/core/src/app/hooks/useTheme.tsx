@@ -104,7 +104,9 @@ export function ThemeProvider({
 	useEffect(() => {
 		if (!remember) return;
 		const { light, dark }: Palette = PALETTES[palette];
-		shell.shareColors?.({ mode: themeMode, light, dark, ...(tint && { tint }) });
+		// Legacy has no tint: the menu's links and focus are black and white, as the app's are.
+		const shown = palette === "legacy" ? "mono" : tint;
+		shell.shareColors?.({ mode: themeMode, light, dark, ...(shown && { tint: shown }) });
 	}, [remember, palette, themeMode, tint, shell]);
 
 	const showTint = useCallback((color: VaultColor | undefined) => {

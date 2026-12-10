@@ -1,3 +1,4 @@
 @import "@vault/theme/fonts.css";
 @import "./tailwind.css";
 @import "./theme.css";
+@import "./legacy.css";

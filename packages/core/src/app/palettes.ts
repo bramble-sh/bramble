@@ -4,6 +4,7 @@
 import catppuccinFrappe from "@vault/theme/palettes/catppuccin-frappe.json";
 import catppuccinMacchiato from "@vault/theme/palettes/catppuccin-macchiato.json";
 import catppuccinMocha from "@vault/theme/palettes/catppuccin-mocha.json";
+import legacy from "@vault/theme/palettes/legacy.json";
 import type { VaultColor } from "../vault/vault-colors";
 import { z } from "../zod";
 
@@ -62,6 +63,8 @@ export interface SharedColors {
 
 export const PALETTES = {
 	bramble: { name: "Bramble" },
+	/** Bramble before its December 2026 look: styles/legacy.css adds the type, sizes and corners. */
+	legacy,
 	"catppuccin-frappe": catppuccinFrappe,
 	"catppuccin-macchiato": catppuccinMacchiato,
 	"catppuccin-mocha": catppuccinMocha,
@@ -98,24 +101,33 @@ export function rememberPalette(id: PaletteId): void {
 	else localStorage.setItem(LAST_KEY, id);
 }
 
+/** The palette the page is drawn with, as applyPalette left it. */
+export function drawnPalette(): PaletteId {
+	return parsePaletteId(document.documentElement.dataset.palette);
+}
+
 /** Sets the palette's colors for the scheme on <html>, and clears any token it leaves to Bramble. */
 export function applyPalette(id: PaletteId, dark: boolean): void {
 	const palette: Palette = PALETTES[id];
 	const set = dark ? palette.dark : palette.light;
-	const { style } = document.documentElement;
+	const { dataset, style } = document.documentElement;
+	if (id === "bramble") delete dataset.palette;
+	else dataset.palette = id;
 	for (const token of PALETTE_TOKENS) {
 		const value = set?.[token];
 		if (value) style.setProperty(`--${token}`, value);
 		else style.removeProperty(`--${token}`);
 	}
 	// A palette's accent is its tint: the links, switches and focus ring are drawn in it, rather than
-	// in the vault colour's pastel beside the palette's own colours.
+	// in the vault colour's pastel beside the palette's own colours. Its menus sit on its card.
 	const accent = set?.accent;
 	const onAccent = set?.["accent-foreground"];
 	for (const [token, value] of [
 		["tint", accent],
 		["tint-ink", accent],
 		["on-tint", onAccent],
+		["popover", set?.card],
+		["popover-foreground", set?.["card-foreground"]],
 	] as const) {
 		if (value) style.setProperty(`--${token}`, value);
 		else style.removeProperty(`--${token}`);

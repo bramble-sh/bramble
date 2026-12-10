@@ -76,7 +76,7 @@ export function PillTab({
 			onClick={onClick}
 			aria-pressed={active}
 			className={cn(
-				"min-w-0 flex-1 rounded-full border px-3 py-1.5 text-sm font-medium leading-tight text-center",
+				"min-w-0 flex-1 rounded-control border px-3 py-1.5 text-sm font-medium leading-tight text-center",
 				active
 					? "border-foreground bg-foreground text-background hover:text-background [text-shadow:0_0_0.6px_currentColor]"
 					: "border-border",

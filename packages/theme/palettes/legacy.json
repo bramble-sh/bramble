@@ -1,0 +1,41 @@
+{
+	"name": "Legacy",
+	"light": {
+		"background": "#fafafa",
+		"foreground": "#171717",
+		"card": "#ffffff",
+		"card-foreground": "#171717",
+		"primary": "#171717",
+		"primary-foreground": "#ffffff",
+		"muted": "#f5f5f5",
+		"muted-foreground": "#696969",
+		"accent": "#171717",
+		"accent-foreground": "#ffffff",
+		"destructive": "#c81e1e",
+		"destructive-foreground": "#ffffff",
+		"border": "#d4d4d4",
+		"input-border": "#868686",
+		"ring": "#696969",
+		"warning": "#9f4500",
+		"success": "#007857"
+	},
+	"dark": {
+		"background": "#171717",
+		"foreground": "#f5f5f5",
+		"card": "#262626",
+		"card-foreground": "#f5f5f5",
+		"primary": "#f5f5f5",
+		"primary-foreground": "#171717",
+		"muted": "#262626",
+		"muted-foreground": "#a1a1a1",
+		"accent": "#f5f5f5",
+		"accent-foreground": "#171717",
+		"destructive": "#f87171",
+		"destructive-foreground": "#450a0a",
+		"border": "#404040",
+		"input-border": "#7a7a7a",
+		"ring": "#a1a1a1",
+		"warning": "#f69e00",
+		"success": "#00b981"
+	}
+}

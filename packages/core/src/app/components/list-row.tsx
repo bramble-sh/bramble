@@ -15,7 +15,7 @@ export function RowTile({ name, children }: { name?: string; children: ReactNode
 			aria-hidden
 			style={name ? entryIconStyle(name) : undefined}
 			className={cn(
-				"icon-sized flex-none w-[38px] h-[38px] rounded-full flex items-center justify-center text-[0.72rem] font-semibold forced-colors:border",
+				"icon-sized flex-none w-[38px] h-[38px] rounded-control flex items-center justify-center text-[0.72rem] font-semibold forced-colors:border",
 				name ? "entry-icon" : "bg-muted text-muted-foreground",
 			)}
 		>

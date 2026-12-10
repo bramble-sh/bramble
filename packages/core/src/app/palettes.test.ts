@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	applyPalette,
+	drawnPalette,
 	PALETTE_TOKENS,
 	PALETTES,
 	type Palette,
@@ -11,7 +12,10 @@ import {
 	parsePaletteId,
 } from "./palettes";
 
-afterEach(() => document.documentElement.removeAttribute("style"));
+afterEach(() => {
+	document.documentElement.removeAttribute("style");
+	document.documentElement.removeAttribute("data-palette");
+});
 
 // WCAG 2.x relative luminance and contrast ratio, for #rgb / #rrggbb.
 function luminance(hex: string): number {
@@ -92,9 +96,10 @@ describe("a vault's palette", () => {
 		}
 	});
 
-	it("lists Catppuccin's flavors under one heading", () => {
+	it("lists Legacy after Bramble, then Catppuccin's flavors under one heading", () => {
 		expect(paletteGroups()).toEqual([
 			{ ids: ["bramble"] },
+			{ ids: ["legacy"] },
 			{
 				family: "Catppuccin",
 				ids: ["catppuccin-frappe", "catppuccin-macchiato", "catppuccin-mocha"],
@@ -111,5 +116,34 @@ describe("a vault's palette", () => {
 		expect(style.getPropertyValue("--background")).toBe(mocha.light.background);
 		applyPalette("bramble", false);
 		expect(style.getPropertyValue("--background")).toBe("");
+	});
+
+	it("draws the menus on the palette's own card", () => {
+		const style = document.documentElement.style;
+		applyPalette("catppuccin-mocha", true);
+		expect(style.getPropertyValue("--popover")).toBe(PALETTES["catppuccin-mocha"].dark.card);
+		applyPalette("bramble", true);
+		expect(style.getPropertyValue("--popover")).toBe("");
+	});
+
+	// styles/legacy.css keys the rest of Legacy (type, sizes, corners) on this attribute.
+	it("marks <html> with the palette, and leaves no mark for Bramble", () => {
+		expect(drawnPalette()).toBe("bramble");
+		applyPalette("legacy", false);
+		expect(document.documentElement.dataset.palette).toBe("legacy");
+		expect(drawnPalette()).toBe("legacy");
+		applyPalette("bramble", false);
+		expect(document.documentElement.dataset.palette).toBeUndefined();
+	});
+
+	it("draws Legacy without a tint: its links and switches are the text colour", () => {
+		const style = document.documentElement.style;
+		for (const [scheme, dark] of [
+			["light", false],
+			["dark", true],
+		] as const) {
+			applyPalette("legacy", dark);
+			expect(style.getPropertyValue("--tint-ink")).toBe(PALETTES.legacy[scheme].foreground);
+		}
 	});
 });

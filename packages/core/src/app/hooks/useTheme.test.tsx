@@ -39,6 +39,7 @@ afterEach(() => {
 	root.removeAttribute("style");
 	root.removeAttribute("data-reduce-motion");
 	root.removeAttribute("data-tint");
+	root.removeAttribute("data-palette");
 	Reflect.deleteProperty(document, "startViewTransition");
 });
 
@@ -123,6 +124,16 @@ describe("the shared colours", () => {
 		act(() => showTint(undefined));
 		expect(shareColors.mock.lastCall?.[0]).not.toHaveProperty("tint");
 		expect(document.documentElement.dataset.tint).toBeUndefined();
+	});
+
+	it("hands over black and white under Legacy, whatever the vault's colour", () => {
+		mount(true);
+		act(() => showTint("sky"));
+		act(() => showPalette("legacy"));
+		expect(shareColors.mock.lastCall?.[0]?.tint).toBe("mono");
+		expect(shareColors.mock.lastCall?.[0]?.light?.card).toBe("#ffffff");
+		act(() => showPalette("bramble"));
+		expect(shareColors.mock.lastCall?.[0]?.tint).toBe("sky");
 	});
 
 	it("starts from the tint last shown, so the menu keeps it across a reload", () => {

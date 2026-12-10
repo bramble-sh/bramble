@@ -1,0 +1,62 @@
+/* The Legacy theme (Settings > Appearance): Bramble as it was before its December 2026 look. Its
+   colours are a palette like any other (@vault/theme's palettes/legacy.json); this is the rest of
+   it, the type, the sizes and the corners, on the attribute applyPalette sets. The screens keep
+   today's layout. */
+:root[data-palette="legacy"] {
+  --font-size: 16px;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --heading-weight: var(--font-weight-medium);
+  --heading-tracking: normal;
+  --spacing: 4px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+  --radius-control: 8px;
+  --input-background: var(--muted);
+  --secondary: var(--muted);
+}
+
+/* fonts.css names the Bengali fonts after Inter; here the system's own come first. */
+:root[data-palette="legacy"]:lang(bn),
+:root[data-palette="legacy"] body:lang(bn) {
+  font-family:
+    "Nirmala UI", "Noto Sans Bengali", "Kohinoor Bangla", "Bangla Sangam MN", ui-sans-serif,
+    system-ui, sans-serif;
+}
+
+/* Group headings in Settings and the forms were upright, not small italics. */
+:root[data-palette="legacy"] .font-heading.italic {
+  font-style: normal;
+  font-weight: var(--font-weight-medium);
+}
+
+/* A list icon is a square grey tile, the same for every item. */
+:root[data-palette="legacy"] .entry-icon {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    to bottom right,
+    color-mix(in oklab, var(--primary) 20%, transparent),
+    color-mix(in oklab, var(--primary) 10%, transparent)
+  );
+  color: var(--primary);
+}
+
+/* Increase contrast, in plain greys and with no tint. */
+:root[data-palette="legacy"][data-contrast-more] {
+  --muted-foreground: oklch(38% 0 0) !important;
+  --border: oklch(55% 0 0) !important;
+  --input-border: oklch(40% 0 0) !important;
+  --ring: oklch(20.5% 0 0) !important;
+  --tint-ink: var(--foreground) !important;
+}
+:root.dark[data-palette="legacy"][data-contrast-more] {
+  --muted-foreground: oklch(86% 0 0) !important;
+  --border: oklch(62% 0 0) !important;
+  --input-border: oklch(76% 0 0) !important;
+  --ring: oklch(97% 0 0) !important;
+}

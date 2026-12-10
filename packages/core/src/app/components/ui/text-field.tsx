@@ -134,7 +134,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 				/>
 				<FieldOutline
 					invalid={invalid}
-					className={size === "search" ? "rounded-full" : undefined}
+					className={size === "search" ? "rounded-control" : undefined}
 				/>
 				<label
 					htmlFor={id}
