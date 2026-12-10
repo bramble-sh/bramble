@@ -1,9 +1,10 @@
-# Desktop biometric unlock: Touch ID, Apple Watch and Windows Hello
+# Desktop biometric unlock: Touch ID, Apple Watch, Windows Hello and fprintd
 
-Plan for unlocking the desktop app with Touch ID or an Apple Watch on macOS and Windows Hello on
-Windows instead of the master password. Asked for repeatedly, most recently in #180, which also
-covered the browser extension; that half shipped separately (the extension's passkey unlock gained
-"Unlock on open"). The Apple Watch came with #291, for Macs without a Touch ID keyboard.
+Plan for unlocking the desktop app with Touch ID or an Apple Watch on macOS, Windows Hello on
+Windows and a fingerprint on Linux instead of the master password. Asked for repeatedly, most
+recently in #180, which also covered the browser extension; that half shipped separately (the
+extension's passkey unlock gained "Unlock on open"). The Apple Watch came with #291, for Macs
+without a Touch ID keyboard.
 
 Status: **built 2026-11-03; Windows Hello and Touch ID both work in the app.** Core flag and
 labels, the desktop adapter, the Rust module, the macOS gate and the Windows Hello gate. On a
@@ -19,6 +20,9 @@ The Apple Watch (#291, 2026-11-29) is built but not tried on a device: the Mac i
 Touch ID and no watch. Unit tests cover the labels, the policies and that macOS accepts every access
 control; whether a watch opens each kind of item, and the silent upgrade of older items, need a Mac
 with a watch.
+
+Linux, a fingerprint through fprintd that holds the key only for the session, was decided on
+2026-12-10 and is not built; see [Linux](#linux).
 
 ## What already exists
 
@@ -38,7 +42,7 @@ The same as mobile. Per vault, the VEK is cached on the device in a place the OS
 after Touch ID or Windows Hello. It is a convenience in front of the vault, not a slot in it:
 nothing is added to the vault file, other devices know nothing about it, and the master password
 keeps working. Losing the gate (new fingerprints, Windows Hello reset) costs a password unlock,
-never the vault.
+never the vault. Linux has no such place; see [Linux](#linux).
 
 ## The key stays in Rust
 
@@ -174,8 +178,42 @@ Crate: `windows` (already in the tree at 0.62) with the `Foundation`, `Security_
 
 ## Linux
 
-Not offered. There is no hardware-backed equivalent: fprintd behind polkit is a yes/no answer the
-app would have to trust, not something that protects the key.
+**Decision (2026-12-10):** a fingerprint through fprintd that holds the key only for the session,
+with the trade-off spelled out in Settings. Not built.
+
+There is no hardware-backed equivalent. fprintd only answers whether a finger matched, and Secret
+Service and the kernel keyring hand their secrets to any program running as the user, so nothing
+is stored. The VEK stays in the app's memory while the vault is locked, and the fingerprint only
+decides when it goes back into the session. That is weaker than macOS and Windows, where a locked
+vault's key is not in the app at all.
+
+- **fprintd directly**, on the system bus through zbus (already in the tree), fingerprint only.
+  polkit was the other way, and is not used: it needs an action file installed as root, which an
+  AppImage or a Flatpak can't ship, and it accepts the login password too, which is mostly a
+  weaker master password (the macOS decision above).
+- **Offered only when fprintd and logind both answer**, since the wipes on screen lock and before
+  sleep come from logind. A Flatpak needs both names in its permissions, or the switch hides.
+- **Session only.** After every start, the master password opens the vault. Nothing goes to disk,
+  Secret Service or the kernel keyring.
+- **Kept through an idle auto-lock only.** With the switch on, the inactivity auto-lock moves the
+  VEK from the slot into a cache in the desktop process, in `mlock`ed memory of its own: it sits
+  idle while locked, so it would otherwise be a swap candidate. The process is non-dumpable
+  ([vek-residency-hardening.md](vek-residency-hardening.md), item 3), which keeps other non-root
+  processes out.
+- **Every other lock wipes it:** the Lock button, the screen locking, another user taking the
+  screen, sleep, a failed-scan limit and a time cap. For sleep, a logind delay inhibitor holds
+  suspend until `PrepareForSleep` has wiped the cache, so it never reaches a hibernation image.
+- **Unlock** claims the default device and verifies any enrolled finger. Only `verify-match` from
+  the current owner of `net.reactivated.Fprint`, on the device the app claimed and while its own
+  verify runs, counts, since the system bus lets any process send the app a signal. A scan runs
+  only while the app's window has focus, so the reader stays free for the lock screen and sudo. If
+  the reader is busy, missing, or has no finger enrolled, the master password is the way in.
+- **Core.** The Settings switch can't follow `isEnabled`, which is false after every start: it
+  needs a stored preference, while `isEnabled` keeps telling the unlock screen whether a key is
+  cached. The passcode-fallback row hides, as for Windows Hello, and `BiometryType` gains a
+  fingerprint label.
+- **Copy.** The Settings row says in one short line that the key stays in memory while locked, and
+  that a restart needs the master password.
 
 ## Core and UI changes
 
@@ -193,6 +231,7 @@ app would have to trust, not something that protects the key.
 2. Windows Hello, tested on a real Windows machine: first that two signatures over one challenge
    match, then the prompt's placement over the app window.
 3. The spotlight prompt.
+4. Linux, after item 3 of vek-residency-hardening.md, tested with a real fingerprint reader.
 
 Paired extension unlock through the desktop ("Deferred: extension unlock delegation" in
 desktop-port.md) builds on this, but also needs desktop sync first.
