@@ -869,6 +869,10 @@ msgstr "আপনার অন্যান্য ডিভাইসে ইতি
 #~ msgstr "Also copy this vault's {0} entries into it, so everything is in one place. They stay here too; nothing is deleted."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout."
+msgstr "আপনার কম্পিউটার লক, স্লিপ বা ব্যবহারকারী পরিবর্তন হলে টাইমআউট যা-ই হোক, ভল্টটিও লক করুন।"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Also lock the vault whenever your computer's screen locks, whatever the timeout."
 msgstr "সময়সীমা যা-ই হোক, কম্পিউটারের স্ক্রিন লক হলেই ভল্টও লক হবে।"
 

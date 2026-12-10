@@ -873,6 +873,10 @@ msgstr "Already using it on your other devices?"
 #~ msgstr "Also copy this vault's {0} entries into it, so everything is in one place. They stay here too; nothing is deleted."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout."
+msgstr "Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Also lock the vault whenever your computer's screen locks, whatever the timeout."
 msgstr "Also lock the vault whenever your computer's screen locks, whatever the timeout."
 

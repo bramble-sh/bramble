@@ -263,11 +263,13 @@ pub fn purge_all() -> usize {
 // secrets this process owns and uses on the webview's behalf, so handing one back would defeat
 // the point of keeping it here. Backup provider credentials are the first (see `backup`): the
 // webview asks for a request to be SENT, never for the credential that authenticates it. The
-// browser-link identity is the second: it also seals the link's allowlist (see `pairing`).
+// browser-link identity is the second: it also seals the link's allowlist (see `pairing`). The
+// auto-lock settings are the third: the lock runs on that copy (see `autolock`).
 
-const RESERVED: [&str; 2] = [
+const RESERVED: [&str; 3] = [
     crate::backup::CREDS_PREFIX,
     crate::pairing::KEYCHAIN_ACCOUNT,
+    crate::autolock::PREFS_ACCOUNT,
 ];
 
 fn reserved(key: &str) -> Res<()> {
@@ -344,6 +346,9 @@ mod tests {
         assert_eq!(read("backup.creds:v1:t1").unwrap(), Some("secret".into()));
         assert!(secure_get(crate::pairing::KEYCHAIN_ACCOUNT.into()).is_err());
         assert!(secure_set(crate::pairing::KEYCHAIN_ACCOUNT.into(), "{}".into()).is_err());
+        // Settings changes the lock's settings through storage_set_meta, never directly.
+        assert!(secure_set(crate::autolock::PREFS_ACCOUNT.into(), "{}".into()).is_err());
+        assert!(secure_delete(crate::autolock::PREFS_ACCOUNT.into()).is_err());
         // Everything else still works.
         assert!(secure_set("sync.deviceKeypair".into(), "kp".into()).is_ok());
         assert_eq!(

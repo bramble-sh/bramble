@@ -869,6 +869,10 @@ msgstr "Verwenden Sie es bereits auf Ihren anderen Geräten?"
 #~ msgstr "Kopieren Sie auch die {0} Einträge dieses Tresors hinein, damit alles an einem Ort vereint ist. Sie bleiben auch hier; nichts wird gelöscht."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout."
+msgstr "Tresor auch sperren, wenn Ihr Computer gesperrt wird, in den Ruhezustand wechselt oder der Benutzer gewechselt wird, unabhängig vom Timeout."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Also lock the vault whenever your computer's screen locks, whatever the timeout."
 msgstr "Sperren Sie den Tresor auch, wenn der Bildschirm Ihres Computers gesperrt wird, unabhängig von der Zeitüberschreitung."
 

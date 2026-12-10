@@ -869,6 +869,10 @@ msgstr "Vous l’utilisez déjà sur vos autres appareils ?"
 #~ msgstr "Copiez également les {0} entrées de ce coffre-fort dans celui-ci, afin que tout soit au même endroit. Elles restent également ici ; rien n’est supprimé."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout."
+msgstr "Verrouillez également le coffre lorsque votre ordinateur se verrouille, se met en veille ou change d'utilisateur, quel que soit le délai."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Also lock the vault whenever your computer's screen locks, whatever the timeout."
 msgstr "Verrouillez également le coffre lorsque l'écran de votre ordinateur se verrouille, quel que soit le délai d'attente."
 

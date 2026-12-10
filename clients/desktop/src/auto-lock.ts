@@ -10,10 +10,12 @@ const LOCKED_EVENT = "vault://auto-locked";
 // The AutoFill extension unlocked a vault and handed the shell its key (autofill_session.rs).
 const AUTOFILL_UNLOCKED_EVENT = "vault://autofill-unlocked";
 
-/** Tell the shell about input in this window, at most once per 10 seconds. */
+/** Tell the shell about input in this window, at most once per 10 seconds. Only input the user
+ * gave: a script can dispatch these events, but not trusted ones. */
 export function reportActivity(target: EventTarget = document): () => void {
 	let last = Number.NEGATIVE_INFINITY;
-	const report = () => {
+	const report = (e: Event) => {
+		if (!e.isTrusted) return;
 		const now = Date.now();
 		if (now - last < REPORT_EVERY_MS) return;
 		last = now;

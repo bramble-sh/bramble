@@ -66,13 +66,14 @@ describe("can()", () => {
 		expect(can("credentialExchange", "firefox")).toBe(false);
 	});
 
-	it("offers 'Lock when the screen locks' only where the browser reports a screen lock", () => {
+	it("offers 'Lock when the screen locks' only where a screen lock is reported", () => {
 		// Firefox's idle API never reports "locked", so the switch would do nothing there.
 		expect(can("lockOnScreenLock", "chromium")).toBe(true);
 		expect(can("lockOnScreenLock", "firefox")).toBe(false);
 		expect(can("lockOnScreenLock", "android")).toBe(false);
 		expect(can("lockOnScreenLock", "ios")).toBe(false);
-		expect(can("lockOnScreenLock", "desktop")).toBe(false);
+		// The desktop shell reads the OS's session state itself (autolock.rs).
+		expect(can("lockOnScreenLock", "desktop")).toBe(true);
 	});
 
 	it("offers the Immediate auto-lock everywhere but desktop", () => {

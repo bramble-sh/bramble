@@ -96,6 +96,44 @@ describe("GeneralSection auto-lock timeout", () => {
 	});
 });
 
+describe("GeneralSection lock when the screen locks", () => {
+	const toggle = () => screen.queryByRole("button", { name: "Toggle lock when the screen locks" });
+
+	it("says what locks the vault on desktop: the computer locking, sleeping or switching user", () => {
+		mount("desktop");
+		expect(toggle()).not.toBeNull();
+		expect(
+			screen.getByText(
+				"Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout.",
+			),
+		).toBeTruthy();
+	});
+
+	it("keeps the screen-lock wording in Chromium, and isn't in Firefox or on phones", () => {
+		mount("chromium");
+		expect(
+			screen.getByText(
+				"Also lock the vault whenever your computer's screen locks, whatever the timeout.",
+			),
+		).toBeTruthy();
+		cleanup();
+		for (const target of ["firefox", "ios", "android"] as Target[]) {
+			mount(target);
+			expect(toggle()).toBeNull();
+			cleanup();
+		}
+	});
+
+	it("saves the choice", () => {
+		h.update = vi.fn(async () => {});
+		mount("desktop");
+		const button = toggle();
+		if (!button) throw new Error("no toggle");
+		fireEvent.click(button);
+		expect(h.update).toHaveBeenCalledWith("lockOnScreenLock", true);
+	});
+});
+
 // Daniel's ask: a site that checks it's you asked for the master password on every passkey use.
 describe("GeneralSection passkey confirmation", () => {
 	const toggle = () =>

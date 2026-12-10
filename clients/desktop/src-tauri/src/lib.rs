@@ -29,6 +29,7 @@ mod menu;
 mod native_webrtc;
 mod net;
 mod oauth;
+mod os_session;
 #[cfg(target_os = "macos")]
 mod otpauth;
 mod pairing;

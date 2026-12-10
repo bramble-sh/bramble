@@ -869,6 +869,10 @@ msgstr "Já usa nos seus outros dispositivos?"
 #~ msgstr "Copiar também as {0} entradas deste cofre para ele, para que tudo fique em um só lugar. Elas permanecem aqui também; nada é excluído."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout."
+msgstr "Também bloqueie o cofre quando o computador bloquear, entrar em suspensão ou trocar de usuário, independentemente do tempo limite."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Also lock the vault whenever your computer's screen locks, whatever the timeout."
 msgstr "Bloqueie também o cofre sempre que a tela do computador for bloqueada, independentemente do tempo limite."
 

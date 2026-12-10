@@ -172,13 +172,18 @@ export function GeneralSection() {
 					</div>
 				</Row>
 
-				{/* Chromium only: lock on OS screen-lock, independent of the timeout. On by default;
-				    turning it off is what makes "Never" truly stay unlocked on a trusted device. */}
+				{/* Chromium and desktop: lock on OS screen-lock, independent of the timeout. On by
+				    default; turning it off is what makes "Never" truly stay unlocked on a trusted
+				    device. */}
 				{hasLockOnScreenLock && (
 					<Row
 						icon={<Lock className="w-4 h-4 text-primary" />}
 						title={t`Lock when the screen locks`}
-						subtitle={t`Also lock the vault whenever your computer's screen locks, whatever the timeout.`}
+						subtitle={
+							target === "desktop"
+								? t`Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout.`
+								: t`Also lock the vault whenever your computer's screen locks, whatever the timeout.`
+						}
 					>
 						<Toggle
 							checked={prefs.lockOnScreenLock}

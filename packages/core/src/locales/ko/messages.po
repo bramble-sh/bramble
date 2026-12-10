@@ -785,6 +785,10 @@ msgid "Already using it on your other devices?"
 msgstr "다른 기기에서 이미 사용 중이신가요?"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout."
+msgstr "컴퓨터가 잠기거나 절전 모드로 전환되거나 사용자가 전환될 때 시간 제한과 관계없이 보관함도 잠급니다."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Also lock the vault whenever your computer's screen locks, whatever the timeout."
 msgstr "시간 제한과 관계없이 컴퓨터 화면이 잠길 때마다 볼트도 잠급니다."
 

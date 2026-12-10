@@ -188,6 +188,12 @@ windows-sys = { version = "0.61", features = [
     "Win32_Security_Credentials",
     # The SSH agent names the program that connected to its pipe.
     "Win32_System_Pipes",
+    # Auto-lock: the session's lock state, the last input, and two clocks that tell sleep apart
+    # (src/os_session.rs).
+    "Win32_System_RemoteDesktop",
+    "Win32_System_SystemInformation",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Input_KeyboardAndMouse",
     # ipc::shutdown flushes a pipe before disconnecting it.
     "Win32_Storage_FileSystem",
     "Win32_System_Threading",

@@ -318,6 +318,10 @@ pub fn storage_delete_vault(app: AppHandle, vault_id: String) -> CmdResult<()> {
 
 #[tauri::command]
 pub fn storage_get_meta(app: AppHandle, key: String) -> CmdResult<Option<Value>> {
+    // The lock's own settings come from the copy it runs on, so Settings shows what is enforced.
+    if let Some(value) = crate::autolock::pref_value(&key) {
+        return Ok(Some(value));
+    }
     ops::get_meta(&data_dir(&app)?, &key)
 }
 
@@ -325,6 +329,7 @@ pub fn storage_get_meta(app: AppHandle, key: String) -> CmdResult<Option<Value>>
 pub fn storage_set_meta(app: AppHandle, key: String, value: Value) -> CmdResult<()> {
     let dir = data_dir(&app)?;
     let opened = key == crate::pairing::ACTIVE_VAULT_KEY;
+    crate::autolock::pref_written(&key, Some(&value));
     ops::set_meta(&dir, key, value)?;
     // Browsers are linked per vault: opening another cuts off those it does not know.
     if opened {
@@ -336,6 +341,7 @@ pub fn storage_set_meta(app: AppHandle, key: String, value: Value) -> CmdResult<
 #[tauri::command]
 pub fn storage_remove_meta(app: AppHandle, key: String) -> CmdResult<()> {
     let dir = data_dir(&app)?;
+    crate::autolock::pref_written(&key, None);
     ops::remove_meta(&dir, &key)?;
     if key == crate::pairing::ACTIVE_VAULT_KEY {
         crate::socket::vault_opened(&dir);

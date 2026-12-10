@@ -869,6 +869,10 @@ msgstr "Lo sta già usando sugli altri dispositivi?"
 #~ msgstr "Copia anche le {0} voci di questa cassaforte al suo interno, così da avere tutto in un unico posto. Rimangono anche qui; non viene eliminato nulla."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout."
+msgstr "Blocca anche la cassaforte quando il computer si blocca, va in sospensione o cambia utente, indipendentemente dal timeout."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Also lock the vault whenever your computer's screen locks, whatever the timeout."
 msgstr "Blocca il caveau anche quando lo schermo del computer si blocca, indipendentemente dal timeout."
 

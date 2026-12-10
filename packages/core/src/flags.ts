@@ -171,10 +171,10 @@ export const CAPABILITIES = {
 	// The "Immediate" auto-lock: lock when the last popup closes (extension) or on backgrounding
 	// (mobile). Desktop has no such moment: it lives in the tray, and its panel only works unlocked.
 	immediateAutoLock: { extension: true, mobile: true, desktop: false },
-	// Separate "lock when the OS screen locks" toggle. Chromium only: Firefox's idle API never
-	// reports "locked", and mobile locks on app backgrounding via the auto-lock setting. See issue #6.
-	// Desktop OSes emit a real screen-lock signal, but nothing subscribes to it yet.
-	lockOnScreenLock: { chromium: true, firefox: false, android: false, ios: false, desktop: false },
+	// Separate "lock when the OS screen locks" toggle. Not Firefox: its idle API never reports
+	// "locked". Not mobile: it locks on app backgrounding via the auto-lock setting. See issue #6.
+	// Desktop also locks when another user takes the screen or the computer slept (autolock.rs).
+	lockOnScreenLock: { chromium: true, firefox: false, android: false, ios: false, desktop: true },
 	// SIMULTANEOUS multi-vault sync: several vaults each syncing on their own connection at once.
 	// Extension only. Mobile is single-active - its sync-manager targets the active vault's namespaced
 	// keys, and only the vault you're in syncs. This flag no longer gates any UI (join + per-vault
