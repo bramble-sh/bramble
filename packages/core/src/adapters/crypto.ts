@@ -193,8 +193,6 @@ export interface CryptoAdapter {
 
 	generateVek(): Promise<void>; // creates VEK + loads it
 	unlockWithVek(vekB64: string): Promise<void>; // session resume (offscreen restart)
-	// Hands the raw VEK to this context. Absent where nothing needs it (the extension).
-	exportVek?(): Promise<string>;
 	// Replaces the in-memory VEK. Caller must re-wrap every slot and re-encrypt
 	// every entry before persisting.
 	rotateVek(): Promise<void>;

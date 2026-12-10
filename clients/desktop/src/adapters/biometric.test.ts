@@ -34,10 +34,6 @@ beforeEach(() => {
 });
 
 describe("desktopBiometric", () => {
-	it("holds the key natively, so the core never exports or loads it", () => {
-		expect(desktopBiometric.holdsKeyNatively).toBe(true);
-	});
-
 	// Re-arming deletes the old item, which macOS guards with Touch ID: a silent re-arm after every
 	// unlock showed a second, generic Touch ID sheet.
 	it("is never re-armed behind the user's back", () => {
@@ -45,14 +41,14 @@ describe("desktopBiometric", () => {
 	});
 
 	it("arms with the vault id and the gate, never a key", async () => {
-		await desktopBiometric.enable(null, "v1", true);
+		await desktopBiometric.enable("v1", true);
 		expect(h.calls).toEqual([
 			{ cmd: "biometric_enable", args: { vaultId: "v1", allowPasscode: true } },
 		]);
 	});
 
 	it("unlocks in Rust, returns no key, and reports the vault open", async () => {
-		expect(await desktopBiometric.unlock("v1", false)).toBeNull();
+		expect(await desktopBiometric.unlock("v1", false)).toBeUndefined();
 		expect(h.calls).toEqual([
 			{ cmd: "biometric_unlock", args: { vaultId: "v1", allowPasscode: false } },
 		]);

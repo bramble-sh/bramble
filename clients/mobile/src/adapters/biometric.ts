@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { BiometricUnlock, BiometryType } from "@core/index";
+import { markUnlocked } from "./vault-session";
 
 // The native local plugin (ios/App/App/BiometricVault.swift, android .../BiometricVaultPlugin.java)
 // that holds the VEK behind an OS-enforced gate: iOS a Keychain item whose access control is
@@ -7,7 +8,9 @@ import type { BiometricUnlock, BiometryType } from "@core/index";
 // .biometryCurrentSet = biometry only, dropped when the enrolled set changes); Android a Keystore
 // AES key created setUserAuthenticationRequired + setInvalidatedByBiometricEnrollment, which is
 // biometry-only regardless and so ignores the flag.
-// The OS itself prompts on getSecret; we never run the Argon2 KDF here.
+// The OS itself prompts on unlock; we never run the Argon2 KDF here.
+// `enable` reads the VEK from the native crypto session and `unlock` loads it there, so the key
+// never reaches this WebView.
 // Each vault's VEK is a distinct native item, keyed by `vaultId` (the item's Keychain account /
 // Keystore alias includes it), so enabling biometric on one vault can't overwrite another's.
 interface BiometricVaultPlugin {
@@ -17,12 +20,8 @@ interface BiometricVaultPlugin {
 		biometryEnrolled?: boolean;
 	}>;
 	hasSecret(options: { vaultId: string }): Promise<{ value: boolean }>;
-	setSecret(options: { vaultId: string; secret: string; allowPasscode: boolean }): Promise<void>;
-	getSecret(options: {
-		vaultId: string;
-		reason: string;
-		allowPasscode: boolean;
-	}): Promise<{ secret: string }>;
+	enable(options: { vaultId: string; allowPasscode: boolean }): Promise<void>;
+	unlock(options: { vaultId: string; reason: string; allowPasscode: boolean }): Promise<void>;
 	deleteSecret(options: { vaultId: string }): Promise<void>;
 }
 
@@ -72,13 +71,13 @@ export const mobileBiometric: BiometricUnlock = {
 			return false;
 		}
 	},
-	async enable(vekB64, vaultId, allowPasscode) {
-		// Never null here: this gate doesn't set holdsKeyNatively, so the core always exports the key.
-		if (vekB64 === null) throw new Error("No key to cache");
-		await Native.setSecret({ vaultId, secret: vekB64, allowPasscode });
+	async enable(vaultId, allowPasscode) {
+		await Native.enable({ vaultId, allowPasscode });
 	},
 	async unlock(vaultId, allowPasscode) {
-		return (await Native.getSecret({ vaultId, reason: "Unlock your vault", allowPasscode })).secret;
+		await Native.unlock({ vaultId, reason: "Unlock your vault", allowPasscode });
+		// The key is loaded now, which unlockWithVek would otherwise have reported (./crypto.ts).
+		markUnlocked();
 	},
 	async disable(vaultId) {
 		await Native.deleteSecret({ vaultId });

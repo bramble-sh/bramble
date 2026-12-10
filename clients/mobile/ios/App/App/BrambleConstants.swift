@@ -13,7 +13,7 @@ enum BrambleVault {
 	// the resolved keychain-access-groups entitlement ($(AppIdentifierPrefix)app.bramble.mobile.shared)
 	// so both targets address the same item. Hardcoded to the signing team's App ID Prefix:
 	// resolving it at runtime via a Keychain probe proved unreliable (the probe's own group-less
-	// read fails to find its item on device, so it returned an un-prefixed group and setSecret hit
+	// read fails to find its item on device, so it returned an un-prefixed group and the write hit
 	// errSecMissingEntitlement / -34018). Verified against `codesign -d --entitlements` on the
 	// archive. If the signing team ever changes, update this to match the new $(AppIdentifierPrefix).
 	static let accessGroup = "BHGR3PP64J.app.bramble.mobile.shared"

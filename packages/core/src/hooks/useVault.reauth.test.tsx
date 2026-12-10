@@ -410,6 +410,6 @@ describe("biometric unlock", () => {
 		const { actions } = await mountUnlocked();
 
 		await act(() => actions().enableBiometric(false));
-		expect(gate.enable).toHaveBeenCalledWith(expect.anything(), expect.anything(), "v1", false);
+		expect(gate.enable).toHaveBeenCalledWith(expect.anything(), "v1", false);
 	});
 });

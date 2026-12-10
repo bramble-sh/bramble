@@ -115,7 +115,6 @@ function makePlatform() {
 			},
 		},
 		biometric: {
-			holdsKeyNatively: true,
 			isAvailable: async () => true,
 			biometryEnrolled: async () => true,
 			biometryType: async () => "touchId",
@@ -123,7 +122,6 @@ function makePlatform() {
 			unlock: async (id: string) => {
 				events.push(`unwrap:${id}`);
 				locked = false;
-				return null;
 			},
 			disable: async () => {},
 		},

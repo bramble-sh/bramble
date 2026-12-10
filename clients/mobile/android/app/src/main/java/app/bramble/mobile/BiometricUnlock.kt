@@ -17,7 +17,7 @@ import javax.crypto.spec.GCMParameterSpec
 // (bramble.biometric.vek:<id>) + wrapped VEK (prefs vek_ct:<id>/vek_iv:<id>); the read
 // targets the active vault (VaultReader.activeVaultId), matching the blob the service fills.
 // The Keystore key needs a fingerprint/face match to run, enforced by the OS via a
-// CryptoObject. Mirrors the plugin's getSecret path. The VEK string returned is loaded into
+// CryptoObject. Mirrors the plugin's unlock path. The VEK string returned is loaded into
 // the crypto core by the caller (unlockWithVek). See docs/mobile-port.md (Phase 2).
 object BiometricUnlock {
     private const val GCM_TAG_BITS = 128

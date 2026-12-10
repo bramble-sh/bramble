@@ -3,7 +3,7 @@
 //!
 //! The key never enters the webview. Arming reads it from the crypto session and unlocking
 //! installs it there, so these commands carry a vault id and a verdict, nothing else. The core
-//! drives them through `BiometricUnlock` with `holdsKeyNatively`. One implementation per OS sits
+//! drives them through `BiometricUnlock`. One implementation per OS sits
 //! behind the same five functions; see docs/desktop-biometric-unlock.md.
 
 use serde::Serialize;

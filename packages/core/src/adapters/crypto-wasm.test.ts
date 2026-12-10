@@ -64,13 +64,18 @@ describe("buildCryptoAdapter", () => {
 		expect(wasm.mailbox_open).toHaveBeenCalledWith("G", "AAD", "SEALED");
 	});
 
+	// The UI holds this adapter. Pairing, the one thing that needs the raw key, goes to the
+	// platform's own crypto for it.
+	it("has no call that returns the vault key", () => {
+		expect("exportVek" in buildCryptoAdapter(asWasm(fakeWasm()))).toBe(false);
+	});
+
 	it("maps each method onto the wasm call with positional args", async () => {
 		const wasm = fakeWasm();
 		const a = buildCryptoAdapter(asWasm(wasm));
 
 		expect(await a.generateVek()).toBeUndefined();
 		expect(wasm.generate_vek).toHaveBeenCalledOnce();
-		expect(await a.exportVek?.()).toBe("exported");
 		expect(await a.rotateVek()).toBeUndefined();
 		expect(wasm.rotate_vek).toHaveBeenCalledOnce();
 		expect(await a.isLocked()).toBe(false);

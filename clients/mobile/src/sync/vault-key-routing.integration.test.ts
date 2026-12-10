@@ -71,7 +71,7 @@ function memoryStorage() {
 /** Build a real vault: fresh VEK, a password slot wrapping it, entries sealed under it. */
 async function createVault(password: string) {
 	await crypto.generateVek(); // swaps the global slot, exactly like the app
-	const vek = await crypto.exportVek!();
+	const vek = await wasm.export_vek();
 	const slot = await wrapPasswordSlot(crypto, password);
 	const bytes = await buildVaultBytes(crypto, [slot], emptyEntriesPayload());
 	return { vek, bytes };

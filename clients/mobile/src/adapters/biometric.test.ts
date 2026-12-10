@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const native = vi.hoisted(() => ({
 	isAvailable: vi.fn(),
 	hasSecret: vi.fn(),
-	setSecret: vi.fn(),
-	getSecret: vi.fn(),
+	enable: vi.fn(),
+	unlock: vi.fn(),
 	deleteSecret: vi.fn(),
 }));
 
@@ -18,6 +18,7 @@ vi.mock("@capacitor/core", () => ({
 }));
 
 const { mobileBiometric } = await import("./biometric");
+const { onVaultStateChange } = await import("./vault-session");
 
 const VID = "vault-1";
 
@@ -85,56 +86,59 @@ describe("mobileBiometric availability probes swallow errors", () => {
 });
 
 describe("mobileBiometric actions propagate errors", () => {
-	it("enable hands the VEK to the native cache", async () => {
-		native.setSecret.mockResolvedValue(undefined);
-		await mobileBiometric.enable("VEK_B64", VID, false);
-		expect(native.setSecret).toHaveBeenCalledWith({
-			vaultId: VID,
-			secret: "VEK_B64",
-			allowPasscode: false,
-		});
-	});
-
-	// allowPasscode picks the Keychain access control, so it has to reach the native side
-	// verbatim: it is the difference between a passcode opening the vault and not.
-	it("enable forwards the passcode-fallback choice", async () => {
-		native.setSecret.mockResolvedValue(undefined);
-		await mobileBiometric.enable("VEK_B64", VID, true);
-		expect(native.setSecret).toHaveBeenCalledWith({
-			vaultId: VID,
-			secret: "VEK_B64",
-			allowPasscode: true,
-		});
+	// The plugin reads the key from the native crypto session and puts it back there, so what
+	// crosses the bridge is a vault id and a choice of gate. allowPasscode picks the Keychain
+	// access control: it is the difference between a passcode opening the vault and not.
+	it.each([true, false])("enable asks for the gate with allowPasscode %s", async (allow) => {
+		native.enable.mockResolvedValue(undefined);
+		await mobileBiometric.enable(VID, allow);
+		expect(native.enable).toHaveBeenCalledExactlyOnceWith({ vaultId: VID, allowPasscode: allow });
 	});
 
 	it("enable surfaces a native failure rather than swallowing it", async () => {
-		native.setSecret.mockRejectedValue(new Error("keychain store failed"));
-		await expect(mobileBiometric.enable("VEK_B64", VID, false)).rejects.toThrow(
-			"keychain store failed",
-		);
-	});
-
-	it("unlock returns the gated VEK and passes a prompt reason", async () => {
-		native.getSecret.mockResolvedValue({ secret: "GATED_VEK" });
-		expect(await mobileBiometric.unlock(VID, false)).toBe("GATED_VEK");
-		expect(native.getSecret).toHaveBeenCalledWith({
-			vaultId: VID,
-			reason: expect.any(String),
-			allowPasscode: false,
-		});
+		native.enable.mockRejectedValue(new Error("keychain store failed"));
+		await expect(mobileBiometric.enable(VID, false)).rejects.toThrow("keychain store failed");
 	});
 
 	// The prompt policy has to match how the item was armed: a passcode-authenticated
 	// context cannot open a biometry-only item.
-	it("unlock forwards the passcode-fallback choice", async () => {
-		native.getSecret.mockResolvedValue({ secret: "GATED_VEK" });
-		await mobileBiometric.unlock(VID, true);
-		expect(native.getSecret).toHaveBeenCalledWith(expect.objectContaining({ allowPasscode: true }));
+	it.each([true, false])("unlock prompts with allowPasscode %s", async (allow) => {
+		native.unlock.mockResolvedValue(undefined);
+		await mobileBiometric.unlock(VID, allow);
+		expect(native.unlock).toHaveBeenCalledExactlyOnceWith({
+			vaultId: VID,
+			reason: expect.any(String),
+			allowPasscode: allow,
+		});
 	});
 
-	it("unlock surfaces a cancel rather than swallowing it", async () => {
-		native.getSecret.mockRejectedValue(new Error("Cancelled"));
+	// Sync and the mailbox start on this signal. The crypto adapter fires it for every other
+	// unlock, and it never sees this one.
+	it("unlock reports the vault open once the native side has loaded its key", async () => {
+		const states: boolean[] = [];
+		const stop = onVaultStateChange((locked) => states.push(locked));
+		let finish = () => {};
+		native.unlock.mockReturnValue(
+			new Promise<void>((resolve) => {
+				finish = resolve;
+			}),
+		);
+		const unlocking = mobileBiometric.unlock(VID, false);
+		await Promise.resolve();
+		expect(states).toEqual([]);
+		finish();
+		await unlocking;
+		expect(states).toEqual([false]);
+		stop();
+	});
+
+	it("unlock surfaces a cancel rather than swallowing it, and reports nothing open", async () => {
+		const states: boolean[] = [];
+		const stop = onVaultStateChange((locked) => states.push(locked));
+		native.unlock.mockRejectedValue(new Error("Cancelled"));
 		await expect(mobileBiometric.unlock(VID, false)).rejects.toThrow("Cancelled");
+		expect(states).toEqual([]);
+		stop();
 	});
 
 	it("disable clears the native cache", async () => {

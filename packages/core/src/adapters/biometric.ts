@@ -4,8 +4,11 @@
 // set changes, unless iOS passcode fallback is on), so the vault file stays portable and
 // slot-policy is untouched.
 // A device holding this cache skips the Argon2 password/recovery KDF; it never replaces
-// those slots, which remain the portable unlock methods. Optional on `Platform` — only
-// mobile supplies it; the extension leaves it undefined.
+// those slots, which remain the portable unlock methods. Optional on `Platform` — mobile and
+// desktop supply it; the extension leaves it undefined.
+//
+// The key never crosses into JS. The gate reads it from the native crypto session to arm itself
+// and installs it there on unlock. See docs/vek-residency-hardening.md.
 /** Best-effort modality for UI copy/icon. Android can't distinguish the enrolled
  * modality, so it reports "biometric"; iOS maps LAContext.biometryType, and reports
  * "passcode" when nothing is enrolled but the device passcode can still open the gate.
@@ -50,19 +53,12 @@ export interface BiometricUnlock {
 	 * they did not ask for, and a cancelled one can strand the gate. Default to the cheap mistake.
 	 */
 	enableIsSilent?: boolean;
-	/**
-	 * The gate reads the VEK from the native crypto session to arm itself, and installs it there
-	 * on unlock, so the key never crosses into JS: `enable` is handed null and `unlock` resolves
-	 * null. Desktop; mobile moves over with item 4 of docs/vek-residency-hardening.md.
-	 */
-	holdsKeyNatively?: boolean;
-	/** Cache the vault's VEK (base64; null where `holdsKeyNatively`) behind the biometric gate.
-	 * Call once with the vault unlocked. Re-arms in place, so it is also how `allowPasscode` is
-	 * changed after the fact. */
-	enable(vekB64: string | null, vaultId: string, allowPasscode: boolean): Promise<void>;
-	/** Biometric-prompt, then return this vault's cached VEK (base64), or install it natively and
-	 * return null where `holdsKeyNatively`. Rejects on cancel/lockout/invalidation. */
-	unlock(vaultId: string, allowPasscode: boolean): Promise<string | null>;
+	/** Cache the open vault's VEK behind the biometric gate. Call once with the vault unlocked.
+	 * Re-arms in place, so it is also how `allowPasscode` is changed after the fact. */
+	enable(vaultId: string, allowPasscode: boolean): Promise<void>;
+	/** Biometric-prompt, then load this vault's cached VEK into the crypto session. Rejects on
+	 * cancel/lockout/invalidation. */
+	unlock(vaultId: string, allowPasscode: boolean): Promise<void>;
 	/** Remove this vault's cached VEK from the device. */
 	disable(vaultId: string): Promise<void>;
 }

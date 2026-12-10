@@ -53,8 +53,8 @@ function notWired(what: string): never {
 	throw new Error(`${what} is not wired on desktop yet`);
 }
 
-// Pairing reads the key in this webview (../sync/transport.ts), so `exportVek` is always here.
-export const desktopCrypto: CryptoAdapter & Pick<Required<CryptoAdapter>, "exportVek"> = {
+// `exportVek` is for pairing, which reads the key in this webview (../sync/transport.ts).
+export const desktopCrypto: CryptoAdapter & { exportVek(): Promise<string> } = {
 	// Single-process, single active vault for now, so there is no per-vault VEK map to
 	// bind to (the extension needs one because its background serves every open view).
 	// See docs/multiple-vaults.md "Per-vault VEK".

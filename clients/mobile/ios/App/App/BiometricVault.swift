@@ -11,7 +11,7 @@ import Security
 //   false -> .biometryCurrentSet, biometry only. The item is destroyed by the OS whenever an
 //            enrolled face/finger changes, so someone holding the device passcode can't enrol
 //            their own biometry and walk in. Matches what Android has always done.
-// The ACL is fixed at write time, so the setting is applied by re-arming (see setSecret).
+// The ACL is fixed at write time, so the setting is applied by re-arming (see enable).
 // We never run Argon2 here; this is the device-local convenience-unlock cache described in
 // docs/mobile-port.md (Phase 2) and docs/auth-and-unlock.md.
 @objc(BiometricVaultPlugin)
@@ -21,8 +21,8 @@ public class BiometricVaultPlugin: CAPPlugin, CAPBridgedPlugin {
 	public let pluginMethods: [CAPPluginMethod] = [
 		CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "hasSecret", returnType: CAPPluginReturnPromise),
-		CAPPluginMethod(name: "setSecret", returnType: CAPPluginReturnPromise),
-		CAPPluginMethod(name: "getSecret", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "enable", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "unlock", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "deleteSecret", returnType: CAPPluginReturnPromise),
 	]
 
@@ -76,7 +76,7 @@ public class BiometricVaultPlugin: CAPPlugin, CAPBridgedPlugin {
 	///
 	/// This is a migration, not housekeeping. Nothing reads any of it now, so without this it is
 	/// never touched again - and Keychain items outlive the app that wrote them, so it survives
-	/// even an uninstall. Both items hold a real VEK. setSecret and purge also drop them, but only
+	/// even an uninstall. Both items hold a real VEK. enable and purge also drop them, but only
 	/// for someone who arms or disarms a gate again; this covers everyone else.
 	///
 	/// Runs on every launch: deleting something already gone costs one errSecItemNotFound.
@@ -196,13 +196,20 @@ public class BiometricVaultPlugin: CAPPlugin, CAPBridgedPlugin {
 		return status
 	}
 
-	@objc func setSecret(_ call: CAPPluginCall) {
+	// Arm this vault's gate with the key of the open session. The key comes straight from the Rust
+	// core (uniffi, in this module), so it never crosses to the WebView.
+	@objc func enable(_ call: CAPPluginCall) {
 		guard let vaultId = call.getString("vaultId") else {
 			call.reject("Missing vaultId")
 			return
 		}
-		guard let secret = call.getString("secret"), let data = secret.data(using: .utf8) else {
-			call.reject("Missing secret")
+		// Read here, not on the queue below: a locked vault then keeps the gate it has, and a lock or
+		// a vault switch that lands before the write can't change which key is stored.
+		let data: Data
+		do {
+			data = Data(try exportVek().utf8)
+		} catch {
+			call.reject("Couldn't read the vault's key", nil, error)
 			return
 		}
 		// The gate is chosen here, at write time, so changing the setting means re-arming:
@@ -268,7 +275,9 @@ public class BiometricVaultPlugin: CAPPlugin, CAPBridgedPlugin {
 		promptLock.unlock()
 	}
 
-	@objc func getSecret(_ call: CAPPluginCall) {
+	// Prompt, then load the released key into the Rust core's session. Whether it still opens the
+	// vault is the caller's next step (loading entries).
+	@objc func unlock(_ call: CAPPluginCall) {
 		guard let vaultId = call.getString("vaultId") else {
 			call.reject("Missing vaultId")
 			return
@@ -321,9 +330,14 @@ public class BiometricVaultPlugin: CAPPlugin, CAPBridgedPlugin {
 					var item: CFTypeRef?
 					let status = SecItemCopyMatching(q as CFDictionary, &item)
 					if status == errSecSuccess, let data = item as? Data,
-						let secret = String(data: data, encoding: .utf8)
+						let vek = String(data: data, encoding: .utf8)
 					{
-						call.resolve(["secret": secret])
+						do {
+							try unlockWithVek(vekB64: vek)
+							call.resolve()
+						} catch {
+							call.reject("Couldn't load the stored key", "auth-failed", error)
+						}
 						return
 					}
 					lastStatus = status

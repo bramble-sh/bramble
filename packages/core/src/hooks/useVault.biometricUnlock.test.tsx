@@ -27,16 +27,12 @@ describe("biometric unlock records the active vault before loading its key", () 
 				isLocked: vi.fn(async () => true),
 				onExternalLock: vi.fn(() => () => {}),
 				onExternalChange: vi.fn(() => () => {}),
-				// Rejects to stop the unlock once the key would have loaded.
-				unlockWithVek: vi.fn(async () => {
-					order.push("unlockWithVek");
-					throw new Error("stop after the key loads");
-				}),
 			},
 			biometric: {
+				// Rejects to stop the unlock once the key would have loaded.
 				unlock: vi.fn(async () => {
 					order.push("biometric.unlock");
-					return "vek";
+					throw new Error("stop after the key loads");
 				}),
 				isEnabled: vi.fn(async () => true),
 				isAvailable: vi.fn(async () => ({ available: true })),
@@ -61,6 +57,6 @@ describe("biometric unlock records the active vault before loading its key", () 
 		});
 
 		expect(order.indexOf("setActiveVault:v1")).toBeGreaterThanOrEqual(0);
-		expect(order.indexOf("setActiveVault:v1")).toBeLessThan(order.indexOf("unlockWithVek"));
+		expect(order.indexOf("setActiveVault:v1")).toBeLessThan(order.indexOf("biometric.unlock"));
 	});
 });

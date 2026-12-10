@@ -36,9 +36,6 @@ export function buildCryptoAdapter(
 			await (await getWasm()).unlock_with_vek(vekB64);
 			onUnlocked?.();
 		},
-		async exportVek() {
-			return (await getWasm()).export_vek();
-		},
 		async rotateVek() {
 			await (await getWasm()).rotate_vek();
 		},

@@ -87,9 +87,6 @@ function platform(withBackup: boolean, { unlocked = true } = {}) {
 				unlocked = true;
 				return true;
 			},
-			unlockWithVek: async () => {
-				unlocked = true;
-			},
 			unwrapVekWebauthn: async () => {
 				unlocked = true;
 				return true;
@@ -104,7 +101,9 @@ function platform(withBackup: boolean, { unlocked = true } = {}) {
 			},
 		},
 		biometric: {
-			unlock: async () => "vek",
+			unlock: async () => {
+				unlocked = true;
+			},
 			isEnabled: async () => true,
 			isAvailable: async () => ({ available: true }),
 			disable: async () => {},

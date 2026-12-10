@@ -28,6 +28,8 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
+import uniffi.vault_crypto.Vault_cryptoKt;
+
 // Local Capacitor plugin: caches each vault's VEK behind an OS-enforced biometric gate.
 // A Keystore AES-256-GCM key created setUserAuthenticationRequired + invalidated-by-
 // enrollment wraps the VEK; BiometricPrompt with a CryptoObject is the only way to run
@@ -35,8 +37,9 @@ import javax.crypto.spec.GCMParameterSpec;
 // the enrolled set changes. The wrapped blob lives in private prefs (safe: undecryptable
 // without the gated key). Each vault gets its own alias + prefs (suffixed :<vaultId>) so
 // enabling biometric on one vault never overwrites another's cached VEK; the autofill
-// service (BiometricUnlock.kt) reads the same per-vault keys for the active vault. We never
-// run Argon2 here. See docs/mobile-port.md (Phase 2).
+// service (BiometricUnlock.kt) reads the same per-vault keys for the active vault. The VEK
+// moves between this cache and the Rust core's session (uniffi), never through the WebView.
+// We never run Argon2 here. See docs/mobile-port.md (Phase 2).
 @CapacitorPlugin(name = "BiometricVault")
 public class BiometricVaultPlugin extends Plugin {
     private static final String KEYSTORE = "AndroidKeyStore";
@@ -76,18 +79,16 @@ public class BiometricVaultPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void setSecret(final PluginCall call) {
+    public void enable(final PluginCall call) {
         final String vaultId = call.getString("vaultId");
         if (vaultId == null) {
             call.reject("Missing vaultId");
             return;
         }
-        final String secret = call.getString("secret");
-        if (secret == null) {
-            call.reject("Missing secret");
-            return;
-        }
         try {
+            // Read before anything is deleted or prompted for: a locked vault then keeps the gate it
+            // has, and a lock or a vault switch under the prompt can't change which key is stored.
+            final byte[] vek = Vault_cryptoKt.exportVek().getBytes(StandardCharsets.UTF_8);
             // Drop the stored ciphertext BEFORE the key it belongs to. The prompt below can be
             // cancelled or fail, and it is the only thing that writes the replacement: leaving the
             // old ciphertext next to a key that no longer exists reads as "enabled" to hasSecret
@@ -102,7 +103,7 @@ public class BiometricVaultPlugin extends Plugin {
             authenticate(call, cipher, "Enable biometric unlock", new AuthAction() {
                 @Override
                 public void run(Cipher authed) throws Exception {
-                    byte[] ct = authed.doFinal(secret.getBytes(StandardCharsets.UTF_8));
+                    byte[] ct = authed.doFinal(vek);
                     SharedPreferences.Editor e = prefs().edit();
                     e.putString(ctKey(vaultId), Base64.encodeToString(ct, Base64.NO_WRAP));
                     e.putString(ivKey(vaultId), Base64.encodeToString(authed.getIV(), Base64.NO_WRAP));
@@ -116,7 +117,7 @@ public class BiometricVaultPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void getSecret(final PluginCall call) {
+    public void unlock(final PluginCall call) {
         final String vaultId = call.getString("vaultId");
         if (vaultId == null) {
             call.reject("Missing vaultId");
@@ -157,9 +158,8 @@ public class BiometricVaultPlugin extends Plugin {
                         call.reject("Biometric cache could not be opened; it has been cleared", "invalidated");
                         return;
                     }
-                    JSObject ret = new JSObject();
-                    ret.put("secret", new String(pt, StandardCharsets.UTF_8));
-                    call.resolve(ret);
+                    Vault_cryptoKt.unlockWithVek(new String(pt, StandardCharsets.UTF_8));
+                    call.resolve();
                 }
             });
         } catch (KeyPermanentlyInvalidatedException e) {

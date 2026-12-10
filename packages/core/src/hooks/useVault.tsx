@@ -2788,10 +2788,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			// Only biometry-only on a gate already armed narrows who gets in; anything else is a
 			// new way in.
 			if (allowPasscode || !(await biometric.isEnabled(activeId))) await reauthorize(auth);
-			await enableBiometricUnlock(crypto, biometric, activeId, allowPasscode);
+			await enableBiometricUnlock(biometric, activeId, allowPasscode);
 			setBiometricEnabled(true);
 		},
-		[biometric, crypto, activeId, reauthorize, t],
+		[biometric, activeId, reauthorize, t],
 	);
 
 	/** Re-cache the VEK under the gate the settings now ask for, if the gate is set up at all.
@@ -2800,9 +2800,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	const rearmBiometric = useCallback(
 		async (allowPasscode: boolean) => {
 			if (!biometric || !activeId) return;
-			await reconcileBiometricGate({ crypto, biometric, vaultId: activeId, allowPasscode });
+			await reconcileBiometricGate({ biometric, vaultId: activeId, allowPasscode });
 		},
-		[biometric, crypto, activeId],
+		[biometric, activeId],
 	);
 
 	/** Forget this vault's biometric-cached VEK. */
