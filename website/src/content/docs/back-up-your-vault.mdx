@@ -43,6 +43,8 @@ keywords:
   - Send to another app
   - Export selection
   - restore my vault
+  - isn't in this backup
+  - attachments missing after restore
   - backup not running
   - where are my backups
   - is sync a backup
@@ -110,7 +112,7 @@ Restoring adds the backup as a new vault. Nothing on your device is replaced. To
 
 1. Get the .bramble file: one you saved, or one downloaded from your cloud storage.
 2. On a new device, choose **Restore from backup** when you set up Bramble. If you already have a vault, lock it, choose **Create another vault**, then the **Restore from backup** tab.
-3. Choose the file, enter the backup's master password, and choose **Restore vault**.
+3. Choose the file, enter the backup's master password, and choose **Restore vault**.<Since commit="30232033"> If the backup is missing attachments its vault lists, Bramble says how many. An older backup may have them.</Since>
 
 <Callout type="note" title="Backups need a master password">
 A backup made while your vault had no master password can't be restored. If you unlock with a security key only, [turn your master password back on](/docs/unlock-methods#unlock-with-a-key-only).
