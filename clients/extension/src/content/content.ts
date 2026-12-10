@@ -86,7 +86,13 @@ import type {
 	MatchSummary,
 	QueryResult,
 } from "./types";
-import { isBrowserReplacement, isUserInput, watchUserInput } from "./user-input";
+import {
+	isBrowserReplacement,
+	isUserInput,
+	placedByUser,
+	typedQuery,
+	watchUserInput,
+} from "./user-input";
 
 /** The entries a field's kind would show, before the typed-login filter and the card carry. */
 function entriesForKind(
@@ -2400,15 +2406,20 @@ function bootstrap(): void {
 			}
 			silenceAutoOpen = false;
 			// Record what the user actually typed, as opposed to whatever the field merely
-			// holds (a pre-filled remembered value, an autofocus default): only a real
-			// keystroke here should narrow the login picker's filter. Chrome's password
+			// holds (a pre-filled remembered value, an autofocus default, a value page script
+			// put there): only their own keystrokes narrow the login picker's filter, and only
+			// in a field they moved into themselves. Otherwise a page could choose the filter and
+			// read how many saved usernames it matches off the picker. Chrome's password
 			// manager and the browser's own autocomplete fill a field with a trusted
 			// `insertReplacementText` input; that is the browser, not the user, and a
 			// browser-filled username that differs from the saved entry must not hide the
 			// site's mark.
 			const browserFilled = (e as InputEvent).inputType === "insertReplacementText";
-			if (browserFilled) typedUsernameQuery.delete(target);
-			else if (target.value) typedUsernameQuery.set(target, target.value);
+			const query =
+				browserFilled || !placedByUser(target)
+					? undefined
+					: typedQuery(typedUsernameQuery.get(target), e as InputEvent, target.value);
+			if (query) typedUsernameQuery.set(target, query);
 			else typedUsernameQuery.delete(target);
 			if (!cachedResult) {
 				queryAutofill();

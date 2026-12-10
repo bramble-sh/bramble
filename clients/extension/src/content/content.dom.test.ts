@@ -252,7 +252,7 @@ await import("./content");
 document.addEventListener = nativeAddEventListener;
 // The content script's own affordance, imported once its chrome stub and mocks are in place.
 const { __shadowRootForTest, affordance } = await import("./affordance");
-const { noteBeforeInput } = await import("./user-input");
+const { noteBeforeInput, noteFocusGesture } = await import("./user-input");
 const askedLiveAtLoad = safeRequest.mock.calls.some(
 	([m]) => (m as { type?: string }).type === "AUTOFILL_LAUNCH_LIVE",
 );
@@ -268,6 +268,8 @@ function dispatchTrustedInteraction(
 		clientY?: number;
 		/** Input with no beforeinput before it, as page script's execCommand typing is. */
 		untyped?: boolean;
+		/** The text inserted, as the browser reports it on both events. */
+		data?: string;
 	},
 ): void {
 	// A person's typing fires a trusted beforeinput first; only then does its input count.
@@ -276,6 +278,7 @@ function dispatchTrustedInteraction(
 			bubbles: true,
 			composed: true,
 			inputType: init?.inputType ?? "insertText",
+			data: init?.data ?? null,
 		});
 		noteBeforeInput(
 			new Proxy(before, {
@@ -294,6 +297,7 @@ function dispatchTrustedInteraction(
 					bubbles: true,
 					composed: true,
 					inputType: init?.inputType ?? "insertText",
+					data: init?.data ?? null,
 				})
 			: type === "keydown"
 				? new KeyboardEvent(type, {
@@ -317,6 +321,32 @@ function dispatchTrustedInteraction(
 		},
 	});
 	trustedInteractionListeners.get(type)?.(event);
+}
+
+/** `event` as the browser would deliver it to `target`: trusted, which jsdom can't make. */
+function trustedOn<T extends Event>(event: T, target: EventTarget): T {
+	return new Proxy(event, {
+		get(inner, property) {
+			if (property === "isTrusted") return true;
+			if (property === "composedPath") return () => [target, document.body, document, window];
+			const value = Reflect.get(inner, property, inner);
+			return typeof value === "function" ? value.bind(inner) : value;
+		},
+	});
+}
+
+/** The person clicks into `field` (or its label), as only they can: typing there then counts as
+ * theirs. */
+function clickInto(field: HTMLElement): void {
+	noteFocusGesture(trustedOn(new MouseEvent("pointerdown", { bubbles: true }), field));
+}
+
+/** The person clicks into `field` and types `text` there in one insertion (an IME or dictation
+ * committing a word does this; a key at a time is the same thing repeated). */
+function typeInto(field: HTMLInputElement, text: string): void {
+	clickInto(field);
+	field.value = text;
+	dispatchTrustedInteraction("input", field, { data: text });
 }
 
 const send = (message: unknown): void => {
@@ -894,8 +924,7 @@ describe("content: username filter on login picker", () => {
 		send({ type: "AUTOFILL_MATCHES", payload: result({ logins }) });
 		showMatches.mockClear();
 
-		user.value = "alice";
-		dispatchTrustedInteraction("input", user);
+		typeInto(user, "alice");
 		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([
 			{ id: "1", name: "GitHub", secondary: "alice@example.com" },
 			{ id: "3", name: "Work", secondary: "alice.work@corp.com" },
@@ -916,6 +945,89 @@ describe("content: username filter on login picker", () => {
 		expect(showMatches).not.toHaveBeenCalled();
 	});
 
+	// What the filter takes is the person's own insertions, never the field's value alone, and only
+	// in a field they moved into. Otherwise a page could choose the filter around their keystrokes
+	// and read how many saved usernames match off the picker.
+	describe("takes only what the person typed", () => {
+		const open = () => {
+			const user = document.getElementById("user") as HTMLInputElement;
+			user.focus();
+			send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+			send({ type: "AUTOFILL_MATCHES", payload: result({ logins }) });
+			showMatches.mockClear();
+			return user;
+		};
+		const shown = () => showMatches.mock.calls.at(-1)?.[0];
+		const key = (
+			user: HTMLInputElement,
+			value: string,
+			data: string | null,
+			inputType?: string,
+		) => {
+			user.value = value;
+			dispatchTrustedInteraction("input", user, { data: data ?? undefined, inputType });
+		};
+
+		it("narrows key by key, and widens again as a key is taken back", () => {
+			const user = open();
+			clickInto(user);
+			key(user, "a", "a");
+			key(user, "al", "l");
+			key(user, "ali", "i");
+			expect(shown()).toEqual([logins[0], logins[2]]);
+			key(user, "alic", "c");
+			key(user, "alice", "e");
+			key(user, "alice.", ".");
+			expect(shown()).toEqual([logins[2]]);
+			key(user, "alice", null, "deleteContentBackward");
+			expect(shown()).toEqual([logins[0], logins[2]]);
+			// Typed over a selection of the whole value: that key alone.
+			key(user, "b", "b");
+			expect(shown()).toEqual([logins[1]]);
+		});
+
+		it("not a value page script put in the field around the person's key", () => {
+			const user = open();
+			clickInto(user);
+			key(user, "alice", "z");
+			expect(shown()).toEqual(logins);
+			// Nor what follows it, built on the page's value.
+			key(user, "alice.", ".");
+			expect(shown()).toEqual(logins);
+		});
+
+		it("not keys that land in a field page script moved focus to", () => {
+			const user = open();
+			key(user, "b", "b");
+			expect(shown()).toEqual(logins);
+		});
+
+		it("not once focus has left the field the person clicked, and come back without them", () => {
+			const user = open();
+			clickInto(user);
+			noteFocusGesture(trustedOn(new FocusEvent("focusout"), user));
+			key(user, "b", "b");
+			expect(shown()).toEqual(logins);
+		});
+
+		it("counts a click on the field's label, and Tab into it", () => {
+			const user = open();
+			const label = document.createElement("label");
+			label.htmlFor = "user";
+			label.innerHTML = "<span>Email</span>";
+			document.body.append(label);
+			clickInto(label.querySelector("span")!);
+			key(user, "b", "b");
+			expect(shown()).toEqual([logins[1]]);
+
+			noteFocusGesture(trustedOn(new FocusEvent("focusout"), user));
+			noteFocusGesture(trustedOn(new KeyboardEvent("keydown", { key: "Tab" }), document.body));
+			noteFocusGesture(trustedOn(new FocusEvent("focusin"), user));
+			key(user, "a", "a");
+			expect(shown()).toEqual([logins[0], logins[2]]);
+		});
+	});
+
 	it("still shows the single row when typing narrows to exactly one match", () => {
 		// Narrowing to the entry you want is the most useful moment to keep it on screen: hiding
 		// it here would leave no way back to a different account short of clearing the field.
@@ -926,8 +1038,7 @@ describe("content: username filter on login picker", () => {
 		showMatches.mockClear();
 		removePicker.mockClear();
 
-		user.value = "bob@example.com";
-		dispatchTrustedInteraction("input", user);
+		typeInto(user, "bob@example.com");
 		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([
 			{ id: "2", name: "GitHub", secondary: "bob@example.com" },
 		]);
@@ -947,8 +1058,7 @@ describe("content: username filter on login picker", () => {
 		send({ type: "AUTOFILL_MATCHES", payload: result({ logins: twoLogins }) });
 		showMatches.mockClear();
 
-		user.value = "alice@example.com";
-		dispatchTrustedInteraction("input", user);
+		typeInto(user, "alice@example.com");
 		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([
 			{ id: "1", name: "Example", secondary: "alice" },
 		]);
@@ -963,8 +1073,7 @@ describe("content: username filter on login picker", () => {
 		removePicker.mockClear();
 
 		// Both entries are named "GitHub", but neither saved username contains "git".
-		user.value = "git";
-		dispatchTrustedInteraction("input", user);
+		typeInto(user, "git");
 		expect(showMatches).not.toHaveBeenCalled();
 		expect(removePicker).toHaveBeenCalled();
 	});
@@ -977,8 +1086,7 @@ describe("content: username filter on login picker", () => {
 		showMatches.mockClear();
 		removePicker.mockClear();
 
-		user.value = "zzzz";
-		dispatchTrustedInteraction("input", user);
+		typeInto(user, "zzzz");
 		expect(showMatches).not.toHaveBeenCalled();
 		// picker.remove() (+ dropRelayed()), not picker.removeDropdown(): the latter is a no-op
 		// against the primary iframe renderer and would leave the row on screen.
@@ -1037,15 +1145,13 @@ describe("content: username filter on login picker", () => {
 		showMatches.mockClear();
 		removePicker.mockClear();
 
-		user.value = "a";
-		dispatchTrustedInteraction("input", user);
+		typeInto(user, "a");
 		expect(showMatches).toHaveBeenCalled();
 		expect(removePicker).not.toHaveBeenCalled();
 
 		showMatches.mockClear();
 		removePicker.mockClear();
-		user.value = "zzz";
-		dispatchTrustedInteraction("input", user);
+		typeInto(user, "zzz");
 		expect(showMatches).not.toHaveBeenCalled();
 		expect(removePicker).toHaveBeenCalled();
 	});
@@ -2684,8 +2790,7 @@ describe("content: icon mode marks every field with something to offer", () => {
 		answer({ logins });
 		const user = field("user");
 		user.focus();
-		user.value = "zzzz";
-		dispatchTrustedInteraction("input", user);
+		typeInto(user, "zzzz");
 		expect(user.hasAttribute("aria-haspopup")).toBe(false);
 		expect(field("pass").getAttribute("aria-haspopup")).toBe("listbox");
 	});

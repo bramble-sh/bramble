@@ -207,9 +207,20 @@ never fires, in Chromium or Firefox, is a trusted `beforeinput`, while every rea
 keys, paste, drop, an IME, dictation, an emoji picker. So the capture and the picker's typed
 filter count an `input` only when a trusted `beforeinput` on the same field came just before it
 (`content/user-input.ts`), and only the first `input` after it: one insertion fires one of each,
-so a script insert right after a keystroke can't ride on the keystroke's `beforeinput`. The
-browser's own autofill (`insertReplacementText`) still counts for capture, and the capture's
-submit listener takes only a trusted submit.
+so a script insert right after a keystroke can't ride on the keystroke's `beforeinput`. It must
+also be the insertion that `beforeinput` announced (the same `inputType` and `data`), and one
+nobody cancelled. The browser's own autofill (`insertReplacementText`) still counts for capture,
+and the capture's submit listener takes only a trusted submit.
+
+The typed filter takes more care still, because its result shows in the picker's size and in
+whether the field keeps its mark. It is built from the person's own insertions (`typedQuery`):
+what they typed before plus this key, or this key alone over a cleared selection, and only while
+the field holds exactly that. Anything else (a paste, an edit mid-text, a value page script put
+there) shows the whole list. And it applies only in a field the person moved into themselves, by
+clicking it or its label or with Tab (`placedByUser`), until focus leaves: page script can move
+focus into a username field while the person types somewhere else on the page. A page that
+autofocuses its username field gets the whole list, not a filtered one, until the person clicks
+it.
 
 The background re-checks the pick as defense-in-depth (`authorizeFill`): on
 `AUTOFILL_SELECT` it resolves the chosen entry and, **for a login**, requires

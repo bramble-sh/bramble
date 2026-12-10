@@ -309,6 +309,39 @@ describe("only the person's own typing counts as an edit", () => {
 		);
 	});
 
+	// Page script can cancel the person's beforeinput and execCommand its own text in its place, or
+	// insert its own from inside that beforeinput before the person's lands. Either input is trusted
+	// and comes first after a real beforeinput, but it isn't the insertion that beforeinput announced.
+	it("ignores an input whose beforeinput was cancelled", () => {
+		const before = new InputEvent("beforeinput", {
+			inputType: "insertText",
+			data: "x",
+			cancelable: true,
+		});
+		before.preventDefault();
+		noteBeforeInput(trusted(before, pass));
+		const after = trusted(new InputEvent("input", { inputType: "insertText", data: "x" }), pass);
+		expect(isUserInput(after)).toBe(false);
+	});
+
+	it("ignores an input that isn't the insertion its beforeinput announced", () => {
+		for (const [inputType, data] of [
+			["insertText", "probe"],
+			["insertFromPaste", "x"],
+		] as const) {
+			noteBeforeInput(
+				trusted(new InputEvent("beforeinput", { inputType: "insertText", data: "x" }), pass),
+			);
+			const after = trusted(new InputEvent("input", { inputType, data }), pass);
+			expect(isUserInput(after), `${inputType} ${data}`).toBe(false);
+		}
+		noteBeforeInput(
+			trusted(new InputEvent("beforeinput", { inputType: "insertText", data: "x" }), pass),
+		);
+		const real = trusted(new InputEvent("input", { inputType: "insertText", data: "x" }), pass);
+		expect(isUserInput(real)).toBe(true);
+	});
+
 	it("still counts the browser's own autofill", () => {
 		input("insertReplacementText");
 		onSubmit();
