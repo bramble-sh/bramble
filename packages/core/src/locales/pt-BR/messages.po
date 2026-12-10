@@ -6233,6 +6233,11 @@ msgstr "Este login possui uma chave de acesso"
 msgid "This password appeared in a known data breach."
 msgstr "Esta senha apareceu em uma violação de dados conhecida."
 
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
+msgid "This password is weak. Anyone who gets your vault file could crack it offline."
+msgstr "Esta senha é fraca. Qualquer pessoa que obtiver o arquivo do seu cofre poderá quebrá-la offline."
+
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
 msgstr "Isso remove o cofre deste dispositivo. Cópias sincronizadas em seus outros dispositivos não são afetadas, e isso não pode ser desfeito aqui. Confirme para continuar."
@@ -6782,6 +6787,10 @@ msgstr "Use um idioma diferente do sistema"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Use a security key like a YubiKey instead of typing your master password."
 msgstr "Use uma chave de segurança, como uma YubiKey, em vez de digitar sua senha mestra."
+
+#: packages/core/src/app/hooks/usePasswordFloor.tsx
+msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
+msgstr "Use pelo menos {MIN_PASSWORD_LENGTH} caracteres."
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."

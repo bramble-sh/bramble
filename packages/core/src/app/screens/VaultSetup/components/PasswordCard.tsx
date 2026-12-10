@@ -2,8 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { LockIcon, Tag } from "lucide-react";
 import { useState } from "react";
 import { type UseFormReturn, useController } from "react-hook-form";
-import { useMasterPasswordWarning } from "../../../../hooks/usePasswordStrength";
-import { masterPasswordHardError } from "../../../../util/password-strength";
+import { useWeakPassword } from "../../../../hooks/usePasswordStrength";
 import type { VaultColor } from "../../../../vault/vault-colors";
 import { Button } from "../../../components/ui/button";
 import { PasswordField } from "../../../components/ui/password-field";
@@ -11,6 +10,7 @@ import { PasswordStrengthMeter } from "../../../components/ui/password-strength-
 import { TextField } from "../../../components/ui/text-field";
 import { WeakPasswordNotice } from "../../../components/ui/weak-password-notice";
 import { VaultColorPicker } from "../../../components/VaultColorPicker";
+import { usePasswordFloor } from "../../../hooks/usePasswordFloor";
 import type { VaultSetupFormValues } from "../types";
 
 interface PasswordCardProps {
@@ -45,9 +45,10 @@ export function PasswordCard({
 	const pw = watch("masterPassword");
 	const color = useController({ control, name: "color" });
 	// Weak (but allowed) passwords warn + require an explicit opt-in before creation.
-	const weakWarning = useMasterPasswordWarning(pw ?? "");
+	const weak = useWeakPassword(pw ?? "");
+	const floor = usePasswordFloor();
 	const [acceptedWeak, setAcceptedWeak] = useState(false);
-	const blockedByWeak = !!weakWarning && !acceptedWeak;
+	const blockedByWeak = weak && !acceptedWeak;
 	const lock = <LockIcon className="w-4 h-4" />;
 
 	return (
@@ -78,7 +79,7 @@ export function PasswordCard({
 					{...register("masterPassword", {
 						required: t`Choose a master password`,
 						// Only the hard floor (too short) blocks creation; weakness is a warning below.
-						validate: masterPasswordHardError,
+						validate: floor,
 					})}
 				/>
 				<PasswordStrengthMeter value={pw ?? ""} />
@@ -92,9 +93,9 @@ export function PasswordCard({
 					validate: (v) => v === pw || t`passwords don't match`,
 				})}
 			/>
-			{weakWarning && (
+			{weak && (
 				<WeakPasswordNotice
-					message={weakWarning}
+					message={t`This password is weak. Anyone who gets your vault file could crack it offline.`}
 					accepted={acceptedWeak}
 					onAccept={setAcceptedWeak}
 				/>

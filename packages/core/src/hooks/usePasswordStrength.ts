@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-	masterPasswordWarning,
+	passwordIsWeak,
 	passwordStrength,
 	preloadPasswordStrength,
 	type StrengthScore,
@@ -30,7 +30,7 @@ export function usePasswordStrength(password: string): StrengthScore | null {
 	return score;
 }
 
-/** The weak-master-password advisory, once the estimator has scored the password. */
-export function useMasterPasswordWarning(password: string): string | undefined {
-	return masterPasswordWarning(password, usePasswordStrength(password));
+/** Whether `password` clears the floor but is weak, once the estimator has scored it. */
+export function useWeakPassword(password: string): boolean {
+	return passwordIsWeak(password, usePasswordStrength(password));
 }

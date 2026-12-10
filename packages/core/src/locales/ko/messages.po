@@ -5848,6 +5848,11 @@ msgstr "이 로그인에는 패스키가 있습니다."
 msgid "This password appeared in a known data breach."
 msgstr "이 비밀번호는 알려진 데이터 유출에서 발견되었습니다."
 
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
+msgid "This password is weak. Anyone who gets your vault file could crack it offline."
+msgstr "이 비밀번호는 취약합니다. 보관함 파일을 입수한 사람은 누구나 오프라인에서 비밀번호를 해독할 수 있습니다."
+
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
 msgstr "이 작업을 수행하면 이 기기에서 보관함이 제거됩니다. 다른 기기의 동기화된 사본은 영향을 받지 않으며 이 작업은 여기에서 되돌릴 수 없습니다. 계속하려면 확인하십시오."
@@ -6364,6 +6369,10 @@ msgstr "시스템 언어와 다른 언어 사용"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Use a security key like a YubiKey instead of typing your master password."
 msgstr "마스터 비밀번호를 입력하는 대신 YubiKey와 같은 보안 키를 사용하십시오."
+
+#: packages/core/src/app/hooks/usePasswordFloor.tsx
+msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
+msgstr "{MIN_PASSWORD_LENGTH}자 이상 사용하십시오."
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."

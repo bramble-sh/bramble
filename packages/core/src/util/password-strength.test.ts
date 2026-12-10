@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	masterPasswordHardError,
-	masterPasswordWarning,
-	passwordStrength,
-} from "./password-strength";
+import { passwordIsWeak, passwordStrength, passwordTooShort } from "./password-strength";
 
 const STRONG = "kX7#pQz!2vLm9wRt";
 
@@ -19,21 +15,21 @@ describe("passwordStrength", () => {
 	});
 });
 
-describe("master password policy", () => {
-	it("blocks on the length floor and nothing else", () => {
-		expect(masterPasswordHardError("short")).toBeDefined();
-		expect(masterPasswordHardError("password")).toBeUndefined();
-		expect(masterPasswordHardError("")).toBeUndefined();
+describe("password policy", () => {
+	it("refuses only what is under the length floor", () => {
+		expect(passwordTooShort("seven77")).toBe(true);
+		expect(passwordTooShort("password")).toBe(false);
+		expect(passwordTooShort("")).toBe(false);
 	});
 
-	it("warns about a weak password that clears the floor", async () => {
+	it("calls a password that clears the floor but scores low weak", async () => {
 		const weak = "password1";
-		expect(masterPasswordWarning(weak, await passwordStrength(weak))).toBeDefined();
+		expect(passwordIsWeak(weak, await passwordStrength(weak))).toBe(true);
 	});
 
-	it("stays quiet for strong, too-short, and not-yet-scored passwords", async () => {
-		expect(masterPasswordWarning(STRONG, await passwordStrength(STRONG))).toBeUndefined();
-		expect(masterPasswordWarning("abc", 0)).toBeUndefined();
-		expect(masterPasswordWarning("password1", null)).toBeUndefined();
+	it("doesn't call strong, too-short, or not-yet-scored passwords weak", async () => {
+		expect(passwordIsWeak(STRONG, await passwordStrength(STRONG))).toBe(false);
+		expect(passwordIsWeak("abc", 0)).toBe(false);
+		expect(passwordIsWeak("password1", null)).toBe(false);
 	});
 });

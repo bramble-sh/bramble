@@ -6257,6 +6257,11 @@ msgstr "This login has a passkey"
 msgid "This password appeared in a known data breach."
 msgstr "This password appeared in a known data breach."
 
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
+msgid "This password is weak. Anyone who gets your vault file could crack it offline."
+msgstr "This password is weak. Anyone who gets your vault file could crack it offline."
+
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
 msgstr "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
@@ -6806,6 +6811,10 @@ msgstr "Use a different language from your system"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Use a security key like a YubiKey instead of typing your master password."
 msgstr "Use a security key like a YubiKey instead of typing your master password."
+
+#: packages/core/src/app/hooks/usePasswordFloor.tsx
+msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
+msgstr "Use at least {MIN_PASSWORD_LENGTH} characters."
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."

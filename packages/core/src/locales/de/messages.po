@@ -6233,6 +6233,11 @@ msgstr "Diese Anmeldung verfügt über einen Passkey."
 msgid "This password appeared in a known data breach."
 msgstr "Dieses Passwort ist in einem bekannten Datenleck aufgetaucht."
 
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
+msgid "This password is weak. Anyone who gets your vault file could crack it offline."
+msgstr "Dieses Passwort ist schwach. Jeder, der Ihre Tresordatei erhält, könnte sie offline knacken."
+
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
 msgstr "Dadurch wird der Tresor von diesem Gerät entfernt. Synchronisierte Kopien auf Ihren anderen Geräten sind nicht betroffen, und dieser Vorgang kann hier nicht rückgängig gemacht werden. Bestätigen Sie, um fortzufahren."
@@ -6782,6 +6787,10 @@ msgstr "Eine andere Sprache als die des Systems verwenden"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Use a security key like a YubiKey instead of typing your master password."
 msgstr "Verwenden Sie einen Sicherheitsschlüssel wie einen YubiKey, anstatt Ihr Master-Passwort einzugeben."
+
+#: packages/core/src/app/hooks/usePasswordFloor.tsx
+msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
+msgstr "Verwenden Sie mindestens {MIN_PASSWORD_LENGTH} Zeichen."
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."

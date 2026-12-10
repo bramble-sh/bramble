@@ -4,9 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useCan } from "../../../../context/PlatformContext";
 import { useCryptoErrorMessage } from "../../../../hooks/useCryptoErrorMessage";
-import { useMasterPasswordWarning } from "../../../../hooks/usePasswordStrength";
+import { useWeakPassword } from "../../../../hooks/usePasswordStrength";
 import { useVault } from "../../../../hooks/useVault";
-import { masterPasswordHardError } from "../../../../util/password-strength";
 import { Button } from "../../../components/ui/button";
 import { Modal } from "../../../components/ui/modal";
 import { PasswordField } from "../../../components/ui/password-field";
@@ -15,6 +14,7 @@ import { Toggle } from "../../../components/ui/toggle";
 import { cn } from "../../../components/ui/utils";
 import { WeakPasswordNotice } from "../../../components/ui/weak-password-notice";
 import { useInSyncGroup } from "../../../hooks/useInSyncGroup";
+import { usePasswordFloor } from "../../../hooks/usePasswordFloor";
 import { useSettingsHighlight } from "../settings-search";
 import { Row } from "./primitives";
 
@@ -81,8 +81,9 @@ export function MasterPasswordSection() {
 		defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
 	});
 	const newPasswordValue = watch("newPassword");
-	const weakWarning = useMasterPasswordWarning(newPasswordValue ?? "");
-	const blockedByWeak = !!weakWarning && !acceptedWeak;
+	const weak = useWeakPassword(newPasswordValue ?? "");
+	const floor = usePasswordFloor();
+	const blockedByWeak = weak && !acceptedWeak;
 
 	useEffect(() => {
 		if (formError) {
@@ -306,7 +307,7 @@ export function MasterPasswordSection() {
 							{...register("newPassword", {
 								required: t`Enter a new password`,
 								// Only the hard floor (too short) blocks; weakness warns below.
-								validate: masterPasswordHardError,
+								validate: floor,
 							})}
 						/>
 						<PasswordStrengthMeter value={newPasswordValue ?? ""} />
@@ -319,9 +320,9 @@ export function MasterPasswordSection() {
 							validate: (value) => value === newPasswordValue || t`Passwords don't match`,
 						})}
 					/>
-					{weakWarning && (
+					{weak && (
 						<WeakPasswordNotice
-							message={weakWarning}
+							message={t`This password is weak. Anyone who gets your vault file could crack it offline.`}
 							accepted={acceptedWeak}
 							onAccept={setAcceptedWeak}
 						/>

@@ -6229,6 +6229,11 @@ msgstr "এই লগইনে একটি পাসকি আছে"
 msgid "This password appeared in a known data breach."
 msgstr "পরিচিত কোনো ডেটা ফাঁসে এই পাসওয়ার্ডটি পাওয়া গেছে।"
 
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
+msgid "This password is weak. Anyone who gets your vault file could crack it offline."
+msgstr "এই পাসওয়ার্ডটি দুর্বল। আপনার ভল্ট ফাইল পেলে যে কেউ এটি অফলাইনে ক্র্যাক করতে পারে।"
+
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
 msgstr "এতে এই ডিভাইস থেকে ভল্ট সরিয়ে ফেলা হবে। আপনার অন্য ডিভাইসে সিঙ্ক করা কপিগুলোতে কোনো প্রভাব পড়বে না, আর এটি এখান থেকে আর ফিরিয়ে আনা যাবে না। চালিয়ে যেতে নিশ্চিত করুন।"
@@ -6770,6 +6775,10 @@ msgstr "সিস্টেমের ভাষার বদলে অন্য �
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Use a security key like a YubiKey instead of typing your master password."
 msgstr "আপনার মাস্টার পাসওয়ার্ড টাইপ করার পরিবর্তে YubiKey-এর মতো একটি সিকিউরিটি কি ব্যবহার করুন।"
+
+#: packages/core/src/app/hooks/usePasswordFloor.tsx
+msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
+msgstr "কমপক্ষে {MIN_PASSWORD_LENGTH} অক্ষর ব্যবহার করুন।"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."

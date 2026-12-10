@@ -81,3 +81,27 @@ it("cancels with Cancel or Escape, but leaves Escape to a dialog that is open", 
 	expect(onBack).toHaveBeenCalledTimes(2);
 	dialog.remove();
 });
+
+it("refuses a master password under 8 characters, and holds a weak one until the user says so", async () => {
+	const { onCreate } = mount();
+	const enter = (pw: string) => {
+		fireEvent.change(screen.getByLabelText("Master password"), { target: { value: pw } });
+		fireEvent.change(screen.getByLabelText("Confirm master password"), { target: { value: pw } });
+	};
+	const create = screen.getByRole("button", { name: "Create vault" }) as HTMLButtonElement;
+	enter("seven77");
+	fireEvent.click(create);
+	expect(await screen.findByText("Use at least 8 characters.")).toBeTruthy();
+
+	enter("password1");
+	expect(
+		await screen.findByText(
+			"This password is weak. Anyone who gets your vault file could crack it offline.",
+		),
+	).toBeTruthy();
+	expect(create.disabled).toBe(true);
+	fireEvent.click(screen.getByText("Use this password anyway"));
+	await waitFor(() => expect(create.disabled).toBe(false));
+	fireEvent.click(create);
+	await waitFor(() => expect(onCreate).toHaveBeenCalledWith("password1", "", undefined));
+});

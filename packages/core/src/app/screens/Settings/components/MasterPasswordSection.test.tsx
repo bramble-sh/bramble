@@ -186,6 +186,69 @@ describe("MasterPasswordSection in a password session", () => {
 	});
 });
 
+// The new password's rules: under the floor is refused, weak needs the user's say-so, and both
+// are said in the user's language.
+describe("the new master password's rules", () => {
+	async function enter(password: string) {
+		mount();
+		fireEvent.click(screen.getByRole("button", { name: "Change" }));
+		fireEvent.change(screen.getByLabelText("Current password"), {
+			target: { value: "old-password" },
+		});
+		fireEvent.change(screen.getByLabelText("New password"), { target: { value: password } });
+		fireEvent.change(screen.getByLabelText("Confirm new password"), {
+			target: { value: password },
+		});
+		return screen.getByRole("button", { name: "Update password" }) as HTMLButtonElement;
+	}
+
+	it("refuses one under 8 characters", async () => {
+		fireEvent.click(await enter("seven77"));
+		expect(await screen.findByText("Use at least 8 characters.")).toBeTruthy();
+		expect(h.changed).toEqual([]);
+	});
+
+	it("holds a weak one until the user says to use it anyway", async () => {
+		const submit = await enter("password1");
+		expect(
+			await screen.findByText(
+				"This password is weak. Anyone who gets your vault file could crack it offline.",
+			),
+		).toBeTruthy();
+		expect(submit.disabled).toBe(true);
+		fireEvent.click(screen.getByText("Use this password anyway"));
+		await waitFor(() => expect(submit.disabled).toBe(false));
+		fireEvent.click(submit);
+		await waitFor(() => expect(h.changed).toEqual(["password1"]));
+	});
+
+	it("says both in the user's language", async () => {
+		const { messages } = await import("../../../../locales/de/messages");
+		i18n.load("de", messages);
+		i18n.activate("de");
+		try {
+			const view = mount();
+			fireEvent.click(screen.getByRole("button", { name: "Ändern" }));
+			const fields = view.container.querySelectorAll<HTMLInputElement>('input[type="password"]');
+			const [current, next, again] = [...fields] as [
+				HTMLInputElement,
+				HTMLInputElement,
+				HTMLInputElement,
+			];
+			fireEvent.change(current, { target: { value: "old-password" } });
+			fireEvent.change(next, { target: { value: "password1" } });
+			fireEvent.change(again, { target: { value: "password1" } });
+			expect(await screen.findByText(/Dieses Passwort ist schwach/)).toBeTruthy();
+			fireEvent.change(next, { target: { value: "seven77" } });
+			fireEvent.change(again, { target: { value: "seven77" } });
+			fireEvent.submit(next.closest("form") as HTMLFormElement);
+			expect(await screen.findByText("Verwenden Sie mindestens 8 Zeichen.")).toBeTruthy();
+		} finally {
+			i18n.activate("en");
+		}
+	});
+});
+
 // Pairing requires a master password, and a synced vault can pair again at any time.
 describe("turning the master password off on a synced vault", () => {
 	const toggle = () =>
