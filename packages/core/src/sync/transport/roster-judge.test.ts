@@ -98,6 +98,13 @@ describe("what one hearing can make this device store", () => {
 		expect(await hear(odd)).toBeNull();
 	});
 
+	// A member this laptop hasn't heard of yet keeps its id: another key can't claim it here.
+	it("refuses an id bound to another device's key", async () => {
+		const theirs = keyBoundId("MEMBER01");
+		expect(await hear(entry(theirs, "PHONE001"))).toBeNull();
+		expect(await hear(entry(keyBoundId("PHONE001"), "PHONE001"))).not.toBeNull();
+	});
+
 	it("refuses a name longer than any device gives itself", async () => {
 		expect(await hear(entry("phone", "PHONE001", { label: "x".repeat(65) }))).toBeNull();
 		expect(await hear(entry("phone", "PHONE001", { label: "x".repeat(64) }))).not.toBeNull();

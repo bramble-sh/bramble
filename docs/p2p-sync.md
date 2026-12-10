@@ -665,7 +665,8 @@ offline-only). Source of truth is the persisted `sync.group` roster.
   `k1-<nonce>-<tag>`, the tag being the first 16 bytes of SHA-256 over a domain string, the nonce and
   the joiner's key. The inviter checks it against the key the joiner proved in the handshake
   (`isKeyBoundId`, enroll-host `recvJoinerHello`), so only the holder of a key can join under an id
-  made for it. An older version's joiner sends a random id, which is still let in, unless the
+  made for it. The check sits in `mayEnroll`, so an entry heard from a member, or seated earlier by
+  an older version that didn't check, is held to it too. An older version's joiner sends a random id, which is still let in, unless the
   roster holds it under another key or a record names it under another key (`mayEnroll`). Once no
   supported version joins that way, refuse those ids too.
 - **A revoked device is not notified.** The tombstone can't reach it (every survivor refuses it), so

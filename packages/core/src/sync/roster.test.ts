@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AdmissionRecord } from "./admission";
+import { keyBoundId } from "./device-clock";
 import { HLC_MAX_DRIFT_MS, type Hlc } from "./hlc";
 import {
 	activeDevices,
@@ -380,6 +381,18 @@ describe("mayEnroll (a joiner's id is bound to the key it proved)", () => {
 
 	it("refuses a revoked id", () => {
 		expect(mayEnroll(roster, device("old", 200))).toBe(false);
+	});
+
+	// Checked here rather than only where a joiner introduces itself, so it holds for an entry heard
+	// from a member, or seated by an older version that let it in without checking.
+	it("refuses an id bound to another key, even one this roster hasn't heard of", () => {
+		const theirs = keyBoundId("pk-member");
+		expect(mayEnroll(roster, { ...device("x", 200), id: theirs, publicKey: "pk-attacker" })).toBe(
+			false,
+		);
+		expect(mayEnroll(roster, { ...device("x", 200), id: theirs, publicKey: "pk-member" })).toBe(
+			true,
+		);
 	});
 
 	it("refuses the id of a member it holds back, which only a record names", () => {

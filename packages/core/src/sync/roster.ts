@@ -7,6 +7,7 @@
 
 import { z } from "../zod";
 import { type AdmissionRecord, AdmissionRecordSchema, named, unionRecords } from "./admission";
+import { claimsKeyBinding, isKeyBoundId } from "./device-clock";
 import { type Tombstone, TombstoneSchema } from "./entries-payload";
 import { type Hlc, HlcSchema, isFutureStamp } from "./hlc";
 import { SIG_KEY_RE } from "./mailbox/protocol";
@@ -310,8 +311,11 @@ export function removedKeys(roster: RosterPayload): string[] {
 
 /** Whether a joiner's entry may be enrolled: a fresh id, or a member re-presenting its own key. A
  * taken id under another key would evict that member by LWW, and one a record names under another
- * key belongs to a member this roster holds back (its admitter removed, say). */
+ * key belongs to a member this roster holds back (its admitter removed, say). An id bound to a key
+ * (keyBoundId) goes only with that key, whether or not this roster has heard of its member yet:
+ * checked here, it holds for an entry heard from a member as well as for a joiner. */
 export function mayEnroll(roster: RosterPayload, entry: RosterEntry): boolean {
+	if (claimsKeyBinding(entry.id) && !isKeyBoundId(entry.id, entry.publicKey)) return false;
 	if (roster.revoked.some((t) => t.id === entry.id)) return false;
 	const held = roster.devices.find((d) => d.id === entry.id);
 	if (held && held.publicKey !== entry.publicKey) return false;
