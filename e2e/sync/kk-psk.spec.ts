@@ -2,9 +2,10 @@ import type { Page } from "@playwright/test";
 import { expect, expectPaired, gotoSync, openAdvanced, pairWithPhone, test } from "./fixtures";
 
 // Two current builds mix the group's key into their sync handshake (KKpsk2, docs/post-quantum.md).
-// Nothing on screen says so: the sync log speaks up only for an older peer, before the handshake, so
-// a log that got to "synced with" without that line ran KKpsk2. mixed-versions.spec.ts checks the
-// line does show for an older build.
+// Nothing on screen says so: the sync log speaks up only for an older peer, before the handshake,
+// and a mesh session that carries no flag fails rather than run plain KK, so a log that got to
+// "synced with" without that line ran KKpsk2. mixed-versions.spec.ts checks the line does show for
+// an older build.
 
 const synced = (page: Page) => page.getByText(/^synced with \S{8} \(.+\) ✅$/);
 const older = (page: Page) =>

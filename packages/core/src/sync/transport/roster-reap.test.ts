@@ -43,12 +43,14 @@ function pipe(localPub: string, remotePub: string) {
 			close: () => {
 				localCloses++;
 			},
+			local: true,
 		} satisfies PeerSession,
 		remote: {
 			remotePubkey: localPub,
 			initiator: remotePub < localPub,
 			channel: remoteEnd.channel,
 			close: () => {},
+			local: true,
 		} satisfies PeerSession,
 		/** Closes on the end held by the device under test — what reaping a peer does. */
 		localClosed: () => localCloses,

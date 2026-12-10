@@ -152,6 +152,7 @@ export const linkPeerSourceFor =
 				// what is true.
 				initiator: false,
 				channel,
+				local: true,
 				// Forgets this browser as a SYNC peer without touching the link itself. The same
 				// connection serves autofill, and dropping a sync peer must not cost the user fill.
 				close: () => decline(peerId, id),

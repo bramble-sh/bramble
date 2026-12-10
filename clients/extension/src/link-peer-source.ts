@@ -65,6 +65,7 @@ export function makeLinkPeerSource(
 				// The extension dials the app, so this side opened the pipe. Nothing reads it.
 				initiator: true,
 				channel,
+				local: true,
 				// Forgets the app as a SYNC peer without closing the link, which also carries
 				// autofill delegation. Losing sync must not cost the user fill. Only this peer's own:
 				// one that has gone is no refusal, and may close after the next has been offered.

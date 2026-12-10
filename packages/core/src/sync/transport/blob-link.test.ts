@@ -256,7 +256,7 @@ describe("files over the desktop link", () => {
 });
 
 describe("the handshake over the desktop link", () => {
-	it("is plain KK: neither end's peer has a peerKk", async () => {
+	it("is plain KK: both ends' peers are local, with no peerKk", async () => {
 		const f = await file(1000, 5);
 		const app = memoryBlobStore().store;
 		await app.put(f.hash, f.body);
@@ -291,6 +291,6 @@ describe("the handshake over the desktop link", () => {
 		a.stop();
 		b.stop();
 		expect(offered.map((peers) => peers.length > 0)).toEqual([true, true]);
-		expect(offered.flat().filter((peer) => peer.peerKk !== undefined)).toEqual([]);
+		expect(offered.flat().filter((peer) => !peer.local || peer.peerKk)).toEqual([]);
 	});
 });

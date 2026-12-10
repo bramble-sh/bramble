@@ -93,6 +93,7 @@ export function blobLinkDialer(transport: BlobLinkDialerTransport): PeerSource {
 				remotePubkey: APP_LABEL,
 				initiator: true,
 				channel,
+				local: true,
 				// Ends this stream only; the link itself carries entry sync and fill as well.
 				close: () => {
 					if (live?.stream === stream) live = null;
@@ -173,6 +174,7 @@ export function blobLinkListener(transport: BlobLinkListenerTransport): PeerSour
 				remotePubkey: b.peerId,
 				initiator: false,
 				channel,
+				local: true,
 				close: () => {
 					if (isCurrent()) retire(entry);
 				},

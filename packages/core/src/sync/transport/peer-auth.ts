@@ -154,10 +154,13 @@ export async function kkPskFor(groupKeyB64: string): Promise<string> {
 }
 
 /** The key to mix into the handshake with this peer: none for a build from before KKpsk2, said in
- * the log, and none off the mesh, where there is no flag to read. A current peer and no key to hand
- * is an error, never plain KK. */
+ * the log, and none on the local link. A current peer and no key to hand is an error, never plain
+ * KK, as is a session from neither the mesh nor the link. */
 function kkPsk(opts: PeerAuthOptions, peer: PeerSession, peerPub: string): string | undefined {
-	if (!peer.peerKk) return undefined;
+	if (!peer.peerKk) {
+		if (peer.local) return undefined;
+		throw new Error("a session from neither the mesh nor the local link");
+	}
 	if (peer.peerKk() >= 2) {
 		if (!opts.kkPskB64) throw new Error("no pre-shared key for a peer that speaks KKpsk2");
 		return opts.kkPskB64;

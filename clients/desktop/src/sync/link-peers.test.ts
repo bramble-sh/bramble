@@ -337,12 +337,13 @@ describe("rooms on the link", () => {
 });
 
 describe("the handshake over the link", () => {
-	it("is plain KK: a browser is offered with no peerKk", async () => {
+	it("is plain KK: a browser is offered as local, with no peerKk", async () => {
 		// The pipe never crosses a network, so there is nothing on it to record and break later.
 		h.connected = [{ peerId: "browser-a", link: 1 }];
 		const { peers } = await start();
 		fire("link-peer-connected", { peerId: "browser-b", link: 1 });
 		expect(peers.map((p) => p.remotePubkey)).toEqual(["browser-a", "browser-b"]);
+		expect(peers.map((p) => p.local)).toEqual([true, true]);
 		expect(peers.map((p) => p.peerKk)).toEqual([undefined, undefined]);
 	});
 });

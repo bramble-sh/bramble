@@ -348,12 +348,12 @@ describe("a handshake that doesn't finish", () => {
 });
 
 describe("the handshake a peer gets", () => {
-	/** Both ends authenticating, each reading the other's mesh flag as `kk` (undefined: a session
-	 * with none, as on the local link). What A's initiator and B's responder were handed. */
-	async function both(kk: number | undefined) {
+	/** Both ends authenticating, each reading the other's mesh flag as `kk`, or both on the local
+	 * link. What A's initiator and B's responder were handed. */
+	async function both(kk: number | "local") {
 		const { a, b } = peerPipe();
 		const reports: string[] = [];
-		const side = (pub: string, peer: PeerSession) => {
+		const side = (pub: string, { local: _local, ...peer }: PeerSession) => {
 			const wasm = identityWasm();
 			const starts = [
 				vi.spyOn(wasm, "handshake_start_initiator"),
@@ -368,7 +368,7 @@ describe("the handshake a peer gets", () => {
 					wasm,
 					report: (r) => reports.push(r),
 				},
-				kk === undefined ? peer : { ...peer, peerKk: () => kk },
+				kk === "local" ? { ...peer, local: true } : { ...peer, peerKk: () => kk },
 			);
 			return { authed, starts };
 		};
@@ -431,9 +431,36 @@ describe("the handshake a peer gets", () => {
 		expect(reports).toEqual(["handshake failed: no pre-shared key for a peer that speaks KKpsk2"]);
 	});
 
-	it("a session with no flag, as on the local link, gets plain KK and says nothing", async () => {
-		const { initiator, responder, reports } = await both(undefined);
+	it("a local session gets plain KK and says nothing", async () => {
+		const { initiator, responder, reports } = await both("local");
 		expect([initiator[0]?.psk, responder[0]?.psk]).toEqual([undefined, undefined]);
 		expect(reports).toEqual([]);
+	});
+
+	it("a session from neither the mesh nor the local link is an error, not plain KK", async () => {
+		const { a, b, closed } = peerPipe();
+		const { local: _local, ...unmarked } = a;
+		const wasm = identityWasm();
+		const init = vi.spyOn(wasm, "handshake_start_initiator");
+		const reports: string[] = [];
+		b.channel.send("bbbb");
+		b.channel.send("answer");
+		const result = await authenticateMember(
+			{
+				devicePrivB64: "priv-aaaa",
+				devicePubB64: "aaaa",
+				kkPskB64: "PSK",
+				roster: rosterOf(["aaaa", "bbbb"]),
+				wasm,
+				report: (r) => reports.push(r),
+			},
+			unmarked,
+		);
+		expect(result).toBeNull();
+		expect(init).not.toHaveBeenCalled();
+		expect(closed()).toBe(1);
+		expect(reports).toEqual([
+			"handshake failed: a session from neither the mesh nor the local link",
+		]);
 	});
 });

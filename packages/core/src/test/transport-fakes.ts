@@ -47,7 +47,8 @@ export function rosterOf(pubkeys: string[]): RosterPayload {
 	};
 }
 
-/** Two connected ends, "aaaa" (a) and "bbbb" (b), delivering in order. */
+/** Two connected ends, "aaaa" (a) and "bbbb" (b), delivering in order. Local, as on the desktop
+ * link: a test of the mesh's handshake sets peerKk. */
 export function peerPipe(): { a: PeerSession; b: PeerSession; closed: () => number } {
 	let closes = 0;
 	let pushA: (d: string) => void = () => {};
@@ -60,8 +61,8 @@ export function peerPipe(): { a: PeerSession; b: PeerSession; closed: () => numb
 		closes++;
 	};
 	return {
-		a: { remotePubkey: "bbbb", initiator: true, channel: endA.channel, close },
-		b: { remotePubkey: "aaaa", initiator: false, channel: endB.channel, close },
+		a: { remotePubkey: "bbbb", initiator: true, channel: endA.channel, close, local: true },
+		b: { remotePubkey: "aaaa", initiator: false, channel: endB.channel, close, local: true },
 		closed: () => closes,
 	};
 }
@@ -113,8 +114,9 @@ interface FakeMesh {
 }
 
 /** The relay mesh, for what only a relay session does, such as hearing out a device the roster
- * doesn't hold: it brings each peer handed to `dial`, as an announce would. Pass `join` and a wasm
- * from `relayWasm`; `mesh` stands in for the joined mesh's turningAway and letBack. */
+ * doesn't hold: it brings each peer handed to `dial`, as an announce would, flagged as a current
+ * build unless it has a peerKk of its own. Pass `join` and a wasm from `relayWasm`; `mesh` stands
+ * in for the joined mesh's turningAway and letBack. */
 export function fakeRelay(mesh: FakeMesh = {}): {
 	join: (opts: MeshOptions) => Promise<Stoppable & FakeMesh>;
 	dial: (peer: PeerSession) => void;
@@ -127,7 +129,8 @@ export function fakeRelay(mesh: FakeMesh = {}): {
 			for (const peer of early.splice(0)) onPeer(peer);
 			return { stop() {}, ...mesh };
 		},
-		dial: (peer) => {
+		dial: ({ local: _local, ...session }) => {
+			const peer = { ...session, peerKk: session.peerKk ?? (() => 2) };
 			if (onPeer) onPeer(peer);
 			else early.push(peer);
 		},

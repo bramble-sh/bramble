@@ -43,8 +43,11 @@ export interface PeerSession {
 	 * and is dropped for going silent; a local one's host knows the moment its pipe dies. */
 	onGone?(cb: () => void): void;
 	/** The sync handshake the peer's build speaks, from the `kk` on its relay payloads: 2 or more is
-	 * KKpsk2, 1 a build from before it. Absent off the mesh, on the local link. */
+	 * KKpsk2, 1 a build from before it. Set by the mesh on every session it hands out. */
 	peerKk?(): number;
+	/** A pipe on this machine, the desktop link: off the mesh, no flag, plain KK. A session with
+	 * neither this nor peerKk fails its handshake rather than run plain KK unsaid. */
+	local?: true;
 }
 
 export interface MeshOptions {
