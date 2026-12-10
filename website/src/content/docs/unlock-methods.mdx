@@ -6,6 +6,8 @@ kind: guide
 order: 1
 keywords:
   - unlock
+  - Too many tries
+  - wrong master password
   - lock
   - master password
   - biometrics
@@ -85,7 +87,7 @@ All of them are under **Settings → Security**, and each is set up on one devic
 
 ## Master password
 
-Your master password encrypts your vault. Bramble never stores it or sends it anywhere, so nobody can reset it for you.
+Your master password encrypts your vault. Bramble never stores it or sends it anywhere, so nobody can reset it for you.<Since commit="8d4924ad" on="android"> On Android, after five wrong tries in a row, each try waits: 30 seconds at first, doubling up to 15 minutes. Fingerprint or face unlock still works meanwhile.</Since>
 
 - A device you add starts with the master password of the device it joined from.
 - You need it to [add a device](/docs/add-a-device), connect a browser and [restore a backup](/docs/back-up-your-vault#restore-a-backup), even when you unlock another way day to day.
