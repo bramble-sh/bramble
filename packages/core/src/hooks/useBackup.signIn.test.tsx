@@ -12,7 +12,7 @@ import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
 afterEach(cleanup);
 
 const VAULT = "11111111-2222-4333-8444-555555555555";
-const SIGN_IN: PendingSignIn = { provider: "gdrive", account: "alice@example.com" };
+const SIGN_IN: PendingSignIn = { id: "s1", provider: "gdrive", account: "alice@example.com" };
 
 function makePlatform(pendingAtStart: PendingSignIn | null) {
 	const store = new Map<string, unknown>([
@@ -25,7 +25,7 @@ function makePlatform(pendingAtStart: PendingSignIn | null) {
 			pending = SIGN_IN;
 		}),
 		pendingBackupSignIn: vi.fn(async (vaultId?: string) => (vaultId === VAULT ? pending : null)),
-		settleBackupSignIn: vi.fn(async (use: boolean) => {
+		settleBackupSignIn: vi.fn(async (_id: string, use: boolean) => {
 			if (use && pending) {
 				store.set(backupTargetsKeyFor(VAULT), [
 					{ id: "t1", providerId: "gdrive", provider: "gdrive", account: pending.account },
@@ -72,9 +72,9 @@ it("names the account a sign-in ends with, and adds the target only once approve
 	expect(hook.current?.targets).toEqual([]);
 
 	await act(async () => {
-		await hook.current?.settleSignIn(true);
+		await hook.current?.settleSignIn("s1", true);
 	});
-	expect(shell.settleBackupSignIn).toHaveBeenCalledWith(true, VAULT);
+	expect(shell.settleBackupSignIn).toHaveBeenCalledWith("s1", true, VAULT);
 	expect(hook.current?.pendingSignIn).toBeNull();
 	expect(hook.current?.targets?.[0]?.account).toBe("alice@example.com");
 });
@@ -84,9 +84,9 @@ it("drops a sign-in turned down", async () => {
 	const hook = mountBackup(platform);
 	await act(async () => {});
 	await act(async () => {
-		await hook.current?.settleSignIn(false);
+		await hook.current?.settleSignIn("s1", false);
 	});
-	expect(shell.settleBackupSignIn).toHaveBeenCalledWith(false, VAULT);
+	expect(shell.settleBackupSignIn).toHaveBeenCalledWith("s1", false, VAULT);
 	expect(hook.current?.pendingSignIn).toBeNull();
 	expect(hook.current?.targets).toEqual([]);
 });

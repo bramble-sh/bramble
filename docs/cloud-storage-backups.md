@@ -1319,7 +1319,11 @@ S3 secret (VEK-wrapped, or in the OS store on desktop).
   to Google Drive as …") and only **Use this account** makes it a target; **Cancel** forgets it.
   The extension keeps it in `storage.session` under `backup.pendingSignIn:<vault id>`, its
   token VEK-sealed, and settles it only while unlocked; desktop holds the token in Rust as
-  above. A reconnect keeps the target's old credentials until the new account is approved. The
+  above. Each sign-in has an id, and settling names the one the panel showed: a sign-in that
+  has taken its place since is not the one approved or forgotten, and waits for its own answer.
+  Starting a sign-in also means one begun before it keeps nothing, however late it finishes
+  (left open in its window, tab or browser), so a stale one can't land on screen after it.
+  A reconnect keeps the target's old credentials until the new account is approved. The
   approved target keeps the account (`BackupTargetConfig.account`) and its card shows it under
   the name. Targets connected before this are not re-checked.
 - **Dropbox's port is fixed.** Dropbox matches a loopback redirect's port, so desktop signs in on

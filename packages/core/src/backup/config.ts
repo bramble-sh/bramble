@@ -90,6 +90,9 @@ export interface BackupTargetConfig extends SnapshotRecord {
  * the consent URL, and never to who signed in. `targetId` is the target a Reconnect is for.
  */
 export interface PendingSignIn {
+	/** This sign-in, as against a newer one that may replace it: settling names it, so what is kept
+	 * is what the user was shown. */
+	id: string;
 	provider: "dropbox" | "gdrive";
 	account: string;
 	targetId?: string;

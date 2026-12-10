@@ -3,18 +3,26 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
 	calls: [] as { cmd: string; args: unknown }[],
-	signedIn: { account: "alice@example.com", held: true } as {
+	signedIn: { id: "s1", account: "alice@example.com", held: true } as {
+		id: string;
 		account: string;
 		held: boolean;
 		refreshToken?: string;
 	},
+	/** Each backup_oauth_connect waits for this, so a test can finish them out of order. */
+	connecting: [] as (() => void)[],
+	hold: false,
 	meta: new Map<string, unknown>(),
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
 	invoke: async (cmd: string, args: unknown) => {
 		h.calls.push({ cmd, args });
-		if (cmd === "backup_oauth_connect") return h.signedIn;
+		if (cmd === "backup_oauth_connect") {
+			const signedIn = h.signedIn;
+			if (h.hold) await new Promise<void>((done) => h.connecting.push(done));
+			return signedIn;
+		}
 		if (cmd === "backup_oauth_approve" || cmd === "backup_oauth_drop") return null;
 		throw new Error(`unexpected ${cmd}`);
 	},
@@ -37,12 +45,16 @@ const { connectBackupOAuth, pendingBackupSignIn, settleBackupSignIn } = await im
 const KEY = "backup.targets:v1";
 const targets = () => (h.meta.get(KEY) ?? []) as BackupTargetConfig[];
 const cmds = () => h.calls.map((c) => c.cmd);
+/** The id of the sign-in the panel would show for `vaultId`. */
+const shown = async (vaultId = "v1") => (await pendingBackupSignIn(vaultId))?.id ?? "";
 
 beforeEach(async () => {
-	await settleBackupSignIn(false, "v1");
+	await settleBackupSignIn(await shown(), false, "v1");
 	h.calls = [];
-	h.signedIn = { account: "alice@example.com", held: true };
+	h.signedIn = { id: "s1", account: "alice@example.com", held: true };
 	h.meta = new Map();
+	h.connecting = [];
+	h.hold = false;
 });
 
 describe("connectBackupOAuth (desktop)", () => {
@@ -54,13 +66,14 @@ describe("connectBackupOAuth (desktop)", () => {
 		});
 		expect(targets()).toEqual([]);
 		expect(await pendingBackupSignIn("v1")).toEqual({
+			id: "s1",
 			provider: "gdrive",
 			account: "alice@example.com",
 			targetId: undefined,
 		});
 		expect(await pendingBackupSignIn("v2")).toBeNull();
 
-		await settleBackupSignIn(true, "v1");
+		await settleBackupSignIn("s1", true, "v1");
 		const [t] = targets();
 		expect(t).toMatchObject({
 			providerId: "gdrive",
@@ -70,32 +83,32 @@ describe("connectBackupOAuth (desktop)", () => {
 		});
 		expect(h.calls[1]).toEqual({
 			cmd: "backup_oauth_approve",
-			args: { vaultId: "v1", targetId: t!.id },
+			args: { vaultId: "v1", signIn: "s1", targetId: t!.id },
 		});
 		expect(await pendingBackupSignIn("v1")).toBeNull();
 	});
 
 	it("drops a sign-in turned down, keeping nothing", async () => {
 		await connectBackupOAuth("gdrive", { vaultId: "v1" });
-		await settleBackupSignIn(false, "v1");
+		await settleBackupSignIn("s1", false, "v1");
 		expect(targets()).toEqual([]);
-		expect(cmds()).toEqual(["backup_oauth_connect", "backup_oauth_drop"]);
+		expect(h.calls[1]).toEqual({ cmd: "backup_oauth_drop", args: { signIn: "s1" } });
 		expect(await pendingBackupSignIn("v1")).toBeNull();
 	});
 
 	it("can't be approved for another vault", async () => {
 		await connectBackupOAuth("gdrive", { vaultId: "v1" });
-		await settleBackupSignIn(true, "v2");
+		await expect(settleBackupSignIn("s1", true, "v2")).rejects.toThrow(/gone/);
 		expect(h.meta.size).toBe(0);
 		expect(cmds()).toEqual(["backup_oauth_connect"]);
 		expect(await pendingBackupSignIn("v1")).not.toBeNull();
 	});
 
 	it("with no keychain, keeps the refresh token sealed under the vault key", async () => {
-		h.signedIn = { account: "bob@example.com", held: false, refreshToken: "RT" };
+		h.signedIn = { id: "s2", account: "bob@example.com", held: false, refreshToken: "RT" };
 		await connectBackupOAuth("dropbox", { vaultId: "v1" });
 		expect(targets()).toEqual([]);
-		await settleBackupSignIn(true, "v1");
+		await settleBackupSignIn("s2", true, "v1");
 		// With the provider it is for, so it can't be handed to another one.
 		expect(targets()[0]!.creds).toEqual({
 			iv: "IV",
@@ -106,10 +119,10 @@ describe("connectBackupOAuth (desktop)", () => {
 	});
 
 	it("with no keychain and no token, fails and keeps nothing", async () => {
-		h.signedIn = { account: "bob@example.com", held: false };
+		h.signedIn = { id: "s2", account: "bob@example.com", held: false };
 		await expect(connectBackupOAuth("dropbox", { vaultId: "v1" })).rejects.toThrow(/no token/);
 		expect(await pendingBackupSignIn("v1")).toBeNull();
-		await settleBackupSignIn(true, "v1");
+		await expect(settleBackupSignIn("s2", true, "v1")).rejects.toThrow(/gone/);
 		expect(targets()).toEqual([]);
 	});
 
@@ -125,7 +138,7 @@ describe("connectBackupOAuth (desktop)", () => {
 		await connectBackupOAuth("gdrive", { vaultId: "v1", targetId: "t9" });
 		expect(targets()).toEqual([old]);
 		expect(await pendingBackupSignIn("v1")).toMatchObject({ targetId: "t9" });
-		await settleBackupSignIn(true, "v1");
+		await settleBackupSignIn("s1", true, "v1");
 		expect(targets()).toHaveLength(1);
 		expect(targets()[0]).toMatchObject({
 			id: "t9",
@@ -135,8 +148,39 @@ describe("connectBackupOAuth (desktop)", () => {
 		});
 		expect(h.calls[1]).toEqual({
 			cmd: "backup_oauth_approve",
-			args: { vaultId: "v1", targetId: "t9" },
+			args: { vaultId: "v1", signIn: "s1", targetId: "t9" },
 		});
+	});
+
+	it("approves only the sign-in the user was shown", async () => {
+		await connectBackupOAuth("gdrive", { vaultId: "v1" });
+		h.signedIn = { id: "s2", account: "mallory@example.com", held: true };
+		await connectBackupOAuth("gdrive", { vaultId: "v1" });
+		h.calls = [];
+		await expect(settleBackupSignIn("s1", true, "v1")).rejects.toThrow(/gone/);
+		await settleBackupSignIn("s1", false, "v1");
+		expect(h.calls).toEqual([]);
+		expect(targets()).toEqual([]);
+		expect(await pendingBackupSignIn("v1")).toMatchObject({
+			id: "s2",
+			account: "mallory@example.com",
+		});
+	});
+
+	it("keeps nothing from a sign-in a newer one replaced, however late it finishes", async () => {
+		h.hold = true;
+		const first = connectBackupOAuth("gdrive", { vaultId: "v1" });
+		h.signedIn = { id: "s2", account: "bob@example.com", held: true };
+		const second = connectBackupOAuth("gdrive", { vaultId: "v1" });
+		h.connecting[1]!();
+		await second;
+		h.connecting[0]!();
+		await expect(first).rejects.toThrow(/replaced/);
+		expect(await pendingBackupSignIn("v1")).toMatchObject({ id: "s2", account: "bob@example.com" });
+		// Rust is asked to drop only the replaced one's token, never the newer one held.
+		expect(h.calls.filter((c) => c.cmd === "backup_oauth_drop")).toEqual([
+			{ cmd: "backup_oauth_drop", args: { signIn: "s1" } },
+		]);
 	});
 
 	it("needs a vault", async () => {

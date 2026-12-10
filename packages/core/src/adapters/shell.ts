@@ -243,9 +243,10 @@ export interface ShellAdapter {
 	): Promise<void>;
 	/** The vault's sign-in waiting for approval, if any. Present wherever connectBackupOAuth is. */
 	pendingBackupSignIn?(vaultId?: string): Promise<PendingSignIn | null>;
-	/** Use the pending sign-in (add its target, or give the reconnected one its credentials and
-	 * account), or drop it. */
-	settleBackupSignIn?(use: boolean, vaultId?: string): Promise<void>;
+	/** Use the pending sign-in `id` (add its target, or give the reconnected one its credentials and
+	 * account), or drop it. Using one that is no longer the pending one fails, and leaves the one
+	 * that is. */
+	settleBackupSignIn?(id: string, use: boolean, vaultId?: string): Promise<void>;
 	/** Apply the page-autofill switch to open tabs now (extension only; paired with the autofillToggle
 	 * capability). Persisting the pref is the caller's job; the background reads it per query anyway,
 	 * so this only exists to drop a dropdown that is already on screen. */

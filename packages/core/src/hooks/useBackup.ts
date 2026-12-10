@@ -298,11 +298,12 @@ export function useBackup() {
 		[shell, vaultId, loadPendingSignIn],
 	);
 
+	/** Settle sign-in `id`, the one the user was shown. */
 	const settleSignIn = useCallback(
-		async (use: boolean) => {
+		async (id: string, use: boolean) => {
 			if (!shell.settleBackupSignIn) return;
 			try {
-				await shell.settleBackupSignIn(use, vaultId ?? undefined);
+				await shell.settleBackupSignIn(id, use, vaultId ?? undefined);
 			} finally {
 				await loadPendingSignIn();
 				await reload();

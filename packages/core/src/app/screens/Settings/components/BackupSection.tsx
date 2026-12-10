@@ -389,7 +389,7 @@ function SignInApproval({
 	onSettle,
 }: {
 	signIn: PendingSignIn;
-	onSettle: (use: boolean) => Promise<void>;
+	onSettle: (id: string, use: boolean) => Promise<void>;
 }) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -399,7 +399,7 @@ function SignInApproval({
 		setError(null);
 		setBusy(true);
 		try {
-			await onSettle(use);
+			await onSettle(signIn.id, use);
 		} catch (e) {
 			setError((e as Error).message);
 		} finally {

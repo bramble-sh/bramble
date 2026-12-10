@@ -39,6 +39,14 @@ import {
 import { extensionOnly, type MessageEnvelope, on } from "./router";
 import { getActiveVaultId, vaultLocked } from "./session";
 
+/** The newest sign-in started. One it replaced still finishing (left open in its window or tab)
+ * keeps nothing, so the sign-in waiting for approval is always the last one the user began. */
+let latestSignIn: string | undefined;
+
+const REPLACED = "Sign-in was replaced by a newer one.";
+/** Settling a sign-in that is no longer the pending one, e.g. a newer one has replaced it. */
+const GONE = "That sign-in is gone. Connect again.";
+
 // Reset the SW idle timer while an interactive auth is pending (under the 30s cutoff).
 function keepAlive(): () => void {
 	const id = setInterval(() => void api.runtime.getPlatformInfo().catch(() => {}), 20_000);
@@ -53,6 +61,9 @@ async function connectOAuth(message: {
 	if (!providerId || !OAUTH_PROVIDERS[providerId]) return { ok: false, error: "Unknown provider." };
 	// Wrapping the refresh token needs the VEK, so the vault must be unlocked.
 	if (vaultLocked()) return { ok: false, error: "Unlock Bramble first, then connect." };
+
+	const signInId = crypto.randomUUID();
+	latestSignIn = signInId;
 
 	const meta = OAUTH_PROVIDERS[providerId];
 	const identityRedirect = api.identity.getRedirectURL();
@@ -124,7 +135,8 @@ async function connectOAuth(message: {
 		activeVaultId,
 		sealedSecrets({ refreshToken: tokens.refreshToken }, { provider: providerId }),
 	);
-	const pending: StoredSignIn = { provider: providerId, account, targetId, creds };
+	if (latestSignIn !== signInId) return { ok: false, error: REPLACED };
+	const pending: StoredSignIn = { id: signInId, provider: providerId, account, targetId, creds };
 	await api.storage.session.set({ [pendingKey(activeVaultId)]: pending });
 	return { ok: true };
 }
@@ -152,20 +164,25 @@ on(
 		const vaultId = vaultOf((message as { payload?: { vaultId?: string } }).payload);
 		const stored = vaultId ? await storedSignIn(vaultId) : undefined;
 		if (!stored) return { ok: true, data: null };
-		const { provider, account, targetId } = stored;
-		return { ok: true, data: { provider, account, targetId } satisfies PendingSignIn };
+		const { id, provider, account, targetId } = stored;
+		return { ok: true, data: { id, provider, account, targetId } satisfies PendingSignIn };
 	}),
 );
 
 on(
 	"BACKUP_OAUTH_SETTLE",
 	extensionOnly(async (message) => {
-		const payload = (message as { payload?: { use?: boolean; vaultId?: string } }).payload;
+		const payload = (message as { payload?: { id?: string; use?: boolean; vaultId?: string } })
+			.payload;
 		const vaultId = vaultOf(payload);
 		if (!vaultId || vaultLocked()) return { ok: false, error: "Unlock Bramble first." };
 		const stored = await storedSignIn(vaultId);
+		// Only the sign-in the user was shown: a newer one that took its place waits for its own say.
+		if (!stored || stored.id !== payload?.id) {
+			return payload?.use === true ? { ok: false, error: GONE } : { ok: true };
+		}
 		await api.storage.session.remove(pendingKey(vaultId));
-		if (!stored || payload?.use !== true) return { ok: true };
+		if (payload.use !== true) return { ok: true };
 		const targetsKey = backupTargetsKeyFor(vaultId);
 		const list = (await extensionStorage.getMeta<BackupTargetConfig[]>(targetsKey)) ?? [];
 		await extensionStorage.setMeta(

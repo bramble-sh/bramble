@@ -372,6 +372,9 @@ fn account_url(p: Provider) -> String {
 /// process until then: approved, it goes to the credential store under the target's account;
 /// dropped, or replaced by a newer sign-in, it is gone.
 struct PendingToken {
+    /// Named by approve and drop, so they act on the sign-in the user was shown, never on a
+    /// newer one that replaced it.
+    id: String,
     vault_id: String,
     provider: Provider,
     refresh: Zeroizing<String>,
@@ -385,6 +388,7 @@ static PENDING_TOKEN: std::sync::Mutex<Option<PendingToken>> = std::sync::Mutex:
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OAuthSignedIn {
+    pub id: String,
     pub account: String,
     pub held: bool,
     pub refresh_token: Option<String>,
@@ -399,19 +403,23 @@ fn hold_sign_in(
 ) -> OAuthSignedIn {
     let pending = &mut *PENDING_TOKEN.lock().unwrap();
     *pending = None;
+    let id = oauth::random_state();
     if tier == secure_store::Tier::None {
         return OAuthSignedIn {
+            id,
             account,
             held: false,
             refresh_token: Some(tokens.refresh.to_string()),
         };
     }
     *pending = Some(PendingToken {
+        id: id.clone(),
         vault_id: vault_id.to_string(),
         provider,
         refresh: tokens.refresh,
     });
     OAuthSignedIn {
+        id,
         account,
         held: true,
         refresh_token: None,
@@ -429,15 +437,25 @@ fn sign_in_record(provider: Provider, refresh: &str) -> Zeroizing<String> {
     )
 }
 
-/// Keep the held sign-in for `vault_id` under `target_id`'s account.
+const SIGN_IN_GONE: &str = "That sign-in is gone. Connect again.";
+
+/// Keep held sign-in `sign_in` for `vault_id` under `target_id`'s account. Naming another sign-in
+/// leaves the held one where it is.
 fn approve_sign_in(
     vault_id: &str,
+    sign_in: &str,
     target_id: &str,
     write: impl FnOnce(&str, &str) -> Res<()>,
 ) -> Res<()> {
-    let pending = PENDING_TOKEN.lock().unwrap().take();
+    let pending = {
+        let mut held = PENDING_TOKEN.lock().unwrap();
+        if held.as_ref().is_some_and(|p| p.id != sign_in) {
+            return Err(SIGN_IN_GONE.into());
+        }
+        held.take()
+    };
     let Some(pending) = pending.filter(|p| p.vault_id == vault_id) else {
-        return Err("That sign-in is gone. Connect again.".into());
+        return Err(SIGN_IN_GONE.into());
     };
     let key = account(vault_id, target_id);
     write(&key, &sign_in_record(pending.provider, &pending.refresh))?;
@@ -530,23 +548,35 @@ pub async fn backup_oauth_connect(
     ))
 }
 
-/// The user chose the account the held sign-in names: keep its token for `target_id`.
+/// The user chose the account held sign-in `sign_in` names: keep its token for `target_id`.
 #[tauri::command]
-pub fn backup_oauth_approve(window: tauri::Window, vault_id: String, target_id: String) -> Res<()> {
+pub fn backup_oauth_approve(
+    window: tauri::Window,
+    vault_id: String,
+    sign_in: String,
+    target_id: String,
+) -> Res<()> {
     if window.label() != crate::lifetime::MAIN {
         return Err("backups run from the main window only".into());
     }
-    approve_sign_in(&vault_id, &target_id, secure_store::write)
+    approve_sign_in(&vault_id, &sign_in, &target_id, secure_store::write)
 }
 
-/// The user turned the held sign-in down.
+/// Held sign-in `sign_in` was turned down, or replaced before it could be shown.
 #[tauri::command]
-pub fn backup_oauth_drop(window: tauri::Window) -> Res<()> {
+pub fn backup_oauth_drop(window: tauri::Window, sign_in: String) -> Res<()> {
     if window.label() != crate::lifetime::MAIN {
         return Err("backups run from the main window only".into());
     }
-    PENDING_TOKEN.lock().unwrap().take();
+    drop_sign_in(&sign_in);
     Ok(())
+}
+
+fn drop_sign_in(sign_in: &str) {
+    let mut held = PENDING_TOKEN.lock().unwrap();
+    if held.as_ref().is_some_and(|p| p.id == sign_in) {
+        *held = None;
+    }
 }
 
 /// Where a target's access token is cached: its credential account, or for an inline token
@@ -1218,7 +1248,7 @@ mod tests {
         assert_eq!(signed.account, "alice@example.com");
 
         let mut written = Vec::new();
-        approve_sign_in("v1", "t1", |key, json| {
+        approve_sign_in("v1", &signed.id, "t1", |key, json| {
             written.push((key.to_string(), json.to_string()));
             Ok(())
         })
@@ -1232,16 +1262,56 @@ mod tests {
 
         // Once only, and never for another vault's targets.
         let nothing = |_: &str, _: &str| -> Res<()> { panic!("nothing is held") };
-        assert!(approve_sign_in("v1", "t1", nothing).is_err());
-        hold_sign_in(
+        assert!(approve_sign_in("v1", &signed.id, "t1", nothing).is_err());
+        let again = hold_sign_in(
             secure_store::Tier::Os,
             "v1",
             Provider::Gdrive,
             tokens("RT"),
             "a".into(),
         );
-        assert!(approve_sign_in("v2", "t1", nothing).is_err());
-        assert!(approve_sign_in("v1", "t1", nothing).is_err());
+        assert!(approve_sign_in("v2", &again.id, "t1", nothing).is_err());
+        assert!(approve_sign_in("v1", &again.id, "t1", nothing).is_err());
+    }
+
+    #[test]
+    fn approving_or_dropping_a_replaced_sign_in_leaves_the_newer_one() {
+        let _g = HELD.lock().unwrap_or_else(|e| e.into_inner());
+        let shown = hold_sign_in(
+            secure_store::Tier::Os,
+            "v1",
+            Provider::Gdrive,
+            tokens("SHOWN"),
+            "alice@example.com".into(),
+        );
+        let newer = hold_sign_in(
+            secure_store::Tier::Os,
+            "v1",
+            Provider::Gdrive,
+            tokens("NEWER"),
+            "mallory@example.com".into(),
+        );
+        assert_ne!(shown.id, newer.id);
+        let nothing = |_: &str, _: &str| -> Res<()> { panic!("not the one shown") };
+        assert!(approve_sign_in("v1", &shown.id, "t1", nothing).is_err());
+        drop_sign_in(&shown.id);
+        let mut kept = String::new();
+        approve_sign_in("v1", &newer.id, "t1", |_, json| {
+            kept = json.to_string();
+            Ok(())
+        })
+        .unwrap();
+        assert!(kept.contains("NEWER"), "{kept}");
+
+        let held = hold_sign_in(
+            secure_store::Tier::Os,
+            "v1",
+            Provider::Gdrive,
+            tokens("RT"),
+            "a".into(),
+        );
+        drop_sign_in(&held.id);
+        assert!(approve_sign_in("v1", &held.id, "t1", nothing).is_err());
     }
 
     #[test]
@@ -1254,7 +1324,7 @@ mod tests {
             tokens("OLD"),
             "a".into(),
         );
-        hold_sign_in(
+        let new = hold_sign_in(
             secure_store::Tier::Os,
             "v1",
             Provider::Dropbox,
@@ -1262,7 +1332,7 @@ mod tests {
             "b".into(),
         );
         let mut kept = String::new();
-        approve_sign_in("v1", "t1", |_, json| {
+        approve_sign_in("v1", &new.id, "t1", |_, json| {
             kept = json.to_string();
             Ok(())
         })
@@ -1294,14 +1364,14 @@ mod tests {
         assert_eq!(bearer(), "OLD-AT");
         {
             let _g = HELD.lock().unwrap_or_else(|e| e.into_inner());
-            hold_sign_in(
+            let signed = hold_sign_in(
                 secure_store::Tier::Os,
                 "v-evict",
                 Provider::Gdrive,
                 tokens("RT2"),
                 "a".into(),
             );
-            approve_sign_in("v-evict", "t-evict", |_, _| Ok(())).unwrap();
+            approve_sign_in("v-evict", &signed.id, "t-evict", |_, _| Ok(())).unwrap();
         }
         assert_eq!(bearer(), "NEW-AT");
         assert_eq!(seen.lock().unwrap().len(), 2);
@@ -1326,7 +1396,7 @@ mod tests {
         );
         assert!(!handed.held);
         assert_eq!(handed.refresh_token.as_deref(), Some("RT"));
-        assert!(approve_sign_in("v1", "t1", |_, _| panic!("nothing is held")).is_err());
+        assert!(approve_sign_in("v1", &handed.id, "t1", |_, _| panic!("nothing is held")).is_err());
     }
 
     #[test]

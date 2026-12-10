@@ -238,8 +238,8 @@ export const extensionShell: ShellAdapter = {
 		return ((await signInCall("BACKUP_OAUTH_PENDING", { vaultId })) ??
 			null) as PendingSignIn | null;
 	},
-	async settleBackupSignIn(use: boolean, vaultId?: string) {
-		await signInCall("BACKUP_OAUTH_SETTLE", { use, vaultId });
+	async settleBackupSignIn(id: string, use: boolean, vaultId?: string) {
+		await signInCall("BACKUP_OAUTH_SETTLE", { id, use, vaultId });
 	},
 	getDefaultPasswordManager: reconcileDefaultPasswordManager,
 	setDefaultPasswordManager,
