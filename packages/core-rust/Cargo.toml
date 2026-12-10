@@ -118,8 +118,9 @@ ed25519 = { version = "2", default-features = false, features = ["alloc", "pkcs8
 # See docs/p2p-sync-revocation-hardening.md, "Pairing proves the password". ---
 curve25519-dalek = { version = "4", default-features = false, features = ["alloc", "zeroize"] }
 
-# --- KDBX4 import (both layers: import runs in the main app) ---
-aes = "0.8"
+# --- KDBX4 import (both layers: import runs in the main app). `zeroize` also covers aes-gcm, which
+# has no such feature: without it every op under the VEK leaves its key schedule in memory. ---
+aes = { version = "0.8", features = ["zeroize"] }
 cbc = { version = "0.1", features = ["alloc"] }
 chacha20 = "0.9"
 flate2 = "1"        # default backend is pure-Rust miniz_oxide -> wasm-clean

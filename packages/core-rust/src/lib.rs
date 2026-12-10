@@ -208,6 +208,10 @@ fn derive_kek_hkdf(hmac_secret: &[u8]) -> Result<Zeroizing<[u8; KEY_LEN]>, Crypt
     Ok(out)
 }
 
+// An AES-256 key schedule holds the key. Without the `zeroize` feature of `aes` this fails the build.
+const fn wiped_on_drop<T: zeroize::ZeroizeOnDrop>() {}
+const _: () = wiped_on_drop::<aes_gcm::aes::Aes256>();
+
 fn aes_encrypt(key: &[u8], iv: &[u8; IV_LEN], plaintext: &[u8]) -> Result<Vec<u8>, CryptoError> {
     Aes256Gcm::new_from_slice(key)
         .map_err(|_| err("key must be 32 bytes"))?
