@@ -190,12 +190,10 @@ export function defaultOffscreen(msg: AnyMsg): OffscreenResponse {
 	switch (msg.type) {
 		case "CRYPTO_GENERATE_VEK":
 			return { ok: true, data: "VEK_GENERATED" };
-		case "CRYPTO_EXPORT_VEK":
-			return { ok: true, data: "VEK_EXPORTED" };
 		case "CRYPTO_ROTATE_VEK":
 			return { ok: true, data: "VEK_ROTATED" };
-		// Unwraps now reply {ok, vekB64}: the recovered vek rides back with the result (no separate
-		// EXPORT_VEK round-trip), and the background caches it then strips the reply to the boolean.
+		// Unwraps reply {ok, vekB64}: the background caches the recovered vek, then strips the reply
+		// to the boolean.
 		case "CRYPTO_UNWRAP_PASSWORD_SLOT":
 		case "CRYPTO_UNWRAP_WEBAUTHN_SLOT":
 			return { ok: true, data: { ok: true, vekB64: "VEK_EXPORTED" } };

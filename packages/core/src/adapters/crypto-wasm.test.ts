@@ -68,9 +68,11 @@ describe("buildCryptoAdapter", () => {
 		const wasm = fakeWasm();
 		const a = buildCryptoAdapter(asWasm(wasm));
 
-		expect(await a.generateVek()).toBe("vek");
-		expect(await a.exportVek()).toBe("exported");
-		expect(await a.rotateVek()).toBe("rotated");
+		expect(await a.generateVek()).toBeUndefined();
+		expect(wasm.generate_vek).toHaveBeenCalledOnce();
+		expect(await a.exportVek?.()).toBe("exported");
+		expect(await a.rotateVek()).toBeUndefined();
+		expect(wasm.rotate_vek).toHaveBeenCalledOnce();
 		expect(await a.isLocked()).toBe(false);
 		await a.unlockWithVek("v");
 		expect(wasm.unlock_with_vek).toHaveBeenCalledWith("v");

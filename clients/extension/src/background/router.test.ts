@@ -39,7 +39,7 @@ describe("router dispatch", () => {
 		const { handled, resp } = await bg.send({ type: "CRYPTO_GENERATE_VEK" });
 		expect(handled).toBe(true);
 		// Raw offscreen envelope, NOT re-wrapped as { ok: true, data: { ok, data } }.
-		expect(resp).toEqual({ ok: true, data: "VEK_GENERATED" });
+		expect(resp).toEqual({ ok: true, data: null });
 	});
 
 	it("wraps a thrown handler error as { ok: false, error: String(err) }", async () => {
@@ -69,7 +69,7 @@ describe("router dispatch", () => {
 	it("allows CRYPTO_* from an extension-context sender", async () => {
 		const bg = await loadBackground();
 		const { resp } = await bg.send({ type: "CRYPTO_GENERATE_VEK" }, extensionSender);
-		expect(resp).toEqual({ ok: true, data: "VEK_GENERATED" });
+		expect(resp).toEqual({ ok: true, data: null });
 	});
 
 	// The picker and the save card's Username box are extension pages framed in a web page. If
@@ -82,7 +82,7 @@ describe("router dispatch", () => {
 			tab: { id: 3 },
 			frameId: 2,
 		};
-		for (const type of ["CRYPTO_GENERATE_VEK", "CRYPTO_EXPORT_VEK", "SYNC_LOCAL_PAYLOAD"]) {
+		for (const type of ["CRYPTO_GENERATE_VEK", "CRYPTO_UNLOCK_WITH_VEK", "SYNC_LOCAL_PAYLOAD"]) {
 			const { resp } = await bg.send({ type, payload: {} }, framed);
 			expect(resp).toEqual({ ok: false, error: "forbidden" });
 		}

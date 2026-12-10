@@ -388,7 +388,7 @@ async function cryptoHandler(message: any): Promise<MessageEnvelope> {
 	}
 }
 
-// CRYPTO_* reaches the offscreen crypto host (incl. CRYPTO_EXPORT_VEK); only extension
+// CRYPTO_* reaches the offscreen crypto host (incl. decryption); only extension
 // pages may drive it, never a content script. See docs/sec-audit-7726.md (A3).
 onPrefix("CRYPTO_", extensionOnly(cryptoHandler));
 

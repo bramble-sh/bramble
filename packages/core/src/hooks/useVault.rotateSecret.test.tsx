@@ -129,7 +129,6 @@ function makePlatform(
 		rotateVek: vi.fn(async () => {
 			h.rotated++;
 			h.steps.push("rotate");
-			return b64(32);
 		}),
 		lock: vi.fn(async () => {
 			h.locks++;

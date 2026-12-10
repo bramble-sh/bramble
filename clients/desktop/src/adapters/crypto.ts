@@ -53,7 +53,8 @@ function notWired(what: string): never {
 	throw new Error(`${what} is not wired on desktop yet`);
 }
 
-export const desktopCrypto: CryptoAdapter = {
+// Pairing reads the key in this webview (../sync/transport.ts), so `exportVek` is always here.
+export const desktopCrypto: CryptoAdapter & Pick<Required<CryptoAdapter>, "exportVek"> = {
 	// Single-process, single active vault for now, so there is no per-vault VEK map to
 	// bind to (the extension needs one because its background serves every open view).
 	// See docs/multiple-vaults.md "Per-vault VEK".
@@ -63,16 +64,17 @@ export const desktopCrypto: CryptoAdapter = {
 	// while locked. buildCryptoAdapter fires the same four for the platforms built on it;
 	// this adapter is hand-written, so the four are marked individually. See ./vault-session.
 	generateVek: async () => {
-		const vek = await invoke<string>("crypto_generate_vek");
+		await invoke<void>("crypto_generate_vek");
 		markUnlocked();
-		return vek;
 	},
 	unlockWithVek: async (vekB64) => {
 		await invoke<void>("crypto_unlock_with_vek", { vekB64 });
 		markUnlocked();
 	},
 	exportVek: () => invoke<string>("crypto_export_vek"),
-	rotateVek: () => invoke<string>("crypto_rotate_vek"),
+	rotateVek: async () => {
+		await invoke<void>("crypto_rotate_vek");
+	},
 	lock: async () => {
 		await invoke<void>("crypto_lock");
 		markLocked();

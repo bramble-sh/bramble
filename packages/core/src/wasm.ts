@@ -25,10 +25,11 @@ export interface VaultCrypto {
 	is_locked(): Awaitable<boolean>;
 	lock(): Awaitable<void>;
 
-	generate_vek(): Awaitable<string>;
+	/** The WASM module returns the new key (the extension's background caches it); native returns nothing. */
+	generate_vek(): Awaitable<unknown>;
 	unlock_with_vek(vekB64: string): Awaitable<void>;
 	export_vek(): Awaitable<string>;
-	rotate_vek(): Awaitable<string>;
+	rotate_vek(): Awaitable<unknown>;
 
 	generate_salt(): Awaitable<string>;
 	generate_slot_id(): Awaitable<string>;

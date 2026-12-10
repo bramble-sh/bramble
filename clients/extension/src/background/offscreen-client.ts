@@ -129,9 +129,9 @@ const SCOPED_TO_STORE = new Set(["CRYPTO_FILE_SEAL", "CRYPTO_FILE_OPEN", "CRYPTO
  * For a CRYPTO_* op it resolves the target vault (`message.vaultId`, else the active vault for
  * un-tagged legacy callers, removed in increment 6) and:
  *  - USE-VEK: injects that vault's vek as `payload.vekB64`; fails fast when the vault is locked.
- *  - SET-VEK (generate/rotate/unwrap): forwards, then caches the returned vek under the id;
- *    unwrap replies `{ok, vekB64}` and is stripped back to the plain boolean callers expect.
- *  - Map-only (export / is-locked / unlock-with-vek): answered from the store, no offscreen trip.
+ *  - SET-VEK (generate/rotate/unwrap): forwards, then caches the returned vek under the id. The
+ *    caller never gets it: generate/rotate answer null, the unwraps a plain boolean.
+ *  - Map-only (is-locked / unlock-with-vek): answered from the store, no offscreen trip.
  *  - Lock: forwarded once to zeroize the scratch slot; the map entry is dropped by session.ts's
  *    lock taxonomy. Non-CRYPTO_* messages (SYNC_*, clipboard, qr) pass through untouched.
  * The offscreen retains no key state, so there is no re-injection on document recreation.
@@ -149,10 +149,6 @@ export async function sendToOffscreen(
 		(await vekStore.resolveActiveVaultId());
 
 	// Map-only ops: answered from the store, no offscreen round-trip.
-	if (type === "CRYPTO_EXPORT_VEK") {
-		const vek = vaultId !== null ? vekStore.getVek(vaultId) : null;
-		return vek !== null ? { ok: true, data: vek } : { ok: false, error: "vault locked" };
-	}
 	if (type === "CRYPTO_IS_LOCKED") {
 		return { ok: true, data: !(vaultId !== null && vekStore.hasVek(vaultId)) };
 	}
@@ -179,16 +175,17 @@ export async function sendToOffscreen(
 		return deliver({ ...message, payload });
 	}
 
-	// SET-VEK: generate/rotate return the vek by contract (cache it, pass through); the unwraps
-	// reply {ok, vekB64} (cache the vek, strip it back to the boolean the adapter returns).
+	// SET-VEK: generate/rotate reply with the vek, the unwraps with {ok, vekB64}. Cache it and
+	// strip it: the caller is an extension page, which has no use for the key.
 	if (type === "CRYPTO_GENERATE_VEK" || type === "CRYPTO_ROTATE_VEK") {
 		const res = await deliver(message);
-		if (res.ok && typeof res.data === "string" && vaultId !== null) {
+		if (!res.ok) return res;
+		if (typeof res.data === "string" && vaultId !== null) {
 			if (!(await vekStore.setVek(vaultId, res.data, expectedVekEpoch))) {
 				return { ok: false, error: CRYPTO_SESSION_CHANGED };
 			}
 		}
-		return res;
+		return { ok: true, data: null };
 	}
 	if (type === "CRYPTO_UNWRAP_PASSWORD_SLOT" || type === "CRYPTO_UNWRAP_WEBAUTHN_SLOT") {
 		const res = await deliver(message);

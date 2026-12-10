@@ -40,9 +40,11 @@ export async function enableBiometricUnlock(
 	// dispatches every Capacitor plugin call on one serial queue, so a stall anywhere upstream
 	// surfaces here. Treat it as "a native call stopped answering", not as an accusation.
 	// A gate that holds the key natively reads it from the session itself.
-	const vek = biometric.holdsKeyNatively
-		? null
-		: await withTimeout(crypto.exportVek(), GATE_WRITE_TIMEOUT_MS, "Reading this vault's key");
+	let vek: string | null = null;
+	if (!biometric.holdsKeyNatively) {
+		if (!crypto.exportVek) throw new Error("This app can't read the vault's key");
+		vek = await withTimeout(crypto.exportVek(), GATE_WRITE_TIMEOUT_MS, "Reading this vault's key");
+	}
 	// Only bounded where the write is silent. On Android `enable` raises a BiometricPrompt and
 	// waits for a finger, so a bound here is a bound on how fast the user reaches the sensor:
 	// on device this fired after ten seconds and reported "timed out" while the prompt was still

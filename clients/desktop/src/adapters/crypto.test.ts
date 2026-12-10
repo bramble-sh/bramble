@@ -172,3 +172,12 @@ describe("desktop mailbox crypto", () => {
 		]);
 	});
 });
+
+describe("desktop vault keys", () => {
+	it("creates and rotates without taking the key back from the shell", async () => {
+		h.replies.crypto_generate_vek = "KEY";
+		h.replies.crypto_rotate_vek = "KEY";
+		expect(await desktopCrypto.generateVek()).toBeUndefined();
+		expect(await desktopCrypto.rotateVek()).toBeUndefined();
+	});
+});

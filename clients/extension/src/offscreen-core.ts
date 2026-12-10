@@ -445,6 +445,8 @@ const cryptoAdapter: CryptoAdapter = buildCryptoAdapter(getWasm);
 // fix. Cast the module to this synchronous view inside those sections and NEVER await between
 // the load and the op. See docs/multiple-vaults.md "The atomicity rule".
 type SyncVek = {
+	generate_vek(): string;
+	rotate_vek(): string;
 	unlock_with_vek(vekB64: string): void;
 	export_vek(): string;
 	wrap_vek_password(
@@ -634,6 +636,11 @@ async function dispatchCrypto(a: CryptoAdapter, type: string, payload: unknown):
 			const w = (await getWasm()) as unknown as SyncVek;
 			return withVek(w, p.vekB64, (w) => w.reseal_file_meta(p.wrappedFek, p.fekIv, p.metaJson));
 		}
+		// SET-VEK: a new vek goes to the background, which caches it and keeps it from the page.
+		case "CRYPTO_GENERATE_VEK":
+			return ((await getWasm()) as unknown as SyncVek).generate_vek();
+		case "CRYPTO_ROTATE_VEK":
+			return ((await getWasm()) as unknown as SyncVek).rotate_vek();
 		// SET-VEK unwraps: unwrap leaves the recovered vek in the slot and returns only a
 		// boolean, so unwrap + export_vek MUST be one synchronous section or the exported vek
 		// could be another op's. The background caches vekB64 and strips it back to the boolean.
@@ -666,23 +673,16 @@ async function dispatchCrypto(a: CryptoAdapter, type: string, payload: unknown):
 		}
 	}
 
-	// VEK-independent ops, plus generate/rotate (which return a fresh vek the background caches)
-	// and lock/is-locked/unlock (which the background mostly answers off the map). These stay on
-	// the shared adapter, unchanged, and match mobile.
+	// VEK-independent ops, plus lock/is-locked/unlock (which the background mostly answers off the
+	// map). These stay on the shared adapter, unchanged, and match mobile.
 	switch (type) {
 		case "CRYPTO_LOCK":
 			return a.lock().then(() => null);
 		case "CRYPTO_IS_LOCKED":
 			return a.isLocked();
 
-		case "CRYPTO_GENERATE_VEK":
-			return a.generateVek();
 		case "CRYPTO_UNLOCK_WITH_VEK":
 			return a.unlockWithVek(CryptoUnlockWithVekSchema.parse(payload).vekB64).then(() => null);
-		case "CRYPTO_EXPORT_VEK":
-			return a.exportVek();
-		case "CRYPTO_ROTATE_VEK":
-			return a.rotateVek();
 
 		case "CRYPTO_GENERATE_SALT":
 			return a.generateSalt();

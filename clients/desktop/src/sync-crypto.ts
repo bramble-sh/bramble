@@ -3,7 +3,7 @@
 // Sync runs in this webview, not in a separate host: macOS WKWebView exposes
 // RTCPeerConnection, RTCDataChannel and WebSocket, so @core's transport, relay client and
 // merge engine all run unchanged. What cannot run here is the crypto, because the VEK lives in
-// the Rust process and never crosses into the webview. So this mirrors mobile's
+// the Rust process and reaches this webview only while pairing. So this mirrors mobile's
 // `nativeSyncCrypto`: the same snake_case names @core/sync calls, each one an invoke.
 //
 // Named to match the wasm exports rather than the repo's usual camelCase on purpose. @core's

@@ -182,11 +182,10 @@ function makeCrypto(vaultId?: string): CryptoAdapter {
 			).catch(() => {});
 		},
 
-		generateVek: () => send<string>("CRYPTO_GENERATE_VEK"),
+		generateVek: () => send<void>("CRYPTO_GENERATE_VEK"),
 		unlockWithVek: (vekB64) =>
 			send("CRYPTO_UNLOCK_WITH_VEK", { vekB64 } satisfies CryptoUnlockWithVek),
-		exportVek: () => send<string>("CRYPTO_EXPORT_VEK"),
-		rotateVek: () => send<string>("CRYPTO_ROTATE_VEK"),
+		rotateVek: () => send<void>("CRYPTO_ROTATE_VEK"),
 
 		generateSalt: () => send<string>("CRYPTO_GENERATE_SALT"),
 		generateSlotId: () => send<string>("CRYPTO_GENERATE_SLOT_ID"),

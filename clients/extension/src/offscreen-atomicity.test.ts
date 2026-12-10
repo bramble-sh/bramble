@@ -10,6 +10,9 @@ const { order, stub } = vi.hoisted(() => {
 	const order: string[] = [];
 	let loaded = "";
 	const stub = {
+		generate_vek: () => "fresh",
+		rotate_vek: () => "rotated",
+		export_vek: () => "loaded",
 		unlock_with_vek: (vek: string) => {
 			loaded = vek;
 			order.push(`load:${vek}`);
@@ -77,5 +80,23 @@ describe("offscreen crypto atomicity (the no-await rule)", () => {
 				{ ok: true, data: "sealed" },
 			]);
 		}
+	});
+});
+
+describe("offscreen vault keys", () => {
+	it("hands the background a new key to cache", async () => {
+		expect(await handleHostMessage("CRYPTO_GENERATE_VEK", undefined)).toEqual({
+			ok: true,
+			data: "fresh",
+		});
+		expect(await handleHostMessage("CRYPTO_ROTATE_VEK", undefined)).toEqual({
+			ok: true,
+			data: "rotated",
+		});
+	});
+
+	it("has no message that reads the loaded key", async () => {
+		const res = await handleHostMessage("CRYPTO_EXPORT_VEK", undefined);
+		expect(res.ok).toBe(false);
 	});
 });

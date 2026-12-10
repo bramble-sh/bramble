@@ -156,7 +156,7 @@ function platform({ keepsMarks = true, secondVault = false } = {}) {
 				dekIv: "d",
 			}),
 			decryptEntries: async (ps: { ciphertext: string }[]) => ps.map((e) => e.ciphertext),
-			rotateVek: async () => zeros(32),
+			rotateVek: async () => {},
 			lock: async () => {
 				locked = true;
 			},
@@ -434,7 +434,6 @@ describe("the copy saved before", () => {
 		const stranger = vaultFile("stranger");
 		p.crypto.rotateVek = async () => {
 			files.live = stranger;
-			return zeros(32);
 		};
 		await expect(actions().rotateSecret("old")).rejects.toThrow(/nothing was changed/i);
 		expect(files.live).toBe(stranger);
@@ -454,7 +453,6 @@ describe("the copy saved before", () => {
 		const stranger = vaultFile("stranger");
 		p.crypto.rotateVek = async () => {
 			files.live = stranger;
-			return zeros(32);
 		};
 		await expect(actions().rotateSecret("old")).rejects.toThrow(/nothing was changed/i);
 		expect(files.live).toBe(stranger);
