@@ -16,6 +16,8 @@ keywords:
   - Touch ID
   - fingerprint
   - Windows Hello
+  - Windows Hello on this PC can't unlock your vault
+  - Windows 11 25H2
   - Apple Watch
   - unlock with Apple Watch
   - Touch ID or Apple Watch
@@ -68,7 +70,7 @@ keywords:
   - unlock with my face
   - Face ID stopped working
   - Touch ID not working
-updatedDate: 2026-12-05
+updatedDate: 2026-12-09
 ---
 
 Every vault has a master password, and it unlocks your vault on any device. Each device can add a faster way in, and <Since commit="c579d420">an emergency code</Since><Until commit="c579d420">a recovery code</Until> gets you back in if you forget the password.
@@ -111,6 +113,8 @@ Your phone's secure hardware keeps the key, so this works on that phone only. Yo
 1. Open **Settings → Security**. Under **Tap to unlock**, choose **Add**.
 2. Choose **This device** and confirm with Touch ID or Windows Hello.
 3. If your computer asks where to save the passkey, choose **iCloud Keychain** or **Windows Hello**. A passkey saved in the browser can't unlock your vault.
+
+On Windows, this needs Windows 11 version 25H2 with its latest updates. On older versions, use a security key instead. Windows Hello in the desktop app doesn't need this update.
 
 It works in that browser only. Set it up in each browser you use.
 
