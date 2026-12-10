@@ -1,6 +1,7 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test } from "./fixtures";
 import {
 	createVault,
@@ -26,11 +27,13 @@ const fixture = (name: string) =>
 // Fixture passwords are "123456" (see the fixtures commit that repassworded them).
 const PASSWORD = "123456";
 
-/** Pick a provider card on the import screen and hand it a file. */
+/** Pick a provider card on the import screen and hand it a file: a fixture name or a full path. */
 async function chooseProvider(page: import("@playwright/test").Page, label: RegExp, file: string) {
 	const card = page.locator("label").filter({ hasText: label }).first();
 	await expect(card).toBeVisible();
-	await card.locator('input[type="file"]').setInputFiles(fixture(file));
+	await card
+		.locator('input[type="file"]')
+		.setInputFiles(path.isAbsolute(file) ? file : fixture(file));
 	return card;
 }
 
@@ -135,6 +138,42 @@ test("imports folders as tags and leaves the Recycle Bin out", async ({ context,
 	await search.fill("#servers");
 	await expect(popup.getByText("1 item", { exact: true })).toBeVisible();
 	await expect(popup.getByText("Build server", { exact: true })).toBeVisible();
+});
+
+test("refuses a database that decompresses past 200 MB, and says so", async ({
+	context,
+	extensionId,
+}) => {
+	// Written by the WASM's own KdbxWriter: one attachment of zeros just past the ceiling, which
+	// gzip packs into a file far under the 50 MB import limit.
+	const wasmDir = path.join(dir, "../../clients/extension/public/wasm");
+	const wasm = await import(pathToFileURL(path.join(wasmDir, "vault_crypto.js")).href);
+	wasm.initSync({ module: readFileSync(path.join(wasmDir, "vault_crypto_bg.wasm")) });
+	const writer = new wasm.KdbxWriter(PASSWORD);
+	const parts: Uint8Array[] = [writer.take()];
+	const mb = new Uint8Array(1024 * 1024);
+	writer.begin_binary(201 * mb.length);
+	for (let i = 0; i < 201; i++) {
+		writer.write_binary(mb);
+		parts.push(writer.take());
+	}
+	parts.push(writer.finish([]));
+	const file = path.join(mkdtempSync(path.join(tmpdir(), "bramble-kdbx-")), "inflates.kdbx");
+	writeFileSync(file, Buffer.concat(parts));
+
+	const page = await context.newPage();
+	await createVault(page, extensionId);
+	await page.goto(`${optionsUrl(extensionId)}?screen=import`);
+	await chooseProvider(page, /KeePass \(\.kdbx\)/, file);
+	await page
+		.getByLabel(/password/i)
+		.first()
+		.fill(PASSWORD);
+	await page.getByRole("button", { name: /Open database/i }).click();
+
+	await expect(
+		page.getByText("This database decompresses to more than 200 MB, too large to import."),
+	).toBeVisible({ timeout: 30_000 });
 });
 
 test("decodes XML entities from a KeePass XML export (#79)", async ({ context, extensionId }) => {

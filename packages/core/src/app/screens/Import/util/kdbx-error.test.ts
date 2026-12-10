@@ -18,6 +18,12 @@ describe("kdbxErrorMessage", () => {
 		expect(msg).not.toBe("Couldn't open this database.");
 	});
 
+	it("names the ceiling when the database decompresses past it", () => {
+		expect(kdbxErrorMessage(new Error("KDBX_TOO_LARGE:200MB"))).toBe(
+			"This database decompresses to more than 200 MB, too large to import.",
+		);
+	});
+
 	it("maps every other code the core emits", () => {
 		const cases: [string, string][] = [
 			["KDBX_WRONG_CREDENTIAL", "Wrong master password"],

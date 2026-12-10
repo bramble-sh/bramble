@@ -164,7 +164,9 @@ Before any payload is decrypted, the outer header is authenticated:
   timing.
 
 The body is then read as HMAC-verified blocks, decrypted (AES-CBC/Pkcs7 or
-ChaCha20), and gunzipped if compressed.
+ChaCha20), and gunzipped if compressed. Gunzipping stops at 200 MB, the zip
+importers' ceiling: a payload that inflates past it is refused as
+`KDBX_TOO_LARGE`, with its own message.
 
 ## Inner XML and what gets emitted
 

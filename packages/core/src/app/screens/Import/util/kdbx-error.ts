@@ -17,6 +17,9 @@ export function kdbxErrorMessage(err: unknown): string {
 		return "This database's key-derivation settings are heavier than Bramble will attempt. Lower the Argon2 memory or rounds in KeePassXC and save it again.";
 	if (msg.includes("KDBX_UNSUPPORTED_STREAM"))
 		return "This database uses an unsupported inner cipher.";
+	const tooLarge = /KDBX_TOO_LARGE:(\d+)MB/.exec(msg);
+	if (tooLarge)
+		return `This database decompresses to more than ${tooLarge[1]} MB, too large to import.`;
 	if (msg.includes("KDBX_NOT_KEEPASS")) return "This doesn't look like a KeePass .kdbx file.";
 	if (msg.includes("KDBX_CORRUPT")) return "This .kdbx file appears to be damaged.";
 	return "Couldn't open this database.";

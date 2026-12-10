@@ -50,6 +50,8 @@ const GROUP_KEY: &str = "Group";
 const MAX_GROUP_PATH: usize = 1024;
 /// Group levels one path reads, so unnamed groups can't make every entry walk a deep stack.
 const MAX_GROUP_LEVELS: usize = 64;
+/// The most a gzipped payload (attachments and XML together) may inflate to, as for zip imports.
+const MAX_PAYLOAD_BYTES: u64 = 200 * 1024 * 1024;
 
 /// A failure with a stable machine code the JS layer switches on to show the
 /// right message (WrongCredential keeps the user on the unlock step, the
@@ -65,6 +67,8 @@ pub enum KdbxError {
     /// KDF parameters from the file exceed our safety ceilings (OOM / hang guard). Carries the
     /// numbers so a bug report says which setting was too high instead of just "it failed".
     KdfTooExpensive { mem_kib: u64, iterations: u64 },
+    /// The payload inflates past `MAX_PAYLOAD_BYTES`.
+    TooLarge,
     Corrupt(&'static str),
 }
 
@@ -80,6 +84,7 @@ impl KdbxError {
             KdbxError::KdfTooExpensive { mem_kib, iterations } => {
                 format!("KDBX_KDF_TOO_EXPENSIVE:{mem_kib}KiB/{iterations}")
             }
+            KdbxError::TooLarge => format!("KDBX_TOO_LARGE:{}MB", MAX_PAYLOAD_BYTES >> 20),
             KdbxError::Corrupt(s) => format!("KDBX_CORRUPT:{s}"),
         }
     }
@@ -610,14 +615,22 @@ fn open_payload(file: &[u8], password: &str, keyfile: Option<&[u8]>) -> Res<Zero
 
     match compression {
         0 => Ok(payload),
-        1 => {
-            let mut gz = GzDecoder::new(&payload[..]);
-            let mut out = Zeroizing::new(Vec::new());
-            gz.read_to_end(&mut out).map_err(|_| KdbxError::Corrupt("gzip"))?;
-            Ok(out)
-        }
+        1 => inflate(&payload, MAX_PAYLOAD_BYTES),
         _ => Err(KdbxError::Corrupt("compression flag")),
     }
+}
+
+/// Gunzip `gz`, stopping one byte past `max`.
+fn inflate(gz: &[u8], max: u64) -> Res<Zeroizing<Vec<u8>>> {
+    let mut out = Zeroizing::new(Vec::new());
+    GzDecoder::new(gz)
+        .take(max + 1)
+        .read_to_end(&mut out)
+        .map_err(|_| KdbxError::Corrupt("gzip"))?;
+    if out.len() as u64 > max {
+        return Err(KdbxError::TooLarge);
+    }
+    Ok(out)
 }
 
 /// Record the attachment an entry's `<Binary>` names: `name` on the innermost entry, by `Ref`.
@@ -1630,6 +1643,30 @@ mod tests {
         let mut out = w.take();
         out.extend(w.gz.finish().unwrap().finish());
         out
+    }
+
+    #[test]
+    fn inflate_stops_past_its_limit() {
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        gz.write_all(&[7u8; 1000]).unwrap();
+        let gz = gz.finish().unwrap();
+        assert_eq!(inflate(&gz, 1000).unwrap().len(), 1000);
+        assert_eq!(inflate(&gz, 999), Err(KdbxError::TooLarge));
+        assert_eq!(inflate(&gz[..gz.len() / 2], 1000), Err(KdbxError::Corrupt("gzip")));
+    }
+
+    #[test]
+    fn a_payload_that_inflates_past_the_limit_is_too_large() {
+        let mut w = Writer::new("pw").unwrap();
+        let zeros = vec![0u8; 1 << 20];
+        for _ in 0..=(MAX_PAYLOAD_BYTES >> 20) {
+            w.write_inner(&zeros).unwrap();
+        }
+        let mut file = w.take();
+        file.extend(w.gz.finish().unwrap().finish());
+        let err = open_full(&file, "pw", None).unwrap_err();
+        assert_eq!(err, KdbxError::TooLarge);
+        assert_eq!(err.code(), "KDBX_TOO_LARGE:200MB");
     }
 
     /// Writes the e2e fixture kdbx4-groups.kdbx (password 123456): folders, Recycle Bins and
