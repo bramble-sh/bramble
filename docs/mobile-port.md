@@ -457,6 +457,15 @@ the sync device key now lives in `@aparajita/capacitor-secure-storage`; nothing 
 in evictable webview storage (one cosmetic exception: the theme pref in `localStorage`). Not yet
 stress-tested against a real WebKit purge on hardware. Original analysis follows.
 
+The sync keys (Noise device keypair, roster-signing keypair) are Keychain items of class
+`WhenUnlockedThisDeviceOnly` (`clients/mobile/src/secure-storage.ts`), like the VEK's biometric
+item: an iPhone set up from another one's backup doesn't get them, so it can't take that phone's
+place in a sync group. The group state in UserDefaults does come across, so that phone says it
+can't read its sync key and is re-paired (stop syncing, join with a new code). Items written before
+sit under the plain key name; the device-bound copy is written under `<key>.thisDevice` on first
+read, and the old item is removed only once the new one reads back, since KeychainSwift's `set`
+deletes before it adds and a failed add would lose the key.
+
 WebKit evicts script-writable storage (IndexedDB, Cache API) under storage pressure, over quota, or
 after ~7 days without interaction, and for non-browser apps the per-origin quota is only ~15% of
 disk. Whether the 7-day purge applies to an embedded WKWebView is officially undocumented and
