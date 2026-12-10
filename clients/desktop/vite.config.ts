@@ -27,6 +27,8 @@ export default defineConfig({
 	},
 	// TAURI_ENV_* is how the shell tells the frontend its platform and debug state.
 	envPrefix: ["VITE_", "TAURI_ENV_"],
+	// The import worker (core import/parse-worker.ts) is a module, as on the extension.
+	worker: { format: "es" },
 	build: {
 		outDir: "dist",
 		emptyOutDir: true,

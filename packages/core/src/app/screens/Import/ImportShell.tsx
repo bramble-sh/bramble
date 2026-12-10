@@ -17,10 +17,10 @@ import {
 	type ImportProviderInfo,
 	type ImportResult,
 	kdbxEntriesToResult,
-	parseImport,
 	tallyByType,
 } from "../../../import";
 import { BrambleFileError, DamagedAttachmentError } from "../../../import/bramble";
+import { ParseCrashed, parseOffThread } from "../../../import/parse-off-thread";
 import { tagImport } from "../../../import/tag-import";
 import { base64ToBytes } from "../../../util/bytes";
 import { splitAlreadyImported } from "../../../vault/entry-identity";
@@ -99,6 +99,9 @@ export function ImportShell({
 		void drop?.().catch(() => {});
 	}, []);
 	useEffect(() => release, [release]);
+	// The file being parsed, in its worker: leaving the screen or picking another file ends it.
+	const parsing = useRef<AbortController | null>(null);
+	useEffect(() => () => parsing.current?.abort(), []);
 	// A lock clears what an import unpacked, so a preview that outlived one would offer files
 	// that are gone. Start over instead, and say why.
 	useEffect(() => {
@@ -368,6 +371,9 @@ export function ImportShell({
 		if (!file) return;
 		setError(null);
 		setBusy(true);
+		parsing.current?.abort();
+		const parse = new AbortController();
+		parsing.current = parse;
 		try {
 			// A .bramble backup carries its attachments; only its vault is ever read whole, and
 			// that has its own ceiling (see openBackup).
@@ -382,7 +388,7 @@ export function ImportShell({
 				return;
 			}
 			const raw = p.reads === "text" ? await file.text() : new Uint8Array(await file.arrayBuffer());
-			const res = await parseImport(p.id as ImportProvider, raw, parserContext);
+			const res = await parseOffThread(p.id as ImportProvider, raw, parserContext, parse.signal);
 			if (res.imported.length === 0) {
 				// Distinguish an empty file from one where all items failed validation.
 				const noun = res.skipped === 1 ? t`item` : t`items`;
@@ -399,9 +405,18 @@ export function ImportShell({
 			}
 			setProvider(p);
 		} catch (err) {
-			setError(err instanceof Error ? err.message : t`Couldn't read this file.`);
+			if (parse.signal.aborted) return;
+			setError(
+				err instanceof Error && !(err instanceof ParseCrashed)
+					? err.message
+					: t`Couldn't read this file.`,
+			);
 		} finally {
-			setBusy(false);
+			// A newer file took over: the screen is its to settle.
+			if (parsing.current === parse) {
+				parsing.current = null;
+				setBusy(false);
+			}
 		}
 	};
 

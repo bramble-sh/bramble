@@ -14,6 +14,8 @@ export default defineConfig({
 			"@core": resolve(import.meta.dirname, "../../packages/core/src"),
 		},
 	},
+	// The import worker (core import/parse-worker.ts) is a module, as on the extension.
+	worker: { format: "es" },
 	build: {
 		outDir: "dist",
 		emptyOutDir: true,

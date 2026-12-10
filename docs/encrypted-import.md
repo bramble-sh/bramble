@@ -15,6 +15,15 @@ levels of support:
 Plain (unencrypted) exports — Bitwarden JSON, 1Password 1PUX, Proton Pass — go
 through their own parsers with no decryption step and are not covered here.
 
+Those parsers run in a module worker, one per file (`core/import/parse-off-thread.ts`,
+`parse-worker.ts`). On the extension every page of the add-on shares one thread, so a
+parse on the import page would freeze the popup with it. Leaving the screen or picking
+another file ends the worker, and the memory it took goes with it. The worker's one
+crypto call, converting a Proton passkey's PKCS#8 key, is answered by the page. A
+parser refuses a file with a plain `Error`, whose message the user sees; anything else
+(a worker that stopped, V8's "Map maximum size exceeded") shows "Couldn't read this
+file." Where no worker can start, the file is parsed on the page.
+
 Every one of them, encrypted or not, lands in the same place: `ImportShell` runs
 `splitAlreadyImported` (`core/vault/entry-identity.ts`) over the parsed entries
 before the preview, so re-importing a file adds nothing and says how many it
