@@ -1,7 +1,7 @@
 # Post-quantum protection in transit
 
-Status: design, not built (2026-12-09). Phase 1 blocks the next release of any app: it fixes the
-short pairing code (9c93d0eec), which is on main and unreleased.
+Status: design, not built (2026-12-09). Phases 1 and 2 ship together in the next release. Phase 1
+blocks it: it fixes the short pairing code (9c93d0eec), which is on main and unreleased.
 
 Someone who records Bramble's traffic today and has a quantum computer later can break X25519, the
 key agreement under every Noise handshake and every WebRTC DTLS session ("harvest now, decrypt
@@ -188,10 +188,13 @@ Both docs say so as of this one.
 
 ## Order
 
-1. Phase 1, before the next release that includes 9c93d0eec. The internal beta AppImage speaks v1
-   and stops meeting new builds, so a new beta build if testing goes on.
-2. Phase 2, in any release after it.
-3. Phase 3 is the two design changes above, already made.
+1. Phases 1 and 2 ship together, in the next release that includes 9c93d0eec.
+2. Phase 1 is built and lands on main first. Phase 2's protection rests on the group key never
+   crossing under X25519 alone, which a short-code pairing does until Phase 1 lands. A release cut
+   in between still carries the short code safely.
+3. The internal beta AppImage speaks v1 and stops meeting new builds, so a new beta build if testing
+   goes on.
+4. Phase 3 is the two design changes above, already made.
 
 Nobody sees anything new in any phase, so no help article changes. Issue #293 asked for this; its
 reply promised a look at the sync handshake, so it gets a comment once Phase 2 ships.
