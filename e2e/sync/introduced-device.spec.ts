@@ -207,16 +207,26 @@ test("a released build that was away hears out a device this build added, and le
 		await page.locator("#root").waitFor();
 		const away = { context: older.context, page, extensionId: older.extensionId };
 		const first = await newcomerWhileAway(away, ext2, mobile);
-		// Its own words for the row may differ from this build's: the button is the same.
+		// Its Settings words the rows differ from this build's (no "Options for" before the redesign):
+		// the button is the same, and the roster it stores says who is in.
 		const sync = await syncSettings(away);
 		await sync.getByRole("button", { name: /^Let .+ in$/ }).click({ timeout: 90_000 });
-		await expectPaired(sync, 3, 30_000);
+		await expect(sync.getByText(/^Synced( |$)/)).toBeVisible({ timeout: 30_000 });
+		await expect.poll(() => sync.evaluate(rosterSize), { timeout: 30_000 }).toBe(3);
 		await syncsWith(first, ext2);
 	} finally {
 		await older.context.close();
 		rmSync(older.profileDir, { recursive: true, force: true });
 	}
 });
+
+/** How many devices the stored group's roster holds, read from an extension page. */
+async function rosterSize(): Promise<number> {
+	const all = await chrome.storage.local.get(null);
+	const key = Object.keys(all).find((k) => k.startsWith("sync.group"));
+	const group = key ? (all[key] as { roster?: { devices?: unknown[] } }) : undefined;
+	return group?.roster?.devices?.length ?? 0;
+}
 
 /** The keys of the stored admission states, read from an extension page. */
 async function admissionKeys(): Promise<string[]> {
