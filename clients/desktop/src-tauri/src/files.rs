@@ -407,7 +407,8 @@ pub(crate) mod ops {
     }
 
     /// A name safe as one path segment. The sealed name is shown to the user, so it can hold
-    /// anything; a separator would become a folder and `..` would climb out of it.
+    /// anything; a separator would become a folder and `..` would climb out of it. Windows drops
+    /// trailing dots and spaces, and takes `NUL.txt` or `COM1` for a device, not a file.
     pub fn file_name_for(name: &str) -> String {
         let cleaned: String = name
             .chars()
@@ -418,11 +419,32 @@ pub(crate) mod ops {
                 c => c,
             })
             .collect();
-        let cleaned = cleaned.trim().trim_start_matches('.').to_string();
+        let cleaned = cleaned
+            .trim()
+            .trim_start_matches('.')
+            .trim_end_matches(['.', ' '])
+            .to_string();
         if cleaned.is_empty() {
             "attachment".into()
+        } else if is_windows_device(&cleaned) {
+            format!("_{cleaned}")
         } else {
             cleaned
+        }
+    }
+
+    /// CON, PRN, AUX, NUL, COM0-9 and LPT0-9 (with or without an extension), in any case.
+    fn is_windows_device(name: &str) -> bool {
+        let stem = name.split('.').next().unwrap_or(name).trim_end().to_ascii_uppercase();
+        match stem.as_str() {
+            "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" => true,
+            s => {
+                (s.starts_with("COM") || s.starts_with("LPT"))
+                    && matches!(
+                        s[3..].chars().collect::<Vec<_>>().as_slice(),
+                        ['0'..='9' | '\u{B9}' | '\u{B2}' | '\u{B3}']
+                    )
+            }
         }
     }
 
@@ -616,8 +638,9 @@ pub(crate) mod ops {
             "bmp" => h.starts_with(b"BM"),
             "tif" | "tiff" => h.starts_with(b"II*\0") || h.starts_with(b"MM\0*"),
             "txt" | "md" => is_plain_text(h),
-            // The macro-free Office and OpenDocument formats, all zip containers.
-            "docx" | "xlsx" | "pptx" | "odt" | "ods" | "odp" => h.starts_with(b"PK\x03\x04"),
+            // The macro-free Office formats, zip containers. OpenDocument files can carry macros
+            // under the same extensions, so they are shown in their folder.
+            "docx" | "xlsx" | "pptx" => h.starts_with(b"PK\x03\x04"),
             _ => false,
         })
     }
@@ -1203,6 +1226,16 @@ mod tests {
         assert_eq!(ops::file_name_for("   "), "attachment");
         assert_eq!(ops::file_name_for("ok name.pdf"), "ok name.pdf");
         assert_eq!(ops::file_name_for("bad\u{0}name"), "bad_name");
+        assert_eq!(ops::file_name_for("NUL.txt"), "_NUL.txt");
+        assert_eq!(ops::file_name_for("com1"), "_com1");
+        assert_eq!(ops::file_name_for("Lpt9.tar.gz"), "_Lpt9.tar.gz");
+        assert_eq!(ops::file_name_for("CON .pdf"), "_CON .pdf");
+        assert_eq!(ops::file_name_for("COM\u{B9}"), "_COM\u{B9}");
+        assert_eq!(ops::file_name_for("Console.txt"), "Console.txt");
+        assert_eq!(ops::file_name_for("COM10.txt"), "COM10.txt");
+        assert_eq!(ops::file_name_for("nullable.txt"), "nullable.txt");
+        assert_eq!(ops::file_name_for("report.pdf. ."), "report.pdf");
+        assert_eq!(ops::file_name_for("setup.exe."), "setup.exe");
     }
 
     // The seal reads only a regular file, no larger than an attachment may be, whatever path it
@@ -1284,6 +1317,10 @@ mod tests {
             "noextension",
         ] {
             assert!(!judge(name, b"%PDF-1.7\n"), "{name}");
+        }
+        // OpenDocument files can carry macros under their usual extensions.
+        for name in ["letter.odt", "sheet.ods", "slides.odp"] {
+            assert!(!judge(name, b"PK\x03\x04rest"), "{name}");
         }
     }
 

@@ -361,11 +361,12 @@ pub async fn shell_choose_save(
     if window.label() != crate::lifetime::MAIN {
         return Err("exports are saved from the main window only".into());
     }
+    // Only a name: Windows' panel takes a path in its name box as the folder to save in.
+    let name = crate::files::ops::file_name_for(&suggested_name);
     // Debug builds only: the desktop e2e saves into a folder of its own, as no one can answer
     // the panel.
     #[cfg(debug_assertions)]
     if let Ok(dir) = std::env::var("BRAMBLE_E2E_SAVE_DIR") {
-        let name = crate::files::ops::file_name_for(&suggested_name);
         return grant(Use::Write, PathBuf::from(dir).join(name)).map(Some);
     }
     let app = window.app_handle().clone();
@@ -373,7 +374,7 @@ pub async fn shell_choose_save(
     let picked = tauri::async_runtime::spawn_blocking(move || {
         app.dialog()
             .file()
-            .set_file_name(suggested_name)
+            .set_file_name(name)
             .blocking_save_file()
     })
     .await

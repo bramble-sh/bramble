@@ -502,12 +502,15 @@ with a space does.
 Desktop does the same in the Rust shell (`src-tauri/src/files.rs`): `files_open`
 decrypts to `cache/open/<uuid>/<name>` under the app cache dir, and the copies are swept
 at startup and on every lock. The sealed name is sanitized for every desktop filesystem
-first (separators, `:*?"<>|`, control characters, a leading dot, and the same invisible
-characters core drops).
+first (separators, `:*?"<>|`, control characters, a leading dot, trailing dots and
+spaces, the same invisible characters core drops, and an `_` before a Windows device
+name such as `NUL.txt`). The save panel for an export gets the same treatment, as
+Windows' panel takes a path typed in its name box as the folder to save in.
 
 Only a document or picture goes to the OS default app: PDF, the common image formats,
-plain text and the macro-free Office and OpenDocument formats, and only when its first
-bytes are what its extension says (`ops::opens_directly`). Anything else is shown in its
+plain text and the macro-free Office formats (`.docx`, `.xlsx`, `.pptx`), and only when
+its first bytes are what its extension says (`ops::opens_directly`). OpenDocument files
+can carry macros under their usual extensions, so they are shown in their folder. Anything else is shown in its
 folder instead, and the row says "Shown in its folder": a desktop's default app for an
 unknown file may run it (an `.exe`, a `.bat`, a macOS `.terminal` file). Every copy is
 also marked as downloaded, as a browser marks a download: `com.apple.quarantine` on
