@@ -59,6 +59,17 @@ export type BackupHttpResponse = HttpResponse;
  */
 export type BackupTransport = HttpTransport;
 
+/**
+ * A configured server address as requests go out under it: its origin and path, as WHATWG reads
+ * them, which is how the credentials were bound to it (credsOriginOf). Handed on as typed, a `\`
+ * or a user part can make another parser see another host: Foundation, on iOS, reads
+ * `https://a.example\@b.example` as b.example.
+ */
+export function requestBase(address: string): string {
+	const url = new URL(address);
+	return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+}
+
 /** Headers with `Authorization: Bearer`, unless there is no token (the transport adds its own). */
 export function withBearer(
 	headers: Record<string, string> | undefined,

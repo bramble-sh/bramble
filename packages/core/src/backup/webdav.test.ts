@@ -266,3 +266,21 @@ describe("keys from a listing", () => {
 		expect(calls).toHaveLength(1);
 	});
 });
+
+// The credentials are bound to the address's origin as WHATWG reads it (credsOriginOf). Sent on as
+// typed, Foundation on iOS reads `https://a.example\@b.example` as b.example.
+describe("the server address", () => {
+	it("goes out as the host the credentials are bound to, however it was written", async () => {
+		const calls = route(() => undefined);
+		for (const serverUrl of [
+			"https://cloud.example.com\\@evil.example/dav",
+			"https://user:pw@cloud.example.com/dav?x=1#y",
+		]) {
+			await createWebdavTarget({ ...CFG, serverUrl }).remove("bramble/x.bramble");
+		}
+		expect(calls.map((c) => c.url)).toEqual([
+			"https://cloud.example.com/@evil.example/dav/bramble/x.bramble",
+			"https://cloud.example.com/dav/bramble/x.bramble",
+		]);
+	});
+});

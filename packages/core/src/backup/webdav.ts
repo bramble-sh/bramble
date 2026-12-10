@@ -8,6 +8,7 @@ import {
 	type BackupTransport,
 	PART_SIZE,
 	readAll,
+	requestBase,
 	responseText,
 	type WebdavConfig,
 } from "./types";
@@ -71,7 +72,7 @@ export function createWebdavTarget(
 	cfg: WebdavConfig,
 	transport: BackupTransport = webdavSigningTransport(cfg),
 ): BackupTarget {
-	const base = `${cfg.serverUrl.replace(/\/+$/, "")}/`;
+	const base = `${requestBase(cfg.serverUrl)}/`;
 	const baseSegments = new URL(base).pathname
 		.split("/")
 		.slice(1, -1)

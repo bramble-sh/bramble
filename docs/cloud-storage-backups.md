@@ -523,6 +523,15 @@ and the move into the OS store. Changing a target's address in the form needs th
 credentials again, which also covers the OS-held case, where keeping them used to
 fail later at the pin.
 
+The origin is read with the WHATWG parser, so the request has to go where that
+parser says. iOS's Foundation reads some addresses differently: it takes
+`https://a.example\@b.example` to be `b.example`, with `a.example\` as a user
+name, while the WebView reads `a.example` with `/@b.example` as the path. So a
+target's requests are built from `requestBase` (origin and path only, in
+types.ts), and the mobile transport hands the native side the WebView's own
+reading of every address and refuses one with a login in it; NativeHttp.swift
+refuses one too.
+
 Credentials sealed before this carry no address, and a copy of them kept from
 then (a profile backup, old LevelDB pages) could be put back beside any address.
 So no backup uses that form. While the vault is open, `useOldFormBackupCreds`

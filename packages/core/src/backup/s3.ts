@@ -10,6 +10,7 @@ import {
 	MAX_LIST_PAGES,
 	PART_SIZE,
 	readAll,
+	requestBase,
 	responseText,
 	type S3Config,
 } from "./types";
@@ -77,7 +78,7 @@ export function createS3Target(
 	cfg: S3Config,
 	transport: BackupTransport = s3SigningTransport(cfg),
 ): BackupTarget {
-	const base = cfg.endpoint.replace(/\/+$/, "");
+	const base = requestBase(cfg.endpoint);
 	// Encoded exactly as SigV4 signs it (see canonicalPath), and never with a `.` or `..` segment,
 	// which the URL would resolve into another key or another bucket.
 	const objectUrl = (key: string) => {

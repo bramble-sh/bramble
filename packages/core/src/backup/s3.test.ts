@@ -290,6 +290,24 @@ describe("S3 multipart, for a backup too big for one request", () => {
 	});
 });
 
+// The credentials are bound to the endpoint's origin as WHATWG reads it (credsOriginOf). Sent on as
+// typed, Foundation on iOS reads `https://a.example\@b.example` as b.example.
+describe("the endpoint", () => {
+	it("goes out as the host the credentials are bound to, however it was written", async () => {
+		const { transport, sent } = recorder();
+		for (const endpoint of [
+			"https://s3.example.com\\@evil.example",
+			"https://u:p@s3.example.com/?x#y",
+		]) {
+			await createS3Target({ ...CFG, endpoint }, transport).remove("bramble/x.bramble");
+		}
+		expect(sent.map((r) => r.url)).toEqual([
+			"https://s3.example.com/@evil.example/mybucket/bramble/x.bramble",
+			"https://s3.example.com/mybucket/bramble/x.bramble",
+		]);
+	});
+});
+
 // A listing's keys come from whoever can write to the bucket, and one goes back out as a DELETE.
 describe("object keys", () => {
 	it("go out encoded the way they are signed, and never with a dot segment", async () => {

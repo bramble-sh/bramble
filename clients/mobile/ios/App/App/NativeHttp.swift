@@ -67,6 +67,12 @@ public class NativeHttpPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("Missing or unparseable url")
             return nil
         }
+        // The JS side hands over the WebView's own reading of the address, which never has a login
+        // in it. One that does is read differently here than where it was checked.
+        guard url.user == nil, url.password == nil else {
+            call.reject("An address with a login in it is not sent")
+            return nil
+        }
         var request = URLRequest(url: url)
         request.httpMethod = call.getString("method") ?? "GET"
         request.httpShouldHandleCookies = false

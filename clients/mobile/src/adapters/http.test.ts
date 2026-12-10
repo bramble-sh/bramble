@@ -41,6 +41,7 @@ beforeEach(() => {
 	native.send.mockResolvedValue({ status: 200, body: "" });
 	native.sendFile.mockReset();
 	native.sendFile.mockResolvedValue({ status: 201, body: "" });
+	native.download.mockReset();
 	cache.clear();
 });
 
@@ -98,6 +99,39 @@ describe("mobileHttp on a device", () => {
 		const res = await mobileHttp.send({ method: "GET", url: "https://p.example/x" });
 		expect(res.status).toBe(status);
 		expect(res.ok).toBe(ok);
+	});
+});
+
+// iOS's URL parser reads some addresses differently from the WebView's, so the native side is
+// handed the WebView's reading.
+describe("the address the native side is given", () => {
+	it("is the one the WebView reads, for a send, a file send and a download", async () => {
+		native.download.mockResolvedValue({ status: 200, sha256: "" });
+		const url = "https://cloud.example.com\\@evil.example/dav/x";
+		const wire = "https://cloud.example.com/@evil.example/dav/x";
+		await mobileHttp.send({ method: "GET", url });
+		await mobileHttp.send({
+			method: "PUT",
+			url,
+			body: { size: 1, read: vi.fn(), path: "/data/a.bin" },
+		});
+		await nativeDownload({ method: "GET", url }, "/data/b.bin");
+		for (const call of [native.send, native.sendFile, native.download]) {
+			expect(call).toHaveBeenCalledWith(expect.objectContaining({ url: wire }));
+		}
+	});
+
+	it("is refused with a user name or password in it", async () => {
+		for (const url of [
+			"https://u:p@cloud.example.com/x",
+			"https://u@cloud.example.com/x",
+			"https://:p@cloud.example.com/x",
+		]) {
+			await expect(mobileHttp.send({ method: "GET", url })).rejects.toThrow();
+			await expect(nativeDownload({ method: "GET", url }, "/data/b.bin")).rejects.toThrow();
+		}
+		expect(native.send).not.toHaveBeenCalled();
+		expect(native.download).not.toHaveBeenCalled();
 	});
 });
 
