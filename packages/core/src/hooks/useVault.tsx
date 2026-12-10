@@ -422,6 +422,9 @@ export interface VaultState {
 	/** The last lock came from leaving the app (mobile), so the unlock returns to the screen it left.
 	 * Every other lock unlocks to the list. */
 	lockedAway: boolean;
+	/** The selected vault is unlocked and its entries are the ones loaded. Unlocked alone isn't
+	 * enough: just after a switch, what is loaded is still the last vault's. */
+	vaultOpen: boolean;
 	/** Vault has at least one webauthn slot (gates the "Use security key" button). */
 	hasWebauthnSlot: boolean;
 	/** Vault has a master-password slot. False for a security-key-only vault. */
@@ -3131,6 +3134,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			isLocked,
 			lockedByUser,
 			lockedAway,
+			vaultOpen,
 			ready,
 			joining: pendingJoin !== null,
 			joinError,
@@ -3160,6 +3164,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			isLocked,
 			lockedByUser,
 			lockedAway,
+			vaultOpen,
 			ready,
 			pendingJoin,
 			joinError,

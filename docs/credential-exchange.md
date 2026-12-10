@@ -257,6 +257,11 @@ picker and it applies verbatim here.
   imported logins and passkeys are fillable. Confirm `importEntries` already triggers that path.
 - Worth a `/security-review` pass before release, focused on the token handling (a stale or replayed
   import token must not be able to pull credentials into the wrong vault when multiple vaults exist).
+- With more than one vault, the import screen asks where the transfer goes before it claims the
+  token. Picking a vault other than the open one locks the open one first (`switchVault`), and the
+  claim waits until the picked vault is the active one and `vaultOpen` (unlocked AND its entries
+  loaded): the "already in your vault" check reads whatever is loaded, so a claim made earlier
+  spent the one-shot token against the wrong vault. `ImportShell.transfer.test.tsx`.
 
 ## Phased route
 

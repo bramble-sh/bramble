@@ -60,7 +60,9 @@ export function ImportShell({
 		ready,
 		hasVault,
 		isLocked,
+		vaultOpen,
 		unlock,
+		switchVault,
 		importEntries,
 		openBrambleFile,
 		entries,
@@ -68,7 +70,7 @@ export function ImportShell({
 		describeFile,
 	} = useVault();
 	const { shell, crypto, exchange } = usePlatform();
-	const { vaults, selectVault } = useVaultRegistry();
+	const { vaults, activeId } = useVaultRegistry();
 	const { t } = useLingui();
 	const [provider, setProvider] = useState<ImportProviderInfo | null>(null);
 	const [result, setResult] = useState<ImportResult | null>(null);
@@ -128,8 +130,8 @@ export function ImportShell({
 	// unlocked the claim would otherwise win the race and import into the restored vault
 	// before we knew to ask which vault the user wanted.
 	const [transferPending, setTransferPending] = useState<boolean | null>(null);
-	const [vaultChosen, setVaultChosen] = useState(false);
-	const needsVaultChoice = transferPending === true && vaults.length > 1 && !vaultChosen;
+	const [chosenVault, setChosenVault] = useState<string | null>(null);
+	const needsVaultChoice = transferPending === true && vaults.length > 1 && chosenVault === null;
 	useEffect(() => {
 		if (!exchange) return;
 		void exchange
@@ -221,9 +223,12 @@ export function ImportShell({
 
 	const claimed = useRef(false);
 	useEffect(() => {
-		if (!exchange || !ready || isLocked || claimed.current) return;
+		// The transfer is read against what is loaded, so only once that is the destination: a vault
+		// picked below opens only after the one that was open has locked.
+		if (!exchange || !ready || !vaultOpen || claimed.current) return;
 		// Wait for the peek, then for the destination if one has to be chosen.
 		if (transferPending === null || needsVaultChoice) return;
+		if (chosenVault !== null && chosenVault !== activeId) return;
 		claimed.current = true;
 		void (async () => {
 			setBusy(true);
@@ -240,7 +245,17 @@ export function ImportShell({
 				setBusy(false);
 			}
 		})();
-	}, [exchange, ready, isLocked, transferPending, needsVaultChoice, parserContext, showResult]);
+	}, [
+		exchange,
+		ready,
+		vaultOpen,
+		transferPending,
+		needsVaultChoice,
+		chosenVault,
+		activeId,
+		parserContext,
+		showResult,
+	]);
 
 	// Wait for hydration before rendering, else we flash the wrong state.
 	if (!ready) {
@@ -263,8 +278,9 @@ export function ImportShell({
 				<Header subtitle={t`Choose the vault these items should go into`} />
 				<VaultChoiceList
 					onSelect={(id) => {
-						selectVault(id);
-						setVaultChosen(true);
+						setChosenVault(id);
+						// Lock the open vault first, so nothing is read against it.
+						if (id !== activeId) void switchVault(id).catch(() => setChosenVault(null));
 					}}
 				/>
 			</Shell>
