@@ -17,6 +17,7 @@ keywords:
   - KeePass
   - KeePassXC
   - kdbx
+  - Incorrect master password
   - .kdbx
   - .bramble
   - csv
@@ -84,10 +85,10 @@ This is the copy to keep for yourself. See [Save a backup file](/docs/back-up-yo
 Use this to move to another password manager, or to read your vault without Bramble.
 
 1. Open **Settings → Backups**. Next to **Export as KeePass**, choose **Export**.
-2. Type a **Password for the file** and **Confirm password**, then choose **Export**.
+2. <Since commit="9c324cf2">Enter your **Master password**. Then type a **Password for the file** and **Confirm password**, and choose **Export**.</Since><Until commit="9c324cf2">Type a **Password for the file** and **Confirm password**, then choose **Export**.</Until>
 3. Save the file.<Since commit="d0bee048"> Then choose **Done**.</Since>
 
-The file's password is separate from your master password. Bramble doesn't keep a copy, so without it nobody can open the file.<Since commit="d0bee048"> It needs at least 8 characters, and a weak one needs **Use this password anyway**. Delete the file once you're done with it: anyone who gets a copy can keep guessing its password.</Since>
+The file's password is separate from your master password. Bramble doesn't keep a copy, so without it nobody can open the file.<Since commit="d0bee048"> It needs at least 8 characters, and a weak one needs **Use this password anyway**. Delete the file once you're done with it: anyone who gets a copy can keep guessing its password.</Since><Since commit="9c324cf2"> Bramble asks for your master password so a device left unlocked isn't enough to export your vault. If it says **Incorrect master password**, type the one you unlock with. If you unlock with only a key, there's no field: you tap one of your keys instead.</Since>
 
 KeePass has only one kind of entry, so a few things change on the way:
 
