@@ -7,10 +7,10 @@ import { APP_ID, adbShell, expect, test } from "./fixtures";
  * outside the WebView: `dumpsys biometric` proves the OS raised a prompt, the DOM's "Verifying…"
  * proves the app asked for it unprompted.
  *
- * ONE MANUAL STEP: arming the gate needs a real fingerprint (the Keystore key is
- * `setUserAuthenticationRequired`, and a physical sensor cannot be driven from adb —
- * `cmd fingerprint fingerdown` is virtual-sensor-only). The test says when to touch and waits;
- * nothing after that needs a finger. On an emulator `adb emu finger touch 1` closes the gap.
+ * TWO TOUCHES: arming the gate and opening the vault with it, near the end, need a real fingerprint
+ * (the Keystore key is `setUserAuthenticationRequired`, and a physical sensor cannot be driven from
+ * adb — `cmd fingerprint fingerdown` is virtual-sensor-only). The test says when to touch and
+ * waits. On an emulator `adb emu finger touch 1` closes the gap.
  *
  * Device gotchas: clicks are `force`, because the soft keyboard resizes the viewport and
  * Playwright's stability check then times out on perfectly tappable buttons; and KEYCODE_BACK
@@ -107,7 +107,7 @@ test("'Unlock on open' raises the gate by itself, once, and only when it should"
 		await openSecuritySettings();
 		await expect(autoRow).toBeHidden();
 
-		// --- arm the gate (the one manual step) ---
+		// --- arm the gate (the first touch) ---
 		await page
 			.getByRole("button", { name: "Biometric unlock", exact: true })
 			.click({ force: true });
@@ -161,6 +161,13 @@ test("'Unlock on open' raises the gate by itself, once, and only when it should"
 		await pause(SETTLE_MS);
 		expect(gateIsUp()).toBe(false);
 		await expect(verifying).toBeHidden();
+
+		// --- the gate opens the vault (the second touch): the plugin loads the key itself, and the
+		// vault's contents only decrypt with the right one ---
+		await biometricButton.click({ force: true });
+		await expect.poll(gateIsUp, { timeout: 20_000 }).toBe(true);
+		console.log("\n>>> TOUCH THE FINGERPRINT SENSOR to unlock (waiting)…\n");
+		await expect(lockButton).toBeVisible({ timeout: TOUCH_TIMEOUT });
 	} finally {
 		if (created) {
 			try {

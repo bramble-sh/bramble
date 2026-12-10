@@ -371,7 +371,8 @@ vault" deletes somebody's passwords. There is no sandbox and no undo.
 Maestro taps the real app through iOS accessibility, so these flows run the native crypto core and
 native storage, and can reach system UI too. `rotate-secret.yaml` creates a vault, adds a login,
 rotates the vault's secret, checks the emergency code changed and that the login opens after a lock,
-then deletes the vault.
+then deletes the vault. `face-id-unlock.yaml` turns on Face ID, opens the vault with it twice and
+reads a login each time.
 
 ```sh
 brew tap mobile-dev-inc/tap
@@ -386,6 +387,15 @@ pnpm --filter @vault/platform-mobile build
   PROVISIONING_PROFILE_SPECIFIER=)
 xcrun simctl install booted /tmp/bramble-ios/Build/Products/Debug-iphonesimulator/App.app
 maestro --device <simulator udid> test e2e/ios/maestro/rotate-secret.yaml
+```
+
+`face-id-unlock.yaml` needs a simulator with a face enrolled, and one to show it. Maestro can't do
+either, so run this first and stop it after:
+
+```sh
+xcrun simctl spawn <udid> notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
+xcrun simctl spawn <udid> notifyutil -p com.apple.BiometricKit.enrollmentChanged
+while sleep 2; do xcrun simctl spawn <udid> notifyutil -p com.apple.BiometricKit_Sim.pearl.match; done
 ```
 
 - **Never use `clearState` or `clearKeychain` here.** The app id is the same on Android, so a flow

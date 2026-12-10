@@ -1,0 +1,71 @@
+# Creates a vault in the iOS app, turns on Face ID and opens the vault with it twice, reading a
+# login each time. The native plugin saves and loads the key by itself (docs/vek-residency-hardening.md,
+# item 4), which nothing outside the real app runs. The second unlock uses the copy the app saved
+# again after the first.
+#
+# Maestro can't show the simulator a face: e2e/README.md has the loop to run beside this flow.
+#
+# Needs an app with no vault yet. It never clears the app's data, so it can't take a real vault with
+# it: with one there, the first wait fails. It deletes the vault it made at the end.
+appId: app.bramble.mobile
+env:
+  PASSWORD: "Zx9-mQ2-vLp7-wK4-tR8"
+---
+- launchApp
+# A first start on a busy Mac can outlast Maestro's own wait.
+- extendedWaitUntil:
+    visible: "Create your vault"
+    timeout: 60000
+- tapOn: "Create your vault"
+- tapOn: "Master password"
+- inputText: ${PASSWORD}
+- tapOn: "Confirm master password"
+- inputText: ${PASSWORD}
+- tapOn: "Create vault"
+- tapOn: "I've saved it, continue"
+
+- tapOn: "Add New"
+- tapOn: "Login Add a new login"
+- tapOn: "Name"
+- inputText: "Behind Face ID"
+- tapOn: "Username or email"
+- inputText: "octocat@example.com"
+- tapOn: "Password"
+- inputText: "hunter2-c0rrect-h0rse"
+# The keyboard pushes Save off the top of the screen.
+- pressKey: Enter
+- assertVisible: "Open Behind Face ID"
+
+- tapOn: "Settings"
+- tapOn: "Security"
+- assertVisible: "Unlock your vault using Face ID, instead of your master password."
+# The row's title comes first, then its switch.
+- tapOn:
+    text: "Face ID"
+    index: 1
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- assertVisible: "Unlock your vault using Face ID."
+
+- repeat:
+    times: 2
+    commands:
+      - tapOn: "Lock vault"
+      - tapOn: "Unlock with Face ID"
+      - extendedWaitUntil:
+          visible: "Go to vault"
+          timeout: 30000
+      - tapOn: "Go to vault"
+      - tapOn: "Open Behind Face ID"
+      - assertVisible: "octocat@example.com"
+      - tapOn: "Go back"
+
+- tapOn: "Settings"
+- tapOn: "General"
+- scrollUntilVisible:
+    element: "Delete this vault"
+    centerElement: true
+- tapOn: "Delete this vault"
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- assertVisible: "Create your vault"
