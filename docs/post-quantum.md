@@ -152,9 +152,12 @@ X-Wing. One set is compiled in, and Phase 3 uses the same one.
   lower it. Peer auth runs KKpsk2 with a peer at 2 or above, and plain KK with one that never sent
   the flag.
 - **Why a relay can't downgrade it.** Payloads are signed by the peer's Nostr key and sealed under
-  the group key, so a relay can drop them but can't change or forge them. A mesh hands a peer to
-  sync only after a payload from that peer: a hello, an offer, or a relayed frame. So each side
-  has seen the other's flag before peer auth starts. A side that is wrong fails the handshake,
+  the group key, so a relay can drop them but can't change or forge them. That key is made fresh
+  for each mesh session, so a payload replayed from an earlier session, even one from before an
+  update, speaks for another key and can't lower this session's flag. A mesh hands a peer to sync
+  only after a payload from that peer: a hello, an offer, or a relayed frame, and a direct session
+  needs a fresh offer and answer signed with the session's key. So each side has seen the other's
+  flag before peer auth starts. A side that is wrong fails the handshake,
   which is retried like any failed handshake. Nothing falls back.
 - **No silent plain KK between current builds.** The PSK is a required option of peer auth, so no
   caller can forget it, and a peer at 2 or above with no PSK to hand is an error, not plain KK.
