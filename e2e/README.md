@@ -11,6 +11,9 @@ two are CI-safe.
 | `android/` | `pnpm test:e2e:android` | a device attached | the **shipped** app: uniffi Rust core, native storage |
 | `desktop-link/` | `pnpm test:e2e:desktop-link` | macOS (builds the desktop app) | the real desktop app and extension, linked over native messaging |
 
+`ios/maestro/` holds [Maestro](https://docs.maestro.dev) flows instead, because Playwright can't
+drive the iOS app. They are run by hand; see [below](#iosmaestro-the-ios-app-in-a-simulator).
+
 `perf/page-blocking.mjs` is not a suite: it is a plain script (`node
 e2e/perf/page-blocking.mjs [url]`) that loads a real site twice, once with the built Chromium
 extension and once without, and prints the difference in main-thread blocking time. It needs the
@@ -360,6 +363,38 @@ consecutive runs. A mid-test failure leaves a stray `e2e-*` vault for you to cle
 
 Anything else added here must create and delete **its own** vaults. A test that deletes "the first
 vault" deletes somebody's passwords. There is no sandbox and no undo.
+
+---
+
+## `ios/maestro/`: the iOS app in a simulator
+
+Maestro taps the real app through iOS accessibility, so these flows run the native crypto core and
+native storage, and can reach system UI too. `rotate-secret.yaml` creates a vault, adds a login,
+rotates the vault's secret, checks the emergency code changed and that the login opens after a lock,
+then deletes the vault.
+
+```sh
+brew tap mobile-dev-inc/tap
+brew trust --formula mobile-dev-inc/tap/maestro
+brew install mobile-dev-inc/tap/maestro   # plain "maestro" is an unrelated app
+bash scripts/build-crypto-ffi.sh ios
+pnpm --filter @vault/platform-mobile build
+(cd clients/mobile && npx cap sync ios)
+(cd clients/mobile/ios/App && xcodebuild build -project App.xcodeproj -scheme App \
+  -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+  ARCHS=arm64 -derivedDataPath /tmp/bramble-ios CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
+  PROVISIONING_PROFILE_SPECIFIER=)
+xcrun simctl install booted /tmp/bramble-ios/Build/Products/Debug-iphonesimulator/App.app
+maestro --device <simulator udid> test e2e/ios/maestro/rotate-secret.yaml
+```
+
+- **Never use `clearState` or `clearKeychain` here.** The app id is the same on Android, so a flow
+  run with a phone attached would wipe somebody's vaults. A flow starts from an app with no vault,
+  stops if there is one, and deletes the vault it made. One that failed part-way leaves its vault
+  behind: `xcrun simctl uninstall <udid> app.bramble.mobile`, then install again.
+- Text selectors match the whole label, not part of it: `Login` is the filter tab, and the item in
+  the Add menu is `Login Add a new login`. `maestro --device <udid> hierarchy` lists the labels.
+- The keyboard can push a form's buttons off the screen, so the flows press Enter to submit.
 
 ## The sync suite runs in CI now
 
