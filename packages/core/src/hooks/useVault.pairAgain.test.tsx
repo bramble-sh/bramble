@@ -6,6 +6,7 @@ import { encodePairingCode, INVITE_TTL_MS } from "../sync/enrollment";
 import { groupFingerprint } from "../sync/former-groups";
 import { formatShortCode } from "../sync/short-code";
 import { mountVaultActions } from "../test/vault-harness";
+import { OlderVaultFileError } from "../vault/slot-mark";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
 
 afterEach(cleanup);
@@ -75,6 +76,8 @@ function makePlatform(
 		/** The group's vault arrives but won't open: a failure past the handshake, before any write. */
 		arrivedUnreadable?: boolean;
 		restoreFails?: boolean;
+		/** The write is refused as over an older file: it writes nothing. */
+		refuseWrite?: boolean;
 		/** The other device never answers: the host says nothing at all. */
 		silentJoin?: boolean;
 		ownPayload?: object;
@@ -123,6 +126,7 @@ function makePlatform(
 		}),
 		readVaultBlob: vi.fn(async () => new Uint8Array([onDisk])),
 		writeVaultBlob: vi.fn(async (bytes: Uint8Array) => {
+			if (over.refuseWrite) throw new OlderVaultFileError("live");
 			h.writes++;
 			h.steps.push("write");
 			onDisk = bytes[0] as number;
@@ -475,6 +479,17 @@ describe("pairAgain", () => {
 		expect(h.locks).toBe(1);
 		expect((h.meta["sync.group:v1"] as { groupKey: string }).groupKey).toBe(OLD_GROUP);
 		expect(h.meta["sync.held:v1"]).toBeUndefined();
+	});
+
+	it("restores nothing when its write is refused, and goes back into its group", async () => {
+		const h = makePlatform({ refuseWrite: true });
+		const get = await actions(h);
+		const code = await codeFor([await groupFingerprint(OLD_GROUP)]);
+		await act(async () => {
+			await expect(get().pairAgain(code, "hunter2")).rejects.toThrow();
+		});
+		expect(h.steps).not.toContain("restore");
+		expect((h.meta["sync.group:v1"] as { groupKey: string }).groupKey).toBe(OLD_GROUP);
 	});
 
 	// The old group would hear from a vault under the new key: the lost device is in it.

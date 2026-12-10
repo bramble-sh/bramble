@@ -2246,7 +2246,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	/** Check a just-written password slot opens, or restore the file from before the write. Runs
 	 * inside the write lock, so the restore can't undo anyone else's save. */
 	const verifyPasswordWrite = useCallback(
-		async (password: string) => {
+		async (password: string, before: VaultBlob) => {
 			try {
 				const { blob: written } = await readDecodedBlob();
 				const writtenSlot = findPasswordSlot(written);
@@ -2261,7 +2261,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 					}));
 				if (!ok) throw new Error("password slot failed post-write verify");
 			} catch {
-				await slotGuard.undoWrite().catch(() => false);
+				await slotGuard.undoWrite(before).catch(() => false);
 				throw new Error(t`Couldn't save the master password. Please try again.`);
 			}
 		},
@@ -2282,7 +2282,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			await withVaultWriteLock(async () => {
 				const { blob } = await readDecodedBlob();
 				await storage.writeVaultBlob(encodeVaultBlob(upsertPasswordSlot(blob, slot)));
-				await verifyPasswordWrite(password);
+				await verifyPasswordWrite(password, blob);
 			});
 			await refreshSlotMetadata();
 			// The provider's copy carries the password slot: the old password must stop opening it.
@@ -2555,14 +2555,18 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 					// unlock that cannot work.
 					const slots = rotated.slots.filter((slot) => slot.kind !== SLOT_KIND_WEBAUTHN);
 					// Set before: a write snapshots the vault first, so one that throws has a backup to undo.
+					// One refused as over an older file wrote nothing.
 					wrote = true;
-					await storage.writeVaultBlob(encodeVaultBlob({ ...rotated, slots }));
+					await storage.writeVaultBlob(encodeVaultBlob({ ...rotated, slots })).catch((e) => {
+						if (e instanceof OlderVaultFileError) wrote = false;
+						throw e;
+					});
 					await verifyRekeyedVault(password);
 					rekeyed = { conflicts, manifest, settings: snapshot.settings };
 				} catch (e) {
 					console.error("[vault] rotation failed; restoring", e);
 					// Only this rotation's own write is undone: before one, the backup is the last save's.
-					if (wrote) restored = await slotGuard.undoWrite().catch(() => false);
+					if (wrote) restored = await slotGuard.undoWrite(blob).catch(() => false);
 					// The loaded key is now the new one, which the restored file knows nothing about.
 					// Locking makes the next unlock read the old key back out of the restored slots.
 					await crypto.lock().catch(() => {});
@@ -2914,14 +2918,20 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 						// A sync's merge: edits to one entry on both sides stay as versions to choose from.
 						const merged = mergeEntriesPayload(own, theirs);
 						const sealed = await crypto.encryptWithVek(encodeEntriesPayload(merged));
+						// One refused as over an older file wrote nothing.
 						run.wrote = true;
-						await storage.writeVaultBlob(
-							encodeVaultBlob({
-								...arrived,
-								entriesIv: base64ToBytes(sealed.iv),
-								entriesCiphertext: base64ToBytes(sealed.ciphertext),
-							}),
-						);
+						await storage
+							.writeVaultBlob(
+								encodeVaultBlob({
+									...arrived,
+									entriesIv: base64ToBytes(sealed.iv),
+									entriesCiphertext: base64ToBytes(sealed.ciphertext),
+								}),
+							)
+							.catch((e) => {
+								if (e instanceof OlderVaultFileError) run.wrote = false;
+								throw e;
+							});
 						await verifyRekeyedVault(password);
 						run.rekeyed = {
 							conflicts: merged.conflicts ?? [],
@@ -2935,7 +2945,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 					} catch (e) {
 						// Only this write is undone: before it, the backup is the last save's.
 						if (run.wrote) {
-							run.restored = await slotGuard.undoWrite().catch(() => false);
+							run.restored = await slotGuard.undoWrite(before).catch(() => false);
 						}
 						throw e;
 					}

@@ -88,9 +88,10 @@ export interface SlotGuard {
 	storage: StorageAdapter;
 	/** Throws OlderVaultFileError unless `blob` holds the slots this device last wrote. */
 	check(blob: Pick<VaultBlob, "slots">): Promise<void>;
-	/** Put back the copy from before this device's own write, which just failed: its slots are
-	 * the ones from before that write, and the mark goes back with them. */
-	undoWrite(): Promise<boolean>;
+	/** Put back the copy from before this device's own write, which just failed, and the mark with
+	 * it. Only a copy holding `before`'s slots, the ones read before that write: any other copy is
+	 * not the one that write saved. */
+	undoWrite(before: Pick<VaultBlob, "slots">): Promise<boolean>;
 	/** The user chose to open an older file anyway: its slots become the ones kept to. */
 	accept(copy: OlderCopy): Promise<void>;
 }
@@ -148,16 +149,21 @@ export function makeSlotGuard(
 	return {
 		storage: guarded,
 		check,
-		async undoWrite() {
-			const restored = await storage.restoreVaultFromBackup();
-			if (restored && marks && vaultId) {
-				const digest = await storage
-					.readVaultBlob()
-					.then(digestOf)
-					.catch(() => null);
-				if (digest) await settle(marks, vaultId, digest);
+		async undoWrite(before) {
+			const expected = await slotDigest(before);
+			const holdsExpected = (bytes: Promise<Uint8Array | null>) =>
+				bytes
+					.then((b) => b && digestOf(b))
+					.then((digest) => digest === expected)
+					.catch(() => false);
+			if (storage.readVaultBackup && !(await holdsExpected(storage.readVaultBackup()))) {
+				return false;
 			}
-			return restored;
+			if (!(await storage.restoreVaultFromBackup())) return false;
+			// Checked again once it's back, as the copy could have been swapped in between.
+			if (!(await holdsExpected(storage.readVaultBlob()))) return false;
+			if (marks && vaultId) await settle(marks, vaultId, expected);
+			return true;
 		},
 		async accept(copy) {
 			if (copy === "snapshot" && !(await storage.restoreVaultFromBackup())) {

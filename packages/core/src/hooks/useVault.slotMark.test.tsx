@@ -351,6 +351,40 @@ describe("the copy saved before", () => {
 		await waitFor(() => expect(state().isLocked).toBe(true));
 	});
 
+	it("isn't put back when a key rotation was refused over an older file", async () => {
+		const { actions, state, files, marks, platform: p } = await opened();
+		const mark = marks.get("v1");
+		// An older copy where the saved one goes, and another file put live mid-rotation.
+		files.bak = vaultFile("replaced");
+		const stranger = vaultFile("stranger");
+		p.crypto.rotateVek = async () => {
+			files.live = stranger;
+			return zeros(32);
+		};
+		await expect(actions().rotateSecret("old")).rejects.toThrow(/nothing was changed/i);
+		expect(files.live).toBe(stranger);
+		expect(marks.get("v1")).toBe(mark);
+		await waitFor(() => expect(state().isLocked).toBe(true));
+		await act(() =>
+			actions()
+				.unlock("replaced")
+				.catch(() => {}),
+		);
+		expect(state().isLocked).toBe(true);
+	});
+
+	it("undoes nothing when a key rotation was refused, as it wrote nothing", async () => {
+		const { actions, files, platform: p } = await opened();
+		files.bak = files.live;
+		const stranger = vaultFile("stranger");
+		p.crypto.rotateVek = async () => {
+			files.live = stranger;
+			return zeros(32);
+		};
+		await expect(actions().rotateSecret("old")).rejects.toThrow(/nothing was changed/i);
+		expect(files.live).toBe(stranger);
+	});
+
 	it("comes back with its unlock methods when a password change fails its check", async () => {
 		const { actions, state, failNextCheck } = await opened();
 		failNextCheck();

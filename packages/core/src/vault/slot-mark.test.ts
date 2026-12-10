@@ -271,10 +271,37 @@ describe("makeSlotGuard", () => {
 		const { storage, files } = fileStore(bytes(1));
 		const guard = makeSlotGuard(storage, s.marks, ID);
 		await guard.storage.writeVaultBlob(bytes(2));
-		expect(await guard.undoWrite()).toBe(true);
+		expect(await guard.undoWrite(vault(1))).toBe(true);
 		expect(files.live).toEqual(bytes(1));
 		expect(s.mark()).toEqual({ slots: await digest(1) });
 		await guard.check(vault(1));
+	});
+
+	it("puts back only a copy holding the unlock methods read before the write", async () => {
+		const s = markStore({ [ID]: await marked(1) });
+		const { storage, files } = fileStore(bytes(1));
+		const guard = makeSlotGuard(storage, s.marks, ID);
+		// An older copy in place of the saved one, and an unmarked file live: the write is refused.
+		files.bak = bytes(9);
+		files.live = bytes(8);
+		await expect(guard.storage.writeVaultBlob(bytes(2))).rejects.toThrow(OlderVaultFileError);
+		expect(await guard.undoWrite(vault(1))).toBe(false);
+		expect(files.live).toEqual(bytes(8));
+		expect(s.mark()).toEqual({ slots: await digest(1) });
+	});
+
+	it("doesn't keep to a copy swapped in as it's put back", async () => {
+		const s = markStore({ [ID]: await marked(1) });
+		const { storage, files } = fileStore(bytes(1));
+		const guard = makeSlotGuard(storage, s.marks, ID);
+		await guard.storage.writeVaultBlob(bytes(2));
+		storage.restoreVaultFromBackup = vi.fn(async () => {
+			files.live = bytes(9);
+			return true;
+		});
+		expect(await guard.undoWrite(vault(1))).toBe(false);
+		expect(s.mark()).toEqual({ slots: await digest(2) });
+		await expect(guard.check(vault(9))).rejects.toThrow(OlderVaultFileError);
 	});
 
 	it("opens an older file when the user says so", async () => {

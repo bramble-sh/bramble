@@ -85,6 +85,11 @@ mark.
   is settled by the next read either way, then settles the mark after.
 - The copy kept from before is restored only when its slots match the mark. One
   that doesn't leaves the damaged file in place until the user decides.
+- A slot change that fails its check after writing (a key rotation, a password
+  change, Pair again) puts back the copy kept from before only when it holds the
+  slots read before that write, and keeps to it only if the file then holds
+  them. A write refused as over an older file wrote nothing, so nothing is put
+  back.
 - A vault with no mark yet (one from before the mark, or a new one) is marked
   from its first read. Where the store can't be read (a Linux desktop with no
   keyring, a locked phone) nothing is checked, rather than nothing opening.
