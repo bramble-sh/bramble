@@ -206,8 +206,10 @@ raise the save card and narrow the picker's list (whose size the page can read).
 never fires, in Chromium or Firefox, is a trusted `beforeinput`, while every real insertion does:
 keys, paste, drop, an IME, dictation, an emoji picker. So the capture and the picker's typed
 filter count an `input` only when a trusted `beforeinput` on the same field came just before it
-(`content/user-input.ts`). The browser's own autofill (`insertReplacementText`) still counts for
-capture, and the capture's submit listener takes only a trusted submit.
+(`content/user-input.ts`), and only the first `input` after it: one insertion fires one of each,
+so a script insert right after a keystroke can't ride on the keystroke's `beforeinput`. The
+browser's own autofill (`insertReplacementText`) still counts for capture, and the capture's
+submit listener takes only a trusted submit.
 
 The background re-checks the pick as defense-in-depth (`authorizeFill`): on
 `AUTOFILL_SELECT` it resolves the chosen entry and, **for a login**, requires
@@ -815,6 +817,10 @@ top-right card offering to save or update.
 - An `update-login` prompt lists candidate logins whose stored password differs
   from the submitted one. More than one candidate shows a radio group. When the
   update would change a username, the card shows the one it will write.
+- Only a login saved for the capturing host itself (a leading `www.` aside) is
+  offered as an update. Any host under a site can capture a login, and its card
+  follows the tab to the site's other hosts, so a login saved for another host is
+  left to the save card's **Update existing** menu, where picking it is deliberate.
 - On `save`, an unambiguous single update-candidate is upgraded to an update;
   multiple candidates mean the user explicitly chose "Save", so it stays a new
   entry (supports multiple accounts on one site).
@@ -827,7 +833,13 @@ domain; if the page navigates away before the prompt is shown, the next page in
 that tab picks the stash back up (a sign-in on login.example.com landing on
 www.example.com). Only the tab's top frame is offered it, or may answer it, and
 it expires after five minutes, so another tab on the same site, a frame inside
-the page, or the same tab much later gets nothing. The
+the page, or the same tab much later gets nothing. A capture in a frame is drawn
+only when the tab's top page is on the same site (`sameSiteAsTop`): a page that
+frames another site's sign-in never gets that card in its own document, and the
+stash waits for the tab to reach the site. On a host other than the capturing
+one, the save card puts neither value in the page's document: the read-only
+Username box stays empty and hidden, the Username frame (which the page can't
+read) shows the username, and there is no Password row or **Show**. The
 commit itself goes through the background, which writes directly to
 `chrome.storage.local` (headless, no gesture; see [storage.md](storage.md)).
 
@@ -1246,8 +1258,9 @@ focused field) are deliberate and skip both:
   the keyboard does.
 
 The save, update and passkey card takes the same three click gates on Save,
-Update, Save as new, Unlock and save, and the passkey buttons: on screen and
-uncovered, not in its first 500 ms, and vouched for by the browser. A refused
+Update, Save as new, Unlock and save, Show, and the passkey buttons: on screen and
+uncovered, not in its first 500 ms or the 500 ms after its box last moved or
+changed size, and vouched for by the browser. A refused
 click shows "Use Tab and Enter on this page"; a key press on a focused button
 skips the vouch, as the page can't move focus into the card. Dismissing is never
 gated.

@@ -22,6 +22,7 @@ import {
 	dedupeCapture,
 	getIndexEntry,
 	hydrateAutofillIndexFromDisk,
+	sameSiteAsTop,
 	updateLoginCredentials,
 } from "./autofill-index";
 import { sendToOffscreen } from "./offscreen-client";
@@ -284,9 +285,13 @@ async function commitCornerUpdate(capture: PendingCapture, chosenEntryId: string
 	await broadcastVaultChanged();
 }
 
-/** Dedupe a capture and, if it warrants a prompt, stash it and show the corner card. */
+/** Dedupe a capture and, if it warrants a prompt, stash it and show the corner card. The card is
+ *  drawn only when the tab's top page is on the capture's site (`topIsSameSite`): a page that
+ *  frames another site's sign-in must not get that sign-in's card, values and all, in its own
+ *  document. The stash still waits for the tab to reach the site. */
 async function dispatchCornerPromptForCapture(
 	capture: PendingCapture,
+	topIsSameSite = true,
 ): Promise<CornerPromptPayload | null> {
 	const offerToSave = await getOfferToSavePref();
 	if (!offerToSave) return null;
@@ -301,6 +306,7 @@ async function dispatchCornerPromptForCapture(
 		return null;
 	}
 	await writePendingCapture(capture);
+	if (!topIsSameSite) return null;
 	// SPA path: if the page navigated away, the next load's CORNER_PROMPT_QUERY picks up the stash.
 	// Target the top frame (where the corner card renders) so the captured password never
 	// reaches a sub-frame's content script.
@@ -350,7 +356,7 @@ async function cornerPromptCapture(
 		newLogin: newLogin === true,
 		generated: generated === true,
 	};
-	const dispatched = await dispatchCornerPromptForCapture(capture);
+	const dispatched = await dispatchCornerPromptForCapture(capture, sameSiteAsTop(sender));
 	return { ok: true, data: dispatched };
 }
 

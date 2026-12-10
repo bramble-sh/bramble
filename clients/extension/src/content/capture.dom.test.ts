@@ -34,7 +34,7 @@ const {
 	resetCaptureState,
 } = await import("./capture");
 const { invalidatePageFields } = await import("./field-model");
-const { noteBeforeInput } = await import("./user-input");
+const { isUserInput, noteBeforeInput } = await import("./user-input");
 document.addEventListener = nativeAddEventListener;
 
 /** `event` as the browser would deliver it to `target`: trusted. */
@@ -285,6 +285,28 @@ describe("only the person's own typing counts as an edit", () => {
 			onSubmit();
 			expect(captures(), inputType).toHaveLength(1);
 		}
+	});
+
+	// One insertion fires one beforeinput and one input. A script insert right after a keystroke
+	// would otherwise ride on the keystroke's beforeinput and pass for the person.
+	it("counts one input per beforeinput, so a script insert after a keystroke isn't the person's", () => {
+		pass.value = "typed-by-me-1";
+		noteBeforeInput(trusted(new InputEvent("beforeinput", { inputType: "insertText" }), pass));
+		input("insertText");
+		pass.value = "Evil-Pw-0verwritten!";
+		input("insertText");
+		onSubmit();
+		expect(captures()[0]?.password).toBe("typed-by-me-1");
+	});
+
+	it("gives every listener the same answer for the one input a beforeinput vouches for", () => {
+		noteBeforeInput(trusted(new InputEvent("beforeinput", { inputType: "insertText" }), pass));
+		const first = trusted(new InputEvent("input", { inputType: "insertText" }), pass);
+		expect(isUserInput(first)).toBe(true);
+		expect(isUserInput(first)).toBe(true);
+		expect(isUserInput(trusted(new InputEvent("input", { inputType: "insertText" }), pass))).toBe(
+			false,
+		);
 	});
 
 	it("still counts the browser's own autofill", () => {

@@ -547,7 +547,7 @@ function senderUrl(sender: chrome.runtime.MessageSender): URL | null {
  * picker: hosted there, the top page can read the picker's presence and height off its own DOM.
  * From the browser's account of the sender; false whenever that account is incomplete.
  */
-function sameSiteAsTop(sender: chrome.runtime.MessageSender): boolean {
+export function sameSiteAsTop(sender: chrome.runtime.MessageSender): boolean {
 	if (sender.frameId === 0) return true;
 	try {
 		const frame = new URL(sender.origin ?? sender.url ?? "");

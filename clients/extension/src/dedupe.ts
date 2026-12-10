@@ -118,16 +118,24 @@ export function dedupeCapture(
 			Number(!sameUser(a)) - Number(!sameUser(b)) ||
 			hostSpecificity(a.hostnames, hostname) - hostSpecificity(b.hostnames, hostname),
 	);
+	// Only a login saved for this very host is offered as an update. Any host under the site can
+	// capture a login, and its card follows the tab to the site's other hosts, so one saved for
+	// another host is left to the save card's menu, where picking it is a deliberate choice.
+	const here = candidates.filter((c) => hostSpecificity(c.hostnames, hostname) === 0);
 	// A password-change page names no account, so every login is a candidate. A username does:
 	// its own logins are updates (#334).
-	if (!username.trim()) return { kind: "update", candidates };
-	const mine = candidates.filter(sameUser);
+	if (!username.trim()) {
+		return here.length > 0
+			? { kind: "update", candidates: here }
+			: { kind: "save", others: candidates };
+	}
+	const mine = here.filter(sameUser);
 	if (mine.length > 0) return { kind: "update", candidates: mine };
 	// The site's only login, saved without a username or with this password, is this account
 	// renamed or named at last. Among several, that may be another account's: the user picks.
-	const only = candidates.length === 1 ? candidates[0]! : null;
+	const only = candidates.length === 1 && here.length === 1 ? here[0]! : null;
 	if (only && (!only.username.trim() || only.password === password)) {
-		return { kind: "update", candidates };
+		return { kind: "update", candidates: here };
 	}
 	return { kind: "save", others: candidates };
 }

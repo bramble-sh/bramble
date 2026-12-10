@@ -66,6 +66,37 @@ describe("CORNER_PROMPT_CAPTURE dedupe", () => {
 		expect(shown?.tabId).toBe(5);
 	});
 
+	// A page that frames another site's sign-in would otherwise get that sign-in's card, values
+	// and all, drawn in its own document. The stash waits for the tab to reach the site.
+	it("draws no card in a top page of another site, but keeps the capture for that site", async () => {
+		const bg = await unlocked();
+		const framed = pageSender("signin.example", 5, 3);
+		framed.tab.url = "https://framer.example/";
+		const { resp } = await bg.send(
+			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "bob", password: "pw" } },
+			framed,
+		);
+		expect(resp).toEqual({ ok: true, data: null });
+		expect(bg.state.tabMessages.filter((m) => m.message.type === "CORNER_PROMPT_SHOW")).toEqual([]);
+		const { resp: later } = await bg.send(
+			{ type: "CORNER_PROMPT_QUERY" },
+			pageSender("signin.example", 5),
+		);
+		expect(later.data).toMatchObject({ kind: "save-login", username: "bob" });
+	});
+
+	it("draws the card for a frame of the top page's own site", async () => {
+		const bg = await unlocked();
+		const framed = pageSender("login.example.com", 5, 3);
+		framed.tab.url = "https://www.example.com/";
+		await bg.send(
+			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "bob", password: "pw" } },
+			framed,
+		);
+		const shown = bg.state.tabMessages.find((m) => m.message.type === "CORNER_PROMPT_SHOW");
+		expect(shown?.tabId).toBe(5);
+	});
+
 	it("suppresses an exact duplicate of a stored credential", async () => {
 		const bg = await unlocked();
 		const { resp } = await bg.send(

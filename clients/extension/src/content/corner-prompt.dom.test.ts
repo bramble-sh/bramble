@@ -165,6 +165,47 @@ describe("save and update consent", () => {
 		expect(h.sent).toEqual([updated]);
 	});
 
+	it("restarts the clock when the page moves the card", () => {
+		const root = mount(update);
+		const host = document.getElementById("bramble-corner-prompt");
+		if (!host) throw new Error("no card");
+		let y = 16;
+		vi.spyOn(host, "getBoundingClientRect").mockImplementation(
+			() => ({ x: 900, y, width: 360, height: 200 }) as DOMRect,
+		);
+		vi.advanceTimersByTime(1000);
+		// Moved under a click the page expects.
+		y = 400;
+		vi.advanceTimersByTime(50);
+		press(root, "update", 1);
+		expect(h.sent).toEqual([]);
+		vi.advanceTimersByTime(600);
+		press(root, "update", 1);
+		expect(h.sent).toEqual([updated]);
+	});
+
+	it("holds Show to the same rules, as it puts the password on screen", () => {
+		const root = mount({
+			kind: "save-login",
+			promptId: "p2",
+			hostname: "example.com",
+			locked: false,
+			username: "alice",
+			password: "pw",
+		});
+		const shown = () => root.querySelector<HTMLInputElement>("#tp-password")?.type === "text";
+		press(root, "toggle-password", 1);
+		expect(shown()).toBe(false);
+		vi.advanceTimersByTime(1000);
+		h.vouched = false;
+		press(root, "toggle-password", 1);
+		expect(shown()).toBe(false);
+		expect(root.querySelector(".tp-hint")).not.toBeNull();
+		h.vouched = true;
+		press(root, "toggle-password", 1);
+		expect(shown()).toBe(true);
+	});
+
 	it("refuses an unvouched click on a passkey card too", () => {
 		const root = mount();
 		vi.advanceTimersByTime(1000);
@@ -232,6 +273,18 @@ describe("save card username", () => {
 	const response = (extra: Record<string, unknown>) => ({
 		type: "CORNER_PROMPT_RESPONSE",
 		payload: { promptId: "p2", ...extra },
+	});
+
+	// Another host of the site (a sign-in on login. landing on www.) never had the login, so its
+	// document holds neither value; only the Username frame, which it can't read, shows it.
+	it("puts neither value in the page on another host than the one that captured it", () => {
+		const { root, box, id } = card({ ...save, hostname: "login.example.com" });
+		expect(box.value).toBe("");
+		expect(box.hidden).toBe(true);
+		expect(root.querySelector("#tp-password")).toBeNull();
+		expect(root.querySelector('[data-tp-action="toggle-password"]')).toBeNull();
+		expect(root.innerHTML).not.toContain("alice");
+		expect(handleCornerField({ id, op: "open" })).toEqual({ ok: true, data: { value: "alice" } });
 	});
 
 	it("leaves a read-only box in the page and loads the frame beside it, unseen", () => {

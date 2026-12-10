@@ -249,6 +249,46 @@ describe("dedupeCapture", () => {
 		expect(result.kind).toBe("save");
 	});
 
+	// Any host under the site can capture a login, and its card follows the tab to the site's other
+	// hosts. Only a login saved for the capturing host itself is offered as an update; the rest are
+	// left to the save card's menu.
+	describe("a capture on another host of the site", () => {
+		const real = () =>
+			login({ id: "real", hostnames: ["login.example.com"], username: "alice", password: "old" });
+
+		it("offers the site's login only through the save card's menu", () => {
+			const index = indexOf(real());
+			const typed = dedupeCapture(index, "pages.example.com", "alice", "planted");
+			expect(typed).toEqual({ kind: "save", others: [expect.objectContaining({ id: "real" })] });
+			const unnamed = dedupeCapture(index, "pages.example.com", "", "planted");
+			expect(unnamed).toEqual({ kind: "save", others: [expect.objectContaining({ id: "real" })] });
+		});
+
+		it("still knows the login is already saved, so asks nothing", () => {
+			expect(dedupeCapture(indexOf(real()), "pages.example.com", "alice", "old")).toEqual({
+				kind: "exact",
+			});
+		});
+
+		it("offers only the login saved for the host it was typed on", () => {
+			const index = indexOf(
+				real(),
+				login({ id: "here", hostnames: ["www.example.com"], username: "alice", password: "p" }),
+			);
+			const result = dedupeCapture(index, "example.com", "alice", "new");
+			expect(result.kind).toBe("update");
+			if (result.kind !== "update") throw new Error("unreachable");
+			expect(result.candidates.map((c) => c.id)).toEqual(["here"]);
+		});
+
+		it("doesn't name the site's only login as this account renamed", () => {
+			const index = indexOf(
+				login({ id: "real", hostnames: ["login.example.com"], username: "", password: "old" }),
+			);
+			expect(dedupeCapture(index, "pages.example.com", "mallory", "x").kind).toBe("save");
+		});
+	});
+
 	it("respects per-entry subdomainMatch when filtering candidates", () => {
 		// "exact" entry must not surface as a candidate on a sibling subdomain.
 		const index = indexOf(

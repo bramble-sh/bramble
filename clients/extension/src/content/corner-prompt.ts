@@ -27,6 +27,30 @@ let cornerPromptEl: HTMLElement | null = null;
 let cornerShadow: ShadowRoot | null = null;
 let currentPrompt: CornerPromptPayload | null = null;
 let cornerShownAt = 0;
+// The card's box as last seen. A page can move the card, or grow what sits above its buttons, under
+// a click it already expects, so the consent clock restarts whenever the box changes.
+let cornerBox = "";
+let cornerBoxWatch: number | null = null;
+
+function watchCornerBox(): void {
+	stopCornerBoxWatch();
+	cornerBox = "";
+	const tick = (): void => {
+		cornerBoxWatch = null;
+		if (!cornerPromptEl) return;
+		const r = cornerPromptEl.getBoundingClientRect();
+		const box = `${r.x},${r.y},${r.width},${r.height}`;
+		if (cornerBox && box !== cornerBox) cornerShownAt = Date.now();
+		cornerBox = box;
+		cornerBoxWatch = requestAnimationFrame(tick);
+	};
+	cornerBoxWatch = requestAnimationFrame(tick);
+}
+
+function stopCornerBoxWatch(): void {
+	if (cornerBoxWatch !== null) cancelAnimationFrame(cornerBoxWatch);
+	cornerBoxWatch = null;
+}
 
 // The save card's Username is typed in an extension-origin frame: a box in the page's own
 // document, closed shadow root or not, hands the page every keystroke. See docs/autofill.md.
@@ -61,9 +85,10 @@ const remounter = new MutationObserver(() => {
 	document.body.appendChild(cornerPromptEl);
 });
 
-// Consent counts only on a card the user can see, and not in its first moments (a click aimed at
-// whatever sat there before): a page could otherwise fade or cover it under the cursor. A click
-// must also be vouched for by the browser; keys need not be, as the page can't focus the card.
+// Consent counts only on a card the user can see, and not in its first moments or just after it
+// moved (a click aimed at whatever sat there before): a page could otherwise fade, cover or move
+// it under the cursor. A click must also be vouched for by the browser; keys need not be, as the
+// page can't focus the card. Show is held to the same, as it puts the password on screen.
 const CONSENT = new Set([
 	"passkey-approve",
 	"passkey-pick",
@@ -71,6 +96,7 @@ const CONSENT = new Set([
 	"save-new",
 	"update",
 	"save-unlock-first",
+	"toggle-password",
 ]);
 let cornerVouch: VisibilityVouch | null = null;
 
@@ -103,6 +129,7 @@ function showKeyboardHint(): void {
 
 function removeCornerPrompt(): void {
 	remounter.disconnect();
+	stopCornerBoxWatch();
 	if (cornerPromptEl) {
 		cornerPromptEl.remove();
 		cornerPromptEl = null;
@@ -144,6 +171,10 @@ function buildSaveLoginBody(p: Extract<CornerPromptPayload, { kind: "save-login"
 		hostname,
 		primaryAction,
 		primaryLabel,
+		// Shown on another host of the site than the one that captured it (a sign-in landing on
+		// www.): that page never had the login, so its document gets neither value. The Username
+		// frame, which it can't read, still shows the username.
+		elsewhere: location.hostname !== hostname,
 	});
 }
 
@@ -466,6 +497,7 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 	cornerShownAt = Date.now();
 	document.body.appendChild(root);
 	cornerVouch = vouchVisibility(root);
+	watchCornerBox();
 	// Passkey cards are left alone: their consent rules assume the card was never moved.
 	if (payload.kind === "save-login" || payload.kind === "update-login") {
 		remounts = 0;
