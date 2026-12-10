@@ -10,6 +10,7 @@
     <string name="af_err_no_password">Este cofre não possui senha mestra.</string>
     <string name="af_err_incorrect_password">Senha mestra incorreta</string>
     <string name="af_err_unlock_failed">Desbloqueio falhou</string>
+    <string name="af_err_wait">Muitas tentativas. Tente novamente em %s.</string>
     <string name="af_err_load_logins">Não foi possível carregar os logins.</string>
     <string name="af_cancel">Cancelar</string>
     <string name="af_search_logins">Pesquisar logins</string>

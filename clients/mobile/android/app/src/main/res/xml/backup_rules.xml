@@ -3,6 +3,9 @@
 <full-backup-content>
     <exclude domain="file" path="autofill_pending_save.json" />
     <exclude domain="file" path="autofill_pending_saves" />
+    <exclude domain="file" path="unlock_attempts" />
+    <exclude domain="file" path="unlock_attempts.lock" />
+    <exclude domain="file" path="unlock_attempts.tmp" />
     <exclude domain="file" path="autofill_pending_passkeys.json" />
     <exclude domain="file" path="autofill_pending_passkeys.json.lock" />
     <exclude domain="file" path="autofill_pending_passkeys.json.tmp" />

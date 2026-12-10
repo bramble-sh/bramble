@@ -6396,6 +6396,11 @@ msgstr "Toggle unlock on open"
 msgid "Too many failed attempts. Unlock your device with its passcode first, or use your master password."
 msgstr "Too many failed attempts. Unlock your device with its passcode first, or use your master password."
 
+#. placeholder {0}: formatIn(e.waitMs)
+#: packages/core/src/hooks/useVault.tsx
+msgid "Too many tries. Try again {0}."
+msgstr "Too many tries. Try again {0}."
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Too many wrong tries. Scan the QR code, or generate a new code."
 msgstr "Too many wrong tries. Scan the QR code, or generate a new code."

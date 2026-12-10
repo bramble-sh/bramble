@@ -6368,6 +6368,11 @@ msgstr "খোলার সময় আনলক করার অপশন চ�
 msgid "Too many failed attempts. Unlock your device with its passcode first, or use your master password."
 msgstr "অনেকবার ভুল চেষ্টা হয়েছে। আগে পাসকোড দিয়ে আপনার ডিভাইস আনলক করুন, অথবা মাস্টার পাসওয়ার্ড ব্যবহার করুন।"
 
+#. placeholder {0}: formatIn(e.waitMs)
+#: packages/core/src/hooks/useVault.tsx
+msgid "Too many tries. Try again {0}."
+msgstr "অনেকবার চেষ্টা করা হয়েছে। {0} আবার চেষ্টা করুন।"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Too many wrong tries. Scan the QR code, or generate a new code."
 msgstr "অনেকবার ভুল চেষ্টা হয়েছে। QR কোডটি স্ক্যান করুন, অথবা একটি নতুন কোড তৈরি করুন।"

@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
+import android.text.format.DateUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -192,18 +193,28 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
         setError(null)
         Thread {
             val outcome = try {
-                val ok = unwrapVekPassword(
-                    password, b64(slot.salt), b64(slot.slotId), b64(slot.verifier),
-                    b64(slot.wrapIv), b64(slot.wrappedVek), verifierPrefix(),
-                )
-                if (ok) Result.success(exportVek()) else Result.success(null)
+                // Counted with the app's tries.
+                val tried = UnlockAttempts.attempt(this) {
+                    unwrapVekPassword(
+                        password, b64(slot.salt), b64(slot.slotId), b64(slot.verifier),
+                        b64(slot.wrapIv), b64(slot.wrappedVek), verifierPrefix(),
+                    )
+                }
+                val vek = if (tried == UnlockAttempts.Try.Done(true)) exportVek() else null
+                Result.success(tried to vek)
             } catch (e: Exception) {
                 Result.failure(e)
             }
             runOnUiThread {
                 busy = false
-                outcome.onSuccess { vek ->
-                    if (vek != null) proceedWithVek(vek, unlocked = true) else setError(getString(R.string.af_err_incorrect_password))
+                outcome.onSuccess { (tried, vek) ->
+                    when {
+                        vek != null -> proceedWithVek(vek, unlocked = true)
+                        tried is UnlockAttempts.Try.Wait -> setError(
+                            getString(R.string.af_err_wait, DateUtils.formatElapsedTime((tried.ms + 999) / 1000)),
+                        )
+                        else -> setError(getString(R.string.af_err_incorrect_password))
+                    }
                 }
                 outcome.onFailure { setError(it.message ?: getString(R.string.af_err_unlock_failed)) }
             }

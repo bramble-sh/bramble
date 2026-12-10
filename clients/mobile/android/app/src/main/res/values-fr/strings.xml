@@ -10,6 +10,7 @@
     <string name="af_err_no_password">Ce coffre-fort n\'a pas de mot de passe maître.</string>
     <string name="af_err_incorrect_password">Mot de passe maître incorrect</string>
     <string name="af_err_unlock_failed">Déverrouillage échoué</string>
+    <string name="af_err_wait">Trop de tentatives. Réessayez dans %s.</string>
     <string name="af_err_load_logins">Impossible de charger les identifiants.</string>
     <string name="af_cancel">Annuler</string>
     <string name="af_search_logins">Rechercher des identifiants</string>

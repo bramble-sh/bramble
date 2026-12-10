@@ -568,6 +568,17 @@ existing design, which already separates match summaries from secrets in `autofi
   CredentialProviderService`), adding `BIND_CREDENTIAL_PROVIDER_SERVICE` and a `provider.xml` with
   `TYPE_PUBLIC_KEY_CREDENTIAL`.
 
+**Master-password tries.** The providers' unlock sheet (`BrambleUnlockActivity`, `:autofill`
+process) and the app's own unlock (`NativeCryptoPlugin.unwrapVekPassword`, which emergency codes
+and joining a group also go through) share one count of tries (`UnlockAttempts.kt`), in a file
+both processes rewrite under `LockedFile`. Five are free; then each waits 30 s, doubling to 15 min.
+A try is counted before Argon2 runs and cleared when one succeeds, so two screens at once each
+spend one and a try killed midway still counts; a write that fails refuses the try. No check runs
+while one must wait. Waits run on `elapsedRealtime`, so setting the clock can't skip one, and a
+restart ends the wait but keeps the count. The app's plugin rejects with `UNLOCK_WAIT` and
+`waitMs`, which core says as "Too many tries. Try again in 1 minute." Biometrics aren't counted:
+the OS limits those. iOS, desktop and the extension don't count tries yet.
+
 ### Saving captured logins ("Offer to save"): Android-only, and deferred
 
 The extension's "Offer to save logins" setting drives the in-page **corner-prompt**: a content

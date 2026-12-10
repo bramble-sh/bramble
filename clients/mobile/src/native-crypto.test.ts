@@ -8,10 +8,12 @@ const native = vi.hoisted(() => ({
 	pairingPakeStart: vi.fn(async () => ({ value: "Y" })),
 	pairingPakeFinish: vi.fn(async () => ({ value: "T" })),
 	pairingPakeVerify: vi.fn(async () => ({ value: true })),
+	unwrapVekPassword: vi.fn(async (): Promise<{ value: boolean }> => ({ value: true })),
 }));
 vi.mock("@capacitor/core", () => ({ registerPlugin: () => native }));
 
 const { loadNativeCrypto, nativeSyncCrypto } = await import("./native-crypto");
+const { UnlockWaitError } = await import("@core/adapters/crypto");
 
 describe("native crypto: mailbox", () => {
 	it("sends the mailbox calls to the native plugin by name and returns their value", async () => {
@@ -39,5 +41,39 @@ describe("native crypto: pairing exchange", () => {
 		});
 		expect(native.pairingPakeFinish).toHaveBeenCalledWith({ sessionId: 7, peerMessageB64: "peer" });
 		expect(native.pairingPakeVerify).toHaveBeenCalledWith({ sessionId: 7, peerTagB64: "tag" });
+	});
+});
+
+describe("native crypto: password unwrap", () => {
+	const unwrap = async () =>
+		(await loadNativeCrypto()).unwrap_vek_password(
+			"pw",
+			"s",
+			"i",
+			"v",
+			"w",
+			"k",
+			new Uint8Array([1]),
+		);
+
+	it("returns the plugin's answer", async () => {
+		native.unwrapVekPassword.mockResolvedValueOnce({ value: false });
+		expect(await unwrap()).toBe(false);
+	});
+
+	// Android counts wrong tries and refuses the next until a wait has passed (UnlockAttempts.kt).
+	it("turns a refused try into how long to wait", async () => {
+		native.unwrapVekPassword.mockRejectedValueOnce(
+			Object.assign(new Error("Too many tries"), { code: "UNLOCK_WAIT", data: { waitMs: 30_000 } }),
+		);
+		const e = await unwrap().catch((e: unknown) => e);
+		expect(e).toBeInstanceOf(UnlockWaitError);
+		expect((e as InstanceType<typeof UnlockWaitError>).waitMs).toBe(30_000);
+	});
+
+	it("passes every other failure through", async () => {
+		const boom = Object.assign(new Error("boom"), { code: "OTHER" });
+		native.unwrapVekPassword.mockRejectedValueOnce(boom);
+		await expect(unwrap()).rejects.toBe(boom);
 	});
 });

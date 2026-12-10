@@ -10,6 +10,7 @@
     <string name="af_err_no_password">Questo caveau non ha una password principale.</string>
     <string name="af_err_incorrect_password">Password principale errata</string>
     <string name="af_err_unlock_failed">Sblocco fallito</string>
+    <string name="af_err_wait">Troppi tentativi. Riprovi tra %s.</string>
     <string name="af_err_load_logins">Non è stato possibile caricare i credenziali.</string>
     <string name="af_cancel">Annulla</string>
     <string name="af_search_logins">Cerca credenziali</string>

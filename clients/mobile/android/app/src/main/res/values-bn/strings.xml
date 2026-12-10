@@ -10,6 +10,7 @@
     <string name="af_err_no_password">এই ভল্টে কোনো মাস্টার পাসওয়ার্ড নেই।</string>
     <string name="af_err_incorrect_password">ভুল মাস্টার পাসওয়ার্ড</string>
     <string name="af_err_unlock_failed">আনলক করা যায়নি</string>
+    <string name="af_err_wait">খুব বেশি বার চেষ্টা করা হয়েছে। %s পরে আবার চেষ্টা করুন।</string>
     <string name="af_err_load_logins">লগইন লোড করা যায়নি।</string>
     <string name="af_cancel">বাতিল</string>
     <string name="af_search_logins">লগইন খুঁজুন</string>

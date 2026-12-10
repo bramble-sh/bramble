@@ -6372,6 +6372,11 @@ msgstr "Attivare/disattivare lo sblocco all'apertura"
 msgid "Too many failed attempts. Unlock your device with its passcode first, or use your master password."
 msgstr "Troppi tentativi non riusciti. Sblocchi prima il dispositivo con il relativo codice oppure usi la password principale."
 
+#. placeholder {0}: formatIn(e.waitMs)
+#: packages/core/src/hooks/useVault.tsx
+msgid "Too many tries. Try again {0}."
+msgstr "Troppi tentativi. Riprovi {0}."
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Too many wrong tries. Scan the QR code, or generate a new code."
 msgstr "Troppi tentativi errati. Scansioni il codice QR o generi un nuovo codice."

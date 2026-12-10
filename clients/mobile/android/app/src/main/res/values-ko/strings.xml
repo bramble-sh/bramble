@@ -10,6 +10,7 @@
     <string name="af_err_no_password">이 보관함에는 마스터 비밀번호가 없습니다.</string>
     <string name="af_err_incorrect_password">마스터 비밀번호가 올바르지 않습니다.</string>
     <string name="af_err_unlock_failed">잠금 해제 실패</string>
+    <string name="af_err_wait">시도 횟수가 너무 많습니다. %s 후에 다시 시도하세요.</string>
     <string name="af_err_load_logins">로그인 항목을 불러오지 못했습니다.</string>
     <string name="af_cancel">취소</string>
     <string name="af_search_logins">로그인 항목 검색</string>

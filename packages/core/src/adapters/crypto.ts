@@ -170,6 +170,15 @@ export const CRYPTO_PERSISTENCE_FAILED = "vek_persistence_failed";
 /** A vault's key unwrapped but its entries did not load; the vault was locked again. */
 export const VAULT_OPEN_FAILED = "VAULT_OPEN_FAILED";
 
+/** The device refused a password check until `waitMs` has passed: too many wrong tries in a row.
+ * Only Android counts them so far (UnlockAttempts.kt). */
+export class UnlockWaitError extends Error {
+	constructor(readonly waitMs: number) {
+		super("Too many tries");
+		this.name = "UnlockWaitError";
+	}
+}
+
 /** Why the shell locked the vault. `away`: the app left the screen (mobile), and the unlock
  * returns to where it was. Anything else unlocks to the list. */
 export type ExternalLockCause = "away" | "idle";

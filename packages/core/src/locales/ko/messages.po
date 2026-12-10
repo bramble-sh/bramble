@@ -5974,6 +5974,11 @@ msgstr "열 때 자동 잠금 해제 켜기/끄기"
 msgid "Too many failed attempts. Unlock your device with its passcode first, or use your master password."
 msgstr "실패한 시도가 너무 많습니다. 먼저 기기 암호로 기기를 잠금 해제하거나 마스터 비밀번호를 사용하십시오."
 
+#. placeholder {0}: formatIn(e.waitMs)
+#: packages/core/src/hooks/useVault.tsx
+msgid "Too many tries. Try again {0}."
+msgstr "시도 횟수가 너무 많습니다. {0} 다시 시도하세요."
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Too many wrong tries. Scan the QR code, or generate a new code."
 msgstr "잘못된 시도 횟수가 너무 많습니다. QR 코드를 스캔하거나 새 코드를 생성하세요."

@@ -11,7 +11,12 @@ import {
 } from "react";
 import type { SubdomainMatchMode } from "../adapters/autofill";
 import type { BiometryType } from "../adapters/biometric";
-import { type PasskeyPrfSecrets, VAULT_OPEN_FAILED } from "../adapters/crypto";
+import {
+	type PasskeyPrfSecrets,
+	UnlockWaitError,
+	type UnwrapPasswordSlotInput,
+	VAULT_OPEN_FAILED,
+} from "../adapters/crypto";
 import type { PickedAttachment } from "../adapters/files";
 import { buildBackup } from "../backup/archive";
 import type { RandomAccessSource } from "../backup/zip";
@@ -320,6 +325,7 @@ import {
 } from "../sync/sync-keys";
 import type { FileTransferStatus } from "../sync/transport/blob-sync";
 import { base64ToBytes, bytesToBase64 } from "../util/bytes";
+import { formatIn } from "../util/format-date";
 import { UserFacingError } from "../util/user-facing-error";
 import {
 	biometricUnlockFlow,
@@ -784,6 +790,15 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	const crypto = useMemo(
 		() => (activeId ? (platformCrypto.withVault?.(activeId) ?? platformCrypto) : platformCrypto),
 		[platformCrypto, activeId],
+	);
+	// A password check the device made wait (Android counts wrong tries), said as when to retry.
+	const unwrapPassword = useCallback(
+		(input: UnwrapPasswordSlotInput) =>
+			crypto.unwrapVekPassword(input).catch((e: unknown) => {
+				if (!(e instanceof UnlockWaitError)) throw e;
+				throw new Error(t`Too many tries. Try again ${formatIn(e.waitMs)}.`);
+			}),
+		[crypto, t],
 	);
 	// And the autofill index, so a native provider's copy names the vault it was written from.
 	const autofill = useMemo(
@@ -1377,7 +1392,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			// reported as wrong. Leaving the existing value alone cannot be worse than clearing it.
 			const target = vaultId ?? activeId ?? null;
 			if (target !== null) await shell.setActiveVault?.(target);
-			const ok = await crypto.unwrapVekPassword({
+			const ok = await unwrapPassword({
 				password,
 				saltB64: bytesToBase64(slot.salt),
 				slotIdB64: bytesToBase64(slot.slotId),
@@ -1393,7 +1408,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			// Commit any corner-prompt capture parked while locked, now that the VEK is live.
 			void shell.flushPendingCornerCapture().catch(() => {});
 		},
-		[readDecodedBlob, crypto, openUnlocked, shell, activeId, t],
+		[readDecodedBlob, openUnlocked, shell, activeId, t, unwrapPassword],
 	);
 
 	/** Lock the vault: clear the VEK, autofill index, and decrypted state. */
@@ -2542,7 +2557,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			const normalized = normalizeRecoveryCode(code);
 			let opened = false;
 			for (const slot of slots) {
-				const ok = await crypto.unwrapVekPassword({
+				const ok = await unwrapPassword({
 					password: normalized,
 					saltB64: bytesToBase64(slot.salt),
 					slotIdB64: bytesToBase64(slot.slotId),
@@ -2562,7 +2577,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			setUnlockedWithRecoveryCode(true);
 			void shell.flushPendingCornerCapture().catch(() => {});
 		},
-		[readDecodedBlob, crypto, openUnlocked, shell, activeId, t],
+		[readDecodedBlob, openUnlocked, shell, activeId, t, unwrapPassword],
 	);
 
 	// Re-probe the gate's availability + enabled state. Called on mount and whenever the
@@ -2790,7 +2805,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 					const slot = findPasswordSlot(arrived);
 					const loaded =
 						slot != null &&
-						(await crypto.unwrapVekPassword({
+						(await unwrapPassword({
 							password,
 							saltB64: bytesToBase64(slot.salt),
 							slotIdB64: bytesToBase64(slot.slotId),
@@ -2911,6 +2926,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			adoptGroup,
 			loadEntries,
 			resolvePairingInput,
+			unwrapPassword,
 		],
 	);
 	const confirmSyncPassword = useCallback(

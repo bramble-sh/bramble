@@ -6372,6 +6372,11 @@ msgstr "Alternar desbloqueo al abrir"
 msgid "Too many failed attempts. Unlock your device with its passcode first, or use your master password."
 msgstr "Demasiados intentos fallidos. Desbloquee primero su dispositivo con su código de acceso o utilice su contraseña maestra."
 
+#. placeholder {0}: formatIn(e.waitMs)
+#: packages/core/src/hooks/useVault.tsx
+msgid "Too many tries. Try again {0}."
+msgstr "Demasiados intentos. Inténtelo de nuevo {0}."
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Too many wrong tries. Scan the QR code, or generate a new code."
 msgstr "Demasiados intentos fallidos. Escanee el código QR o genere un código nuevo."

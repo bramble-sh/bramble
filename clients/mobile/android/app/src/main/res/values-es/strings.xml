@@ -10,6 +10,7 @@
     <string name="af_err_no_password">Esta bóveda no tiene contraseña maestra.</string>
     <string name="af_err_incorrect_password">Contraseña maestra incorrecta</string>
     <string name="af_err_unlock_failed">Fallo al desbloquear</string>
+    <string name="af_err_wait">Demasiados intentos. Inténtelo de nuevo en %s.</string>
     <string name="af_err_load_logins">No se pudieron cargar los inicios de sesión.</string>
     <string name="af_cancel">Cancelar</string>
     <string name="af_search_logins">Buscar credenciales</string>

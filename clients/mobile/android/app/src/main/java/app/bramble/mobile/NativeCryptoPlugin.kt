@@ -139,8 +139,15 @@ class NativeCryptoPlugin : Plugin() {
         val wrapped = str(call, "wrappedVekB64") ?: return
         val mv = bytes(call, "magicVersionB64") ?: return
         call.runCrypto {
-            val ok = uniffi.vault_crypto.unwrapVekPassword(pw, salt, slot, verifier, wrapIv, wrapped, mv)
-            call.resolve(JSObject().put("value", ok))
+            // Counted with the providers' tries.
+            val tried = UnlockAttempts.attempt(context) {
+                uniffi.vault_crypto.unwrapVekPassword(pw, salt, slot, verifier, wrapIv, wrapped, mv)
+            }
+            when (tried) {
+                is UnlockAttempts.Try.Wait ->
+                    call.reject("Too many tries", "UNLOCK_WAIT", JSObject().put("waitMs", tried.ms))
+                is UnlockAttempts.Try.Done -> call.resolve(JSObject().put("value", tried.ok))
+            }
         }
     }
 

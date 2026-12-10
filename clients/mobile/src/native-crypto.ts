@@ -6,15 +6,16 @@
 
 import { registerPlugin } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
-import type {
-	EncryptedPayload,
-	OpenedVaultBackup,
-	PasskeyAssertion,
-	PasskeyImportResult,
-	PasskeyRegistration,
-	PasswordSlotBlob,
-	VekEncrypted,
-	WrappedFileKey,
+import {
+	type EncryptedPayload,
+	type OpenedVaultBackup,
+	type PasskeyAssertion,
+	type PasskeyImportResult,
+	type PasskeyRegistration,
+	type PasswordSlotBlob,
+	UnlockWaitError,
+	type VekEncrypted,
+	type WrappedFileKey,
 } from "@core/adapters/crypto";
 import { bytesToBase64 } from "@core/util/bytes";
 import type { ScrubOutcome } from "@core/vault/file-mutations";
@@ -298,6 +299,11 @@ const nativeModule: VaultCrypto = {
 				wrapIvB64,
 				wrappedVekB64,
 				magicVersionB64: bytesToBase64(magicVersion),
+			}).catch((e: unknown) => {
+				// Android counts wrong tries and makes the next one wait (UnlockAttempts.kt).
+				const err = e as { code?: string; data?: { waitMs?: unknown } } | null;
+				if (err?.code !== "UNLOCK_WAIT") throw e;
+				throw new UnlockWaitError(Number(err.data?.waitMs) || 0);
 			})
 		).value,
 	verify_password_slot: async (password, saltB64, slotIdB64, verifierB64, magicVersion) =>

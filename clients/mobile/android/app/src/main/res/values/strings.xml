@@ -16,6 +16,7 @@
     <string name="af_err_no_password">This vault has no master password.</string>
     <string name="af_err_incorrect_password">Incorrect master password</string>
     <string name="af_err_unlock_failed">Unlock failed</string>
+    <string name="af_err_wait">Too many tries. Try again in %s.</string>
     <string name="af_err_load_logins">Couldn\'t load logins.</string>
     <string name="af_cancel">Cancel</string>
     <string name="af_search_logins">Search logins</string>
