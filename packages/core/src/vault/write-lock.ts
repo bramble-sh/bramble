@@ -15,5 +15,22 @@ export function namedLock(name: string): <T>(run: () => Promise<T>) => Promise<T
 	};
 }
 
+const vaultWrite = namedLock("bramble:vault-write");
+let heldHere = 0;
+
 /** One vault writer at a time. */
-export const withVaultWriteLock = namedLock("bramble:vault-write");
+export function withVaultWriteLock<T>(run: () => Promise<T>): Promise<T> {
+	return vaultWrite(async () => {
+		heldHere++;
+		try {
+			return await run();
+		} finally {
+			heldHere--;
+		}
+	});
+}
+
+/** A writer in this context holds the lock, perhaps the caller: taking it here could wait on itself. */
+export function vaultWriteLockHeldHere(): boolean {
+	return heldHere > 0;
+}

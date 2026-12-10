@@ -62,6 +62,7 @@ function vaultFile(password: string): Uint8Array {
 function platform({ keepsMarks = true, secondVault = false } = {}) {
 	const files = { live: vaultFile("old") as Uint8Array, bak: null as Uint8Array | null };
 	const writes: Uint8Array[] = [];
+	const hooks: { afterRead?: (read: Uint8Array) => void } = {};
 	const marks = new Map<string, string>();
 	let locked = true;
 	let counter = 0;
@@ -96,7 +97,9 @@ function platform({ keepsMarks = true, secondVault = false } = {}) {
 			readVaultBlob: async (id?: string) => {
 				// The second vault's file can't be read at all.
 				if (id === "v2") throw new Error("Couldn't read the second vault.");
-				return files.live;
+				const read = files.live;
+				hooks.afterRead?.(read);
+				return read;
 			},
 			writeVaultBlob: async (b: Uint8Array) => {
 				writes.push(b);
@@ -170,6 +173,7 @@ function platform({ keepsMarks = true, secondVault = false } = {}) {
 		platform: p,
 		files,
 		writes,
+		hooks,
 		marks,
 		failNextCheck: () => {
 			failNextCheck = true;
@@ -338,6 +342,77 @@ describe("the copy saved before", () => {
 
 		act(() => actions().dismissRestoredCopy());
 		expect(state().restoredCopy).toBe(false);
+	});
+
+	it("isn't put back over a file another window saved since the damaged read", async () => {
+		const { actions, state, files, hooks } = await opened();
+		await act(() =>
+			actions().addEntry({ type: "login", name: "Second", urls: [], username: "", password: "" }),
+		);
+		await act(() => actions().lock());
+		const damaged = new Uint8Array([0, 1, 2]);
+		const newer = vaultFile("old");
+		files.live = damaged;
+		hooks.afterRead = (read) => {
+			if (read === damaged) files.live = newer;
+		};
+		await act(() => actions().unlock("old"));
+		expect(state().isLocked).toBe(false);
+		expect(files.live).toBe(newer);
+		expect(state().restoredCopy).toBe(false);
+	});
+
+	it("is put back for a save that finds the file damaged, without the save waiting on itself", async () => {
+		const { actions, state, files } = await opened();
+		await act(() =>
+			actions().addEntry({ type: "login", name: "Second", urls: [], username: "", password: "" }),
+		);
+		files.live = new Uint8Array([0, 1, 2]);
+		await act(() =>
+			actions().addEntry({ type: "login", name: "Third", urls: [], username: "", password: "" }),
+		);
+		expect(state().restoredCopy).toBe(true);
+		expect(text.decode(files.live)).toContain("Third");
+	});
+
+	it("waits for a writer in another window before putting it back", async () => {
+		const { actions, state, files } = await opened();
+		await act(() =>
+			actions().addEntry({ type: "login", name: "Second", urls: [], username: "", password: "" }),
+		);
+		await act(() => actions().lock());
+		const saved = files.bak;
+		const damaged = new Uint8Array([0, 1, 2]);
+		files.live = damaged;
+		// Another window's Web Locks: one holder per name, in request order.
+		const chains = new Map<string, Promise<unknown>>();
+		const request = (name: string, run: () => Promise<unknown>) => {
+			const next = (chains.get(name) ?? Promise.resolve()).then(run);
+			chains.set(
+				name,
+				next.catch(() => {}),
+			);
+			return next;
+		};
+		Object.defineProperty(navigator, "locks", { value: { request }, configurable: true });
+		try {
+			let release = () => {};
+			const elsewhere = request(
+				"bramble:vault-write",
+				() => new Promise<void>((resolve) => (release = resolve)),
+			);
+			const unlocking = act(() => actions().unlock("old"));
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			expect(files.live).toBe(damaged);
+			release();
+			await elsewhere;
+			await unlocking;
+		} finally {
+			Reflect.deleteProperty(navigator, "locks");
+		}
+		expect(state().isLocked).toBe(false);
+		expect(files.live).toBe(saved);
+		expect(state().restoredCopy).toBe(true);
 	});
 
 	it("comes back with its unlock methods when a key rotation fails its check", async () => {

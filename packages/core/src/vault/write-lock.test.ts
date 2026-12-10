@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { withVaultWriteLock } from "./write-lock";
+import { vaultWriteLockHeldHere, withVaultWriteLock } from "./write-lock";
 
 function gate() {
 	let open = () => {};
@@ -49,6 +49,21 @@ describe.each([
 		g.open();
 		await Promise.all([first, second]);
 		expect(order).toEqual(["first:start", "first:end", "second:start"]);
+	});
+
+	it("knows when a writer here holds it, until it lets go", async () => {
+		install();
+		expect(vaultWriteLockHeldHere()).toBe(false);
+		await withVaultWriteLock(async () => {
+			expect(vaultWriteLockHeldHere()).toBe(true);
+		});
+		expect(vaultWriteLockHeldHere()).toBe(false);
+		await expect(
+			withVaultWriteLock(async () => {
+				throw new Error("boom");
+			}),
+		).rejects.toThrow("boom");
+		expect(vaultWriteLockHeldHere()).toBe(false);
 	});
 
 	it("lets go after a writer throws", async () => {

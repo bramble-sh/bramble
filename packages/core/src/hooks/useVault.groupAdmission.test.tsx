@@ -12,6 +12,7 @@ import { activeDevices, mergeRosters, type RosterEntry, type RosterPayload } fro
 import { PER_VAULT_SYNC_KEYS } from "../sync/sync-keys";
 import { mountVault } from "../test/vault-harness";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
+import { vaultWriteLockHeldHere } from "../vault/write-lock";
 import { AdmissionUnavailableError } from "./useSyncEnrollment";
 
 afterEach(cleanup);
@@ -408,6 +409,24 @@ describe("joining and inviting with the group key", () => {
 			previous: [],
 		});
 		expect(records(v.meta).map((r) => r.kind === "admit" && r.key)).toEqual(["adm-master"]);
+	});
+
+	it("the vault a join brings is written under the vault write lock", async () => {
+		const v = await ready();
+		const held: boolean[] = [];
+		const storage = v.platform.storage as unknown as Record<string, (b: Uint8Array) => unknown>;
+		const write = storage.writeVaultBlob!;
+		storage.writeVaultBlob = async (b: Uint8Array) => {
+			held.push(vaultWriteLockHeldHere());
+			return write(b);
+		};
+		v.joinAnswer.event = {
+			kind: "joined",
+			vaultBlobB64: btoa("vault"),
+			roster: { devices: [peer], revoked: [] },
+		};
+		await act(() => v.actions().joinGroup(CODE, { kind: "password", password: "master" }));
+		expect(held).toEqual([true]);
 	});
 
 	it("a failed join stores neither", async () => {

@@ -39,7 +39,10 @@ re-permissioned forever.
 Every write snapshots the current vault bytes into a backup key
 (`vault-blob-backup-b64`) **before** overwriting the live blob, so an interrupted
 write leaves a recoverable previous copy (`restoreVaultFromBackup`, run when
-`readVaultBlob` no longer decodes). `chrome.storage.local` writes are atomic, so
+`readVaultBlob` no longer decodes). The copy goes back under the vault write lock, after reading
+the file again, so a save another window made since the damaged read is kept. A read whose caller
+may already hold the lock in this window restores without taking it again, since the lock isn't
+reentrant. `chrome.storage.local` writes are atomic, so
 the backup key always holds either a complete previous blob or nothing, never a
 partial one.
 

@@ -133,6 +133,9 @@ Both flows run their key change and their one write under the vault write lock, 
   as it keeps every entry from before. Nothing it lacks reaches it.
 - Two devices rotating separately each leave the group. They can pair again with each other only
   through a group both left (`sameVault` takes either side's fingerprints).
+- Pairing again holds the write lock across the handshake, since the group's key may be loaded as
+  soon as its vault arrives. A save meanwhile waits for it, at most until the join's deadline: two
+  minutes past the code's expiry, or five minutes once the symbols are up.
 
 ## Tests
 

@@ -55,6 +55,7 @@ import { isRelayUrl } from "../sync/transport/relay-url";
 import { base64ToBytes, bytesToBase64 } from "../util/bytes";
 import { defaultDeviceLabel } from "../util/device-label";
 import { withTimeout } from "../util/with-timeout";
+import { withVaultWriteLock } from "../vault/write-lock";
 import {
 	findPasswordSlot,
 	findRecoverySlots,
@@ -862,7 +863,7 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 	const joinGroup = useCallback(
 		async (pairingCode: string, method: JoinUnlock, opts?: { viaLink?: boolean }) => {
 			const joined = await joinHandshake(pairingCode, method, opts);
-			await storage.writeVaultBlob(base64ToBytes(joined.vaultBlobB64));
+			await withVaultWriteLock(() => storage.writeVaultBlob(base64ToBytes(joined.vaultBlobB64)));
 			await adoptGroup(joined, findPasswordSlot((await readDecodedBlob()).blob));
 			await unlock(method.password);
 		},

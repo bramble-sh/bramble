@@ -387,7 +387,7 @@ import {
 	unlockRpIdOrder,
 	type WebauthnKeyKind,
 } from "../vault/webauthn-ceremony";
-import { withVaultWriteLock } from "../vault/write-lock";
+import { vaultWriteLockHeldHere, withVaultWriteLock } from "../vault/write-lock";
 import { type SyncedSettingsAccess, SyncedSettingsContext } from "./synced-settings";
 import { PER_VAULT_PREF_KEYS, PREF_ALIAS_PROVIDER } from "./usePrefs";
 import {
@@ -977,13 +977,21 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		try {
 			read = await tryDecode();
 		} catch (firstError) {
-			const restored = await storage.restoreVaultFromBackup().catch((e: unknown) => {
-				if (e instanceof OlderVaultFileError) throw olderFile(e);
-				return false;
-			});
-			if (!restored) throw firstError;
-			sawRestoredCopy();
-			read = await tryDecode();
+			// Under the write lock, and only if the file is still damaged: a save since the read is
+			// kept. A writer here may be this read's own caller, so then it goes back without it.
+			const restore = async () => {
+				try {
+					return await tryDecode();
+				} catch {}
+				const restored = await storage.restoreVaultFromBackup().catch((e: unknown) => {
+					if (e instanceof OlderVaultFileError) throw olderFile(e);
+					return false;
+				});
+				if (!restored) throw firstError;
+				sawRestoredCopy();
+				return tryDecode();
+			};
+			read = vaultWriteLockHeldHere() ? await restore() : await withVaultWriteLock(restore);
 		}
 		await slotGuard.check(read.blob).catch((e: unknown) => {
 			throw olderFile(e);
