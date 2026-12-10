@@ -2688,8 +2688,8 @@ msgid "Files over {LIMIT_MB} MB can't be attached."
 msgstr "Los archivos de más de {LIMIT_MB} MB no se pueden adjuntar."
 
 #: packages/core/src/app/components/EntryRow.tsx
-msgid "Fill"
-msgstr "Autocompletar"
+#~ msgid "Fill"
+#~ msgstr "Autocompletar"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Fill logins from the Bramble extension without unlocking twice."
@@ -3760,8 +3760,8 @@ msgid "No items found matching your search."
 msgstr "No se encontraron elementos que coincidan con su búsqueda."
 
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
-msgid "No login form on this page"
-msgstr "No hay formulario de inicio de sesión en esta página"
+#~ msgid "No login form on this page"
+#~ msgstr "No hay formulario de inicio de sesión en esta página"
 
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "No logins at risk."

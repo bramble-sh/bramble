@@ -2688,8 +2688,8 @@ msgid "Files over {LIMIT_MB} MB can't be attached."
 msgstr "{LIMIT_MB} MB-এর চেয়ে বড় ফাইল সংযুক্ত করা যাবে না।"
 
 #: packages/core/src/app/components/EntryRow.tsx
-msgid "Fill"
-msgstr "পূরণ করুন"
+#~ msgid "Fill"
+#~ msgstr "পূরণ করুন"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Fill logins from the Bramble extension without unlocking twice."
@@ -3760,8 +3760,8 @@ msgid "No items found matching your search."
 msgstr "সার্চের সাথে মেলে এমন কোনো আইটেম পাওয়া যায়নি।"
 
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
-msgid "No login form on this page"
-msgstr "এই পৃষ্ঠায় কোনো লগইন ফর্ম নেই"
+#~ msgid "No login form on this page"
+#~ msgstr "এই পৃষ্ঠায় কোনো লগইন ফর্ম নেই"
 
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "No logins at risk."

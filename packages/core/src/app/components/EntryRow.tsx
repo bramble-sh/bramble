@@ -8,7 +8,6 @@ import {
 	CopyPlus,
 	KeyRound,
 	ListFilter,
-	LogIn,
 	type LucideIcon,
 	MoreVertical,
 	Paperclip,
@@ -67,8 +66,6 @@ interface EntryRowProps {
 	onSetArchived?: (id: string, archived: boolean) => void;
 	/** Called after a successful quick-copy, to record the entry as recently used. */
 	onUse?: (id: string) => void;
-	/** Fill this login into the page behind Bramble's window; set only on rows matched to it. */
-	onFill?: (id: string) => void;
 	/** Tint the row when it matches the current site (surfaced at the top of the list). */
 	highlighted?: boolean;
 	/** Open beside the list (two panes): filled, with the tint's bar, and announced as current. */
@@ -107,7 +104,6 @@ export const EntryRow = memo(function EntryRow({
 	archived = false,
 	onSetArchived,
 	onUse,
-	onFill,
 	highlighted,
 	current = false,
 	selectMode = false,
@@ -380,18 +376,6 @@ export const EntryRow = memo(function EntryRow({
 										"row-start-1 col-start-1 justify-self-end self-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity @max-[15rem]:opacity-100"
 							}`}
 						>
-							{onFill && (
-								<Button
-									variant="ghost"
-									size="none"
-									onClick={() => onFill(id)}
-									className="p-1.5"
-									aria-label={t`Fill`}
-									title={t`Fill`}
-								>
-									<LogIn className="w-3.5 h-3.5" />
-								</Button>
-							)}
 							{launchUrl && (
 								<OpenWebsiteLink href={launchUrl} entryId={id} onOpen={() => onUse?.(id)} />
 							)}

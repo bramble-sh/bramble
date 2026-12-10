@@ -232,15 +232,6 @@ export function VaultHomeRoute({ currentId }: { currentId?: string } = {}) {
 		},
 		[setEntriesArchived, show, t],
 	);
-	const onFillEntry = useMemo(() => {
-		if (!shell.fillLogin) return undefined;
-		return (entryId: string) => {
-			void touchEntry(entryId);
-			void shell.fillLogin?.(entryId).then((filled) => {
-				if (!filled) show({ message: t`No login form on this page`, variant: "error" });
-			});
-		};
-	}, [shell, touchEntry, show, t]);
 
 	// Until the vault has finished decrypting, `entries` is []; showing VaultHome
 	// here would flash "Your vault is empty" on a large vault. Show a loader instead.
@@ -277,7 +268,6 @@ export function VaultHomeRoute({ currentId }: { currentId?: string } = {}) {
 			onSetArchived={onSetArchived}
 			entries={entries}
 			onUseEntry={onUseEntry}
-			onFillEntry={onFillEntry}
 			tags={tags}
 			initialScrollOffset={
 				lockedAt && lockedAt.vault === activeId && lockedAt.href === href

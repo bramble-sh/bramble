@@ -1537,19 +1537,6 @@ function applyAutofillTrigger(trigger: AutofillTrigger): void {
 	refreshMarks();
 }
 
-/**
- * Fill the login the user chose in Bramble's own window for this page (#215). Top frame only, like
- * a desktop fill. The page has no focus while that window is in front, so a visible page will do,
- * as for a launch. False when there is no login form here, or the login isn't one of this page's.
- */
-async function fillChosenLogin(entryId: string): Promise<boolean> {
-	const into = loginTarget();
-	if (!into) return false;
-	const logins = await freshMatches(false);
-	if (!logins?.some((login) => login.id === entryId)) return false;
-	return selectMatch(entryId, false, false, into, documentIsVisible);
-}
-
 /** Apply a row density. Only an already-open menu needs to change: the mark does not depend on
  *  it, and opening one for a merely focused field would turn a settings sync into an unasked-for
  *  menu (the mark then read the next click as "close"). */
@@ -2264,13 +2251,6 @@ try {
 			void fillFromShortcut();
 			sendResponse({ ok: true });
 			return false;
-		}
-
-		if (message?.type === "AUTOFILL_FILL_ENTRY") {
-			const entryId = (message.payload as { entryId?: unknown } | undefined)?.entryId;
-			if (window !== window.top || typeof entryId !== "string") return false;
-			void fillChosenLogin(entryId).then((ok) => sendResponse({ ok }));
-			return true;
 		}
 
 		if (message?.type === "VAULT_LOCK_STATE") {

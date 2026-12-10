@@ -110,8 +110,6 @@ interface VaultHomeProps {
 	 */
 	entries: Entry[];
 	onUseEntry: (id: string) => void;
-	/** Fill a login into the page behind the window; offered on the logins matched to it. */
-	onFillEntry?: (id: string) => void;
 	/** The vault's tag vocabulary, for the search bar's `#` suggestions. */
 	tags: string[];
 	/** A card under the list: the store-review ask or the default-password-manager offer. A slot
@@ -145,7 +143,6 @@ export function VaultHome({
 	onSetArchived,
 	entries,
 	onUseEntry,
-	onFillEntry,
 	tags,
 	nudge,
 	initialScrollOffset,
@@ -419,9 +416,6 @@ export function VaultHome({
 										archived={item.archived}
 										onSetArchived={onSetArchived}
 										onUse={onUseEntry}
-										onFill={
-											item.type === "login" && matchedIds?.has(item.id) ? onFillEntry : undefined
-										}
 										highlighted={matchedIds?.has(item.id)}
 										current={item.id === currentId}
 										selectMode={selectMode}
