@@ -457,7 +457,8 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 	@objc func handshakeStartInitiator(_ call: CAPPluginCall) {
 		guard let priv = str(call, "localPrivB64"), let remote = str(call, "remotePubB64") else { return }
 		do {
-			let s = try App.handshakeStartInitiator(localPrivB64: priv, remotePubB64: remote)
+			let s = try App.handshakeStartInitiator(
+				localPrivB64: priv, remotePubB64: remote, pskB64: call.getString("pskB64"))
 			call.resolve(["sessionId": Int(s.sessionId), "message": s.message])
 		} catch { fail(call, error) }
 	}
@@ -465,7 +466,8 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 	@objc func handshakeStartResponder(_ call: CAPPluginCall) {
 		guard let priv = str(call, "localPrivB64"), let remote = str(call, "remotePubB64") else { return }
 		do {
-			let id = try App.handshakeStartResponder(localPrivB64: priv, remotePubB64: remote)
+			let id = try App.handshakeStartResponder(
+				localPrivB64: priv, remotePubB64: remote, pskB64: call.getString("pskB64"))
 			call.resolve(["value": Int(id)])
 		} catch { fail(call, error) }
 	}

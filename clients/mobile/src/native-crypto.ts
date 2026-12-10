@@ -207,10 +207,12 @@ interface NativeCryptoPlugin {
 	handshakeStartInitiator(o: {
 		localPrivB64: string;
 		remotePubB64: string;
+		pskB64?: string;
 	}): Promise<{ sessionId: number; message: string }>;
 	handshakeStartResponder(o: {
 		localPrivB64: string;
 		remotePubB64: string;
+		pskB64?: string;
 	}): Promise<{ value: number }>;
 	handshakeEnrollInitiator(o: {
 		localPrivB64: string;
@@ -471,10 +473,20 @@ export function loadNativeCrypto(): Promise<VaultCrypto> {
 export const nativeSyncCrypto = {
 	...nativeModule,
 	handshake_generate_keypair: () => Native.handshakeGenerateKeypair(),
-	handshake_start_initiator: (privB64: string, remotePubB64: string) =>
-		Native.handshakeStartInitiator({ localPrivB64: privB64, remotePubB64 }),
-	handshake_start_responder: async (privB64: string, remotePubB64: string) =>
-		(await Native.handshakeStartResponder({ localPrivB64: privB64, remotePubB64 })).value,
+	handshake_start_initiator: (privB64: string, remotePubB64: string, pskB64?: string) =>
+		Native.handshakeStartInitiator({
+			localPrivB64: privB64,
+			remotePubB64,
+			...(pskB64 === undefined ? {} : { pskB64 }),
+		}),
+	handshake_start_responder: async (privB64: string, remotePubB64: string, pskB64?: string) =>
+		(
+			await Native.handshakeStartResponder({
+				localPrivB64: privB64,
+				remotePubB64,
+				...(pskB64 === undefined ? {} : { pskB64 }),
+			})
+		).value,
 	handshake_enroll_initiator: (privB64: string, pskB64: string) =>
 		Native.handshakeEnrollInitiator({ localPrivB64: privB64, pskB64 }),
 	handshake_enroll_responder: async (privB64: string, pskB64: string) =>

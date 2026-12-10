@@ -71,15 +71,25 @@ export const desktopSyncCrypto = {
 
 	// --- Noise: XXpsk3 to enroll a new device, KK once both statics are known ---
 	handshake_generate_keypair: (): Promise<Keypair> => invoke("sync_handshake_generate_keypair"),
-	handshake_start_initiator: (privB64: string, remotePubB64: string): Promise<StartResult> =>
+	handshake_start_initiator: (
+		privB64: string,
+		remotePubB64: string,
+		pskB64?: string,
+	): Promise<StartResult> =>
 		invoke("sync_handshake_start_initiator", {
 			localPrivB64: privB64,
 			remotePubB64,
+			...(pskB64 === undefined ? {} : { pskB64 }),
 		}),
-	handshake_start_responder: (privB64: string, remotePubB64: string): Promise<number> =>
+	handshake_start_responder: (
+		privB64: string,
+		remotePubB64: string,
+		pskB64?: string,
+	): Promise<number> =>
 		invoke("sync_handshake_start_responder", {
 			localPrivB64: privB64,
 			remotePubB64,
+			...(pskB64 === undefined ? {} : { pskB64 }),
 		}),
 	handshake_enroll_initiator: (privB64: string, pskB64: string): Promise<StartResult> =>
 		invoke("sync_handshake_enroll_initiator", { localPrivB64: privB64, pskB64 }),

@@ -11,14 +11,20 @@ import { AWAY_MS, type PeerSession } from "./mesh";
 /** The Noise KK roster-auth + transport exports. Returns are Awaitable so the native
  * plugin (async bridge) and the in-webview WASM module share one interface. */
 export interface RosterHandshakeWasm extends PumpWasm {
+	/** With `pskB64`, the session is KKpsk2: both ends must pass the same key. */
 	handshake_start_initiator(
 		privB64: string,
 		remotePubB64: string,
+		pskB64?: string,
 	): Awaitable<{
 		sessionId: number;
 		message: string;
 	}>;
-	handshake_start_responder(privB64: string, remotePubB64: string): Awaitable<number>;
+	handshake_start_responder(
+		privB64: string,
+		remotePubB64: string,
+		pskB64?: string,
+	): Awaitable<number>;
 	handshake_encrypt(sessionId: number, plaintext: string): Awaitable<string>;
 	handshake_decrypt(sessionId: number, ciphertextB64: string): Awaitable<string>;
 	/** Drop a session's keys. Every host has it; a stand-in may not. */

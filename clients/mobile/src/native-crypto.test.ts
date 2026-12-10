@@ -11,6 +11,8 @@ const native = vi.hoisted(() => ({
 	shortCodeKemKeypair: vi.fn(async () => ({ value: "EK" })),
 	shortCodeKemSeal: vi.fn(async () => ({ value: { kem: "C", sealed: "S" } })),
 	shortCodeKemOpen: vi.fn(async () => ({ value: "full" })),
+	handshakeStartInitiator: vi.fn(async (_o: object) => ({ sessionId: 3, message: "M" })),
+	handshakeStartResponder: vi.fn(async (_o: object) => ({ value: 4 })),
 	unwrapVekPassword: vi.fn(async (): Promise<{ value: boolean }> => ({ value: true })),
 }));
 vi.mock("@capacitor/core", () => ({ registerPlugin: () => native }));
@@ -66,6 +68,25 @@ describe("native crypto: short code seal", () => {
 			kemB64: "C",
 			sealedB64: "S",
 		});
+	});
+});
+
+describe("native crypto: KK start", () => {
+	it("hands the plugin the pre-shared key when there is one, and no key otherwise", async () => {
+		expect(await nativeSyncCrypto.handshake_start_initiator("P", "R", "K")).toEqual({
+			sessionId: 3,
+			message: "M",
+		});
+		expect(await nativeSyncCrypto.handshake_start_responder("P", "R", "K")).toBe(4);
+		const withKey = { localPrivB64: "P", remotePubB64: "R", pskB64: "K" };
+		expect(native.handshakeStartInitiator.mock.lastCall?.[0]).toStrictEqual(withKey);
+		expect(native.handshakeStartResponder.mock.lastCall?.[0]).toStrictEqual(withKey);
+
+		await nativeSyncCrypto.handshake_start_initiator("P", "R");
+		await nativeSyncCrypto.handshake_start_responder("P", "R");
+		const without = { localPrivB64: "P", remotePubB64: "R" };
+		expect(native.handshakeStartInitiator.mock.lastCall?.[0]).toStrictEqual(without);
+		expect(native.handshakeStartResponder.mock.lastCall?.[0]).toStrictEqual(without);
 	});
 });
 

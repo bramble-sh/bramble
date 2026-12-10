@@ -32,11 +32,12 @@ pub fn sync_handshake_generate_keypair() -> CmdResult<handshake::KeypairResult> 
 pub fn sync_handshake_start_initiator(
     local_priv_b64: String,
     remote_pub_b64: String,
+    psk_b64: Option<String>,
 ) -> CmdResult<handshake::StartResult> {
     map(handshake::handshake_start_initiator(
         local_priv_b64,
         remote_pub_b64,
-        None,
+        psk_b64,
     ))
 }
 
@@ -44,11 +45,12 @@ pub fn sync_handshake_start_initiator(
 pub fn sync_handshake_start_responder(
     local_priv_b64: String,
     remote_pub_b64: String,
+    psk_b64: Option<String>,
 ) -> CmdResult<u32> {
     map(handshake::handshake_start_responder(
         local_priv_b64,
         remote_pub_b64,
-        None,
+        psk_b64,
     ))
 }
 
@@ -231,4 +233,31 @@ pub fn sync_short_code_kem_open(
     map(short_code_kem::short_code_kem_open(
         session_id, kem_b64, sealed_b64,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use base64::Engine;
+
+    /// A KK session started through these commands, run to its end.
+    fn kk(psk_a: Option<String>, psk_b: Option<String>) -> CmdResult<()> {
+        let a = handshake::handshake_generate_keypair().unwrap();
+        let b = handshake::handshake_generate_keypair().unwrap();
+        let start = sync_handshake_start_initiator(a.private_key, b.public_key, psk_a)?;
+        let resp = sync_handshake_start_responder(b.private_key, a.public_key, psk_b)?;
+        let reply = sync_handshake_read(resp, start.message)?
+            .message
+            .ok_or("no reply")?;
+        sync_handshake_read(start.session_id, reply)?;
+        Ok(())
+    }
+
+    #[test]
+    fn the_kk_start_commands_carry_the_pre_shared_key() {
+        let psk = || Some(base64::engine::general_purpose::STANDARD.encode([5u8; 32]));
+        assert!(kk(psk(), psk()).is_ok());
+        assert!(kk(psk(), None).is_err());
+        assert!(kk(None, psk()).is_err());
+    }
 }

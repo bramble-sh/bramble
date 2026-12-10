@@ -490,7 +490,7 @@ class NativeCryptoPlugin : Plugin() {
         val priv = str(call, "localPrivB64") ?: return
         val remote = str(call, "remotePubB64") ?: return
         call.runCrypto {
-            val s = uniffi.vault_crypto.handshakeStartInitiator(priv, remote)
+            val s = uniffi.vault_crypto.handshakeStartInitiator(priv, remote, call.getString("pskB64"))
             call.resolve(JSObject().put("sessionId", s.sessionId.toLong()).put("message", s.message))
         }
     }
@@ -500,7 +500,7 @@ class NativeCryptoPlugin : Plugin() {
         val priv = str(call, "localPrivB64") ?: return
         val remote = str(call, "remotePubB64") ?: return
         call.runCrypto {
-            val id = uniffi.vault_crypto.handshakeStartResponder(priv, remote)
+            val id = uniffi.vault_crypto.handshakeStartResponder(priv, remote, call.getString("pskB64"))
             call.resolve(JSObject().put("value", id.toLong()))
         }
     }
