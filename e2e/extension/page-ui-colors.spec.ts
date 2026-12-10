@@ -110,4 +110,16 @@ test("the save card is in the open vault's tint, as the app is", async ({
 	await expect
 		.poll(() => cornerTint(page))
 		.toEqual({ tint: "tp-tint-leaf", ink: expect.stringMatching(/ 135\)$/) });
+
+	// Legacy has no tint: the app goes back to its old type and corners, and the card to black and
+	// white, whatever the vault's colour.
+	const button = popup.getByRole("button", { name: "Delete this vault" });
+	await expect(popup.locator("html")).toHaveCSS("font-size", "18.24px");
+	await popup.getByLabel("Colors", { exact: true }).selectOption("legacy");
+	await expect(popup.locator("html")).toHaveCSS("font-size", "16px");
+	await expect(popup.locator("body")).not.toHaveCSS("font-family", /Inter/);
+	await expect(button).toHaveCSS("border-radius", "8px");
+	await expect
+		.poll(() => cornerTint(page))
+		.toEqual({ tint: "tp-tint-mono", ink: "rgb(23, 23, 23)" });
 });
