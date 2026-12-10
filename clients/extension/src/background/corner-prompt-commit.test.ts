@@ -392,6 +392,55 @@ describe("commit: another account on the site (#334)", () => {
 	});
 });
 
+describe("commit: the save card's menu, with a username typed on the card", () => {
+	async function capture(bg: BackgroundHarness): Promise<string> {
+		const cap = await bg.send(
+			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "John", password: "SECOND" } },
+			pageSender("example.com", 5),
+		);
+		expect(cap.resp.data.kind).toBe("save-login");
+		return cap.resp.data.promptId;
+	}
+	const logins = async (bg: BackgroundHarness) =>
+		(
+			await bg.send(
+				{ type: "AUTOFILL_FIND", payload: { hostname: "example.com", hasLogin: true } },
+				extensionSender,
+			)
+		).resp.data.logins.map((l: any) => l.secondary);
+
+	it("updates the login picked under that username", async () => {
+		const bg = await unlocked();
+		const promptId = await capture(bg);
+		await bg.send(
+			{
+				type: "CORNER_PROMPT_RESPONSE",
+				payload: { promptId, action: "update", chosenEntryId: "login1", editedUsername: "alice" },
+			},
+			pageSender("example.com", 5),
+		);
+		expect(await logins(bg)).toEqual(["alice"]);
+		const fetched = await bg.send(
+			{ type: "AUTOFILL_FETCH", payload: { entryId: "login1" } },
+			extensionSender,
+		);
+		expect(fetched.resp.data.password).toBe("SECOND");
+	});
+
+	it("saves Save as new under that username", async () => {
+		const bg = await unlocked();
+		const promptId = await capture(bg);
+		await bg.send(
+			{
+				type: "CORNER_PROMPT_RESPONSE",
+				payload: { promptId, action: "save-new", editedUsername: "john@example.com" },
+			},
+			pageSender("example.com", 5),
+		);
+		expect((await logins(bg)).sort()).toEqual(["alice", "john@example.com"]);
+	});
+});
+
 describe("commit: a signup capture is always a new login", () => {
 	it("saves a new login on a signup even when a matching login already exists", async () => {
 		const bg = await unlocked();

@@ -467,7 +467,7 @@ async function cornerPromptResponse(
 			// "Save as new" on the update card: the user overruled dedupe, so don't re-run it.
 			await hydrateAutofillIndexFromDisk();
 			try {
-				await commitCornerSave(capture, undefined);
+				await commitCornerSave(capture, response.editedUsername || undefined);
 			} finally {
 				await clearPendingCapture(tabId, etld1);
 			}
@@ -479,7 +479,10 @@ async function cornerPromptResponse(
 			}
 			await hydrateAutofillIndexFromDisk();
 			try {
-				await commitCornerUpdate(capture, response.chosenEntryId);
+				await commitCornerUpdate(
+					response.editedUsername ? { ...capture, username: response.editedUsername } : capture,
+					response.chosenEntryId,
+				);
 			} finally {
 				await clearPendingCapture(tabId, etld1);
 			}

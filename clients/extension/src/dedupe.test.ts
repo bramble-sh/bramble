@@ -191,6 +191,42 @@ describe("dedupeCapture", () => {
 		expect(result.others?.map((c) => c.id).sort()).toEqual(["personal", "work"]);
 	});
 
+	it("doesn't pick another account's login for sharing this password", () => {
+		const index = indexOf(
+			login({ id: "alice", hostnames: ["example.com"], username: "alice", password: "p1" }),
+			login({ id: "carol", hostnames: ["example.com"], username: "carol", password: "p2" }),
+		);
+		const result = dedupeCapture(index, "example.com", "bob", "p2");
+		expect(result.kind).toBe("save");
+		if (result.kind !== "save") throw new Error("unreachable");
+		expect(result.others?.map((c) => c.id).sort()).toEqual(["alice", "carol"]);
+	});
+
+	it("names the site's only login when it was saved without a username", () => {
+		const index = indexOf(
+			login({ id: "1", hostnames: ["example.com"], username: "", password: "old" }),
+		);
+		const result = dedupeCapture(index, "example.com", "dave@example.com", "new");
+		expect(result.kind).toBe("update");
+		if (result.kind !== "update") throw new Error("unreachable");
+		expect(result.candidates.map((c) => c.id)).toEqual(["1"]);
+	});
+
+	it("leaves a login without a username to the user when the site has others", () => {
+		const index = indexOf(
+			login({ id: "alice", hostnames: ["example.com"], username: "alice", password: "p1" }),
+			login({ id: "blank", hostnames: ["example.com"], username: "", password: "p2" }),
+		);
+		expect(dedupeCapture(index, "example.com", "dave", "p3").kind).toBe("save");
+	});
+
+	it("takes a username that differs only in case or spaces as the saved one", () => {
+		const index = indexOf(
+			login({ id: "1", hostnames: ["example.com"], username: "alice@example.com", password: "p" }),
+		);
+		expect(dedupeCapture(index, "example.com", " Alice@example.com", "p").kind).toBe("exact");
+	});
+
 	it("offers every login when the page names no account", () => {
 		const result = dedupeCapture(twoAccounts(), "example.com", "", "c");
 		expect(result.kind).toBe("update");

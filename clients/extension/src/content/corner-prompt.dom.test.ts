@@ -430,24 +430,56 @@ describe("save card with the site's other logins", () => {
 		return { root, click };
 	}
 
-	it("offers them from its menu, then updates the one picked", () => {
-		const { click } = card(save);
+	/** Opens the update card from the save card's menu, as a person would. */
+	async function updateCard(typed?: string) {
+		const { root, click } = card(save);
+		const frame = root.querySelector<HTMLIFrameElement>("iframe.tp-field");
+		const id = new URL(frame?.src ?? "").searchParams.get("id") ?? "";
+		const pings: { n?: number }[] = [];
+		Object.defineProperty(frame, "contentWindow", {
+			value: { postMessage: (m: { n?: number }) => pings.push(m) },
+		});
+		if (typed !== undefined) handleCornerField({ id, op: "value", value: typed });
 		click("toggle-menu");
 		click("update-existing");
+		if (typed !== undefined)
+			handleCornerField({ id, op: "value", value: typed, flush: pings[0]?.n });
+		await vi.advanceTimersByTimeAsync(0);
 		expect(h.sent).toEqual([]);
-		const root = document.getElementById("bramble-corner-prompt")?.shadowRoot;
-		if (!root) throw new Error("card not mounted");
+		const update = document.getElementById("bramble-corner-prompt")?.shadowRoot;
+		if (!update) throw new Error("card not mounted");
+		vi.advanceTimersByTime(1000);
+		return update;
+	}
+
+	const reply = (extra: Record<string, unknown>) => [
+		{ type: "CORNER_PROMPT_RESPONSE", payload: { promptId: "p4", ...extra } },
+	];
+
+	it("offers them from its menu, then updates the one picked", async () => {
+		const root = await updateCard();
 		const ids = [...root.querySelectorAll<HTMLInputElement>('input[name="tp-update-target"]')];
 		expect(ids.map((i) => i.value)).toEqual(["a", "c"]);
-		vi.advanceTimersByTime(1000);
 		ids[1]?.click();
 		root.querySelector<HTMLElement>('[data-tp-action="update"]')?.click();
-		expect(h.sent).toEqual([
-			{
-				type: "CORNER_PROMPT_RESPONSE",
-				payload: { promptId: "p4", action: "update", chosenEntryId: "c" },
-			},
-		]);
+		expect(h.sent).toEqual(
+			reply({ action: "update", chosenEntryId: "c", editedUsername: "bob@example.com" }),
+		);
+	});
+
+	it("keeps a username typed on the save card, for Update and Save as new", async () => {
+		let root = await updateCard("carol.s@example.com");
+		expect(root.querySelector('[data-tp-text="carol.s@example.com"]')).not.toBeNull();
+		root.querySelector<HTMLInputElement>('input[value="c"]')?.click();
+		root.querySelector<HTMLElement>('[data-tp-action="update"]')?.click();
+		expect(h.sent).toEqual(
+			reply({ action: "update", chosenEntryId: "c", editedUsername: "carol.s@example.com" }),
+		);
+
+		h.sent.length = 0;
+		root = await updateCard("dave@example.com");
+		root.querySelector<HTMLElement>('[data-tp-action="save-new"]')?.click();
+		expect(h.sent).toEqual(reply({ action: "save-new", editedUsername: "dave@example.com" }));
 	});
 
 	it("leaves the menu as it was when there are none", () => {

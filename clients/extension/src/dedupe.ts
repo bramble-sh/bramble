@@ -105,7 +105,7 @@ export function dedupeCapture(
 	for (const entry of index.values()) {
 		if (entry.type !== "login") continue;
 		if (!hostnameMatches(entry, hostname, port)) continue;
-		if (entry.username === username && entry.password === password) {
+		if (sameUsername(entry.username, username) && entry.password === password) {
 			return { kind: "exact" };
 		}
 		candidates.push(entry);
@@ -119,13 +119,17 @@ export function dedupeCapture(
 			hostSpecificity(a.hostnames, hostname) - hostSpecificity(b.hostnames, hostname),
 	);
 	// A password-change page names no account, so every login is a candidate. A username does:
-	// only its own logins, or one holding this password, are updates; anything else is another
-	// account, saved new (#334).
+	// its own logins are updates (#334).
 	if (!username.trim()) return { kind: "update", candidates };
-	const related = candidates.filter((e) => sameUser(e) || e.password === password);
-	return related.length > 0
-		? { kind: "update", candidates: related }
-		: { kind: "save", others: candidates };
+	const mine = candidates.filter(sameUser);
+	if (mine.length > 0) return { kind: "update", candidates: mine };
+	// The site's only login, saved without a username or with this password, is this account
+	// renamed or named at last. Among several, that may be another account's: the user picks.
+	const only = candidates.length === 1 ? candidates[0]! : null;
+	if (only && (!only.username.trim() || only.password === password)) {
+		return { kind: "update", candidates };
+	}
+	return { kind: "save", others: candidates };
 }
 
 function sameUsername(a: string, b: string): boolean {

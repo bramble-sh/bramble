@@ -259,12 +259,35 @@ async function saveWithUsername(
 	await flushUsernameField();
 	// The card went, or another took its place, while the frame answered.
 	if (!prompt || currentPrompt !== prompt) return;
-	const editedUsername = usernameField?.value ?? undefined;
-	sendCornerResponse(action, {
-		...extra,
-		...(editedUsername === undefined ? {} : { editedUsername }),
-	});
+	sendCornerResponse(action, { ...extra, ...replyUsername() });
 	removeCornerPrompt();
+}
+
+/** The Username box's text, or the username an update card shows, which may have been typed on
+ *  the save card it came from. */
+function replyUsername(): { editedUsername?: string } {
+	const typed =
+		usernameField?.value ??
+		(currentPrompt?.kind === "update-login" ? currentPrompt.newUsername : undefined);
+	return typed === undefined ? {} : { editedUsername: typed };
+}
+
+/** The save card's menu: the same sign-in as an update to one of the site's logins. */
+async function updateExisting(
+	prompt: Extract<CornerPromptPayload, { kind: "save-login" }>,
+): Promise<void> {
+	saving = true;
+	await flushUsernameField();
+	if (currentPrompt !== prompt || !prompt.others?.length) return;
+	handleCornerPromptShow({
+		kind: "update-login",
+		promptId: prompt.promptId,
+		hostname: prompt.hostname,
+		locked: prompt.locked,
+		candidates: prompt.others,
+		newPassword: prompt.password,
+		newUsername: usernameField?.value ?? prompt.username,
+	});
 }
 
 /** The update card's login: the one picked, or the only one offered. */
@@ -323,17 +346,7 @@ function handleCornerCardClick(e: Event): void {
 	}
 
 	if (action === "update-existing") {
-		if (currentPrompt.kind !== "save-login" || !currentPrompt.others?.length) return;
-		const { promptId, hostname, username, password, others } = currentPrompt;
-		handleCornerPromptShow({
-			kind: "update-login",
-			promptId,
-			hostname,
-			locked: false,
-			candidates: others,
-			newPassword: password,
-			newUsername: username,
-		});
+		if (currentPrompt.kind === "save-login") void updateExisting(currentPrompt);
 		return;
 	}
 	if (action === "save") {
@@ -342,14 +355,14 @@ function handleCornerCardClick(e: Event): void {
 	}
 	if (action === "save-new") {
 		// Its own action: a plain "save" re-runs dedupe, which folds a single match back into an update.
-		sendCornerResponse("save-new");
+		sendCornerResponse("save-new", replyUsername());
 		removeCornerPrompt();
 		return;
 	}
 	if (action === "update") {
 		const chosenEntryId = chosenUpdateTarget(cornerShadow);
 		if (!chosenEntryId) return;
-		sendCornerResponse("update", { chosenEntryId });
+		sendCornerResponse("update", { chosenEntryId, ...replyUsername() });
 		removeCornerPrompt();
 		return;
 	}
