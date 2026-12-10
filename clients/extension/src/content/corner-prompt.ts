@@ -58,19 +58,49 @@ const remounter = new MutationObserver(() => {
 		return;
 	}
 	document.body.appendChild(cornerPromptEl);
+	// Back on screen is newly on screen: the early-click wait starts over.
+	cornerShownAt = Date.now();
 });
 
-// Passkey consent counts only on a card the user can see, and not in its first moments (a click
-// aimed at whatever sat there before): a page could otherwise fade or cover it under the cursor.
-const PASSKEY_CONSENT = new Set(["passkey-approve", "passkey-pick"]);
+// Consent counts only on a card the user can see, and only once it has sat still and visible for
+// EARLY_CLICK_MS (a click aimed at whatever sat there before): a page could otherwise fade, cover
+// or move it under the cursor.
+const NEEDS_CONSENT = new Set([
+	"passkey-approve",
+	"passkey-pick",
+	"save",
+	"save-new",
+	"update",
+	"save-unlock-first",
+]);
 
 function consentClickCounts(): boolean {
 	if (!cornerPromptEl || !hostIsTrustworthy(cornerPromptEl)) return false;
 	return Date.now() - cornerShownAt >= EARLY_CLICK_MS;
 }
 
+// The wait counts from the last frame the card was hidden, covered or moved, not from when it was
+// added: a page can otherwise hide or move it and bring it back under a click the user is making.
+let watchRaf = 0;
+let lastRect = "";
+
+function watchCard(): void {
+	const tick = () => {
+		if (!cornerPromptEl) return;
+		const r = cornerPromptEl.getBoundingClientRect();
+		const rect = `${r.left},${r.top},${r.width},${r.height}`;
+		if (rect !== lastRect || !hostIsTrustworthy(cornerPromptEl)) cornerShownAt = Date.now();
+		lastRect = rect;
+		watchRaf = requestAnimationFrame(tick);
+	};
+	lastRect = "";
+	watchRaf = requestAnimationFrame(tick);
+}
+
 function removeCornerPrompt(): void {
 	remounter.disconnect();
+	cancelAnimationFrame(watchRaf);
+	watchRaf = 0;
 	if (cornerPromptEl) {
 		cornerPromptEl.remove();
 		cornerPromptEl = null;
@@ -264,7 +294,7 @@ function handleCornerCardClick(e: Event): void {
 	if (!actionEl || !cornerShadow?.contains(actionEl)) return;
 	const action = actionEl.dataset.tpAction;
 	if (!action || !currentPrompt) return;
-	if (PASSKEY_CONSENT.has(action) && !consentClickCounts()) return;
+	if (NEEDS_CONSENT.has(action) && !consentClickCounts()) return;
 
 	if (action === "toggle-password") {
 		const pw = cornerShadow.querySelector<HTMLInputElement>("#tp-password");
@@ -400,6 +430,7 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 	cornerShadow = shadow;
 	cornerShownAt = Date.now();
 	document.body.appendChild(root);
+	watchCard();
 	// Passkey cards are left alone: their consent rules assume the card was never moved.
 	if (payload.kind === "save-login" || payload.kind === "update-login") {
 		remounts = 0;

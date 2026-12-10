@@ -807,6 +807,13 @@ removing it cannot loop with the content script. Passkey cards are not put back.
 A redirect to another registrable domain still leaves the card behind, because the
 stash is keyed to the domain that was captured.
 
+Save, Update and Save as new (unlock-first too), like the passkey card's
+buttons, ignore a click on a card that is hidden or covered, and any click until
+the card has sat still and visible for 500 ms. The clock restarts whenever the
+card appears, is put back, un-hides or moves. The ignored click gives no
+feedback. A decoy drawn over the card with `pointer-events: none` still passes:
+the picker's browser-vouched visibility check is not applied to the card.
+
 ### Typing on the card
 
 The card sits in a closed shadow root in the page. That hides its DOM from the
