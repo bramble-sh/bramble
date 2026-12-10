@@ -389,18 +389,23 @@ export async function cornerText(page: Page, selector: string): Promise<string> 
 	});
 }
 
-/** The on-screen box of the corner prompt's `selector`. */
+/** The on-screen box of the corner prompt's `selector`. A card asked about the moment it is
+ *  attached may have a layout box but no quads until it first paints, so that is waited out. */
 export async function cornerBox(
 	page: Page,
 	selector: string,
 ): Promise<{ x: number; y: number; width: number; height: number }> {
-	return withCornerNode(page, selector, async (cdp, nodeId) => {
-		if (!nodeId) throw new Error(`corner prompt has no ${selector}`);
-		const { quads } = await cdp.send("DOM.getContentQuads", { nodeId });
-		const q = quads[0];
-		if (!q) throw new Error(`${selector} is not rendered`);
-		return { x: q[0]!, y: q[1]!, width: q[4]! - q[0]!, height: q[5]! - q[1]! };
-	});
+	for (let tries = 0; ; tries++) {
+		const box = await withCornerNode(page, selector, async (cdp, nodeId) => {
+			if (!nodeId) throw new Error(`corner prompt has no ${selector}`);
+			const { quads } = await cdp.send("DOM.getContentQuads", { nodeId });
+			const q = quads[0];
+			return q ? { x: q[0]!, y: q[1]!, width: q[4]! - q[0]!, height: q[5]! - q[1]! } : null;
+		});
+		if (box) return box;
+		if (tries === 20) throw new Error(`${selector} is not rendered`);
+		await page.waitForTimeout(50);
+	}
 }
 
 /** The corner prompt's `selector` as painted: its background and text colours, and whether it is in
