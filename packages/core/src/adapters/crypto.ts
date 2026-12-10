@@ -123,7 +123,7 @@ export interface OpenKdbxInput {
 export interface KdbxOpened {
 	entries: KdbxRawEntry[];
 	/** Its attachments, in the form this platform's sealer reads: unpacked files on desktop and
-	 * mobile, staged copies on the extension. Entries refer to them by index. */
+	 * mobile, in memory on the extension. Entries refer to them by index. */
 	attachments: { source: FileSource; size: number }[];
 	/** Drop whatever holds the attachments, once they are sealed or the import is abandoned.
 	 * They are the database's files in the clear, so this is not left to the lock alone. */

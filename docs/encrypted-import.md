@@ -153,11 +153,18 @@ Following KeePass rules exactly:
 - **Final keys**: `cipher_key = SHA256(master_seed || transformed)`;
   `hmac_base = SHA512(master_seed || transformed || 0x01)`.
 
+The derivation takes the file's own settings, up to the ceiling (a minute or so of one core),
+so it never runs where other work waits: the extension opens the database in a module worker of
+the importing page (`crypto/kdbx-open.ts`), never in the crypto host, and ends it after; the
+phones on a queue (iOS) or thread (Android) of the plugin's own, not Capacitor's shared one;
+desktop in an async Tauri command, on a pool thread.
+
 ## Authentication and the wrong-password signal
 
 Before any payload is decrypted, the outer header is authenticated:
 
-- `SHA256(header)` must match the stored header hash (integrity).
+- `SHA256(header)` must match the stored header hash (integrity). It needs no key, so it is
+  checked before the derivation and a damaged header fails at once.
 - An HMAC-SHA256 over the header (keyed from `hmac_base`) must verify. A wrong
   password produces the wrong key and so a failed HMAC, which surfaces as
   `WrongCredential`. This is how a wrong password is detected, without leaking

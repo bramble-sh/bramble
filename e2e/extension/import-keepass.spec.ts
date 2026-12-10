@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,6 +14,7 @@ import {
 	POPOUT_SIZE,
 	popupUrl,
 	STRONG_PW,
+	seedExampleLogin,
 } from "./helpers";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -174,6 +176,58 @@ test("refuses a database that decompresses past 200 MB, and says so", async ({
 	await expect(
 		page.getByText("This database decompresses to more than 200 MB, too large to import."),
 	).toBeVisible({ timeout: 30_000 });
+});
+
+/** `file` with its Argon2 memory and passes set, and its header hash redone to match, so a reader
+ * gets as far as the derivation. Nothing opens it: the key it derives isn't the file's. */
+function withKdf(file: Buffer, memBytes: number, passes: number): Buffer {
+	const out = Buffer.from(file);
+	const set = (key: string, value: number) => {
+		const tag = Buffer.from([0x05, 1, 0, 0, 0, key.charCodeAt(0), 8, 0, 0, 0]);
+		const at = out.indexOf(tag);
+		if (at < 0) throw new Error(`no KDF ${key}`);
+		out.writeBigUInt64LE(BigInt(value), at + tag.length);
+	};
+	set("M", memBytes);
+	set("I", passes);
+	let p = 12;
+	for (;;) {
+		const id = out[p];
+		p += 5 + out.readUInt32LE(p + 1);
+		if (id === 0) break;
+	}
+	createHash("sha256").update(out.subarray(0, p)).digest().copy(out, p);
+	return out;
+}
+
+test("the vault keeps saving while a database's key derivation runs", async ({
+	context,
+	extensionId,
+}) => {
+	// 256 MiB over 80 passes: well inside what the reader allows, and seconds of work.
+	const heavy = withKdf(readFileSync(fixture("kdbx4.kdbx")), 256 * 1024 * 1024, 80);
+	const file = path.join(mkdtempSync(path.join(tmpdir(), "bramble-kdbx-")), "heavy.kdbx");
+	writeFileSync(file, heavy);
+
+	const page = await context.newPage();
+	await createVault(page, extensionId);
+	const popup = await context.newPage();
+	await openPopup(popup, extensionId);
+	await expectUnlocked(popup);
+
+	await page.goto(`${optionsUrl(extensionId)}?screen=import`);
+	await chooseProvider(page, /KeePass \(\.kdbx\)/, file);
+	await page
+		.getByLabel(/password/i)
+		.first()
+		.fill("not-the-password");
+	await page.getByRole("button", { name: /Open database/i }).click();
+
+	// A save goes through the crypto host; the database's derivation must not hold it up.
+	await seedExampleLogin(popup);
+	const wrong = page.getByText(/Wrong master password or key file/i);
+	await expect(wrong).toHaveCount(0);
+	await expect(wrong).toBeVisible({ timeout: 120_000 });
 });
 
 test("decodes XML entities from a KeePass XML export (#79)", async ({ context, extensionId }) => {

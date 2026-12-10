@@ -959,7 +959,7 @@ is the only state-skew case; there is no wire-version skew inside one build.)
 | SET-VEK | `CRYPTO_GENERATE_VEK`, `CRYPTO_UNWRAP_PASSWORD_SLOT`, `CRYPTO_UNWRAP_WEBAUTHN_SLOT`, `CRYPTO_ROTATE_VEK` | cache the returned vek under the id; strip it from the reply | run the op and return the vek (unwraps reply `{ok, vekB64}`) |
 | Map-only | `CRYPTO_UNLOCK_WITH_VEK`, `CRYPTO_EXPORT_VEK`, `CRYPTO_IS_LOCKED` | answer from the map, no offscreen trip | n/a |
 | Lock | `CRYPTO_LOCK` | remove that vault's entry (walk-away paths clear the whole map) | still forwarded once, to zeroize the scratch slot (it may hold the last-loaded vek) |
-| VEK-independent | `CRYPTO_GENERATE_SALT`, `CRYPTO_GENERATE_SLOT_ID`, `CRYPTO_VERIFY_PASSWORD_SLOT`, `CRYPTO_VERIFY_WEBAUTHN_SLOT`, `CRYPTO_PASSKEY_MAKE`, `CRYPTO_PASSKEY_GET`, `CRYPTO_OPEN_KDBX` | pass through, no id required | unchanged |
+| VEK-independent | `CRYPTO_GENERATE_SALT`, `CRYPTO_GENERATE_SLOT_ID`, `CRYPTO_VERIFY_PASSWORD_SLOT`, `CRYPTO_VERIFY_WEBAUTHN_SLOT`, `CRYPTO_PASSKEY_MAKE`, `CRYPTO_PASSKEY_GET` | pass through, no id required | unchanged |
 
 Notes. `CRYPTO_UNLOCK_WITH_VEK` is map-only because the vek is already in the request (its
 only live caller is core `biometric-unlock.ts`, mobile-only). `CRYPTO_ROTATE_VEK` has **no

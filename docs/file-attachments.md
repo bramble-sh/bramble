@@ -974,8 +974,9 @@ object.
   core-rust's and the desktop app's tests.
 - **KeePass import keeps every attachment**, on the entry that holds it, on every target.
   The reader returns the inner header's attachments and each entry's `<Binary>` references;
-  WASM hands them back as bytes, which the extension parks in handoffs (a database can be far
-  larger than a message may be), and the native cores write each to a file in a fresh folder
+  WASM hands them back as bytes, which the extension keeps as Blobs in the importing page (it
+  opens the database in a worker of that page's own), and the native cores write each to a file
+  in a fresh folder
   among the decrypted copies, which the lock sweeps. Each platform's sealer then reads them in
   the form it already takes, and `importMany` writes the entries and their file records in one
   write, after every file has sealed: whole or not at all. Re-importing a database brings the

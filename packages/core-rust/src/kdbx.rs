@@ -559,15 +559,17 @@ fn open_payload(file: &[u8], password: &str, keyfile: Option<&[u8]>) -> Res<Zero
         return Err(KdbxError::UnsupportedKdf);
     }
 
+    // The header's own hash needs no key, so a damaged header fails before the derivation.
+    let stored_sha = c.take(32)?;
+    if Sha256::digest(header).as_slice() != stored_sha {
+        return Err(KdbxError::Corrupt("header integrity"));
+    }
+
     let composite = composite_key(password, keyfile);
     let transformed = argon2_transform(&kdf, composite.as_slice())?;
     let keys = derive_keys(&master_seed, &transformed);
 
     // Authenticate the header; a failing HMAC is the wrong-credential signal.
-    let stored_sha = c.take(32)?;
-    if Sha256::digest(header).as_slice() != stored_sha {
-        return Err(KdbxError::Corrupt("header integrity"));
-    }
     let stored_hmac = c.take(32)?;
     let hdr_key = sha512_block_key(u64::MAX, keys.hmac_base.as_slice());
     let mut mac = HmacSha256::new_from_slice(&hdr_key).unwrap();
@@ -1643,6 +1645,24 @@ mod tests {
         let mut out = w.take();
         out.extend(w.gz.finish().unwrap().finish());
         out
+    }
+
+    /// Overwrite the UInt64 the header's KDF dictionary holds under `key`.
+    fn set_kdf_u64(file: &mut [u8], key: u8, value: u64) {
+        let tag = [0x05, 1, 0, 0, 0, key, 8, 0, 0, 0];
+        let at = file.windows(tag.len()).position(|w| w == tag).expect("KDF field") + tag.len();
+        file[at..at + 8].copy_from_slice(&value.to_le_bytes());
+    }
+
+    #[test]
+    fn a_damaged_header_fails_before_the_key_derivation() {
+        let mut file = save_inner(&[], "pw").unwrap();
+        // The heaviest derivation the reader allows, the better part of a minute if it ran.
+        set_kdf_u64(&mut file, b'M', 1 << 30);
+        set_kdf_u64(&mut file, b'I', 64);
+        let started = std::time::Instant::now();
+        assert_eq!(open_inner(&file, "pw", None), Err(KdbxError::Corrupt("header integrity")));
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
     }
 
     #[test]

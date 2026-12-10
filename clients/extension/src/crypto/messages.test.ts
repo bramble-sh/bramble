@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	CryptoDecryptSchema,
-	CryptoOpenKdbxSchema,
 	CryptoUnlockWithVekSchema,
 	CryptoUnwrapPasswordSlotSchema,
 	CryptoUnwrapWebauthnSlotSchema,
@@ -55,13 +54,5 @@ describe("entry + misc schemas", () => {
 	it("unlock-with-vek requires vekB64", () => {
 		expect(CryptoUnlockWithVekSchema.parse({ vekB64: "v" })).toEqual({ vekB64: "v" });
 		expect(CryptoUnlockWithVekSchema.safeParse({}).success).toBe(false);
-	});
-
-	it("open-kdbx takes its database as a handoff, and the keyfile is optional", () => {
-		const min = { handoff: "h", password: "pw" };
-		expect(CryptoOpenKdbxSchema.parse(min)).toEqual(min);
-		expect(CryptoOpenKdbxSchema.safeParse({ handoff: "h" }).success).toBe(false);
-		// Not the file itself: a database can be far larger than a message may be.
-		expect(CryptoOpenKdbxSchema.safeParse({ fileB64: "f", password: "pw" }).success).toBe(false);
 	});
 });

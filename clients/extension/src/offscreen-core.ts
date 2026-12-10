@@ -48,7 +48,6 @@ import {
 	startRosterSync,
 } from "@core/sync/transport/roster-sync";
 import { claimShortCode } from "@core/sync/transport/short-code-courier";
-import { base64ToBytes } from "@core/util/bytes";
 import type { PortableVaultBlob } from "@core/wasm";
 import {
 	CryptoDecryptBatchSchema,
@@ -64,7 +63,6 @@ import {
 	CryptoMailboxIdSchema,
 	CryptoMailboxOpenSchema,
 	CryptoMailboxSealSchema,
-	CryptoOpenKdbxSchema,
 	CryptoOpenPortableVaultSchema,
 	CryptoOpenVaultBackupSchema,
 	CryptoPasskeyGetSchema,
@@ -88,7 +86,7 @@ import {
 	saveKdbxToHandoff,
 	sealFromHandoff,
 } from "./files/host";
-import { idbBlobStore, putHandoff, readHandoff } from "./files/idb";
+import { idbBlobStore } from "./files/idb";
 import { type HttpJobRequest, pollHttpJob, startHttpJob } from "./http-host";
 import { makeLinkPeerSource } from "./link-peer-source";
 import { api } from "./platform-api";
@@ -702,26 +700,6 @@ async function dispatchCrypto(a: CryptoAdapter, type: string, payload: unknown):
 				verifierB64: p.verifierB64,
 				magicVersion: new Uint8Array(p.magicVersion),
 			});
-		}
-
-		case "CRYPTO_OPEN_KDBX": {
-			// Foreign KeePass database decrypted entirely in WASM. Unrelated to the vault VEK. The
-			// entries come back in the reply; each attachment is parked in a handoff of its own,
-			// which the view drops once the import has sealed it.
-			const p = CryptoOpenKdbxSchema.parse(payload);
-			const file = await readHandoff(p.handoff);
-			if (!file) throw new Error("the database to import is no longer staged");
-			const opened = await a.openKdbx({
-				file: new Uint8Array(await file.arrayBuffer()),
-				password: p.password,
-				keyfile: p.keyfileB64 ? base64ToBytes(p.keyfileB64) : undefined,
-			});
-			const attachments: { token: string; size: number }[] = [];
-			for (const { source, size } of opened.attachments) {
-				if (source.kind !== "blob") throw new Error("expected the attachment as a Blob");
-				attachments.push({ token: await putHandoff(source.blob), size });
-			}
-			return { entries: opened.entries, attachments };
 		}
 
 		case "CRYPTO_SAVE_KDBX": {

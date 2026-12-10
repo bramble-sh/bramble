@@ -424,34 +424,40 @@ class NativeCryptoPlugin : Plugin() {
     // --- KDBX4 import ---
 
     // Attachments are written into `dir`, one file each, and only their paths come back: a
-    // database's files can be far larger than is sensible to send over the bridge.
+    // database's files can be far larger than is sensible to send over the bridge. Its key
+    // derivation uses the file's own settings, up to a minute, and plugin calls share one thread,
+    // so it runs on its own.
+    private val kdbxThread = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     @PluginMethod
     fun openKdbx4(call: PluginCall) {
         val file = bytes(call, "fileB64") ?: return
         val pw = str(call, "password") ?: return
         val dir = str(call, "dir") ?: return
         val keyfile = call.getString("keyfileB64")?.let { Base64.decode(it, Base64.NO_WRAP) }
-        call.runCrypto {
-            val opened = uniffi.vault_crypto.openKdbx4(file, pw, keyfile, dir)
-            val arr = JSArray()
-            for (e in opened.entries) {
-                val strings = JSArray()
-                for (s in e.strings) {
-                    strings.put(
-                        JSObject().put("key", s.key).put("value", s.value).put("protected", s.`protected`)
-                    )
+        kdbxThread.execute {
+            call.runCrypto {
+                val opened = uniffi.vault_crypto.openKdbx4(file, pw, keyfile, dir)
+                val arr = JSArray()
+                for (e in opened.entries) {
+                    val strings = JSArray()
+                    for (s in e.strings) {
+                        strings.put(
+                            JSObject().put("key", s.key).put("value", s.value).put("protected", s.`protected`)
+                        )
+                    }
+                    val binaries = JSArray()
+                    for (b in e.binaries) {
+                        binaries.put(JSObject().put("name", b.name).put("index", b.index.toLong()))
+                    }
+                    arr.put(JSObject().put("strings", strings).put("binaries", binaries))
                 }
-                val binaries = JSArray()
-                for (b in e.binaries) {
-                    binaries.put(JSObject().put("name", b.name).put("index", b.index.toLong()))
+                val attachments = JSArray()
+                for (a in opened.attachments) {
+                    attachments.put(JSObject().put("path", a.path).put("size", a.size.toLong()))
                 }
-                arr.put(JSObject().put("strings", strings).put("binaries", binaries))
+                call.resolve(JSObject().put("entries", arr).put("attachments", attachments))
             }
-            val attachments = JSArray()
-            for (a in opened.attachments) {
-                attachments.put(JSObject().put("path", a.path).put("size", a.size.toLong()))
-            }
-            call.resolve(JSObject().put("entries", arr).put("attachments", attachments))
         }
     }
 

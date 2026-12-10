@@ -406,22 +406,27 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 	// --- KDBX4 import ---
 
 	// Attachments are written into `dir`, one file each, and only their paths come back: a
-	// database's files can be far larger than is sensible to send over the bridge.
+	// database's files can be far larger than is sensible to send over the bridge. Its key
+	// derivation uses the file's own settings, up to a minute, so it runs off the bridge's queue.
+	private let kdbxQueue = DispatchQueue(label: "app.bramble.kdbx", qos: .userInitiated)
+
 	@objc func openKdbx4(_ call: CAPPluginCall) {
 		guard let file = bytes(call, "fileB64"), let pw = str(call, "password"),
 			let dir = str(call, "dir") else { return }
 		let keyfile = call.getString("keyfileB64").flatMap { Data(base64Encoded: $0) }
-		do {
-			let opened = try App.openKdbx4(file: file, password: pw, keyfile: keyfile, dir: dir)
-			let entries = opened.entries.map { e in
-				[
-					"strings": e.strings.map { ["key": $0.key, "value": $0.value, "protected": $0.protected] },
-					"binaries": e.binaries.map { ["name": $0.name, "index": Int($0.index)] },
-				]
-			}
-			let attachments = opened.attachments.map { ["path": $0.path, "size": Int($0.size)] }
-			call.resolve(["entries": entries, "attachments": attachments])
-		} catch { fail(call, error) }
+		kdbxQueue.async {
+			do {
+				let opened = try App.openKdbx4(file: file, password: pw, keyfile: keyfile, dir: dir)
+				let entries = opened.entries.map { e in
+					[
+						"strings": e.strings.map { ["key": $0.key, "value": $0.value, "protected": $0.protected] },
+						"binaries": e.binaries.map { ["name": $0.name, "index": Int($0.index)] },
+					]
+				}
+				let attachments = opened.attachments.map { ["path": $0.path, "size": Int($0.size)] }
+				call.resolve(["entries": entries, "attachments": attachments])
+			} catch { self.fail(call, error) }
+		}
 	}
 
 	// --- KDBX4 export ---

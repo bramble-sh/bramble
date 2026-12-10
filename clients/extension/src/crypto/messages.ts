@@ -85,14 +85,6 @@ export const CryptoMailboxOpenSchema = z.object({
 	sealedB64: z.string(),
 	...vekInject,
 });
-/** A KeePass database to open: parked in a handoff by the view, since one can be far larger than
- * a message may be. Its attachments come back as handoffs too. */
-export const CryptoOpenKdbxSchema = z.object({
-	handoff: z.string(),
-	password: z.string(),
-	keyfileB64: z.string().optional(),
-});
-
 // KDBX4 export. Carries the entries as KeePass String pairs already shaped by the core
 // mapper, plus the user's chosen file password; the reply is the .kdbx as base64.
 
