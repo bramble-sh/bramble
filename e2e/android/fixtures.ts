@@ -176,13 +176,16 @@ export async function toCreateNew(device: Page): Promise<void> {
 	await device.reload();
 	await device.locator("#root").waitFor();
 	const lock = device.getByRole("button", { name: "Lock vault", exact: true });
-	if (await lock.isVisible().catch(() => false)) await lock.click();
 	const switchLink = device.getByRole("button", { name: /Choose a different vault/i });
-	if (await switchLink.isVisible().catch(() => false)) await switchLink.click();
-	await device
-		.getByRole("button", { name: /Create (new|another) vault/i })
-		.first()
-		.click();
+	const create = device.getByRole("button", { name: /Create (new|another) vault/i }).first();
+	// The root renders before the screen in it does: wait for one of the three.
+	await expect(lock.or(switchLink).or(create).first()).toBeVisible();
+	if (await lock.isVisible()) {
+		await lock.click();
+		await expect(switchLink.or(create).first()).toBeVisible();
+	}
+	if (await switchLink.isVisible()) await switchLink.click();
+	await create.click();
 }
 
 /** Delete the vault a spec made, the active one, unlocking it again if it locked. */
