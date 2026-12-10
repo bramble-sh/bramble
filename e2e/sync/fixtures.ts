@@ -257,9 +257,14 @@ export async function inviteShort(page: Page): Promise<string> {
 /** Enter a pairing code on a joiner already on the join form, taking the paste path where a
  * camera scanner is offered first. */
 export async function enterCode(joiner: Page, code: string): Promise<void> {
-	const paste = joiner.getByRole("button", { name: /Enter code instead/i });
-	if (await paste.isVisible().catch(() => false)) await paste.click();
-	await joiner.getByPlaceholder(/Type the 16-digit code/i).fill(code);
+	// This build's join card or a released one's ("Paste code instead"): mixed-versions drives both.
+	const paste = joiner.getByRole("button", { name: /^(Enter|Paste) code instead$/i });
+	const field = joiner.getByPlaceholder(
+		/^(Type the 16-digit code|Paste the code from your other)/i,
+	);
+	await expect(paste.or(field).first()).toBeVisible();
+	if (await paste.isVisible()) await paste.click();
+	await field.fill(code);
 	await joiner.getByLabel(/Master password/i).fill(PW);
 	await joiner.getByRole("button", { name: /Join vault/i }).click();
 }

@@ -1,8 +1,17 @@
 import { rmSync } from "node:fs";
-import { chromium } from "@playwright/test";
+import { chromium, type Page } from "@playwright/test";
 import { launchPeerBrowser, olderExtension } from "../extension/fixtures";
 import { optionsUrl } from "../extension/helpers";
-import { type Peer, PHONE_SIZE, pairWithPhone, test, timeEdit } from "./fixtures";
+import {
+	expect,
+	gotoSync,
+	openAdvanced,
+	type Peer,
+	PHONE_SIZE,
+	pairWithPhone,
+	test,
+	timeEdit,
+} from "./fixtures";
 
 // Apps update at different times, so for weeks after a release a device that resends its whole
 // vault every 4 s is paired with one that sends only what changed (docs/sync-rebroadcast.md).
@@ -22,6 +31,15 @@ async function bothWays(browser: Parameters<typeof pairWithPhone>[0], phone: Pee
 	await timeEdit(phone.page, popup, "phone to browser, after a pause");
 }
 
+/** The current build's sync log, on the Devices page: an older build syncs without KKpsk2
+ * (docs/post-quantum.md), and the log says so. */
+async function saysOlder(page: Page) {
+	await openAdvanced(page);
+	await expect(
+		page.getByText(/runs an older version: syncing without post-quantum protection$/).first(),
+	).toBeVisible();
+}
+
 test("an older extension and the current app keep each other in step", async ({ mobile }) => {
 	const old = olderExtension();
 	test.skip(!old.path, old.why);
@@ -31,6 +49,8 @@ test("an older extension and the current app keep each other in step", async ({ 
 		await page.goto(optionsUrl(older.extensionId));
 		await page.locator("#root").waitFor();
 		await bothWays({ context: older.context, page, extensionId: older.extensionId }, mobile);
+		await gotoSync(mobile.page);
+		await saysOlder(mobile.page);
 	} finally {
 		await older.context.close();
 		rmSync(older.profileDir, { recursive: true, force: true });
@@ -47,6 +67,8 @@ test("the current extension and an older app keep each other in step", async ({ 
 		await page.goto(oldApp as string, { waitUntil: "domcontentloaded" });
 		await page.locator("#root").waitFor();
 		await bothWays(ext, { context, page });
+		// Still on the Devices page pairing left it on, so its log has every line since.
+		await saysOlder(ext.page);
 	} finally {
 		await browser.close();
 	}
