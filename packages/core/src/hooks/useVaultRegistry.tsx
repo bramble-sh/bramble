@@ -301,6 +301,7 @@ export function makeVaultScopedStorage(
 		readVaultBlob: (id) => storage.readVaultBlob(id ?? vaultId),
 		writeVaultBlob: (blob, id) => storage.writeVaultBlob(blob, id ?? vaultId),
 		restoreVaultFromBackup: (id) => storage.restoreVaultFromBackup(id ?? vaultId),
+		readVaultBackup: storage.readVaultBackup && ((id) => storage.readVaultBackup!(id ?? vaultId)),
 		readQuarantine: storage.readQuarantine && ((id) => storage.readQuarantine!(id ?? vaultId)),
 		writeQuarantine:
 			storage.writeQuarantine && ((json, id) => storage.writeQuarantine!(json, id ?? vaultId)),

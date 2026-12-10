@@ -285,6 +285,15 @@ export const extensionStorage: StorageAdapter = {
 		await api.storage.local.set({ [key]: value });
 	},
 
+	/** The last pre-write backup's bytes, without touching the live vault. Null when none exists. */
+	async readVaultBackup(vaultId) {
+		await ensureMigrated();
+		const reg = await readRegistry();
+		const targetId = vaultId ?? reg.vaults[0]?.id;
+		if (targetId == null) return null;
+		return blobAt(backupKeyFor(targetId));
+	},
+
 	/** Restore the last pre-write backup over the live vault. Returns false when no backup exists. */
 	async restoreVaultFromBackup(vaultId) {
 		await ensureMigrated();

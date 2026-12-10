@@ -417,6 +417,37 @@ describe("makeVaultScopedStorage", () => {
 		]);
 	});
 
+	it("passes the recovery snapshot read through, scoped to the active vault", async () => {
+		const read = vi.fn(async (_id?: string) => new Uint8Array([7]));
+		const base = { readVaultBackup: read } as unknown as StorageAdapter;
+		const scoped = makeVaultScopedStorage(base, "v1");
+		expect(await scoped.readVaultBackup?.()).toEqual(new Uint8Array([7]));
+		await scoped.readVaultBackup?.("other");
+		expect(read.mock.calls).toEqual([["v1"], ["other"]]);
+		// Absent on a platform without one, so the recovery behind it stays off there.
+		expect(makeVaultScopedStorage({} as StorageAdapter, "v1").readVaultBackup).toBeUndefined();
+	});
+
+	it("leaves out none of the platform's storage methods", () => {
+		const methods = [
+			"hasVaultHandle",
+			"readVaultBlob",
+			"writeVaultBlob",
+			"restoreVaultFromBackup",
+			"readVaultBackup",
+			"readQuarantine",
+			"writeQuarantine",
+			"deleteVaultBlob",
+			"getMeta",
+			"setMeta",
+			"removeMeta",
+			"subscribeMeta",
+		] satisfies (keyof StorageAdapter)[];
+		const base = Object.fromEntries(methods.map((m) => [m, vi.fn()])) as unknown as StorageAdapter;
+		const scoped = makeVaultScopedStorage(base, "v1");
+		for (const m of methods) expect(typeof scoped[m], m).toBe("function");
+	});
+
 	it("passes undefined (the default vault) when no vault id is bound", async () => {
 		const read = vi.fn(async () => new Uint8Array());
 		const base = { readVaultBlob: read } as unknown as StorageAdapter;

@@ -156,14 +156,21 @@ test("a vault that won't decrypt can be replaced from its lock screen", async ({
 	await openPopup(popup, extensionId);
 	await lockToPicker(popup);
 
-	// Break the first vault's copy: the entries' auth tag is the blob's last byte.
-	await sw.evaluate(async (k) => {
-		const raw = atob((await chrome.storage.local.get(k))[k] as string);
-		const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
-		const last = bytes.length - 1;
-		bytes[last] = (bytes[last] ?? 0) ^ 0xff;
-		await chrome.storage.local.set({ [k]: btoa(String.fromCharCode(...bytes)) });
-	}, key);
+	// Break the first vault's file, and the copy saved before it that would otherwise open in its
+	// place: the entries' auth tag is the blob's last byte.
+	const saved = key.replace("vault-blob-b64:", "vault-blob-backup-b64:");
+	await sw.evaluate(
+		async (keys) => {
+			for (const k of keys) {
+				const raw = atob((await chrome.storage.local.get(k))[k] as string);
+				const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+				const last = bytes.length - 1;
+				bytes[last] = (bytes[last] ?? 0) ^ 0xff;
+				await chrome.storage.local.set({ [k]: btoa(String.fromCharCode(...bytes)) });
+			}
+		},
+		[key, saved],
+	);
 	await popup.getByRole("button", { name: /Vault 1/ }).click();
 	await popup.locator('input[type="password"]').first().fill(STRONG_PW);
 	await popup.getByRole("button", { name: "Unlock Vault" }).click();

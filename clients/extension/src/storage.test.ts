@@ -161,6 +161,18 @@ describe("extensionStorage.writeVaultBlob + restore", () => {
 		expect(local[nk(id)]).toBe(bytesToBase64(prev));
 	});
 
+	it("reads the backup without restoring it", async () => {
+		const local = stubChrome();
+		const storage = await loadStorage();
+		await register(storage, "v1");
+		expect(await storage.readVaultBackup?.("v1")).toBeNull();
+		await storage.writeVaultBlob(new Uint8Array([1, 1]), "v1");
+		await storage.writeVaultBlob(new Uint8Array([2, 2]), "v1");
+		expect(await storage.readVaultBackup?.("v1")).toEqual(new Uint8Array([1, 1]));
+		expect(await storage.readVaultBackup?.()).toEqual(new Uint8Array([1, 1]));
+		expect(local[nk("v1")]).toBe(bytesToBase64(new Uint8Array([2, 2])));
+	});
+
 	it("clears any stale backup on the first write (nothing to recover)", async () => {
 		const local = stubChrome();
 		const storage = await loadStorage();
