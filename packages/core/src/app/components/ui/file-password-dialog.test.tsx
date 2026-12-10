@@ -3,8 +3,25 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { ReauthFailedError } from "../../../vault/reauth";
+import { ReauthFailedError, type VaultReauth } from "../../../vault/reauth";
+import { useReauth } from "../../hooks/useReauth";
 import { FilePasswordDialog } from "./file-password-dialog";
+
+const vault = vi.hoisted(() => ({
+	hasPasswordSlot: true,
+	hasRecoveryCode: true,
+	unlockedWithRecoveryCode: false,
+	mustHandOff: false,
+	openWindow: (() => {}) as () => void,
+}));
+vi.mock("../../../hooks/useVault", () => ({ useVault: () => vault }));
+vi.mock("../../hooks/useWebauthnHandoff", () => ({
+	useWebauthnHandoff: () => ({
+		mustHandOff: vault.mustHandOff,
+		handOff: () => {},
+		openWindow: vault.openWindow,
+	}),
+}));
 
 // A file's password is its only defence once the file has left: held to the master password's
 // rules, and once the file is written the user is asked to delete it when done.
@@ -15,19 +32,23 @@ beforeAll(() => {
 	i18n.load("en", {});
 	i18n.activate("en");
 });
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	Object.assign(vault, {
+		hasPasswordSlot: true,
+		hasRecoveryCode: true,
+		unlockedWithRecoveryCode: false,
+		mustHandOff: false,
+	});
+});
 
-function show({
-	onDone,
-	askMasterPassword,
-}: {
-	onDone?: () => void;
-	askMasterPassword?: boolean;
-} = {}) {
-	const onSubmit = vi.fn(async (_password: string, _master: string) => {});
+function show({ onDone, reauth }: { onDone?: () => void; reauth?: boolean } = {}) {
+	/** Called with the file's password and, when asked, the proof that went with it. */
+	const onSubmit = vi.fn(async (_password: string, _auth?: VaultReauth) => {});
 	const onClose = vi.fn();
-	render(
-		<I18nProvider i18n={i18n}>
+	function Dialog() {
+		const asked = useReauth();
+		return (
 			<FilePasswordDialog
 				open
 				onClose={onClose}
@@ -36,9 +57,14 @@ function show({
 				description="A file"
 				submitLabel="Export"
 				busyLabel="Exporting…"
-				askMasterPassword={askMasterPassword}
-				onSubmit={onSubmit}
+				reauth={reauth ? asked : undefined}
+				onSubmit={(password) => onSubmit(password, reauth ? asked.auth() : undefined)}
 			/>
+		);
+	}
+	render(
+		<I18nProvider i18n={i18n}>
+			<Dialog />
 		</I18nProvider>,
 	);
 	const enter = (password: string) => {
@@ -73,14 +99,14 @@ describe("the export file's password", () => {
 		fireEvent.click(screen.getByText("Use this password anyway"));
 		await waitFor(() => expect(submit().disabled).toBe(false));
 		fireEvent.click(submit());
-		await waitFor(() => expect(onSubmit).toHaveBeenCalledWith("password1", ""));
+		await waitFor(() => expect(onSubmit).toHaveBeenCalledWith("password1", undefined));
 	});
 
 	it("takes a strong one at once", async () => {
 		const { onSubmit, enter, submit } = show();
 		enter(STRONG);
 		fireEvent.click(submit());
-		await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(STRONG, ""));
+		await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(STRONG, undefined));
 		expect(screen.queryByText(/This password is weak/)).toBeNull();
 	});
 });
@@ -168,7 +194,7 @@ it("says all of it in the user's language", async () => {
 	}
 });
 
-describe("asking for the master password too", () => {
+describe("asking again who is there", () => {
 	const master = () => screen.getByLabelText("Master password");
 
 	it("only asks when told to", () => {
@@ -176,8 +202,8 @@ describe("asking for the master password too", () => {
 		expect(screen.queryByLabelText("Master password")).toBeNull();
 	});
 
-	it("holds the export until it's typed, then hands it on with the file's own", async () => {
-		const { onSubmit, enter, submit } = show({ askMasterPassword: true });
+	it("holds the export until the master password is typed, then hands it on", async () => {
+		const { onSubmit, enter, submit } = show({ reauth: true });
 		enter(STRONG);
 		expect(submit().disabled).toBe(true);
 		fireEvent.submit(submit().closest("form") as HTMLFormElement);
@@ -185,11 +211,11 @@ describe("asking for the master password too", () => {
 
 		fireEvent.change(master(), { target: { value: "my-master" } });
 		fireEvent.click(submit());
-		await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(STRONG, "my-master"));
+		await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(STRONG, { password: "my-master" }));
 	});
 
 	it("says a wrong one under its own field, not the file's", async () => {
-		const { onSubmit, enter, submit } = show({ askMasterPassword: true });
+		const { onSubmit, enter, submit } = show({ reauth: true });
 		onSubmit.mockRejectedValueOnce(new ReauthFailedError("Incorrect master password"));
 		fireEvent.change(master(), { target: { value: "guess" } });
 		enter(STRONG);
@@ -197,5 +223,47 @@ describe("asking for the master password too", () => {
 		expect(await screen.findByText("Incorrect master password")).toBeTruthy();
 		expect(master().getAttribute("aria-invalid")).toBe("true");
 		expect(screen.queryByText(/File saved/)).toBeNull();
+	});
+
+	it("on a vault without one, asks for a key tap, or its emergency code if the user prefers", async () => {
+		vault.hasPasswordSlot = false;
+		const { onSubmit, enter, submit } = show({ reauth: true });
+		expect(screen.queryByLabelText("Master password")).toBeNull();
+		expect(screen.getByText("You'll confirm it's you with one of your keys first.")).toBeTruthy();
+		enter(STRONG);
+		fireEvent.click(submit());
+		await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith(STRONG, { webauthnKey: true }));
+	});
+
+	it("takes the emergency code in place of a tap, for when the keys are gone", async () => {
+		vault.hasPasswordSlot = false;
+		const { onSubmit, enter, submit } = show({ reauth: true });
+		fireEvent.click(screen.getByRole("button", { name: "Use your emergency code instead" }));
+		enter(STRONG);
+		expect(submit().disabled).toBe(true);
+		fireEvent.change(screen.getByLabelText("Emergency code"), { target: { value: "ABCD-EFGH" } });
+		fireEvent.click(submit());
+		await waitFor(() =>
+			expect(onSubmit).toHaveBeenCalledWith(STRONG, { recoveryCode: "ABCD-EFGH" }),
+		);
+	});
+
+	it("starts with the emergency code after unlocking with it", () => {
+		vault.hasPasswordSlot = false;
+		vault.unlockedWithRecoveryCode = true;
+		show({ reauth: true });
+		expect(screen.getByLabelText("Emergency code")).toBeTruthy();
+	});
+
+	it("sends a key tap on to a window where the tap would close this one", () => {
+		vault.hasPasswordSlot = false;
+		vault.mustHandOff = true;
+		const openWindow = vi.fn();
+		vault.openWindow = openWindow;
+		const { enter, submit } = show({ reauth: true });
+		enter(STRONG);
+		expect(submit().disabled).toBe(true);
+		fireEvent.click(screen.getByRole("button", { name: "Continue in a window" }));
+		expect(openWindow).toHaveBeenCalledOnce();
 	});
 });

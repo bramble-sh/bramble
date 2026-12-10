@@ -1401,7 +1401,9 @@ msgstr "Can't use {0}: {1}"
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
@@ -1693,6 +1695,7 @@ msgid "Compare versions"
 msgstr "Compare versions"
 
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Confirm"
 msgstr "Confirm"
@@ -1710,6 +1713,14 @@ msgstr "Confirm here and approve in the desktop app, only if both show the same 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Confirm it's you"
 msgstr "Confirm it's you"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Confirm it's you to let your passcode unlock too."
+msgstr "Confirm it's you to let your passcode unlock too."
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Confirm it's you to turn this on."
+msgstr "Confirm it's you to turn this on."
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Confirm master password"
@@ -1766,6 +1777,10 @@ msgstr "Confirm your new password"
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 msgid "Confirmed. Sign in again on {rp}."
 msgstr "Confirmed. Sign in again on {rp}."
+
+#: packages/core/src/app/components/ReauthField.tsx
+msgid "Confirming with your key continues in a window."
+msgstr "Confirming with your key continues in a window."
 
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Conflict"
@@ -1846,9 +1861,11 @@ msgstr "contents"
 msgid "Continue"
 msgstr "Continue"
 
-#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-#~ msgid "Continue in a window"
-#~ msgstr "Continue in a window"
+#: packages/core/src/app/components/ReauthField.tsx
+#: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
+#: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+msgid "Continue in a window"
+msgstr "Continue in a window"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Contrast"
@@ -2449,6 +2466,7 @@ msgstr "Email alias"
 #~ msgid "Email aliases"
 #~ msgstr "Email aliases"
 
+#: packages/core/src/app/components/ReauthField.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
@@ -3605,7 +3623,7 @@ msgstr "Make text larger or smaller than your system's"
 msgid "Manage auto-renew"
 msgstr "Manage auto-renew"
 
-#: packages/core/src/app/components/ui/file-password-dialog.tsx
+#: packages/core/src/app/components/ReauthField.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
@@ -3615,10 +3633,8 @@ msgstr "Manage auto-renew"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
@@ -6859,6 +6875,10 @@ msgstr "Use a code from a device that has this vault's new key. What changed her
 msgid "Use a different language from your system"
 msgstr "Use a different language from your system"
 
+#: packages/core/src/app/components/ReauthField.tsx
+msgid "Use a key instead"
+msgstr "Use a key instead"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Use a security key like a YubiKey instead of typing your master password."
 msgstr "Use a security key like a YubiKey instead of typing your master password."
@@ -6951,6 +6971,7 @@ msgstr "Use Touch ID, Windows Hello or a security key like a YubiKey instead of 
 msgid "Use with the SSH agent"
 msgstr "Use with the SSH agent"
 
+#: packages/core/src/app/components/ReauthField.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Use your emergency code instead"
 msgstr "Use your emergency code instead"
@@ -7236,9 +7257,7 @@ msgstr "You used your emergency code. You can reset it now so the old one stops 
 msgid "You won't be able to see this code again."
 msgstr "You won't be able to see this code again."
 
-#: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
-#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
-#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#: packages/core/src/app/components/ReauthField.tsx
 msgid "You'll confirm it's you with one of your keys first."
 msgstr "You'll confirm it's you with one of your keys first."
 

@@ -19,7 +19,12 @@ vi.mock("../../../../hooks/useVault", () => ({
 		exportKdbx: h.exportKdbx,
 		conflicts: h.conflicts,
 		hasPasswordSlot: h.hasPasswordSlot,
+		hasRecoveryCode: true,
+		unlockedWithRecoveryCode: false,
 	}),
+}));
+vi.mock("../../../hooks/useWebauthnHandoff", () => ({
+	useWebauthnHandoff: () => ({ mustHandOff: false, handOff: () => {}, openWindow: () => {} }),
 }));
 
 afterEach(() => {

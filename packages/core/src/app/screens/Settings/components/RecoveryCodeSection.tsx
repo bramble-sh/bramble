@@ -7,6 +7,7 @@ import { Button } from "../../../components/ui/button";
 import { Modal } from "../../../components/ui/modal";
 import { PasswordField } from "../../../components/ui/password-field";
 import { cn } from "../../../components/ui/utils";
+import { useWebauthnHandoff } from "../../../hooks/useWebauthnHandoff";
 import { useSettingsHighlight } from "../settings-search";
 import { Row } from "./primitives";
 
@@ -20,6 +21,9 @@ export function RecoveryCodeSection() {
 		generateRecoveryCode,
 	} = useVault();
 	const { t } = useLingui();
+	// A tap here would close Firefox's popup mid-ceremony, so a key confirms in a window instead.
+	const { mustHandOff, openWindow } = useWebauthnHandoff();
+	const tapsHere = !hasPasswordSlot && !mustHandOff;
 	const [gating, setGating] = useState(false); // showing the password-confirm input
 	const [password, setPassword] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -47,6 +51,7 @@ export function RecoveryCodeSection() {
 			setGating(true);
 			return;
 		}
+		if (mustHandOff) return openWindow();
 		setBusy(true);
 		try {
 			const ok = await verifyWithWebauthnKey();
@@ -103,11 +108,13 @@ export function RecoveryCodeSection() {
 				>
 					{!gating && (
 						<Button variant="secondary" size="sm" onClick={() => void begin()} disabled={busy}>
-							{busy && !hasPasswordSlot
+							{busy && tapsHere
 								? t`Tap your key…`
-								: hasRecoveryCode
-									? t`Reset`
-									: t`Generate`}
+								: !hasPasswordSlot && mustHandOff
+									? t`Continue in a window`
+									: hasRecoveryCode
+										? t`Reset`
+										: t`Generate`}
 						</Button>
 					)}
 				</Row>

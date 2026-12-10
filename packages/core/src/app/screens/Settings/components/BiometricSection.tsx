@@ -1,4 +1,4 @@
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { KeyRound, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { BiometryType } from "../../../../adapters/biometric";
@@ -7,7 +7,10 @@ import { usePrefs } from "../../../../hooks/usePrefs";
 import { useVault } from "../../../../hooks/useVault";
 import { effectiveAllowPasscode } from "../../../../vault/biometric-unlock";
 import { BiometryIcon } from "../../../components/BiometryIcon";
+import { ReauthField } from "../../../components/ReauthField";
+import { Button } from "../../../components/ui/button";
 import { Toggle } from "../../../components/ui/toggle";
+import { useReauth } from "../../../hooks/useReauth";
 import { Row } from "./primitives";
 
 /** Settings row to enable/disable this device's biometric unlock. Only rendered on
@@ -28,6 +31,10 @@ export function BiometricSection() {
 	const { t } = useLingui();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	// Turning the gate on, or letting the passcode through it, is a new way in, so it waits here on
+	// the master password. `fallback` is the passcode setting to store once that goes through.
+	const [pending, setPending] = useState<null | { allowPasscode: boolean; fallback?: true }>(null);
+	const reauth = useReauth();
 
 	// Re-probe on open so a biometric enrolled after launch is picked up here.
 	useEffect(() => {
@@ -79,12 +86,17 @@ export function BiometricSection() {
 		biometricEnabled &&
 		biometryEnrolled;
 
+	const ask = (change: { allowPasscode: boolean; fallback?: true }) => {
+		reauth.reset();
+		setPending(change);
+	};
+
 	const onToggle = async (next: boolean) => {
 		setError(null);
+		if (next) return ask({ allowPasscode: passcodeFallback });
 		setBusy(true);
 		try {
-			if (next) await enableBiometric(passcodeFallback);
-			else await disableBiometric();
+			await disableBiometric();
 		} catch (e) {
 			setError((e as Error).message);
 		} finally {
@@ -98,6 +110,9 @@ export function BiometricSection() {
 	// still holds the old gate, so put the setting back rather than misreport it.
 	const onPasscodeToggle = async (next: boolean) => {
 		setError(null);
+		if (next && biometricEnabled) {
+			return ask({ allowPasscode: effectiveAllowPasscode(biometryEnrolled, true), fallback: true });
+		}
 		setBusy(true);
 		try {
 			await update("biometricPasscodeFallback", next);
@@ -105,6 +120,24 @@ export function BiometricSection() {
 		} catch (e) {
 			await update("biometricPasscodeFallback", !next).catch(() => {});
 			setError((e as Error).message);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const confirm = async (e: React.SyntheticEvent) => {
+		e.preventDefault();
+		if (!pending || !reauth.ready) return;
+		setError(null);
+		setBusy(true);
+		try {
+			if (pending.fallback) await update("biometricPasscodeFallback", true);
+			await enableBiometric(pending.allowPasscode, reauth.auth());
+			setPending(null);
+			reauth.reset();
+		} catch (err) {
+			if (pending.fallback) await update("biometricPasscodeFallback", false).catch(() => {});
+			if (!reauth.takeError(err)) setError((err as Error).message);
 		} finally {
 			setBusy(false);
 		}
@@ -154,10 +187,38 @@ export function BiometricSection() {
 					checked={biometricEnabled && biometricAvailable}
 					onChange={(next) => void onToggle(next)}
 					label={title}
-					disabled={busy || !biometricAvailable}
+					disabled={busy || pending !== null || !biometricAvailable}
 				/>
 			</Row>
 			{error && <p className="text-xs text-destructive">{error}</p>}
+			{pending && (
+				<form className="space-y-2" onSubmit={(e) => void confirm(e)}>
+					<p className="text-xs text-muted-foreground">
+						{pending.fallback ? (
+							<Trans>Confirm it's you to let your passcode unlock too.</Trans>
+						) : (
+							<Trans>Confirm it's you to turn this on.</Trans>
+						)}
+					</p>
+					<ReauthField reauth={reauth} autoFocus disabled={busy} />
+					<div className="flex gap-2">
+						<Button type="submit" variant="primary" size="sm" disabled={busy || !reauth.ready}>
+							<Trans>Confirm</Trans>
+						</Button>
+						<Button
+							variant="secondary"
+							size="sm"
+							disabled={busy}
+							onClick={() => {
+								setPending(null);
+								reauth.reset();
+							}}
+						>
+							<Trans>Cancel</Trans>
+						</Button>
+					</div>
+				</form>
+			)}
 			{/* Sits under the gate it modifies, and only while that gate is on and a biometric is
 			    enrolled: anywhere else it is a switch over nothing, which read as two settings
 			    contradicting each other. */}
@@ -171,7 +232,7 @@ export function BiometricSection() {
 						checked={passcodeFallback}
 						onChange={(next) => void onPasscodeToggle(next)}
 						label={t`Toggle passcode fallback`}
-						disabled={busy}
+						disabled={busy || pending !== null}
 					/>
 				</Row>
 			)}

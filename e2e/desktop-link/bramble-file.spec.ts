@@ -80,9 +80,10 @@ test("Export selection writes a .bramble that another vault opens, passkeys incl
 		await click(/^Actions$/);
 		await click(/^Export selection$/, "[role=menuitem]");
 		const dialog = await waitFor(() => document.querySelector("[role=dialog]"));
-		for (const el of dialog.querySelectorAll('input[type="password"]')) {
-			setValue(el, ${JSON.stringify(FILE_PW)});
-		}
+		// The master password first, then the file's own password and its confirmation.
+		const [master, ...file] = dialog.querySelectorAll('input[type="password"]');
+		setValue(master, ${JSON.stringify(DESKTOP_PW)});
+		for (const el of file) setValue(el, ${JSON.stringify(FILE_PW)});
 		[...dialog.querySelectorAll("button")].find((b) => b.textContent.trim() === "Export").click();
 		// Once the file is written it asks for it to be deleted when done with, and stays open
 		// saying why when it can't be written.

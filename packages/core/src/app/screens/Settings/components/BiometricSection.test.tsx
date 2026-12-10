@@ -4,6 +4,7 @@ import { I18nProvider } from "@lingui/react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../../../context/PlatformContext";
+import { ReauthFailedError, type VaultReauth } from "../../../../vault/reauth";
 import { BiometricSection } from "./BiometricSection";
 
 // The passcode-fallback row decides which OS gate holds this device's cached VEK, and the gate
@@ -20,11 +21,18 @@ const h = vi.hoisted(() => ({
 	passcodeFallback: false,
 	/** Arguments enableBiometric was called with, in order. */
 	enabled: [] as boolean[],
+	/** The proof each of those calls carried. */
+	auths: [] as (VaultReauth | undefined)[],
+	/** The master password the vault takes. */
+	master: "my-master",
 	enableThrows: null as string | null,
 	/** Pref writes, in order, so a revert is distinguishable from never having written. */
 	writes: [] as [string, unknown][],
 }));
 
+vi.mock("../../../hooks/useWebauthnHandoff", () => ({
+	useWebauthnHandoff: () => ({ mustHandOff: false, handOff: () => {}, openWindow: () => {} }),
+}));
 vi.mock("../../../../hooks/useVault", () => ({
 	useVault: () => ({
 		biometricSupported: h.biometricSupported,
@@ -32,8 +40,15 @@ vi.mock("../../../../hooks/useVault", () => ({
 		biometricEnabled: h.biometricEnabled,
 		biometryType: h.biometryType,
 		biometryEnrolled: h.biometryEnrolled,
-		enableBiometric: async (allowPasscode: boolean) => {
+		hasPasswordSlot: true,
+		hasRecoveryCode: true,
+		unlockedWithRecoveryCode: false,
+		enableBiometric: async (allowPasscode: boolean, auth?: VaultReauth) => {
 			h.enabled.push(allowPasscode);
+			h.auths.push(auth);
+			if (auth && "password" in auth && auth.password !== h.master) {
+				throw new ReauthFailedError("Incorrect master password");
+			}
 			if (h.enableThrows) throw new Error(h.enableThrows);
 		},
 		disableBiometric: async () => {},
@@ -64,6 +79,12 @@ function mount(target = "ios") {
 const passcodeToggle = () =>
 	screen.getByLabelText(/toggle passcode fallback/i) as HTMLButtonElement;
 
+/** Type the master password into the confirmation that turning it on asks for, and confirm. */
+function confirmWith(password: string) {
+	fireEvent.change(screen.getByLabelText("Master password"), { target: { value: password } });
+	fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+}
+
 beforeAll(() => {
 	i18n.load("en", {});
 	i18n.activate("en");
@@ -77,6 +98,7 @@ beforeEach(() => {
 	h.biometryEnrolled = true;
 	h.passcodeFallback = false;
 	h.enabled = [];
+	h.auths = [];
 	h.enableThrows = null;
 	h.writes = [];
 });
@@ -149,6 +171,7 @@ describe("BiometricSection passcode fallback", () => {
 	it("re-arms the cached VEK when flipped, since the gate is fixed at write time", async () => {
 		mount();
 		fireEvent.click(passcodeToggle());
+		confirmWith("my-master");
 		await waitFor(() => expect(h.enabled).toEqual([true]));
 		expect(h.writes).toEqual([["biometricPasscodeFallback", true]]);
 	});
@@ -159,6 +182,7 @@ describe("BiometricSection passcode fallback", () => {
 		h.enableThrows = "keychain store failed";
 		mount();
 		fireEvent.click(passcodeToggle());
+		confirmWith("my-master");
 		await waitFor(() => expect(screen.getByText(/keychain store failed/i)).toBeTruthy());
 		expect(h.writes).toEqual([
 			["biometricPasscodeFallback", true],
@@ -173,6 +197,61 @@ describe("BiometricSection passcode fallback", () => {
 		h.passcodeFallback = true;
 		mount();
 		fireEvent.click(screen.getByLabelText("Face ID"));
+		confirmWith("my-master");
 		await waitFor(() => expect(h.enabled).toEqual([true]));
+	});
+});
+
+// The gate is a new way in, opened by whatever unlocks the phone or computer: someone who knows a
+// passcode must not turn it on from a vault left unlocked.
+describe("BiometricSection asks who is there before letting more in", () => {
+	it("asks for the master password before turning it on, and turns it on with it", async () => {
+		h.biometricEnabled = false;
+		mount();
+		fireEvent.click(screen.getByLabelText("Face ID"));
+		expect(h.enabled).toEqual([]);
+		expect(screen.getByText("Confirm it's you to turn this on.")).toBeTruthy();
+		confirmWith("my-master");
+		await waitFor(() => expect(h.auths).toEqual([{ password: "my-master" }]));
+	});
+
+	it("says a wrong one under its field and stays off", async () => {
+		h.biometricEnabled = false;
+		mount();
+		fireEvent.click(screen.getByLabelText("Face ID"));
+		confirmWith("guess");
+		expect(await screen.findByText("Incorrect master password")).toBeTruthy();
+		expect(screen.getByLabelText("Master password").getAttribute("aria-invalid")).toBe("true");
+	});
+
+	it("turns nothing on when cancelled", () => {
+		h.biometricEnabled = false;
+		mount();
+		fireEvent.click(screen.getByLabelText("Face ID"));
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByLabelText("Master password")).toBeNull();
+		expect(h.enabled).toEqual([]);
+	});
+
+	it("asks before letting the passcode in, and puts the setting back on a wrong password", async () => {
+		mount();
+		fireEvent.click(passcodeToggle());
+		expect(screen.getByText("Confirm it's you to let your passcode unlock too.")).toBeTruthy();
+		expect(h.writes).toEqual([]);
+		confirmWith("guess");
+		expect(await screen.findByText("Incorrect master password")).toBeTruthy();
+		expect(h.writes).toEqual([
+			["biometricPasscodeFallback", true],
+			["biometricPasscodeFallback", false],
+		]);
+	});
+
+	it("doesn't ask to shut the passcode back out", async () => {
+		h.passcodeFallback = true;
+		mount();
+		fireEvent.click(passcodeToggle());
+		await waitFor(() => expect(h.enabled).toEqual([false]));
+		expect(h.auths).toEqual([undefined]);
+		expect(screen.queryByLabelText("Master password")).toBeNull();
 	});
 });

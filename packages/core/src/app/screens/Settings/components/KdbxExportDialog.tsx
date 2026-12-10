@@ -2,6 +2,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { UnexportablePasskeyError } from "../../../../export/kdbx";
 import { useVault } from "../../../../hooks/useVault";
 import { FilePasswordDialog } from "../../../components/ui/file-password-dialog";
+import { useReauth } from "../../../hooks/useReauth";
 
 /**
  * Collects the password for a whole-vault KeePass export. The file is meant to be opened by
@@ -14,20 +15,19 @@ import { FilePasswordDialog } from "../../../components/ui/file-password-dialog"
  */
 export function KdbxExportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
 	const { t } = useLingui();
-	const { exportKdbx, conflicts, hasPasswordSlot } = useVault();
+	const { exportKdbx, conflicts } = useVault();
+	const reauth = useReauth();
 	// Only the shown version goes into the file, so say when there are others it leaves out.
 	const conflicted = [...conflicts.values()].filter((c) => c.versions > 0).length;
 
-	const submit = (password: string, master: string) =>
-		exportKdbx(password, hasPasswordSlot ? { password: master } : { webauthnKey: true }).catch(
-			(e: unknown) => {
-				if (!(e instanceof UnexportablePasskeyError)) throw e;
-				const name = e.entryName;
-				throw new Error(
-					t`A passkey on "${name}" is damaged, so it can't be exported. Remove it, then try again.`,
-				);
-			},
-		);
+	const submit = (password: string) =>
+		exportKdbx(password, reauth.auth()).catch((e: unknown) => {
+			if (!(e instanceof UnexportablePasskeyError)) throw e;
+			const name = e.entryName;
+			throw new Error(
+				t`A passkey on "${name}" is damaged, so it can't be exported. Remove it, then try again.`,
+			);
+		});
 
 	return (
 		<FilePasswordDialog
@@ -35,21 +35,13 @@ export function KdbxExportDialog({ open, onClose }: { open: boolean; onClose: ()
 			onClose={onClose}
 			title={<Trans>Export as KeePass (.kdbx)</Trans>}
 			description={
-				<>
-					<Trans>
-						Pick a password for the exported file. It's separate from your master password, and it's
-						the only way to open the file: we don't keep a copy. Your attachments and passkeys go
-						with it.
-					</Trans>
-					{!hasPasswordSlot && (
-						<>
-							{" "}
-							<Trans>You'll confirm it's you with one of your keys first.</Trans>
-						</>
-					)}
-				</>
+				<Trans>
+					Pick a password for the exported file. It's separate from your master password, and it's
+					the only way to open the file: we don't keep a copy. Your attachments and passkeys go with
+					it.
+				</Trans>
 			}
-			askMasterPassword={hasPasswordSlot}
+			reauth={reauth}
 			detail={
 				conflicted > 0 ? (
 					<Plural

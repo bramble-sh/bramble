@@ -268,10 +268,14 @@ export function isLogin<T extends EntryData>(entry: T): entry is Extract<T, Logi
  */
 export type JoinUnlock = { kind: "password"; password: string };
 
+/** Re-auth for deleting a vault: the master password, or a security-key tap. */
+export type DeleteVaultAuth = { password: string } | { webauthnKey: true };
+
 import { aliasConfigKeyFor, aliasConfiguredHintKeyFor, aliasHintValue } from "../aliases/config";
 import { backupTargetsKeyFor } from "../backup/config";
 import { exportToOs } from "../exchange";
 import { toKdbxExport } from "../export/kdbx";
+import { sealPortableVaultFile } from "../export/portable-vault";
 import {
 	COMBINE_CONCURRENT_EDITS,
 	combinePayload,
@@ -518,7 +522,7 @@ export interface VaultActions {
 	 * the record. Returns false if the credential is wrong (nothing is deleted); throws if the
 	 * security-key ceremony errors.
 	 */
-	deleteVault(auth: VaultReauth): Promise<boolean>;
+	deleteVault(auth: DeleteVaultAuth): Promise<boolean>;
 	/**
 	 * Delete a closed vault from the unlock screen, without opening it (#261): one a delete on
 	 * another device left listed here, one that won't open, or one whose password is gone. Returns
@@ -546,12 +550,21 @@ export interface VaultActions {
 	 */
 	exportKdbx(password: string, auth: VaultReauth): Promise<void>;
 	/**
-	 * Hand the vault to another app on this device via the OS (FIDO CXP). Like `exportKdbx`
-	 * this reads decrypted entries, so it needs an unlocked vault; unlike it, nothing is
-	 * written to disk. Resolves with any lossy-mapping warnings. Rejects where the platform
-	 * has no exchange adapter. See docs/credential-exchange.md.
+	 * Save `entries` as a `.bramble` file sealed under `password`, after `auth` as for exportKdbx:
+	 * it opens in any Bramble under that password.
 	 */
-	exportToApp(): Promise<string[]>;
+	exportSelection(
+		entries: readonly (EntryData & { id?: string })[],
+		password: string,
+		auth: VaultReauth,
+	): Promise<void>;
+	/**
+	 * Hand the vault to another app on this device via the OS (FIDO CXP), after `auth` as for
+	 * exportKdbx. Like `exportKdbx` this reads decrypted entries, so it needs an unlocked vault;
+	 * unlike it, nothing is written to disk. Resolves with any lossy-mapping warnings. Rejects
+	 * where the platform has no exchange adapter. See docs/credential-exchange.md.
+	 */
+	exportToApp(auth: VaultReauth): Promise<string[]>;
 	addEntry(data: EntryData): Promise<void>;
 	/**
 	 * Attach a file to an entry, or to none for a standalone Files item. Rejects where the
@@ -656,19 +669,21 @@ export interface VaultActions {
 		newPassword: string,
 		currentPassword?: string,
 	): Promise<{ othersOnOldPassword: boolean }>;
-	/** Set (or re-enable) the master password by re-wrapping the in-memory VEK. */
-	setMasterPassword(password: string): Promise<void>;
+	/** Set (or re-enable) the master password by re-wrapping the in-memory VEK, after `auth` as
+	 * for exportKdbx: a password is a lasting way in, and the gates below would then take it. */
+	setMasterPassword(password: string, auth: VaultReauth): Promise<void>;
 	/** Remove the master-password slot. Requires a security key (invariant B). */
 	disableMasterPassword(): Promise<void>;
 	/** `pin`: the key's PIN typed into Bramble, where the platform takes it there (desktop). */
 	unlockWithWebauthnKey(opts?: { pin?: string }): Promise<void>;
 	/** `auth` as for exportKdbx: a new key is a new way in. `pin` / `newPin` as for unlock;
-	 * `newPin` gives a key that has no PIN its first one. */
+	 * `newPin` gives a key that has no PIN its first one. An aborted `signal` stops it between the
+	 * check and the key's request, so a cancel during the check adds nothing. */
 	registerWebauthnKey(
 		label: string,
 		kind: WebauthnKeyKind,
 		auth: VaultReauth,
-		opts?: { pin?: string; newPin?: string },
+		opts?: { pin?: string; newPin?: string; signal?: AbortSignal },
 	): Promise<void>;
 	revokeWebauthnKey(slotIdB64: string): Promise<void>;
 	/** Generate (or reset) the recovery code; returns the plaintext to show once. */
@@ -681,8 +696,9 @@ export interface VaultActions {
 	pairAgain(pairingCode: string, password: string, opts?: { viaLink?: boolean }): Promise<void>;
 	unlockWithRecoveryCode(code: string): Promise<void>;
 	/** Cache the in-memory VEK behind the device biometric gate. Requires the vault unlocked.
-	 * `allowPasscode` picks the OS gate; re-calling it is how that setting is changed. */
-	enableBiometric(allowPasscode: boolean): Promise<void>;
+	 * `allowPasscode` picks the OS gate; re-calling it is how that setting is changed. Turning it on,
+	 * or letting the passcode in, is a new way in, so those need `auth` as for exportKdbx. */
+	enableBiometric(allowPasscode: boolean, auth?: VaultReauth): Promise<void>;
 	/** Forget the device's biometric-cached VEK. */
 	disableBiometric(): Promise<void>;
 	/** Re-cache the VEK under the gate the settings now ask for, if biometric is enabled.
@@ -1681,10 +1697,6 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		[readDecodedBlob, readKeyLabels, finishWebauthnUnlock, tapAnyWebauthnKey, backfillKeyUv, t],
 	);
 
-	/**
-	 * Prove possession of a registered key (a tap) without touching lock state.
-	 * Authorizes sensitive actions on a password-less vault.
-	 */
 	/** Check a password against the slot verifier without unlocking. */
 	const verifyMasterPassword = useCallback(
 		async (password: string) => {
@@ -1702,6 +1714,30 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		[crypto, readDecodedBlob],
 	);
 
+	/** Check a recovery code against every recovery slot without unlocking. */
+	const verifyRecoveryCode = useCallback(
+		async (code: string) => {
+			const { blob } = await readDecodedBlob();
+			const normalized = normalizeRecoveryCode(code);
+			for (const slot of findRecoverySlots(blob)) {
+				const ok = await crypto.verifyPasswordSlot({
+					password: normalized,
+					saltB64: bytesToBase64(slot.salt),
+					slotIdB64: bytesToBase64(slot.slotId),
+					verifierB64: bytesToBase64(slot.verifier),
+					magicVersion: verifierPrefix(),
+				});
+				if (ok) return true;
+			}
+			return false;
+		},
+		[crypto, readDecodedBlob],
+	);
+
+	/**
+	 * Prove possession of a registered key (a tap) without touching lock state.
+	 * Authorizes sensitive actions on a password-less vault.
+	 */
 	const verifyWithWebauthnKey = useCallback(async (): Promise<boolean> => {
 		const { blob } = await readDecodedBlob();
 		const slots = findWebauthnSlots(blob);
@@ -1719,20 +1755,25 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	/**
 	 * Ask again who is at the device before something an unlocked vault left alone shouldn't allow:
 	 * handing the vault out, or adding a way into it. The master password where the vault has one,
-	 * and nothing else will do; a tap of one of its keys where it has none.
+	 * and nothing else will do. Where it has none, a tap of one of its keys, or its emergency code:
+	 * someone whose keys are gone unlocks with the code, and must still be able to add a new one.
 	 */
 	const reauthorize = useCallback(
-		async (auth: VaultReauth) => {
+		async (auth: VaultReauth | undefined) => {
 			const { blob } = await readDecodedBlob();
 			if (findPasswordSlot(blob)) {
-				if (!("password" in auth) || !(await verifyMasterPassword(auth.password))) {
+				if (!auth || !("password" in auth) || !(await verifyMasterPassword(auth.password))) {
 					throw new ReauthFailedError(t`Incorrect master password`);
 				}
-			} else if (!("webauthnKey" in auth) || !(await verifyWithWebauthnKey())) {
+			} else if (auth && "recoveryCode" in auth) {
+				if (!(await verifyRecoveryCode(auth.recoveryCode))) {
+					throw new ReauthFailedError(t`Incorrect emergency code`);
+				}
+			} else if (!auth || !("webauthnKey" in auth) || !(await verifyWithWebauthnKey())) {
 				throw new ReauthFailedError(t`Couldn't verify your key. Try again.`);
 			}
 		},
-		[readDecodedBlob, verifyMasterPassword, verifyWithWebauthnKey, t],
+		[readDecodedBlob, verifyMasterPassword, verifyRecoveryCode, verifyWithWebauthnKey, t],
 	);
 
 	/**
@@ -1745,13 +1786,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			label: string,
 			kind: WebauthnKeyKind,
 			auth: VaultReauth,
-			opts: { pin?: string; newPin?: string } = {},
+			{ signal, ...opts }: { pin?: string; newPin?: string; signal?: AbortSignal } = {},
 		) => {
 			setError(null);
 			if (await crypto.isLocked()) {
 				throw new Error(t`Unlock the vault before adding a key.`);
 			}
 			await reauthorize(auth);
+			signal?.throwIfAborted();
 
 			// The keys this vault already has: one of them is refused rather than added twice.
 			const exclude = findWebauthnSlots((await readDecodedBlob()).blob).map(
@@ -1941,14 +1983,38 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
 	/** Send the decrypted entries to another app through the OS. The payload is built inside
 	 * the callback, which the adapter runs only after the user has picked a destination. */
-	const exportToApp = useCallback(async () => {
-		if (!exchange) throw new Error(t`Transferring to another app isn't available here.`);
-		const warnings = await exportToOs(exchange, latestRef.current.entries, shell.appName);
-		// First, because only the first is shown: a file left behind matters more than a field.
-		return filesRef.current.length > 0
-			? [t`Your attachments weren't sent. They're still here, and in your backups.`, ...warnings]
-			: warnings;
-	}, [exchange, shell.appName, t]);
+	/** Seal entries the caller picked into a `.bramble` under a password chosen for the file. */
+	const exportSelection = useCallback(
+		async (
+			entries: readonly (EntryData & { id?: string })[],
+			password: string,
+			auth: VaultReauth,
+		) => {
+			if (!shell.exportBytes) throw new Error(t`Export isn't available here.`);
+			await reauthorize(auth);
+			const bytes = await sealPortableVaultFile(crypto, entries, password);
+			const stamp = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+			await shell.exportBytes(
+				`bramble-selection-${stamp}.bramble`,
+				bytes,
+				"application/octet-stream",
+			);
+		},
+		[shell, crypto, reauthorize, t],
+	);
+
+	const exportToApp = useCallback(
+		async (auth: VaultReauth) => {
+			if (!exchange) throw new Error(t`Transferring to another app isn't available here.`);
+			await reauthorize(auth);
+			const warnings = await exportToOs(exchange, latestRef.current.entries, shell.appName);
+			// First, because only the first is shown: a file left behind matters more than a field.
+			return filesRef.current.length > 0
+				? [t`Your attachments weren't sent. They're still here, and in your backups.`, ...warnings]
+				: warnings;
+		},
+		[exchange, shell.appName, reauthorize, t],
+	);
 
 	/** Re-encrypt all entries with their stamps plus the tombstone list, and write
 	 * a new blob; the slot list is unchanged. Stamps come from the caller so a
@@ -2255,26 +2321,6 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		[mutations, snapshotEntries, commitEntries],
 	);
 
-	/** Check a recovery code against every recovery slot without unlocking. */
-	const verifyRecoveryCode = useCallback(
-		async (code: string) => {
-			const { blob } = await readDecodedBlob();
-			const normalized = normalizeRecoveryCode(code);
-			for (const slot of findRecoverySlots(blob)) {
-				const ok = await crypto.verifyPasswordSlot({
-					password: normalized,
-					saltB64: bytesToBase64(slot.salt),
-					slotIdB64: bytesToBase64(slot.slotId),
-					verifierB64: bytesToBase64(slot.verifier),
-					magicVersion: verifierPrefix(),
-				});
-				if (ok) return true;
-			}
-			return false;
-		},
-		[crypto, readDecodedBlob],
-	);
-
 	/** Check a just-written password slot opens, or restore the file from before the write. Runs
 	 * inside the write lock, so the restore can't undo anyone else's save. */
 	const verifyPasswordWrite = useCallback(
@@ -2364,17 +2410,18 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		[crypto, readDecodedBlob, wrapPasswordSlot, writeMasterPasswordSlot, t],
 	);
 
-	/** Set (or re-enable) the master password. Requires the vault unlocked. */
+	/** Set (or re-enable) the master password. Requires the vault unlocked, and `auth`. */
 	const setMasterPassword = useCallback(
-		async (password: string) => {
+		async (password: string, auth: VaultReauth) => {
 			setError(null);
 			if (await crypto.isLocked()) {
 				throw new Error(t`Unlock the vault before setting a master password.`);
 			}
+			await reauthorize(auth);
 			await writeMasterPasswordSlot(password);
 			afterPasswordEntry.current?.(password);
 		},
-		[crypto, writeMasterPasswordSlot, t],
+		[crypto, writeMasterPasswordSlot, reauthorize, t],
 	);
 
 	/** Remove the master-password slot. Requires the vault unlocked and a security key (invariant B). */
@@ -2733,15 +2780,18 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	 * `allowPasscode` picks the OS gate (iOS: device passcode accepted, or biometry only), and
 	 * because it is baked into the item, calling this again is how the setting is changed. */
 	const enableBiometric = useCallback(
-		async (allowPasscode: boolean) => {
+		async (allowPasscode: boolean, auth?: VaultReauth) => {
 			if (!biometric) throw new Error(t`Biometric unlock isn't available on this device.`);
 			if (latestRef.current.isLocked)
 				throw new Error(t`Unlock the vault before enabling biometric unlock.`);
 			if (!activeId) throw new Error(t`No vault is selected.`);
+			// Only biometry-only on a gate already armed narrows who gets in; anything else is a
+			// new way in.
+			if (allowPasscode || !(await biometric.isEnabled(activeId))) await reauthorize(auth);
 			await enableBiometricUnlock(crypto, biometric, activeId, allowPasscode);
 			setBiometricEnabled(true);
 		},
-		[biometric, crypto, activeId, t],
+		[biometric, crypto, activeId, reauthorize, t],
 	);
 
 	/** Re-cache the VEK under the gate the settings now ask for, if the gate is set up at all.
@@ -3379,7 +3429,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	);
 
 	const deleteVault = useCallback(
-		async (auth: VaultReauth): Promise<boolean> => {
+		async (auth: DeleteVaultAuth): Promise<boolean> => {
 			const ok =
 				"password" in auth
 					? await verifyMasterPassword(auth.password)
@@ -3495,6 +3545,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			exportVault,
 			exportKdbx,
 			exportToApp,
+			exportSelection,
 			attachFile,
 			detachFile,
 			renameFile,
@@ -3562,6 +3613,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			exportVault,
 			exportKdbx,
 			exportToApp,
+			exportSelection,
 			attachFile,
 			detachFile,
 			renameFile,

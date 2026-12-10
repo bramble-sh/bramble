@@ -6,6 +6,7 @@ import { useCan } from "../../../../context/PlatformContext";
 import { useCryptoErrorMessage } from "../../../../hooks/useCryptoErrorMessage";
 import { useWeakPassword } from "../../../../hooks/usePasswordStrength";
 import { useVault } from "../../../../hooks/useVault";
+import { ReauthField } from "../../../components/ReauthField";
 import { Button } from "../../../components/ui/button";
 import { Modal } from "../../../components/ui/modal";
 import { PasswordField } from "../../../components/ui/password-field";
@@ -15,6 +16,7 @@ import { cn } from "../../../components/ui/utils";
 import { WeakPasswordNotice } from "../../../components/ui/weak-password-notice";
 import { useInSyncGroup } from "../../../hooks/useInSyncGroup";
 import { usePasswordFloor } from "../../../hooks/usePasswordFloor";
+import { useReauth } from "../../../hooks/useReauth";
 import { useSettingsHighlight } from "../settings-search";
 import { Row } from "./primitives";
 
@@ -39,6 +41,9 @@ export function MasterPasswordSection() {
 	} = useVault();
 	const { t } = useLingui();
 	const cryptoError = useCryptoErrorMessage();
+	// Setting a password on a vault without one is a new way in: a tap of one of its keys first, or
+	// its emergency code where the keys are gone.
+	const reauth = useReauth();
 	const hasWebauthnKey = webauthnKeys.length > 0;
 	// A key Bramble Desktop holds needs Bramble unlocked first, so it can't replace the password.
 	const onlyHeldByBramble = hasWebauthnKey && webauthnKeys.every((k) => k.heldByBramble);
@@ -96,6 +101,7 @@ export function MasterPasswordSection() {
 	}, [highlighted]);
 
 	const closeForm = () => {
+		reauth.reset();
 		setFormMode(null);
 		setFormError(null);
 		setAcceptedWeak(false);
@@ -129,7 +135,8 @@ export function MasterPasswordSection() {
 				setOthersOld(othersOnOldPassword);
 				setPwSuccess("changed");
 			} else {
-				await setMasterPassword(newPassword);
+				await setMasterPassword(newPassword, reauth.auth());
+				reauth.reset();
 				setPwSuccess("set");
 			}
 			reset();
@@ -138,6 +145,7 @@ export function MasterPasswordSection() {
 			if (withRecoveryCode || unlockedWithRecoveryCode) setHighlight("recovery-code");
 			else if (highlighted) setHighlight(undefined);
 		} catch (e) {
+			if (reauth.takeError(e)) return;
 			setFormError(cryptoError(e));
 		}
 	};
@@ -268,6 +276,7 @@ export function MasterPasswordSection() {
 							<span className="font-medium">{formError}</span>
 						</div>
 					)}
+					{formMode === "set" && <ReauthField reauth={reauth} disabled={isSubmitting} />}
 					{formMode === "change" && (
 						<div>
 							<PasswordField
@@ -341,7 +350,7 @@ export function MasterPasswordSection() {
 							type="submit"
 							variant="primary"
 							size="sm"
-							disabled={isSubmitting || blockedByWeak}
+							disabled={isSubmitting || blockedByWeak || (formMode === "set" && !reauth.ready)}
 						>
 							{isSubmitting
 								? t`Saving…`

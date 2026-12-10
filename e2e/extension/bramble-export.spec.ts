@@ -54,14 +54,21 @@ async function selectAll(popup: Page) {
 	await popup.getByRole("button", { name: "Select all" }).click();
 }
 
-/** Run the bulk export and return where the download landed. */
-async function exportSelection(popup: Page, password: string, confirm = password) {
+/** Open the bulk export and fill it in: the master password first, then the file's own. */
+async function fillExportDialog(popup: Page, password: string, master = STRONG_PW) {
 	await popup.getByRole("button", { name: "Actions" }).click();
 	await popup.getByRole("menuitem", { name: /Export selection/i }).click();
 	const modal = popup.getByRole("dialog");
 	await expect(modal.getByRole("heading", { name: /Export selection/i })).toBeVisible();
-	await modal.locator('input[type="password"]').nth(0).fill(password);
-	await modal.locator('input[type="password"]').nth(1).fill(confirm);
+	await modal.getByLabel("Master password", { exact: true }).fill(master);
+	await modal.getByLabel("Password for the file", { exact: true }).fill(password);
+	await modal.getByLabel("Confirm password", { exact: true }).fill(password);
+	return modal;
+}
+
+/** Run the bulk export and return where the download landed. */
+async function exportSelection(popup: Page, password: string) {
+	const modal = await fillExportDialog(popup, password);
 	const downloadPromise = popup.waitForEvent("download");
 	await modal.getByRole("button", { name: "Export", exact: true }).click();
 	const download = await downloadPromise;
@@ -191,6 +198,26 @@ test("exports only what was selected", async ({ context, extensionId }) => {
 	const back = await context.newPage();
 	await openBrambleFile(back, extensionId, out, FILE_PW);
 	await expect(back.getByText(/2 items ready to import/i)).toBeVisible();
+});
+
+// Handing entries out asks who is there again: an unlocked vault left alone is not enough.
+test("a wrong master password writes nothing", async ({ context, extensionId }) => {
+	const setup = await context.newPage();
+	await createVault(setup, extensionId);
+	await seedEntries(setup, extensionId);
+
+	const popup = await context.newPage();
+	await openPopup(popup, extensionId);
+	let downloads = 0;
+	popup.on("download", () => downloads++);
+	await selectAll(popup);
+	const modal = await fillExportDialog(popup, FILE_PW, `${STRONG_PW}-wrong`);
+	await modal.getByRole("button", { name: "Export", exact: true }).click();
+
+	await expect(modal.getByText("Incorrect master password")).toBeVisible();
+	await expect(modal.getByRole("heading", { name: /Export selection/i })).toBeVisible();
+	await expect(modal.getByText(/^File saved/)).toHaveCount(0);
+	expect(downloads).toBe(0);
 });
 
 test("re-importing the same file adds nothing", async ({ context, extensionId }) => {

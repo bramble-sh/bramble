@@ -16,8 +16,10 @@ import {
 } from "../../../../hooks/useExchangeAvailability";
 import { useVault } from "../../../../hooks/useVault";
 import { blockedMessage } from "../../../components/backup-blocked";
+import { ReauthField } from "../../../components/ReauthField";
 import { Button } from "../../../components/ui/button";
 import { useToast } from "../../../components/ui/toast";
+import { useReauth } from "../../../hooks/useReauth";
 import { KdbxExportDialog } from "./KdbxExportDialog";
 import { Row, RowGroup, Section } from "./primitives";
 
@@ -33,6 +35,9 @@ export function DataSection() {
 	const { show } = useToast();
 	const [kdbxOpen, setKdbxOpen] = useState(false);
 	const [sending, setSending] = useState(false);
+	// The other app gets every login, code and passkey, so sending asks again who is there.
+	const [confirmingSend, setConfirmingSend] = useState(false);
+	const reauth = useReauth();
 	// Presence of the adapter only means this build can ask. Whether THIS device can transfer
 	// is a runtime answer, and when it's no the row says why rather than vanishing.
 	const availability = useExchangeAvailability();
@@ -40,14 +45,19 @@ export function DataSection() {
 
 	// The OS runs the picker and the consent sheet, so the only outcomes we report are the
 	// lossy-mapping warnings and an outright failure. A cancel is silent by design.
-	const send = async () => {
+	const send = async (e: React.SyntheticEvent) => {
+		e.preventDefault();
+		if (!reauth.ready) return;
 		setSending(true);
 		try {
-			const warnings = await exportToApp();
+			const warnings = await exportToApp(reauth.auth());
+			setConfirmingSend(false);
+			reauth.reset();
 			if (warnings.length > 0) {
 				show({ message: warnings[0] ?? "", variant: "info", icon: ArrowLeftRight });
 			}
-		} catch {
+		} catch (err) {
+			if (reauth.takeError(err)) return;
 			show({
 				message: t`That transfer didn't go through.`,
 				variant: "error",
@@ -149,16 +159,39 @@ export function DataSection() {
 								: t`Hand your logins, codes and passkeys straight to another password app on this device. Nothing is written to a file.`)
 						}
 					>
-						<Button
-							variant="secondary"
-							size="sm"
-							disabled={sending || blocked !== null || availability === null}
-							aria-label={t`Send to another app`}
-							onClick={() => void send()}
-						>
-							{sending ? <Trans>Sending…</Trans> : <Trans>Send</Trans>}
-						</Button>
+						{!confirmingSend && (
+							<Button
+								variant="secondary"
+								size="sm"
+								disabled={blocked !== null || availability === null}
+								aria-label={t`Send to another app`}
+								onClick={() => setConfirmingSend(true)}
+							>
+								<Trans>Send</Trans>
+							</Button>
+						)}
 					</Row>
+				)}
+				{exchange && confirmingSend && (
+					<form className="space-y-2" onSubmit={(e) => void send(e)}>
+						<ReauthField reauth={reauth} autoFocus disabled={sending} />
+						<div className="flex gap-2">
+							<Button type="submit" variant="primary" size="sm" disabled={sending || !reauth.ready}>
+								{sending ? <Trans>Sending…</Trans> : <Trans>Send</Trans>}
+							</Button>
+							<Button
+								variant="secondary"
+								size="sm"
+								disabled={sending}
+								onClick={() => {
+									setConfirmingSend(false);
+									reauth.reset();
+								}}
+							>
+								<Trans>Cancel</Trans>
+							</Button>
+						</div>
+					</form>
 				)}
 			</RowGroup>
 			<KdbxExportDialog open={kdbxOpen} onClose={() => setKdbxOpen(false)} />

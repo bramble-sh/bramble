@@ -381,3 +381,46 @@ test("a key-only vault asks for a tap of a key it has before adding one", async 
 	await expect(popup.getByText(/Couldn't verify your key/)).toHaveCount(0);
 	expect(await popup.evaluate(() => (window as unknown as { taps: number }).taps)).toBe(1);
 });
+
+// A password set on a key-only vault is a new way in, and every other check would then take it, so
+// setting one asks for a tap of a key the vault already has.
+test("a key-only vault asks for a tap of a key it has before a master password is set", async ({
+	context,
+	extensionId,
+}) => {
+	const setup = await context.newPage();
+	await createVault(setup, extensionId);
+
+	const popup = await context.newPage();
+	await addVirtualAuthenticator(popup, { hasPrf: true });
+	await openPopup(popup, extensionId, { detached: true });
+	await expectUnlocked(popup);
+
+	await addTapToUnlockKey(popup, "This device", "Only key");
+	await expect(popup.getByText("Only key")).toBeVisible();
+	const toggle = popup.getByRole("button", { name: /Require master password to unlock/i });
+	await toggle.click();
+	await popup.getByRole("button", { name: "Disable master password" }).click();
+	await expect(popup.getByText(/Off\. You unlock by tapping a key/i)).toBeVisible();
+
+	await popup.evaluate(() => {
+		const get = navigator.credentials.get.bind(navigator.credentials);
+		(window as unknown as { taps: number }).taps = 0;
+		navigator.credentials.get = (opts) => {
+			(window as unknown as { taps: number }).taps++;
+			return get(opts);
+		};
+	});
+	await toggle.click();
+	await expect(
+		popup.getByText(/You'll confirm it's you with one of your keys first\./),
+	).toBeVisible();
+	const chosen = `${STRONG_PW}-again`;
+	await popup.getByLabel("New password", { exact: true }).fill(chosen);
+	await popup.getByLabel("Confirm new password", { exact: true }).fill(chosen);
+	await popup.getByRole("button", { name: "Set password", exact: true }).click();
+
+	await expect(popup.getByText("Master password set.")).toBeVisible();
+	await expect(popup.getByText(/Required to unlock your vault\./)).toBeVisible();
+	expect(await popup.evaluate(() => (window as unknown as { taps: number }).taps)).toBe(1);
+});

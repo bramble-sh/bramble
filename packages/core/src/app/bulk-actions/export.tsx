@@ -2,15 +2,16 @@ import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { FileDown } from "lucide-react";
-import { usePlatform } from "../../context/PlatformContext";
-import { sealPortableVaultFile } from "../../export/portable-vault";
-import { useVaultState } from "../../hooks/useVault";
+import { useVaultActions, useVaultState } from "../../hooks/useVault";
 import { FilePasswordDialog } from "../components/ui/file-password-dialog";
+import { useReauth } from "../hooks/useReauth";
 import type { BulkAction, BulkActionDialogProps } from "./types";
 
 function ExportDialog({ open, onClose, onDone, ids, entries, hiddenCount }: BulkActionDialogProps) {
-	const { crypto, shell } = usePlatform();
 	const { files, conflicts } = useVaultState();
+	const { exportSelection } = useVaultActions();
+	// The file opens in any Bramble under a password of the holder's choosing, so it asks again.
+	const reauth = useReauth();
 	// A selection carries entries only, so say so rather than leave the files out unannounced.
 	const selected = new Set(ids);
 	const attachments = files.filter(
@@ -19,16 +20,7 @@ function ExportDialog({ open, onClose, onDone, ids, entries, hiddenCount }: Bulk
 	// Only the shown version goes into the file, so say when there are others it leaves out.
 	const conflicted = entries.filter((e) => (conflicts.get(e.id)?.versions ?? 0) > 0).length;
 
-	const run = async (password: string) => {
-		const bytes = await sealPortableVaultFile(crypto, entries, password);
-		const stamp = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-		if (!shell.exportBytes) throw new Error("Saving a file isn't available here.");
-		await shell.exportBytes(
-			`bramble-selection-${stamp}.bramble`,
-			bytes,
-			"application/octet-stream",
-		);
-	};
+	const run = (password: string) => exportSelection(entries, password, reauth.auth());
 
 	return (
 		<FilePasswordDialog
@@ -83,6 +75,7 @@ function ExportDialog({ open, onClose, onDone, ids, entries, hiddenCount }: Bulk
 			}
 			submitLabel={<Trans>Export</Trans>}
 			busyLabel={<Trans>Exporting…</Trans>}
+			reauth={reauth}
 			onSubmit={run}
 		/>
 	);

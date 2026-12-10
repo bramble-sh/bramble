@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useVault } from "../../../../hooks/useVault";
 import { Button } from "../../../components/ui/button";
 import { PasswordField } from "../../../components/ui/password-field";
+import { useWebauthnHandoff } from "../../../hooks/useWebauthnHandoff";
 import { Section } from "./primitives";
 
 /**
@@ -13,6 +14,8 @@ import { Section } from "./primitives";
  */
 export function DeleteVaultSection() {
 	const { hasPasswordSlot, deleteVault } = useVault();
+	// A tap here would close Firefox's popup mid-ceremony, so the key confirms in a window instead.
+	const { mustHandOff, openWindow } = useWebauthnHandoff();
 	const { t } = useLingui();
 	const [confirming, setConfirming] = useState(false);
 	const [password, setPassword] = useState("");
@@ -102,16 +105,27 @@ export function DeleteVaultSection() {
 						<div className="space-y-2">
 							{error && <p className="text-xs text-destructive">{error}</p>}
 							<div className="flex gap-2">
-								<Button
-									variant="destructive"
-									size="none"
-									onClick={() => void withWebauthnKey()}
-									disabled={busy}
-									className="px-4 py-2 text-sm"
-								>
-									<KeyRound className="w-4 h-4" />
-									{busy ? t`Waiting for your key…` : t`Confirm with your key`}
-								</Button>
+								{mustHandOff ? (
+									<Button
+										variant="secondary"
+										size="none"
+										onClick={openWindow}
+										className="px-4 py-2 text-sm"
+									>
+										<Trans>Continue in a window</Trans>
+									</Button>
+								) : (
+									<Button
+										variant="destructive"
+										size="none"
+										onClick={() => void withWebauthnKey()}
+										disabled={busy}
+										className="px-4 py-2 text-sm"
+									>
+										<KeyRound className="w-4 h-4" />
+										{busy ? t`Waiting for your key…` : t`Confirm with your key`}
+									</Button>
+								)}
 								<Button
 									variant="secondary"
 									size="none"

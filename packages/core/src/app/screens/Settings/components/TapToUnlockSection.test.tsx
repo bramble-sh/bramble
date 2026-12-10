@@ -2,7 +2,7 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	SecurityKeyError,
 	type SecurityKeyPinAdapter,
@@ -33,13 +33,14 @@ const registerWebauthnKey = vi.fn(
 		_label: string,
 		_kind: string,
 		_auth: VaultReauth,
-		_opts?: { pin?: string; newPin?: string },
+		_opts?: { pin?: string; newPin?: string; signal?: AbortSignal },
 	) => {},
 );
-// Most suites here are about the key itself, so they run on a vault without a master password,
-// where adding one asks for a tap of a key it has (`KEY`). "Asking who is at the device" covers
-// the master password.
+// The browser suites run on a vault without a master password, where adding a key asks for a tap of
+// one it has (`KEY`); desktop always has one (`MASTER`). "Asking who is at the device" covers both.
 const KEY = { webauthnKey: true };
+const MASTER = { password: "my-master" };
+const SIGNAL = expect.any(AbortSignal);
 const vault = vi.hoisted(() => ({ hasPasswordSlot: false }));
 const handoff = vi.hoisted(() => ({
 	mustHandOff: false,
@@ -62,6 +63,8 @@ vi.mock("../../../../hooks/useVault", () => ({
 		registerWebauthnKey,
 		revokeWebauthnKey: vi.fn(),
 		hasPasswordSlot: vault.hasPasswordSlot,
+		hasRecoveryCode: true,
+		unlockedWithRecoveryCode: false,
 	}),
 }));
 vi.mock("../../../../hooks/usePrefs", () => ({
@@ -76,8 +79,8 @@ vi.mock("../../../../hooks/useVaultRegistry", () => ({
 vi.mock("../../../../util/device-label", () => ({ browserName: () => "Firefox" }));
 vi.mock("../../../hooks/useWebauthnHandoff", () => ({
 	useWebauthnHandoff: (onResume?: (intent: unknown) => void) => {
-		handoff.onResume = onResume;
-		return { mustHandOff: handoff.mustHandOff, handOff: handoff.handOff };
+		if (onResume) handoff.onResume = onResume;
+		return { mustHandOff: handoff.mustHandOff, handOff: handoff.handOff, openWindow: () => {} };
 	},
 }));
 
@@ -225,6 +228,9 @@ describe("TapToUnlockSection, a key that skips its PIN", () => {
 // The desktop app: security keys only, under their own name, with the key's PIN typed in place and
 // one touch. See docs/security-keys-desktop-firefox.md, section 6.
 describe("TapToUnlockSection on desktop", () => {
+	beforeEach(() => {
+		vault.hasPasswordSlot = true;
+	});
 	function fakeKeyPin() {
 		let listener: ((s: SecurityKeyStatus) => void) | null = null;
 		const adapter = {
@@ -255,8 +261,13 @@ describe("TapToUnlockSection on desktop", () => {
 
 	const type = (label: string, value: string) =>
 		fireEvent.change(screen.getByLabelText(label), { target: { value } });
+	/** Add, with the master password typed in if it isn't yet. */
 	const addKey = () =>
 		act(async () => {
+			const master = screen.queryByLabelText("Master password") as HTMLInputElement | null;
+			if (master && !master.value) {
+				fireEvent.change(master, { target: { value: MASTER.password } });
+			}
 			fireEvent.click(screen.getByRole("button", { name: "Add key" }));
 		});
 
@@ -272,8 +283,9 @@ describe("TapToUnlockSection on desktop", () => {
 		type("Key name (optional)", "Work key");
 		type("Security key PIN", "1234");
 		await addKey();
-		expect(registerWebauthnKey).toHaveBeenCalledWith("Work key", "securityKey", KEY, {
+		expect(registerWebauthnKey).toHaveBeenCalledWith("Work key", "securityKey", MASTER, {
 			pin: "1234",
+			signal: SIGNAL,
 		});
 	});
 
@@ -310,8 +322,9 @@ describe("TapToUnlockSection on desktop", () => {
 		expect(screen.getByText("The PINs don't match.")).toBeTruthy();
 		type("Confirm PIN", "4321");
 		await addKey();
-		expect(registerWebauthnKey).toHaveBeenLastCalledWith("Security key", "securityKey", KEY, {
+		expect(registerWebauthnKey).toHaveBeenLastCalledWith("Security key", "securityKey", MASTER, {
 			newPin: "4321",
+			signal: SIGNAL,
 		});
 	});
 
@@ -356,7 +369,9 @@ describe("TapToUnlockSection on desktop", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Add" }));
 		expect(screen.queryByLabelText("Security key PIN")).toBeNull();
 		await addKey();
-		expect(registerWebauthnKey).toHaveBeenCalledWith("Security key", "securityKey", KEY, {});
+		expect(registerWebauthnKey).toHaveBeenCalledWith("Security key", "securityKey", MASTER, {
+			signal: SIGNAL,
+		});
 	});
 
 	it("says Windows asks twice, so its second prompt is no surprise", async () => {
@@ -464,8 +479,9 @@ describe("TapToUnlockSection on desktop", () => {
 		expect(screen.getByText("This key has a PIN now. Enter it to add the key.")).toBeTruthy();
 		type("Security key PIN", "4321");
 		await addKey();
-		expect(registerWebauthnKey).toHaveBeenLastCalledWith("Security key", "securityKey", KEY, {
+		expect(registerWebauthnKey).toHaveBeenLastCalledWith("Security key", "securityKey", MASTER, {
 			pin: "4321",
+			signal: SIGNAL,
 		});
 	});
 });
@@ -559,8 +575,37 @@ describe("TapToUnlockSection, asking who is at the device", () => {
 			"Security key",
 			"securityKey",
 			{ password: "my-master" },
-			{},
+			{ signal: SIGNAL },
 		);
+	});
+
+	it("stops an add whose check is still running when Cancel is pressed, before the key is asked", async () => {
+		vault.hasPasswordSlot = true;
+		let signal: AbortSignal | undefined;
+		registerWebauthnKey.mockImplementationOnce(
+			(_l, _k, _a, opts) =>
+				new Promise<void>((_, reject) => {
+					signal = opts?.signal;
+					signal?.addEventListener("abort", () => reject(signal?.reason));
+				}),
+		);
+		const platform = { target: "desktop" } as unknown as Platform;
+		await act(async () => {
+			render(
+				<I18nProvider i18n={i18n}>
+					<PlatformProvider platform={platform}>
+						<TapToUnlockSection />
+					</PlatformProvider>
+				</I18nProvider>,
+			);
+		});
+		await click("Add");
+		type("Master password", "my-master");
+		await click("Add key");
+		expect(signal?.aborted).toBe(false);
+		await click("Cancel");
+		expect(signal?.aborted).toBe(true);
+		expect(screen.queryByLabelText("Master password")).toBeNull();
 	});
 
 	it("says a wrong one on desktop under its field", async () => {

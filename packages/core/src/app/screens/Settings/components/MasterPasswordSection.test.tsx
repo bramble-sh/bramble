@@ -27,6 +27,9 @@ const h = vi.hoisted(() => ({
 	hasPasswordSlot: true,
 }));
 
+vi.mock("../../../hooks/useWebauthnHandoff", () => ({
+	useWebauthnHandoff: () => ({ mustHandOff: false, handOff: () => {}, openWindow: () => {} }),
+}));
 vi.mock("../../../../hooks/useVault", () => ({
 	useVault: () => ({
 		hasPasswordSlot: h.hasPasswordSlot,

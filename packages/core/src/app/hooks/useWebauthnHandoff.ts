@@ -52,6 +52,8 @@ export function useWebauthnHandoff(
 	mustHandOff: boolean;
 	/** Open the detached window and resume this ceremony there. */
 	handOff: (intent: WebauthnHandoff) => void;
+	/** Open this screen in the detached window with nothing to resume: the user starts again there. */
+	openWindow: () => void;
 } {
 	const { shell, target } = usePlatform();
 	const needsWindow =
@@ -61,6 +63,7 @@ export function useWebauthnHandoff(
 	const mustHandOff = needsWindow && !shell.isDetached();
 
 	const handOff = useCallback((intent: WebauthnHandoff) => popOutWith(intent), [popOutWith]);
+	const openWindow = useCallback(() => popOutWith(undefined), [popOutWith]);
 
 	const resumed = useRef(false);
 	useEffect(() => {
@@ -70,5 +73,5 @@ export function useWebauthnHandoff(
 		if (intent) onResume(intent);
 	}, [onResume, takeInitialDraft, ready]);
 
-	return { mustHandOff, handOff };
+	return { mustHandOff, handOff, openWindow };
 }

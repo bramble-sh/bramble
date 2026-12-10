@@ -7,18 +7,26 @@ import { type Platform, PlatformProvider } from "../../context/PlatformContext";
 import type { Entry } from "../../hooks/useVault";
 import type { EntryConflict, FileRecord } from "../../sync";
 import { fileRecord } from "../../test/vault-fixtures";
+import { ReauthFailedError, type VaultReauth } from "../../vault/reauth";
 import { exportAction } from "./export";
 
 const h = vi.hoisted(() => ({
 	conflicts: new Map<string, EntryConflict>(),
 	files: [] as FileRecord[],
+	exportSelection: async (_entries: unknown[], _password: string, _auth: VaultReauth) => {},
 }));
 
 vi.mock("../../hooks/useVault", () => ({
 	useVaultState: () => ({ conflicts: h.conflicts, files: h.files }),
+	useVaultActions: () => ({ exportSelection: h.exportSelection }),
+	useVault: () => ({
+		hasPasswordSlot: true,
+		hasRecoveryCode: true,
+		unlockedWithRecoveryCode: false,
+	}),
 }));
-vi.mock("../../export/portable-vault", () => ({
-	sealPortableVaultFile: async () => new Uint8Array([1, 2, 3]),
+vi.mock("../hooks/useWebauthnHandoff", () => ({
+	useWebauthnHandoff: () => ({ mustHandOff: false, handOff: () => {}, openWindow: () => {} }),
 }));
 
 afterEach(cleanup);
@@ -28,8 +36,7 @@ beforeAll(() => {
 	i18n.activate("en");
 });
 
-const exportBytes = vi.fn(async () => {});
-const platform = { shell: { exportBytes }, crypto: {} } as unknown as Platform;
+const platform = { shell: { exportBytes: async () => {} }, crypto: {} } as unknown as Platform;
 const entry = (id: string) => ({ id, type: "note", name: id }) as unknown as Entry;
 
 function show(ids: string[], onDone = () => {}) {
@@ -93,14 +100,39 @@ it("leaves the selection only once the user has read the reminder to delete the 
 	h.conflicts = new Map();
 	h.files = [];
 	const onDone = vi.fn();
+	const exportSelection = vi.fn(async (_e: unknown[], _p: string, _a: VaultReauth) => {});
+	h.exportSelection = exportSelection;
 	show(["1"], onDone);
+	fireEvent.change(screen.getByLabelText("Master password"), { target: { value: "my-master" } });
 	for (const label of ["Password for the file", "Confirm password"]) {
 		fireEvent.change(screen.getByLabelText(label), { target: { value: "kX7#pQz!2vLm9wRt" } });
 	}
 	fireEvent.click(screen.getByRole("button", { name: "Export" }));
 	expect(await screen.findByText(/^File saved\. Delete it once you're done with it/)).toBeTruthy();
-	expect(exportBytes).toHaveBeenCalledTimes(1);
+	expect(exportSelection).toHaveBeenCalledWith([entry("1")], "kX7#pQz!2vLm9wRt", {
+		password: "my-master",
+	});
 	expect(onDone).not.toHaveBeenCalled();
 	fireEvent.click(screen.getByRole("button", { name: "Done" }));
 	await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+});
+
+// The file opens in any Bramble under a password of the holder's choosing, so an unlocked vault
+// left alone must not be enough to write it.
+it("asks for the master password, and a wrong one writes nothing", async () => {
+	h.conflicts = new Map();
+	h.files = [];
+	h.exportSelection = async () => {
+		throw new ReauthFailedError("Incorrect master password");
+	};
+	show(["1"]);
+	const exportButton = screen.getByRole("button", { name: "Export" }) as HTMLButtonElement;
+	for (const label of ["Password for the file", "Confirm password"]) {
+		fireEvent.change(screen.getByLabelText(label), { target: { value: "kX7#pQz!2vLm9wRt" } });
+	}
+	expect(exportButton.disabled).toBe(true);
+	fireEvent.change(screen.getByLabelText("Master password"), { target: { value: "guess" } });
+	fireEvent.click(exportButton);
+	expect(await screen.findByText("Incorrect master password")).toBeTruthy();
+	expect(screen.queryByText(/^File saved/)).toBeNull();
 });

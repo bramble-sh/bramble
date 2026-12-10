@@ -1389,7 +1389,9 @@ msgstr "{0} ব্যবহার করা যাবে না: {1}"
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
@@ -1681,6 +1683,7 @@ msgid "Compare versions"
 msgstr "ভার্সন তুলনা করুন"
 
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Confirm"
 msgstr "নিশ্চিত করুন"
@@ -1698,6 +1701,14 @@ msgstr "দুই জায়গাতেই একই চিহ্ন দে�
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Confirm it's you"
 msgstr "আপনার পরিচয় নিশ্চিত করুন"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Confirm it's you to let your passcode unlock too."
+msgstr "আপনার পরিচয় নিশ্চিত করুন যাতে আপনার পাসকোডও আনলক হয়।"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Confirm it's you to turn this on."
+msgstr "এটি চালু করতে আপনার পরিচয় নিশ্চিত করুন।"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Confirm master password"
@@ -1754,6 +1765,10 @@ msgstr "আপনার নতুন পাসওয়ার্ড নিশ্
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 msgid "Confirmed. Sign in again on {rp}."
 msgstr "নিশ্চিত হয়েছে। {rp}-এ আবার সাইন ইন করুন।"
+
+#: packages/core/src/app/components/ReauthField.tsx
+msgid "Confirming with your key continues in a window."
+msgstr "আপনার সিকিউরিটি কি দিয়ে নিশ্চিতকরণ একটি উইন্ডোতে চলতে থাকে।"
 
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Conflict"
@@ -1834,9 +1849,11 @@ msgstr "নোটের লেখা"
 msgid "Continue"
 msgstr "চালিয়ে যান"
 
-#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-#~ msgid "Continue in a window"
-#~ msgstr "একটি উইন্ডোতে চালিয়ে যান"
+#: packages/core/src/app/components/ReauthField.tsx
+#: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
+#: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+msgid "Continue in a window"
+msgstr "একটি উইন্ডোতে চালিয়ে যান"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Contrast"
@@ -2437,6 +2454,7 @@ msgstr "বিকল্প ইমেইল"
 #~ msgid "Email aliases"
 #~ msgstr "Email aliases"
 
+#: packages/core/src/app/components/ReauthField.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
@@ -3589,7 +3607,7 @@ msgstr "আপনার সিস্টেমের তুলনায় টে
 msgid "Manage auto-renew"
 msgstr "অটো-রিনিউ পরিচালনা করুন"
 
-#: packages/core/src/app/components/ui/file-password-dialog.tsx
+#: packages/core/src/app/components/ReauthField.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
@@ -3599,10 +3617,8 @@ msgstr "অটো-রিনিউ পরিচালনা করুন"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
@@ -6823,6 +6839,10 @@ msgstr "এই ভল্টের নতুন কী আছে এমন এক
 msgid "Use a different language from your system"
 msgstr "সিস্টেমের ভাষার বদলে অন্য ভাষা ব্যবহার করুন"
 
+#: packages/core/src/app/components/ReauthField.tsx
+msgid "Use a key instead"
+msgstr "পরিবর্তে একটি সিকিউরিটি কি ব্যবহার করুন"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Use a security key like a YubiKey instead of typing your master password."
 msgstr "আপনার মাস্টার পাসওয়ার্ড টাইপ করার পরিবর্তে YubiKey-এর মতো একটি সিকিউরিটি কি ব্যবহার করুন।"
@@ -6915,6 +6935,7 @@ msgstr "মাস্টার পাসওয়ার্ড টাইপ কর
 msgid "Use with the SSH agent"
 msgstr "SSH agent এর সাথে ব্যবহার"
 
+#: packages/core/src/app/components/ReauthField.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Use your emergency code instead"
 msgstr "পরিবর্তে আপনার জরুরি কোড ব্যবহার করুন"
@@ -7200,9 +7221,7 @@ msgstr "আপনি আপনার জরুরি কোড ব্যবহ�
 msgid "You won't be able to see this code again."
 msgstr "আপনি এই কোডটি আর দেখতে পাবেন না।"
 
-#: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
-#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
-#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#: packages/core/src/app/components/ReauthField.tsx
 msgid "You'll confirm it's you with one of your keys first."
 msgstr "প্রথমে আপনার একটি সিকিউরিটি কি দিয়ে এটি যে আপনিই তা নিশ্চিত করবেন।"
 

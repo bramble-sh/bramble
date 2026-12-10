@@ -1293,7 +1293,9 @@ msgstr "{0} 사용할 수 없습니다: {1}"
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
@@ -1577,6 +1579,7 @@ msgid "Compare versions"
 msgstr "버전 비교"
 
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Confirm"
 msgstr "확인"
@@ -1594,6 +1597,14 @@ msgstr "두 곳에 동일한 기호가 표시되는 경우에만 여기에서 �
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Confirm it's you"
 msgstr "본인 확인"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Confirm it's you to let your passcode unlock too."
+msgstr "암호도 잠금 해제할 수 있도록 본인임을 확인하세요."
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Confirm it's you to turn this on."
+msgstr "이 기능을 켜려면 본인임을 확인하세요."
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Confirm master password"
@@ -1646,6 +1657,10 @@ msgstr "새 비밀번호 확인"
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 msgid "Confirmed. Sign in again on {rp}."
 msgstr "확인되었습니다. {rp}에서 다시 로그인하십시오."
+
+#: packages/core/src/app/components/ReauthField.tsx
+msgid "Confirming with your key continues in a window."
+msgstr "키를 사용한 본인 확인은 창에서 계속됩니다."
 
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Conflict"
@@ -1726,9 +1741,11 @@ msgstr "내용"
 msgid "Continue"
 msgstr "계속"
 
-#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-#~ msgid "Continue in a window"
-#~ msgstr "창에서 계속"
+#: packages/core/src/app/components/ReauthField.tsx
+#: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
+#: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+msgid "Continue in a window"
+msgstr "창에서 계속"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Contrast"
@@ -2293,6 +2310,7 @@ msgstr "이메일"
 msgid "Email alias"
 msgstr "이메일 별칭"
 
+#: packages/core/src/app/components/ReauthField.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
@@ -3364,7 +3382,7 @@ msgstr "시스템보다 텍스트를 크거나 작게 조절"
 msgid "Manage auto-renew"
 msgstr "자동 갱신 관리"
 
-#: packages/core/src/app/components/ui/file-password-dialog.tsx
+#: packages/core/src/app/components/ReauthField.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
@@ -3374,10 +3392,8 @@ msgstr "자동 갱신 관리"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
@@ -6417,6 +6433,10 @@ msgstr "이 보관함의 새 키가 있는 기기의 코드를 사용하세요. 
 msgid "Use a different language from your system"
 msgstr "시스템 언어와 다른 언어 사용"
 
+#: packages/core/src/app/components/ReauthField.tsx
+msgid "Use a key instead"
+msgstr "대신 키 사용"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Use a security key like a YubiKey instead of typing your master password."
 msgstr "마스터 비밀번호를 입력하는 대신 YubiKey와 같은 보안 키를 사용하십시오."
@@ -6505,6 +6525,7 @@ msgstr "마스터 비밀번호를 입력하는 대신 Touch ID, Windows Hello �
 msgid "Use with the SSH agent"
 msgstr "SSH 에이전트와 함께 사용"
 
+#: packages/core/src/app/components/ReauthField.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Use your emergency code instead"
 msgstr "대신 비상 코드 사용"
@@ -6786,9 +6807,7 @@ msgstr "비상 코드를 사용했습니다. 지금 재설정하여 이전 코�
 msgid "You won't be able to see this code again."
 msgstr "이 코드를 다시 볼 수 없습니다."
 
-#: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
-#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
-#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#: packages/core/src/app/components/ReauthField.tsx
 msgid "You'll confirm it's you with one of your keys first."
 msgstr "먼저 키 중 하나로 본인임을 확인합니다."
 
