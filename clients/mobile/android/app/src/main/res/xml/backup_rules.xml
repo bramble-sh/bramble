@@ -2,6 +2,7 @@
 <!-- The Android 11-and-older twin of data_extraction_rules.xml. -->
 <full-backup-content>
     <exclude domain="file" path="autofill_pending_save.json" />
+    <exclude domain="file" path="autofill_pending_saves" />
     <exclude domain="file" path="autofill_pending_passkeys.json" />
     <exclude domain="file" path="autofill_pending_passkeys.json.lock" />
     <exclude domain="file" path="autofill_pending_passkeys.json.tmp" />

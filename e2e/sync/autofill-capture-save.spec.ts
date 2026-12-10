@@ -1,0 +1,137 @@
+import type { Page } from "@playwright/test";
+import { toAppHeader } from "../extension/helpers";
+import { createVault, expect, PW, test } from "./fixtures";
+
+// Android's "Save to Bramble?" hands each captured sign-in to the app as its own file under
+// autofill_pending_saves/ (PendingSave.kt), and the app opens a prefilled add-login form for each
+// in turn. Here for the mobile SPA this suite already serves: in a browser, Capacitor's Filesystem
+// keeps Directory.Data in IndexedDB, so the test writes the files the provider would and raises
+// `resume` as Android does when the provider launches the app. See docs/mobile-port.md.
+
+interface Capture {
+	name: string;
+	url: string;
+	username: string;
+	password: string;
+}
+
+type Plugins = Record<string, Record<string, (o: unknown) => Promise<unknown>>>;
+
+async function writeCapture(page: Page, name: string, capture: Capture): Promise<void> {
+	await page.evaluate(
+		async ({ name, capture }) => {
+			const fs = (window as unknown as { Capacitor: { Plugins: Plugins } }).Capacitor.Plugins
+				.Filesystem!;
+			await fs.writeFile!({
+				path: `autofill_pending_saves/${name}`,
+				data: JSON.stringify({ ...capture, at: Date.now() }),
+				directory: "DATA",
+				encoding: "utf8",
+				recursive: true,
+			});
+		},
+		{ name, capture },
+	);
+}
+
+/** The captures still on disk. */
+async function queued(page: Page): Promise<string[]> {
+	return page.evaluate(async () => {
+		const fs = (window as unknown as { Capacitor: { Plugins: Plugins } }).Capacitor.Plugins
+			.Filesystem!;
+		try {
+			const { files } = (await fs.readdir!({
+				path: "autofill_pending_saves",
+				directory: "DATA",
+			})) as { files: { name: string }[] };
+			return files.map((f) => f.name).sort();
+		} catch {
+			return [];
+		}
+	});
+}
+
+/** What Android raises when the provider brings the app forward. */
+async function resume(page: Page): Promise<void> {
+	await page.evaluate(async () => {
+		const app = (window as unknown as { Capacitor: { Plugins: Plugins } }).Capacitor.Plugins
+			.App as {
+			notifyListeners: (event: string, data: unknown) => Promise<void>;
+		};
+		await app.notifyListeners("resume", {});
+	});
+}
+
+async function freshVault(page: Page): Promise<void> {
+	await page.getByRole("button", { name: /Create your vault/i }).click();
+	await createVault(page);
+	await expect(page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible();
+}
+
+async function unlock(page: Page): Promise<void> {
+	await page.locator('input[type="password"]').first().fill(PW);
+	await page.getByRole("button", { name: "Unlock Vault" }).click();
+}
+
+const nameField = (page: Page) => page.getByLabel("Name", { exact: true });
+
+async function expectForm(page: Page, c: Capture): Promise<void> {
+	await expect(nameField(page)).toHaveValue(c.name);
+	await expect(page.getByLabel("Website URL", { exact: true })).toHaveValue(c.url);
+	await expect(page.getByLabel("Username or email", { exact: true })).toHaveValue(c.username);
+	await expect(page.getByLabel("Password", { exact: true })).toHaveValue(c.password);
+}
+
+const A = {
+	name: "a.example",
+	url: "https://a.example",
+	username: "alice",
+	password: "pw-a-Kq2-Lm7x",
+};
+// From an app rather than a browser.
+const B = {
+	name: "Bank",
+	url: "androidapp://com.bank.app",
+	username: "bob",
+	password: "pw-b-Vb3n-Pz2m",
+};
+
+test("every captured sign-in opens its own form in turn, and none comes back", async ({
+	mobile,
+}) => {
+	const { page } = mobile;
+	await freshVault(page);
+
+	// Two captures while locked: nothing is taken until a form can open.
+	await page.getByRole("button", { name: "Lock vault", exact: true }).click();
+	await writeCapture(page, "1700000000001-a.json", A);
+	await writeCapture(page, "1700000000002-b.json", B);
+	await resume(page);
+	await unlock(page);
+
+	// The first, then the second once the first is saved: the second neither replaced the
+	// first's form nor was dropped.
+	await expectForm(page, A);
+	await expect.poll(() => queued(page)).toEqual(["1700000000002-b.json"]);
+	await page.getByRole("button", { name: /Save Login/i }).click();
+	await expectForm(page, B);
+	await expect.poll(() => queued(page)).toEqual([]);
+	await page.getByRole("button", { name: /Save Login/i }).click();
+	await expect(page.getByRole("button", { name: "Open Bank", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Open a.example", exact: true })).toBeVisible();
+
+	// Leaving for Import and back remounts the app: no capture reopens.
+	await toAppHeader(page);
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("button", { name: "Backups", exact: true }).click();
+	await page.getByRole("button", { name: "Import from another manager" }).click();
+	await page.getByRole("button", { name: "Close import" }).click();
+	await expect(page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible();
+	await expect(nameField(page)).toHaveCount(0);
+
+	// A capture arriving later opens too, past the lock that coming back sets off.
+	await writeCapture(page, "1700000000003-c.json", { ...A, name: "c.example" });
+	await resume(page);
+	await unlock(page);
+	await expect(nameField(page)).toHaveValue("c.example");
+});

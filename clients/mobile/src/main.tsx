@@ -6,12 +6,11 @@ import {
 	App,
 	OptionsApp,
 	type OptionsScreen,
-	type PendingLogin,
 	type Platform,
 	PlatformProvider,
 	tryAppBack,
 } from "@core/index";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import "@core/styles/index.css";
 import "./styles/mobile.css";
@@ -28,7 +27,7 @@ import { installSecurityKeys } from "./adapters/security-key";
 import { mobileShell, mobileTarget, registerOpenSetup, resolveAppVersion } from "./adapters/shell";
 import { mobileStorage } from "./adapters/storage";
 import { startAutoLock } from "./auto-lock";
-import { consumePendingAutofillSave } from "./autofill-pending";
+import { createPendingSaves } from "./autofill-pending";
 import { mobileBackupActivity, startBackupRuns } from "./backup";
 import { hasPendingImport, onImportAvailable } from "./credential-exchange";
 import { followFold } from "./fold";
@@ -76,7 +75,8 @@ function Root() {
 	// "app" = vault/unlock UI; "setup" = create/open a vault; the rest are the OptionsScreen
 	// they name. All but "app" render OptionsApp and dismiss back to "app" on completion/close.
 	const [view, setView] = useState<"app" | "setup" | OptionsScreen>("app");
-	const [pendingLogin, setPendingLogin] = useState<PendingLogin | null>(null);
+	const [saves] = useState(createPendingSaves);
+	const pendingLogin = useSyncExternalStore(saves.subscribe, saves.next);
 	const [pendingTotp, setPendingTotp] = useState<{ uri: string } | null>(null);
 	// The back-button listener is registered once; read the current view through a ref.
 	const viewRef = useRef(view);
@@ -112,21 +112,17 @@ function Root() {
 		};
 	}, []);
 
-	// Autofill "save login" handoff: the native AutofillService captures a sign-in, writes
-	// it to a file, and launches us. Pick it up on launch and on resume; App opens a
-	// prefilled add-login form once the vault is unlocked. No-op on iOS (no file).
+	// Autofill "save login" handoff: the native AutofillService captures each sign-in to a
+	// file and launches us. Look on launch and on resume; App opens a prefilled add-login form
+	// for each in turn once the vault is unlocked, and says when one is taken. No-op on iOS.
 	useEffect(() => {
-		const check = () => {
-			void consumePendingAutofillSave().then((p) => {
-				if (p) setPendingLogin(p);
-			});
-		};
+		const check = () => void saves.refresh();
 		check();
 		const sub = CapacitorApp.addListener("resume", check);
 		return () => {
 			void sub.then((h) => h.remove());
 		};
-	}, []);
+	}, [saves]);
 
 	// A 2FA key handed over by another app or the OS. Held here until App can route it,
 	// which is after the vault unlocks: with the default "Immediately" auto-lock, being
@@ -148,7 +144,8 @@ function Root() {
 	if (view === "app")
 		return (
 			<App
-				pendingLogin={pendingLogin ?? undefined}
+				pendingLogin={pendingLogin}
+				onPendingLoginTaken={saves.take}
 				pendingTotp={pendingTotp ?? undefined}
 				preferredLocale={deviceLocale}
 			/>

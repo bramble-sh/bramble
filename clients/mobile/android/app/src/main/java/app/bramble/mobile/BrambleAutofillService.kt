@@ -313,16 +313,6 @@ class BrambleAutofillService : AutofillService() {
     private fun isOwnApp(structure: android.app.assist.AssistStructure): Boolean =
         structure.activityComponent?.packageName == packageName
 
-    // Label for a saved capture: the web domain only when the caller is a verified browser (so a
-    // spoofed webDomain can't seed a mislabeled entry that later matches the real site), else the
-    // caller package.
-    private fun saveLabel(parsed: ParsedStructure): String {
-        if (TrustedBrowsers.isTrustedBrowser(this, parsed.packageName)) {
-            parsed.webDomains.firstOrNull()?.let { return VaultReader.normalizeHost(it) }
-        }
-        return parsed.packageName ?: ""
-    }
-
     /** The association a confirmed "fill and save" records: `uri` is what gets saved, `label` is what the prompt shows. */
     private class Association(val uri: String, val label: String)
 
@@ -364,7 +354,13 @@ class BrambleAutofillService : AutofillService() {
                 val parsed = StructureParser.parse(structure) ?: return
                 val password = parsed.password ?: ""
                 if (password.isNotEmpty() && parsed.packageName != packageName) {
-                    PendingSave.write(this, saveLabel(parsed), parsed.username ?: "", password)
+                    // The site or app a "fill and save" pick would record, so a spoofed webDomain
+                    // can't seed an entry that later matches the real site.
+                    val trustedBrowser = TrustedBrowsers.isTrustedBrowser(this, parsed.packageName)
+                    val browserApp = trustedBrowser || TrustedBrowsers.isBrowserApp(this, parsed.packageName)
+                    val site = associationFor(parsed, trustedBrowser, browserApp)
+                    val name = site?.label ?: parsed.packageName ?: ""
+                    PendingSave.write(this, name, site?.uri ?: "", parsed.username ?: "", password)
                     val launch = Intent(this, MainActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     startActivity(launch)

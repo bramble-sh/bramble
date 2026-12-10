@@ -591,6 +591,21 @@ so the toggle and its "Sites you've muted" list only render where the corner-pro
 Wiring Android save means setting `supportsSaveCapture: true` in the mobile shell and routing the
 native `onSaveRequest` capture into the existing `offerToSave` / `neverSaveSites` prefs.
 
+**The capture handoff, as built.** `onSaveRequest` (after the OS's own "Save to Bramble?") writes
+each capture to its own file under `autofill_pending_saves/` in the app's files dir
+(`PendingSave.kt`): named `<millis>-<uuid>.json` so a listing sorts by arrival, written to a
+`.tmp` and renamed, so no reader sees half of one, and excluded from backup and device transfer.
+A capture names the site or app the way a "fill and save" pick would (below): a verified
+browser's `https://<host>`, an app's `androidapp://<package>` under its label, and no URL for an
+unverified browser. The app lists the folder on launch and resume (`autofill-pending.ts`; a single
+`autofill_pending_save.json` an older build left reads as the oldest, its bare `host` as the name
+only, since it can't say whether that was a site or an app). Root offers App one capture
+at a time; App opens a prefilled add-login form once the vault is unlocked and no entry form is
+open (`usePendingLoginRoute`), then reports it taken, and only then is its file deleted. So a
+second capture waits for the first form instead of replacing it or being dropped, a capture still
+waiting survives the app being killed, and one already shown can't reopen when App remounts
+(after Import or Create vault).
+
 ### "Fill and save": saving the app/site association on pick (Android + iOS)
 
 When a pick from the searchable list does not match the fill context and the caller has a
