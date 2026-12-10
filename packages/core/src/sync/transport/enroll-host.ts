@@ -659,9 +659,8 @@ async function serveJoiner(opts: EnrollOptions, channel: Channel, sess: Session)
 		record = verdict.record;
 	}
 	const sas = await pairingSas(opts.psk, opts.devicePubB64, sess.remoteStatic);
-	// The status line stays digits-only: it is a log, and the emoji belong where the user is
-	// actually being asked to compare them.
-	opts.report(`confirm this code matches on the other device: ${sas.digits}`);
+	// Not the code itself: the status lines are a log, kept and copied out. The prompt has it.
+	opts.report("waiting for this pairing to be approved");
 	if (!(await opts.approve(sas, entry.label))) {
 		// Burned, not re-armed: a rejection means the code reached someone it shouldn't have.
 		opts.report("⚠ pairing rejected: this code is now dead, generate a new one");

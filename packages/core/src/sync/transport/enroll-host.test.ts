@@ -17,7 +17,7 @@ import {
 	type WireRecoverySlot,
 } from "../enrollment";
 import { emptyEntriesPayload } from "../entries-payload";
-import { pairingSas } from "../pairing-sas";
+import { type PairingSas, pairingSas } from "../pairing-sas";
 import { addDevice, emptyRoster, type RosterEntry } from "../roster";
 import { SHORT_CODE_ROOM_LABEL, type ShortCode } from "../short-code";
 import { type Channel, makeChannel } from "./channel";
@@ -501,6 +501,30 @@ describe("invite lifecycle — single use + bounded waits", () => {
 		expect(approve).not.toHaveBeenCalled();
 		expect(onEnrolled).not.toHaveBeenCalled();
 		expect(String(onEnrollFailed.mock.calls[0]?.[0])).toMatch(/removed/i);
+	});
+
+	it("asks with the code, and keeps it out of the status lines", async () => {
+		const reports: string[] = [];
+		const shown: PairingSas[] = [];
+		const approve = vi.fn(async (sas: PairingSas) => {
+			shown.push(sas);
+			return true;
+		});
+		const handle = makeEnrollHandler(
+			"inviter",
+			hostOpts({ report: (s) => reports.push(s), approve }),
+			vi.fn(),
+		);
+		const peer = invitePeer("aaaaaaaa");
+		prove(peer);
+		peer.push(RECEIPT);
+		await handle(peer.peer);
+		const digits = shown[0]?.digits ?? "";
+		expect(digits).toMatch(/^\d{4} \d{4} \d{4}$/);
+		expect(reports).toContain("waiting for this pairing to be approved");
+		for (const group of digits.split(" ")) {
+			expect(reports.join("\n")).not.toContain(group);
+		}
 	});
 
 	it("a password vault's inviter still re-admits a removed device", async () => {
