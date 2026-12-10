@@ -4,14 +4,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Anti-clickjacking on the passkey card: a page could fade or cover the card while it sits under
 // the cursor, turning an ordinary click into consent to sign in or save a passkey.
 
-const h = vi.hoisted(() => ({ legible: true, vouched: true, sent: [] as unknown[] }));
+const h = vi.hoisted(() => ({
+	legible: true,
+	vouched: true,
+	justVouched: false,
+	sent: [] as unknown[],
+}));
 
 vi.mock("./legibility", () => ({
 	EARLY_CLICK_MS: 500,
 	hostIsTrustworthy: () => h.legible,
 }));
 vi.mock("./visibility-vouch", () => ({
-	vouchVisibility: () => ({ visible: () => h.vouched, stop: () => {} }),
+	vouchVisibility: () => ({
+		visible: () => h.vouched,
+		justVisible: () => h.justVouched,
+		stop: () => {},
+	}),
 }));
 vi.mock("./lifecycle", () => ({
 	isExtensionAlive: () => true,
@@ -61,6 +70,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	h.legible = true;
 	h.vouched = true;
+	h.justVouched = false;
 	h.sent = [];
 });
 
@@ -140,6 +150,18 @@ describe("save and update consent", () => {
 		expect(h.sent).toEqual([]);
 		expect(root.querySelector(".tp-hint")?.textContent).toBe("cardUseKeyboard");
 		press(root, "update", 0);
+		expect(h.sent).toEqual([updated]);
+	});
+
+	it("refuses a click just after the browser starts vouching, without the keyboard hint", () => {
+		const root = mount(update);
+		vi.advanceTimersByTime(1000);
+		h.justVouched = true;
+		press(root, "update", 1);
+		expect(h.sent).toEqual([]);
+		expect(root.querySelector(".tp-hint")).toBeNull();
+		h.justVouched = false;
+		press(root, "update", 1);
 		expect(h.sent).toEqual([updated]);
 	});
 

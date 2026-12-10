@@ -20,9 +20,13 @@ vi.mock("./content-api", () => ({
 	},
 }));
 
-const vouch = vi.hoisted(() => ({ visible: true }));
+const vouch = vi.hoisted(() => ({ visible: true, justVisible: false }));
 vi.mock("./visibility-vouch", () => ({
-	vouchVisibility: () => ({ visible: () => vouch.visible, stop: () => {} }),
+	vouchVisibility: () => ({
+		visible: () => vouch.visible,
+		justVisible: () => vouch.justVisible,
+		stop: () => {},
+	}),
 }));
 
 let teardown: (() => void) | null = null;
@@ -770,5 +774,26 @@ describe("picker: the shadow fallback", () => {
 		} finally {
 			vouch.visible = true;
 		}
+	});
+
+	// A decoy lifted a moment before the click: the browser vouches again, but the user aimed at
+	// whatever the decoy showed.
+	it("refuses a click just after the browser starts vouching, without the keyboard hint", () => {
+		const { field, picks } = setup();
+		freezeClock();
+		const { host, row, mousedown } = fallBack(field);
+		field.focus();
+		trustHost(field, () => ({}), host);
+		clock += 600;
+		vouch.justVisible = true;
+		try {
+			mousedown(trustedMousedown(row));
+			expect(picks).toEqual([]);
+			expect(row.closest(".tp-dropdown")?.querySelector(".tp-hint")).toBeNull();
+		} finally {
+			vouch.justVisible = false;
+		}
+		mousedown(trustedMousedown(row));
+		expect(picks).toEqual([[MATCH.id, false]]);
 	});
 });

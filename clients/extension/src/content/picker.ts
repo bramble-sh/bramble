@@ -884,9 +884,12 @@ function pickAllowed(host: HTMLElement | null, pointer: unknown): boolean {
 	if (pointer === true && clickIsEarly()) return false;
 	if (!host || !hostIsTrustworthy(host)) return false;
 	// The frame renderer vouches for its own clicks (autofill-ui.ts); the shadow one is vouched here.
-	if (pointer === true && host === dropdownEl && dropdownVouch && !dropdownVouch.visible()) {
-		showKeyboardHint();
-		return false;
+	if (pointer === true && host === dropdownEl && dropdownVouch) {
+		if (dropdownVouch.justVisible()) return false;
+		if (!dropdownVouch.visible()) {
+			showKeyboardHint();
+			return false;
+		}
 	}
 	return true;
 }

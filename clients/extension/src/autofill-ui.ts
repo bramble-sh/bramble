@@ -1014,18 +1014,22 @@ function reportHeight(): void {
 
 // Chromium can vouch that this frame is unobscured and unfiltered on screen (IntersectionObserver
 // v2), which catches a pointer-events: none decoy over us that no hit test sees. Clicks wait for
-// it; keys don't. Engines without it (Firefox) leave clicks to the content script's checks.
+// it, relayed or not, and for EARLY_CLICK_MS after it, so a decoy lifted just before a click
+// doesn't count; keys don't. Engines without it (Firefox) leave clicks to the content script.
 const TRACKS_VISIBILITY =
 	typeof IntersectionObserver !== "undefined" &&
 	"trackVisibility" in IntersectionObserver.prototype;
 let vouchedVisible = false;
+let vouchedSince = Number.NEGATIVE_INFINITY;
 if (TRACKS_VISIBILITY) {
 	new IntersectionObserver(
 		(entries) => {
 			const last = entries[entries.length - 1] as IntersectionObserverEntry & {
 				isVisible?: boolean;
 			};
-			vouchedVisible = last?.isVisible === true;
+			const visible = last?.isVisible === true;
+			if (visible && !vouchedVisible) vouchedSince = performance.now();
+			vouchedVisible = visible;
 		},
 		{ threshold: [0], trackVisibility: true, delay: 100 } as IntersectionObserverInit,
 	).observe(document.body);
@@ -1034,11 +1038,8 @@ if (TRACKS_VISIBILITY) {
 /** Whether a click may fill; when it may not, say how to fill from the keyboard instead. */
 function clickAllowed(): boolean {
 	if (RELAYED && performance.now() - settledAt < EARLY_CLICK_MS) return false;
-	// A relayed pick is checked by the relay host's watchdog in the page that hosts it; this
-	// document cannot see that page's compositing (a filtered section around the frame would
-	// otherwise refuse every click), so the browser-vouched check is for the local renderer.
-	if (RELAYED) return true;
-	if (!TRACKS_VISIBILITY || vouchedVisible) return true;
+	if (!TRACKS_VISIBILITY) return true;
+	if (vouchedVisible) return performance.now() - vouchedSince >= EARLY_CLICK_MS;
 	const list = document.body.querySelector(".tp-list");
 	if (list && !list.querySelector(".tp-hint")) {
 		list.insertAdjacentHTML(

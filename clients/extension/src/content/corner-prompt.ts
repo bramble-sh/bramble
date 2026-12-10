@@ -78,9 +78,12 @@ function consentCounts(e: Event): boolean {
 	if (!cornerPromptEl || !hostIsTrustworthy(cornerPromptEl)) return false;
 	if (Date.now() - cornerShownAt < EARLY_CLICK_MS) return false;
 	const pointer = (e as MouseEvent).detail > 0;
-	if (pointer && cornerVouch && !cornerVouch.visible()) {
-		showKeyboardHint();
-		return false;
+	if (pointer && cornerVouch) {
+		if (cornerVouch.justVisible()) return false;
+		if (!cornerVouch.visible()) {
+			showKeyboardHint();
+			return false;
+		}
 	}
 	return true;
 }

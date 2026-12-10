@@ -203,7 +203,37 @@ describe("autofill-ui relayed: a click waits for the picker to sit still", () =>
 		await vi.waitFor(() => expect(picks()).toHaveLength(1));
 	});
 
+	// The host's watchdog hit-tests the frame, which a pointer-events: none decoy passes. Only the
+	// browser's own visibility check sees it, and only this document can ask for it.
+	it("refuses a click while the browser reports it obscured, and points to the keyboard", async () => {
+		clock += 600;
+		reportVisible(false);
+		clickRow();
+		await settle();
+
+		expect(picks()).toEqual([]);
+		expect(document.querySelector(".tp-hint")?.textContent).toBe("pickerUseKeyboard");
+	});
+
+	it("refuses a click just after the browser starts vouching, then takes one", async () => {
+		reportVisible(false);
+		clock += 600;
+		reportVisible(true);
+		clock += 100;
+		clickRow();
+		await settle();
+		expect(picks()).toEqual([]);
+		expect(document.querySelector(".tp-hint")).toBeNull();
+
+		clock += 500;
+		// A repeat report while it stays visible keeps the clock.
+		reportVisible(true);
+		clickRow();
+		await vi.waitFor(() => expect(picks()).toHaveLength(1));
+	});
+
 	it("does not hold keyboard picks to it", async () => {
+		reportVisible(false);
 		adopted!.port.postMessage({ type: "UI_KEY", key: "ArrowDown" });
 		adopted!.port.postMessage({ type: "UI_KEY", key: "Enter" });
 

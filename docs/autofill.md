@@ -1134,7 +1134,11 @@ through the top frame, `pickIsTrustworthy()` cannot run at pick time, so
 `relay-host.ts` evaluates the same conditions continuously on its rAF loop and
 destroys the host the moment it stops being legible. That is prevention rather than
 detection, and the page cannot suppress it: the verdict comes from computed style
-the top frame reads itself, not from any message.
+the top frame reads itself, not from any message. A hit test can't see a
+`pointer-events: none` decoy, so on Chromium the UI document also holds relayed
+clicks to the browser's own visibility vouch, exactly as a local picker does. Only
+that document can ask for it: a page that frames its own copy of the UI never runs
+the host's watchdog.
 
 Keyboard nav works without moving focus off the page field: when the iframe is
 open, the content script forwards only Up/Down/Enter/Escape to it as `UI_KEY`
@@ -1234,10 +1238,12 @@ focused field) are deliberate and skip both:
   `elementFromPoint` while the user's click goes straight through it to a row.
   The iframe watches itself with IntersectionObserver v2 (`trackVisibility`) and
   refuses clicks unless the browser reports it unobscured, unfiltered and
-  opaque. The content script watches the shadow fallback the same way
-  (`content/visibility-vouch.ts`). A refused click shows "Use ↓ and Enter to
-  fill on this page". It also refuses under any filter on the page root, so with
-  Dark Reader's filter mode clicks don't fill in Chromium and the keyboard does.
+  opaque, and has for 500 ms: a decoy lifted just before a click doesn't count.
+  That holds for relayed pickers too. The content script watches the shadow
+  fallback the same way (`content/visibility-vouch.ts`). A refused click shows
+  "Use ↓ and Enter to fill on this page". It also refuses under any filter on the
+  page root, so with Dark Reader's filter mode clicks don't fill in Chromium and
+  the keyboard does.
 
 The save, update and passkey card takes the same three click gates on Save,
 Update, Save as new, Unlock and save, and the passkey buttons: on screen and

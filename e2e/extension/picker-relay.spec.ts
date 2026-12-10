@@ -494,6 +494,46 @@ test("a card frame with room is hosted by the top frame too", async ({ context, 
 	});
 });
 
+test("a click through a decoy over the relayed picker does not fill; the keyboard still does", async ({
+	context,
+	extensionId,
+}) => {
+	// The merchant page hosts the relayed picker, so it can paint a pointer-events: none decoy over
+	// it. The host's hit test can't see that; only the browser's visibility check in the picker can.
+	await setUp(context, extensionId);
+	const page = await context.newPage();
+	await serve(page);
+	await page.goto(`${MERCHANT}/`);
+
+	const ui = await openPicker(page);
+	await page.evaluate(() => {
+		const decoy = document.createElement("div");
+		decoy.id = "decoy";
+		decoy.style.cssText =
+			"position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgba(255,255,255,0.6)";
+		document.body.appendChild(decoy);
+	});
+	await waitOutPickerClickGuard(page);
+
+	await ui.locator("[data-entry-id]").click();
+	await page.waitForTimeout(500);
+	await expect(cardFrame(page).locator("#number")).toHaveValue("");
+	await expect(ui.locator(".tp-hint")).toBeVisible();
+
+	// Lifted just before a click: the user aimed at what the decoy showed.
+	await page.evaluate(() => document.getElementById("decoy")?.remove());
+	await page.waitForTimeout(250);
+	await ui.locator("[data-entry-id]").click();
+	await page.waitForTimeout(500);
+	await expect(cardFrame(page).locator("#number")).toHaveValue("");
+
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Enter");
+	await expect(cardFrame(page).locator("#number")).toHaveValue("4242424242424242", {
+		timeout: 15_000,
+	});
+});
+
 test("keyboard nav drives the relayed picker without moving focus off the field", async ({
 	context,
 	extensionId,

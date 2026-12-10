@@ -157,10 +157,23 @@ describe("autofill-ui: clicks need the browser to vouch the picker is visible", 
 		expect(document.querySelector(".tp-hint")?.textContent).toBe("pickerUseKeyboard");
 	});
 
-	it("takes a click once the browser reports it visible, marked as a click", async () => {
-		reportVisible(true);
+	it("takes a click once the browser has reported it visible for a moment, marked as a click", async () => {
+		let clock = performance.now();
+		const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
+		try {
+			reportVisible(true);
+			clock += 100;
+			// A decoy lifted just before the click: the user aimed at what the decoy showed.
+			clickRow();
+			await new Promise((r) => setTimeout(r, 20));
+			expect(sent()).not.toContainEqual(expect.objectContaining({ type: "UI_PICK" }));
+			expect(document.querySelector(".tp-hint")).toBeNull();
 
-		clickRow();
+			clock += 500;
+			clickRow();
+		} finally {
+			now.mockRestore();
+		}
 
 		await vi.waitFor(() =>
 			expect(sent()).toContainEqual({
