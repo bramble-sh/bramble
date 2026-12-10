@@ -307,6 +307,12 @@ export function setWebauthnBackend(b: WebauthnBackend): void {
  * user-verified credential and then decline PRF.
  */
 function noPrfError(kind: WebauthnKeyKind): Error {
+	// Windows Hello itself has no PRF before Windows 11 25H2 with KB5077181 (#336).
+	if (kind === "platform" && /Windows/.test(globalThis.navigator?.userAgent ?? "")) {
+		return new Error(
+			"Windows Hello on this PC can't unlock your vault. It needs Windows 11 version 25H2 with the latest updates. If you saved the passkey somewhere else, try again and choose Windows Hello.",
+		);
+	}
 	if (kind === "platform") {
 		return new Error(
 			"That passkey provider can't unlock your vault. Try again and choose iCloud Keychain or Windows Hello rather than saving the passkey to your browser.",
@@ -373,6 +379,7 @@ export async function getPrfSecret(
 		forUnlock?: boolean;
 		userVerification?: UserVerificationRequirement;
 		pin?: string;
+		kind?: WebauthnKeyKind;
 	} = {},
 ): Promise<{ rawId: Uint8Array; hmacSecret: Uint8Array; uv: boolean }> {
 	let got: BackendGetResult;
@@ -393,7 +400,7 @@ export async function getPrfSecret(
 		}
 		throw e;
 	}
-	if (!got.prfFirst) throw noPrfError("securityKey");
+	if (!got.prfFirst) throw noPrfError(opts.kind ?? "securityKey");
 	return { rawId: got.rawId, hmacSecret: got.prfFirst, uv: got.uv };
 }
 
@@ -470,6 +477,7 @@ export async function createPrfCredential(
 			? { hmacSecret: created.prfFirst, uv: created.uv }
 			: await getPrfSecret([{ credentialId: created.rawId }], salt, {
 					rpId,
+					kind: opts.kind,
 					userVerification: selection.userVerification,
 					pin: opts.newPin ?? opts.pin,
 				});

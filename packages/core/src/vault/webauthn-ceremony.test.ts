@@ -202,6 +202,19 @@ describe("providers that cannot unlock the vault", () => {
 		expect(api.get).not.toHaveBeenCalled();
 	});
 
+	it("names the Windows version when Windows Hello returns no PRF (#336)", async () => {
+		const windows =
+			"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/150.0 Edg/150.0";
+		for (const prf of [{ enabled: false }, {}]) {
+			const create = vi.fn(async () => credential({ prf }));
+			const get = vi.fn(async () => credential({}));
+			vi.stubGlobal("navigator", { credentials: { create, get }, userAgent: windows });
+			await expect(createPrfCredential("Windows Hello", { kind: "platform" })).rejects.toThrow(
+				/needs Windows 11 version 25H2/,
+			);
+		}
+	});
+
 	it("names the security-key remedy on the security-key path", async () => {
 		const create = vi.fn(async () => credential({ prf: { enabled: false } }));
 		stubCredentials({ create });
