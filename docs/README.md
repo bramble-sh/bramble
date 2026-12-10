@@ -11,7 +11,7 @@ comments point here instead of repeating it.
 |-----|-------|
 | [cryptography.md](cryptography.md) | The VEK / slot / KEK wrapping model, key derivation, verifier-based unlock, the password-change vs rotation tradeoff |
 | [post-quantum.md](post-quantum.md) | Design: where X25519 alone guards a secret in transit, and the fixes: ML-KEM-768 seals the short code's full code, sync sessions take a PSK from the group key (KKpsk2), and rotation envelopes are hybrid or not sent |
-| [vek-residency-hardening.md](vek-residency-hardening.md) | Plan: shrink where the in-memory VEK exists outside the Rust core (drop unused returns (built), MTE, a non-dumpable Linux app, native-only biometric gate, enrollment last) and why allocator hardening is declined |
+| [vek-residency-hardening.md](vek-residency-hardening.md) | Plan: shrink where the in-memory VEK exists outside the Rust core (drop unused returns (built), MTE, a non-dumpable Linux app, native-only biometric gate (built), enrollment last) and why allocator hardening is declined |
 | [auth-and-unlock.md](auth-and-unlock.md) | Unlock flows, the slot-policy invariant (always one primary method), verify-without-unlock, error sanitization |
 | [security-keys.md](security-keys.md) | WebAuthn PRF / hmac-secret unlock, two-ceremony registration, one-prompt unlock across keys |
 | [security-keys-desktop-firefox.md](security-keys-desktop-firefox.md) | Design: security-key unlock in Firefox and the desktop app (authenticator-rs on macOS and Linux, Windows' WebAuthn API), the YubiKey spike that proved it, and new keys always using their PIN so they keep unlocking |

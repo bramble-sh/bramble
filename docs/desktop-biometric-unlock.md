@@ -53,16 +53,8 @@ key ever entering the webview. That is item 4 of
 desktop is where it is worth most: that doc ranks macOS and Linux first because they have real
 swap and real core dumps.
 
-Mobile keeps today's shape until that item lands for it. The interface gains one flag:
-
-```ts
-/** The gate reads the VEK from, and installs it into, the native crypto session itself. */
-holdsKeyNatively?: boolean;
-```
-
-`enableBiometricUnlock` skips `crypto.exportVek()` and `unlockVekWithBiometric` skips
-`crypto.unlockWithVek()` when it is set. When item 4 moves mobile over, the flag becomes the only
-behaviour and goes away.
+Desktop was the first to work this way, behind a `holdsKeyNatively` flag on `BiometricUnlock`.
+Mobile followed on 2026-12-10 and the flag is gone: no gate hands the key to JS.
 
 ## Native commands
 
@@ -217,7 +209,6 @@ vault's key is not in the app at all.
 
 ## Core and UI changes
 
-- `BiometricUnlock.holdsKeyNatively`, honoured in `vault/biometric-unlock.ts`.
 - `BiometryType` gains `"windowsHello"`, with its own label where Touch ID has one.
 - The desktop flags enable `biometricPasscodeFallback` on macOS only.
 - `clients/desktop/src/adapters/biometric.ts` maps the commands to the interface and is wired

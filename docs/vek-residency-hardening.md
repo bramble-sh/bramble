@@ -1,10 +1,11 @@
 # VEK residency hardening (design note)
 
-Status: **item 1 and item 3's `load_vek` built 2026-12-10, the rest planned** (scoped 2026-09-04). Ordered list of changes that shrink where
-and how long the in-memory VEK exists outside the Rust core, with what each one costs. Assumes the
-reader knows the key hierarchy in [cryptography.md](cryptography.md) and the enrollment flow in
-[p2p-sync.md](p2p-sync.md). This supersedes the "Deferred hardening: VEK never in JS" paragraph in
-cryptography.md, which described the goal without an inventory.
+Status: **items 1 and 4 and item 3's `load_vek` built 2026-12-10, the rest planned** (scoped
+2026-09-04). Ordered list of changes that shrink where and how long the in-memory VEK exists outside
+the Rust core, with what each one costs. Assumes the reader knows the key hierarchy in
+[cryptography.md](cryptography.md) and the enrollment flow in [p2p-sync.md](p2p-sync.md). This
+supersedes the "Deferred hardening: VEK never in JS" paragraph in cryptography.md, which described
+the goal without an inventory.
 
 Platform facts are dated **September 2026**, item 3's **December 2026**; re-verify before acting
 on them later.
@@ -34,8 +35,6 @@ GC-copied, and cannot be wiped. The crossings that mint one:
 
 | Crossing | Where | How often |
 | --- | --- | --- |
-| Mobile biometric enable (desktop's gate reads the key in Rust) | `vault/biometric-unlock.ts` `enableBiometricUnlock`: `crypto.exportVek()` then `biometric.enable(vek)` | On enable, and on iOS **after every unlock** via `reconcileBiometricGate` (the gate is re-armed to pick up `allowPasscode`; skipped on Android because `enableRequiresAuth`) |
-| Mobile biometric unlock | `unlockVekWithBiometric`: `biometric.unlock()` then `crypto.unlockWithVek(vek)` | Every biometric unlock |
 | Enrollment, inviter | `sync-manager.ts` (mobile) and `sync/transport.ts` (desktop) call `exportVek()` explicitly and pass `vekB64` to `sendBundle`, which puts it in the bundle JSON | Every pairing |
 | Enrollment, joiner | `receiveBundle` keeps `bundle.vek` for the whole vault rebuild: `loadThen` re-injects it before every wrap because the single global slot can be clobbered by a concurrent op | Every pairing |
 | Extension session | `vek-store.ts` holds a `Map<vaultId, base64>` mirrored to `chrome.storage.session`; every VEK-scoped op ships the key to the offscreen scratch slot over `chrome.runtime` messaging | Every crypto op |
@@ -44,7 +43,8 @@ Facts checked:
 
 - `chrome.storage.session` is never widened with `setAccessLevel`, so it stays
   trusted-contexts-only and content scripts cannot read it.
-- **Password** unlock hands no key to the UI on any platform: `unwrapVekPassword` returns a bool.
+- No unlock hands a key to the UI on any platform: `unwrapVekPassword` returns a bool, and the
+  biometric gate loads the key natively (item 4). `CryptoAdapter` has no call that returns the key.
 - Every open extension page can still reach the key (measured 2026-12-10 in Chromium). It can read
   `chrome.storage.session`, it gets the key in `storage.session.onChanged` events, and it receives
   the background's messages to the offscreen document, key included. Keeping the key out of a reply
@@ -63,7 +63,7 @@ a crossing rather than changing its type.
 | 1 | Stop returning unused VEKs | **Built 2026-12-10.** `generateVek` / `rotateVek` resolve with nothing on every platform; the extension's `CRYPTO_EXPORT_VEK` is gone | done | Two crossings, no behaviour change |
 | 2 | Android manifest hardening | `android:memtagMode="sync"`; decide `allowBackup` | ~1 hour + one device check | Nothing about residency; MTE coverage of native code |
 | 3 | Non-dumpable Linux app | `PR_SET_DUMPABLE=0` in the Tauri app on Linux, after one portal read over GTK's D-Bus connection; `load_vek` writes in place (built) | ~half a day + a GNOME, KDE and Flatpak check | Same-user reads of the open VEK and core dumps on Linux; the stack copy `load_vek` left |
-| 4 | Native-only biometric gate | Arm and unlock the OS-gated cache inside the native plugins; JS only triggers | ~1.5 to 2 days incl. device testing on both platforms | The most frequent crossing (twice per iOS unlock) |
+| 4 | Native-only biometric gate | **Built 2026-12-10.** The native plugins arm and open the OS-gated cache themselves; JS only triggers | done | The most frequent crossing (twice per iOS unlock) |
 | 5 | Enrollment without a JS copy | Session-scoped VEK holder in Rust that adds the key to the bundle and takes it out again | ~3 to 5 days, not prototyped; same wire format | The last avoidable crossing |
 
 Items 2 to 4 are independent of each other. Item 5 is a separate decision (see below) and is
@@ -79,7 +79,8 @@ Built 2026-12-10. `useVault.tsx` creates and rotates without using the new key, 
   Swift and Kotlin hold it for the length of one call.
 - **Extension.** The offscreen still returns the key to the background, because `vek-store.ts` is
   the durable copy there. The background caches it and answers the page with `null`.
-  `CRYPTO_EXPORT_VEK` had no callers and is removed, so `exportVek` is optional on `CryptoAdapter`.
+  `CRYPTO_EXPORT_VEK` had no callers and is removed, so `exportVek` became optional on `CryptoAdapter`,
+  and item 4 removed it.
 
 Built with it, the copies the core itself left behind. `packages/core-rust/verify.ts` scans the
 WASM memory for the key after a lock and fails if it finds one:
@@ -153,22 +154,25 @@ Dropped:
 
 ### 4. Native-only biometric gate
 
-The `BiometricUnlock` interface loses the key: `enable(vaultId, allowPasscode)` reads it from the
-native session, and `unlock(vaultId, allowPasscode)` installs it there and resolves `void`.
+Built 2026-12-10. `BiometricUnlock` carries no key: `enable(vaultId, allowPasscode)` stores the open
+session's key behind the gate, and `unlock(vaultId, allowPasscode)` prompts, loads the key into the
+session and resolves with nothing.
 
-- **iOS.** `BiometricVault.swift` is in the same App module as the uniffi free functions, so
-  `setSecret` calls `exportVek()` itself and `getSecret` calls `unlockWithVek` itself. The
-  credential provider already performs its biometric unlock natively against the shared keychain
-  group, so the pattern exists in the repo.
-- **Android.** `BiometricVaultPlugin.java` calls the Kotlin top-level uniffi functions, as
-  `NativeCryptoPlugin.kt` already does.
-- **Core.** Ready: desktop's gate already works this way, and core skips its `crypto` step when
-  `holdsKeyNatively` is set ([desktop-biometric-unlock.md](desktop-biometric-unlock.md)). Mobile
-  sets it, then the flag and the old path go, and the `biometric-unlock.test.ts` fakes with them.
-- **At rest, nothing changes.** Both plugins store the base64 string's UTF-8 bytes today; keep
-  doing that and existing armed gates need no migration.
+- **iOS and Android.** `BiometricVault.swift` and `BiometricVaultPlugin.java` call the uniffi
+  `exportVek` and `unlockWithVek` themselves.
+- **Desktop** already worked this way ([desktop-biometric-unlock.md](desktop-biometric-unlock.md)).
+  The `holdsKeyNatively` flag that told it apart from mobile is gone.
+- **The key is read first**, before the old gate is deleted and before Android's prompt. A locked
+  vault then keeps the gate it has, and a lock or a vault switch under the prompt can't change which
+  key is stored. The cost is that on Android the key sits in a Java byte array while the prompt is
+  up, as it did before.
+- **A lock can land between the native unlock and the entries loading** (leaving the app right after
+  Face ID). `biometricUnlockFlow` took any failed load for a stale key and turned the gate off; it
+  now checks whether the vault is locked first, and leaves the gate alone if it is.
+- **At rest, nothing changed.** Both plugins still store the base64 string's UTF-8 bytes, so gates
+  armed by an older build keep working.
 
-Residual: a Swift/Java `String` inside the app process for the length of one call, no longer a
+Residual: a Swift or Java `String` inside the app process for the length of one call, no longer a
 copy in the WebView process's heap. uniffi `bytes` (`Data` / `ByteArray`) would not fix that: the
 app can wipe its own array, but the generated converters and Rust's own `Vec<u8>` leave copies it
 can't reach. A `String` argument does become Rust's own buffer without another copy, so

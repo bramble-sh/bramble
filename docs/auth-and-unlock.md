@@ -80,7 +80,7 @@ Three consequences worth knowing:
   re-caching. `reconcileBiometricGate` runs after every successful unlock (one
   Keychain write, no prompt), which is also how a device armed by a build that
   predates the setting converts: those items are all `.userPresence`.
-- **The prompt policy must match the item.** `getSecret` evaluates
+- **The prompt policy must match the item.** The plugin's `unlock` evaluates
   `.deviceOwnerAuthentication` or `.deviceOwnerAuthenticationWithBiometrics`
   accordingly - a passcode-authenticated `LAContext` cannot open a
   `.biometryCurrentSet` item. In biometrics-only mode it also blanks
@@ -111,7 +111,7 @@ contradicting each other; multi-vault testing then found two more, and rules 5 a
 2. **The fallback switch exists only where a choice does**, i.e. only when a
    biometric is enrolled. With nothing enrolled the passcode is not a fallback,
    it is the gate, and the row above already says so.
-3. **The armed gate and the flags describing it move together.** `setSecret`
+3. **The armed gate and the flags describing it move together.** Arming
    writes the access control, the passcode flag and the vault id; `purge` clears
    all three. A flag outliving its item tells the extension a gate is armed that
    is not.
@@ -135,7 +135,7 @@ contradicting each other; multi-vault testing then found two more, and rules 5 a
    created `setUserAuthenticationRequired`, so `enable` must authenticate before it can
    encrypt: running the reconcile there asked for a second touch after a biometric unlock, and
    an unexplained "Enable biometric unlock" prompt after a password one. Cancelling that prompt
-   was the real damage - `setSecret` deletes and regenerates the key BEFORE prompting, so a
+   was the real damage - the plugin deletes and regenerates the key BEFORE prompting, so a
    cancel left the stored ciphertext encrypted under a key that no longer existed while
    `hasSecret` still reported the gate armed. `BiometricUnlock.enableIsSilent` marks the
    difference, and there is nothing to reconcile on that gate anyway. It is stated as "is this
@@ -224,7 +224,7 @@ doing there. It has **no policy to pick**: `readVek` hands an unauthenticated
 `LAContext` to the Keychain and lets the item's own access control raise the
 prompt, so the passcode-fallback setting is enforced there by construction. It
 reads the mirrored flag (`autofill.biometricPasscodeFallback:<vaultId>` in the App
-Group, written by `BiometricVault.setSecret` alongside the item it describes, so
+Group, written by `BiometricVault.enable` alongside the item it describes, so
 the two can't drift) only to label the button - "Face ID" versus "Face ID or
 passcode". Keyed by vault like the item: with two vaults armed at once a single
 flag would name only the one armed last.

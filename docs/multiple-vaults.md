@@ -612,7 +612,7 @@ vault). What shipped:
 - **Autofill biometric read is per-vault (Android).** `BiometricUnlock.kt` (the service's read path)
   resolves the active vault and reads that vault's per-vault Keystore alias + prefs. No mirror is
   needed: the service runs in-app and can resolve the active vault. iOS *does* need a mirror - the
-  extension runs out-of-process and can't resolve the active vault - so `setSecret` also writes the
+  extension runs out-of-process and can't resolve the active vault - so arming also writes the
   active vault's VEK to the un-suffixed `vek` account the extension reads (autofill follows the active
   vault); `deleteSecret` clears it.
 - **iOS active-vault slot fix (commit 6b322b5c).** iOS autofill isn't hit by the Android blob-path
@@ -665,7 +665,7 @@ The native side needs a real migration rather than a default, because nothing wo
 the old items again and Keychain items outlive the app that wrote them - an uninstall does not
 clear them. `BiometricVaultPlugin.purgeLegacySharedItems()` runs at `capacitorDidLoad` and
 deletes the shared cached VEK, the shared keep-unlocked session (both hold real key material)
-and the two App Group values that described them. `setSecret`/`purge` drop them too, but only
+and the two App Group values that described them. `enable`/`purge` drop them too, but only
 for someone who arms or disarms a gate again.
 
 ---

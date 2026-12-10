@@ -99,7 +99,7 @@ ground truth of what exists.
   wrapping the VEK), surfaced through an optional sixth `Platform.biometric` capability in `@core`.
   On iOS the gate is picked by the **Allow passcode fallback** setting (iOS only, off by default):
   off gives `.biometryCurrentSet` (biometry only, dropped when the enrolled set changes) and on gives
-  `.userPresence` (biometry OR the **device passcode**). `getSecret` evaluates a matching LA policy
+  `.userPresence` (biometry OR the **device passcode**). `unlock` evaluates a matching LA policy
   either way, a passcode-only iPhone reports `biometryType: "passcode"` and has the setting forced on,
   and re-arming after every unlock is what converts devices armed before the setting existed.
   Android has no such toggle: its key is `BIOMETRIC_STRONG` + invalidate-on-enrollment already, and
