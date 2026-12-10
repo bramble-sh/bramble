@@ -148,10 +148,6 @@ export async function runDueBackups(): Promise<void> {
 					try {
 						return {
 							plaintext: await mobileCrypto.decryptWithVek(creds.iv, creds.ciphertext),
-							reseal: async (plaintext) => {
-								const { iv, ciphertext } = await mobileCrypto.encryptWithVek(plaintext);
-								return { iv, ciphertext };
-							},
 						};
 					} catch {
 						// Null is a skip, not a failure: this is what a target wrapped under another

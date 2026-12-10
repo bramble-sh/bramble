@@ -1,14 +1,11 @@
 import type { BackupBlocked, BackupBody, BackupPlan } from "./archive";
 import {
 	applyBackupOutcomes,
-	applyResealed,
 	type BackupOutcome,
 	type BackupSecrets,
 	type BackupTargetConfig,
 	credsAreOsHeld,
 	openSealedSecrets,
-	type Resealed,
-	sealedSecrets,
 	type WrappedCreds,
 } from "./config";
 import type { SnapshotRecord } from "./orchestrator";
@@ -27,11 +24,9 @@ export interface VaultBackup {
 	isDefault: boolean;
 }
 
-/** A target's vault-sealed credentials, opened: their plaintext, and how to seal a replacement
- * under the same key. */
+/** A target's vault-sealed credentials, opened. */
 export interface OpenedCreds {
 	plaintext: string;
-	reseal(plaintext: string): Promise<WrappedCreds>;
 }
 
 export interface ScheduledBackupDeps {
@@ -154,8 +149,6 @@ export async function runScheduledBackups(
 		}
 
 		const outcome = new Map<string, BackupOutcome>();
-		// Credentials sealed before their address went in with them, sealed again with it.
-		const resealed: Resealed = new Map();
 		// Sequential: callers back a shared crypto host whose key injection can't race.
 		for (const t of toRun) {
 			try {
@@ -169,11 +162,14 @@ export async function runScheduledBackups(
 						continue;
 					}
 					const open = openSealedSecrets(opened.plaintext, t);
-					secrets = open.secrets;
+					// From before addresses went in with credentials: the unlocked vault seals them again
+					// with theirs (bindOldFormCreds), as only it can tell a copy put back. Until then, not
+					// yet, like a locked vault's.
 					if (open.legacy) {
-						const to = await opened.reseal(sealedSecrets(secrets, t)).catch(() => null);
-						if (to) resealed.set(t.id, { from: t.creds, to });
+						result.skipped += 1;
+						continue;
 					}
+					secrets = open.secrets;
 				}
 				const record = await deps.upload(vault.id, t, secrets, vault);
 				outcome.set(t.id, { hash, record });
@@ -183,9 +179,8 @@ export async function runScheduledBackups(
 		}
 		if (outcome.size === 0) continue;
 
-		// Re-read the list (it may have changed during the uploads) and fold results in by id. A
-		// credential sealed again replaces the one it was opened from, unless that was edited since.
-		const latest = applyResealed(await deps.loadTargets(vault.id), resealed);
+		// Re-read the list (it may have changed during the uploads) and fold results in by id.
+		const latest = await deps.loadTargets(vault.id);
 		await deps.saveTargets(vault.id, applyBackupOutcomes(latest, outcome, now));
 
 		for (const [id, r] of outcome) {

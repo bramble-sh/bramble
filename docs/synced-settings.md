@@ -92,6 +92,12 @@ go by public key, never by name. A device that rejoins gets a new id
 (`rotateDeviceId`), so its old name stays behind on the old id rather than
 following it.
 
+**Backup credentials sealed again** (`backup.resealed:<digest>`, one key per
+credential) are the third. Each records that a target's credentials, sealed
+before their address went in with them, were sealed again with it, so a copy of
+the old form put back later is refused on every device. `true` is the only
+value; nothing reads anything else. See cloud-storage-backups.md.
+
 ## Why not the two obvious wire formats
 
 Both were tried on paper and both are wrong, which is worth recording so they are

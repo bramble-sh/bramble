@@ -114,7 +114,7 @@ async function openCreds(vaultId: string, creds: WrappedCreds): Promise<OpenedCr
 			payload: { iv: creds.iv, ciphertext: creds.ciphertext },
 		});
 		if (dec.ok && typeof dec.data === "string") {
-			return { plaintext: dec.data, reseal: (plaintext) => sealCreds(id, plaintext) };
+			return { plaintext: dec.data };
 		}
 	}
 	return null;

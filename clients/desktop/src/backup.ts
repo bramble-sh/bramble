@@ -122,10 +122,6 @@ export async function runDueBackups(): Promise<void> {
 					try {
 						return {
 							plaintext: await desktopCrypto.decryptWithVek(creds.iv, creds.ciphertext),
-							reseal: async (plaintext) => {
-								const { iv, ciphertext } = await desktopCrypto.encryptWithVek(plaintext);
-								return { iv, ciphertext };
-							},
 						};
 					} catch {
 						return null;

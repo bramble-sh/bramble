@@ -4,7 +4,6 @@ import { createTarget, runBackup, signingTransport } from "../backup";
 import { planBackup } from "../backup/archive";
 import {
 	applyBackupOutcomes,
-	applyResealed,
 	type BackupFrequency,
 	type BackupSecrets,
 	type BackupTargetConfig,
@@ -16,10 +15,10 @@ import {
 	FOREIGN_CREDS_ERROR,
 	forAuthenticatingTransport,
 	keyVaultIdFor,
+	MOVED_CREDS_ERROR,
 	migrateBackupTargetsToVaults,
 	openSealedSecrets,
 	type PendingSignIn,
-	type Resealed,
 	sealedSecrets,
 	type TargetCreds,
 	targetFolder,
@@ -143,14 +142,16 @@ export function useBackup() {
 					if (!origin) continue;
 					try {
 						// Only to the address the credential was sealed for: a stored address that
-						// differs is refused here as it would be at a backup.
-						const { secrets } = openSealedSecrets(
+						// differs is refused here as it would be at a backup, and one from before
+						// addresses went in waits to be sealed with its own (bindOldFormCreds).
+						const { secrets, legacy } = openSealedSecrets(
 							await crypto.decryptWithVek(
 								(t.creds as WrappedCreds).iv,
 								(t.creds as WrappedCreds).ciphertext,
 							),
 							t,
 						);
+						if (legacy) continue;
 						await backupCreds.save(vaultId, t.id, secrets, origin);
 						moved.set(t.id, { wrap: "os" });
 					} catch {
@@ -351,7 +352,6 @@ export function useBackup() {
 			// Carried by a failed outcome too, so an interrupted repeat of a finished backup is not flagged.
 			const blobHash = plan.fingerprint;
 			setRunningIds(new Set(toRun.map((t) => t.id)));
-			const resealed: Resealed = new Map();
 			const results = await Promise.all(
 				toRun.map(async (t) => {
 					try {
@@ -377,15 +377,12 @@ export function useBackup() {
 								const locked = await crypto.isLocked?.().catch(() => false);
 								throw new Error(locked ? TRANSFER_INTERRUPTED : FOREIGN_CREDS_ERROR);
 							}
-							// Refused when sealed for another address than the target names now; sealed
-							// again with it when sealed before addresses went in, as the scheduler does.
+							// Refused when sealed for another address than the target names now. Sealed
+							// before addresses went in, they were sealed again with it when the vault
+							// opened (bindOldFormCreds), unless they're a copy put back after that.
 							const open = openSealedSecrets(plaintext, t);
+							if (open.legacy) throw new Error(MOVED_CREDS_ERROR);
 							secrets = open.secrets;
-							if (open.legacy) {
-								const w = await crypto.encryptWithVek(sealedSecrets(secrets, t)).catch(() => null);
-								if (w)
-									resealed.set(t.id, { from: creds, to: { iv: w.iv, ciphertext: w.ciphertext } });
-							}
 						}
 						// Which transport, if any, and it turns on two separate questions: can this
 						// platform reach a provider from this process, and where do the credentials
@@ -429,7 +426,7 @@ export function useBackup() {
 			const latest = vaultId
 				? ((await storage.getMeta<BackupTargetConfig[]>(backupTargetsKeyFor(vaultId))) ?? list)
 				: list;
-			await persist(applyBackupOutcomes(applyResealed(latest, resealed), byId, Date.now()));
+			await persist(applyBackupOutcomes(latest, byId, Date.now()));
 			setRunningIds(new Set());
 		},
 		[targets, storage, crypto, persist, vaultId, isDefault, backupCreds, http, files],

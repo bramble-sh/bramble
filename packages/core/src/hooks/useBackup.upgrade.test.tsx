@@ -48,7 +48,7 @@ function makePlatform(opts: { unattended: boolean; targets?: BackupTargetConfig[
 		},
 		crypto: {
 			decryptWithVek: vi.fn(async () =>
-				JSON.stringify({ username: "admin", password: "app-password" }),
+				sealedSecrets({ username: "admin", password: "app-password" }, wrapped()),
 			),
 			encryptWithVek: vi.fn(async () => ({ iv: "IV2", ciphertext: "CT2" })),
 		},
@@ -113,6 +113,22 @@ describe("credential upgrade", () => {
 				{ username: "admin", password: "app-password" },
 				{ provider: "webdav", serverUrl: "https://elsewhere.example/dav/" },
 			),
+		);
+		mountBackup(platform);
+		await act(async () => {});
+		await act(async () => {});
+
+		expect(backupCreds.save).not.toHaveBeenCalled();
+		const saved = store.get(backupTargetsKeyFor(VAULT)) as BackupTargetConfig[];
+		expect(saved[0]?.creds).toEqual({ iv: "IV", ciphertext: "CT" });
+	});
+
+	// The store would pin it to whatever address the target names now: it is sealed with its own
+	// first, while the vault is open (useOldFormBackupCreds), and moves after that.
+	it("leaves a credential from before addresses went in where it is", async () => {
+		const { platform, backupCreds, store } = makePlatform({ unattended: true });
+		(platform.crypto.decryptWithVek as ReturnType<typeof vi.fn>).mockResolvedValue(
+			JSON.stringify({ username: "admin", password: "app-password" }),
 		);
 		mountBackup(platform);
 		await act(async () => {});

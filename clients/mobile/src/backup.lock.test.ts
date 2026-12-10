@@ -51,9 +51,14 @@ vi.mock("./adapters/storage", async () => {
 		},
 	};
 });
-vi.mock("./adapters/crypto", () => ({
-	mobileCrypto: { decryptWithVek: async () => JSON.stringify({ username: "u", password: "p" }) },
-}));
+vi.mock("./adapters/crypto", async () => {
+	const { sealedSecrets } = await import("@core/backup/config");
+	const sealed = sealedSecrets(
+		{ username: "u", password: "p" },
+		{ provider: "webdav", serverUrl: "https://dav.example/" },
+	);
+	return { mobileCrypto: { decryptWithVek: async () => sealed } };
+});
 vi.mock("./adapters/http", () => ({ mobileHttp: { send: async () => ({}) } }));
 // An empty in-memory attachment store: the runner plans each vault's backup, and planning may
 // list the store, which on the real adapter is Capacitor's filesystem and never answers here.

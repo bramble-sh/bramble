@@ -2,7 +2,7 @@
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { backupFingerprint, openBackup, restoreAttachments } from "../backup/archive";
-import { type BackupTargetConfig, backupTargetsKeyFor } from "../backup/config";
+import { type BackupTargetConfig, backupTargetsKeyFor, sealedSecrets } from "../backup/config";
 import type { Platform } from "../context/PlatformContext";
 import { memoryBlobStore, sha256Hex } from "../test/memory-blob-store";
 import { fileRecord, fill, testVaultBytes } from "../test/vault-fixtures";
@@ -79,7 +79,7 @@ async function makePlatform() {
 			decryptWithVek: vi.fn(async (_iv: string, ct: string) =>
 				ct === bytesToBase64(payloadCt)
 					? payload
-					: JSON.stringify({ accessKeyId: "k", secretAccessKey: "s" }),
+					: sealedSecrets({ accessKeyId: "k", secretAccessKey: "s" }, TARGET),
 			),
 			encryptWithVek: vi.fn(async () => ({ iv: "IV2", ciphertext: "CT2" })),
 		},

@@ -97,21 +97,17 @@ it("backs up nowhere when the stored address is not the one the credentials were
 	expect(stored(store).creds).toEqual({ iv: "IV", ciphertext: "CT" });
 });
 
-it("seals credentials from before addresses went in again, with the target's address", async () => {
+it("backs up nowhere with credentials from before addresses went in", async () => {
 	const { platform, store, http } = makePlatform(JSON.stringify(SECRETS));
 	const hook = mountBackup(platform);
 	await act(async () => {});
 	await act(async () => {
 		await hook.current?.backupNow();
 	});
-	expect(http.send).toHaveBeenCalled();
-	const sealed = (platform.crypto.encryptWithVek as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
-	expect(JSON.parse(sealed)).toEqual({
-		provider: "webdav",
-		origin: "https://cloud.example.com",
-		secrets: SECRETS,
-	});
-	expect(stored(store).creds).toEqual({ iv: "IV2", ciphertext: "CT2" });
+	expect(http.send).not.toHaveBeenCalled();
+	expect(platform.crypto.encryptWithVek).not.toHaveBeenCalled();
+	expect(stored(store).lastError).toBe(MOVED_CREDS_ERROR);
+	expect(stored(store).creds).toEqual({ iv: "IV", ciphertext: "CT" });
 });
 
 it("starts a new record of snapshots when a target is pointed at another folder", async () => {

@@ -45,7 +45,6 @@ function harness(
 	const store: Record<string, BackupTargetConfig[]> = { ...byVault };
 	const uploaded: { vaultId: string; id: string; blob: Uint8Array }[] = [];
 	const secretsOf: Record<string, unknown> = {};
-	const resealed: string[] = [];
 	const deps: ScheduledBackupDeps = {
 		listVaults: async () => opts.vaults ?? ONE_VAULT,
 		loadTargets: async (vaultId) => store[vaultId] ?? [],
@@ -60,10 +59,6 @@ function harness(
 						plaintext:
 							opts.sealed?.[creds.iv] ??
 							sealedSecrets({ accessKeyId: "k", secretAccessKey: "s" }, { provider: "s3" }),
-						reseal: async (plaintext) => {
-							resealed.push(plaintext);
-							return { iv: creds.iv, ciphertext: "resealed" };
-						},
 					},
 		upload: async (vaultId, t, secrets, vault) => {
 			if (opts.uploadFail?.has(t.id)) throw new Error("upload boom");
@@ -76,7 +71,6 @@ function harness(
 		deps,
 		uploaded,
 		secretsOf,
-		resealed,
 		current: (vaultId: string) => store[vaultId] ?? [],
 	};
 }
@@ -375,7 +369,6 @@ describe("credentials and the address they were sealed for", () => {
 		const res = await runScheduledBackups(h.deps, NOW);
 		expect(res.succeeded).toEqual([{ vaultId: "v1", id: "a" }]);
 		expect(h.secretsOf.a).toEqual(SECRETS);
-		expect(h.resealed).toEqual([]);
 	});
 
 	it("are refused for any other address or provider, and nothing is sent", async () => {
@@ -408,32 +401,15 @@ describe("credentials and the address they were sealed for", () => {
 		]);
 	});
 
-	it("sealed before the address went in with them are sealed again with it", async () => {
-		const h = harness(
-			{ v1: [target("a", "daily", { ...S3, lastVaultHash: "OLD" })] },
-			{ sealed: { a: JSON.stringify(SECRETS) } },
-		);
+	// Only the open vault can tell them from a copy put back (bindOldFormCreds), so it seals them
+	// again with their address first, and a run leaves them for later, as it would a locked vault's.
+	it("sealed before the address went in with them are left for the open vault", async () => {
+		const t = target("a", "daily", { ...S3, lastVaultHash: "OLD" });
+		const h = harness({ v1: [t] }, { sealed: { a: JSON.stringify(SECRETS) } });
 		const res = await runScheduledBackups(h.deps, NOW);
-		expect(res.succeeded).toHaveLength(1);
-		expect(h.secretsOf.a).toEqual(SECRETS);
-		expect(h.resealed.map((p) => JSON.parse(p))).toEqual([
-			{ provider: "s3", origin: "https://s3.example.com", secrets: SECRETS },
-		]);
-		expect(h.current("v1")[0]?.creds).toEqual({ iv: "a", ciphertext: "resealed" });
-	});
-
-	it("keep an edit made during the run over the re-seal", async () => {
-		const h = harness(
-			{ v1: [target("a", "daily", { ...S3, lastVaultHash: "OLD" })] },
-			{ sealed: { a: JSON.stringify(SECRETS) } },
-		);
-		const upload = h.deps.upload;
-		h.deps.upload = async (vaultId, t, secrets, vault) => {
-			await upload(vaultId, t, secrets, vault);
-			const edited = { ...t, creds: { iv: "a", ciphertext: "edited" } };
-			await h.deps.saveTargets(vaultId, [edited]);
-		};
-		await runScheduledBackups(h.deps, NOW);
-		expect(h.current("v1")[0]?.creds).toEqual({ iv: "a", ciphertext: "edited" });
+		expect(res.skipped).toBe(1);
+		expect(res.failed).toEqual([]);
+		expect(h.uploaded).toEqual([]);
+		expect(h.current("v1")).toEqual([t]);
 	});
 });

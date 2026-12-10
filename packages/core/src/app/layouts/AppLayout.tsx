@@ -11,6 +11,7 @@ import { BackButton } from "../components/ui/back-button";
 import { Button } from "../components/ui/button";
 import { VaultSwitcher } from "../components/VaultSwitcher";
 import { CardSlotProvider } from "../hooks/useCardSlot";
+import { useOldFormBackupCreds } from "../hooks/useOldFormBackupCreds";
 import { usePopOut } from "../hooks/usePopOut";
 import { useRouteBack } from "../hooks/useRouteBack";
 import { useTwoPane } from "../hooks/useTwoPane";
@@ -139,6 +140,7 @@ export function AppHeader({ withBack = true }: { withBack?: boolean }) {
 /** App chrome (the header) wrapping the routed Outlet. */
 export function AppLayout() {
 	useVaultIdentitySync();
+	useOldFormBackupCreds();
 	const twoPane = useTwoPane();
 	const path = useMatches().at(-1)?.fullPath ?? "";
 	// An entry's screens draw their own header: back, its tile and name and Edit when viewing;

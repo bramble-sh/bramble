@@ -519,11 +519,24 @@ unlock sent it the vault and, for WebDAV, the password. The sealed plaintext is
 now `{ provider, origin, secrets }` (`sealedSecrets` in config.ts), and every
 opener goes through `openSealedSecrets`, which refuses a mismatch with
 `backup/moved-creds`: the scheduled runner on all three platforms, Back up now,
-and the move into the OS store. Credentials sealed before this are accepted once
-and sealed again with the address the target has then, so a target rewritten
-before its first run after the update is the window that remains. Changing a
-target's address in the form needs the credentials again, which also covers the
-OS-held case, where keeping them used to fail later at the pin.
+and the move into the OS store. Changing a target's address in the form needs the
+credentials again, which also covers the OS-held case, where keeping them used to
+fail later at the pin.
+
+Credentials sealed before this carry no address, and a copy of them kept from
+then (a profile backup, old LevelDB pages) could be put back beside any address.
+So no backup uses that form. While the vault is open, `useOldFormBackupCreds`
+seals each one this vault's key opens again with the address its target has
+then, looking through every vault's list (a target carried over from the
+device-global list can hold another vault's credentials), and records the digest
+of the old ciphertext as a synced setting, `backup.resealed:<digest>`
+(`bindOldFormCreds` in old-form-creds.ts). That record is under the vault key and
+reaches every device in the group, so the same old ciphertext put back later is
+refused with `backup/moved-creds`. What remains: a target rewritten between the
+update and the vault's first unlock after it, an old copy that was never sealed
+again (from before its credentials were changed, or of a target deleted before
+the update), and, on the extension, putting back an older vault file as well,
+which its storage can't prevent (see vault-format.md, "Older files").
 
 ### Where credentials go: a ladder the app climbs for you
 

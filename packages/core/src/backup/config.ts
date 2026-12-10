@@ -223,8 +223,8 @@ export const MOVED_CREDS_ERROR = "backup/moved-creds";
 /**
  * Open the plaintext of a target's vault-sealed credentials, refusing (MOVED_CREDS_ERROR) any
  * sealed for another address or provider. `legacy` marks credentials sealed before the address
- * went in with them: they are accepted, and the caller seals them again, bound to the address the
- * target has now.
+ * went in with them, which no backup uses: only `bindOldFormCreds` takes them, once, under the
+ * unlocked vault.
  */
 export function openSealedSecrets(
 	plaintext: string,
@@ -242,11 +242,12 @@ export function openSealedSecrets(
 	return { secrets: sealed.secrets as BackupSecrets, legacy: false };
 }
 
-/** Credentials opened in their pre-address form and sealed again with it, by target id. */
-export type Resealed = Map<string, { from: WrappedCreds; to: WrappedCreds }>;
+/** Credentials opened in their pre-address form, by target id: sealed again with the address
+ * (`to`), or refused as a copy put back after that (no `to`). */
+export type Resealed = Map<string, { from: WrappedCreds; to?: WrappedCreds }>;
 
-/** Put re-sealed credentials in place of the ones they were opened from, unless a target's
- * credentials were changed since (an edit wins). */
+/** Put re-sealed credentials in place of the ones they were opened from, and mark refused ones,
+ * unless a target's credentials were changed since (an edit wins). */
 export function applyResealed(
 	targets: BackupTargetConfig[],
 	resealed: Resealed,
@@ -258,7 +259,8 @@ export function applyResealed(
 			!credsAreOsHeld(t.creds) &&
 			t.creds.iv === r.from.iv &&
 			t.creds.ciphertext === r.from.ciphertext;
-		return unchanged ? { ...t, creds: r.to } : t;
+		if (!unchanged) return t;
+		return r.to ? { ...t, creds: r.to } : { ...t, lastError: MOVED_CREDS_ERROR };
 	});
 }
 
