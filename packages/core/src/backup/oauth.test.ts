@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { bytesToBase64Url } from "../util/bytes";
 import {
 	exchangeCodeForTokens,
+	fetchOAuthAccount,
 	generatePkce,
 	isOAuthConfigured,
+	OAUTH_ACCOUNT_UNKNOWN,
 	OAUTH_PROVIDERS,
 	refreshAccessToken,
 } from "./oauth";
@@ -182,6 +184,71 @@ describe("Google Drive (gdrive)", () => {
 		await refreshAccessToken("dropbox", "RT");
 		const body = fetchMock.mock.calls[0]![1]?.body as URLSearchParams;
 		expect(body.has("client_secret")).toBe(false);
+	});
+});
+
+describe("fetchOAuthAccount", () => {
+	it("asks each provider whose a token is, with the token, and names the account", async () => {
+		const cases = [
+			{
+				provider: "gdrive" as const,
+				url: "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)",
+				method: "GET",
+				body: { user: { emailAddress: "alice@example.com", displayName: "Alice" } },
+				label: "alice@example.com",
+			},
+			{
+				provider: "gdrive" as const,
+				url: "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)",
+				method: "GET",
+				body: { user: { displayName: "Alice" } },
+				label: "Alice",
+			},
+			{
+				provider: "dropbox" as const,
+				url: "https://api.dropboxapi.com/2/users/get_current_account",
+				method: "POST",
+				body: { email: "bob@example.com", name: { display_name: "Bob" } },
+				label: "bob@example.com",
+			},
+			{
+				provider: "dropbox" as const,
+				url: "https://api.dropboxapi.com/2/users/get_current_account",
+				method: "POST",
+				body: { email: " ", name: { display_name: "Bob" } },
+				label: "Bob",
+			},
+		];
+		for (const c of cases) {
+			const fetchMock = vi.fn(async (_url: string | URL, _init?: RequestInit) =>
+				jsonResponse(c.body),
+			);
+			vi.stubGlobal("fetch", fetchMock);
+			expect(await fetchOAuthAccount(c.provider, "AT")).toBe(c.label);
+			const [url, init] = fetchMock.mock.calls[0]!;
+			expect(String(url)).toBe(c.url);
+			expect(init?.method ?? "GET").toBe(c.method);
+			expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer AT");
+		}
+	});
+
+	it("fails when the provider names no account or refuses", async () => {
+		for (const res of [
+			jsonResponse({ user: {} }),
+			jsonResponse({ user: { emailAddress: "" } }),
+			new Response("not json"),
+			jsonResponse({ user: { emailAddress: "a@example.com" } }, 401),
+		]) {
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async () => res),
+			);
+			await expect(fetchOAuthAccount("gdrive", "AT")).rejects.toThrow(OAUTH_ACCOUNT_UNKNOWN);
+		}
+	});
+
+	it("asks Dropbox for the scope that names the account", () => {
+		expect(OAUTH_PROVIDERS.dropbox.scopes).toContain("account_info.read");
 	});
 });
 

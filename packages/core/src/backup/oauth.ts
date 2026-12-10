@@ -42,8 +42,14 @@ export const OAUTH_PROVIDERS: Record<OAuthProviderId, OAuthProviderMeta> = {
 		authUrl: "https://www.dropbox.com/oauth2/authorize",
 		tokenUrl: "https://api.dropboxapi.com/oauth2/token",
 		clientId: DROPBOX_CLIENT_ID,
-		// write = upload + delete; read = download; metadata.read = list_folder (retention prune).
-		scopes: ["files.content.write", "files.content.read", "files.metadata.read"],
+		// write = upload + delete; read = download; metadata.read = list_folder (retention prune);
+		// account_info.read = which account signed in. Dropbox grants only the scopes asked for.
+		scopes: [
+			"files.content.write",
+			"files.content.read",
+			"files.metadata.read",
+			"account_info.read",
+		],
 		authParams: { token_access_type: "offline" },
 	},
 	gdrive: {
@@ -136,6 +142,50 @@ export async function exchangeCodeForTokens(opts: {
 		throw new Error("The provider didn't return a refresh token. Try connecting again.");
 	}
 	return { accessToken: parsed.data.access_token, refreshToken: parsed.data.refresh_token };
+}
+
+export const OAUTH_ACCOUNT_UNKNOWN =
+	"Couldn't tell which account signed in. Connect again to try once more.";
+
+// Who a token belongs to, in each provider's own words. Only the name is read.
+const GOOGLE_ABOUT_URL =
+	"https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)";
+const DROPBOX_ACCOUNT_URL = "https://api.dropboxapi.com/2/users/get_current_account";
+const GoogleAboutSchema = z.object({
+	user: z.object({ emailAddress: z.string().optional(), displayName: z.string().optional() }),
+});
+const DropboxAccountSchema = z.object({
+	email: z.string().optional(),
+	name: z.object({ display_name: z.string().optional() }).optional(),
+});
+
+/**
+ * The account a fresh access token signed in, as the provider names it: its email, else its
+ * display name. A sign-in is used only for the account the user then approves, because a code is
+ * bound to the sign-in's state and PKCE challenge, never to who signed in.
+ */
+export async function fetchOAuthAccount(
+	providerId: OAuthProviderId,
+	accessToken: string,
+): Promise<string> {
+	const auth = { Authorization: `Bearer ${accessToken}` };
+	const res =
+		providerId === "gdrive"
+			? await fetch(GOOGLE_ABOUT_URL, { headers: auth })
+			: await fetch(DROPBOX_ACCOUNT_URL, { method: "POST", headers: auth });
+	const body = res.ok ? await res.json().catch(() => null) : null;
+	const named = (...names: (string | undefined)[]) =>
+		names.map((name) => name?.trim()).find((name) => name);
+	let label: string | undefined;
+	if (providerId === "gdrive") {
+		const user = GoogleAboutSchema.safeParse(body).data?.user;
+		label = named(user?.emailAddress, user?.displayName);
+	} else {
+		const account = DropboxAccountSchema.safeParse(body).data;
+		label = named(account?.email, account?.name?.display_name);
+	}
+	if (!label) throw new Error(OAUTH_ACCOUNT_UNKNOWN);
+	return label;
 }
 
 /** Mint a fresh short-lived access token from the stored refresh token (non-interactive). */

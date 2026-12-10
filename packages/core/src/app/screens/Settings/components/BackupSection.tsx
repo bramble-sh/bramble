@@ -11,6 +11,7 @@ import {
 	FOREIGN_CREDS_ERROR,
 	MOVED_CREDS_ERROR,
 	normalizeS3,
+	type PendingSignIn,
 } from "../../../../backup/config";
 import { isOAuthConfigured, OAUTH_PROVIDERS, type OAuthProviderId } from "../../../../backup/oauth";
 import { retryDelayMs } from "../../../../backup/schedule";
@@ -378,6 +379,54 @@ function OneClickPanel({
 	);
 }
 
+/**
+ * A sign-in waiting for approval. A sign-in's code is bound to its state and PKCE challenge, which
+ * anything that reads the consent URL also has, and never to who signed in; so nothing backs up to
+ * an account until the user has seen it named here and chosen it.
+ */
+function SignInApproval({
+	signIn,
+	onSettle,
+}: {
+	signIn: PendingSignIn;
+	onSettle: (use: boolean) => Promise<void>;
+}) {
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const name = providerById(signIn.provider)?.name ?? signIn.provider;
+	const account = signIn.account;
+	const settle = async (use: boolean) => {
+		setError(null);
+		setBusy(true);
+		try {
+			await onSettle(use);
+		} catch (e) {
+			setError((e as Error).message);
+		} finally {
+			setBusy(false);
+		}
+	};
+	return (
+		<div className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
+			<p className="text-xs break-words">
+				<Trans>
+					Signed in to {name} as <strong>{account}</strong>. Back up to this account? If it isn't
+					yours, cancel.
+				</Trans>
+			</p>
+			<div className="flex flex-wrap items-center gap-2">
+				<Button size="sm" disabled={busy} onClick={() => void settle(true)}>
+					<Trans>Use this account</Trans>
+				</Button>
+				<Button variant="secondary" size="sm" disabled={busy} onClick={() => void settle(false)}>
+					<Trans>Cancel</Trans>
+				</Button>
+			</div>
+			{error && <p className="text-xs text-destructive break-words">{error}</p>}
+		</div>
+	);
+}
+
 /** One configured target: icon + name + status, its frequency, and edit/remove. */
 function TargetCard({
 	target,
@@ -430,6 +479,11 @@ function TargetCard({
 					</div>
 					<div className="min-w-0">
 						<p className="text-sm truncate">{def.name}</p>
+						{target.account && (
+							<p className="text-xs text-muted-foreground truncate" title={target.account}>
+								{target.account}
+							</p>
+						)}
 						{running ? (
 							<p className="text-xs text-muted-foreground truncate">
 								<Trans>Backing up…</Trans>
@@ -767,6 +821,9 @@ export function BackupSection() {
 						on KeePassXC's Secret Service integration, lets them run on schedule instead.
 					</Trans>
 				</p>
+			)}
+			{backup.pendingSignIn && (
+				<SignInApproval signIn={backup.pendingSignIn} onSettle={backup.settleSignIn} />
 			)}
 			{targets === undefined ? null : targets.length === 0 ? (
 				<>

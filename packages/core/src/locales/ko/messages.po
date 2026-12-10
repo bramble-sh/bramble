@@ -5022,6 +5022,10 @@ msgstr "로그인하면 Bramble이 자체 {name} 폴더에 암호화된 백업�
 msgid "Sign in with it"
 msgstr "이 번호로 로그인"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Signed in to {name} as <0>{account}</0>. Back up to this account? If it isn't yours, cancel."
+msgstr "{name}에 <0>{account}</0> 계정으로 로그인했습니다. 이 계정에 백업하시겠습니까? 본인 계정이 아니면 취소하십시오."
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Site name"
 msgstr "사이트 이름"
@@ -6391,6 +6395,10 @@ msgstr "이 기기에서 메일함 사용"
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Use the vault from the Bramble desktop app on this computer."
 msgstr "이 컴퓨터의 Bramble 데스크톱 앱에서 보관함을 사용하십시오."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Use this account"
+msgstr "이 계정 사용"
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Use this one"

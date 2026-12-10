@@ -1086,10 +1086,10 @@ worker** (`background/backup-connect`), not the popup. This matters:
 `launchWebAuthFlow` opens a provider window that steals focus, which closes the popup
 and destroys any context awaiting the auth code. The background survives that (with a
 keepalive across the possibly-minutes-long 2FA sign-in), does the whole flow
-(interactive authorize via `chrome.identity`, code exchange, VEK-wrap via the offscreen
-host, persist the target), and the popup just triggers it via `shell.connectBackupOAuth`
-and reloads. So even if the popup is torn down mid-flow, the target is saved and shows
-on reopen. Absent on mobile, so the tiles stay "coming soon" there. The pure pieces are
+(interactive authorize via `chrome.identity`, code exchange, asking which account signed in,
+VEK-wrap via the offscreen host, keep it as the vault's pending sign-in), and the popup just
+triggers it via `shell.connectBackupOAuth` and reloads. So even if the popup is torn down
+mid-flow, the sign-in is kept and asks for approval on reopen. Absent on mobile, so the tiles stay "coming soon" there. The pure pieces are
 plain `fetch`: `@core/backup/oauth` (PKCE, code exchange, refresh) and
 `@core/backup/dropbox` (the storage client). The target factory (`createTarget`) gains a
 `dropbox` kind; `toProviderConfig` stays pure and sync because the access token is minted
@@ -1097,7 +1097,9 @@ lazily inside the client (and re-minted once on a 401), not during config assemb
 
 **Flow.** Connect: generate a PKCE verifier/challenge + random `state` → `runOAuthFlow`
 opens the provider's consent page and returns the auth `code` (state verified) → core
-exchanges `code` + verifier for a refresh token → stored as the target's creds. Backup:
+exchanges `code` + verifier for a refresh token → asks the provider which account signed in →
+held until the user approves that account (see "Which account signed in" under
+[Google Drive](#google-drive)) → stored as the target's creds, with the account. Backup:
 unwrap the refresh token → mint an access token → upload to the app folder, prune to
 keep-last-N. Object naming/retention are identical to S3/WebDAV; keys live under the
 connected app folder (an app-folder-scoped app only ever sees its own files).
@@ -1106,8 +1108,10 @@ connected app folder (an app-folder-scoped app only ever sees its own files).
 registered with the provider; drop it into `OAUTH_PROVIDERS` in `@core/backup/oauth`
 (replacing the `REPLACE_WITH_...` placeholder, which keeps the tile in "coming soon"
 until set). Dropbox: create an app at the App Console, **App folder** access,
-scopes `files.content.write` + `files.content.read` + `files.metadata.read` (the last
-is needed for `list_folder`, i.e. the keep-last-N prune), and add the extension's redirect
+scopes `files.content.write` + `files.content.read` + `files.metadata.read` (needed for
+`list_folder`, i.e. the keep-last-N prune) + `account_info.read` (to ask which account signed
+in; Dropbox grants only the scopes asked for, so check it is ticked in the App Console's
+Permissions tab), and add the extension's redirect
 URI. The redirect is the extension's own `chrome.identity.getRedirectURL()`, i.e.
 `https://<extension-id>.chromiumapp.org/`. The **published** Chrome id is stable
 (`https://kmokhdhoggbdcgoepifeckhgbfakaknm.chromiumapp.org/`); an **unpacked** dev
@@ -1256,10 +1260,12 @@ S3 secret (VEK-wrapped, or in the OS store on desktop).
   Chromium's tab is read through `tabs.onUpdated`, which `<all_urls>` covers, so no new
   permission. Mobile waits on OAuth connect there.
 - **Desktop** (Google Drive and Dropbox). Rust runs the whole sign-in (`oauth.rs`): PKCE, a
-  `127.0.0.1` listener, the consent page in the system browser, the exchange. The refresh token
-  goes straight into the credential store under the target's `backup.creds:` account, which the
-  webview can neither read nor write; it reaches the webview only on a machine with no
-  credential store, to be sealed under the vault key as S3 and WebDAV secrets are there.
+  `127.0.0.1` listener, the consent page in the system browser, the exchange, asking which
+  account signed in. The refresh token stays in Rust's memory until the user approves that
+  account (`backup_oauth_approve`), then goes into the credential store under the target's
+  `backup.creds:` account, which the webview can neither read nor write. `backup_oauth_drop`,
+  or a newer sign-in, forgets it. It reaches the webview only on a machine with no credential
+  store, to be sealed under the vault key as S3 and WebDAV secrets are there.
   `AuthSpec::OAuth` mints and caches access tokens in Rust and sends a bearer only to the
   provider's own API origins, hard-coded in Rust with the client ID and secret (a test checks
   they match `@core/backup/oauth`). The targets run with no token of their own
@@ -1270,6 +1276,18 @@ S3 secret (VEK-wrapped, or in the OS store on desktop).
   up to five seconds, and answers anything without the sign-in's `state` with a 400 and keeps
   waiting. So another program on the machine can neither end a sign-in nor stall it by
   connecting and saying nothing.
+- **Which account signed in.** A code is bound to the sign-in's `state` and PKCE challenge,
+  never to the person who signed in, so a sign-in completed in a browser signed in to someone
+  else's account would otherwise back up there without a word. After the exchange, Bramble asks
+  the provider who it is, with the new access token: Drive's `about?fields=user` (allowed under
+  `drive.file`), Dropbox's `users/get_current_account` (`account_info.read`). No answer, no
+  sign-in. The sign-in is then held, not saved: the Backups panel names the account ("Signed in
+  to Google Drive as …") and only **Use this account** makes it a target; **Cancel** forgets it.
+  The extension keeps it in `storage.session` under `backup.pendingSignIn:<vault id>`, its
+  token VEK-sealed, and settles it only while unlocked; desktop holds the token in Rust as
+  above. A reconnect keeps the target's old credentials until the new account is approved. The
+  approved target keeps the account (`BackupTargetConfig.account`) and its card shows it under
+  the name. Targets connected before this are not re-checked.
 - **Dropbox's port is fixed.** Dropbox matches a loopback redirect's port, so desktop signs in on
   `http://127.0.0.1:53682/`, registered (with `http://localhost:53682/`) in the Dropbox App
   Console. Google takes any port. A busy 53682 fails with a message naming it.

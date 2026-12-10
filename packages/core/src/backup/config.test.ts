@@ -3,6 +3,7 @@ import { TRANSFER_INTERRUPTED } from "../adapters/http";
 import type { BackupMetaStore, BackupTargetConfig } from "./config";
 import {
 	applyBackupOutcomes,
+	applySignIn,
 	BACKUP_CONFIG_KEY,
 	BACKUP_TARGETS_KEY,
 	backupPrefix,
@@ -401,5 +402,40 @@ describe("an interrupted upload", () => {
 		);
 		expect(ok?.lastError).toBeUndefined();
 		expect(ok?.lastBackupAt).toBe(6_000);
+	});
+});
+
+describe("applySignIn", () => {
+	const creds = { iv: "NEW", ciphertext: "NEW" };
+	const signIn = { provider: "gdrive" as const, account: "alice@example.com", creds };
+
+	it("adds a target for the account the user approved", () => {
+		expect(applySignIn([], "t1", signIn)).toEqual([
+			{
+				id: "t1",
+				providerId: "gdrive",
+				provider: "gdrive",
+				frequency: "daily",
+				keep: 30,
+				creds,
+				account: "alice@example.com",
+			},
+		]);
+	});
+
+	it("gives a reconnected target the new credentials and account, and nothing else", () => {
+		const other: BackupTargetConfig = { ...TARGET, id: "t2", provider: "webdav" };
+		const old: BackupTargetConfig = {
+			...TARGET,
+			id: "t1",
+			provider: "gdrive" as const,
+			providerId: "gdrive",
+			account: "old@example.com",
+			lastError: "x",
+			lastBackupAt: 5,
+		};
+		const [updated, untouched] = applySignIn([old, other], "t1", signIn);
+		expect(updated).toEqual({ ...old, creds, account: "alice@example.com", lastError: undefined });
+		expect(untouched).toBe(other);
 	});
 });

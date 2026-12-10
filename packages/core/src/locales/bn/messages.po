@@ -5331,6 +5331,10 @@ msgstr "সাইন ইন করুন এবং Bramble তার নিজ�
 msgid "Sign in with it"
 msgstr "এটি দিয়ে সাইন ইন করুন"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Signed in to {name} as <0>{account}</0>. Back up to this account? If it isn't yours, cancel."
+msgstr "{name}-এ <0>{account}</0> হিসেবে সাইন ইন করেছেন। এই অ্যাকাউন্টে ব্যাকআপ নেবেন? এটি আপনার না হলে বাতিল করুন।"
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Site name"
 msgstr "সাইটের নাম"
@@ -6801,6 +6805,10 @@ msgstr "এই ডিভাইসে মেইলবক্স ব্যবহা
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Use the vault from the Bramble desktop app on this computer."
 msgstr "এই কম্পিউটারের Bramble ডেস্কটপ অ্যাপের ভল্ট ব্যবহার করুন।"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Use this account"
+msgstr "এই অ্যাকাউন্ট ব্যবহার করুন"
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Use this one"

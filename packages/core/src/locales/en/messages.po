@@ -5355,6 +5355,10 @@ msgstr "Sign in and Bramble stores encrypted backups in its own {name} folder. O
 msgid "Sign in with it"
 msgstr "Sign in with it"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Signed in to {name} as <0>{account}</0>. Back up to this account? If it isn't yours, cancel."
+msgstr "Signed in to {name} as <0>{account}</0>. Back up to this account? If it isn't yours, cancel."
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Site name"
 msgstr "Site name"
@@ -6837,6 +6841,10 @@ msgstr "Use the mailbox on this device"
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Use the vault from the Bramble desktop app on this computer."
 msgstr "Use the vault from the Bramble desktop app on this computer."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Use this account"
+msgstr "Use this account"
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Use this one"

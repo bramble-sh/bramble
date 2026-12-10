@@ -2,6 +2,7 @@
 
 import { bodyToBlob, type HttpBodySource } from "@core/adapters/http";
 import type { OptionsScreen, PopOutHandoff, ShellAdapter } from "@core/adapters/shell";
+import type { PendingSignIn } from "@core/backup/config";
 import { MailboxStatusRecordSchema } from "@core/sync/mailbox";
 import { MembersResponseSchema } from "@core/sync/mailbox/protocol";
 import { SHORT_CODE_UNREACHABLE } from "@core/sync/short-code";
@@ -89,6 +90,16 @@ const canClaimRpId = extensionTarget !== "firefox" || firefoxMajor >= FIREFOX_RP
 setWebauthnRpId(canClaimRpId ? UNLOCK_RP_ID : undefined, {
 	implicitUsable: extensionTarget !== "firefox",
 });
+
+/** One step of a one-click backup sign-in, run by the background (background/backup-connect). */
+async function signInCall(type: string, payload: Record<string, unknown>): Promise<unknown> {
+	const res = (await api.runtime.sendMessage({ type, payload })) as
+		| { ok?: boolean; error?: string; data?: unknown }
+		| undefined;
+	if (!res) throw new Error("No response from Bramble's background (reload the extension?).");
+	if (!res.ok) throw new Error(res.error ?? "Sign-in failed.");
+	return res.data;
+}
 
 /** ShellAdapter for the browser-extension platform (options page, pop-out, tab origin, QR scan). */
 export const extensionShell: ShellAdapter = {
@@ -219,14 +230,16 @@ export const extensionShell: ShellAdapter = {
 	// One-click backup OAuth runs entirely in the background service worker (see
 	// background/backup-connect): launchWebAuthFlow's provider window steals focus and
 	// closes this popup, so the flow can't complete here. We just kick it off and surface
-	// any error; the background persists the target, visible when the popup reopens.
+	// any error; the background keeps the sign-in for approval, there when the popup reopens.
 	async connectBackupOAuth(providerId: string, opts?: { targetId?: string }) {
-		const res = (await api.runtime.sendMessage({
-			type: "BACKUP_OAUTH_CONNECT",
-			payload: { providerId, targetId: opts?.targetId },
-		})) as { ok?: boolean; error?: string } | undefined;
-		if (!res) throw new Error("No response from Bramble's background (reload the extension?).");
-		if (!res.ok) throw new Error(res.error ?? "Sign-in failed.");
+		await signInCall("BACKUP_OAUTH_CONNECT", { providerId, targetId: opts?.targetId });
+	},
+	async pendingBackupSignIn(vaultId?: string) {
+		return ((await signInCall("BACKUP_OAUTH_PENDING", { vaultId })) ??
+			null) as PendingSignIn | null;
+	},
+	async settleBackupSignIn(use: boolean, vaultId?: string) {
+		await signInCall("BACKUP_OAUTH_SETTLE", { use, vaultId });
 	},
 	getDefaultPasswordManager: reconcileDefaultPasswordManager,
 	setDefaultPasswordManager,

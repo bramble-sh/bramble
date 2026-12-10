@@ -5339,6 +5339,10 @@ msgstr "Faça login e o Bramble armazena backups criptografados em sua própria 
 msgid "Sign in with it"
 msgstr "Entrar com ele"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Signed in to {name} as <0>{account}</0>. Back up to this account? If it isn't yours, cancel."
+msgstr "Sessão iniciada em {name} como <0>{account}</0>. Fazer backup nesta conta? Se não for sua, cancele."
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Site name"
 msgstr "Nome do site"
@@ -6813,6 +6817,10 @@ msgstr "Usar a caixa de correio neste dispositivo"
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Use the vault from the Bramble desktop app on this computer."
 msgstr "Use o cofre do aplicativo de desktop Bramble neste computador."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Use this account"
+msgstr "Usar esta conta"
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Use this one"

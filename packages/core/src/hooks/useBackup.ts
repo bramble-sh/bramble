@@ -18,6 +18,7 @@ import {
 	keyVaultIdFor,
 	migrateBackupTargetsToVaults,
 	openSealedSecrets,
+	type PendingSignIn,
 	type Resealed,
 	sealedSecrets,
 	type TargetCreds,
@@ -266,17 +267,40 @@ export function useBackup() {
 		[persist, targets],
 	);
 
-	// Connect a one-click OAuth provider. The extension runs the whole flow (interactive
-	// sign-in, token exchange, VEK-wrap, persist) in its background service worker so it
-	// survives the popup closing when the provider window steals focus; we just trigger it
-	// and reload. `targetId` reconnects an existing target instead of adding one.
+	// A one-click sign-in waiting for the user to approve the account it names. The extension
+	// keeps it in its background (the popup closes during sign-in), so it is read on open too.
+	const [pendingSignIn, setPendingSignIn] = useState<PendingSignIn | null>(null);
+	const loadPendingSignIn = useCallback(async () => {
+		if (!shell.pendingBackupSignIn || !vaultId) return setPendingSignIn(null);
+		setPendingSignIn(await shell.pendingBackupSignIn(vaultId).catch(() => null));
+	}, [shell, vaultId]);
+	useEffect(() => {
+		void loadPendingSignIn();
+	}, [loadPendingSignIn]);
+
+	// Sign in to a one-click OAuth provider. The extension runs the whole flow in its background
+	// service worker so it survives the popup closing when the provider window steals focus.
+	// `targetId` makes it a reconnect of that target. Either way it ends as a pending sign-in.
 	const connectOAuth = useCallback(
 		async (oauthId: OAuthProviderId, opts?: { targetId?: string }) => {
 			if (!shell.connectBackupOAuth) throw new Error("One-click sign-in isn't available here.");
 			await shell.connectBackupOAuth(oauthId, { ...opts, vaultId: vaultId ?? undefined });
-			await reload();
+			await loadPendingSignIn();
 		},
-		[shell, reload, vaultId],
+		[shell, vaultId, loadPendingSignIn],
+	);
+
+	const settleSignIn = useCallback(
+		async (use: boolean) => {
+			if (!shell.settleBackupSignIn) return;
+			try {
+				await shell.settleBackupSignIn(use, vaultId ?? undefined);
+			} finally {
+				await loadPendingSignIn();
+				await reload();
+			}
+		},
+		[shell, vaultId, loadPendingSignIn, reload],
 	);
 
 	const removeTarget = useCallback(
@@ -418,6 +442,8 @@ export function useBackup() {
 		removeTarget,
 		backupNow,
 		connectOAuth,
+		pendingSignIn,
+		settleSignIn,
 		folderFor,
 		/** Several vaults exist, so the UI should say which one these targets belong to. */
 		multiVault: vaults.length > 1,

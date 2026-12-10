@@ -359,39 +359,91 @@ fn token_url(p: Provider) -> String {
     oauth::meta(p).token_url.to_string()
 }
 
-/// What a sign-in left behind: kept in the credential store, or, with none, handed back once for
-/// the webview to seal under the vault key (the same fallback S3 and WebDAV credentials take).
+fn account_url(p: Provider) -> String {
+    // Debug builds only, for the desktop e2e's fake provider.
+    #[cfg(debug_assertions)]
+    if let Ok(url) = std::env::var("BRAMBLE_E2E_OAUTH_ACCOUNT_URL") {
+        return url;
+    }
+    oauth::account_url(p).to_string()
+}
+
+/// A sign-in waiting for the user to approve the account it names. Its token stays in this
+/// process until then: approved, it goes to the credential store under the target's account;
+/// dropped, or replaced by a newer sign-in, it is gone.
+struct PendingToken {
+    vault_id: String,
+    provider: Provider,
+    refresh: Zeroizing<String>,
+}
+
+static PENDING_TOKEN: std::sync::Mutex<Option<PendingToken>> = std::sync::Mutex::new(None);
+
+/// What a sign-in left: the account it names, and its token held here, or, with no credential
+/// store, handed back once for the webview to seal under the vault key (the same fallback S3 and
+/// WebDAV credentials take).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct OAuthConnected {
-    pub stored: bool,
+pub struct OAuthSignedIn {
+    pub account: String,
+    pub held: bool,
     pub refresh_token: Option<String>,
 }
 
-fn finish_connect(
+fn hold_sign_in(
     tier: secure_store::Tier,
+    vault_id: &str,
     provider: Provider,
-    refresh: &str,
-    write: impl FnOnce(String) -> Res<()>,
-) -> Res<OAuthConnected> {
+    tokens: oauth::Tokens,
+    account: String,
+) -> OAuthSignedIn {
+    let pending = &mut *PENDING_TOKEN.lock().unwrap();
+    *pending = None;
     if tier == secure_store::Tier::None {
-        return Ok(OAuthConnected {
-            stored: false,
-            refresh_token: Some(refresh.to_string()),
-        });
+        return OAuthSignedIn {
+            account,
+            held: false,
+            refresh_token: Some(tokens.refresh.to_string()),
+        };
     }
-    let record = Zeroizing::new(
+    *pending = Some(PendingToken {
+        vault_id: vault_id.to_string(),
+        provider,
+        refresh: tokens.refresh,
+    });
+    OAuthSignedIn {
+        account,
+        held: true,
+        refresh_token: None,
+    }
+}
+
+/// The credential record an approved sign-in is kept as.
+fn sign_in_record(provider: Provider, refresh: &str) -> Zeroizing<String> {
+    Zeroizing::new(
         serde_json::json!({
             "origin": format!("oauth:{}", provider.id()),
             "secrets": { "provider": provider.id(), "refreshToken": refresh },
         })
         .to_string(),
-    );
-    write(record.to_string())?;
-    Ok(OAuthConnected {
-        stored: true,
-        refresh_token: None,
-    })
+    )
+}
+
+/// Keep the held sign-in for `vault_id` under `target_id`'s account.
+fn approve_sign_in(
+    vault_id: &str,
+    target_id: &str,
+    write: impl FnOnce(&str, &str) -> Res<()>,
+) -> Res<()> {
+    let pending = PENDING_TOKEN.lock().unwrap().take();
+    let Some(pending) = pending.filter(|p| p.vault_id == vault_id) else {
+        return Err("That sign-in is gone. Connect again.".into());
+    };
+    let key = account(vault_id, target_id);
+    write(&key, &sign_in_record(pending.provider, &pending.refresh))?;
+    // A reconnect replaces the token, so the old one's access token goes too.
+    TokenCache::global().evict(&key);
+    Ok(())
 }
 
 async fn sign_in<F>(
@@ -399,7 +451,7 @@ async fn sign_in<F>(
     token_url: String,
     open: F,
     wait: std::time::Duration,
-) -> Res<Zeroizing<String>>
+) -> Res<oauth::Tokens>
 where
     F: FnOnce(String) -> Res<()>,
 {
@@ -421,7 +473,7 @@ async fn connect_with<F>(
     token_url: String,
     open: F,
     wait: std::time::Duration,
-) -> Res<Zeroizing<String>>
+) -> Res<oauth::Tokens>
 where
     F: FnOnce(String) -> Res<()> + Send + 'static,
 {
@@ -438,15 +490,15 @@ where
 static PENDING_SIGN_IN: std::sync::Mutex<Option<tokio::task::AbortHandle>> =
     std::sync::Mutex::new(None);
 
-/// Sign in to a one-click provider in the system browser and keep the refresh token here. It
-/// reaches the webview only on a machine with no credential store. Main window only.
+/// Sign in to a one-click provider in the system browser and ask it which account signed in. The
+/// token waits here for `backup_oauth_approve`; it reaches the webview only on a machine with no
+/// credential store. Main window only.
 #[tauri::command]
 pub async fn backup_oauth_connect(
     window: tauri::Window,
     vault_id: String,
-    target_id: String,
     provider: Provider,
-) -> Res<OAuthConnected> {
+) -> Res<OAuthSignedIn> {
     if window.label() != crate::lifetime::MAIN {
         return Err("backups run from the main window only".into());
     }
@@ -463,7 +515,7 @@ pub async fn backup_oauth_connect(
             .open_url(url, None::<&str>)
             .map_err(|e| format!("open the browser: {e}"))
     };
-    let refresh = connect_with(
+    let tokens = connect_with(
         &PENDING_SIGN_IN,
         provider,
         token_url(provider),
@@ -471,13 +523,33 @@ pub async fn backup_oauth_connect(
         std::time::Duration::from_secs(600),
     )
     .await?;
-    let key = account(&vault_id, &target_id);
-    let connected = finish_connect(secure_store::tier(), provider, &refresh, |json| {
-        secure_store::write(&key, &json)
-    })?;
-    // A reconnect replaces the token, so the old one's access token goes too.
-    TokenCache::global().evict(&key);
-    Ok(connected)
+    let account = oauth::account(provider, &account_url(provider), &tokens.access).await?;
+    Ok(hold_sign_in(
+        secure_store::tier(),
+        &vault_id,
+        provider,
+        tokens,
+        account,
+    ))
+}
+
+/// The user chose the account the held sign-in names: keep its token for `target_id`.
+#[tauri::command]
+pub fn backup_oauth_approve(window: tauri::Window, vault_id: String, target_id: String) -> Res<()> {
+    if window.label() != crate::lifetime::MAIN {
+        return Err("backups run from the main window only".into());
+    }
+    approve_sign_in(&vault_id, &target_id, secure_store::write)
+}
+
+/// The user turned the held sign-in down.
+#[tauri::command]
+pub fn backup_oauth_drop(window: tauri::Window) -> Res<()> {
+    if window.label() != crate::lifetime::MAIN {
+        return Err("backups run from the main window only".into());
+    }
+    PENDING_TOKEN.lock().unwrap().take();
+    Ok(())
 }
 
 /// Where a target's access token is cached: its credential account, or for an inline token
@@ -1055,7 +1127,7 @@ mod tests {
             r#"{"access_token":"AT","refresh_token":"RT"}"#,
         )]);
         let pending = std::sync::Mutex::new(None);
-        let refresh = tauri::async_runtime::block_on(connect_with(
+        let tokens = tauri::async_runtime::block_on(connect_with(
             &pending,
             Provider::Gdrive,
             token_url,
@@ -1063,7 +1135,8 @@ mod tests {
             std::time::Duration::from_secs(5),
         ))
         .unwrap();
-        assert_eq!(*refresh, "RT");
+        assert_eq!(*tokens.refresh, "RT");
+        assert_eq!(*tokens.access, "AT");
         assert!(seen.lock().unwrap()[0].contains("code=C9"));
     }
 
@@ -1095,8 +1168,10 @@ mod tests {
                 std::time::Duration::from_secs(5),
             )
             .await;
-            assert_eq!(*second.unwrap(), "RT2");
-            let err = first.await.unwrap().unwrap_err();
+            assert_eq!(*second.unwrap().refresh, "RT2");
+            let Err(err) = first.await.unwrap() else {
+                panic!("the first sign-in should have been replaced")
+            };
             assert!(err.contains("replaced"), "{err}");
         });
     }
@@ -1109,38 +1184,152 @@ mod tests {
         let _held = std::net::TcpListener::bind(("127.0.0.1", 53682));
         let pending = std::sync::Mutex::new(None);
         let started = std::time::Instant::now();
-        let err = tauri::async_runtime::block_on(connect_with(
+        let Err(err) = tauri::async_runtime::block_on(connect_with(
             &pending,
             Provider::Dropbox,
             "http://127.0.0.1:9/".into(),
             |_| Ok(()),
             std::time::Duration::from_secs(30),
-        ))
-        .unwrap_err();
+        )) else {
+            panic!("the sign-in should fail while 53682 is held")
+        };
         assert!(err.contains("Port 53682 is in use"), "{err}");
         assert!(started.elapsed() < std::time::Duration::from_secs(5));
     }
 
+    /// Held by every test that touches the process-wide held sign-in.
+    static HELD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn tokens(refresh: &str) -> oauth::Tokens {
+        oauth::Tokens {
+            refresh: Zeroizing::new(refresh.into()),
+            access: Zeroizing::new("AT".into()),
+        }
+    }
+
     #[test]
-    fn a_connect_is_kept_by_the_keychain_or_handed_back_without_one() {
-        let mut written = None;
-        let kept = finish_connect(secure_store::Tier::Os, Provider::Gdrive, "RT", |json| {
-            written = Some(json);
+    fn a_sign_in_is_kept_only_once_approved_and_only_for_its_vault() {
+        let _g = HELD.lock().unwrap_or_else(|e| e.into_inner());
+        let signed = hold_sign_in(
+            secure_store::Tier::Os,
+            "v1",
+            Provider::Gdrive,
+            tokens("RT"),
+            "alice@example.com".into(),
+        );
+        assert!(signed.held && signed.refresh_token.is_none());
+        assert_eq!(signed.account, "alice@example.com");
+
+        let mut written = Vec::new();
+        approve_sign_in("v1", "t1", |key, json| {
+            written.push((key.to_string(), json.to_string()));
             Ok(())
         })
         .unwrap();
-        assert!(kept.stored && kept.refresh_token.is_none());
-        let record: serde_json::Value = serde_json::from_str(&written.unwrap()).unwrap();
+        assert_eq!(written.len(), 1);
+        assert_eq!(written[0].0, account("v1", "t1"));
+        let record: serde_json::Value = serde_json::from_str(&written[0].1).unwrap();
         assert_eq!(record["origin"], "oauth:gdrive");
         assert_eq!(record["secrets"]["provider"], "gdrive");
         assert_eq!(record["secrets"]["refreshToken"], "RT");
 
-        let handed = finish_connect(secure_store::Tier::None, Provider::Gdrive, "RT", |_| {
-            panic!("nothing to write without a credential store")
+        // Once only, and never for another vault's targets.
+        let nothing = |_: &str, _: &str| -> Res<()> { panic!("nothing is held") };
+        assert!(approve_sign_in("v1", "t1", nothing).is_err());
+        hold_sign_in(
+            secure_store::Tier::Os,
+            "v1",
+            Provider::Gdrive,
+            tokens("RT"),
+            "a".into(),
+        );
+        assert!(approve_sign_in("v2", "t1", nothing).is_err());
+        assert!(approve_sign_in("v1", "t1", nothing).is_err());
+    }
+
+    #[test]
+    fn a_newer_sign_in_replaces_the_held_one() {
+        let _g = HELD.lock().unwrap_or_else(|e| e.into_inner());
+        hold_sign_in(
+            secure_store::Tier::Os,
+            "v1",
+            Provider::Gdrive,
+            tokens("OLD"),
+            "a".into(),
+        );
+        hold_sign_in(
+            secure_store::Tier::Os,
+            "v1",
+            Provider::Dropbox,
+            tokens("NEW"),
+            "b".into(),
+        );
+        let mut kept = String::new();
+        approve_sign_in("v1", "t1", |_, json| {
+            kept = json.to_string();
+            Ok(())
         })
         .unwrap();
-        assert!(!handed.stored);
+        assert!(
+            kept.contains("NEW") && kept.contains("oauth:dropbox"),
+            "{kept}"
+        );
+    }
+
+    #[test]
+    fn an_approved_sign_in_drops_the_access_token_cached_for_its_target() {
+        let (token_url, seen) = crate::oauth::test_support::fake_token_server(vec![
+            (200, r#"{"access_token":"OLD-AT","expires_in":3600}"#),
+            (200, r#"{"access_token":"NEW-AT","expires_in":3600}"#),
+        ]);
+        let key = account("v-evict", "t-evict");
+        let bearer = || {
+            tauri::async_runtime::block_on(TokenCache::global().bearer(
+                &key,
+                Provider::Gdrive,
+                &token_url,
+                "RT",
+            ))
+            .unwrap()
+            .to_string()
+        };
+        assert_eq!(bearer(), "OLD-AT");
+        assert_eq!(bearer(), "OLD-AT");
+        {
+            let _g = HELD.lock().unwrap_or_else(|e| e.into_inner());
+            hold_sign_in(
+                secure_store::Tier::Os,
+                "v-evict",
+                Provider::Gdrive,
+                tokens("RT2"),
+                "a".into(),
+            );
+            approve_sign_in("v-evict", "t-evict", |_, _| Ok(())).unwrap();
+        }
+        assert_eq!(bearer(), "NEW-AT");
+        assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn without_a_credential_store_a_sign_in_is_handed_back_and_not_held() {
+        let _g = HELD.lock().unwrap_or_else(|e| e.into_inner());
+        hold_sign_in(
+            secure_store::Tier::Os,
+            "v1",
+            Provider::Gdrive,
+            tokens("OLD"),
+            "a".into(),
+        );
+        let handed = hold_sign_in(
+            secure_store::Tier::None,
+            "v1",
+            Provider::Gdrive,
+            tokens("RT"),
+            "alice@example.com".into(),
+        );
+        assert!(!handed.held);
         assert_eq!(handed.refresh_token.as_deref(), Some("RT"));
+        assert!(approve_sign_in("v1", "t1", |_, _| panic!("nothing is held")).is_err());
     }
 
     #[test]

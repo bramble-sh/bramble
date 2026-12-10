@@ -1,12 +1,15 @@
 // One-click backup sign-in on the desktop. The shell runs the whole flow in Rust (the system
-// browser, a loopback redirect, the token exchange) and keeps the refresh token in the OS
-// credential store, so this only records the target. With no credential store the token comes
-// back once and is sealed under the vault key, as S3 and WebDAV credentials are there.
-// See docs/cloud-storage-backups.md "Google Drive".
+// browser, a loopback redirect, the token exchange, asking the provider which account signed in)
+// and holds the refresh token until the user approves that account in the Backups panel; then it
+// goes to the OS credential store under the target's account, and this records the target. With
+// no credential store the token comes back once and is sealed under the vault key, as S3 and
+// WebDAV credentials are there. See docs/cloud-storage-backups.md "Google Drive".
 
 import {
+	applySignIn,
 	type BackupTargetConfig,
 	backupTargetsKeyFor,
+	type PendingSignIn,
 	sealedSecrets,
 	type TargetCreds,
 } from "@core/backup/config";
@@ -14,7 +17,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { desktopCrypto } from "./crypto";
 import { desktopStorage } from "./storage";
 
-type Connected = { stored: boolean; refreshToken?: string };
+type SignedIn = { account: string; held: boolean; refreshToken?: string };
+
+/** The sign-in waiting for approval: in Rust when `creds` is OS-held, else sealed here. */
+let pending: (PendingSignIn & { vaultId: string; creds: TargetCreds }) | null = null;
 
 export async function connectBackupOAuth(
 	providerId: string,
@@ -22,41 +28,38 @@ export async function connectBackupOAuth(
 ): Promise<void> {
 	const vaultId = opts?.vaultId;
 	if (!vaultId) throw new Error("Unlock Bramble first, then connect.");
-	const key = backupTargetsKeyFor(vaultId);
-	const list = (await desktopStorage.getMeta<BackupTargetConfig[]>(key)) ?? [];
-	const existing = list.find((t) => t.id === opts?.targetId);
-	const targetId = existing?.id ?? globalThis.crypto.randomUUID();
-
-	const connected = await invoke<Connected>("backup_oauth_connect", {
-		vaultId,
-		targetId,
-		provider: providerId,
-	});
+	const provider = providerId as PendingSignIn["provider"];
+	pending = null;
+	const signedIn = await invoke<SignedIn>("backup_oauth_connect", { vaultId, provider });
 	let creds: TargetCreds = { wrap: "os" };
-	if (!connected.stored) {
+	if (!signedIn.held) {
+		if (!signedIn.refreshToken) throw new Error("Sign-in failed: no token came back.");
 		const sealed = await desktopCrypto.encryptWithVek(
-			sealedSecrets(
-				{ refreshToken: connected.refreshToken ?? "" },
-				{ provider: providerId as BackupTargetConfig["provider"] },
-			),
+			sealedSecrets({ refreshToken: signedIn.refreshToken }, { provider }),
 		);
 		creds = { iv: sealed.iv, ciphertext: sealed.ciphertext };
 	}
+	pending = { vaultId, provider, account: signedIn.account, targetId: opts?.targetId, creds };
+}
 
-	if (existing) {
-		await desktopStorage.setMeta(
-			key,
-			list.map((t) => (t.id === targetId ? { ...t, creds, lastError: undefined } : t)),
-		);
+export async function pendingBackupSignIn(vaultId?: string): Promise<PendingSignIn | null> {
+	if (!pending || pending.vaultId !== vaultId) return null;
+	const { provider, account, targetId } = pending;
+	return { provider, account, targetId };
+}
+
+export async function settleBackupSignIn(use: boolean, vaultId?: string): Promise<void> {
+	if (!pending || !vaultId || pending.vaultId !== vaultId) return;
+	const signIn = pending;
+	pending = null;
+	const held = "wrap" in signIn.creds;
+	if (!use) {
+		if (held) await invoke("backup_oauth_drop");
 		return;
 	}
-	const target: BackupTargetConfig = {
-		id: targetId,
-		providerId,
-		provider: providerId as BackupTargetConfig["provider"],
-		frequency: "daily",
-		keep: 30,
-		creds,
-	};
-	await desktopStorage.setMeta(key, [...list, target]);
+	const key = backupTargetsKeyFor(vaultId);
+	const list = (await desktopStorage.getMeta<BackupTargetConfig[]>(key)) ?? [];
+	const id = signIn.targetId ?? globalThis.crypto.randomUUID();
+	if (held) await invoke("backup_oauth_approve", { vaultId, targetId: id });
+	await desktopStorage.setMeta(key, applySignIn(list, id, signIn));
 }

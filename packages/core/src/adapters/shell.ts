@@ -1,4 +1,5 @@
 import type { SharedColors } from "../app/palettes";
+import type { PendingSignIn } from "../backup/config";
 import type { PasskeyCredential } from "../hooks/useVault";
 import type { EntriesPayload, RosterEntry, RosterPayload, WireRecoverySlot } from "../sync";
 import type { AdmissionRecord } from "../sync/admission";
@@ -228,17 +229,23 @@ export interface ShellAdapter {
 	isDetached(): boolean;
 	// Static per-target capability flags live in flags.ts `CAPABILITIES` (resolved via `useCan`).
 	/**
-	 * Connect a one-click backup provider end to end: run the interactive OAuth flow, exchange the
-	 * code, and persist the resulting target (a new one, or `targetId` to reconnect an existing one).
-	 * The whole flow runs in the extension's background service worker so it survives the popup
-	 * closing when the provider window steals focus, so a caller in a popup that gets torn down mid-flow
-	 * still ends up with a saved target (visible on reopen). Extension only; absent on mobile, which
-	 * keeps the OAuth tiles "coming soon". See docs/cloud-storage-backups.md.
+	 * Sign in to a one-click backup provider end to end: run the interactive OAuth flow, exchange
+	 * the code, and ask the provider which account signed in. The result waits as the vault's
+	 * pending sign-in (see `pendingBackupSignIn`) until the user approves that account; `targetId`
+	 * makes it a reconnect of that target. On the extension the flow runs in the background, so it
+	 * survives the popup closing when the provider window steals focus, and the pending sign-in is
+	 * there when it reopens. Absent on mobile, which keeps the OAuth tiles "coming soon". See
+	 * docs/cloud-storage-backups.md.
 	 */
 	connectBackupOAuth?(
 		providerId: string,
 		opts?: { targetId?: string; vaultId?: string },
 	): Promise<void>;
+	/** The vault's sign-in waiting for approval, if any. Present wherever connectBackupOAuth is. */
+	pendingBackupSignIn?(vaultId?: string): Promise<PendingSignIn | null>;
+	/** Use the pending sign-in (add its target, or give the reconnected one its credentials and
+	 * account), or drop it. */
+	settleBackupSignIn?(use: boolean, vaultId?: string): Promise<void>;
 	/** Apply the page-autofill switch to open tabs now (extension only; paired with the autofillToggle
 	 * capability). Persisting the pref is the caller's job; the background reads it per query anyway,
 	 * so this only exists to drop a dropdown that is already on screen. */

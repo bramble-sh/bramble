@@ -5,14 +5,23 @@
 // opens a provider window that steals focus, which closes the popup and destroys any
 // context awaiting the result. The background survives that, and a keepalive holds it
 // across the (possibly minutes-long, 2FA) sign-in. The resulting refresh token is
-// VEK-wrapped via the offscreen host and persisted as a backup target, so it shows up
-// whenever the popup is next opened. A provider whose client takes only loopback redirects
+// VEK-wrapped via the offscreen host and kept, with the account the provider says signed in, as
+// the vault's pending sign-in until the user approves that account in the Backups panel, which
+// is when it becomes a target. A provider whose client takes only loopback redirects
 // (Google Drive) signs in through oauth-redirect.ts instead: a loopback launchWebAuthFlow on
 // Firefox, a tab on Chromium. See docs/cloud-storage-backups.md.
 
-import { type BackupTargetConfig, backupTargetsKeyFor, sealedSecrets } from "@core/backup/config";
+import {
+	applySignIn,
+	type BackupTargetConfig,
+	backupTargetsKeyFor,
+	type PendingSignIn,
+	sealedSecrets,
+	type WrappedCreds,
+} from "@core/backup/config";
 import {
 	exchangeCodeForTokens,
+	fetchOAuthAccount,
 	generatePkce,
 	OAUTH_PROVIDERS,
 	type OAuthProviderId,
@@ -93,46 +102,76 @@ async function connectOAuth(message: {
 	const code = params.get("code");
 	if (!code) return { ok: false, error: "No authorization code was returned." };
 
-	const tokens = await exchangeCodeForTokens({
-		providerId,
-		code,
-		codeVerifier: pkce.verifier,
-		redirectUri,
-	});
-	// Under the active vault's key, which openCreds tries first.
-	const creds = await sealCreds(
-		getActiveVaultId() ?? undefined,
-		sealedSecrets({ refreshToken: tokens.refreshToken }, { provider: providerId }),
-	);
+	let tokens: Awaited<ReturnType<typeof exchangeCodeForTokens>>;
+	let account: string;
+	try {
+		tokens = await exchangeCodeForTokens({
+			providerId,
+			code,
+			codeVerifier: pkce.verifier,
+			redirectUri,
+		});
+		account = await fetchOAuthAccount(providerId, tokens.accessToken);
+	} catch (e) {
+		return { ok: false, error: (e as Error).message };
+	}
 
-	// The target belongs to the vault that connected it (unlocked, so there is an active id).
+	// The target will belong to the vault that connected it (unlocked, so there is an active id).
 	const activeVaultId = getActiveVaultId();
 	if (!activeVaultId) return { ok: false, error: "Unlock Bramble first, then connect." };
-	const targetsKey = backupTargetsKeyFor(activeVaultId);
-
-	// Add a new target, or re-wrap an existing one's creds (reconnect).
-	const list = (await extensionStorage.getMeta<BackupTargetConfig[]>(targetsKey)) ?? [];
-	if (targetId && list.some((t) => t.id === targetId)) {
-		await extensionStorage.setMeta(
-			targetsKey,
-			list.map((t) => (t.id === targetId ? { ...t, creds, lastError: undefined } : t)),
-		);
-		return { ok: true, data: { targetId } };
-	}
-	const id = crypto.randomUUID();
-	const target: BackupTargetConfig = {
-		id,
-		providerId,
-		provider: providerId,
-		frequency: "daily",
-		keep: 30,
-		creds,
-	};
-	await extensionStorage.setMeta(targetsKey, [...list, target]);
-	return { ok: true, data: { targetId: id } };
+	// Under that vault's key, which openCreds tries first.
+	const creds = await sealCreds(
+		activeVaultId,
+		sealedSecrets({ refreshToken: tokens.refreshToken }, { provider: providerId }),
+	);
+	const pending: StoredSignIn = { provider: providerId, account, targetId, creds };
+	await api.storage.session.set({ [pendingKey(activeVaultId)]: pending });
+	return { ok: true };
 }
+
+/** A sign-in waiting for the user to approve its account. Session storage: an unapproved token
+ * does not outlive the browser, and nothing outside the extension's own pages can read it. */
+type StoredSignIn = PendingSignIn & { creds: WrappedCreds };
+const pendingKey = (vaultId: string) => `backup.pendingSignIn:${vaultId}`;
+
+async function storedSignIn(vaultId: string): Promise<StoredSignIn | undefined> {
+	const key = pendingKey(vaultId);
+	return (await api.storage.session.get(key))[key] as StoredSignIn | undefined;
+}
+
+const vaultOf = (payload?: { vaultId?: string }) => payload?.vaultId ?? getActiveVaultId();
 
 on(
 	"BACKUP_OAUTH_CONNECT",
 	extensionOnly((message) => connectOAuth(message as Parameters<typeof connectOAuth>[0])),
+);
+
+on(
+	"BACKUP_OAUTH_PENDING",
+	extensionOnly(async (message) => {
+		const vaultId = vaultOf((message as { payload?: { vaultId?: string } }).payload);
+		const stored = vaultId ? await storedSignIn(vaultId) : undefined;
+		if (!stored) return { ok: true, data: null };
+		const { provider, account, targetId } = stored;
+		return { ok: true, data: { provider, account, targetId } satisfies PendingSignIn };
+	}),
+);
+
+on(
+	"BACKUP_OAUTH_SETTLE",
+	extensionOnly(async (message) => {
+		const payload = (message as { payload?: { use?: boolean; vaultId?: string } }).payload;
+		const vaultId = vaultOf(payload);
+		if (!vaultId || vaultLocked()) return { ok: false, error: "Unlock Bramble first." };
+		const stored = await storedSignIn(vaultId);
+		await api.storage.session.remove(pendingKey(vaultId));
+		if (!stored || payload?.use !== true) return { ok: true };
+		const targetsKey = backupTargetsKeyFor(vaultId);
+		const list = (await extensionStorage.getMeta<BackupTargetConfig[]>(targetsKey)) ?? [];
+		await extensionStorage.setMeta(
+			targetsKey,
+			applySignIn(list, stored.targetId ?? crypto.randomUUID(), stored),
+		);
+		return { ok: true };
+	}),
 );

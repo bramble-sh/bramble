@@ -53,10 +53,12 @@ const DROPBOX: ProviderMeta = ProviderMeta {
     token_url: "https://api.dropboxapi.com/oauth2/token",
     client_id: "z3dojxeco2znshq",
     client_secret_b64: None,
+    // account_info.read: which account signed in. Dropbox grants only the scopes asked for.
     scopes: &[
         "files.content.write",
         "files.content.read",
         "files.metadata.read",
+        "account_info.read",
     ],
     auth_params: &[("token_access_type", "offline")],
     api_origins: &[
@@ -345,14 +347,21 @@ async fn token_request(
     Err((status, detail))
 }
 
-/// Trade an authorization code (+ PKCE verifier) for the long-lived refresh token.
+/// What a code is traded for: the long-lived refresh token kept for backups, and an access token
+/// to ask the provider whose they are.
+pub struct Tokens {
+    pub refresh: Zeroizing<String>,
+    pub access: Zeroizing<String>,
+}
+
+/// Trade an authorization code (+ PKCE verifier) for its tokens.
 pub async fn exchange(
     p: Provider,
     token_url: &str,
     code: &str,
     verifier: &str,
     redirect: &str,
-) -> Res<Zeroizing<String>> {
+) -> Res<Tokens> {
     let body = token_request(
         p,
         token_url,
@@ -365,10 +374,67 @@ pub async fn exchange(
     )
     .await
     .map_err(|(status, detail)| format!("Sign-in failed ({status}). {detail}"))?;
-    body.get("refresh_token")
-        .and_then(|v| v.as_str())
-        .map(|t| Zeroizing::new(t.to_string()))
-        .ok_or_else(|| "The provider didn't return a refresh token. Try connecting again.".into())
+    let token = |name: &str| {
+        body.get(name)
+            .and_then(|v| v.as_str())
+            .map(|t| Zeroizing::new(t.to_string()))
+    };
+    match (token("refresh_token"), token("access_token")) {
+        (Some(refresh), Some(access)) => Ok(Tokens { refresh, access }),
+        _ => Err("The provider didn't return a refresh token. Try connecting again.".into()),
+    }
+}
+
+/// Where a provider says whose a token is. Must match `@core/backup/oauth`.
+pub fn account_url(p: Provider) -> &'static str {
+    match p {
+        Provider::Gdrive => {
+            "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)"
+        }
+        Provider::Dropbox => "https://api.dropboxapi.com/2/users/get_current_account",
+    }
+}
+
+pub const ACCOUNT_UNKNOWN: &str =
+    "Couldn't tell which account signed in. Connect again to try once more.";
+
+/// The account an access token signed in, as its provider names it: its email, else its display
+/// name. A sign-in is used only for the account the user then approves, because a code is bound to
+/// the sign-in's state and PKCE challenge, never to who signed in.
+pub async fn account(p: Provider, url: &str, access: &str) -> Res<String> {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|e| format!("http client: {e}"))?;
+    let request = match p {
+        Provider::Gdrive => client.get(url),
+        Provider::Dropbox => client.post(url),
+    };
+    let res = request
+        .bearer_auth(access)
+        .send()
+        .await
+        .map_err(|_| ACCOUNT_UNKNOWN.to_string())?;
+    if !res.status().is_success() {
+        return Err(ACCOUNT_UNKNOWN.into());
+    }
+    let body: serde_json::Value =
+        serde_json::from_slice(&res.bytes().await.unwrap_or_default()).unwrap_or_default();
+    let text = |v: &serde_json::Value| {
+        v.as_str()
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .map(str::to_string)
+    };
+    let label = match p {
+        Provider::Gdrive => {
+            text(&body["user"]["emailAddress"]).or_else(|| text(&body["user"]["displayName"]))
+        }
+        Provider::Dropbox => text(&body["email"]).or_else(|| text(&body["name"]["display_name"])),
+    };
+    label.ok_or_else(|| ACCOUNT_UNKNOWN.into())
 }
 
 /// Access tokens minted from stored refresh tokens, by credential account, until shortly before
@@ -451,11 +517,21 @@ pub(crate) mod test_support {
     pub fn fake_token_server(
         replies: Vec<(u16, &'static str)>,
     ) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        let (url, seen, _) = fake_server(replies);
+        (url, seen)
+    }
+
+    type Recorded = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
+
+    /// As fake_token_server, also recording each request's line and headers.
+    pub fn fake_server(replies: Vec<(u16, &'static str)>) -> (String, Recorded, Recorded) {
         use std::io::{Read, Write};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/token", listener.local_addr().unwrap());
         let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let heads = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let record = seen.clone();
+        let record_head = heads.clone();
         std::thread::spawn(move || {
             for (status, body) in replies {
                 let Ok((mut s, _)) = listener.accept() else {
@@ -481,6 +557,7 @@ pub(crate) mod test_support {
                                 .lock()
                                 .unwrap()
                                 .push(text[end + 4..end + 4 + len].to_string());
+                            record_head.lock().unwrap().push(text[..end].to_string());
                             break;
                         }
                     }
@@ -495,7 +572,7 @@ pub(crate) mod test_support {
                 s.write_all(reply.as_bytes()).unwrap();
             }
         });
-        (url, seen)
+        (url, seen, heads)
     }
 }
 
@@ -516,6 +593,27 @@ mod tests {
         assert!(core.contains(meta(Provider::Gdrive).client_id));
         assert!(core.contains(meta(Provider::Gdrive).client_secret_b64.unwrap()));
         assert!(core.contains(meta(Provider::Dropbox).client_id));
+        // Each provider's scopes, in core's order, are one of core's scope lists.
+        let lists: Vec<Vec<&str>> = core
+            .split("scopes: [")
+            .skip(1)
+            .map(|rest| {
+                let list = &rest[..rest.find(']').unwrap()];
+                list.split('"').skip(1).step_by(2).collect()
+            })
+            .collect();
+        for p in [Provider::Gdrive, Provider::Dropbox] {
+            assert!(core.contains(account_url(p)), "{}", account_url(p));
+            assert!(
+                lists.contains(&meta(p).scopes.to_vec()),
+                "{:?}",
+                meta(p).scopes
+            );
+        }
+        // Asking Dropbox which account signed in needs this; it grants only the scopes asked for.
+        assert!(meta(Provider::Dropbox)
+            .scopes
+            .contains(&"account_info.read"));
     }
 
     #[test]
@@ -758,7 +856,7 @@ mod tests {
             200,
             r#"{"access_token":"AT","refresh_token":"RT","expires_in":3599}"#,
         )]);
-        let refresh = block_on(exchange(
+        let tokens = block_on(exchange(
             Provider::Gdrive,
             &url,
             "CODE",
@@ -766,7 +864,8 @@ mod tests {
             "http://127.0.0.1:9/",
         ))
         .unwrap();
-        assert_eq!(*refresh, "RT");
+        assert_eq!(*tokens.refresh, "RT");
+        assert_eq!(*tokens.access, "AT");
         let f = form(&seen.lock().unwrap()[0]);
         assert_eq!(f["grant_type"], "authorization_code");
         assert_eq!(f["code"], "CODE");
@@ -794,15 +893,82 @@ mod tests {
     #[test]
     fn exchange_without_refresh_token_fails() {
         let (url, _) = fake_token_server(vec![(200, r#"{"access_token":"AT"}"#)]);
-        let err = block_on(exchange(
+        let Err(err) = block_on(exchange(
             Provider::Gdrive,
             &url,
             "C",
             "V",
             "http://127.0.0.1:9/",
-        ))
-        .unwrap_err();
+        )) else {
+            panic!("no refresh token should fail")
+        };
         assert!(err.contains("didn't return a refresh token"), "{err}");
+    }
+
+    #[test]
+    fn exchange_without_access_token_fails() {
+        let (url, _) = fake_token_server(vec![(200, r#"{"refresh_token":"RT"}"#)]);
+        assert!(block_on(exchange(
+            Provider::Gdrive,
+            &url,
+            "C",
+            "V",
+            "http://127.0.0.1:9/"
+        ))
+        .is_err());
+    }
+
+    #[test]
+    fn account_is_asked_of_each_provider_with_the_access_token() {
+        use super::test_support::fake_server;
+        for (p, method, reply, expected) in [
+            (
+                Provider::Gdrive,
+                "GET ",
+                r#"{"user":{"emailAddress":"alice@example.com","displayName":"Alice"}}"#,
+                "alice@example.com",
+            ),
+            (
+                Provider::Gdrive,
+                "GET ",
+                r#"{"user":{"displayName":"Alice"}}"#,
+                "Alice",
+            ),
+            (
+                Provider::Dropbox,
+                "POST ",
+                r#"{"email":"bob@example.com","name":{"display_name":"Bob"}}"#,
+                "bob@example.com",
+            ),
+            (
+                Provider::Dropbox,
+                "POST ",
+                r#"{"email":" ","name":{"display_name":"Bob"}}"#,
+                "Bob",
+            ),
+        ] {
+            let (url, _, heads) = fake_server(vec![(200, reply)]);
+            assert_eq!(block_on(account(p, &url, "AT")).unwrap(), expected);
+            let head = heads.lock().unwrap()[0].to_ascii_lowercase();
+            assert!(head.starts_with(&method.to_ascii_lowercase()), "{head}");
+            assert!(head.contains("authorization: bearer at"), "{head}");
+        }
+    }
+
+    #[test]
+    fn an_account_with_no_name_or_a_refused_lookup_fails() {
+        for (status, reply) in [
+            (200, r#"{"user":{}}"#),
+            (200, r#"{"user":{"emailAddress":""}}"#),
+            (200, "not json"),
+            (401, r#"{"user":{"emailAddress":"a@example.com"}}"#),
+        ] {
+            let (url, _) = fake_token_server(vec![(status, reply)]);
+            assert_eq!(
+                block_on(account(Provider::Gdrive, &url, "AT")).unwrap_err(),
+                ACCOUNT_UNKNOWN
+            );
+        }
     }
 
     #[test]

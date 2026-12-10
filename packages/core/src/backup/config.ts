@@ -60,6 +60,8 @@ export interface BackupTargetConfig {
 	frequency: BackupFrequency;
 	keep: number;
 	creds: TargetCreds; // VEK-wrapped secret fields, or a marker that the OS holds them
+	/** The account a one-click sign-in was approved for, as its provider names it. */
+	account?: string;
 	/** Adopted from the pre-per-vault device-global list, so its snapshots keep the old shared
 	 * folder layout (see targetPrefixFor). Cleared once the user picks a folder for this vault. */
 	sharedFolder?: boolean;
@@ -78,6 +80,34 @@ export interface BackupTargetConfig {
 	 * `lastBackupAt`, which a failure deliberately does not advance and which a target that has
 	 * never succeeded does not have at all. */
 	failedAt?: number;
+}
+
+/**
+ * A one-click sign-in waiting for the user to approve the account it names. Nothing is backed up
+ * with it until then: a sign-in's code is bound to its state and PKCE challenge, both readable in
+ * the consent URL, and never to who signed in. `targetId` is the target a Reconnect is for.
+ */
+export interface PendingSignIn {
+	provider: "dropbox" | "gdrive";
+	account: string;
+	targetId?: string;
+}
+
+/** `list` with an approved sign-in applied: target `id` gets the new credentials and account, or,
+ * with no such target, is added for them. */
+export function applySignIn(
+	list: BackupTargetConfig[],
+	id: string,
+	signIn: { provider: PendingSignIn["provider"]; account: string; creds: TargetCreds },
+): BackupTargetConfig[] {
+	const { provider, account, creds } = signIn;
+	if (list.some((t) => t.id === id)) {
+		return list.map((t) => (t.id === id ? { ...t, creds, account, lastError: undefined } : t));
+	}
+	return [
+		...list,
+		{ id, providerId: provider, provider, frequency: "daily", keep: 30, creds, account },
+	];
 }
 
 /** What one target's backup attempt produced: a vault hash on success, a message on failure. */
