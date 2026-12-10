@@ -29,6 +29,7 @@ import { startBackupSchedule } from "./backup";
 import { forgetEmptyVaults } from "./empty-vaults";
 import { forwardConsoleToLog } from "./log-forward";
 import { installNativeWebRtc } from "./native-webrtc";
+import { openLinksInBrowser } from "./open-links";
 import { initMailbox } from "./sync/mailbox";
 import { initRosterSync } from "./sync/roster";
 import { endInviteOnLock } from "./sync/transport";
@@ -42,6 +43,7 @@ if (import.meta.env.DEV && import.meta.env.VITE_E2E_BRIDGE === "1") void import(
 // Decrypted attachment copies (opened in another app) are deleted at startup and on every lock,
 // so none outlives the session it was opened in. See ./adapters/files.ts.
 startOpenedCopySweeps();
+openLinksInBrowser();
 
 const platform: Platform = {
 	target: "desktop",

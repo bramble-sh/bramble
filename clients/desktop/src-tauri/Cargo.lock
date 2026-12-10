@@ -580,6 +580,7 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "open",
  "p256 0.13.2",
  "p384 0.13.1",
  "p521",

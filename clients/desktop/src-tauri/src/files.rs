@@ -903,16 +903,16 @@ pub fn files_open(
     let copy = ops::open_copy(
         &root, &cache, &vault_id, &hash, &token, &name, &wrapped_fek, &fek_iv, &nonce_prefix,
     )?;
-    let opener = window.app_handle().opener();
     if !ops::opens_directly(&copy)? {
-        opener
+        window
+            .app_handle()
+            .opener()
             .reveal_item_in_dir(&copy)
             .map_err(|e| format!("show attachment: {e}"))?;
         return Ok(Presented::Shown);
     }
-    let copy = copy.to_str().ok_or("copy path is not valid UTF-8")?.to_owned();
-    opener
-        .open_path(copy, None::<&str>)
+    let copy = copy.to_str().ok_or("copy path is not valid UTF-8")?;
+    crate::host_open::open_path(window.app_handle(), copy)
         .map_err(|e| format!("open attachment: {e}"))?;
     Ok(Presented::Opened)
 }

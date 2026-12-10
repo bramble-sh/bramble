@@ -126,6 +126,9 @@ tempfile = "3"
 # poll(2) for the link socket's listener, and the peer's audit token on macOS. Already in the tree.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+# The launchers tauri-plugin-opener runs, for opening links from an AppImage (src/host_open.rs).
+# Already in the tree via that plugin.
+open = "5"
 
 # The macOS launch agent's tests run on Linux too, where nothing else needs the crate.
 [target.'cfg(unix)'.dev-dependencies]

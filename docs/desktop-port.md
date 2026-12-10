@@ -987,11 +987,23 @@ re-signs the result, because the bundler's signature covers the bytes before the
 | Drop `libcups.so.2` and the cups print backend | The only bundled library needing `GLIBC_2.36`, which is above the floor everything else holds. The app has no print feature, so it buys nothing and costs the oldest distribution |
 | Add `libharfbuzz.so.0` | linuxdeploy's excludelist keeps harfbuzz out but bundles pango, and bookworm's pango calls harfbuzz 4.0+. On Ubuntu 22.04 (harfbuzz 2.7.4) that is `undefined symbol: hb_ot_layout_get_horizontal_baseline_tag_for_script` at startup, before any window |
 | Add `libfreetype.so.6` | The excludelist keeps FreeType out too, but WebKit's Skia is compiled against bookworm's 2.12 headers, and 2.13 changed the color glyph structs (`FT_ColorStop.stop_offset` went from 2 bytes to 8, `FT_ColorStopIterator` grew a field). Skia keeps an `FT_ColorStop` on its stack and a host's 2.13+ writes past it, so the page process aborts with `stack smashing detected` the first time it draws a COLRv1 gradient glyph. On Fedora that is any emoji, the `⚠` on the setup screen first: the window freezes, then goes white |
-| Add bookworm's CBDT Noto Color Emoji, and a hook that selects it | 2.12 cannot read Fedora's COLRv1 Noto Color Emoji at all, so with the bundled FreeType every emoji there is blank, and pairing shows its SAS as emoji. `apprun-hooks/bramble-fontconfig.sh` sets `FONTCONFIG_FILE` to a config that includes the host's `/etc/fonts/fonts.conf`, adds the bundled font, and rejects every other color font. It stands down when the host has no `/etc/fonts/fonts.conf` or the user set `FONTCONFIG_FILE`. Like the GTK hook's variables, it is inherited by anything the app launches |
+| Add bookworm's CBDT Noto Color Emoji, and a hook that selects it | 2.12 cannot read Fedora's COLRv1 Noto Color Emoji at all, so with the bundled FreeType every emoji there is blank, and pairing shows its SAS as emoji. `apprun-hooks/bramble-fontconfig.sh` sets `FONTCONFIG_FILE` to a config that includes the host's `/etc/fonts/fonts.conf`, adds the bundled font, and rejects every other color font. It stands down when the host has no `/etc/fonts/fonts.conf` or the user set `FONTCONFIG_FILE`. Like the GTK hook's variables, it is kept from what the app launches (below) |
 
 The blank window is not Wayland-specific: it reproduces under X11 too, and on Arch, Fedora 44 and
 Ubuntu 26.04. The other Wayland libraries (`-cursor`, `-egl`, `-server`) stay bundled, because
 Mesa asks them for nothing the bundled versions lack.
+
+Nothing the app launches may inherit the bundle. AppRun puts the mount at the front of `PATH`,
+`LD_LIBRARY_PATH`, `XDG_DATA_DIRS` and more, and points `PYTHONHOME`, the GTK variables and
+`FONTCONFIG_FILE` into it, so a host program started with that environment loads our libraries:
+Plasma 6's `kde-open` segfaulted in the bundled `libxkbcommon` whenever a website link was clicked
+(#341). Links and attachments therefore open through `src-tauri/src/host_open.rs`, which inside an
+AppImage gives the launcher the environment with every entry under `APPDIR` removed, and the
+runtime's own variables and the forced `GTK_THEME` unset. The vault window's links reach it through
+`src/open-links.ts` instead of the opener plugin's click handler. Revealing a file goes over D-Bus,
+so it never inherited anything. Checked with the 0.25.1 AppImage's real environment on Fedora 45
+(Qt 6.11, libxkbcommon 1.13): `kde-open` dies on SIGSEGV with it, and after the filter behaves as
+it does with a clean environment.
 
 Checked under Xvfb on Ubuntu 26.04 (Mesa 26, wayland 1.24) and Ubuntu 22.04 (glibc 2.35, harfbuzz
 2.7.4), which is the floor `test:apt` claims: the stock AppImage aborts on the first and fails to

@@ -13,6 +13,7 @@ mod biometric;
 mod crypto;
 mod display;
 mod files;
+mod host_open;
 mod i18n;
 mod index_store;
 // Shared with the proxy binary through `#[path]`, like socket_addr: both ends have to agree on
@@ -149,7 +150,12 @@ pub fn run() {
     let builder = builder
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init());
+        // Links go through host_open::open_link instead of the plugin's click handler (#341).
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        );
 
     #[cfg(not(target_os = "macos"))]
     let builder = builder.plugin(autostart::plugin());
@@ -312,6 +318,7 @@ pub fn run() {
             tray_theme,
             hide_to_tray,
             quit_app,
+            host_open::open_link,
             #[cfg(target_os = "macos")]
             otpauth::totp_handoff_take,
             files::files_pick,

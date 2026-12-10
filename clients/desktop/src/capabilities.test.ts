@@ -5,14 +5,10 @@ import autoLockSource from "./auto-lock.ts?raw";
 import panelSource from "./spotlight.tsx?raw";
 
 describe("the main window's permissions", () => {
-	it("may open web links in the browser", () => {
-		// tauri-plugin-opener sends every target="_blank" link to open_url, which refuses a URL
-		// outside a granted scope: without one, "Add time" and the issues link open nothing.
+	it("opens links only through the app's open_link", () => {
+		// It takes web links alone and starts the browser outside an AppImage's environment (#341).
 		const { permissions } = JSON.parse(raw) as { permissions: unknown[] };
-		expect(permissions).toContainEqual({
-			identifier: "opener:allow-open-url",
-			allow: expect.arrayContaining([{ url: "https://*" }]),
-		});
+		expect(JSON.stringify(permissions)).not.toContain("opener:");
 	});
 
 	it("may not open a save panel itself", () => {

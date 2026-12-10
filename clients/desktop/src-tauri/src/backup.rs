@@ -510,10 +510,7 @@ pub async fn backup_oauth_connect(
         if let Ok(path) = std::env::var("BRAMBLE_E2E_OAUTH_URL_FILE") {
             return std::fs::write(path, url).map_err(|e| format!("sign-in url: {e}"));
         }
-        use tauri_plugin_opener::OpenerExt;
-        app.opener()
-            .open_url(url, None::<&str>)
-            .map_err(|e| format!("open the browser: {e}"))
+        crate::host_open::open_url(&app, &url).map_err(|e| format!("open the browser: {e}"))
     };
     let tokens = connect_with(
         &PENDING_SIGN_IN,
