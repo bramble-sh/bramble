@@ -546,6 +546,21 @@ second, Developer-role key for the runner rather than handing it this one.
    Then the same dispatch without it, which uploads a one-off build and touches no version, no
    commit and no tag.
 
+**When the certificates token is renewed**, the only place it lives is
+`MATCH_GIT_BASIC_AUTHORIZATION` in the `ios-release` environment, and it goes in encoded as in step
+3, not as the bare token. The `gh` token used day to day can't write environment secrets
+(`gh secret set --env ios-release` stops at `HTTP 403: Resource not accessible by personal access
+token`), so use the web form: Repository settings -> Environments -> `ios-release`. With the new
+token copied, this swaps the clipboard for the encoded value without printing either:
+
+```sh
+printf '<you>:%s' "$(pbpaste)" | base64 | tr -d '\n' | pbcopy
+```
+
+Paste that, then run `check_only` (step 5). A 401 or 403 in "Check the credentials and identities"
+means the value was pasted unencoded, or the renewed token lost *Contents: Read* on the
+certificates repository.
+
 **The Xcode version is pinned in the workflow, and has to be.** The app calls
 AuthenticationServices APIs that exist only in the 26.4 SDK, so an image whose default is older
 cannot compile it: the first run of this workflow died on
