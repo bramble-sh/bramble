@@ -638,7 +638,7 @@ fn inflate(gz: &[u8], max: u64) -> Res<Zeroizing<Vec<u8>>> {
 /// Record the attachment an entry's `<Binary>` names: `name` on the innermost entry, by `Ref`.
 fn push_binary_ref(
     value: &quick_xml::events::BytesStart,
-    name: &str,
+    name: String,
     entry_stack: &mut [(Vec<OutString>, Vec<OutBinary>)],
 ) -> Res<()> {
     // Without the duplicate-name check, which costs the square of a tag's attribute count.
@@ -650,10 +650,7 @@ fn push_binary_ref(
         .and_then(|a| std::str::from_utf8(&a.value).ok()?.parse::<u32>().ok())
         .ok_or(KdbxError::Corrupt("attachment reference"))?;
     if let Some(frame) = entry_stack.last_mut() {
-        frame.1.push(OutBinary {
-            name: name.to_owned(),
-            index,
-        });
+        frame.1.push(OutBinary { name, index });
     }
     Ok(())
 }
@@ -722,7 +719,7 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
                 b"Entry" => entry_stack.push((Vec::new(), Vec::new())),
                 b"Binary" if !entry_stack.is_empty() => in_binary = true,
                 b"Value" if in_binary => {
-                    push_binary_ref(&e, &cur_key, &mut entry_stack)?;
+                    push_binary_ref(&e, std::mem::take(&mut cur_key), &mut entry_stack)?;
                     mode = Mode::None;
                 }
                 b"History" => history_depth += 1,
@@ -765,7 +762,7 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
             }
             // `<Value Ref="0"/>`, the way KeePass writes an entry's reference to an attachment.
             Ok(Event::Empty(e)) if in_binary && e.name().as_ref() == b"Value" => {
-                push_binary_ref(&e, &cur_key, &mut entry_stack)?;
+                push_binary_ref(&e, std::mem::take(&mut cur_key), &mut entry_stack)?;
             }
             Ok(Event::End(e)) => match e.name().as_ref() {
                 b"Binary" => in_binary = false,
@@ -776,11 +773,12 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
                         stream.apply_keystream(&mut raw);
                         String::from_utf8(raw).map_err(|_| KdbxError::Corrupt("protected utf8"))?
                     } else {
-                        cur_val.clone()
+                        std::mem::take(&mut cur_val)
                     };
+                    // Moved, not copied: a key goes to one value, however many follow it.
                     if let Some(frame) = entry_stack.last_mut() {
                         frame.0.push(OutString {
-                            key: cur_key.clone(),
+                            key: std::mem::take(&mut cur_key),
                             value,
                             protected,
                         });
@@ -794,7 +792,7 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
                             if !cur_val.is_empty() {
                                 frame.0.push(OutString {
                                     key: TAGS_KEY.to_string(),
-                                    value: cur_val.clone(),
+                                    value: std::mem::take(&mut cur_val),
                                     protected: false,
                                 });
                             }
@@ -1545,6 +1543,26 @@ mod tests {
     }
     fn titles(entries: &[OutEntry]) -> Vec<&str> {
         entries.iter().filter_map(|e| field(e, "Title")).collect()
+    }
+
+    #[test]
+    fn a_key_goes_to_one_value_however_many_follow_it() {
+        let key = "k".repeat(1000);
+        let body = format!(
+            "<Entry><String><Key>{key}</Key>{}</String>\
+             <Binary><Key>{key}</Key>{}</Binary><Binary><Key>{key}</Key>{}</Binary></Entry>",
+            "<Value>v</Value>".repeat(100),
+            "<Value Ref=\"0\"/>".repeat(100),
+            "<Value Ref=\"0\"></Value>".repeat(100),
+        );
+        let entries = inner(&in_groups(&[], &body)).unwrap();
+        let e = &entries[0];
+        let held: usize = e.strings.iter().map(|s| s.key.len() + s.value.len()).sum::<usize>()
+            + e.binaries.iter().map(|b| b.name.len()).sum::<usize>();
+        assert!(held <= 3 * key.len() + 100, "{held} bytes held");
+        assert_eq!(e.strings[0].key, key);
+        assert_eq!(e.binaries[0].name, key);
+        assert_eq!(e.binaries[100].name, key);
     }
 
     #[test]
