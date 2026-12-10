@@ -76,7 +76,8 @@ test("the built phone app runs under its policy, which stops injected scripts", 
 	expect(await violations(page)).toEqual([]);
 
 	// What an injected page could try. `.invalid` never resolves, so what the policy allows (a
-	// relay's wss:, a backup host's https:) goes nowhere, and only what it stops is reported.
+	// relay's wss:, or ws: and http: for one run without TLS, a backup host's https:) goes nowhere,
+	// and only what it stops is reported.
 	const at = page.url();
 	await page.evaluate(() => {
 		const far = "https://elsewhere.invalid";
@@ -101,6 +102,8 @@ test("the built phone app runs under its policy, which stops injected scripts", 
 		void fetch("http://elsewhere.invalid/plain").catch(() => {});
 		void fetch(`${far}/backup`).catch(() => {});
 		new WebSocket("wss://elsewhere.invalid/relay").onerror = () => {};
+		// A relay someone runs without TLS.
+		new WebSocket("ws://elsewhere.invalid/relay").onerror = () => {};
 		void new FontFace("far", `url(${far}/f.woff2)`).load().catch(() => {});
 		const form = document.createElement("form");
 		form.action = `${far}/`;
@@ -111,7 +114,6 @@ test("the built phone app runs under its policy, which stops injected scripts", 
 		.poll(async () => (await violations(page)).sort())
 		.toEqual([
 			"base-uri https://elsewhere.invalid/",
-			"connect-src http://elsewhere.invalid/plain",
 			"font-src https://elsewhere.invalid/f.woff2",
 			"form-action https://elsewhere.invalid/?",
 			`frame-src ${APP_URL}/frame`,

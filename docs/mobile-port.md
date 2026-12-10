@@ -815,8 +815,9 @@ is a later additive feature on top of this plumbing.
 - **Content-Security-Policy.** A build's `index.html` carries one as its first `<meta>`
   (`clients/mobile/scripts/vite-csp.mjs`; `vite dev` has none, as React's refresh preamble is
   inline). `script-src` is `'self'` plus `'wasm-unsafe-eval'` for a browser running the build, so
-  injected markup runs nothing. `connect-src` is `'self' https: wss:`, like the desktop's: the
-  relay is user-set, so no host list. Capacitor's bridge isn't blocked: iOS and current Android
+  injected markup runs nothing. `connect-src` is `'self' https: wss: http: ws:`: the relay is
+  user-set, so no host list, and `ws:` and `http:` keep a relay run without TLS reachable, with its
+  ICE servers (the on-device tests' local relay is one). Capacitor's bridge isn't blocked: iOS and current Android
   WebViews add it as a user script, and older Android WebViews write it in right after `<head>`,
   before the policy. Core's schemas are built jitless (`packages/core/src/zod.ts`), as Zod's JIT
   probe calls `new Function`, which the policy reports. `e2e/sync/mobile-csp.spec.ts` builds the
