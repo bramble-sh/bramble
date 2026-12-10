@@ -175,8 +175,8 @@ classical key agreement.
 
 ## Session resume
 
-After Chrome kills the service worker, the offscreen document caches the VEK in
-`chrome.storage.session` and re-injects it via `unlock_with_vek`, so the user
+The background keeps each open vault's VEK in `chrome.storage.session` (`vek-store.ts`)
+and sends it with every crypto op, so when Chrome kills the service worker the user
 does not retype their password. See [auth-and-unlock.md](auth-and-unlock.md) and
 [storage.md](storage.md).
 

@@ -100,7 +100,7 @@ ever absent. Firefox unaffected (in-process).
 **Tests:** listener rejects `{origin:"https://evil.com", tab:{…}}`, accepts extension origin;
 `extensionOnly` returns `forbidden` for a content-script sender per wrapped type.
 **Note:** `CRYPTO_EXPORT_VEK` stays (used by keep-unlocked/biometric, crypto.ts:104) but is now
-reachable only from the extension origin.
+reachable only from the extension origin. (Removed 2026-12-10: it had no callers left.)
 
 **Graceful failure handling (regression safety).** The dangerous failure of this fix is not
 rejecting an attacker; it is *wrongly rejecting a legitimate extension sender* and bricking
