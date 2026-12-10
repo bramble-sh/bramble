@@ -48,12 +48,21 @@ fn appimage_mount() -> Option<String> {
     (dir.len() > 1).then(|| dir.to_owned())
 }
 
-/// As `open::that_detached`, with `mount` taken out of the launcher's environment.
+/// As `open::that_detached`, with `mount` taken out of the launcher's environment and working
+/// directory.
 #[cfg(unix)]
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn spawn_on_host(target: impl AsRef<std::ffi::OsStr>, mount: &str) -> Result<(), String> {
+    use std::os::unix::process::CommandExt;
     use std::process::Stdio;
     let env = host_env(std::env::vars_os(), mount);
+    let dir = std::env::current_dir().ok().and_then(|cwd| {
+        host_dir(
+            &cwd,
+            mount,
+            [std::env::var_os("OWD"), std::env::var_os("HOME")],
+        )
+    });
     let mut last = None;
     for mut command in open::commands(target) {
         command
@@ -62,6 +71,19 @@ fn spawn_on_host(target: impl AsRef<std::ffi::OsStr>, mount: &str) -> Result<(),
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
+        if let Some(dir) = &dir {
+            command.current_dir(dir);
+        }
+        // Its own session, so a terminal's Ctrl+C or hangup that ends us leaves the browser.
+        // SAFETY: setsid is async-signal-safe, the only kind of call allowed after fork.
+        unsafe {
+            command.pre_exec(|| {
+                if libc::setsid() == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
         match command.spawn() {
             Ok(mut child) => {
                 std::thread::spawn(move || child.wait());
@@ -73,8 +95,28 @@ fn spawn_on_host(target: impl AsRef<std::ffi::OsStr>, mount: &str) -> Result<(),
     Err(last.map_or_else(|| "no launcher".into(), |e| e.to_string()))
 }
 
+/// Where the launcher starts when we run inside the mount, as AppImageKit's AppRun has us do: a
+/// browser left there keeps the mount busy after we quit. The first of `dirs` that exists, or /.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn host_dir(
+    cwd: &std::path::Path,
+    mount: &str,
+    dirs: impl IntoIterator<Item = Option<OsString>>,
+) -> Option<std::path::PathBuf> {
+    if !cwd.starts_with(mount) {
+        return None;
+    }
+    let dir = dirs
+        .into_iter()
+        .flatten()
+        .map(std::path::PathBuf::from)
+        .find(|d| d.is_dir() && !d.starts_with(mount));
+    Some(dir.unwrap_or_else(|| "/".into()))
+}
+
 /// `vars` without the AppImage: entries under `mount` leave every list, a variable left empty
-/// goes, and so do the runtime's own variables and the theme its GTK hook forces.
+/// goes, and so do the runtime's own variables and the theme its GTK hook forces. XDG_DATA_DIRS
+/// left with only the hook's /usr/share was unset on the host, so it gets the spec's default.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn host_env(
     vars: impl IntoIterator<Item = (OsString, OsString)>,
@@ -98,6 +140,9 @@ fn host_env(
                 .split(':')
                 .filter(|entry| !entry.is_empty() && !inside(entry))
                 .collect();
+            if key == "XDG_DATA_DIRS" && matches!(kept[..], ["/usr/share" | "/usr/share/"]) {
+                return Some((key, "/usr/local/share:/usr/share".into()));
+            }
             (!kept.is_empty()).then(|| (key, kept.join(":").into()))
         })
         .collect()
@@ -177,6 +222,36 @@ mod tests {
         }
         assert_eq!(get(&vars, "HOME"), Some("/home/me"));
         assert_eq!(get(&vars, "WAYLAND_DISPLAY"), Some("wayland-0"));
+    }
+
+    #[test]
+    fn gives_a_host_without_data_dirs_the_default() {
+        let vars = host_env(
+            env(&[(
+                "XDG_DATA_DIRS",
+                &format!("{MOUNT}/usr/share/:{MOUNT}/usr/share:/usr/share:"),
+            )]),
+            MOUNT,
+        );
+        assert_eq!(
+            get(&vars, "XDG_DATA_DIRS"),
+            Some("/usr/local/share:/usr/share")
+        );
+    }
+
+    #[test]
+    fn starts_the_launcher_outside_the_mount() {
+        let home = tempfile::tempdir().unwrap();
+        let home_dir = || Some(OsString::from(home.path()));
+        let inside = std::path::PathBuf::from(format!("{MOUNT}/usr"));
+        assert_eq!(
+            host_dir(&inside, MOUNT, [Some("/no/such/dir".into()), home_dir()]),
+            Some(home.path().to_path_buf())
+        );
+        assert_eq!(host_dir(&inside, MOUNT, [None, None]), Some("/".into()));
+        assert_eq!(host_dir(home.path(), MOUNT, [home_dir()]), None);
+        let lookalike = std::path::PathBuf::from(format!("{MOUNT}-other"));
+        assert_eq!(host_dir(&lookalike, MOUNT, [home_dir()]), None);
     }
 
     #[test]
