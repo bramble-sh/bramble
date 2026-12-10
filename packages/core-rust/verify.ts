@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import init, {
 	decrypt_entry,
@@ -29,7 +29,7 @@ import init, {
 const wasmBytes = readFileSync(
 	new URL("../../clients/extension/public/wasm/vault_crypto_bg.wasm", import.meta.url),
 );
-await init({ module_or_path: wasmBytes });
+const { memory } = await init({ module_or_path: wasmBytes });
 
 const assertEq = (label: string, a: unknown, b: unknown) => {
 	if (a !== b) throw new Error(`${label}: expected ${b}, got ${a}`);
@@ -192,6 +192,27 @@ assertEq(
 console.log("rotate_vek refuses to run on a locked vault");
 lock();
 expectThrow("rotate_vek locked", () => rotate_vek());
+
+console.log("lock leaves no copy of a VEK in memory");
+// Matched by its tail: freeing a block overwrites the start of it. Scanned straight after the
+// lock, since any other op could write over a copy that was left behind.
+const inMemory = (bytes: Uint8Array) =>
+	Buffer.from(memory.buffer).includes(bytes.subarray(bytes.length - 16));
+const cachedVek = randomBytes(32);
+const cachedB64 = cachedVek.toString("base64");
+unlock_with_vek(cachedB64);
+assertEq("the scan finds a loaded VEK", inMemory(cachedVek), true);
+lock();
+assertEq("unlock_with_vek: no raw copy", inMemory(cachedVek), false);
+assertEq("unlock_with_vek: no base64 copy", inMemory(Buffer.from(cachedB64)), false);
+const freshVek = Buffer.from(generate_vek(), "base64");
+lock();
+assertEq("generate_vek: no raw copy", inMemory(freshVek), false);
+unlock_with_vek(cachedB64);
+const nextVek = Buffer.from(rotate_vek(), "base64");
+lock();
+assertEq("rotate_vek: no raw copy", inMemory(nextVek), false);
+assertEq("rotate_vek: no copy of the old VEK", inMemory(cachedVek), false);
 
 // File attachments through the wasm-bindgen classes the extension's host drives. The property
 // that matters is the one the host's atomicity rests on: the VEK is used by the constructor and
