@@ -75,7 +75,11 @@ export function QuickAccessShortcutRow() {
 							aria-label={
 								recording ? t`Press the new shortcut` : t`Change the Quick Access shortcut`
 							}
-							onClick={() => setRecording(true)}
+							onClick={(e) => {
+								// WebKit on macOS doesn't focus a clicked button, so its keys went to the page (#326).
+								e.currentTarget.focus();
+								setRecording(true);
+							}}
 							onKeyDown={recording ? record : undefined}
 							onBlur={() => setRecording(false)}
 						>

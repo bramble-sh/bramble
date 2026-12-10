@@ -37,6 +37,18 @@ describe("Quick Access shortcut (#227)", () => {
 		await waitFor(() => expect(set).toHaveBeenCalledExactlyOnceWith("Ctrl+Alt+K"));
 	});
 
+	it("hears the keys when a click doesn't focus the button, as in WebKit on macOS (#326)", async () => {
+		const { set } = mount("CmdOrCtrl+Shift+Space");
+		(document.activeElement as HTMLElement | null)?.blur();
+		fireEvent.click(await change());
+		fireEvent.keyDown(document.activeElement ?? document.body, {
+			code: "Space",
+			key: " ",
+			altKey: true,
+		});
+		await waitFor(() => expect(set).toHaveBeenCalledExactlyOnceWith("Alt+Space"));
+	});
+
 	it("keeps the old one and says so when the keys can't be used", async () => {
 		const set = vi.fn(async () => {
 			throw new Error("HotKey already registered");
