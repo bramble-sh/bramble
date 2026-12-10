@@ -13,7 +13,7 @@
 //!
 //! See docs/desktop-port.md.
 
-use vault_crypto::{handshake, nostr, pake, roster_sig, CryptoError};
+use vault_crypto::{handshake, nostr, pake, roster_sig, short_code_kem, CryptoError};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -201,4 +201,32 @@ pub fn sync_pairing_pake_finish(session_id: u32, peer_message_b64: String) -> Cm
 #[tauri::command]
 pub fn sync_pairing_pake_verify(session_id: u32, peer_tag_b64: String) -> CmdResult<bool> {
     map(pake::pairing_pake_verify(session_id, peer_tag_b64))
+}
+
+// The short code's ML-KEM seal, keyed by the courier's session.
+#[tauri::command]
+pub fn sync_short_code_kem_keypair(session_id: u32) -> CmdResult<String> {
+    map(short_code_kem::short_code_kem_keypair(session_id))
+}
+
+#[tauri::command]
+pub fn sync_short_code_kem_seal(
+    session_id: u32,
+    ek_b64: String,
+    plaintext: String,
+) -> CmdResult<short_code_kem::KemSeal> {
+    map(short_code_kem::short_code_kem_seal(
+        session_id, ek_b64, plaintext,
+    ))
+}
+
+#[tauri::command]
+pub fn sync_short_code_kem_open(
+    session_id: u32,
+    kem_b64: String,
+    sealed_b64: String,
+) -> CmdResult<String> {
+    map(short_code_kem::short_code_kem_open(
+        session_id, kem_b64, sealed_b64,
+    ))
 }

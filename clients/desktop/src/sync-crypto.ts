@@ -134,6 +134,16 @@ export const desktopSyncCrypto = {
 		invoke("sync_pairing_pake_finish", { sessionId, peerMessageB64 }),
 	pairing_pake_verify: (sessionId: number, peerTagB64: string): Promise<boolean> =>
 		invoke("sync_pairing_pake_verify", { sessionId, peerTagB64 }),
+	short_code_kem_keypair: (sessionId: number): Promise<string> =>
+		invoke("sync_short_code_kem_keypair", { sessionId }),
+	short_code_kem_seal: (
+		sessionId: number,
+		ekB64: string,
+		plaintext: string,
+	): Promise<{ kem: string; sealed: string }> =>
+		invoke("sync_short_code_kem_seal", { sessionId, ekB64, plaintext }),
+	short_code_kem_open: (sessionId: number, kemB64: string, sealedB64: string): Promise<string> =>
+		invoke("sync_short_code_kem_open", { sessionId, kemB64, sealedB64 }),
 };
 
 export type DesktopSyncCrypto = typeof desktopSyncCrypto;

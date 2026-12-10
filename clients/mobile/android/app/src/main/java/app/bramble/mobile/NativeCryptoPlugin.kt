@@ -706,6 +706,37 @@ class NativeCryptoPlugin : Plugin() {
         }
     }
 
+    // --- the short code's ML-KEM seal, keyed by the courier's session ---
+
+    @PluginMethod
+    fun shortCodeKemKeypair(call: PluginCall) {
+        val sid = u32(call, "sessionId") ?: return
+        call.runCrypto {
+            call.resolve(JSObject().put("value", uniffi.vault_crypto.shortCodeKemKeypair(sid)))
+        }
+    }
+
+    @PluginMethod
+    fun shortCodeKemSeal(call: PluginCall) {
+        val sid = u32(call, "sessionId") ?: return
+        val ek = str(call, "ekB64") ?: return
+        val plaintext = str(call, "plaintext") ?: return
+        call.runCrypto {
+            val s = uniffi.vault_crypto.shortCodeKemSeal(sid, ek, plaintext)
+            call.resolve(JSObject().put("value", JSObject().put("kem", s.kem).put("sealed", s.sealed)))
+        }
+    }
+
+    @PluginMethod
+    fun shortCodeKemOpen(call: PluginCall) {
+        val sid = u32(call, "sessionId") ?: return
+        val kem = str(call, "kemB64") ?: return
+        val sealed = str(call, "sealedB64") ?: return
+        call.runCrypto {
+            call.resolve(JSObject().put("value", uniffi.vault_crypto.shortCodeKemOpen(sid, kem, sealed)))
+        }
+    }
+
     // --- file attachments (see docs/file-attachments.md) ---
     //
     // Path-based on purpose: a 100 MB attachment must never cross this bridge. The webview

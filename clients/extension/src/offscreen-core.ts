@@ -394,6 +394,13 @@ interface RosterSignWasm {
 	): string;
 	pairing_pake_finish(sessionId: number, peerMessageB64: string): string;
 	pairing_pake_verify(sessionId: number, peerTagB64: string): boolean;
+	short_code_kem_keypair(sessionId: number): string;
+	short_code_kem_seal(
+		sessionId: number,
+		ekB64: string,
+		plaintext: string,
+	): { kem: string; sealed: string };
+	short_code_kem_open(sessionId: number, kemB64: string, sealedB64: string): string;
 }
 
 /** Everything the offscreen host drives off the one wasm module: the vault-crypto surface plus the

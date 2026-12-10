@@ -66,6 +66,9 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		CAPPluginMethod(name: "pairingPakeStart", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "pairingPakeFinish", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "pairingPakeVerify", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "shortCodeKemKeypair", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "shortCodeKemSeal", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "shortCodeKemOpen", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "sealFile", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "scrubFile", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "resealFileMeta", returnType: CAPPluginReturnPromise),
@@ -628,6 +631,32 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		guard let sid = u32(call, "sessionId"), let tag = str(call, "peerTagB64") else { return }
 		do {
 			call.resolve(["value": try App.pairingPakeVerify(sessionId: sid, peerTagB64: tag)])
+		} catch { fail(call, error) }
+	}
+
+	// --- the short code's ML-KEM seal, keyed by the courier's session ---
+
+	@objc func shortCodeKemKeypair(_ call: CAPPluginCall) {
+		guard let sid = u32(call, "sessionId") else { return }
+		do {
+			call.resolve(["value": try App.shortCodeKemKeypair(sessionId: sid)])
+		} catch { fail(call, error) }
+	}
+
+	@objc func shortCodeKemSeal(_ call: CAPPluginCall) {
+		guard let sid = u32(call, "sessionId"), let ek = str(call, "ekB64"),
+			let plaintext = str(call, "plaintext") else { return }
+		do {
+			let s = try App.shortCodeKemSeal(sessionId: sid, ekB64: ek, plaintext: plaintext)
+			call.resolve(["value": ["kem": s.kem, "sealed": s.sealed]])
+		} catch { fail(call, error) }
+	}
+
+	@objc func shortCodeKemOpen(_ call: CAPPluginCall) {
+		guard let sid = u32(call, "sessionId"), let kem = str(call, "kemB64"),
+			let sealed = str(call, "sealedB64") else { return }
+		do {
+			call.resolve(["value": try App.shortCodeKemOpen(sessionId: sid, kemB64: kem, sealedB64: sealed)])
 		} catch { fail(call, error) }
 	}
 

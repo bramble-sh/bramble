@@ -60,7 +60,7 @@ import {
 	startMeshSession,
 } from "./peer-session";
 import { recvSecure, sendSecure } from "./secure-channel";
-import { serveShortCode } from "./short-code-courier";
+import { type ShortCodeKemWasm, serveShortCode } from "./short-code-courier";
 
 // Per-frame, and machine-speed only: handshake, introduction, continuation frames.
 const ENROLL_TIMEOUT_MS = 30_000;
@@ -99,7 +99,7 @@ class StaleCodeError extends Error {
 
 /** The XXpsk3 enrollment handshake exports. Returns are Awaitable so the native
  * plugin (async bridge) and the in-webview WASM module share one interface. */
-interface EnrollHandshakeWasm extends PumpWasm {
+interface EnrollHandshakeWasm extends PumpWasm, ShortCodeKemWasm {
 	handshake_enroll_initiator(
 		privB64: string,
 		pskB64: string,

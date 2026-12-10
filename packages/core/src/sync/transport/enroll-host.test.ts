@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { fakeCourierWasm, fakeRoom, sharedPake } from "../../test/short-code-fakes";
+import {
+	fakeCourierWasm,
+	fakeRoom,
+	fakeShortCodeKem,
+	sharedPake,
+} from "../../test/short-code-fakes";
 import { base64ToBytes, bytesToBase64 } from "../../util/bytes";
 import { decodeVaultBlob, findRecoverySlots } from "../../vault-format";
 import type { AdmissionRecord } from "../admission";
@@ -114,6 +119,7 @@ function fakePake() {
 function mockWasm(overrides: Partial<EnrollWasm> = {}): EnrollWasm {
 	return {
 		...fakePake(),
+		...fakeShortCodeKem(),
 		nostr_generate_key: () => ({ secretKey: "AA==", publicKey: "AA==" }),
 		nostr_sign: () => "AA==",
 		nostr_verify: () => true,

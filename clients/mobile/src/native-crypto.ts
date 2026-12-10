@@ -258,6 +258,17 @@ interface NativeCryptoPlugin {
 	}): Promise<{ value: string }>;
 	pairingPakeFinish(o: { sessionId: number; peerMessageB64: string }): Promise<{ value: string }>;
 	pairingPakeVerify(o: { sessionId: number; peerTagB64: string }): Promise<{ value: boolean }>;
+	shortCodeKemKeypair(o: { sessionId: number }): Promise<{ value: string }>;
+	shortCodeKemSeal(o: {
+		sessionId: number;
+		ekB64: string;
+		plaintext: string;
+	}): Promise<{ value: { kem: string; sealed: string } }>;
+	shortCodeKemOpen(o: {
+		sessionId: number;
+		kemB64: string;
+		sealedB64: string;
+	}): Promise<{ value: string }>;
 }
 
 const Native = registerPlugin<NativeCryptoPlugin>("NativeCrypto");
@@ -510,6 +521,13 @@ export const nativeSyncCrypto = {
 		(await Native.pairingPakeFinish({ sessionId, peerMessageB64 })).value,
 	pairing_pake_verify: async (sessionId: number, peerTagB64: string) =>
 		(await Native.pairingPakeVerify({ sessionId, peerTagB64 })).value,
+	// The short code's ML-KEM seal, keyed by the courier's session.
+	short_code_kem_keypair: async (sessionId: number) =>
+		(await Native.shortCodeKemKeypair({ sessionId })).value,
+	short_code_kem_seal: async (sessionId: number, ekB64: string, plaintext: string) =>
+		(await Native.shortCodeKemSeal({ sessionId, ekB64, plaintext })).value,
+	short_code_kem_open: async (sessionId: number, kemB64: string, sealedB64: string) =>
+		(await Native.shortCodeKemOpen({ sessionId, kemB64, sealedB64 })).value,
 };
 
 /** The full sync-transport crypto surface (vault crypto + handshake/nostr/roster), as implemented

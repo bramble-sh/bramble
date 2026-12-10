@@ -8,6 +8,9 @@ const native = vi.hoisted(() => ({
 	pairingPakeStart: vi.fn(async () => ({ value: "Y" })),
 	pairingPakeFinish: vi.fn(async () => ({ value: "T" })),
 	pairingPakeVerify: vi.fn(async () => ({ value: true })),
+	shortCodeKemKeypair: vi.fn(async () => ({ value: "EK" })),
+	shortCodeKemSeal: vi.fn(async () => ({ value: { kem: "C", sealed: "S" } })),
+	shortCodeKemOpen: vi.fn(async () => ({ value: "full" })),
 	unwrapVekPassword: vi.fn(async (): Promise<{ value: boolean }> => ({ value: true })),
 }));
 vi.mock("@capacitor/core", () => ({ registerPlugin: () => native }));
@@ -41,6 +44,28 @@ describe("native crypto: pairing exchange", () => {
 		});
 		expect(native.pairingPakeFinish).toHaveBeenCalledWith({ sessionId: 7, peerMessageB64: "peer" });
 		expect(native.pairingPakeVerify).toHaveBeenCalledWith({ sessionId: 7, peerTagB64: "tag" });
+	});
+});
+
+describe("native crypto: short code seal", () => {
+	it("sends the seal to the native plugin with named arguments and returns its value", async () => {
+		expect(await nativeSyncCrypto.short_code_kem_keypair(7)).toBe("EK");
+		expect(await nativeSyncCrypto.short_code_kem_seal(8, "EK", "full")).toEqual({
+			kem: "C",
+			sealed: "S",
+		});
+		expect(await nativeSyncCrypto.short_code_kem_open(7, "C", "S")).toBe("full");
+		expect(native.shortCodeKemKeypair).toHaveBeenCalledWith({ sessionId: 7 });
+		expect(native.shortCodeKemSeal).toHaveBeenCalledWith({
+			sessionId: 8,
+			ekB64: "EK",
+			plaintext: "full",
+		});
+		expect(native.shortCodeKemOpen).toHaveBeenCalledWith({
+			sessionId: 7,
+			kemB64: "C",
+			sealedB64: "S",
+		});
 	});
 });
 

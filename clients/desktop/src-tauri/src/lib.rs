@@ -507,6 +507,9 @@ pub fn run() {
             sync_crypto::sync_pairing_pake_start,
             sync_crypto::sync_pairing_pake_finish,
             sync_crypto::sync_pairing_pake_verify,
+            sync_crypto::sync_short_code_kem_keypair,
+            sync_crypto::sync_short_code_kem_seal,
+            sync_crypto::sync_short_code_kem_open,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

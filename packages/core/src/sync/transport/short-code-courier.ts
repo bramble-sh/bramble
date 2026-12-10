@@ -28,7 +28,18 @@ import {
 } from "./peer-session";
 import { recvSecure, type SecureWasm, sendSecure } from "./secure-channel";
 
-export interface CourierWasm extends PumpWasm, PakeWasm, NostrWasm, SecureWasm {
+/** The ML-KEM seal for the full code, in the crypto host. The decapsulation key stays there. */
+export interface ShortCodeKemWasm {
+	short_code_kem_keypair(sessionId: number): Awaitable<string>;
+	short_code_kem_seal(
+		sessionId: number,
+		ekB64: string,
+		plaintext: string,
+	): Awaitable<{ kem: string; sealed: string }>;
+	short_code_kem_open(sessionId: number, kemB64: string, sealedB64: string): Awaitable<string>;
+}
+
+export interface CourierWasm extends PumpWasm, PakeWasm, NostrWasm, SecureWasm, ShortCodeKemWasm {
 	handshake_generate_keypair(): Awaitable<{ privateKey: string; publicKey: string }>;
 	handshake_enroll_initiator(
 		privB64: string,

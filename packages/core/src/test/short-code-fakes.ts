@@ -7,6 +7,7 @@ import { makeChannel } from "../sync/transport/channel";
 import type { PeerSession } from "../sync/transport/mesh";
 import type { PeerSource } from "../sync/transport/peer-session";
 import type { CourierWasm } from "../sync/transport/short-code-courier";
+import { base64ToBytes, bytesToBase64 } from "../util/bytes";
 
 interface Member {
 	onPeer: (peer: PeerSession) => void;
@@ -97,6 +98,51 @@ export function sharedPake() {
 	return { next: () => ++n, messages, tags };
 }
 
+const TAG_BYTES = 18;
+
+/** A key or KEM ciphertext of ML-KEM-768's size whose first bytes are `tag`. */
+function sized(tag: Uint8Array, bytes: number): string {
+	const out = new Uint8Array(bytes);
+	out.set(tag);
+	return bytesToBase64(out);
+}
+
+const reversed = (text: string) => [...text].reverse().join("");
+
+/**
+ * A stand-in for the core's ML-KEM seal, sizes included. A key and the KEM ciphertexts made for it
+ * share a random tag, the seal is the text reversed and base64'd, and a session's key opens once.
+ */
+export function fakeShortCodeKem(live: (sid: number) => unknown = () => undefined) {
+	const keys = new Map<number, string>();
+	const tagOf = (b64: string) => b64.slice(0, (TAG_BYTES / 3) * 4);
+	return {
+		short_code_kem_keypair: vi.fn((sid: number) => {
+			live(sid);
+			const ek = sized(crypto.getRandomValues(new Uint8Array(TAG_BYTES)), 1184);
+			keys.set(sid, ek);
+			return ek;
+		}),
+		short_code_kem_seal: vi.fn((sid: number, ek: string, plaintext: string) => {
+			live(sid);
+			if (base64ToBytes(ek).length !== 1184) throw new Error("short code: bad key");
+			const tag = base64ToBytes(ek).slice(0, TAG_BYTES);
+			return {
+				kem: sized(tag, 1088),
+				sealed: bytesToBase64(new TextEncoder().encode(reversed(plaintext))),
+			};
+		}),
+		short_code_kem_open: vi.fn((sid: number, kem: string, sealed: string) => {
+			const ek = keys.get(sid);
+			keys.delete(sid);
+			live(sid);
+			if (!ek || kem.length !== 1452 || tagOf(kem) !== tagOf(ek))
+				throw new Error("short code: seal does not open");
+			return reversed(new TextDecoder().decode(base64ToBytes(sealed)));
+		}),
+	};
+}
+
 /** One device's core. Sessions closed with handshake_close refuse everything after. */
 export function fakeCourierWasm(pake: ReturnType<typeof sharedPake>) {
 	let keys = 0;
@@ -112,6 +158,7 @@ export function fakeCourierWasm(pake: ReturnType<typeof sharedPake>) {
 		return s;
 	};
 	const wasm = {
+		...fakeShortCodeKem(live),
 		nostr_generate_key: () => ({ secretKey: "AA==", publicKey: "AA==" }),
 		nostr_sign: () => "AA==",
 		nostr_verify: () => true,
