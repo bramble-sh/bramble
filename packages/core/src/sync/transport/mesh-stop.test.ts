@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildSignalEvent, decryptSignal, encryptSignal } from "../nostr";
+import { SHORT_CODE_ROOM_LABEL } from "../short-code";
 import { joinMesh, type PeerSession } from "./mesh";
 
 // A relay channel's send only starts sealing the frame; stop() used to close the socket under it,
@@ -98,7 +99,7 @@ async function startMesh(sign: () => Promise<string> = async () => "cd".repeat(3
 	const m = await joinMesh({
 		relayUrl: "wss://relay.invalid",
 		groupKey: GROUP_KEY,
-		roomLabel: "bramble/short-code/v1",
+		roomLabel: SHORT_CODE_ROOM_LABEL,
 		relayOnly: true,
 		signer: {
 			pubkeyHex: "ab".repeat(32),
