@@ -406,6 +406,31 @@ describe("the handshake a peer gets", () => {
 		]);
 	});
 
+	it("a current peer with no key to hand is an error, not plain KK", async () => {
+		const { a, b, closed } = peerPipe();
+		const wasm = identityWasm();
+		const init = vi.spyOn(wasm, "handshake_start_initiator");
+		const reports: string[] = [];
+		// Its claim and its answer, queued: a start, if there were one, would complete.
+		b.channel.send("bbbb");
+		b.channel.send("answer");
+		const result = await authenticateMember(
+			{
+				devicePrivB64: "priv-aaaa",
+				devicePubB64: "aaaa",
+				kkPskB64: "",
+				roster: rosterOf(["aaaa", "bbbb"]),
+				wasm,
+				report: (r) => reports.push(r),
+			},
+			{ ...a, peerKk: () => 2 },
+		);
+		expect(result).toBeNull();
+		expect(init).not.toHaveBeenCalled();
+		expect(closed()).toBe(1);
+		expect(reports).toEqual(["handshake failed: no pre-shared key for a peer that speaks KKpsk2"]);
+	});
+
 	it("a session with no flag, as on the local link, gets plain KK and says nothing", async () => {
 		const { initiator, responder, reports } = await both(undefined);
 		expect([initiator[0]?.psk, responder[0]?.psk]).toEqual([undefined, undefined]);
