@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../context/PlatformContext";
 import type { Entry } from "../../hooks/useVault";
@@ -17,6 +17,9 @@ const h = vi.hoisted(() => ({
 vi.mock("../../hooks/useVault", () => ({
 	useVaultState: () => ({ conflicts: h.conflicts, files: h.files }),
 }));
+vi.mock("../../export/portable-vault", () => ({
+	sealPortableVaultFile: async () => new Uint8Array([1, 2, 3]),
+}));
 
 afterEach(cleanup);
 
@@ -25,10 +28,11 @@ beforeAll(() => {
 	i18n.activate("en");
 });
 
-const platform = { shell: { exportBytes: async () => {} }, crypto: {} } as unknown as Platform;
+const exportBytes = vi.fn(async () => {});
+const platform = { shell: { exportBytes }, crypto: {} } as unknown as Platform;
 const entry = (id: string) => ({ id, type: "note", name: id }) as unknown as Entry;
 
-function show(ids: string[]) {
+function show(ids: string[], onDone = () => {}) {
 	const Dialog = exportAction.Dialog;
 	render(
 		<I18nProvider i18n={i18n}>
@@ -36,7 +40,7 @@ function show(ids: string[]) {
 				<Dialog
 					open
 					onClose={() => {}}
-					onDone={() => {}}
+					onDone={onDone}
 					ids={ids}
 					entries={ids.map(entry)}
 					hiddenCount={0}
@@ -83,4 +87,20 @@ describe("the selection export dialog", () => {
 			screen.getByText(/Attachments aren't transferred: 2 files on these entries won't be in/),
 		).toBeTruthy();
 	});
+});
+
+it("leaves the selection only once the user has read the reminder to delete the file", async () => {
+	h.conflicts = new Map();
+	h.files = [];
+	const onDone = vi.fn();
+	show(["1"], onDone);
+	for (const label of ["Password for the file", "Confirm password"]) {
+		fireEvent.change(screen.getByLabelText(label), { target: { value: "kX7#pQz!2vLm9wRt" } });
+	}
+	fireEvent.click(screen.getByRole("button", { name: "Export" }));
+	expect(await screen.findByText(/^File saved\. Delete it once you're done with it/)).toBeTruthy();
+	expect(exportBytes).toHaveBeenCalledTimes(1);
+	expect(onDone).not.toHaveBeenCalled();
+	fireEvent.click(screen.getByRole("button", { name: "Done" }));
+	await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
 });

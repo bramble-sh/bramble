@@ -2309,6 +2309,7 @@ msgstr "অনুদান দিন"
 msgid "Donate on Ko-fi"
 msgstr "Ko-fi-তে অনুদান দিন"
 
+#: packages/core/src/app/components/ui/file-password-dialog.tsx
 #: packages/core/src/app/entry-modes/DetailField.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -2690,6 +2691,10 @@ msgstr "bramble.sh থেকে সর্বশেষ ভার্সন নম�
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Field name"
 msgstr "ফিল্ডের নাম"
+
+#: packages/core/src/app/components/ui/file-password-dialog.tsx
+msgid "File saved. Delete it once you're done with it: anyone who gets a copy can keep guessing its password."
+msgstr "ফাইল সংরক্ষিত হয়েছে। কাজ শেষ হলে এটি মুছে ফেলুন: যে কেউ একটি কপি পেলে সেটির পাসওয়ার্ড অনুমান করে যেতে পারে।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Files are read on this device only. Nothing is uploaded. Delete the export file once you're done."
@@ -6228,6 +6233,10 @@ msgstr "এই লগইনে একটি পাসকি আছে"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This password appeared in a known data breach."
 msgstr "পরিচিত কোনো ডেটা ফাঁসে এই পাসওয়ার্ডটি পাওয়া গেছে।"
+
+#: packages/core/src/app/components/ui/file-password-dialog.tsx
+msgid "This password is weak. Anyone who gets this file could crack it offline."
+msgstr "এই পাসওয়ার্ডটি দুর্বল। এই ফাইলটি যে কেউ পেলে অফলাইনে এটি ক্র্যাক করতে পারে।"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx

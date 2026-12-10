@@ -102,5 +102,8 @@ test("a .bramble can't plant an unlock key, and a date out of range still export
 	const download = popup.waitForEvent("download");
 	await modal.getByRole("button", { name: "Export", exact: true }).click();
 	expect((await download).suggestedFilename()).toMatch(/\.kdbx$/);
+	// Written: it asks for the file to be deleted once done with, and closes on Done.
+	await expect(modal.getByText(/^File saved\. Delete it once you're done with it/)).toBeVisible();
+	await modal.getByRole("button", { name: "Done", exact: true }).click();
 	await expect(modal).toBeHidden();
 });

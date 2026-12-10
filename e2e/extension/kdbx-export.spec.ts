@@ -74,6 +74,9 @@ async function exportKdbx(page: Page, password: string, confirm = password) {
 	const download = await downloadPromise;
 	const out = path.join(mkdtempSync(path.join(tmpdir(), "bramble-kdbx-")), "export.kdbx");
 	await download.saveAs(out);
+	// Written: it asks for the file to be deleted once done with, and closes on Done.
+	await expect(modal.getByText(/^File saved\. Delete it once you're done with it/)).toBeVisible();
+	await modal.getByRole("button", { name: "Done", exact: true }).click();
 	return { out, download, modal };
 }
 
@@ -93,7 +96,6 @@ test("exports the vault as a .kdbx the app can read back", async ({ context, ext
 	const bytes = readFileSync(out);
 	expect(bytes.subarray(0, 8).toString("hex")).toBe("03d9a29a67fb4bb5");
 	expect(bytes.readUInt16LE(10)).toBe(4);
-	// The dialog closes on success.
 	await expect(modal).toBeHidden();
 
 	// Read it back through the app's own .kdbx import: proof the file is a real KDBX4 database,
@@ -155,6 +157,43 @@ test("a mismatched confirmation blocks the export", async ({ context, extensionI
 	await expect(modal.getByText(/don't match/i)).toBeVisible();
 	// Dialog stays open so the typo is fixable, and nothing was written.
 	await expect(modal.getByRole("heading", { name: /Export as KeePass/i })).toBeVisible();
+});
+
+// Whoever gets the file can guess at its password offline for as long as they like, so it is
+// held to the master password's rules.
+test("a short file password is refused, and a weak one needs the user's say-so", async ({
+	context,
+	extensionId,
+}) => {
+	const setup = await context.newPage();
+	await createVault(setup, extensionId);
+
+	const page = await context.newPage();
+	await openPopup(page, extensionId);
+	const modal = await openExportDialog(page);
+	const fill = async (pw: string) => {
+		await modal.locator('input[type="password"]').nth(0).fill(pw);
+		await modal.locator('input[type="password"]').nth(1).fill(pw);
+	};
+	const exportButton = modal.getByRole("button", { name: "Export", exact: true });
+
+	await fill("seven77");
+	await exportButton.click();
+	await expect(modal.getByText("Use at least 8 characters.")).toBeVisible();
+
+	await fill("password1");
+	await expect(
+		modal.getByText("This password is weak. Anyone who gets this file could crack it offline."),
+	).toBeVisible();
+	await expect(exportButton).toBeDisabled();
+	await modal.getByText("Use this password anyway").click();
+	const downloadPromise = page.waitForEvent("download");
+	await exportButton.click();
+	await downloadPromise;
+	// Written: it asks for the file to be deleted once done with, and closes on Done.
+	await expect(modal.getByText(/^File saved\. Delete it once you're done with it/)).toBeVisible();
+	await modal.getByRole("button", { name: "Done", exact: true }).click();
+	await expect(modal).toBeHidden();
 });
 
 /** KeePassXC's command line, when it is installed: a reader of the file we did not write. */

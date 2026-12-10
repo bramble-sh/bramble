@@ -1,10 +1,13 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Loader2, LockIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { useWeakPassword } from "../../../hooks/usePasswordStrength";
+import { usePasswordFloor } from "../../hooks/usePasswordFloor";
 import { Button } from "./button";
 import { Modal, ModalHeader } from "./modal";
 import { PasswordField } from "./password-field";
 import { PasswordStrengthMeter } from "./password-strength-meter";
+import { WeakPasswordNotice } from "./weak-password-notice";
 
 interface FilePasswordDialogProps {
 	open: boolean;
@@ -16,14 +19,19 @@ interface FilePasswordDialogProps {
 	detail?: ReactNode;
 	submitLabel: ReactNode;
 	busyLabel: ReactNode;
-	/** Rejections surface as the field error; resolving closes the dialog. */
+	/** Rejections surface as the field error; resolving shows the reminder to delete the file. */
 	onSubmit: (password: string) => Promise<void>;
+	/** The file was written and the user has read the reminder. Defaults to `onClose`. */
+	onDone?: () => void;
 }
 
 /**
  * Collects a password that protects an exported file. Deliberately not the master password:
- * the file is meant to leave this device. Confirmed twice because nothing can recover it,
- * and metered because a weak one here is the whole file's only defence.
+ * the file is meant to leave this device. Confirmed twice because nothing can recover it, and
+ * held to the master password's rules (a length floor, and a weak one only once the user says
+ * so) because whoever gets the file can guess at it offline for as long as they like. For the
+ * same reason, once it's written the user is asked to delete it when done: on the extension it
+ * lands in Downloads with no dialog of its own.
  */
 export function FilePasswordDialog({
 	open,
@@ -34,18 +42,32 @@ export function FilePasswordDialog({
 	submitLabel,
 	busyLabel,
 	onSubmit,
+	onDone = onClose,
 }: FilePasswordDialogProps) {
 	const { t } = useLingui();
 	const [password, setPassword] = useState("");
 	const [confirm, setConfirm] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
+	const [saved, setSaved] = useState(false);
+	const floor = usePasswordFloor();
+	const weak = useWeakPassword(password);
+	const [acceptedWeak, setAcceptedWeak] = useState(false);
 
-	const close = () => {
+	const reset = () => {
 		setPassword("");
 		setConfirm("");
 		setError(null);
+		setAcceptedWeak(false);
+		setSaved(false);
+	};
+	const close = () => {
+		reset();
 		onClose();
+	};
+	const done = () => {
+		reset();
+		onDone();
 	};
 
 	const submit = async (e: React.SyntheticEvent) => {
@@ -54,21 +76,53 @@ export function FilePasswordDialog({
 			setError(t`Choose a password for the exported file.`);
 			return;
 		}
+		const tooShort = floor(password);
+		if (tooShort !== true) {
+			setError(tooShort);
+			return;
+		}
 		if (password !== confirm) {
 			setError(t`Those passwords don't match.`);
 			return;
 		}
+		if (weak && !acceptedWeak) return;
 		setError(null);
 		setBusy(true);
 		try {
 			await onSubmit(password);
-			close();
+			setSaved(true);
 		} catch (err) {
 			setError(err instanceof Error ? err.message : t`Couldn't write the file.`);
 		} finally {
 			setBusy(false);
 		}
 	};
+
+	if (saved) {
+		return (
+			<Modal open={open} onClose={done} className="max-w-md">
+				<div className="px-4.5 pt-4 pb-4.5 space-y-3">
+					<ModalHeader title={title} onClose={done} />
+					<p className="text-sm">
+						<Trans>
+							File saved. Delete it once you're done with it: anyone who gets a copy can keep
+							guessing its password.
+						</Trans>
+					</p>
+					<div className="flex justify-end pt-1 text-large:*:grow">
+						<Button
+							variant="primary"
+							size="none"
+							onClick={done}
+							className="px-4 py-1.5 text-sm font-semibold"
+						>
+							<Trans>Done</Trans>
+						</Button>
+					</div>
+				</div>
+			</Modal>
+		);
+	}
 
 	return (
 		<Modal open={open} onClose={close} className="max-w-md">
@@ -95,6 +149,13 @@ export function FilePasswordDialog({
 					onChange={(e) => setConfirm(e.target.value)}
 					error={error ?? undefined}
 				/>
+				{weak && (
+					<WeakPasswordNotice
+						message={t`This password is weak. Anyone who gets this file could crack it offline.`}
+						accepted={acceptedWeak}
+						onAccept={setAcceptedWeak}
+					/>
+				)}
 				<div className="flex flex-wrap items-center justify-end gap-2 pt-1 text-large:*:grow">
 					<Button
 						variant="text"
@@ -110,7 +171,7 @@ export function FilePasswordDialog({
 						variant="primary"
 						size="none"
 						type="submit"
-						disabled={busy}
+						disabled={busy || (weak && !acceptedWeak)}
 						className="px-4 py-1.5 text-sm font-semibold"
 					>
 						{busy ? (

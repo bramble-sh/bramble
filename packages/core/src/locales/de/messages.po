@@ -2313,6 +2313,7 @@ msgstr "Spenden"
 msgid "Donate on Ko-fi"
 msgstr "Auf Ko-fi spenden"
 
+#: packages/core/src/app/components/ui/file-password-dialog.tsx
 #: packages/core/src/app/entry-modes/DetailField.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -2690,6 +2691,10 @@ msgstr "Ruft die neueste Versionsnummer von bramble.sh ab. Es werden keine Daten
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Field name"
 msgstr "Feldname"
+
+#: packages/core/src/app/components/ui/file-password-dialog.tsx
+msgid "File saved. Delete it once you're done with it: anyone who gets a copy can keep guessing its password."
+msgstr "Datei gespeichert. Löschen Sie sie, sobald Sie sie nicht mehr benötigen: Jeder, der eine Kopie erhält, kann weiterhin versuchen, das Passwort zu erraten."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Files are read on this device only. Nothing is uploaded. Delete the export file once you're done."
@@ -6232,6 +6237,10 @@ msgstr "Diese Anmeldung verfügt über einen Passkey."
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This password appeared in a known data breach."
 msgstr "Dieses Passwort ist in einem bekannten Datenleck aufgetaucht."
+
+#: packages/core/src/app/components/ui/file-password-dialog.tsx
+msgid "This password is weak. Anyone who gets this file could crack it offline."
+msgstr "Dieses Passwort ist schwach. Jeder, der diese Datei erhält, könnte sie offline knacken."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx

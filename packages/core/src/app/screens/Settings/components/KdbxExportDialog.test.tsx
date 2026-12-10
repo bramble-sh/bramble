@@ -63,7 +63,7 @@ describe("the KeePass export dialog", () => {
 		};
 		show();
 		for (const label of ["Password for the file", "Confirm password"]) {
-			fireEvent.change(screen.getByLabelText(label), { target: { value: "file-pw" } });
+			fireEvent.change(screen.getByLabelText(label), { target: { value: "kX7#pQz!2vLm9wRt" } });
 		}
 		fireEvent.click(screen.getByRole("button", { name: "Export" }));
 		expect(await screen.findByText(/A passkey on "GitHub" is damaged/)).toBeTruthy();

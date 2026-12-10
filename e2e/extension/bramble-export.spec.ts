@@ -67,6 +67,9 @@ async function exportSelection(popup: Page, password: string, confirm = password
 	const download = await downloadPromise;
 	const out = path.join(mkdtempSync(path.join(tmpdir(), "bramble-portable-")), "export.bramble");
 	await download.saveAs(out);
+	// Written: it asks for the file to be deleted once done with, and closes on Done.
+	await expect(modal.getByText(/^File saved\. Delete it once you're done with it/)).toBeVisible();
+	await modal.getByRole("button", { name: "Done", exact: true }).click();
 	return { out, download, modal };
 }
 

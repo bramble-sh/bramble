@@ -28,13 +28,13 @@ function ExportDialog({ open, onClose, onDone, ids, entries, hiddenCount }: Bulk
 			bytes,
 			"application/octet-stream",
 		);
-		onDone();
 	};
 
 	return (
 		<FilePasswordDialog
 			open={open}
 			onClose={onClose}
+			onDone={onDone}
 			title={<Trans>Export selection (.bramble)</Trans>}
 			description={
 				<Trans>

@@ -2173,6 +2173,7 @@ msgstr "후원하기"
 msgid "Donate on Ko-fi"
 msgstr "Ko-fi에서 후원하기"
 
+#: packages/core/src/app/components/ui/file-password-dialog.tsx
 #: packages/core/src/app/entry-modes/DetailField.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -2530,6 +2531,10 @@ msgstr "bramble.sh에서 최신 버전 번호를 가져옵니다. 보관함의 �
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Field name"
 msgstr "필드 이름"
+
+#: packages/core/src/app/components/ui/file-password-dialog.tsx
+msgid "File saved. Delete it once you're done with it: anyone who gets a copy can keep guessing its password."
+msgstr "파일이 저장되었습니다. 사용을 마친 후 삭제하세요. 사본을 가진 사람은 누구나 비밀번호를 계속 추측할 수 있습니다."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Files are read on this device only. Nothing is uploaded. Delete the export file once you're done."
@@ -5847,6 +5852,10 @@ msgstr "이 로그인에는 패스키가 있습니다."
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This password appeared in a known data breach."
 msgstr "이 비밀번호는 알려진 데이터 유출에서 발견되었습니다."
+
+#: packages/core/src/app/components/ui/file-password-dialog.tsx
+msgid "This password is weak. Anyone who gets this file could crack it offline."
+msgstr "이 비밀번호는 취약합니다. 이 파일을 가진 사람은 오프라인에서 암호를 해독할 수 있습니다."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx

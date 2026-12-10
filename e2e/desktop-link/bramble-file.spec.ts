@@ -84,8 +84,12 @@ test("Export selection writes a .bramble that another vault opens, passkeys incl
 			setValue(el, ${JSON.stringify(FILE_PW)});
 		}
 		[...dialog.querySelectorAll("button")].find((b) => b.textContent.trim() === "Export").click();
-		// It closes once the file is written, and stays open saying why when it can't be.
-		const closed = await waitFor(() => !document.querySelector("[role=dialog]"), 20000).catch(() => false);
+		// Once the file is written it asks for it to be deleted when done with, and stays open
+		// saying why when it can't be written.
+		const saved = await waitFor(() => /File saved. Delete it once/.test(dialog.textContent), 20000).catch(() => false);
+		if (!saved) return document.querySelector("[role=dialog]")?.textContent ?? "closed without the reminder";
+		[...dialog.querySelectorAll("button")].find((b) => b.textContent.trim() === "Done").click();
+		const closed = await waitFor(() => !document.querySelector("[role=dialog]"), 5000).catch(() => false);
 		return closed ? null : document.querySelector("[role=dialog]").textContent;
 	`);
 	expect(left, "the export dialog stayed open").toBeNull();
