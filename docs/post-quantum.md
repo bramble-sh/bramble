@@ -1,7 +1,7 @@
 # Post-quantum protection in transit
 
-Status (2026-12-09): **Phase 1 built**, Phase 2 not yet. Both ship together in the next release,
-the first with the short pairing code (9c93d0eec).
+Status (2026-12-10): **Phases 1 and 2 built**. Both ship together in the next release, the first
+with the short pairing code (9c93d0eec).
 
 Someone who records Bramble's traffic today and has a quantum computer later can break X25519, the
 key agreement under every Noise handshake and every WebRTC DTLS session ("harvest now, decrypt
@@ -168,8 +168,9 @@ Older builds never send the flag and ignore it (checked against the last release
 sessions with them stay plain KK in both directions. Those sessions keep carrying what they carry
 today, synced settings included, until the older device updates. Withholding the secret settings
 from older peers wouldn't help: the older device sends its own copy back on every sync. The sync
-log says when a session runs plain KK because the peer is older. A later release can refuse plain
-KK once older builds are gone; that isn't scheduled.
+log says when a session runs plain KK because the peer is older: "`<key>` runs an older version:
+syncing without post-quantum protection". A later release can refuse plain KK once older builds
+are gone; that isn't scheduled.
 
 ## Phase 3: key handoffs designed but not built
 

@@ -152,15 +152,16 @@ X25519 does carry data in three places (`core-rust/src/handshake.rs`):
   the courier sealed to a one-time ML-KEM-768 key as well as under X25519, so a
   recording of both can't be decrypted later either (Phase 1 of
   [post-quantum.md](post-quantum.md)).
-- **Ongoing P2P sync** (Noise KK, no PSK, inside DTLS, which is also classical).
-  Relay-forwarded frames are also sealed under the group key, so only direct WebRTC
-  sessions rest on X25519 alone. Entries inside are already sealed under the VEK, but
-  a recorded session would later expose the roster (device names, public keys), entry
-  ids and HLC stamps, tombstones, file hashes and sizes, and synced settings, which
-  include secrets: the email-alias provider's API key, a custom mailbox's token and the
-  mailbox account number.
-  Phase 2 of [post-quantum.md](post-quantum.md) mixes a PSK from the group key into
-  this handshake (KKpsk2).
+- **Ongoing P2P sync** (Noise KKpsk2 inside DTLS, which is also classical). The PSK
+  is an HKDF subkey of the group key (info `bramble/sync/kk-psk/v1`), mixed in after
+  the second message, so a recorded session can't be decrypted later without the group
+  key, as relay-forwarded frames (sealed under the group key) already couldn't. Entries
+  inside are sealed under the VEK as well, but a session would otherwise expose the
+  roster (device names, public keys), entry ids and HLC stamps, tombstones, file hashes
+  and sizes, and synced settings, which include secrets: the email-alias provider's API
+  key, a custom mailbox's token and the mailbox account number. A session with a build
+  from before KKpsk2 runs plain KK, X25519 alone, until that device updates, and the
+  sync log says so (Phase 2 of [post-quantum.md](post-quantum.md)).
 - **Desktop link** (Noise XX, then KK). Runs over a local socket, so there is no
   network traffic to record.
 

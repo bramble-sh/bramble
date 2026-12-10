@@ -226,6 +226,13 @@ DTLS alone does not defend against a malicious *signaling* path. The roster hand
 relay is not in the roster, so it cannot complete the handshake and cannot derive the channel
 key.
 
+The handshake is Noise KK between the two roster keys. When both builds speak it, a PSK derived from
+the group key is mixed in after the second message (KKpsk2): every mesh payload says `kk: 2`, and
+peer auth reads the other device's flag. A recorded session then needs the group key as well as
+X25519, so a quantum computer breaking X25519 later doesn't open it (Phase 2 of
+[post-quantum.md](post-quantum.md)). A session with an older build runs plain KK, and the sync log
+says so. The desktop link runs plain KK: it never crosses a network.
+
 What a malicious or impostor relay can therefore do:
 
 | Attack | Result |
@@ -701,7 +708,7 @@ device management). Notes on how it maps to code:
 
 - **Transport-free core** (`packages/core/src/sync/`): merge kernel + HLC, entries
   payload + tombstones, `applyRemotePayload`, roster CRDT, the nostr signaling codec
-  + `connectSignaling`, the pairing/enrollment codecs. The Noise (KK + XXpsk3) and
+  + `connectSignaling`, the pairing/enrollment codecs. The Noise (KK, KKpsk2 and XXpsk3) and
   BIP340 primitives are in `packages/core-rust`.
 - **Transport + hosts** (`packages/core/src/sync/transport/`): `mesh` (relay + discovery
   + WebRTC peers), `ice` (`deriveIceUrl` + `fetchIceServers` for STUN/TURN, and `ice-cache`
