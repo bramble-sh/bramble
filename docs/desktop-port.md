@@ -452,7 +452,8 @@ stop that:
 
 - **The app takes its socket back.** The listener (`ipc::Listener`, for the link and the SSH
   agent) checks every 3 seconds that the socket file is still the one it bound, by device and
-  inode. If it was replaced or removed, the app logs it as an error and binds it again.
+  inode. If it was replaced or removed, the app logs it as an error and binds it again. The
+  check runs on the clock, whether or not connections are arriving.
 - **A signed proxy relays only to the signed app.** Before relaying a byte, the proxy reads the
   peer's audit token (`LOCAL_PEERTOKEN`) and checks that the app at the other end satisfies
   Bramble's code requirement (`ipc::peer_is_app`), the way the AutoFill extension checks the

@@ -105,6 +105,8 @@ mod unix {
         path: PathBuf,
         /// The socket file this bound, by device and inode.
         file: Option<(u64, u64)>,
+        /// When `file` was last checked against the path.
+        checked: std::time::Instant,
     }
 
     fn file_at(path: &Path) -> Option<(u64, u64)> {
@@ -139,6 +141,7 @@ mod unix {
                 socket: Self::bind_socket(path)?,
                 path: path.to_path_buf(),
                 file: file_at(path),
+                checked: std::time::Instant::now(),
             })
         }
 
@@ -157,19 +160,28 @@ mod unix {
             std::iter::from_fn(move || Some(self.accept()))
         }
 
-        /// The next connection. While none comes, the socket file is checked every few seconds:
-        /// a program running as this user can delete it and bind its own in its place, and
-        /// every browser would reach that one until the app restarted. Bound again here instead.
+        /// The next connection. The socket file is checked every few seconds: a program running
+        /// as this user can delete it and bind its own in its place, and every browser would
+        /// reach that one until the app restarted. Bound again here instead. The check runs on
+        /// the clock, busy or not.
         fn accept(&mut self) -> io::Result<Stream> {
             use std::os::fd::AsRawFd;
+            let every = std::time::Duration::from_millis(WATCH_MS as u64);
             loop {
+                if self.checked.elapsed() >= every {
+                    self.take_back();
+                    self.checked = std::time::Instant::now();
+                }
+                let wait = every.saturating_sub(self.checked.elapsed());
                 let mut ready = libc::pollfd {
                     fd: self.socket.as_raw_fd(),
                     events: libc::POLLIN,
                     revents: 0,
                 };
+                // Rounded up, so a wait that ends early doesn't spin on a zero timeout.
+                let wait_ms = wait.as_micros().div_ceil(1_000) as i32;
                 // SAFETY: one pollfd for a descriptor this listener owns.
-                let n = unsafe { libc::poll(&mut ready, 1, WATCH_MS) };
+                let n = unsafe { libc::poll(&mut ready, 1, wait_ms) };
                 if n > 0 {
                     return self.socket.accept().map(|(stream, _)| stream);
                 }
@@ -179,19 +191,24 @@ mod unix {
                         return Err(e);
                     }
                 }
-                if file_at(&self.path) != self.file {
-                    log::error!(
-                        "{} was replaced or removed by something other than Bramble; binding it again",
-                        self.path.display()
-                    );
-                    match Self::bind_socket(&self.path) {
-                        Ok(socket) => {
-                            self.socket = socket;
-                            self.file = file_at(&self.path);
-                        }
-                        Err(e) => log::error!("{}: {e}", self.path.display()),
-                    }
+            }
+        }
+
+        /// Bind the socket file again if it is no longer the one this bound.
+        fn take_back(&mut self) {
+            if file_at(&self.path) == self.file {
+                return;
+            }
+            log::error!(
+                "{} was replaced or removed by something other than Bramble; binding it again",
+                self.path.display()
+            );
+            match Self::bind_socket(&self.path) {
+                Ok(socket) => {
+                    self.socket = socket;
+                    self.file = file_at(&self.path);
                 }
+                Err(e) => log::error!("{}: {e}", self.path.display()),
             }
         }
     }
@@ -673,6 +690,49 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         let _theirs = std::os::unix::net::UnixListener::bind(&path).unwrap();
         assert!(reaches_ours(dir.path()));
+        stop(dir.path(), server);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_socket_put_in_the_apps_place_is_taken_back_while_connections_keep_coming() {
+        use std::sync::{
+            atomic::{AtomicBool, Ordering},
+            Arc,
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let server = answer_as_ours(Listener::bind(dir.path()).unwrap());
+        let path = unix_endpoint(dir.path());
+        // A second name for the app's socket, which outlives its own name being replaced.
+        let link = dir.path().join("link.sock");
+        std::fs::hard_link(&path, &link).unwrap();
+        let done = Arc::new(AtomicBool::new(false));
+        let busy: Vec<_> = (0..4)
+            .map(|_| {
+                let (link, done) = (link.clone(), done.clone());
+                std::thread::spawn(move || {
+                    while !done.load(Ordering::Relaxed) {
+                        match std::os::unix::net::UnixStream::connect(&link) {
+                            Ok(mut conn) => {
+                                let mut got = [0u8; 4];
+                                let _ = std::io::Read::read_exact(&mut conn, &mut got);
+                            }
+                            Err(_) => std::thread::sleep(std::time::Duration::from_millis(1)),
+                        }
+                    }
+                })
+            })
+            .collect();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+
+        std::fs::remove_file(&path).unwrap();
+        let _theirs = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        let taken_back = reaches_ours(dir.path());
+        done.store(true, Ordering::Relaxed);
+        for thread in busy {
+            thread.join().unwrap();
+        }
+        assert!(taken_back);
         stop(dir.path(), server);
     }
 
