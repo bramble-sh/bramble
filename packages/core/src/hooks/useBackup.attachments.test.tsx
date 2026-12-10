@@ -16,17 +16,21 @@ import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
 
 type Body = { size: number; read(offset: number, length: number): Promise<Uint8Array> };
 const uploaded = vi.hoisted(() => [] as Body[]);
+const handed = vi.hoisted(() => [] as unknown[]);
 vi.mock("../backup", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../backup")>()),
-	runBackup: vi.fn(async (_target: unknown, body: Body) => {
+	runBackup: vi.fn(async (_target: unknown, body: Body, opts: { record?: unknown }) => {
 		uploaded.push(body);
-		return { key: "k", hash: "h", uploaded: body.size, prunedKeys: [] };
+		handed.push(opts.record);
+		const record = { snapshots: ["bramble/new", "bramble/old"], olderSnapshots: [] };
+		return { key: "k", hash: "h", uploaded: body.size, prunedKeys: [], record };
 	}),
 }));
 
 afterEach(() => {
 	cleanup();
 	uploaded.length = 0;
+	handed.length = 0;
 });
 
 const VAULT = "11111111-2222-4333-8444-555555555555";
@@ -107,4 +111,23 @@ it("uploads one archive with the vault and its attachments, and records the fing
 	// The scheduler's value, not the uploaded body's hash, so the two never disagree.
 	expect(saved?.lastVaultHash).toBe(await backupFingerprint(blob, [hash]));
 	expect(saved?.waiting).toBeUndefined();
+});
+
+// The next prune deletes only what this record names (see SnapshotRecord), so a manual backup
+// hands the run the target's record and keeps the one the run returns.
+it("hands the run the target's snapshot record and keeps the one it returns", async () => {
+	const { platform, store } = await makePlatform();
+	store.set(backupTargetsKeyFor(VAULT), [
+		{ ...TARGET, snapshots: ["bramble/old"], olderSnapshots: [] },
+	]);
+	const hook = mountBackup(platform);
+	await act(async () => {});
+
+	await act(async () => {
+		await hook.current?.backupNow();
+	});
+
+	expect(handed[0]).toMatchObject({ snapshots: ["bramble/old"], olderSnapshots: [] });
+	const saved = (store.get(backupTargetsKeyFor(VAULT)) as BackupTargetConfig[])[0];
+	expect(saved).toMatchObject({ snapshots: ["bramble/new", "bramble/old"], olderSnapshots: [] });
 });

@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
 	unlocked: true,
 	deps: null as ScheduledBackupDeps | null,
 	blobs: null as unknown,
+	/** The snapshot record each run was handed. */
+	records: [] as unknown[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -48,7 +50,17 @@ vi.mock("./adapters/crypto", () => ({
 vi.mock("./adapters/files", () => ({
 	desktopFiles: { forVault: () => ({ blobs: h.blobs }) },
 }));
-vi.mock("./adapters/backup-creds", () => ({ desktopBackupCreds: {} }));
+vi.mock("./adapters/backup-creds", () => ({
+	desktopBackupCreds: { transport: () => ({}), transportWithSecrets: () => ({}) },
+}));
+vi.mock("@core/backup", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@core/backup")>()),
+	createTarget: () => ({}),
+	runBackup: async (_target: unknown, _body: unknown, opts: { record?: unknown }) => {
+		h.records.push(opts.record);
+		return { record: { snapshots: ["bramble/new"], olderSnapshots: [] } };
+	},
+}));
 vi.mock("@core/backup/run", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@core/backup/run")>()),
 	runScheduledBackups: async (deps: ScheduledBackupDeps) => {
@@ -89,6 +101,31 @@ beforeEach(async () => {
 	h.secureFails = false;
 	h.unlocked = true;
 	h.deps = null;
+	h.records = [];
+});
+
+// The next prune deletes only what this record names, so it goes in and comes back out.
+describe("a scheduled upload on the desktop", () => {
+	it("hands the run the target's snapshot record and returns the new one", async () => {
+		const vault = await vaultWithAttachment();
+		await runDueBackups();
+		if (!h.deps) throw new Error("the runner was never called");
+		const target = {
+			id: "t1",
+			providerId: "s3",
+			provider: "s3" as const,
+			endpoint: "https://s3.example.com",
+			bucket: "backups",
+			frequency: "daily" as const,
+			keep: 30,
+			creds: { wrap: "os" as const },
+			snapshots: ["bramble/old"],
+			olderSnapshots: [],
+		};
+		const record = await h.deps.upload("v1", target, null, vault);
+		expect(h.records[0]).toMatchObject({ snapshots: ["bramble/old"] });
+		expect(record).toEqual({ snapshots: ["bramble/new"], olderSnapshots: [] });
+	});
 });
 
 describe("a locked vault's list on the desktop", () => {

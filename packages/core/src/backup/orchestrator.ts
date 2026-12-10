@@ -6,7 +6,25 @@ export interface BackupResult {
 	hash: string;
 	uploaded: number; // bytes
 	prunedKeys: string[];
+	/** What the target should remember for the next run's prune (see SnapshotRecord). */
+	record: SnapshotRecord;
 }
+
+/**
+ * What a target remembers of the snapshots in its folder, kept on the target's config. A prune
+ * deletes only from this: a folder can be shared with other writers, and a name that looks like
+ * one of this vault's snapshots is no proof that this device wrote it.
+ */
+export interface SnapshotRecord {
+	/** Snapshots this device uploaded to the folder and has not deleted. */
+	snapshots?: string[];
+	/** Snapshots already in the folder when this device began `snapshots`. Deleted once it holds
+	 * `keep` of its own, all of them newer. Absent until a run has listed the folder. */
+	olderSnapshots?: string[];
+}
+
+/** Bounds `snapshots` while a folder can't be listed, so nothing is pruned from it. */
+const MAX_RECORDED = 1000;
 
 // Compact, lexically-sortable UTC stamp: 20260710T224759Z. Only URL/path-safe
 // characters, so object keys need no escaping when signed or PUT.
@@ -95,34 +113,55 @@ export function selectStaleUploads(objects: BackupObject[], scope: PruneScope): 
 }
 
 /**
- * Keep-last-N retention: the keys to delete, computed deterministically from the
- * listing (so concurrent prunes from two devices converge). The compact stamp in
- * each key sorts chronologically, so lexical order is chronological.
+ * Keep-last-N retention: the keys to delete, and what to remember for next time.
  *
- * Only this vault's own snapshot names count (see `ownName`). A name stamped later than the run is
- * neither counted nor deleted: nothing Bramble wrote can be newer than now, give or take another
- * device's clock, so filling a folder with far-future names cannot push real snapshots past the
- * cut. And the snapshot the run just uploaded is always one of the N kept.
+ * Only snapshots this device recorded uploading are counted towards N or deleted. Whatever else
+ * carries this vault's snapshot name (see `ownName`) was put there by something else: another of
+ * the user's devices, or another writer to a shared folder, who could otherwise fill the folder
+ * with names that push every real snapshot past the cut.
+ *
+ * The snapshots already in the folder the first time a device lists it (from before it kept a
+ * record, or from a folder it was pointed at) are remembered as `olderSnapshots` and deleted
+ * together once the device holds N of its own, which are all newer. Until then they are kept, so
+ * a folder can briefly hold up to 2N. A name stamped later than the run is never one of them:
+ * nothing Bramble wrote can be newer than now, give or take another device's clock. And the
+ * snapshot the run just uploaded is always one of the N kept.
  */
 export function selectForPruning(
 	objects: BackupObject[],
 	keep: number,
-	scope: PruneScope & { uploaded?: string },
-): string[] {
+	scope: PruneScope & { uploaded?: string; record?: SnapshotRecord },
+): { prune: string[]; record: SnapshotRecord } {
+	const { uploaded, record = {} } = scope;
 	// `keep <= 0` is "keep everything", and the guard is the whole safety of that reading: without
 	// it `slice(0)` returns every snapshot and the caller deletes the lot. Nothing could reach 0
 	// through the UI before, which is exactly why it was safe to be wrong about.
-	if (keep <= 0) return [];
+	if (keep <= 0) {
+		return {
+			prune: [],
+			record: { snapshots: record.snapshots, olderSnapshots: record.olderSnapshots },
+		};
+	}
 	const name = ownName(scope);
 	const latest = compactStamp(scope.now);
-	const others = objects
-		.map((o) => o.key)
-		.filter((key) => {
-			const stamp = name.exec(key)?.[1];
-			return stamp !== undefined && stamp <= latest && key !== scope.uploaded;
-		});
-	const newestFirst = others.sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
-	return newestFirst.slice(scope.uploaded ? keep - 1 : keep);
+	const listed = new Set(objects.map((o) => o.key).filter((key) => name.test(key)));
+	const mine = (record.snapshots ?? []).filter((key) => key !== uploaded && listed.has(key));
+	// A record for another folder or vault (the target was edited) starts this one afresh.
+	const firstListing =
+		record.olderSnapshots === undefined ||
+		![...(record.snapshots ?? []), ...record.olderSnapshots].some((key) => name.test(key));
+	const older = firstListing
+		? [...listed].filter((key) => {
+				const stamp = name.exec(key)?.[1];
+				return key !== uploaded && !mine.includes(key) && stamp !== undefined && stamp <= latest;
+			})
+		: (record.olderSnapshots ?? []).filter((key) => listed.has(key));
+	const newestFirst = mine.sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+	const room = uploaded ? keep - 1 : keep;
+	const kept = [...(uploaded ? [uploaded] : []), ...newestFirst.slice(0, room)];
+	const prune = newestFirst.slice(room);
+	if (kept.length < keep) return { prune, record: { snapshots: kept, olderSnapshots: older } };
+	return { prune: [...prune, ...older], record: { snapshots: kept, olderSnapshots: [] } };
 }
 
 /**
@@ -133,7 +172,15 @@ export function selectForPruning(
 export async function runBackup(
 	target: BackupTarget,
 	body: BackupBody,
-	opts: { fingerprint: string; prefix?: string; keep?: number; now?: Date; vaultId?: string },
+	opts: {
+		fingerprint: string;
+		prefix?: string;
+		keep?: number;
+		now?: Date;
+		vaultId?: string;
+		/** What the target remembered from its last run. */
+		record?: SnapshotRecord;
+	},
 ): Promise<BackupResult> {
 	const prefix = opts.prefix ?? "bramble";
 	const keep = opts.keep ?? 30;
@@ -152,10 +199,21 @@ export async function runBackup(
 	// deliberate: nothing is listed and nothing is deleted, so a key with neither permission
 	// produces no failed requests rather than swallowed ones. See docs/cloud-storage-backups.md.
 	let prunedKeys: string[] = [];
-	if (keep <= 0) return { key, hash, uploaded: body.size, prunedKeys };
+	const before: SnapshotRecord = {
+		snapshots: opts.record?.snapshots,
+		olderSnapshots: opts.record?.olderSnapshots,
+	};
+	if (keep <= 0) return { key, hash, uploaded: body.size, prunedKeys, record: before };
+	// Until a listing says otherwise, the folder holds everything it did plus this upload.
+	let record: SnapshotRecord = {
+		snapshots: [key, ...(before.snapshots ?? [])].slice(0, MAX_RECORDED),
+		olderSnapshots: before.olderSnapshots,
+	};
 	try {
 		const listing = await target.list(`${prefix}/`);
-		prunedKeys = selectForPruning(listing, keep, { ...scope, uploaded: key });
+		const pruned = selectForPruning(listing, keep, { ...scope, uploaded: key, record: before });
+		prunedKeys = pruned.prune;
+		record = pruned.record;
 		// Abandoned upload temporaries ride along with the prune: same listing, same tolerance.
 		for (const k of [...prunedKeys, ...selectStaleUploads(listing, scope)]) {
 			// A failed delete is not fatal; the next run retries it (delete is idempotent).
@@ -172,5 +230,5 @@ export async function runBackup(
 		const own = ownName(scope);
 		await target.sweepIncomplete?.(`${prefix}/`, now, (k) => own.test(k));
 	} catch {}
-	return { key, hash, uploaded: body.size, prunedKeys };
+	return { key, hash, uploaded: body.size, prunedKeys, record };
 }

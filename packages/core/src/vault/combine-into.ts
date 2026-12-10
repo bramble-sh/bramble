@@ -185,7 +185,13 @@ export async function readCarriedTargets(
 	for (const entry of list ?? []) {
 		const { creds, lastBackupAt, lastVaultHash, lastError, waiting, failures, failedAt, ...rest } =
 			entry;
-		const { sharedFolder: _sharedFolder, ...target } = rest;
+		// The snapshot record names the old vault's snapshots, which the combined vault doesn't own.
+		const {
+			sharedFolder: _sharedFolder,
+			snapshots: _snapshots,
+			olderSnapshots: _olderSnapshots,
+			...target
+		} = rest;
 		if (credsAreOsHeld(creds)) {
 			unreadable++;
 			continue;

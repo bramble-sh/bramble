@@ -143,12 +143,14 @@ export async function runDueBackups(): Promise<void> {
 							? desktopBackupCreds.transport(vaultId, t)
 							: desktopBackupCreds.transportWithSecrets(t, secrets),
 					);
-					await runBackup(target, await planner.body(vault), {
+					const done = await runBackup(target, await planner.body(vault), {
 						fingerprint: await planner.fingerprint(vault),
 						prefix: targetPrefixFor(t, vault.id, vault.isDefault),
 						keep: t.keep,
 						vaultId: keyVaultIdFor(t, vault.id),
+						record: t,
 					});
+					return done.record;
 				},
 			},
 			Date.now(),

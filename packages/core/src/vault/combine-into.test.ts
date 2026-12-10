@@ -266,6 +266,8 @@ describe("carrying backup targets", () => {
 						failures: 3,
 						failedAt: 6,
 						sharedFolder: true,
+						snapshots: ["bramble/bramble-20260101T000000Z-aaaaaaaa-vold00000.bramble"],
+						olderSnapshots: [],
 					},
 				),
 			],
@@ -280,6 +282,8 @@ describe("carrying backup targets", () => {
 			"failures",
 			"failedAt",
 			"sharedFolder",
+			"snapshots",
+			"olderSnapshots",
 		]) {
 			expect(sealed).not.toHaveProperty(key);
 		}

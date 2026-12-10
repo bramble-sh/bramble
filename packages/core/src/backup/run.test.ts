@@ -69,6 +69,7 @@ function harness(
 			if (opts.uploadFail?.has(t.id)) throw new Error("upload boom");
 			uploaded.push({ vaultId, id: t.id, blob: vault.blob });
 			secretsOf[t.id] = secrets;
+			return { snapshots: [`snap-${uploaded.length}`, ...(t.snapshots ?? [])], olderSnapshots: [] };
 		},
 	};
 	return {
@@ -101,6 +102,29 @@ describe("runScheduledBackups", () => {
 		expect(saved?.lastBackupAt).toBe(NOW);
 		expect(saved?.lastVaultHash).toBe("CUR");
 		expect(saved?.lastError).toBeUndefined();
+	});
+
+	// The next prune deletes only what this record names, so it has to outlive the run.
+	it("keeps what the upload says the folder holds of this device's snapshots", async () => {
+		const h = harness({
+			v1: [
+				target("a", "daily", { lastVaultHash: "OLD", snapshots: ["snap-0"], olderSnapshots: [] }),
+			],
+		});
+		await runScheduledBackups(h.deps, NOW);
+		expect(h.current("v1")[0]).toMatchObject({
+			snapshots: ["snap-1", "snap-0"],
+			olderSnapshots: [],
+		});
+	});
+
+	it("keeps the record it had when an upload fails", async () => {
+		const h = harness(
+			{ v1: [target("a", "daily", { lastVaultHash: "OLD", snapshots: ["snap-0"] })] },
+			{ uploadFail: new Set(["a"]) },
+		);
+		await runScheduledBackups(h.deps, NOW);
+		expect(h.current("v1")[0]?.snapshots).toEqual(["snap-0"]);
 	});
 
 	// The issue-#49 invariant: a target belongs to one vault, and only ever sees that vault's blob.

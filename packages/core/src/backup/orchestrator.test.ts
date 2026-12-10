@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	backupKey,
 	runBackup,
+	type SnapshotRecord,
 	STALE_UPLOAD_MS,
 	selectForPruning,
 	selectStaleUploads,
@@ -11,14 +12,30 @@ import { sha256Hex } from "./sigv4";
 import { type BackupObject, type BackupTarget, readAll } from "./types";
 import { bytesSource } from "./zip";
 
-/** One backup of these bytes, fingerprinted the way a plain vault is. */
+// What each target remembers between runs, as a device keeps it on the target's config.
+const records = new WeakMap<BackupTarget, SnapshotRecord>();
+
+/** One backup of these bytes, fingerprinted the way a plain vault is, by a device that keeps the
+ *  target's record between runs. */
 async function run(
 	target: BackupTarget,
 	bytes: Uint8Array,
 	opts: Omit<Parameters<typeof runBackup>[2], "fingerprint"> = {},
 ) {
-	return runBackup(target, bytesSource(bytes), { fingerprint: await sha256Hex(bytes), ...opts });
+	const result = await runBackup(target, bytesSource(bytes), {
+		fingerprint: await sha256Hex(bytes),
+		record: records.get(target),
+		...opts,
+	});
+	records.set(target, result.record);
+	return result;
 }
+
+/** A record saying this device wrote every one of these. */
+const wrote = (objs: BackupObject[]): SnapshotRecord => ({
+	snapshots: objs.map((o) => o.key),
+	olderSnapshots: [],
+});
 
 /** A prune of the default folder, run after every stamp these tests use. */
 const at = (vaultId?: string) => ({
@@ -65,10 +82,11 @@ describe("backup orchestrator", () => {
 			{ key: "bramble/bramble-20260102T000000Z-bbbbbbbb.bramble", size: 1 },
 			{ key: "bramble/bramble-20260103T000000Z-cccccccc.bramble", size: 1 },
 		];
-		expect(selectForPruning(objs, 2, at())).toEqual([
+		const record = wrote(objs);
+		expect(selectForPruning(objs, 2, { ...at(), record }).prune).toEqual([
 			"bramble/bramble-20260101T000000Z-aaaaaaaa.bramble",
 		]);
-		expect(selectForPruning(objs, 5, at())).toEqual([]);
+		expect(selectForPruning(objs, 5, { ...at(), record }).prune).toEqual([]);
 	});
 
 	it("tags a key with the vault it belongs to, still sorting chronologically", () => {
@@ -89,12 +107,13 @@ describe("backup orchestrator", () => {
 			{ key: "bramble/bramble-20260103T000000Z-cccccccc-vbbbbbbbb.bramble", size: 1 },
 			{ key: "bramble/bramble-20260104T000000Z-dddddddd-vbbbbbbbb.bramble", size: 1 },
 		];
+		const record = wrote(objs);
 		// Vault B is over its keep of 2, but vault A's lone (older) snapshot is not its to delete.
-		expect(selectForPruning(objs, 2, at("bbbbbbbb-0000-4000"))).toEqual([
+		expect(selectForPruning(objs, 2, { ...at("bbbbbbbb-0000-4000"), record }).prune).toEqual([
 			"bramble/bramble-20260102T000000Z-bbbbbbbb-vbbbbbbbb.bramble",
 		]);
 		// And vault A, with one snapshot and keep 2, deletes nothing at all.
-		expect(selectForPruning(objs, 2, at("aaaaaaaa-0000-4000"))).toEqual([]);
+		expect(selectForPruning(objs, 2, { ...at("aaaaaaaa-0000-4000"), record }).prune).toEqual([]);
 	});
 
 	// Untagged keys are the legacy layout, where the folder already belonged to one vault. A
@@ -105,8 +124,9 @@ describe("backup orchestrator", () => {
 			{ key: "bramble/bramble-20260102T000000Z-bbbbbbbb.bramble", size: 1 },
 			{ key: "bramble/bramble-20260103T000000Z-cccccccc-vdddddddd.bramble", size: 1 },
 		];
-		expect(selectForPruning(objs, 1, at("dddddddd-0000-4000"))).toEqual([]);
-		expect(selectForPruning(objs, 1, at())).toEqual([
+		const record = wrote(objs);
+		expect(selectForPruning(objs, 1, { ...at("dddddddd-0000-4000"), record }).prune).toEqual([]);
+		expect(selectForPruning(objs, 1, { ...at(), record }).prune).toEqual([
 			"bramble/bramble-20260101T000000Z-aaaaaaaa.bramble",
 		]);
 	});
@@ -162,8 +182,9 @@ describe("append-only: keep everything", () => {
 		}));
 		// `slice(0)` is every element: without the guard this deleted the lot, and 0 was only safe
 		// because nothing could select it.
-		expect(selectForPruning(objs, 0, at())).toEqual([]);
-		expect(selectForPruning(objs, -1, at())).toEqual([]);
+		const record = wrote(objs);
+		expect(selectForPruning(objs, 0, { ...at(), record }).prune).toEqual([]);
+		expect(selectForPruning(objs, -1, { ...at(), record }).prune).toEqual([]);
 	});
 
 	it("never lists or deletes, so a credential needs neither permission", async () => {
@@ -249,8 +270,12 @@ describe("names in the folder that a run did not write", () => {
 			"bramble/bramble-20260105T000000Z-aaaaaaaaa.bramble",
 		].map((key) => ({ key, size: 1 }));
 		const objs = [snapshot(1), snapshot(2), snapshot(3), ...lookalikes];
-		expect(selectForPruning(objs, 2, at())).toEqual([snapshot(1).key]);
-		expect(selectForPruning(objs, 1, { prefix: "other", now: new Date() })).toEqual([]);
+		// Even recorded, a name this vault's runs can't produce here is left alone.
+		const record = wrote(objs);
+		expect(selectForPruning(objs, 2, { ...at(), record }).prune).toEqual([snapshot(1).key]);
+		expect(selectForPruning(objs, 1, { prefix: "other", now: new Date(), record }).prune).toEqual(
+			[],
+		);
 	});
 
 	it("ignores names dated after the run, so they cannot push real snapshots out", () => {
@@ -260,8 +285,18 @@ describe("names in the folder that a run did not write", () => {
 		}));
 		const objs = [snapshot(1), snapshot(2), snapshot(3), ...future];
 		const now = new Date("2026-01-04T00:00:00Z");
-		expect(selectForPruning(objs, 2, { prefix: "bramble", now })).toEqual([snapshot(1).key]);
-		expect(selectForPruning(objs, 30, { prefix: "bramble", now })).toEqual([]);
+		const record = wrote([snapshot(1), snapshot(2), snapshot(3)]);
+		expect(selectForPruning(objs, 2, { prefix: "bramble", now, record }).prune).toEqual([
+			snapshot(1).key,
+		]);
+		expect(selectForPruning(objs, 30, { prefix: "bramble", now, record }).prune).toEqual([]);
+		// Nor are they taken for snapshots that were already there.
+		const first = selectForPruning(objs, 2, { prefix: "bramble", now });
+		expect(first.record.olderSnapshots).toEqual([
+			snapshot(1).key,
+			snapshot(2).key,
+			snapshot(3).key,
+		]);
 	});
 
 	it("always keeps the snapshot the run just uploaded", () => {
@@ -272,10 +307,11 @@ describe("names in the folder that a run did not write", () => {
 		}));
 		const uploaded = "bramble/bramble-20260104T000000Z-00000000.bramble";
 		const objs = [snapshot(1), { key: uploaded, size: 1 }, ...crowd];
-		const scope = { prefix: "bramble", now: new Date("2026-01-04T00:00:00Z"), uploaded };
-		expect(selectForPruning(objs, 2, scope)).not.toContain(uploaded);
-		expect(selectForPruning(objs, 2, scope)).toHaveLength(objs.length - 2);
-		expect(selectForPruning(objs, 1, scope)).toHaveLength(objs.length - 1);
+		const now = new Date("2026-01-04T00:00:00Z");
+		const scope = { prefix: "bramble", now, uploaded, record: wrote(objs) };
+		expect(selectForPruning(objs, 2, scope).prune).not.toContain(uploaded);
+		expect(selectForPruning(objs, 2, scope).prune).toHaveLength(objs.length - 2);
+		expect(selectForPruning(objs, 1, scope).prune).toHaveLength(objs.length - 1);
 	});
 
 	it("leave a vault's real snapshots in place through daily backups", async () => {
@@ -299,6 +335,108 @@ describe("names in the folder that a run did not write", () => {
 	});
 });
 
+// Retention counts only what this device recorded uploading. Another writer to the folder can
+// copy a snapshot's name exactly, stamps and vault tag included, so a name proves nothing.
+describe("snapshots this device did not record", () => {
+	const day = (n: number) => new Date(Date.UTC(2026, 0, n));
+	const daily = async (target: BackupTarget, from: number, to: number, keep: number) => {
+		const results = [];
+		for (let n = from; n <= to; n++) {
+			results.push(
+				await run(target, new TextEncoder().encode(`vault-${n}`), { keep, now: day(n) }),
+			);
+		}
+		return results;
+	};
+
+	it("are neither counted nor deleted, however they are named and stamped", async () => {
+		const { target, store, removed } = mockTarget();
+		const real = (await daily(target, 1, 10, 10)).map((r) => r.key);
+		// Planted just before the next run, in this vault's own pattern, ten of them.
+		const planted = Array.from({ length: 10 }, (_, i) =>
+			backupKey("bramble", `20260110T${String(12 + i).padStart(2, "0")}0000Z`, "e".repeat(64)),
+		);
+		for (const key of planted) store.set(key, new Uint8Array([0]));
+
+		const next = await run(target, new TextEncoder().encode("vault-11"), {
+			keep: 10,
+			now: day(11),
+		});
+
+		// Only the oldest real snapshot went, as it would have with nothing planted.
+		expect(removed).toEqual([real[0]]);
+		expect([...store.keys()].sort()).toEqual([...real.slice(1), next.key, ...planted].sort());
+	});
+
+	it("that were there before it kept a record are kept until it holds keep of its own", async () => {
+		const { target, store, removed } = mockTarget();
+		// From before the record, or another writer: indistinguishable, and all kept for now.
+		const already = [1, 2, 3].map((n) =>
+			backupKey("bramble", `2026010${n}T000000Z`, `${n}`.repeat(64)),
+		);
+		for (const key of already) store.set(key, new Uint8Array([0]));
+
+		const [fifth, sixth] = await daily(target, 5, 6, 3);
+		if (!fifth || !sixth) throw new Error("two runs expected");
+		expect(removed).toEqual([]);
+		expect(sixth.record.olderSnapshots).toEqual(already);
+
+		// The third of its own: it now holds keep, all newer, so the older ones go together.
+		const third = await run(target, new TextEncoder().encode("vault-7"), { keep: 3, now: day(7) });
+		expect(removed.sort()).toEqual([...already].sort());
+		expect(third.record).toEqual({
+			snapshots: [third.key, sixth.key, fifth.key],
+			olderSnapshots: [],
+		});
+		expect(store.size).toBe(3);
+	});
+
+	it("are never taken as older when they appear after the first listing", async () => {
+		const { target, store, removed } = mockTarget();
+		await daily(target, 1, 3, 3);
+		const planted = backupKey("bramble", "20260103T120000Z", "e".repeat(64));
+		store.set(planted, new Uint8Array([0]));
+		await daily(target, 4, 8, 3);
+		expect(store.has(planted)).toBe(true);
+		expect(removed).not.toContain(planted);
+	});
+
+	it("include an upload made while the folder could not be listed, which a later run prunes", async () => {
+		const { target, store } = mockTarget();
+		const list = target.list;
+		target.list = async () => {
+			throw new Error("listing denied");
+		};
+		const lost = await run(target, new TextEncoder().encode("vault-1"), { keep: 1, now: day(1) });
+		expect(lost.record).toEqual({ snapshots: [lost.key], olderSnapshots: undefined });
+		target.list = list;
+		const next = await run(target, new TextEncoder().encode("vault-2"), { keep: 1, now: day(2) });
+		expect([...store.keys()]).toEqual([next.key]);
+	});
+
+	it("start afresh when the target is pointed at another folder", async () => {
+		const { target, store, removed } = mockTarget();
+		await daily(target, 1, 2, 2);
+		// Snapshots already in the new folder are older ones there, not deleted at once.
+		const there = backupKey("moved", "20260101T000000Z", "a".repeat(64));
+		store.set(there, new Uint8Array([0]));
+		const moved = await run(target, new TextEncoder().encode("vault-3"), {
+			keep: 2,
+			now: day(3),
+			prefix: "moved",
+		});
+		expect(moved.record.olderSnapshots).toEqual([there]);
+		expect(removed).toEqual([]);
+	});
+
+	it("leave the record as it was at keep 0, where nothing is listed", async () => {
+		const { target } = mockTarget();
+		const record = { snapshots: ["bramble/x"], olderSnapshots: [] };
+		const r = await run(target, new Uint8Array([1]), { keep: 0, record });
+		expect(r.record).toEqual(record);
+	});
+});
+
 // An upload is written aside and moved into place (see webdav.ts), so an app killed between the
 // two leaves a temporary file behind. These pin that it is swept, and that nothing else is.
 describe("abandoned upload temporaries", () => {
@@ -311,7 +449,11 @@ describe("abandoned upload temporaries", () => {
 		expect(uploadTempKey(snap)).toBe(`b/.${snap.slice(2)}.partial`);
 		expect(uploadTempKey("x.bramble")).toBe(".x.bramble.partial");
 		const objs: BackupObject[] = [{ key: uploadTempKey(snap), size: 1 }];
-		expect(selectForPruning(objs, 1, { prefix: "b", now: NOW, vaultId: VAULT })).toEqual([]);
+		const scope = { prefix: "b", now: NOW, vaultId: VAULT, record: wrote(objs) };
+		expect(selectForPruning(objs, 1, scope).prune).toEqual([]);
+		expect(
+			selectForPruning(objs, 1, { ...scope, record: undefined }).record.olderSnapshots,
+		).toEqual([]);
 	});
 
 	it("sweeps only this vault's temporaries that are old enough to be abandoned", () => {

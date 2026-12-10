@@ -172,12 +172,14 @@ export async function runDueBackups(): Promise<void> {
 					const body = await planner.body(vault);
 					setUploading(t.id, true);
 					try {
-						await runBackup(target, body, {
+						const done = await runBackup(target, body, {
 							fingerprint: await planner.fingerprint(vault),
 							prefix: targetPrefixFor(t, vault.id, vault.isDefault),
 							keep: t.keep,
 							vaultId: keyVaultIdFor(t, vault.id),
+							record: t,
 						});
+						return done.record;
 					} finally {
 						setUploading(t.id, false);
 					}

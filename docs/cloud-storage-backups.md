@@ -74,11 +74,10 @@ the extension. Only that device holds credentials and runs the schedules.
 This makes the multi-device story trivially conflict-free, because conflicts
 need shared state and device-local config has none. A user who deliberately
 configures two devices gets two independent, intentional backup streams. Even
-aimed at the same bucket that stays benign: objects are named by content hash,
-so an identical vault yields an identical object (idempotent write), and
-retention is computed deterministically from the object listing, so concurrent
-prunes converge. The recommended setup, documented but not enforced, is "back up
-from your one always-on device".
+aimed at the same bucket that stays benign: each device prunes only the snapshots
+it recorded uploading, so each keeps its own N and neither deletes the other's.
+The recommended setup, documented but not enforced, is "back up from your one
+always-on device".
 
 This deliberately drops an earlier idea of a synced, coordinated backup leader
 (a deterministic leader elected from the roster CRDT, a shared last-backup
@@ -235,8 +234,8 @@ the next window.
 
 Any vault edit re-randomizes the whole ciphertext, so a backup is a whole opaque
 blob with no byte-level delta to sync. Objects are named
-`<prefix>/bramble-<ISO-timestamp>-<shorthash>.bramble`. Retention is keep-last-N,
-computed deterministically from the sorted listing; deletes are idempotent.
+`<prefix>/bramble-<ISO-timestamp>-<shorthash>.bramble`. Retention is keep-last-N
+over the snapshots this device recorded uploading (below); deletes are idempotent.
 
 `<prefix>` is the user's own folder field (`prefix` on S3, `path` on WebDAV),
 defaulting to `bramble`. WebDAV's folder is deliberately *not* baked into the base
@@ -630,13 +629,18 @@ since that is the sort of tolerance a later refactor removes without noticing.
 and a folder can have other writers: a share others can add to, a put-only key, another app. So a
 prune counts and deletes only names exactly in `backupKey`'s shape, directly in the target's own
 folder and for this vault (`ownName` in orchestrator.ts): never a subfolder, another vault's tag,
-or a name carrying `..`. A name stamped later than the run is neither counted nor deleted, and
-the snapshot the run just uploaded is always one of the N kept. Before this, thirty names dated
-2099 made the next keep-30 run delete every real snapshot, the fresh one included, and report
-success. What remains: a writer that keeps adding names dated *now* can still push older
-snapshots past the cut, because such a name looks exactly like another device's snapshot until
-it is downloaded. For a folder others can write to, **Keep everything** or a credential without
-`DELETE` is the answer.
+or a name carrying `..`. And of those, only the ones this device recorded uploading: a writer can
+copy a snapshot's name exactly, stamp and vault tag included, so the name alone proves nothing.
+
+Each target keeps that record on its device-local config (`snapshots`, see `SnapshotRecord`),
+handed to `runBackup` and returned updated after every success. Keep-last-N counts and deletes
+only from it, and the snapshot the run just uploaded is always one of the N kept. Snapshots
+already in the folder the first time a device lists it (from before it kept a record, or a
+folder the target was pointed at) become `olderSnapshots`: kept until the device holds N of its
+own, all newer, then deleted together. So a folder can briefly hold up to 2N, and a name added
+after that first listing is never counted or deleted at all. A name stamped later than the run
+never becomes an older snapshot either. An upload made while the folder can't be listed is still
+recorded, and pruned by the next run that can list it.
 
 Keys go back out as requests, so they are kept to plain names both ways. A WebDAV href is
 resolved against the server address and becomes a key only when every segment is a plain name

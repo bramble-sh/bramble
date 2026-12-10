@@ -1,6 +1,7 @@
 import { TRANSFER_INTERRUPTED } from "../adapters/http";
 import { base64ToBytes, bytesToBase64 } from "../util/bytes";
 import type { AttachmentListCache, BackupBlocked } from "./archive";
+import type { SnapshotRecord } from "./orchestrator";
 import type { ProviderConfig } from "./types";
 
 // Device-local backup targets, per vault. Non-secret fields are stored in the clear via
@@ -46,8 +47,9 @@ export function credsAreOsHeld(creds: TargetCreds): creds is OsHeldCreds {
 	return creds.wrap === "os";
 }
 
-/** One configured backup destination. The vault can have many, each on its own schedule. */
-export interface BackupTargetConfig {
+/** One configured backup destination. The vault can have many, each on its own schedule. Its
+ * `snapshots` and `olderSnapshots` are what a prune may delete (see SnapshotRecord). */
+export interface BackupTargetConfig extends SnapshotRecord {
 	id: string;
 	providerId: string; // provider tile id (drives the icon/name), e.g. "backblaze"
 	provider: "s3" | "webdav" | "dropbox" | "gdrive";
@@ -114,6 +116,8 @@ export function applySignIn(
 export interface BackupOutcome {
 	/** The vault the run uploaded, or, alongside an error, the one it was trying to. */
 	hash?: string;
+	/** What the folder holds of this device's snapshots after a success (see SnapshotRecord). */
+	record?: SnapshotRecord;
 	error?: string;
 	/** Not attempted: the vault cannot be backed up whole yet. Neither a success nor a failure. */
 	blocked?: BackupBlocked;
@@ -153,6 +157,10 @@ export function applyBackupOutcomes(
 			? { ...t, lastError: r.error, failedAt: now, failures: (t.failures ?? 0) + 1 }
 			: {
 					...t,
+					...(r.record && {
+						snapshots: r.record.snapshots,
+						olderSnapshots: r.record.olderSnapshots,
+					}),
 					lastBackupAt: now,
 					lastVaultHash: r.hash,
 					lastError: undefined,

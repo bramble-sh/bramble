@@ -27,6 +27,7 @@ import {
 	type WrappedCreds,
 } from "../backup/config";
 import type { OAuthProviderId } from "../backup/oauth";
+import type { SnapshotRecord } from "../backup/orchestrator";
 import { usePlatform } from "../context/PlatformContext";
 import { useVaultRegistry } from "./useVaultRegistry";
 
@@ -396,19 +397,21 @@ export function useBackup() {
 							? createTarget(forAuthenticatingTransport(providerCfg), shellTransport)
 							: createTarget(providerCfg, http ? signingTransport(providerCfg, http) : undefined);
 						const prefix = targetPrefixFor(t, vaultId ?? "", isDefault);
-						await runBackup(bt, body, {
+						const done = await runBackup(bt, body, {
 							fingerprint: plan.fingerprint,
 							prefix,
 							keep: t.keep,
 							vaultId: keyVaultIdFor(t, vaultId ?? ""),
+							record: t,
 						});
 						return {
 							id: t.id,
 							hash: blobHash as string | undefined,
 							error: undefined as string | undefined,
+							record: done.record as SnapshotRecord | undefined,
 						};
 					} catch (e) {
-						return { id: t.id, hash: blobHash, error: (e as Error).message };
+						return { id: t.id, hash: blobHash, error: (e as Error).message, record: undefined };
 					}
 				}),
 			);

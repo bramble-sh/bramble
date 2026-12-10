@@ -205,12 +205,14 @@ export async function runDueBackups(
 					// Sent from the crypto host, never from this worker (see host-http.ts). Dropbox
 					// authenticates itself, so it takes the sender as it is.
 					const target = createTarget(cfg, signingTransport(cfg, hostHttp) ?? hostHttp);
-					await runBackup(target, await planner.body(vault), {
+					const done = await runBackup(target, await planner.body(vault), {
 						fingerprint: await planner.fingerprint(vault),
 						prefix: targetPrefixFor(t, vault.id, vault.isDefault),
 						keep: t.keep,
 						vaultId: keyVaultIdFor(t, vault.id),
+						record: t,
 					});
+					return done.record;
 				},
 			},
 			Date.now(),

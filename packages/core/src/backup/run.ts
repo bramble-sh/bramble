@@ -11,6 +11,7 @@ import {
 	sealedSecrets,
 	type WrappedCreds,
 } from "./config";
+import type { SnapshotRecord } from "./orchestrator";
 import { isDue, selectDueTargets } from "./schedule";
 
 /**
@@ -50,13 +51,14 @@ export interface ScheduledBackupDeps {
 	 * what it opens against the target's address (see openSealedSecrets). */
 	openCreds(vaultId: string, creds: WrappedCreds): Promise<OpenedCreds | null>;
 	/** Upload one vault's backup to one of its targets. `secrets` is null when the platform holds
-	 * them outside the vault, in which case its transport authenticates instead. */
+	 * them outside the vault, in which case its transport authenticates instead. Resolves to what
+	 * the target should remember of its snapshots (`runBackup`'s `record`). */
 	upload(
 		vaultId: string,
 		target: BackupTargetConfig,
 		secrets: BackupSecrets | null,
 		vault: VaultBackup,
-	): Promise<void>;
+	): Promise<SnapshotRecord | undefined>;
 }
 
 export interface ScheduledBackupResult {
@@ -173,8 +175,8 @@ export async function runScheduledBackups(
 						if (to) resealed.set(t.id, { from: t.creds, to });
 					}
 				}
-				await deps.upload(vault.id, t, secrets, vault);
-				outcome.set(t.id, { hash });
+				const record = await deps.upload(vault.id, t, secrets, vault);
+				outcome.set(t.id, { hash, record });
 			} catch (e) {
 				outcome.set(t.id, { error: (e as Error).message, hash });
 			}

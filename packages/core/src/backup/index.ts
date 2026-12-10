@@ -5,7 +5,13 @@ import { createS3Target, s3SigningTransport } from "./s3";
 import type { BackupTarget, BackupTransport, ProviderConfig } from "./types";
 import { createWebdavTarget, webdavSigningTransport } from "./webdav";
 
-export { type BackupResult, backupKey, runBackup, selectForPruning } from "./orchestrator";
+export {
+	type BackupResult,
+	backupKey,
+	runBackup,
+	type SnapshotRecord,
+	selectForPruning,
+} from "./orchestrator";
 export { sha256Hex } from "./sigv4";
 export type {
 	BackupHttpRequest,
