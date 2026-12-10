@@ -640,7 +640,15 @@ folder the target was pointed at) become `olderSnapshots`: kept until the device
 own, all newer, then deleted together. So a folder can briefly hold up to 2N, and a name added
 after that first listing is never counted or deleted at all. A name stamped later than the run
 never becomes an older snapshot either. An upload made while the folder can't be listed is still
-recorded, and pruned by the next run that can list it.
+recorded, and pruned by the next run that can list it. A delete that fails stays on the record
+for the next run to retry. At most 1000 older snapshots are taken, oldest first, so a folder
+filled with names can't make the record or one run's deletes as long as it likes. Editing a
+target to point at another folder (provider, endpoint, bucket, address or folder name) clears its
+record, so that folder's first listing takes what it holds as older.
+
+A listing reads every page (S3 and Dropbox page; Google Drive already did), up to 100 pages: a
+recorded snapshot the listing leaves out is dropped from the record, and a server that never
+names its last page fails the listing, which skips the prune.
 
 Keys go back out as requests, so they are kept to plain names both ways. A WebDAV href is
 resolved against the server address and becomes a key only when every segment is a plain name

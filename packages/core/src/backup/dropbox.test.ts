@@ -135,6 +135,29 @@ describe("createDropboxTarget", () => {
 		]);
 	});
 
+	it("lists every page of a long folder", async () => {
+		const file = (name: string) => ({ ".tag": "file", name, size: 1 });
+		const calls = route((url) =>
+			url === LIST
+				? ok({ entries: [file("a")], cursor: "c1", has_more: true })
+				: url === `${LIST}/continue`
+					? ok({ entries: [file("b")], cursor: "c2", has_more: false })
+					: ok(),
+		);
+		const t = createDropboxTarget({ kind: "dropbox", refreshToken: "RT", accessToken: "AT" });
+		expect((await t.list("bramble/")).map((o) => o.key)).toEqual(["bramble/a", "bramble/b"]);
+		expect(JSON.parse(new TextDecoder().decode(calls.at(-1)!.init.body as Uint8Array))).toEqual({
+			cursor: "c1",
+		});
+	});
+
+	it("gives up on a listing that never ends, rather than listing forever", async () => {
+		const calls = route(() => ok({ entries: [], cursor: "c", has_more: true }));
+		const t = createDropboxTarget({ kind: "dropbox", refreshToken: "RT", accessToken: "AT" });
+		await expect(t.list("bramble/")).rejects.toThrow();
+		expect(calls.filter((c) => c.url.startsWith(LIST))).toHaveLength(100);
+	});
+
 	it("returns an empty list when the folder doesn't exist yet (409)", async () => {
 		route((url) => (url === LIST ? status(409, { error_summary: "path/not_found/" }) : ok()));
 		const t = createDropboxTarget({ kind: "dropbox", refreshToken: "RT", accessToken: "AT" });

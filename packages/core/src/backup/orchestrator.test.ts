@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	backupKey,
+	MAX_RECORDED,
 	runBackup,
 	type SnapshotRecord,
 	STALE_UPLOAD_MS,
@@ -427,6 +428,50 @@ describe("snapshots this device did not record", () => {
 		});
 		expect(moved.record.olderSnapshots).toEqual([there]);
 		expect(removed).toEqual([]);
+	});
+
+	it("are deleted by a later run when a delete fails", async () => {
+		const { target, store } = mockTarget();
+		const remove = target.remove;
+		let refuse = true;
+		target.remove = async (key) => {
+			if (refuse) throw new Error("503");
+			await remove(key);
+		};
+		await daily(target, 1, 3, 2);
+		expect(store.size).toBe(3);
+		refuse = false;
+		const last = await daily(target, 4, 4, 2);
+		expect(store.size).toBe(2);
+		expect(last[0]?.record.snapshots).toHaveLength(2);
+	});
+
+	it("that were there before are deleted by a later run when their delete fails", async () => {
+		const { target, store } = mockTarget();
+		const already = backupKey("bramble", "20260101T000000Z", "1".repeat(64));
+		store.set(already, new Uint8Array([0]));
+		const remove = target.remove;
+		target.remove = async (key) => {
+			if (key === already) throw new Error("503");
+			await remove(key);
+		};
+		await daily(target, 2, 3, 1);
+		expect(store.has(already)).toBe(true);
+		target.remove = remove;
+		await daily(target, 4, 4, 1);
+		expect(store.has(already)).toBe(false);
+	});
+
+	it("are recorded at most a bounded number at a time, oldest first", async () => {
+		const { target, store } = mockTarget();
+		const stamp = (i: number) =>
+			`2025${new Date(Date.UTC(2025, 0, 1, 0, 0, i)).toISOString().slice(5, 19).replace(/[:-]/g, "")}Z`;
+		const planted = Array.from({ length: MAX_RECORDED + 50 }, (_, i) =>
+			backupKey("bramble", stamp(i), "e".repeat(64)),
+		);
+		for (const key of [...planted].reverse()) store.set(key, new Uint8Array([0]));
+		const [first] = await daily(target, 1, 1, 3);
+		expect(first?.record.olderSnapshots).toEqual(planted.slice(0, MAX_RECORDED));
 	});
 
 	it("leave the record as it was at keep 0, where nothing is listed", async () => {

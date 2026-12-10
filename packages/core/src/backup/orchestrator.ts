@@ -23,8 +23,9 @@ export interface SnapshotRecord {
 	olderSnapshots?: string[];
 }
 
-/** Bounds `snapshots` while a folder can't be listed, so nothing is pruned from it. */
-const MAX_RECORDED = 1000;
+/** Bounds `snapshots` while a folder can't be listed, so nothing is pruned from it, and
+ * `olderSnapshots`, which a folder of planted names could otherwise make as long as it likes. */
+export const MAX_RECORDED = 1000;
 
 // Compact, lexically-sortable UTC stamp: 20260710T224759Z. Only URL/path-safe
 // characters, so object keys need no escaping when signed or PUT.
@@ -151,10 +152,13 @@ export function selectForPruning(
 		record.olderSnapshots === undefined ||
 		![...(record.snapshots ?? []), ...record.olderSnapshots].some((key) => name.test(key));
 	const older = firstListing
-		? [...listed].filter((key) => {
-				const stamp = name.exec(key)?.[1];
-				return key !== uploaded && !mine.includes(key) && stamp !== undefined && stamp <= latest;
-			})
+		? [...listed]
+				.filter((key) => {
+					const stamp = name.exec(key)?.[1];
+					return key !== uploaded && !mine.includes(key) && stamp !== undefined && stamp <= latest;
+				})
+				.sort()
+				.slice(0, MAX_RECORDED)
 		: (record.olderSnapshots ?? []).filter((key) => listed.has(key));
 	const newestFirst = mine.sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
 	const room = uploaded ? keep - 1 : keep;
@@ -212,11 +216,31 @@ export async function runBackup(
 	try {
 		const listing = await target.list(`${prefix}/`);
 		const pruned = selectForPruning(listing, keep, { ...scope, uploaded: key, record: before });
-		prunedKeys = pruned.prune;
-		record = pruned.record;
-		// Abandoned upload temporaries ride along with the prune: same listing, same tolerance.
-		for (const k of [...prunedKeys, ...selectStaleUploads(listing, scope)]) {
-			// A failed delete is not fatal; the next run retries it (delete is idempotent).
+		const failed: string[] = [];
+		for (const k of pruned.prune) {
+			try {
+				await target.remove(k);
+				prunedKeys.push(k);
+			} catch {
+				failed.push(k);
+			}
+		}
+		// A failed delete is not fatal. It stays on the record, so the next run retries it (delete
+		// is idempotent).
+		const own = new Set(before.snapshots);
+		record = {
+			snapshots: [...(pruned.record.snapshots ?? []), ...failed.filter((k) => own.has(k))].slice(
+				0,
+				MAX_RECORDED,
+			),
+			olderSnapshots: [
+				...(pruned.record.olderSnapshots ?? []),
+				...failed.filter((k) => !own.has(k)),
+			],
+		};
+		// Abandoned upload temporaries ride along with the prune: same listing, same tolerance. One
+		// that fails needs no record, as every listing finds it again.
+		for (const k of selectStaleUploads(listing, scope)) {
 			try {
 				await target.remove(k);
 			} catch {}

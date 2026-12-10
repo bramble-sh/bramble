@@ -31,6 +31,10 @@ export interface BackupTarget {
  * every provider's single-request limit, and small enough that a part is never a memory risk. */
 export const PART_SIZE = 16 * 1024 * 1024;
 
+/** A folder listing pages through at most this many pages: far past any keep-last-N folder, and
+ * a server that never says the last page can't keep a backup listing forever. */
+export const MAX_LIST_PAGES = 100;
+
 /** Read a whole upload, for one that fits in a single request. */
 export async function readAll(body: BackupUpload): Promise<Uint8Array> {
 	return body.read(0, body.size);

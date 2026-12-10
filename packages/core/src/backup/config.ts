@@ -311,6 +311,18 @@ export function backupPrefix(cfg: BackupTargetConfig): string {
 	return folder?.trim().replace(/^\/+|\/+$/g, "") || "bramble";
 }
 
+/** The folder a target's snapshots go to. Its record of what this device wrote is only for it. */
+export function targetFolder(cfg: BackupTargetConfig): string {
+	return JSON.stringify([
+		cfg.provider,
+		cfg.endpoint,
+		cfg.bucket,
+		cfg.serverUrl,
+		backupPrefix(cfg),
+		cfg.sharedFolder === true,
+	]);
+}
+
 /**
  * Where a SHARED target's snapshots live under its base prefix. The default (first) vault keeps
  * the un-suffixed base so existing backups keep going; every other vault gets a SIBLING

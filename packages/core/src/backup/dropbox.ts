@@ -6,6 +6,7 @@ import {
 	type BackupTarget,
 	type BackupUpload,
 	type DropboxConfig,
+	MAX_LIST_PAGES,
 	PART_SIZE,
 	readAll,
 	responseText,
@@ -165,28 +166,40 @@ export function createDropboxTarget(
 		async list(prefixArg) {
 			// prefixArg is the object-key prefix with a trailing slash, e.g. "bramble/".
 			const folder = `${prefix}/${prefixArg.replace(/\/+$/, "")}`;
-			const res = await call(`${API}/files/list_folder`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: new TextEncoder().encode(
-					JSON.stringify({ path: folder, recursive: false, limit: 2000 }),
-				),
+			const post = (url: string, arg: unknown) =>
+				call(url, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: new TextEncoder().encode(JSON.stringify(arg)),
+				});
+			let res = await post(`${API}/files/list_folder`, {
+				path: folder,
+				recursive: false,
+				limit: 2000,
 			});
 			// 409 = path/not_found: the folder simply doesn't exist yet.
 			if (res.status === 409) return [];
-			if (!res.ok) throw failure("list", res);
-			const listing = json<{
-				entries?: { ".tag"?: string; name?: string; size?: number; server_modified?: string }[];
-			}>(res);
-			return (listing.entries ?? [])
-				.filter((e) => e[".tag"] === "file" && e.name)
-				.map(
-					(e): BackupObject => ({
+			// Every page: a prune forgets a recorded snapshot the listing leaves out.
+			const out: BackupObject[] = [];
+			for (let page = 1; ; page++) {
+				if (!res.ok) throw failure("list", res);
+				const listing = json<{
+					entries?: { ".tag"?: string; name?: string; size?: number; server_modified?: string }[];
+					cursor?: string;
+					has_more?: boolean;
+				}>(res);
+				for (const e of listing.entries ?? []) {
+					if (e[".tag"] !== "file" || !e.name) continue;
+					out.push({
 						key: `${prefixArg}${e.name}`,
 						size: Number(e.size ?? 0),
 						lastModified: e.server_modified,
-					}),
-				);
+					});
+				}
+				if (!listing.has_more || !listing.cursor) return out;
+				if (page === MAX_LIST_PAGES) throw new Error("Dropbox listing has too many pages");
+				res = await post(`${API}/files/list_folder/continue`, { cursor: listing.cursor });
+			}
 		},
 		async remove(key) {
 			const res = await call(`${API}/files/delete_v2`, {

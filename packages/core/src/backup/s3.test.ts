@@ -72,6 +72,34 @@ describe("createS3Target with an injected transport", () => {
 		]);
 	});
 
+	it("lists every page, sending each token back as it came", async () => {
+		const page = (keys: string[], token?: string) =>
+			`<ListBucketResult><IsTruncated>${token ? "true" : "false"}</IsTruncated>${
+				token ? `<NextContinuationToken>${token}</NextContinuationToken>` : ""
+			}${keys.map((k) => `<Contents><Key>${k}</Key><Size>1</Size></Contents>`).join("")}</ListBucketResult>`;
+		const pages = [page(["bramble/a"], "12345678901234567890123"), page(["bramble/b"])];
+		const sent: BackupHttpRequest[] = [];
+		const transport: BackupTransport = {
+			async send(req) {
+				sent.push(req);
+				return { status: 200, ok: true, body: new TextEncoder().encode(pages.shift()) };
+			},
+		};
+		const objects = await createS3Target(CFG, transport).list("bramble/");
+		expect(objects.map((o) => o.key)).toEqual(["bramble/a", "bramble/b"]);
+		expect(new URL(sent[1]?.url ?? "").searchParams.get("continuation-token")).toBe(
+			"12345678901234567890123",
+		);
+	});
+
+	it("gives up on a listing that never ends, rather than listing forever", async () => {
+		const { transport, sent } = recorder(
+			"<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>again</NextContinuationToken></ListBucketResult>",
+		);
+		await expect(createS3Target(CFG, transport).list("bramble/")).rejects.toThrow();
+		expect(sent).toHaveLength(100);
+	});
+
 	// A transport may cap any other reply; a backup has no size limit.
 	it("marks only the download of a whole backup as one", async () => {
 		const { transport, sent } = recorder(LISTING);

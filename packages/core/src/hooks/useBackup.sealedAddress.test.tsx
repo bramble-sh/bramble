@@ -113,3 +113,25 @@ it("seals credentials from before addresses went in again, with the target's add
 	});
 	expect(stored(store).creds).toEqual({ iv: "IV2", ciphertext: "CT2" });
 });
+
+it("starts a new record of snapshots when a target is pointed at another folder", async () => {
+	const recorded = { ...target, path: "a", snapshots: ["a/one"], olderSnapshots: [] };
+	const { platform, store } = makePlatform("", [recorded]);
+	const hook = mountBackup(platform);
+	await act(async () => {});
+	const edit = (path: string, keep: number) =>
+		act(async () => {
+			await hook.current?.updateTarget("t1", {
+				providerId: "nextcloud",
+				provider: "webdav",
+				serverUrl: target.serverUrl,
+				path,
+				keep,
+			});
+		});
+	await edit("a", 7);
+	expect(stored(store)).toMatchObject({ keep: 7, snapshots: ["a/one"], olderSnapshots: [] });
+	await edit("b", 7);
+	expect(stored(store).snapshots).toBeUndefined();
+	expect(stored(store).olderSnapshots).toBeUndefined();
+});

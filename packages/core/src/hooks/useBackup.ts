@@ -22,6 +22,7 @@ import {
 	type Resealed,
 	sealedSecrets,
 	type TargetCreds,
+	targetFolder,
 	targetPrefixFor,
 	toProviderConfig,
 	type WrappedCreds,
@@ -251,6 +252,11 @@ export function useBackup() {
 			// suffix would move a non-default vault's snapshots on top of the default vault's.
 			if (cur.sharedFolder && backupPrefix(updated) !== backupPrefix(cur)) {
 				updated.sharedFolder = undefined;
+			}
+			// Another folder starts a new record, so the snapshots already in it are taken as older.
+			if (targetFolder(updated) !== targetFolder(cur)) {
+				updated.snapshots = undefined;
+				updated.olderSnapshots = undefined;
 			}
 			await persist(list.map((t) => (t.id === id ? updated : t)));
 		},
