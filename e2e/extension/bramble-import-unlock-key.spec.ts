@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
 import { sealPortableVaultFile } from "../../packages/core/src/export/portable-vault";
 import { expect, test } from "./fixtures";
-import { createVault, openPopup, openSettings, optionsUrl } from "./helpers";
+import { createVault, openPopup, openSettings, optionsUrl, STRONG_PW } from "./helpers";
 
 // A .bramble is a file anyone can write. One that names an unlock key (the hidden entry that lets
 // this device's browser unlock with Touch ID) can't plant it here, and a date no Date can hold
@@ -97,8 +97,9 @@ test("a .bramble can't plant an unlock key, and a date out of range still export
 	await popup.getByRole("button", { name: "Backups", exact: true }).click();
 	await popup.getByRole("button", { name: "Export as KeePass" }).click();
 	const modal = popup.getByRole("dialog");
-	await modal.locator('input[type="password"]').nth(0).fill(KEEPASS_PW);
-	await modal.locator('input[type="password"]').nth(1).fill(KEEPASS_PW);
+	await modal.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
+	await modal.getByLabel("Password for the file", { exact: true }).fill(KEEPASS_PW);
+	await modal.getByLabel("Confirm password", { exact: true }).fill(KEEPASS_PW);
 	const download = popup.waitForEvent("download");
 	await modal.getByRole("button", { name: "Export", exact: true }).click();
 	expect((await download).suggestedFilename()).toMatch(/\.kdbx$/);

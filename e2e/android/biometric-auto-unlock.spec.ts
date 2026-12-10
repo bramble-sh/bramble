@@ -106,6 +106,9 @@ test("'Unlock on open' raises the gate by itself, once, and only when it should"
 		await page
 			.getByRole("button", { name: "Biometric unlock", exact: true })
 			.click({ force: true });
+		// Turning it on asks for the master password first.
+		await page.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
+		await page.getByRole("button", { name: "Confirm", exact: true }).click({ force: true });
 		await expect.poll(gateIsUp, { timeout: 20_000 }).toBe(true);
 		console.log("\n>>> TOUCH THE FINGERPRINT SENSOR to arm the gate (waiting)…\n");
 		await expect(autoRow).toBeVisible({ timeout: TOUCH_TIMEOUT });
