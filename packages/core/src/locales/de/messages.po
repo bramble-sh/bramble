@@ -1017,6 +1017,10 @@ msgid "Attachments can't move from this app yet. Keep a copy here instead."
 msgstr "Anhänge können aus dieser App noch nicht verschoben werden. Bewahren Sie stattdessen hier eine Kopie auf."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "Attachments don't come with a transfer. To bring them, import an export file from the other app instead."
+msgstr "Anhänge sind bei einer Übertragung nicht enthalten. Um sie zu übernehmen, importieren Sie stattdessen eine Exportdatei aus der anderen App."
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Attachments ready to add to entries you already have"
 msgstr "Anhänge bereit zum Hinzufügen zu bereits vorhandenen Einträgen"
 

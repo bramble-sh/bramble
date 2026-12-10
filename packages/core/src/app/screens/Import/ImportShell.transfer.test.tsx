@@ -14,7 +14,10 @@ const { vault, registry } = vi.hoisted(() => ({
 	registry: { activeId: "A" as string },
 }));
 
-vi.mock("../../../hooks/useVault", () => ({ useVault: () => ({ ...vault }) }));
+vi.mock("../../../hooks/useVault", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	useVault: () => ({ ...vault }),
+}));
 vi.mock("../../../hooks/useVaultRegistry", () => ({
 	useVaultRegistry: () => ({
 		activeId: registry.activeId,
@@ -134,4 +137,33 @@ it("asks again when the switch fails", async () => {
 	fireEvent.click(screen.getByRole("button", { name: /Work/ }));
 	await screen.findByText("Choose the vault these items should go into");
 	expect(exchange.claimImportToken).not.toHaveBeenCalled();
+});
+
+it("says a transfer leaves attachments behind, before anything is imported (#321)", async () => {
+	exchange.claimImportToken.mockResolvedValueOnce("T");
+	exchange.redeemImportToken.mockResolvedValueOnce(
+		JSON.stringify({
+			version: { major: 1, minor: 0 },
+			accounts: [
+				{
+					items: [
+						{
+							title: "GitHub",
+							credentials: [
+								{
+									type: "basic-auth",
+									username: { fieldType: "string", value: "octocat" },
+									password: { fieldType: "concealed-string", value: "pw" },
+								},
+							],
+						},
+					],
+				},
+			],
+		}),
+	);
+	await chooser();
+	fireEvent.click(screen.getByRole("button", { name: /Personal/ }));
+	await screen.findByText(/Attachments don't come with a transfer/);
+	expect(vault.importEntries).not.toHaveBeenCalled();
 });

@@ -547,6 +547,15 @@ export function ImportShell({
 							</p>
 						)}
 						<AttachmentsLine placed={attachments} />
+						{provider.viaSystem && (
+							// Apple's transfer has no kind for files (#321).
+							<p className="text-xs text-muted-foreground">
+								<Trans>
+									Attachments don't come with a transfer. To bring them, import an export file from
+									the other app instead.
+								</Trans>
+							</p>
+						)}
 						{skippedFiles > 0 && (
 							<p className="text-xs text-muted-foreground">
 								<Plural

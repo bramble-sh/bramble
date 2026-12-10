@@ -1017,6 +1017,10 @@ msgid "Attachments can't move from this app yet. Keep a copy here instead."
 msgstr "এই অ্যাপ থেকে সংযুক্তিগুলি এখনও সরানো যায় না। এর পরিবর্তে এখানে একটি কপি রাখুন।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "Attachments don't come with a transfer. To bring them, import an export file from the other app instead."
+msgstr "সংযুক্তিগুলি ট্রান্সফারের সাথে আসে না। সেগুলি আনতে, পরিবর্তে অন্য অ্যাপ থেকে একটি এক্সপোর্ট ফাইল ইমপোর্ট করুন।"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Attachments ready to add to entries you already have"
 msgstr "আপনার আগের এন্ট্রিগুলোতে যোগ করার জন্য সংযুক্তি প্রস্তুত"
 

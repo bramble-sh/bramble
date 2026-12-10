@@ -929,6 +929,10 @@ msgid "Attachments can't move from this app yet. Keep a copy here instead."
 msgstr "첨부 파일은 아직 이 앱 밖으로 이동할 수 없습니다. 대신 여기에 사본을 보관하세요."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "Attachments don't come with a transfer. To bring them, import an export file from the other app instead."
+msgstr "첨부 파일은 전송에 포함되지 않습니다. 첨부 파일을 가져오려면 대신 다른 앱에서 내보내기 파일을 가져오세요."
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Attachments ready to add to entries you already have"
 msgstr "기존 항목에 추가할 수 있는 첨부 파일"
 
