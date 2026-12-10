@@ -147,6 +147,7 @@ function Root() {
 			<App
 				pendingLogin={pendingLogin}
 				onPendingLoginTaken={saves.take}
+				onPendingLoginDone={saves.done}
 				pendingTotp={pendingTotp}
 				onPendingTotpTaken={totpTaken}
 				preferredLocale={deviceLocale}

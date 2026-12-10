@@ -51,15 +51,30 @@ async function queued(page: Page): Promise<string[]> {
 	});
 }
 
+async function appEvent(page: Page, event: string, data: unknown): Promise<void> {
+	await page.evaluate(
+		async ([name, payload]) => {
+			const app = (window as unknown as { Capacitor: { Plugins: Plugins } }).Capacitor.Plugins
+				.App as unknown as {
+				notifyListeners: (event: string, data: unknown) => Promise<void>;
+			};
+			await app.notifyListeners(name as string, payload);
+		},
+		[event, data] as const,
+	);
+}
+
 /** What Android raises when the provider brings the app forward. */
 async function resume(page: Page): Promise<void> {
-	await page.evaluate(async () => {
-		const app = (window as unknown as { Capacitor: { Plugins: Plugins } }).Capacitor.Plugins
-			.App as {
-			notifyListeners: (event: string, data: unknown) => Promise<void>;
-		};
-		await app.notifyListeners("resume", {});
-	});
+	await appEvent(page, "resume", {});
+}
+
+/** A trip to another app and back, which the default auto-lock locks on. */
+async function leaveAndReturn(page: Page): Promise<void> {
+	await appEvent(page, "appStateChange", { isActive: false });
+	await appEvent(page, "pause", {});
+	await appEvent(page, "resume", {});
+	await appEvent(page, "appStateChange", { isActive: true });
 }
 
 async function freshVault(page: Page): Promise<void> {
@@ -110,13 +125,21 @@ test("every captured sign-in opens its own form in turn, and none comes back", a
 	await unlock(page);
 
 	// The first, then the second once the first is saved: the second neither replaced the
-	// first's form nor was dropped.
+	// first's form nor was dropped. Each stays on disk until its form is closed.
 	await expectForm(page, A);
-	await expect.poll(() => queued(page)).toEqual(["1700000000002-b.json"]);
+	await expect.poll(() => queued(page)).toEqual(["1700000000001-a.json", "1700000000002-b.json"]);
+
+	// Leaving the app locks it with the form open: the form and what it held come back.
+	await leaveAndReturn(page);
+	await expect(nameField(page)).toHaveCount(0);
+	await unlock(page);
+	await expectForm(page, A);
+
 	await page.getByRole("button", { name: /Save Login/i }).click();
 	await expectForm(page, B);
-	await expect.poll(() => queued(page)).toEqual([]);
+	await expect.poll(() => queued(page)).toEqual(["1700000000002-b.json"]);
 	await page.getByRole("button", { name: /Save Login/i }).click();
+	await expect.poll(() => queued(page)).toEqual([]);
 	await expect(page.getByRole("button", { name: "Open Bank", exact: true })).toBeVisible();
 	await expect(page.getByRole("button", { name: "Open a.example", exact: true })).toBeVisible();
 

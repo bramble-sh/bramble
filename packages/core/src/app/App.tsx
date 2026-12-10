@@ -39,6 +39,9 @@ interface AppProps {
 	pendingLogin?: PendingLogin;
 	/** Told when `pendingLogin` is in its form, so the host drops it and offers the next. */
 	onPendingLoginTaken?: (login: PendingLogin) => void;
+	/** Told when the person has closed a capture's form, saved or not, so the host can let it go.
+	 * Until then a capture outlives a lock or the app being stopped. */
+	onPendingLoginDone?: (login: PendingLogin) => void;
 	// An `otpauth://` key the OS handed over (Set Up Codes In on iOS and macOS, an Android
 	// otpauth:// intent), routed to the setup screen once unlocked.
 	pendingTotp?: TotpHandoff;
@@ -63,12 +66,14 @@ function InnerApp({
 	router,
 	pendingLogin,
 	onPendingLoginTaken,
+	onPendingLoginDone,
 	pendingTotp,
 	onPendingTotpTaken,
 }: {
 	router: AppRouter;
 	pendingLogin?: PendingLogin;
 	onPendingLoginTaken?: (login: PendingLogin) => void;
+	onPendingLoginDone?: (login: PendingLogin) => void;
 	pendingTotp?: TotpHandoff;
 	onPendingTotpTaken?: (handoff: TotpHandoff) => void;
 }) {
@@ -151,8 +156,8 @@ function InnerApp({
 		() => router.subscribe("onResolved", () => setPath(router.state.location.pathname)),
 		[router],
 	);
-	const openSaveForm = useCallback(
-		(login: PendingLogin) => {
+	const loginHost = useMemo(() => {
+		const prefill = (login: PendingLogin) =>
 			setPendingCreateEntry({
 				type: "login",
 				name: login.name || login.username,
@@ -160,17 +165,17 @@ function InnerApp({
 				username: login.username,
 				password: login.password,
 			});
-			void router.navigate({ to: "/vault/new/$type", params: { type: "login" } });
-		},
-		[router],
-	);
-	usePendingLoginRoute(
-		pendingLogin,
-		ready && !isLocked,
-		isEntryForm(path),
-		openSaveForm,
-		onPendingLoginTaken,
-	);
+		return {
+			prefill,
+			go: (login: PendingLogin) => {
+				prefill(login);
+				void router.navigate({ to: "/vault/new/$type", params: { type: "login" } });
+			},
+			taken: onPendingLoginTaken,
+			done: onPendingLoginDone,
+		};
+	}, [router, onPendingLoginTaken, onPendingLoginDone]);
+	usePendingLoginRoute(pendingLogin, ready && !isLocked, isEntryForm(path), loginHost);
 
 	const openTotpSetup = useCallback(
 		() => void router.navigate({ to: "/vault/totp-setup" }),
@@ -188,6 +193,7 @@ export default function App({
 	initialVaultId,
 	pendingLogin,
 	onPendingLoginTaken,
+	onPendingLoginDone,
 	pendingTotp,
 	onPendingTotpTaken,
 	preferredLocale,
@@ -220,6 +226,7 @@ export default function App({
 														router={router}
 														pendingLogin={pendingLogin}
 														onPendingLoginTaken={onPendingLoginTaken}
+														onPendingLoginDone={onPendingLoginDone}
 														pendingTotp={pendingTotp}
 														onPendingTotpTaken={onPendingTotpTaken}
 													/>

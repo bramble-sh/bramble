@@ -29,10 +29,12 @@ vi.mock("@capacitor/filesystem", () => ({
 	},
 }));
 
-const { createPendingSaves, pendingAutofillSaves } = await import("./autofill-pending");
+const { CAPTURE_TTL_MS, createPendingSaves, pendingAutofillSaves } = await import(
+	"./autofill-pending"
+);
 
-const save = (password: string, host = "example.com") =>
-	JSON.stringify({ name: host, url: `https://${host}`, username: "alice", password, at: 1 });
+const save = (password: string, host = "example.com", at = Date.now()) =>
+	JSON.stringify({ name: host, url: `https://${host}`, username: "alice", password, at });
 
 beforeEach(() => disk.clear());
 
@@ -78,7 +80,7 @@ describe("pendingAutofillSaves", () => {
 		disk.set("autofill_pending_saves/1700000000001-a.json", save("new"));
 		disk.set(
 			"autofill_pending_save.json",
-			JSON.stringify({ host: "com.shop.app", username: "alice", password: "old", at: 1 }),
+			JSON.stringify({ host: "com.shop.app", username: "alice", password: "old", at: Date.now() }),
 		);
 		const all = await pendingAutofillSaves();
 		expect(all.map((s) => [s.id, s.password])).toEqual([
@@ -90,17 +92,36 @@ describe("pendingAutofillSaves", () => {
 	});
 
 	it("skips a file still being written, and removes one that holds no capture", async () => {
-		disk.set("autofill_pending_saves/1700000000001-a.tmp", save("half"));
+		const now = Date.now();
+		disk.set(`autofill_pending_saves/${now - 1000}-a.tmp`, save("half"));
 		disk.set("autofill_pending_saves/1700000000002-b.json", "{not json");
 		disk.set("autofill_pending_saves/1700000000003-c.json", JSON.stringify({ host: "x" }));
 		disk.set("autofill_pending_saves/1700000000004-d.json", save(""));
-		await expect(pendingAutofillSaves()).resolves.toEqual([]);
-		expect([...disk.keys()]).toEqual(["autofill_pending_saves/1700000000001-a.tmp"]);
+		await expect(pendingAutofillSaves(now)).resolves.toEqual([]);
+		expect([...disk.keys()]).toEqual([`autofill_pending_saves/${now - 1000}-a.tmp`]);
+	});
+
+	// A write cut off before its rename leaves a password in the clear that nothing would read.
+	it("removes a half-written capture a write never finished", async () => {
+		const now = Date.now();
+		disk.set(`autofill_pending_saves/${now - 2 * 60_000}-a.tmp`, save("half"));
+		disk.set("autofill_pending_saves/x.tmp", save("half"));
+		await pendingAutofillSaves(now);
+		expect(disk.size).toBe(0);
+	});
+
+	it("drops a capture nobody has saved in a day, with its file", async () => {
+		const now = Date.now();
+		disk.set("autofill_pending_saves/1-old.json", save("old", "a.test", now - CAPTURE_TTL_MS - 1));
+		disk.set("autofill_pending_saves/2-new.json", save("new", "a.test", now - CAPTURE_TTL_MS + 1));
+		const all = await pendingAutofillSaves(now);
+		expect(all.map((s) => s.password)).toEqual(["new"]);
+		expect([...disk.keys()]).toEqual(["autofill_pending_saves/2-new.json"]);
 	});
 });
 
 describe("createPendingSaves", () => {
-	it("offers each capture in turn, removing its file once it is taken", async () => {
+	it("offers each capture in turn, removing its file once the person is done with its form", async () => {
 		disk.set("autofill_pending_saves/1-a.json", save("first"));
 		disk.set("autofill_pending_saves/2-b.json", save("second"));
 		const saves = createPendingSaves();
@@ -113,8 +134,23 @@ describe("createPendingSaves", () => {
 
 		saves.take(first!);
 		expect(saves.next()?.password).toBe("second");
+		// In a form, it's kept: a lock or the app stopping must not lose it.
+		await Promise.resolve();
+		expect(disk.has("autofill_pending_saves/1-a.json")).toBe(true);
+		saves.done(first!);
 		await vi.waitFor(() => expect(disk.has("autofill_pending_saves/1-a.json")).toBe(false));
 		expect(disk.has("autofill_pending_saves/2-b.json")).toBe(true);
+	});
+
+	// The app stopped with its form open: the next launch has the file, and nothing taken.
+	it("offers a capture again after the app stopped with its form open", async () => {
+		disk.set("autofill_pending_saves/1-a.json", save("first"));
+		const before = createPendingSaves();
+		await before.refresh();
+		before.take(before.next()!);
+		const after = createPendingSaves();
+		await after.refresh();
+		expect(after.next()?.password).toBe("first");
 	});
 
 	// A look that started before the take must not bring it back.

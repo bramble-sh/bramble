@@ -17,13 +17,12 @@ interface Props {
 }
 
 function setup(initialProps: Props) {
-	const go = vi.fn();
-	const taken = vi.fn();
+	const host = { go: vi.fn(), prefill: vi.fn(), taken: vi.fn(), done: vi.fn() };
 	const hook = renderHook(
-		({ login, open, formOpen }: Props) => usePendingLoginRoute(login, open, formOpen, go, taken),
+		({ login, open, formOpen }: Props) => usePendingLoginRoute(login, open, formOpen, host),
 		{ initialProps },
 	);
-	return { go, taken, rerender: hook.rerender };
+	return { ...host, rerender: hook.rerender };
 }
 
 describe("usePendingLoginRoute", () => {
@@ -36,12 +35,45 @@ describe("usePendingLoginRoute", () => {
 		expect(taken).toHaveBeenCalledWith(a);
 	});
 
-	it("never opens the same capture twice, across a lock", () => {
+	it("never opens the same capture twice once the person has closed its form", () => {
 		const a = capture("a");
-		const { go, rerender } = setup({ login: a, open: true, formOpen: false });
+		const { go, done, rerender } = setup({ login: a, open: true, formOpen: false });
+		rerender({ login: a, open: true, formOpen: true });
+		rerender({ login: a, open: true, formOpen: false });
+		expect(done).toHaveBeenCalledWith(a);
 		rerender({ login: a, open: false, formOpen: false });
 		rerender({ login: a, open: true, formOpen: false });
 		expect(go).toHaveBeenCalledTimes(1);
+		expect(done).toHaveBeenCalledTimes(1);
+	});
+
+	// The router leaves a form for the unlock screen on a lock; until the person closes it
+	// themselves, the capture is theirs to finish.
+	it("fills a form a lock took away again, for an unlock that returns to it", () => {
+		const a = capture("a");
+		const { go, prefill, done, rerender } = setup({ login: a, open: true, formOpen: false });
+		rerender({ login: undefined, open: true, formOpen: true });
+		rerender({ login: undefined, open: false, formOpen: false });
+		expect(prefill).toHaveBeenCalledWith(a);
+		rerender({ login: undefined, open: true, formOpen: true });
+		expect(go).toHaveBeenCalledTimes(1);
+		expect(done).not.toHaveBeenCalled();
+		rerender({ login: undefined, open: true, formOpen: false });
+		expect(done).toHaveBeenCalledWith(a);
+	});
+
+	it("opens it again for an unlock that goes elsewhere, before any other capture", () => {
+		const [a, b] = [capture("a"), capture("b")];
+		const { go, done, rerender } = setup({ login: a, open: true, formOpen: false });
+		rerender({ login: b, open: true, formOpen: true });
+		rerender({ login: b, open: false, formOpen: false });
+		rerender({ login: b, open: true, formOpen: false });
+		expect(go.mock.calls).toEqual([[a], [a]]);
+		expect(done).not.toHaveBeenCalled();
+		rerender({ login: b, open: true, formOpen: true });
+		rerender({ login: b, open: true, formOpen: false });
+		expect(done).toHaveBeenCalledWith(a);
+		expect(go).toHaveBeenLastCalledWith(b);
 	});
 
 	// The host offers the next capture as soon as the first is taken.
@@ -67,11 +99,14 @@ describe("usePendingLoginRoute", () => {
 		expect(go).toHaveBeenCalledWith(a);
 	});
 
-	// A lock before the form showed: the next capture isn't held for a form that never came.
-	it("offers the next capture after a lock interrupted the last one", () => {
+	// A lock before the form showed: that capture's form opens after the unlock, then the next.
+	it("opens a capture a lock interrupted before the next one", () => {
 		const [a, b] = [capture("a"), capture("b")];
 		const { go, rerender } = setup({ login: a, open: true, formOpen: false });
 		rerender({ login: b, open: false, formOpen: false });
+		rerender({ login: b, open: true, formOpen: false });
+		expect(go.mock.calls).toEqual([[a], [a]]);
+		rerender({ login: b, open: true, formOpen: true });
 		rerender({ login: b, open: true, formOpen: false });
 		expect(go).toHaveBeenLastCalledWith(b);
 	});

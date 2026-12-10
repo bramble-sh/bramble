@@ -621,10 +621,12 @@ unverified browser. The app lists the folder on launch and resume (`autofill-pen
 `autofill_pending_save.json` an older build left reads as the oldest, its bare `host` as the name
 only, since it can't say whether that was a site or an app). Root offers App one capture
 at a time; App opens a prefilled add-login form once the vault is unlocked and no entry form is
-open (`usePendingLoginRoute`), then reports it taken, and only then is its file deleted. So a
-second capture waits for the first form instead of replacing it or being dropped, a capture still
-waiting survives the app being killed, and one already shown can't reopen when App remounts
-(after Import or Create vault).
+open (`usePendingLoginRoute`), then reports it taken; its file is deleted only once the person
+closes that form. So a second capture waits for the first form instead of replacing it or being
+dropped, one already shown can't reopen when App remounts (after Import or Create vault), and a
+capture whose form a lock took away comes back prefilled on unlock. A capture still on disk
+survives the app being killed. One older than a day is dropped, since it holds a password in
+the clear, and so is a `.tmp` a write left behind.
 
 ### "Fill and save": saving the app/site association on pick (Android + iOS)
 

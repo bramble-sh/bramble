@@ -5,12 +5,17 @@ import type { PendingLogin } from "@core/index";
 // writes each captured credential to its own app-private file (Directory.Data, the same store
 // the vault lives in) and launches the app; here we list them, and the app opens a prefilled
 // add-login form for each in turn once the vault is unlocked. A capture's file is removed once
-// its form is open, so one still waiting survives the app being killed. iOS has no save flow,
-// so the folder never exists there. See docs/mobile-port.md.
+// the person has closed its form, so one still waiting, or in a form when the app locks or is
+// killed, is offered again. iOS has no save flow, so the folder never exists there. See
+// docs/mobile-port.md.
 const DIR = Directory.Data;
 const QUEUE = "autofill_pending_saves";
 // What an older build wrote: one capture, alone.
 const LEGACY = "autofill_pending_save.json";
+/** A capture nobody has saved in this long is dropped: it holds a password in the clear. */
+export const CAPTURE_TTL_MS = 24 * 60 * 60 * 1000;
+/** A half-written capture older than this was left by a write that never finished. */
+const STALE_WRITE_MS = 60 * 1000;
 
 /** A captured sign-in on disk; `id` is its file. */
 export interface PendingSave extends PendingLogin {
@@ -18,16 +23,22 @@ export interface PendingSave extends PendingLogin {
 }
 
 /** Every capture waiting, oldest first. A file that holds no capture is removed, so it can't
- * wedge every launch. */
-export async function pendingAutofillSaves(): Promise<PendingSave[]> {
-	const queued = await Filesystem.readdir({ path: QUEUE, directory: DIR }).then(
-		({ files }) =>
-			files
-				.filter((f) => f.type === "file" && f.name.endsWith(".json"))
-				.map((f) => `${QUEUE}/${f.name}`)
-				.sort(),
-		() => [] as string[],
+ * wedge every launch, as are a capture past CAPTURE_TTL_MS and a write that never finished. */
+export async function pendingAutofillSaves(now = Date.now()): Promise<PendingSave[]> {
+	const files = await Filesystem.readdir({ path: QUEUE, directory: DIR }).then(
+		(r) => r.files.filter((f) => f.type === "file"),
+		() => [],
 	);
+	// The writer names each `<ms>-<uuid>.tmp` and renames it to .json once it is whole.
+	for (const f of files) {
+		if (f.name.endsWith(".tmp") && !(now - Number.parseInt(f.name, 10) < STALE_WRITE_MS)) {
+			await removePendingAutofillSave(`${QUEUE}/${f.name}`);
+		}
+	}
+	const queued = files
+		.filter((f) => f.name.endsWith(".json"))
+		.map((f) => `${QUEUE}/${f.name}`)
+		.sort();
 	const legacy = await Filesystem.stat({ path: LEGACY, directory: DIR }).then(
 		() => [LEGACY],
 		() => [],
@@ -41,7 +52,7 @@ export async function pendingAutofillSaves(): Promise<PendingSave[]> {
 		} catch {
 			continue; // Gone already, or not readable now: left for the next look.
 		}
-		const save = parseSave(id, text);
+		const save = parseSave(id, text, now);
 		if (save) out.push(save);
 		else await removePendingAutofillSave(id);
 	}
@@ -52,10 +63,11 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 // An older build's `host` was a web host or an app's package with nothing saying which, so it
 // only names the entry: a guessed scheme could tie the login to the wrong site.
-function parseSave(id: string, text: string): PendingSave | null {
+function parseSave(id: string, text: string, now: number): PendingSave | null {
 	try {
 		const d = JSON.parse(text);
 		if (typeof d?.password !== "string" || d.password.length === 0) return null;
+		if (typeof d.at === "number" && now - d.at > CAPTURE_TTL_MS) return null;
 		const url = str(d.url);
 		return {
 			id,
@@ -75,8 +87,9 @@ export async function removePendingAutofillSave(id: string): Promise<void> {
 
 /**
  * The captures the app is offered, one at a time. What is on disk is the truth, less any already
- * in a form: taking one drops it here at once and removes its file, so a later look, or the app
- * remounting, can't offer it again.
+ * in a form: taking one drops it here at once, so a later look, or the app remounting, can't offer
+ * it again. Its file goes once the person is done with its form, so a capture whose form a lock or
+ * the app stopping took away is still on disk to offer again.
  */
 export function createPendingSaves(
 	io = { list: pendingAutofillSaves, remove: removePendingAutofillSave },
@@ -103,7 +116,9 @@ export function createPendingSaves(
 			const id = (login as PendingSave).id;
 			taken.add(id);
 			set(queue.filter((s) => s.id !== id));
-			void io.remove(id);
+		},
+		done(login: PendingLogin): void {
+			void io.remove((login as PendingSave).id);
 		},
 	};
 }
