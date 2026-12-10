@@ -3,7 +3,10 @@ import { expect, test } from "./fixtures";
 import {
 	backgroundWorker,
 	clickCornerAction,
+	cornerBox,
 	cornerHas,
+	cornerText,
+	cornerValue,
 	createVault,
 	openPopup,
 	pressCornerAction,
@@ -67,14 +70,14 @@ test("'Save as new' on the update card adds a login and keeps the existing one",
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
-	await seedExampleLogin(popup, "https://foo.example.com");
+	await seedExampleLogin(popup, "https://bar.example.com");
 
 	const page = await context.newPage();
 	await serve(page, LOGIN);
 	await page.goto("https://bar.example.com/");
 
-	// The same account with a new password on a sibling subdomain. Dedupe matches on eTLD+1, so
-	// the card offers to update the saved alice login.
+	// The same account with a new password on the host its login is saved for, so the card offers
+	// to update it.
 	await page.locator("#user").fill("alice@example.com");
 	await page.locator("#pass").fill("B0b-Second-Account-Pw");
 	await page.getByRole("button", { name: "Sign in" }).click();
@@ -91,15 +94,13 @@ test("'Save as new' on the update card adds a login and keeps the existing one",
 	await expect(popup.getByText("bar.example.com", { exact: true })).toBeVisible();
 
 	const existing = await readLogin(popup, "Example Login");
-	expect(existing).toContain("https://foo.example.com");
+	expect(existing).toContain("https://bar.example.com");
 	expect(existing).toContain("alice@example.com");
 	expect(existing).toContain("s3cr3t-pw-01");
 	expect(existing).not.toContain("B0b-Second-Account-Pw");
 
-	// The new login is for the page it was captured on, not the entry it was offered against.
 	const added = await readLogin(popup, "bar.example.com");
 	expect(added).toContain("https://bar.example.com");
-	expect(added).not.toContain("foo.example.com");
 	expect(added).toContain("alice@example.com");
 	expect(added).toContain("B0b-Second-Account-Pw");
 });
@@ -111,7 +112,7 @@ test("a click through a decoy over the card changes nothing; the keyboard still 
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
-	await seedExampleLogin(popup, "https://foo.example.com");
+	await seedExampleLogin(popup, "https://bar.example.com");
 
 	const page = await context.newPage();
 	await serve(page, LOGIN);
@@ -141,4 +142,82 @@ test("a click through a decoy over the card changes nothing; the keyboard still 
 	await expect.poll(() => hasPendingCapture(context), { timeout: 10_000 }).toBe(false);
 	await openPopup(popup, extensionId);
 	expect(await readLogin(popup, "Example Login")).toContain("B0b-Second-Account-Pw");
+});
+
+// Any host under a site can capture a sign-in. A login saved for another of its hosts is reached
+// through the menu, never offered as the update.
+test("a login saved for another host of the site is not offered as the update", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup, "https://foo.example.com");
+
+	const page = await context.newPage();
+	await serve(page, LOGIN);
+	await page.goto("https://bar.example.com/");
+	await page.locator("#user").fill("alice@example.com");
+	await page.locator("#pass").fill("B0b-Second-Account-Pw");
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
+	await expect.poll(() => hasPendingCapture(context)).toBe(true);
+
+	expect(await cornerHas(page, '[data-tp-action="update"]')).toBe(false);
+	await clickCornerAction(page, "toggle-menu");
+	expect(await cornerHas(page, '[data-tp-action="update-existing"]')).toBe(true);
+	await clickCornerAction(page, "save");
+	await expect(page.locator(PROMPT)).toHaveCount(0);
+	await expect.poll(() => hasPendingCapture(context), { timeout: 10_000 }).toBe(false);
+
+	await openPopup(popup, extensionId);
+	const existing = await readLogin(popup, "Example Login");
+	expect(existing).toContain("s3cr3t-pw-01");
+	expect(existing).not.toContain("B0b-Second-Account-Pw");
+	expect(await readLogin(popup, "bar.example.com")).toContain("B0b-Second-Account-Pw");
+});
+
+// A sign-in on one host that lands on another: the card follows the tab, but the landing page never
+// had the login, so the card puts neither value in its document. The Username frame, which the
+// page can't read, still shows the username, and Save still saves both.
+test("a card on another host than the sign-in holds neither value in the page", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+
+	const page = await context.newPage();
+	await serve(
+		page,
+		LOGIN.replace(
+			'<form id="login">',
+			'<form id="login" method="post" action="https://www.example.com/home">',
+		).replace(/<script>[\s\S]*<\/script>/, ""),
+	);
+	await page.goto("https://login.example.com/");
+	await page.locator("#user").fill("alice@example.com");
+	await page.locator("#pass").fill("C4rol-Landing-Pw");
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.waitForURL("https://www.example.com/home");
+	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
+
+	expect(await cornerHas(page, "#tp-password")).toBe(false);
+	expect(await cornerHas(page, '[data-tp-action="toggle-password"]')).toBe(false);
+	expect(await cornerValue(page, "#tp-username")).toBe("");
+	const text = await cornerText(page, ".tp-card");
+	expect(text).not.toContain("alice");
+	expect(text).not.toContain("C4rol-Landing-Pw");
+	// The frame takes the box's place once it reports.
+	await expect
+		.poll(() => cornerBox(page, "iframe.tp-field").then((b) => b.height))
+		.toBeGreaterThan(20);
+
+	await clickCornerAction(page, "save");
+	await expect(page.locator(PROMPT)).toHaveCount(0);
+	await openPopup(popup, extensionId);
+	const saved = await readLogin(popup, "login.example.com");
+	expect(saved).toContain("alice@example.com");
+	expect(saved).toContain("C4rol-Landing-Pw");
 });
