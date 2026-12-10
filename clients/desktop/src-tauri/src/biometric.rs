@@ -17,6 +17,18 @@ mod os;
 #[path = "biometric_windows.rs"]
 mod os;
 
+/// Whether a window's program is Windows' own credential UI, which shows Hello's dialog:
+/// `CredentialUIBroker.exe` in the system directory, where only an administrator can put a
+/// program. Without case: Windows names the directory `C:\WINDOWS\system32` and the program
+/// `C:\Windows\System32\CredentialUIBroker.exe`.
+#[cfg(any(windows, test))]
+fn is_credential_ui(image: &str, system_dir: &str) -> bool {
+    image.rsplit_once('\\').is_some_and(|(dir, name)| {
+        name.eq_ignore_ascii_case("CredentialUIBroker.exe")
+            && dir.eq_ignore_ascii_case(system_dir.trim_end_matches('\\'))
+    })
+}
+
 /// Linux has no hardware-backed equivalent: fprintd behind polkit is a yes/no answer, not
 /// something that protects the key.
 #[cfg(not(any(target_os = "macos", windows)))]
@@ -141,6 +153,37 @@ pub fn biometric_disable(vault_id: String) -> BioResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // What a Windows 11 ARM machine reported for a real Hello prompt: the directory as
+    // GetSystemDirectoryW spells it, the program as QueryFullProcessImageNameW does.
+    const SYSTEM: &str = r"C:\WINDOWS\system32";
+
+    #[test]
+    fn hellos_dialog_is_the_credential_ui_in_the_system_directory() {
+        assert!(is_credential_ui(
+            r"C:\Windows\System32\CredentialUIBroker.exe",
+            SYSTEM
+        ));
+        assert!(is_credential_ui(
+            r"C:\Windows\System32\CredentialUIBroker.exe",
+            r"C:\Windows\System32\"
+        ));
+    }
+
+    #[test]
+    fn a_window_of_the_same_class_from_any_other_program_is_not() {
+        for image in [
+            r"C:\Users\me\AppData\Local\Temp\CredentialUIBroker.exe",
+            r"C:\Windows\System32\sub\CredentialUIBroker.exe",
+            r"C:\Windows\System32\notepad.exe",
+            r"C:\Windows\System32CredentialUIBroker.exe",
+            r"C:\Windows\SysWOW64\CredentialUIBroker.exe",
+            "CredentialUIBroker.exe",
+            "",
+        ] {
+            assert!(!is_credential_ui(image, SYSTEM), "{image}");
+        }
+    }
 
     #[test]
     fn takes_a_local_vault_id_and_nothing_else() {

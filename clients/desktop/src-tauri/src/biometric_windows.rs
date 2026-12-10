@@ -20,8 +20,12 @@ use windows::{
         },
         Cryptography::CryptographicBuffer,
     },
-    Win32::UI::WindowsAndMessaging::{
-        FindWindowW, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE,
+    Win32::{
+        Foundation::HWND,
+        UI::WindowsAndMessaging::{
+            FindWindowExW, GetWindowThreadProcessId, IsIconic, SetForegroundWindow, ShowWindow,
+            SW_RESTORE,
+        },
     },
 };
 use zeroize::Zeroizing;
@@ -204,15 +208,12 @@ fn sign(credential: &KeyCredential, challenge: &[u8]) -> BioResult<Zeroizing<Vec
 /// Bring Hello's dialog to the front. Windows opens it without the foreground, minimised and
 /// flashing in the taskbar, and this API takes no owner window to fix that. Bramble is the
 /// foreground app when it asks (the user just clicked, or opened it), which lets it hand the
-/// foreground on, so find the dialog by its window class once it exists and raise it. KeePassXC
-/// does the same.
+/// foreground on, so find the dialog once it exists and raise it. KeePassXC does the same.
 fn surface_prompt() {
     thread::spawn(|| {
         for _ in 0..20 {
             thread::sleep(Duration::from_millis(150));
-            let Ok(dialog) =
-                (unsafe { FindWindowW(w!("Credential Dialog Xaml Host"), PCWSTR::null()) })
-            else {
+            let Some(dialog) = hello_dialog() else {
                 continue;
             };
             unsafe {
@@ -226,6 +227,65 @@ fn surface_prompt() {
     });
 }
 
+/// Hello's dialog: a window of its class that Windows' credential UI made. Any program can make a
+/// window with that class name, so the program that made it decides, and others are passed over.
+fn hello_dialog() -> Option<HWND> {
+    let system_dir = system_dir()?;
+    let mut after = None;
+    while let Ok(window) = unsafe {
+        FindWindowExW(
+            None,
+            after,
+            w!("Credential Dialog Xaml Host"),
+            PCWSTR::null(),
+        )
+    } {
+        if owner_image(window).is_some_and(|image| super::is_credential_ui(&image, &system_dir)) {
+            return Some(window);
+        }
+        after = Some(window);
+    }
+    None
+}
+
+/// The full path of the program that made `window`.
+fn owner_image(window: HWND) -> Option<String> {
+    use windows_sys::Win32::{
+        Foundation::CloseHandle,
+        System::Threading::{
+            OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+            PROCESS_QUERY_LIMITED_INFORMATION,
+        },
+    };
+    let mut pid = 0u32;
+    // SAFETY: writes the one u32 it is given.
+    unsafe { GetWindowThreadProcessId(window, Some(&mut pid)) };
+    if pid == 0 {
+        return None;
+    }
+    let mut buffer = [0u16; 1024];
+    let mut len = buffer.len() as u32;
+    // SAFETY: the handle is closed once, and the call writes at most `len` units into `buffer`.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return None;
+        }
+        let ok =
+            QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, buffer.as_mut_ptr(), &mut len);
+        CloseHandle(process);
+        (ok != 0).then(|| String::from_utf16_lossy(&buffer[..len as usize]))
+    }
+}
+
+fn system_dir() -> Option<String> {
+    use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
+    let mut buffer = [0u16; 260];
+    // SAFETY: writes at most the buffer's length, and returns how much it wrote.
+    let len = unsafe { GetSystemDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) } as usize;
+    (len > 0 && len < buffer.len()).then(|| String::from_utf16_lossy(&buffer[..len]))
+}
+
 /// The core's code for a Hello status, by its documented value.
 fn hello_error(status: KeyCredentialStatus) -> BioError {
     let code = match status {
@@ -235,4 +295,18 @@ fn hello_error(status: KeyCredentialStatus) -> BioError {
         _ => "failed",
     };
     BioError::new(code, format!("Windows Hello ({})", status.0))
+}
+
+#[cfg(test)]
+mod tests {
+    // Run by hand on Windows (`-- --ignored --nocapture`) while a Hello prompt is open and another
+    // program shows a window of the same class: the prompt is the one found.
+    #[test]
+    #[ignore]
+    fn finds_hellos_dialog_and_not_another_programs() {
+        let dialog = super::hello_dialog().expect("no Hello dialog");
+        let image = super::owner_image(dialog).unwrap_or_default();
+        println!("found {dialog:?} from {image}");
+        assert!(image.ends_with(r"\CredentialUIBroker.exe"));
+    }
 }

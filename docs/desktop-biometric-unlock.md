@@ -164,7 +164,10 @@ bound to the Hello check cryptographically rather than trusting a yes/no answer:
   and flashing in the taskbar, and `KeyCredentialManager` takes no owner window. The fix, as in
   KeePassXC: once a request starts, find the dialog by its window class
   (`Credential Dialog Xaml Host`) and raise it, which Bramble may do because it is the foreground
-  app when it asks. Confirmed in the app on the Windows VM: the dialog now comes forward.
+  app when it asks. Confirmed in the app on the Windows VM: the dialog now comes forward. Any
+  program can make a window with that class name, so only one whose program is
+  `CredentialUIBroker.exe` in the system directory is raised (the owner a Windows 11 VM reported
+  for the real dialog); others are passed over.
 
 Crate: `windows` (already in the tree at 0.62) with the `Foundation`, `Security_Credentials`,
 `Security_Cryptography` and `Storage_Streams` features.
