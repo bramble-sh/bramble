@@ -5,8 +5,10 @@
 // same wall, because they wrap the same key. The blob writer snapshots the previous bytes before
 // truncating, so the copy from before the bad write is usually still good.
 //
-// Pure and adapter-shaped so it can be tested directly: every unlock path (password, recovery
-// code, security key, biometric) reaches it through loadEntries.
+// Pure and adapter-shaped so it can be tested directly. Only an unlock that unwrapped its key from
+// the file's own slot (password, emergency code, security key) recovers: a key held from before
+// (biometric, another window's unlock, this session's) may be older than the file, and the copy it
+// opens is then the older file.
 
 import type { CryptoAdapter } from "../adapters/crypto";
 import type { StorageAdapter } from "../adapters/storage";
@@ -20,6 +22,8 @@ export interface RecoverEntriesDeps {
 		Partial<Pick<StorageAdapter, "readVaultBackup">>;
 	/** Reported when a snapshot is actually used, so the swap is never silent. */
 	onRestored?: () => void;
+	/** The key was just unwrapped from this file's own slot. Without it nothing is recovered. */
+	keyFromSlot?: boolean;
 }
 
 const outer = (crypto: RecoverEntriesDeps["crypto"], blob: VaultBlob) =>
@@ -51,14 +55,14 @@ async function openStored(
  * absent leaves everything untouched and the original error is rethrown unchanged.
  */
 export async function decryptEntriesOrRecover(
-	{ crypto, storage, onRestored }: RecoverEntriesDeps,
+	{ crypto, storage, onRestored, keyFromSlot }: RecoverEntriesDeps,
 	blob: VaultBlob,
 ): Promise<string> {
 	try {
 		return await outer(crypto, blob);
 	} catch (err) {
 		const { readVaultBackup } = storage;
-		if (!readVaultBackup) throw err; // no snapshot store on this platform
+		if (!readVaultBackup || !keyFromSlot) throw err; // no snapshot store, or a key from before
 		// Under the vault write lock, and from a fresh read: a save that replaced the live file
 		// since the caller read it is kept, and none can land before the restore.
 		return withVaultWriteLock(async () => {

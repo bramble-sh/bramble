@@ -1,16 +1,48 @@
 /** @vitest-environment happy-dom */
 // A vault whose entries won't open under the key its slots unwrap (issue #27) opens from the copy
 // saved before the bad write, when that copy opens. This runs through the active vault's storage
-// view, which once left out the snapshot read and so switched the recovery off.
+// view, which once left out the snapshot read and so switched the recovery off. Only a key just
+// taken from the file's own slot recovers: one held from before may be older than the file, and
+// the copy it opens is then the older file.
 import { cleanup, waitFor } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import type { Platform } from "../context/PlatformContext";
-import { testVaultBytes } from "../test/vault-fixtures";
+import { fill, passwordSlot, testVaultBlob } from "../test/vault-fixtures";
 import { mountVault } from "../test/vault-harness";
 import { bytesToBase64 } from "../util/bytes";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
+import { browserBackend, setWebauthnBackend } from "../vault/webauthn-ceremony";
+import {
+	encodeVaultBlob,
+	LEN_HMAC_SECRET_SALT,
+	LEN_SLOT_ID,
+	SLOT_KIND_RECOVERY,
+	SLOT_KIND_WEBAUTHN,
+	type Slot,
+} from "../vault-format";
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	setWebauthnBackend(browserBackend);
+});
+
+const CRED = new Uint8Array([7, 7, 7]);
+/** A file with every kind of slot an unlock takes its key from. */
+const vaultBytes = (entriesCiphertext: Uint8Array) => {
+	const password = passwordSlot();
+	const slots: Slot[] = [
+		password,
+		{
+			...password,
+			kind: SLOT_KIND_WEBAUTHN,
+			slotId: fill(LEN_SLOT_ID, 0x11),
+			credentialId: CRED,
+			salt: fill(LEN_HMAC_SECRET_SALT, 0x21),
+		},
+		{ ...password, kind: SLOT_KIND_RECOVERY, slotId: fill(LEN_SLOT_ID, 0x12) },
+	];
+	return encodeVaultBlob({ ...testVaultBlob(entriesCiphertext), slots });
+};
 
 const hlc = { wall: 1, counter: 0, node: "n" };
 const GOOD = new Uint8Array([2, 2]);
@@ -19,8 +51,8 @@ const PAYLOAD = JSON.stringify({
 	tombstones: [],
 });
 
-function platform(withBackup: boolean) {
-	const files = { live: testVaultBytes(new Uint8Array([1, 1])), bak: testVaultBytes(GOOD) };
+function platform(withBackup: boolean, { unlocked = true } = {}) {
+	const files = { live: vaultBytes(new Uint8Array([1, 1])), bak: vaultBytes(GOOD) };
 	const restores: (string | undefined)[] = [];
 	const meta = new Map<string, unknown>([
 		[VAULT_REGISTRY_KEY, { vaults: [{ id: "v1", label: "", createdAt: 1 }], activeId: "v1" }],
@@ -48,16 +80,34 @@ function platform(withBackup: boolean) {
 		target: "chromium",
 		storage,
 		crypto: {
-			isLocked: async () => false,
+			isLocked: async () => !unlocked,
 			onExternalLock: () => () => {},
 			onExternalChange: () => () => {},
-			unwrapVekPassword: async () => true,
+			unwrapVekPassword: async () => {
+				unlocked = true;
+				return true;
+			},
+			unlockWithVek: async () => {
+				unlocked = true;
+			},
+			unwrapVekWebauthn: async () => {
+				unlocked = true;
+				return true;
+			},
 			decryptWithVek: async (_iv: string, ct: string) => {
 				if (ct !== bytesToBase64(GOOD)) throw new Error("aead");
 				return PAYLOAD;
 			},
 			decryptEntries: async (ps: unknown[]) => ps.map(() => '{"type":"login","name":"Kept"}'),
-			lock: async () => {},
+			lock: async () => {
+				unlocked = false;
+			},
+		},
+		biometric: {
+			unlock: async () => "vek",
+			isEnabled: async () => true,
+			isAvailable: async () => ({ available: true }),
+			disable: async () => {},
 		},
 		autofill: { clearIndex: async () => {}, setIndex: async () => {} },
 		shell: {
@@ -83,6 +133,29 @@ it("opens from the saved copy when the live file's entries won't open", async ()
 	expect(state().restoredCopy).toBe(true);
 });
 
+it("opens from the saved copy after a security key's or the emergency code's unlock too", async () => {
+	setWebauthnBackend({
+		create: async () => {
+			throw new Error("not here");
+		},
+		get: async () => ({ rawId: CRED, prfFirst: new Uint8Array(32).fill(1), uv: true }),
+	});
+	for (const open of [
+		(a: ReturnType<ReturnType<typeof mountVault>["actions"]>) => a.unlockWithWebauthnKey(),
+		(a: ReturnType<ReturnType<typeof mountVault>["actions"]>) =>
+			a.unlockWithRecoveryCode("ABCD-EFGH-JKMN-PQRS"),
+	]) {
+		cleanup();
+		const { platform: p, restores } = platform(true, { unlocked: false });
+		const { actions, state } = mountVault(p);
+		await waitFor(() => expect(actions().unlock).toBeTypeOf("function"));
+		await open(actions());
+		await waitFor(() => expect(state().isLocked).toBe(false));
+		expect(state().entries.map((e) => e.name)).toEqual(["Kept"]);
+		expect(restores).toEqual(["v1"]);
+	}
+});
+
 it("touches nothing where the platform keeps no copy", async () => {
 	const { platform: p, restores } = platform(false);
 	const { actions, state } = mountVault(p);
@@ -90,4 +163,25 @@ it("touches nothing where the platform keeps no copy", async () => {
 	await expect(actions().unlock("pw")).rejects.toThrow();
 	expect(state().isLocked).toBe(true);
 	expect(restores).toEqual([]);
+});
+
+it("restores nothing for a biometric unlock, whose key may be from before a key change", async () => {
+	const { platform: p, files, restores } = platform(true, { unlocked: false });
+	const live = files.live;
+	const { actions, state } = mountVault(p);
+	await waitFor(() => expect(actions().unlockWithBiometric).toBeTypeOf("function"));
+	await expect(actions().unlockWithBiometric(false)).rejects.toThrow(/out of date/);
+	expect(state().isLocked).toBe(true);
+	expect(restores).toEqual([]);
+	expect(files.live).toBe(live);
+	expect(state().restoredCopy).toBe(false);
+});
+
+it("restores nothing when a window reopens on the session's key", async () => {
+	const { platform: p, files, restores } = platform(true);
+	const live = files.live;
+	const { state } = mountVault(p);
+	await waitFor(() => expect(state().isLocked).toBe(true));
+	expect(restores).toEqual([]);
+	expect(files.live).toBe(live);
 });

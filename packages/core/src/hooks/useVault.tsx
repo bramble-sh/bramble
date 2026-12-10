@@ -1071,16 +1071,22 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		return platformAutofill.onProviderEnabled(() => void refreshAutofillIndex());
 	}, [isLocked, platformAutofill, refreshAutofillIndex]);
 
-	/** Read and open the vault's entries, setting aside any it can't decrypt; null when it has none. */
+	/** Read and open the vault's entries, setting aside any it can't decrypt; null when it has none.
+	 * `keyFromSlot`: the key was just unwrapped from this file's own slot, so the saved copy may stand
+	 * in for entries that won't open under it (vault/recover-entries). */
 	const openEntries = useCallback(
-		async (targetId: string | null | undefined, superseded?: () => boolean) => {
+		async (
+			targetId: string | null | undefined,
+			superseded?: () => boolean,
+			keyFromSlot = false,
+		) => {
 			const { blob } = await readDecodedBlob();
 			const diskSeen = blob.entriesCiphertext;
 			if (diskSeen.length === 0) return { diskSeen, payload: null, decrypted: [] as Entry[] };
 			// A blob that decodes but won't decrypt is the issue-#27 signature; recover from the
 			// verified snapshot where one exists. See vault/recover-entries.
 			const outerJson = await decryptEntriesOrRecover(
-				{ crypto, storage, onRestored: sawRestoredCopy },
+				{ crypto, storage, onRestored: sawRestoredCopy, keyFromSlot },
 				blob,
 			).catch((e: unknown) => {
 				throw olderFile(e);
@@ -1189,7 +1195,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	// `vaultId` names the vault when the caller just created or selected it and this closure's
 	// `activeId` hasn't caught up (the restore screen's first-vault unlock).
 	const loadEntries = useCallback(
-		async (vaultId?: string, superseded?: () => boolean) => {
+		async (vaultId?: string, superseded?: () => boolean, keyFromSlot = false) => {
 			const targetId = vaultId ?? activeId;
 			const load = ++loadSeqRef.current;
 			// Bind the eventual plaintext cache publish to the unlocked session that started this
@@ -1203,7 +1209,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			let opened: Awaited<ReturnType<typeof openEntries>>;
 			for (;;) {
 				const commits = commitSeqRef.current;
-				opened = await openEntries(targetId, superseded);
+				opened = await openEntries(targetId, superseded, keyFromSlot);
 				// A later load read a newer disk and shows it; a save committed meanwhile is newer than
 				// this read, and reading again picks it up.
 				if (!opened || load !== loadSeqRef.current || superseded?.()) return;
@@ -1259,10 +1265,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		return recoverHeldGroup(storage, syncKey, slotId).catch(() => false);
 	}, [readDecodedBlob, storage, syncKey]);
 
+	/** Open the vault just unlocked. `keyFromSlot` when this window unwrapped its key from the file's
+	 * own slot (password, security key, emergency code), rather than taking one held from before. */
 	const openUnlocked = useCallback(
-		async (vaultId: string | null) => {
+		async (vaultId: string | null, keyFromSlot = false) => {
 			try {
-				await loadEntries(vaultId ?? undefined);
+				await loadEntries(vaultId ?? undefined, undefined, keyFromSlot);
 			} catch (e) {
 				console.error("[vault] vault failed to open after unlock:", e);
 				await crypto.lock().catch(() => {});
@@ -1480,7 +1488,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				magicVersion: verifierPrefix(),
 			});
 			if (!ok) throw new Error(t`Incorrect master password`);
-			await openUnlocked(target);
+			await openUnlocked(target, true);
 			setIsLocked(false);
 			afterPasswordEntry.current?.(password);
 			// Commit any corner-prompt capture parked while locked, now that the VEK is live.
@@ -1543,7 +1551,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				magicVersion: verifierPrefix(),
 			});
 			if (!ok) throw new VerifierMismatchError(t`Security-key unlock failed (verifier mismatch).`);
-			await openUnlocked(activeId ?? null);
+			await openUnlocked(activeId ?? null, true);
 			setIsLocked(false);
 			void shell.flushPendingCornerCapture().catch(() => {});
 		},
@@ -2651,7 +2659,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				}
 			}
 			if (!opened) throw new Error(t`Incorrect emergency code`);
-			await openUnlocked(activeId ?? null);
+			await openUnlocked(activeId ?? null, true);
 			setIsLocked(false);
 			setUnlockedWithRecoveryCode(true);
 			void shell.flushPendingCornerCapture().catch(() => {});

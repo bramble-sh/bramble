@@ -23,6 +23,8 @@ function deps(opts: {
 	/** What the live file holds now, if a write replaced it after the caller's read. */
 	live?: Uint8Array;
 	beforeBackup?: () => Promise<void>;
+	/** The key came from the file's own slot. Default true, the unlock recovery exists for. */
+	keyFromSlot?: boolean;
 }) {
 	const crypto = {
 		decryptWithVek: vi.fn(async (_iv: string, ct: string) => {
@@ -55,7 +57,8 @@ function deps(opts: {
 	const setLive = (ct: Uint8Array) => {
 		live = encodeVaultBlob(testVaultBlob(ct));
 	};
-	return { crypto, storage, onRestored, live: () => live, setLive };
+	const keyFromSlot = opts.keyFromSlot ?? true;
+	return { crypto, storage, onRestored, keyFromSlot, live: () => live, setLive };
 }
 
 describe("decryptEntriesOrRecover", () => {
@@ -128,6 +131,16 @@ describe("decryptEntriesOrRecover", () => {
 		await expect(decryptEntriesOrRecover(d, testVaultBlob(LIVE))).rejects.toThrow(/aead::Error/);
 
 		expect(d.storage.restoreVaultFromBackup).not.toHaveBeenCalled();
+	});
+
+	it("restores nothing with a key held from before, which may be older than the file", async () => {
+		// A biometric or session key from before a key change opens the copy from before it: that
+		// copy would undo the change.
+		const d = deps({ opens: [SNAPSHOT], keyFromSlot: false });
+		await expect(decryptEntriesOrRecover(d, testVaultBlob(LIVE))).rejects.toThrow(/aead::Error/);
+		expect(d.storage.readVaultBackup).not.toHaveBeenCalled();
+		expect(d.storage.restoreVaultFromBackup).not.toHaveBeenCalled();
+		expect(d.onRestored).not.toHaveBeenCalled();
 	});
 
 	it("self-disables where the platform has no snapshot store", async () => {

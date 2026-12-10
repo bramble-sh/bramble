@@ -1355,7 +1355,7 @@ Run: `CI=true pnpm --filter @vault/core exec vitest run src/hooks/useCryptoError
 
 with, at module level: `const RAW_CRYPTO_ERROR = /aead::Error|\baes (?:en|de)crypt\b/;` Update the doc comment: unknown messages still pass through; a failed open and raw crypto internals map to calm copy.
 
-Both strings are drafts for the user's sign-off before release. "Nothing in it was changed" must stay true: every path that throws `VAULT_OPEN_FAILED` fails before the vault file is written (the probe and the parse run first; a failed quarantine rewrite leaves the vault file as it was). If `readVaultBackup` is ever wired into the unlock path (it can restore a snapshot over the live file), revisit this sentence.
+Both strings are drafts for the user's sign-off before release. "Nothing in it was changed" must stay true: every path that throws `VAULT_OPEN_FAILED` fails before the vault file is written (the probe and the parse run first; a failed quarantine rewrite leaves the vault file as it was). `readVaultBackup` is now wired into the unlock path (see "Deliberately out of scope"): a snapshot replaces the live file only when its entries open under the key the file's own slot gave, and the vault then opens and says a copy was restored, so a `VAULT_OPEN_FAILED` after a restore would need the restored copy's payload to fail to parse.
 
 - [ ] **Step 3: Run the test.** Expected: PASS.
 
@@ -1684,7 +1684,7 @@ Not part of this plan; recorded so it isn't lost. Quarantined entries are kept u
 ## Deliberately out of scope
 
 - Cleaning crossed device lists. There is no reliable way to tell which roster entries crossed; affected users revoke manually in Settings, Sync.
-- Wiring `readVaultBackup` through `makeVaultScopedStorage` (`useVaultRegistry.tsx:193-210`; the extension also never implements it). It only matters when the OUTER layer fails, not for stray entries, auto-restoring a snapshot rolls back legitimate changes, and it would make Task 6's "Nothing in it was changed" untrue.
+- ~~Wiring `readVaultBackup` through `makeVaultScopedStorage`~~ Done 2026-12-10 (`9fbe0710`; the extension implements it too). The rollback this note feared is held off two ways: only an unlock whose key came from the file's own slot (password, emergency code, security key) recovers, so a key held from before (biometric, another window's, the session's) can never open an older copy in place of a newer file (`keyFromSlot`, vault/recover-entries.ts), and on desktop and mobile the slot mark refuses a copy whose slots this device didn't last write (vault/slot-mark.ts). A restored copy is always announced.
 - Desktop and mobile still start sync at unwrap. Task 5's relock on a failed open stops them, Task 4 makes a failed open rare, and Task 7 stops the spread at every receiver; gating their start on "opened" is a follow-up.
 - Tombstones from a crossed group: they can't be checked cryptographically and only name ids this vault never had.
 - A decrypted entry that fails to parse (a newer format) still fails the open; with Task 6 it shows the calm copy and nothing is written.
