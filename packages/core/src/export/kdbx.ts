@@ -99,8 +99,12 @@ function addLabels(f: Fields, e: EntryData): void {
 	// so tags land in a KeePass client's own tag column, not a custom field. Comma-joined
 	// is KeePass's own separator.
 	if (e.tags?.length) f.add("Tags", e.tags.join(","));
-	// ISO 8601 rather than epoch ms: a human reading the field in KeePass should see a date.
-	if (e.archivedAt !== undefined) f.add("Archived", new Date(e.archivedAt).toISOString());
+	// ISO 8601 rather than epoch ms: a human reading the field in KeePass should see a date. One no
+	// Date can hold (from a file or another device) goes as its number, so the state still does.
+	if (e.archivedAt !== undefined) {
+		const at = new Date(e.archivedAt);
+		f.add("Archived", Number.isNaN(at.getTime()) ? String(e.archivedAt) : at.toISOString());
+	}
 }
 
 function toFields(e: EntryData): Pair[] {

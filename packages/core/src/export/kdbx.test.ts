@@ -127,6 +127,10 @@ describe("toKdbxEntries: archived entries", () => {
 		);
 	});
 
+	it("writes a date no Date can hold as its number, rather than failing the export", async () => {
+		expect(value(login({ archivedAt: 8.64e15 + 1 }), "Archived")).toBe("8640000000000001");
+	});
+
 	it("leaves the field off a live entry", async () => {
 		expect(value(login(), "Archived")).toBeUndefined();
 	});

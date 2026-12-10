@@ -87,10 +87,14 @@ A backup (plain VLT1, or the ZIP with attachments) merges like an export. Code:
   writes a record with the moved key. Nothing is decrypted to disk, and a large backup is
   read a piece at a time. This call is VEK-scoped (on the extension it is in `USE_VEK`).
 - **What stays behind is counted.** Local-only entries (the hidden unlock key) belong to
-  the device that made the backup and are skipped. An entry that won't open, or a file
-  whose key won't open, whose bytes aren't in the file, or that is on no entry the import
-  brings, is counted and shown in the preview. A file whose bytes don't match their hash
-  at import time stops the whole import, as a file that can't be sealed does.
+  the device that made the backup and are skipped. An unlock key the file doesn't mark
+  local-only, or one in a portable export's plain entries, is left out too (counted, as left
+  out or skipped): any app can write a .bramble, and an unlock key is only ever made on the
+  device it unlocks, where Settings → Security is the one screen that lists it. An entry
+  that won't open, or a file whose key won't open, whose bytes aren't in the file, or that
+  is on no entry the import brings, is counted and shown in the preview. A file whose bytes
+  don't match their hash at import time stops the whole import, as a file that can't be
+  sealed does.
 - **A backup of this vault adds only what it lost.** Entry ids belong to a vault and outlive
   every edit, so a backup entry whose id the open vault still shows is left out (counted with
   the duplicates) and never even opened: the vault's copy is the same or newer, and the

@@ -64,8 +64,9 @@ export async function openBrambleFile(
 	if (!Array.isArray(entries)) throw new BrambleFileError("damaged");
 	// A portable export's entries are plain; a backup's are `{ id, ciphertext, ... }` records.
 	if (!entries.some((e) => typeof e === "object" && e !== null && "ciphertext" in e)) {
-		const imported = entries as EntryData[];
-		return { imported, byType: tallyByType(imported), skipped: 0, warnings: [] };
+		const imported = (entries as EntryData[]).filter((e) => !isUnlockKey(e));
+		const skipped = entries.length - imported.length;
+		return { imported, byType: tallyByType(imported), skipped, warnings: [] };
 	}
 
 	const payload = decodeEntriesPayload(json);
@@ -95,7 +96,7 @@ export async function openBrambleFile(
 	const byId = new Map<string, EntryData>();
 	missing.forEach((e, i) => {
 		const entry = parseEntry(opened.entries[i] ?? null);
-		if (!entry) return;
+		if (!entry || isUnlockKey(entry)) return;
 		imported.push(entry);
 		byId.set(e.id, entry);
 	});
@@ -162,6 +163,13 @@ export async function storeSealedAttachment(
 
 function sealedEntry({ ciphertext, iv, wrappedDek, dekIv }: EncryptedPayload): EncryptedPayload {
 	return { ciphertext, iv, wrappedDek, dekIv };
+}
+
+/** An unlock key is made on the device it unlocks, and stays there: no file brings one. */
+function isUnlockKey(entry: unknown): boolean {
+	return (
+		typeof entry === "object" && entry !== null && "type" in entry && entry.type === "unlock-key"
+	);
 }
 
 function parseEntry(json: string | null): EntryData | null {

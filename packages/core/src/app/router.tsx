@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import type { UseVault } from "../hooks/useVault";
+import { RouteError } from "./ErrorBoundary";
 import { AppLayout } from "./layouts/AppLayout";
 import { VaultLayout } from "./layouts/VaultLayout";
 import { AuthRoute } from "./routes/AuthRoute";
@@ -268,6 +269,7 @@ export function createAppRouter(initialPath = "/") {
 		history: createMemoryHistory({ initialEntries: [initialPath] }),
 		context: { vault: undefined, registry: undefined },
 		defaultPendingComponent: RoutePending,
+		defaultErrorComponent: RouteError,
 		// The list only. Unrestricted, the router carries offsets between screens whose
 		// scrollers share a DOM path (record, Settings, Generator).
 		scrollRestoration: ({ location }) => location.pathname === "/vault",
