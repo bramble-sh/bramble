@@ -177,6 +177,12 @@ the keystream and emission is decided separately.
 Only top-level current entries are emitted. Excluded: History revisions, entries
 under the Recycle Bin group, and those entries' attachments with them.
 
+Each entry also carries its folders below the root group as a `Group` string,
+which the importer turns into tags. A path keeps at most 64 levels and 1 KiB of
+folder names, outermost first, and all paths together may not outgrow the XML
+they came from. Attributes are read without quick-xml's duplicate-name check, so
+every step of the walk costs time in proportion to the bytes it reads.
+
 ## Test coverage
 
 Real fixtures cover AES-256-CBC + Argon2d, with and without a key file (the only

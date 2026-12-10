@@ -42,7 +42,7 @@ export const ACCEPTED: Accepted[] = [
 	{
 		id: "RUSTSEC-2026-0194",
 		locks: ["core", "desktop"],
-		why: "quick-xml 0.37.5: CPU time quadratic in one tag's attribute count. Only a KDBX file the user imports reaches it, so it can stall only their own import. Clears with quick-xml 0.41.",
+		why: "quick-xml 0.37.5: CPU time quadratic in one tag's attribute count, from its duplicate-name check. Bramble's only attribute reads (kdbx.rs) turn that check off with with_checks(false), the advisory's own workaround. Clears with quick-xml 0.41.",
 	},
 	{
 		id: "RUSTSEC-2026-0195",

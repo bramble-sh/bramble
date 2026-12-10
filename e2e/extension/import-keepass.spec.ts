@@ -104,6 +104,39 @@ test("imports a KDBX4 database that needs a key file as well", async ({ context,
 	await expect(page.getByRole("heading", { name: /Imported \d+ items?/i })).toBeVisible();
 });
 
+test("imports folders as tags and leaves the Recycle Bin out", async ({ context, extensionId }) => {
+	// Written by kdbx.rs's emit_groups_fixture: Work/Servers holds "Build server"; Work holds a
+	// closed, empty Recycle Bin and then "Wiki"; the database's own Recycle Bin holds two entries,
+	// one in a folder; "Mail" sits at the top with thousands of attributes on one tag.
+	const page = await context.newPage();
+	await createVault(page, extensionId);
+	await page.goto(`${optionsUrl(extensionId)}?screen=import`);
+
+	await chooseProvider(page, /KeePass \(\.kdbx\)/, "kdbx4-groups.kdbx");
+	await page
+		.getByLabel(/password/i)
+		.first()
+		.fill(PASSWORD);
+	await page.getByRole("button", { name: /Open database/i }).click();
+
+	const importButton = page.getByRole("button", { name: /Import 3 items/i });
+	await expect(importButton).toBeVisible({ timeout: 30_000 });
+	await importButton.click();
+	await expect(page.getByRole("heading", { name: /Imported 3 items/i })).toBeVisible();
+
+	const popup = await context.newPage();
+	await openPopup(popup, extensionId);
+	await expectUnlocked(popup);
+	await expect(popup.getByText("Mail", { exact: true })).toBeVisible();
+	await expect(popup.getByText(/Deleted login|Trashed login/)).toHaveCount(0);
+	const search = popup.getByLabel(/Search vault/i);
+	await search.fill("#work");
+	await expect(popup.getByText("2 items", { exact: true })).toBeVisible();
+	await search.fill("#servers");
+	await expect(popup.getByText("1 item", { exact: true })).toBeVisible();
+	await expect(popup.getByText("Build server", { exact: true })).toBeVisible();
+});
+
 test("decodes XML entities from a KeePass XML export (#79)", async ({ context, extensionId }) => {
 	const page = await context.newPage();
 	await createVault(page, extensionId);

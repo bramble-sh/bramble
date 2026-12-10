@@ -46,6 +46,10 @@ const TAGS_KEY: &str = "Tags";
 /// Synthetic String key carrying the entry's KeePass group path, which the importer maps
 /// to tags. Groups are the only organisation a KeePass database has.
 const GROUP_KEY: &str = "Group";
+/// A group path keeps its outer folders up to this many bytes; deeper ones are left off.
+const MAX_GROUP_PATH: usize = 1024;
+/// Group levels one path reads, so unnamed groups can't make every entry walk a deep stack.
+const MAX_GROUP_LEVELS: usize = 64;
 
 /// A failure with a stable machine code the JS layer switches on to show the
 /// right message (WrongCredential keeps the user on the unlock step, the
@@ -622,8 +626,10 @@ fn push_binary_ref(
     name: &str,
     entry_stack: &mut [(Vec<OutString>, Vec<OutBinary>)],
 ) -> Res<()> {
+    // Without the duplicate-name check, which costs the square of a tag's attribute count.
     let index = value
         .attributes()
+        .with_checks(false)
         .flatten()
         .find(|a| a.key.as_ref() == b"Ref")
         .and_then(|a| std::str::from_utf8(&a.value).ok()?.parse::<u32>().ok())
@@ -635,6 +641,28 @@ fn push_binary_ref(
         });
     }
     Ok(())
+}
+
+/// The entry's folders below the database root, joined with `/`. Reads at most
+/// `MAX_GROUP_LEVELS` levels and stops before the folder that would pass `MAX_GROUP_PATH`.
+fn group_path(group_names: &[String]) -> String {
+    let mut path = String::new();
+    for name in group_names
+        .iter()
+        .skip(1)
+        .take(MAX_GROUP_LEVELS)
+        .filter(|n| !n.is_empty())
+    {
+        let sep = usize::from(!path.is_empty());
+        if path.len() + sep + name.len() > MAX_GROUP_PATH {
+            break;
+        }
+        if sep == 1 {
+            path.push('/');
+        }
+        path.push_str(name);
+    }
+    path
 }
 
 /// Walk the inner XML, decrypting Protected="True" values with the inner ChaCha20
@@ -653,6 +681,10 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
     // Inside an entry's <Binary>: its <Key> names the attachment and its <Value Ref> says which.
     let mut in_binary = false;
     let mut group_names: Vec<String> = Vec::new();
+    // How many of `group_names` are the Recycle Bin, kept as they change.
+    let mut recycle_depth = 0usize;
+    // Group paths copied into entries, in total, may not outgrow the XML they came from.
+    let mut path_budget = xml.len();
     let mut history_depth = 0usize;
 
     #[derive(PartialEq)]
@@ -695,6 +727,7 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
                     cur_val.clear();
                     protected = e
                         .attributes()
+                        .with_checks(false)
                         .flatten()
                         .any(|a| a.key.as_ref() == b"Protected" && a.value.as_ref() == b"True");
                 }
@@ -707,6 +740,8 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
                     Mode::Value | Mode::Tags => cur_val = txt,
                     Mode::GroupName => {
                         if let Some(n) = group_names.last_mut() {
+                            recycle_depth -= usize::from(*n == RECYCLE_BIN);
+                            recycle_depth += usize::from(txt == RECYCLE_BIN);
                             *n = txt;
                         }
                     }
@@ -754,23 +789,21 @@ fn parse_inner_xml(xml: &[u8], inner_stream_key: &[u8]) -> Res<Vec<OutEntry>> {
                 }
                 b"History" => history_depth = history_depth.saturating_sub(1),
                 b"Group" => {
-                    group_names.pop();
+                    if group_names.pop().is_some_and(|n| n == RECYCLE_BIN) {
+                        recycle_depth -= 1;
+                    }
                 }
                 b"Entry" => {
                     if let Some((mut frame, binaries)) = entry_stack.pop() {
                         // Emit only top-level entries: not History, not Recycle Bin.
-                        let in_recycle = group_names.iter().any(|n| n == RECYCLE_BIN);
-                        if history_depth == 0 && entry_stack.is_empty() && !in_recycle {
+                        if history_depth == 0 && entry_stack.is_empty() && recycle_depth == 0 {
                             // The group path, so the importer can turn a database's folder
                             // structure into tags instead of discarding it. The outermost
                             // group is the database root and names the file, not a folder.
-                            let path = group_names
-                                .iter()
-                                .skip(1)
-                                .filter(|n| !n.is_empty())
-                                .cloned()
-                                .collect::<Vec<_>>()
-                                .join("/");
+                            let path = group_path(&group_names);
+                            path_budget = path_budget
+                                .checked_sub(path.len())
+                                .ok_or(KdbxError::Corrupt("group paths"))?;
                             if !path.is_empty() {
                                 frame.push(OutString {
                                     key: GROUP_KEY.to_string(),
@@ -1480,6 +1513,167 @@ mod tests {
             keeper.strings.iter().any(|s| s.key == "TOTP Seed" && s.protected),
             "TOTP Seed should be marked protected"
         );
+    }
+
+    fn inner(xml: &str) -> Res<Vec<OutEntry>> {
+        parse_inner_xml(xml.as_bytes(), b"inner stream key")
+    }
+    fn titled(title: &str) -> String {
+        format!("<Entry><String><Key>Title</Key><Value>{title}</Value></String></Entry>")
+    }
+    fn in_groups(names: &[String], body: &str) -> String {
+        let open: String = names.iter().map(|n| format!("<Group><Name>{n}</Name>")).collect();
+        format!(
+            "<KeePassFile><Root><Group><Name>Root</Name>{open}{body}{}</Group></Root></KeePassFile>",
+            "</Group>".repeat(names.len())
+        )
+    }
+    fn titles(entries: &[OutEntry]) -> Vec<&str> {
+        entries.iter().filter_map(|e| field(e, "Title")).collect()
+    }
+
+    #[test]
+    fn recycle_bin_follows_the_groups_as_they_open_close_and_rename() {
+        let body = [
+            "<Group><Name>Recycle Bin</Name>",
+            "<Group><Name>Sub</Name>",
+            &titled("in a folder in the bin"),
+            "</Group>",
+            &titled("in the bin"),
+            "</Group>",
+            "<Group><Name>Work</Name>",
+            &titled("before a closed bin"),
+            "<Group><Name>Recycle Bin</Name></Group>",
+            &titled("after a closed bin"),
+            "</Group>",
+            "<Group><Name>Recycle Bin</Name><Name>Renamed</Name>",
+            &titled("in a renamed bin"),
+            "</Group>",
+            "<Group><Name>Recycle Bin</Name><Group><Name>Recycle Bin</Name></Group>",
+            &titled("in a bin after the bin inside it closed"),
+            "</Group>",
+        ]
+        .concat();
+        let entries = inner(&in_groups(&[], &body)).expect("parse");
+        assert_eq!(
+            titles(&entries),
+            ["before a closed bin", "after a closed bin", "in a renamed bin"]
+        );
+        assert_eq!(field(&entries[1], "Group"), Some("Work"));
+        assert_eq!(field(&entries[2], "Group"), Some("Renamed"));
+    }
+
+    #[test]
+    fn group_path_keeps_outer_folders_within_its_limits() {
+        let path_of = |names: Vec<String>| {
+            let entries = inner(&in_groups(&names, &titled("t"))).expect("parse");
+            field(&entries[0], "Group").map(str::to_owned)
+        };
+        let named = |n: &[&str]| n.iter().map(|s| s.to_string()).collect();
+        assert_eq!(path_of(named(&["A", "", "B"])), Some("A/B".to_owned()));
+        let deep = path_of(vec!["a".to_owned(); 100]).expect("a path");
+        assert_eq!(deep.split('/').count(), MAX_GROUP_LEVELS);
+
+        let (x, y) = ("x".repeat(511), "y".repeat(512));
+        assert_eq!(
+            path_of(vec![x.clone(), y.clone()]),
+            Some(format!("{x}/{y}")),
+            "exactly the limit fits"
+        );
+        let (x, y) = ("x".repeat(500), "y".repeat(600));
+        assert_eq!(
+            path_of(vec![x.clone(), y, "z".to_owned()]),
+            Some(x),
+            "no folder after one that doesn't fit"
+        );
+
+        let mut unnamed = vec![String::new(); MAX_GROUP_LEVELS];
+        unnamed.push("Deep".to_owned());
+        assert_eq!(path_of(unnamed), None, "unnamed groups count as levels");
+    }
+
+    #[test]
+    fn group_paths_may_not_outgrow_the_file() {
+        let name = vec!["n".repeat(1000)];
+        assert!(inner(&in_groups(&name, &titled("one"))).is_ok());
+        assert_eq!(
+            inner(&in_groups(&name, &"<Entry></Entry>".repeat(200))),
+            Err(KdbxError::Corrupt("group paths"))
+        );
+    }
+
+    #[test]
+    fn many_attributes_on_one_tag_cost_linear_time() {
+        let many: String = (0..100_000).map(|i| format!(" a{i}=\"\"")).collect();
+        let body = format!(
+            "<Entry><String><Key>Secret</Key><Value{many} Protected=\"True\"></Value></String>\
+             <Binary><Key>f.txt</Key><Value{many} Ref=\"3\"/></Binary></Entry>"
+        );
+        let started = std::time::Instant::now();
+        let entries = inner(&in_groups(&[], &body)).expect("parse");
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        assert!(entries[0].strings.iter().any(|s| s.key == "Secret" && s.protected));
+        assert_eq!(
+            entries[0].binaries,
+            [OutBinary {
+                name: "f.txt".to_owned(),
+                index: 3
+            }]
+        );
+    }
+
+    /// A KDBX4 file around `xml` as given, for XML our own writer would never produce.
+    fn seal_xml(xml: &str, password: &str) -> Vec<u8> {
+        let mut w = Writer::new(password).unwrap();
+        w.write_inner(&[0, 0, 0, 0, 0]).unwrap();
+        w.write_inner(xml.as_bytes()).unwrap();
+        let mut out = w.take();
+        out.extend(w.gz.finish().unwrap().finish());
+        out
+    }
+
+    /// Writes the e2e fixture kdbx4-groups.kdbx (password 123456): folders, Recycle Bins and
+    /// a tag with thousands of attributes. Ignored by default (it touches the filesystem):
+    ///   cargo test --lib emit_groups_fixture -- --ignored
+    #[test]
+    #[ignore]
+    fn emit_groups_fixture() {
+        let login = |title: &str, password: &str| {
+            format!(
+                "<Entry><String><Key>Title</Key><Value>{title}</Value></String>\
+                 <String><Key>Password</Key><Value>{password}</Value></String></Entry>"
+            )
+        };
+        let many: String = (0..5000).map(|i| format!(" a{i}=\"\"")).collect();
+        let body = [
+            "<Group><Name>Work</Name><Group><Name>Servers</Name>",
+            &login("Build server", "build-pw"),
+            "</Group><Group><Name>Recycle Bin</Name></Group>",
+            &login("Wiki", "wiki-pw"),
+            "</Group><Group><Name>Recycle Bin</Name><Group><Name>Old</Name>",
+            &login("Deleted login", "old-pw"),
+            "</Group>",
+            &login("Trashed login", "trash-pw"),
+            "</Group>",
+            &format!(
+                "<Entry><String><Key>Title</Key><Value>Mail</Value></String>\
+                 <String><Key>Password</Key><Value{many}>mail-pw</Value></String></Entry>"
+            ),
+        ]
+        .concat();
+        let xml = in_groups(&[], &body).replace("<Name>Root</Name>", "<Name>Groups test</Name>");
+        let file = seal_xml(&xml, "123456");
+        let titles: Vec<String> = open_inner(&file, "123456", None)
+            .unwrap()
+            .iter()
+            .filter_map(|e| field(e, "Title").map(str::to_owned))
+            .collect();
+        assert_eq!(titles, ["Build server", "Wiki", "Mail"]);
+        let out = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../clients/extension/src/fixtures/imports/kdbx4-groups.kdbx"
+        );
+        std::fs::write(out, &file).unwrap();
     }
 
     #[test]
