@@ -1,16 +1,26 @@
 /** @vitest-environment happy-dom */
-// Picking a file to import: what the user is told when its parse fails, and a parse that is no
-// longer wanted (another file picked, or the screen left) ends and has no say.
+// Picking a file to import: what the user is told when its parse fails, a parse that is no
+// longer wanted (another file picked, or the screen left) ends and has no say, and a file's
+// attachments a vault can't take as they are don't keep the rest of it out.
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { MAX_ATTACHMENT_BYTES } from "../../../backup/archive";
 import { type Platform, PlatformProvider } from "../../../context/PlatformContext";
 import { ParseCrashed } from "../../../import/parse-off-thread";
-import type { ImportResult } from "../../../import/types";
+import type { ImportAttachment, ImportResult, PlacedAttachment } from "../../../import/types";
+import { loginEntry } from "../../../test/vault-fixtures";
+import { AttachmentEntryGoneError } from "../../../vault/file-mutations";
 import { ImportShell } from "./ImportShell";
 
-const { parseOffThread } = vi.hoisted(() => ({ parseOffThread: vi.fn() }));
+const { parseOffThread, vault } = vi.hoisted(() => ({
+	parseOffThread: vi.fn(),
+	vault: {
+		entries: [] as unknown[],
+		importEntries: (() => {}) as (...args: unknown[]) => Promise<unknown>,
+	},
+}));
 vi.mock("../../../import/parse-off-thread", async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	parseOffThread,
@@ -24,9 +34,9 @@ vi.mock("../../../hooks/useVault", async (importOriginal) => ({
 		vaultOpen: true,
 		unlock: vi.fn(),
 		switchVault: vi.fn(),
-		importEntries: vi.fn(),
+		importEntries: (...args: unknown[]) => vault.importEntries(...args),
 		openBrambleFile: vi.fn(),
-		entries: [],
+		entries: vault.entries,
 		files: [],
 		describeFile: vi.fn(),
 	}),
@@ -50,7 +60,11 @@ beforeAll(() => {
 	i18n.load("en", {});
 	i18n.activate("en");
 });
-beforeEach(() => parseOffThread.mockReset());
+beforeEach(() => {
+	parseOffThread.mockReset();
+	vault.entries = [];
+	vault.importEntries = vi.fn(async () => []);
+});
 afterEach(cleanup);
 
 function renderShell() {
@@ -127,4 +141,89 @@ it("ends the parse when the screen is left", async () => {
 	await vi.waitFor(() => expect(parseOffThread).toHaveBeenCalledTimes(1));
 	view.unmount();
 	expect(parse.signal().aborted).toBe(true);
+});
+
+/** A KeePass-like file: one login holding these attachments. */
+function withFiles(
+	files: { name: string; size: number }[],
+	item = loginEntry("Files"),
+): ImportResult {
+	const attachments: ImportAttachment[] = files.map(({ name, size }) => ({
+		entry: item,
+		name,
+		mime: "application/octet-stream",
+		source: { kind: "blob", blob: { size } as Blob },
+		size,
+	}));
+	return { imported: [item], byType: { login: 1 }, skipped: 0, warnings: [], attachments };
+}
+
+it("leaves out an attachment over the limit, says so, and imports the rest under names a vault takes", async () => {
+	parseOffThread.mockResolvedValueOnce(
+		withFiles([
+			{ name: "fine.txt", size: 5 },
+			{ name: "huge.bin", size: MAX_ATTACHMENT_BYTES + 1 },
+			{ name: `Q3 report ${"x".repeat(300)}.pdf`, size: 9 },
+			{ name: "invoice\u202efdp.exe", size: 2 },
+		]),
+	);
+	pick(renderShell());
+	expect(
+		await screen.findByText("1 attachment in this file is over 90 MB, so it's left out."),
+	).toBeTruthy();
+	expect(screen.getByText(/· 3 attachments$/)).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: /Import 1 item/ }));
+	await vi.waitFor(() => expect(vault.importEntries).toHaveBeenCalledTimes(1));
+	const [[, placed]] = (vault.importEntries as ReturnType<typeof vi.fn>).mock.calls as [
+		[unknown, PlacedAttachment[]],
+	];
+	expect(placed.map((p) => p.name)).toEqual([
+		"fine.txt",
+		`Q3 report ${"x".repeat(241)}.pdf`,
+		"invoicefdp.exe",
+	]);
+});
+
+it("says so when the only new things are attachments over the limit", async () => {
+	const item = loginEntry("Files");
+	vault.entries = [{ ...item, id: "e1" }];
+	parseOffThread.mockResolvedValueOnce(
+		withFiles([{ name: "huge.bin", size: MAX_ATTACHMENT_BYTES + 1 }], item),
+	);
+	pick(renderShell());
+	expect(
+		await screen.findByText(
+			"The only new things in this file are attachments over 90 MB, which a vault can't hold.",
+		),
+	).toBeTruthy();
+});
+
+it("says a sync took an entry the attachments go on, rather than the internal error", async () => {
+	vault.importEntries = vi.fn(async () => {
+		throw new AttachmentEntryGoneError();
+	});
+	parseOffThread.mockResolvedValueOnce(withFiles([{ name: "fine.txt", size: 5 }]));
+	pick(renderShell());
+	fireEvent.click(await screen.findByRole("button", { name: /Import 1 item/ }));
+	expect(
+		await screen.findByText(
+			"An entry these attachments go on was deleted on another device, so nothing was imported. Choose the file again.",
+		),
+	).toBeTruthy();
+});
+
+it("keeps a backup's attachment whatever its size: it comes sealed, from a vault that took it", async () => {
+	const item = loginEntry("Files");
+	const size = MAX_ATTACHMENT_BYTES + 1;
+	const sealed = { kind: "sealed", sealed: {}, archive: {}, at: {} } as ImportAttachment["source"];
+	parseOffThread.mockResolvedValueOnce({
+		imported: [item],
+		byType: { login: 1 },
+		skipped: 0,
+		warnings: [],
+		attachments: [{ entry: item, name: "film.mov", mime: "video/quicktime", source: sealed, size }],
+	} satisfies ImportResult);
+	pick(renderShell());
+	expect(await screen.findByText(/· 1 attachment$/)).toBeTruthy();
+	expect(screen.queryByText(/over 90 MB/)).toBeNull();
 });

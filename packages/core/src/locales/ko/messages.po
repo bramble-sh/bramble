@@ -290,6 +290,10 @@ msgstr "{moving, plural, one {항목 #개 복원?} other {항목 #개 복원?}}"
 msgid "{n, plural, one {# Identity} other {# Identities}}"
 msgstr "{n, plural, one {#개 신원} other {#개 신원}}"
 
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "{oversizedFiles, plural, one {# attachment in this file is over {ATTACHMENT_LIMIT_MB} MB, so it's left out.} other {# attachments in this file are over {ATTACHMENT_LIMIT_MB} MB, so they're left out.}}"
+msgstr "{oversizedFiles, plural, one {이 파일에서 #개의 첨부 파일이 {ATTACHMENT_LIMIT_MB}MB를 초과하여 제외됩니다.} other {이 파일에서 #개의 첨부 파일이 {ATTACHMENT_LIMIT_MB}MB를 초과하여 제외됩니다.}}"
+
 #: packages/core/src/app/bulk-actions/delete.tsx
 msgid "{passkeys, plural, one {# passkey is stored on these entries and is deleted with them.} other {# passkeys are stored on these entries and are deleted with them.}}"
 msgstr "{passkeys, plural, one {패스키 #개가 이 항목들에 저장되어 있으며 항목과 함께 삭제됩니다.} other {패스키 #개가 이 항목들에 저장되어 있으며 항목과 함께 삭제됩니다.}}"
@@ -803,6 +807,10 @@ msgstr "이 백업의 첨부 파일 하나가 손상되어 아무것도 가져�
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "An endpoint that returns your own ICE servers as JSON. Defaults to the relay's."
 msgstr "자체 ICE 서버를 JSON으로 반환하는 엔드포인트입니다. 기본값은 릴레이의 엔드포인트입니다."
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "An entry these attachments go on was deleted on another device, so nothing was imported. Choose the file again."
+msgstr "이 첨부 파일이 속한 항목이 다른 기기에서 삭제되어 아무것도 가져오지 않았습니다. 파일을 다시 선택하세요."
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Anchor"
@@ -5525,6 +5533,10 @@ msgstr "이전 볼트 유지"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "The one you saved with Export a backup, or a cloud backup."
 msgstr "백업 내보내기 또는 클라우드 백업으로 저장한 버전입니다."
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "The only new things in this file are attachments over {ATTACHMENT_LIMIT_MB} MB, which a vault can't hold."
+msgstr "이 파일에 새로 추가된 것은 {ATTACHMENT_LIMIT_MB}MB를 초과하는 첨부 파일뿐이며, 보관함에 저장할 수 없습니다."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "The only new things in this file are attachments, which this browser can add only once it's linked to the Bramble desktop app."

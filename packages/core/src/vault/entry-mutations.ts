@@ -32,7 +32,12 @@ import type { EncryptedEntry, VaultBlob } from "../vault-format";
 import { foldCarriedCopy, type MatchedCopy } from "./combine-into";
 import { createEntriesBlobStore } from "./entries-blob";
 import { entryDataSchema, KNOWN_ENTRY_TYPES, normalizeEntryData } from "./entry-normalize";
-import { cascadeFilesForEntries, type SealedFile, withSealedFiles } from "./file-mutations";
+import {
+	AttachmentEntryGoneError,
+	cascadeFilesForEntries,
+	type SealedFile,
+	withSealedFiles,
+} from "./file-mutations";
 import { withPartStamps } from "./parts";
 import {
 	withCarriedPasswordChangelog,
@@ -718,7 +723,7 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 				const entryId = "item" in on ? withIds[on.item]?.id : on.entryId;
 				// An attachment with nowhere to go would be listed and never shown: refuse the batch.
 				if (entryId === undefined || ("entryId" in on && !known.has(entryId))) {
-					throw new Error("an attachment's entry is not in the vault");
+					throw new AttachmentEntryGoneError();
 				}
 				return { sealed, entryId };
 			});

@@ -349,6 +349,10 @@ msgstr "{n, plural, one {# পরিচয়} other {# পরিচয়}}"
 #~ msgid "{name} is hidden on this browser. Its entries were copied into the desktop's vault."
 #~ msgstr "{name} is hidden on this browser. Its entries were copied into the desktop's vault."
 
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "{oversizedFiles, plural, one {# attachment in this file is over {ATTACHMENT_LIMIT_MB} MB, so it's left out.} other {# attachments in this file are over {ATTACHMENT_LIMIT_MB} MB, so they're left out.}}"
+msgstr "{oversizedFiles, plural, one {এই ফাইলে #টি সংযুক্তি {ATTACHMENT_LIMIT_MB} MB-এর বেশি হওয়ায় এটি বাদ দেওয়া হয়েছে।} other {এই ফাইলে #টি সংযুক্তি {ATTACHMENT_LIMIT_MB} MB-এর বেশি হওয়ায় সেগুলি বাদ দেওয়া হয়েছে।}}"
+
 #: packages/core/src/app/bulk-actions/delete.tsx
 msgid "{passkeys, plural, one {# passkey is stored on these entries and is deleted with them.} other {# passkeys are stored on these entries and are deleted with them.}}"
 msgstr "{passkeys, plural, one {এই এন্ট্রিগুলোতে #টি পাসকি রাখা আছে, এন্ট্রির সাথে এটিও মুছে যাবে।} other {এই এন্ট্রিগুলোতে #টি পাসকি রাখা আছে, এন্ট্রির সাথে এগুলোও মুছে যাবে।}}"
@@ -887,6 +891,10 @@ msgstr "এই ব্যাকআপের একটি সংযুক্তি
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "An endpoint that returns your own ICE servers as JSON. Defaults to the relay's."
 msgstr "একটি এন্ডপয়েন্ট, যা আপনার নিজের ICE সার্ভারগুলো JSON হিসেবে দেয়। ডিফল্টভাবে রিলের সার্ভার ব্যবহার হয়।"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "An entry these attachments go on was deleted on another device, so nothing was imported. Choose the file again."
+msgstr "যে এন্ট্রিতে এই সংযুক্তিগুলি যুক্ত হওয়ার কথা ছিল, সেটি অন্য ডিভাইসে মুছে ফেলা হয়েছে, তাই কিছুই ইমপোর্ট করা হয়নি। ফাইলটি আবার নির্বাচন করুন।"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Anchor"
@@ -5870,6 +5878,10 @@ msgstr "পুরোনো ভল্টটি থেকে যাবে"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "The one you saved with Export a backup, or a cloud backup."
 msgstr "'ব্যাকআপ এক্সপোর্ট করুন' দিয়ে সেভ করা ফাইল, অথবা কোনো ক্লাউড ব্যাকআপ।"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "The only new things in this file are attachments over {ATTACHMENT_LIMIT_MB} MB, which a vault can't hold."
+msgstr "এই ফাইলের একমাত্র নতুন জিনিস হল {ATTACHMENT_LIMIT_MB} MB-এর বেশি আকারের সংযুক্তিগুলি, যা একটি ভল্টে রাখা যায় না।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "The only new things in this file are attachments, which this browser can add only once it's linked to the Bramble desktop app."

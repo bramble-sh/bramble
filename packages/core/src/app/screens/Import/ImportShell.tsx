@@ -1,6 +1,7 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { ArrowLeft, ArrowLeftRight, Loader2, ShieldCheck, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MAX_ATTACHMENT_BYTES } from "../../../backup/archive";
 import { fileSource } from "../../../backup/restore";
 import { usePlatform } from "../../../context/PlatformContext";
 import { importFromOs } from "../../../exchange";
@@ -11,7 +12,12 @@ import {
 import { useFlag } from "../../../hooks/useFlag";
 import { type EntryData, useVault } from "../../../hooks/useVault";
 import { useVaultRegistry } from "../../../hooks/useVaultRegistry";
-import type { ImportParserContext, ImportProvider, PlacedAttachment } from "../../../import";
+import type {
+	ImportAttachment,
+	ImportParserContext,
+	ImportProvider,
+	PlacedAttachment,
+} from "../../../import";
 import {
 	IMPORT_PROVIDERS,
 	type ImportProviderInfo,
@@ -24,7 +30,12 @@ import { ParseCrashed, parseOffThread } from "../../../import/parse-off-thread";
 import { tagImport } from "../../../import/tag-import";
 import { base64ToBytes } from "../../../util/bytes";
 import { splitAlreadyImported } from "../../../vault/entry-identity";
-import { plaintextSize } from "../../../vault/file-mutations";
+import {
+	AttachmentEntryGoneError,
+	importedFileName,
+	overAttachmentLimit,
+	plaintextSize,
+} from "../../../vault/file-mutations";
 import { importTag } from "../../../vault/tags";
 import { FilePickerRow } from "../../components/FilePickerRow";
 import { DoneMark } from "../../components/GlyphHeader";
@@ -44,6 +55,11 @@ import { kdbxErrorMessage } from "./util/kdbx-error";
 // OOM from a hostile or corrupt file.
 const MAX_IMPORT_FILE_MB = 50;
 const MAX_IMPORT_FILE_BYTES = MAX_IMPORT_FILE_MB * 1024 * 1024;
+const ATTACHMENT_LIMIT_MB = Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024));
+
+/** An import's file a vault can take. A backup's comes already sealed, from a vault that took it. */
+const fitsVault = (a: ImportAttachment) =>
+	a.source.kind === "sealed" || !overAttachmentLimit(a.source, a.size);
 
 /** Import wizard: pick a provider, parse/decrypt the file, preview, then write into the vault.
  * `onClose` (single-window hosts like mobile) returns to the app; the extension opens import
@@ -92,6 +108,8 @@ export function ImportShell({
 	// Where this browser can't add files (see useCanAddFiles), the file's attachments stay out, counted.
 	const canAddFiles = useCanAddFiles();
 	const [skippedFiles, setSkippedFiles] = useState(0);
+	// Files over what a vault takes: left out, counted, and the rest of the file still comes in.
+	const [oversizedFiles, setOversizedFiles] = useState(0);
 	const releaseRef = useRef<(() => Promise<void>) | null>(null);
 	const release = useCallback(() => {
 		const drop = releaseRef.current;
@@ -167,6 +185,9 @@ export function ImportShell({
 			setPasswordDiffers(split.passwordDiffers);
 			setAttachments(placed);
 			setSkippedFiles(canAddFiles ? 0 : (res.attachments?.length ?? 0));
+			setOversizedFiles(
+				canAddFiles ? (res.attachments ?? []).filter((a) => !fitsVault(a)).length : 0,
+			);
 			const offered = split.fresh.length + split.likelyDuplicates.length + placed.length;
 			if (offered > 0) {
 				setResult({ ...res, imported: split.fresh, byType: tallyByType(split.fresh) });
@@ -185,7 +206,9 @@ export function ImportShell({
 			if (!canAddFiles) return [];
 			const { sameAs, resembles } = splitAlreadyImported(entries, res.imported);
 			const placed: PlacedAttachment[] = [];
-			for (const { entry, ...file } of res.attachments ?? []) {
+			for (const { entry, ...as } of (res.attachments ?? []).filter(fitsVault)) {
+				// A name an attach would refuse is made one it takes, so one odd name can't stop the import.
+				const file = as.source.kind === "sealed" ? as : { ...as, name: importedFileName(as.name) };
 				let to = typeof entry === "string" ? entry : (sameAs.get(entry) ?? entry);
 				if (typeof to !== "string" && !withHeldBack) to = resembles.get(to) ?? to;
 				if (typeof to !== "string") {
@@ -211,7 +234,9 @@ export function ImportShell({
 	const nothingNew = (res: ImportResult) =>
 		!canAddFiles && res.attachments?.length
 			? t`The only new things in this file are attachments, which this browser can add only once it's linked to the Bramble desktop app.`
-			: t`Everything in this file is already in your vault, so there is nothing to import.`;
+			: res.attachments?.some((a) => !fitsVault(a))
+				? t`The only new things in this file are attachments over ${ATTACHMENT_LIMIT_MB} MB, which a vault can't hold.`
+				: t`Everything in this file is already in your vault, so there is nothing to import.`;
 	const importHeldBack = async () => {
 		setResult((r) => {
 			if (!r) return r;
@@ -528,9 +553,11 @@ export function ImportShell({
 			setError(
 				err instanceof DamagedAttachmentError
 					? t`An attachment in this backup is damaged, so nothing was imported. You can still restore it as a separate vault.`
-					: err instanceof Error
-						? err.message
-						: t`Couldn't write to the vault.`,
+					: err instanceof AttachmentEntryGoneError
+						? t`An entry these attachments go on was deleted on another device, so nothing was imported. Choose the file again.`
+						: err instanceof Error
+							? err.message
+							: t`Couldn't write to the vault.`,
 			);
 		} finally {
 			setBusy(false);
@@ -577,6 +604,15 @@ export function ImportShell({
 									value={skippedFiles}
 									one="# attachment in this file is left out: this browser can add files only once it's linked to the Bramble desktop app."
 									other="# attachments in this file are left out: this browser can add files only once it's linked to the Bramble desktop app."
+								/>
+							</p>
+						)}
+						{oversizedFiles > 0 && (
+							<p className="text-xs text-warning">
+								<Plural
+									value={oversizedFiles}
+									one={`# attachment in this file is over ${ATTACHMENT_LIMIT_MB} MB, so it's left out.`}
+									other={`# attachments in this file are over ${ATTACHMENT_LIMIT_MB} MB, so they're left out.`}
 								/>
 							</p>
 						)}

@@ -425,6 +425,83 @@ test("imports a database's attachments onto the entries that hold them", async (
 	expect((await downloadAttachment(popup, "Deed", "copy.txt")).equals(note)).toBe(true);
 });
 
+// Another app's names may be ones an attach refuses, and a file may be past what a vault holds
+// (MAX_ATTACHMENT_BYTES, 90 MiB): neither keeps the rest of the database out.
+test("odd attachment names come in made safe, and one too large is left out, not the import", async ({
+	context,
+	extensionId,
+}) => {
+	const wasmDir = path.join(dir, "../../clients/extension/public/wasm");
+	const wasm = await import(pathToFileURL(path.join(wasmDir, "vault_crypto.js")).href);
+	wasm.initSync({ module: readFileSync(path.join(wasmDir, "vault_crypto_bg.wasm")) });
+	const writer = new wasm.KdbxWriter(PASSWORD);
+	const parts: Uint8Array[] = [writer.take()];
+	const files: [string, Buffer][] = [
+		["fine.txt", Buffer.from("hello")],
+		[`Q3 report ${"x".repeat(300)}.pdf`, Buffer.from("%PDF-1.4 tiny")],
+		["invoice\u202efdp.txt", Buffer.from("bidi")],
+		["tab\there.txt", Buffer.from("tab")],
+	];
+	const binaries = files.map(([name, bytes]) => {
+		const index = writer.begin_binary(bytes.length);
+		writer.write_binary(bytes);
+		parts.push(writer.take());
+		return { name, index };
+	});
+	// Zeros one byte past the limit, which gzip packs small.
+	const mb = new Uint8Array(1024 * 1024);
+	binaries.push({ name: "huge.bin", index: writer.begin_binary(90 * mb.length + 1) });
+	for (let i = 0; i < 90; i++) {
+		writer.write_binary(mb);
+		parts.push(writer.take());
+	}
+	writer.write_binary(new Uint8Array(1));
+	parts.push(writer.take());
+	parts.push(
+		writer.finish([
+			{
+				strings: [
+					{ key: "Title", value: "Files", protected: false },
+					{ key: "Password", value: "pw", protected: true },
+				],
+				binaries,
+			},
+		]),
+	);
+	const file = path.join(mkdtempSync(path.join(tmpdir(), "bramble-kdbx-")), "names.kdbx");
+	writeFileSync(file, Buffer.concat(parts));
+
+	const page = await context.newPage();
+	await createVault(page, extensionId);
+	await page.goto(`${optionsUrl(extensionId)}?screen=import`);
+	await chooseProvider(page, /KeePass \(\.kdbx\)/, file);
+	await page
+		.getByLabel(/password/i)
+		.first()
+		.fill(PASSWORD);
+	await page.getByRole("button", { name: /Open database/i }).click();
+	await expect(
+		page.getByText("1 attachment in this file is over 90 MB, so it's left out."),
+	).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByText(/· 4 attachments$/)).toBeVisible();
+	await page.getByRole("button", { name: /Import 1 item/i }).click();
+	await expect(page.getByText(/4 attachments came with them/i)).toBeVisible();
+
+	const popup = await context.newPage();
+	await popup.setViewportSize(POPOUT_SIZE);
+	await popup.goto(`${popupUrl(extensionId)}?detached=1`);
+	await expectUnlocked(popup);
+	const named: [string, Buffer][] = [
+		["fine.txt", files[0][1]],
+		[`Q3 report ${"x".repeat(241)}.pdf`, files[1][1]],
+		["invoicefdp.txt", files[2][1]],
+		["tab here.txt", files[3][1]],
+	];
+	for (const [name, bytes] of named) {
+		expect((await downloadAttachment(popup, "Files", name)).equals(bytes)).toBe(true);
+	}
+});
+
 // A lock clears what an import unpacked (the desktop app and the phones sweep it), so a preview
 // that outlived one would offer files that are gone. It starts over instead, and says why.
 test("a lock drops a preview that holds attachments, and says why", async ({

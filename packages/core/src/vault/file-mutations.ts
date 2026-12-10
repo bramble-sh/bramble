@@ -70,16 +70,35 @@ const INVISIBLE_FORMAT =
 // biome-ignore lint/suspicious/noControlCharactersInRegex: replacing them is the point
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 
+/** A name without what validateName refuses: invisible characters dropped, controls made spaces. */
+function cleanName(name: string): string {
+	return name.replace(INVISIBLE_FORMAT, "").replace(CONTROL, " ").trim();
+}
+
+/** The longest start of `s` within `max` UTF-16 units that doesn't split a character. */
+function cut(s: string, max: number): string {
+	let out = "";
+	for (const ch of s) {
+		if (out.length + ch.length > max) break;
+		out += ch;
+	}
+	return out;
+}
+
 /** A sealed name as it may be shown and saved: a record from another device or an import never
  * passed validateName, so this holds it to the same characters and length. */
 function shownName(name: string): string {
-	const cleaned = name.replace(INVISIBLE_FORMAT, "").replace(CONTROL, " ").trim();
-	let shown = "";
-	for (const ch of cleaned) {
-		if (shown.length + ch.length > MAX_NAME_LEN) break;
-		shown += ch;
-	}
-	return shown;
+	return cut(cleanName(name), MAX_NAME_LEN);
+}
+
+/** A file's name as an import seals it. One an attach would refuse (too long, a control or bidi
+ * character) is made one it takes, keeping its extension, rather than keeping the file out. */
+export function importedFileName(name: string): string {
+	const cleaned = cleanName(name);
+	if (cleaned.length <= MAX_NAME_LEN) return cleaned || "attachment";
+	const ext = /\.[\p{L}\p{N}]{1,16}$/u.exec(cleaned)?.[0] ?? "";
+	const stem = cleaned.slice(0, cleaned.length - ext.length);
+	return `${cut(stem, MAX_NAME_LEN - ext.length).trimEnd()}${ext}`;
 }
 
 /** Plaintext bytes per sealed chunk, and the tag each adds. Mirrors core-rust's files.rs. */
@@ -197,6 +216,12 @@ function sourceSize(source: FileSource): number | undefined {
 	return undefined;
 }
 
+/** Whether a file is over MAX_ATTACHMENT_BYTES: by its source's own size, else the one `declared`. */
+export function overAttachmentLimit(source: FileSource, declared?: number): boolean {
+	const size = sourceSize(source) ?? declared;
+	return size !== undefined && size > MAX_ATTACHMENT_BYTES;
+}
+
 function validateName(name: string): string {
 	const trimmed = name.trim();
 	if (trimmed.length === 0) throw new Error("file name must not be empty");
@@ -278,10 +303,7 @@ export async function sealAttachment(
 	input: Omit<AttachInput, "entryId">,
 ): Promise<SealResult> {
 	const name = validateName(input.name);
-	const size = sourceSize(input.source);
-	if (size !== undefined && size > MAX_ATTACHMENT_BYTES) {
-		throw new AttachmentTooLargeError(MAX_ATTACHMENT_BYTES);
-	}
+	if (overAttachmentLimit(input.source)) throw new AttachmentTooLargeError(MAX_ATTACHMENT_BYTES);
 	return sealer.seal(input.source, { name, mime: input.mime }, { scrub: input.scrub });
 }
 

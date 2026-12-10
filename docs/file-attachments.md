@@ -457,6 +457,13 @@ every attachment (see [cloud-storage-backups.md](cloud-storage-backups.md), "Bac
 attachments"). What it bounds is that every attachment is replicated to every device and
 the extension opens one into memory.
 
+An import doesn't stop at such a file. `ImportShell` places an export's attachments only once
+it has checked them: one over the limit is left out and counted in the preview, and the rest
+of the file comes in. Its name is another app's, so one `attach()` would refuse (over 255
+characters, a control or bidi character) is made one it takes (`importedFileName`: invisible
+characters dropped, controls made spaces, cut to 255 keeping its extension). A backup's
+attachments are exempt from both: they come sealed, from a vault that took them.
+
 ### Opening an attachment
 
 `VaultFiles.present(record)` decrypts one attachment and hands it to the OS to open,

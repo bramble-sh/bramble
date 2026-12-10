@@ -349,6 +349,10 @@ msgstr "{n, plural, one {# Identität} other {# Identitäten}}"
 #~ msgid "{name} is hidden on this browser. Its entries were copied into the desktop's vault."
 #~ msgstr "{name} ist in diesem Browser ausgeblendet. Die zugehörigen Einträge wurden in den Desktop-Tresor kopiert."
 
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "{oversizedFiles, plural, one {# attachment in this file is over {ATTACHMENT_LIMIT_MB} MB, so it's left out.} other {# attachments in this file are over {ATTACHMENT_LIMIT_MB} MB, so they're left out.}}"
+msgstr "{oversizedFiles, plural, one {# Anhang in dieser Datei überschreitet {ATTACHMENT_LIMIT_MB} MB, daher wird er ausgelassen.} other {# Anhänge in dieser Datei überschreiten {ATTACHMENT_LIMIT_MB} MB, daher werden sie ausgelassen.}}"
+
 #: packages/core/src/app/bulk-actions/delete.tsx
 msgid "{passkeys, plural, one {# passkey is stored on these entries and is deleted with them.} other {# passkeys are stored on these entries and are deleted with them.}}"
 msgstr "{passkeys, plural, one {# Passkey ist auf diesen Einträgen gespeichert und wird mit ihnen gelöscht.} other {# Passkeys sind auf diesen Einträgen gespeichert und werden mit ihnen gelöscht.}}"
@@ -887,6 +891,10 @@ msgstr "Ein Anhang in diesem Backup ist beschädigt, daher wurde nichts importie
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "An endpoint that returns your own ICE servers as JSON. Defaults to the relay's."
 msgstr "Ein Endpunkt, der Ihre eigenen ICE-Server als JSON zurückgibt. Standardmäßig wird der des Relais verwendet."
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "An entry these attachments go on was deleted on another device, so nothing was imported. Choose the file again."
+msgstr "Ein Eintrag, zu dem diese Anhänge gehören, wurde auf einem anderen Gerät gelöscht, daher wurde nichts importiert. Wählen Sie die Datei erneut aus."
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Anchor"
@@ -5874,6 +5882,10 @@ msgstr "Alten Tresor behalten"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "The one you saved with Export a backup, or a cloud backup."
 msgstr "Die Datei, die Sie mit „Backup exportieren“ oder einem Cloud-Backup gespeichert haben."
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "The only new things in this file are attachments over {ATTACHMENT_LIMIT_MB} MB, which a vault can't hold."
+msgstr "Die einzigen neuen Elemente in dieser Datei sind Anhänge über {ATTACHMENT_LIMIT_MB} MB, die ein Tresor nicht aufnehmen kann."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "The only new things in this file are attachments, which this browser can add only once it's linked to the Bramble desktop app."

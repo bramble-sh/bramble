@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { MAX_ATTACHMENT_BYTES } from "../backup/archive";
 import { liveFiles } from "../sync/vault-merge";
 import { emptyEntries as empty, loginEntry as login } from "../test/vault-fixtures";
 import { harness as entryHarness } from "./entry-mutations.harness";
 import {
+	AttachmentEntryGoneError,
 	createFileMutations,
 	decodeFileMeta,
 	encodeFileMeta,
 	FILE_CHUNK_LEN,
 	type FileSealer,
 	type FileSource,
+	importedFileName,
+	overAttachmentLimit,
 	plaintextSize,
 	type ScrubOutcome,
 	sealAttachment,
@@ -526,7 +530,60 @@ describe("importing entries with their files", () => {
 		});
 		await expect(
 			h.entries.importMany(empty(), [login("x")], [{ sealed, entryId: "not-in-the-vault" }]),
-		).rejects.toThrow(/not in the vault/);
+		).rejects.toBeInstanceOf(AttachmentEntryGoneError);
 		expect(h.writes()).toBe(0);
+	});
+});
+
+describe("an imported file's name and size", () => {
+	// An export's names are another app's: one an attach would refuse is made one it takes, so a
+	// single odd name can't keep the rest of the file out.
+	const seals = async (name: string) =>
+		(await sealAttachment(fakeSealer(), { source: bytes("x"), name, mime: "x/y" })).file;
+
+	it("keeps a name an attach takes as it is", () => {
+		expect(importedFileName("Passport scan.pdf")).toBe("Passport scan.pdf");
+		expect(importedFileName("  padded.txt ")).toBe("padded.txt");
+	});
+
+	it("shortens a long name to the limit, keeping its extension", async () => {
+		const name = importedFileName(`Q3 report ${"x".repeat(300)}.pdf`);
+		expect(name).toHaveLength(255);
+		expect(name).toBe(`Q3 report ${"x".repeat(241)}.pdf`);
+		await expect(seals(name)).resolves.toBeDefined();
+	});
+
+	it("shortens a long name with no extension from its end", () => {
+		expect(importedFileName("y".repeat(300))).toBe("y".repeat(255));
+	});
+
+	it("never splits a character when it shortens", () => {
+		const name = importedFileName(`${"a".repeat(249)}${"😀".repeat(10)}.jpeg`);
+		expect(name.length).toBeLessThanOrEqual(255);
+		expect(name.endsWith(".jpeg")).toBe(true);
+		expect(name).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
+	});
+
+	it("drops bidi and invisible characters, and makes controls spaces", async () => {
+		expect(importedFileName("invoice\u202efdp.exe")).toBe("invoicefdp.exe");
+		expect(importedFileName("tab\there.txt")).toBe("tab here.txt");
+		expect(importedFileName("two\nlines.txt")).toBe("two lines.txt");
+		await expect(seals(importedFileName("a\u2066b\u0000c.txt"))).resolves.toBeDefined();
+	});
+
+	it("names a file whose name was nothing but those", () => {
+		expect(importedFileName("")).toBe("attachment");
+		expect(importedFileName("\u202e\u0001 ")).toBe("attachment");
+	});
+
+	it("is over the limit by the source's own size, else the one declared", () => {
+		const blob = (size: number): FileSource => ({ kind: "blob", blob: { size } as Blob });
+		expect(overAttachmentLimit(blob(MAX_ATTACHMENT_BYTES))).toBe(false);
+		expect(overAttachmentLimit(blob(MAX_ATTACHMENT_BYTES + 1))).toBe(true);
+		// The bytes held win over what the file claimed.
+		expect(overAttachmentLimit(blob(1), MAX_ATTACHMENT_BYTES + 1)).toBe(false);
+		const staged: FileSource = { kind: "staged", key: "k" };
+		expect(overAttachmentLimit(staged, MAX_ATTACHMENT_BYTES + 1)).toBe(true);
+		expect(overAttachmentLimit(staged)).toBe(false);
 	});
 });
