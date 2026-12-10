@@ -397,6 +397,20 @@ describe("createEntryMutations", () => {
 		expect(h.writes()).toBe(0);
 	});
 
+	it("keeps a newer type's own fields, but not shared fields out of shape", async () => {
+		const h = harness();
+		const wifi = { type: "wifi", name: "Home", network: { ssid: "home" }, tags: ["w"] };
+		const next = await h.mutations.importMany(empty(), [wifi as unknown as EntryData]);
+		expect(next.entries[0]).toMatchObject(wifi);
+		for (const shared of [{ customFields: [null] }, { tags: "work" }, { notes: 5 }, { name: 5 }]) {
+			const bad = { ...wifi, ...shared } as unknown as EntryData;
+			await expect(h.mutations.importMany(empty(), [bad])).rejects.toThrow(
+				/entry failed validation/,
+			);
+		}
+		expect(h.writes()).toBe(1);
+	});
+
 	it("rejects invalid entry data before writing", async () => {
 		const h = harness();
 		const bad = { type: "login", name: "x" } as unknown as EntryData; // missing urls/username/password

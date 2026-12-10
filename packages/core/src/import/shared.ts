@@ -67,7 +67,7 @@ export function summarize(
 		imported.push(entry);
 		kept.set(c, entry);
 	}
-	if (dropped > 0) warnings.push(`${dropped} item(s) had an unexpected shape and were skipped.`);
+	if (dropped > 0) warnings.push(shapeWarning(dropped));
 	const placed: ImportAttachment[] = [];
 	for (const a of attachments) {
 		const entry = typeof a.entry === "string" ? undefined : kept.get(a.entry);
@@ -80,6 +80,9 @@ export function summarize(
 	const result = { imported, byType: tallyByType(imported), skipped: skipped + dropped, warnings };
 	return placed.length > 0 ? { ...result, attachments: placed } : result;
 }
+
+/** For items an import left out because they didn't have an entry's shape. */
+export const shapeWarning = (n: number) => `${n} item(s) had an unexpected shape and were skipped.`;
 
 /** For an export that names files it doesn't hold. */
 export const missingFilesWarning = (n: number) =>

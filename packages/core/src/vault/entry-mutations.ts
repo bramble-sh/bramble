@@ -31,7 +31,7 @@ import { base64ToBytes } from "../util/bytes";
 import type { EncryptedEntry, VaultBlob } from "../vault-format";
 import { foldCarriedCopy, type MatchedCopy } from "./combine-into";
 import { createEntriesBlobStore } from "./entries-blob";
-import { entryDataSchema, KNOWN_ENTRY_TYPES, normalizeEntryData } from "./entry-normalize";
+import { entryShapeIssues, normalizeEntryData } from "./entry-normalize";
 import {
 	AttachmentEntryGoneError,
 	cascadeFilesForEntries,
@@ -509,20 +509,11 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 	// Validate at the seam (reject before encrypt), but persist the original value:
 	// validation is a gate, not a transform, so forward-compat keys survive the way
 	// they do on read (normalizeEntryData).
+	// A type a newer build made goes through untouched, so moving, copying or importing it here
+	// keeps every field this build doesn't understand.
 	const validate = (data: EntryData): EntryData => {
-		// A type a newer build made goes through untouched, so moving, copying or importing it
-		// here keeps every field this build doesn't understand.
-		const raw = data as { type?: unknown; name?: unknown };
-		if (typeof raw.type === "string" && !KNOWN_ENTRY_TYPES.has(raw.type)) {
-			if (typeof raw.name === "string") return data;
-			throw new Error("entry failed validation (name)");
-		}
-		const result = entryDataSchema.safeParse(data);
-		if (!result.success) {
-			// Paths only: a decrypted entry holds secrets, so never log the values.
-			const paths = result.error.issues.map((i) => i.path.join(".") || "<root>").join(", ");
-			throw new Error(`entry failed validation (${paths})`);
-		}
+		const issues = entryShapeIssues(data);
+		if (issues.length > 0) throw new Error(`entry failed validation (${issues.join(", ")})`);
 		return data;
 	};
 

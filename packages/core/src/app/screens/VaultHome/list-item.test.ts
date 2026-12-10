@@ -222,6 +222,19 @@ describe("an entry the list can't project", () => {
 		expect(item.secondary).toBe("Update Bramble to open this");
 		expect(item.copyItems).toEqual([]);
 	});
+
+	it.each([
+		["a custom field that isn't one", { customFields: [null] }],
+		["custom fields that aren't a list", { customFields: 5 }],
+		["tags that aren't a list", { tags: "work" }],
+		["a tag that isn't text", { tags: [5] }],
+	])("lists with %s, leaving them out", (_, shared) => {
+		const wifi = { id: "w1", type: "wifi", name: "Home", ...shared };
+		const item = toListItem(wifi as unknown as Entry, true);
+		expect(item.name).toBe("Home");
+		expect(item.tagKeys).toBeUndefined();
+		expect(item.searchTiers).toEqual(["home", " ", " "]);
+	});
 });
 
 describe("read-only rows", () => {

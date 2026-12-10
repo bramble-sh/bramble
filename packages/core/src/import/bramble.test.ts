@@ -150,6 +150,38 @@ describe("openBrambleFile", () => {
 		expect(res?.skipped).toBe(1);
 	});
 
+	it("leaves out a portable export's entries that aren't in shape, counted and said", async () => {
+		const newer = { type: "wifi", name: "Home", network: { ssid: "home" } };
+		const bad = { type: "wifi", name: "Bad", customFields: [null] };
+		const { deps } = fakeDeps({ entries: [loginEntry("a"), newer, bad, { type: "card" }, null] });
+		const res = await openBrambleFile(deps, plainFile(), "pw");
+		expect(res?.imported.map((e) => e.name)).toEqual(["a", "Home"]);
+		expect(res?.skipped).toBe(3);
+		expect(res?.warnings).toEqual(["3 item(s) had an unexpected shape and were skipped."]);
+	});
+
+	it("leaves out a backup's entries that aren't in shape, counted", async () => {
+		const payload = {
+			entries: [
+				sealedEntry("a", loginEntry("a")),
+				sealedEntry("b", { type: "wifi", name: "Bad", tags: "work" }),
+			],
+			tombstones: [],
+		};
+		const res = await openBrambleFile(fakeDeps(payload).deps, plainFile(), "pw");
+		expect(res?.imported.map((e) => e.name)).toEqual(["a"]);
+		expect(res?.leftOut?.items).toBe(1);
+	});
+
+	it("reads a backup's entries as the vault does, so an older shape comes in", async () => {
+		const old = { name: "old", url: "https://example.com", username: "u", password: "p" };
+		const payload = { entries: [sealedEntry("o", old)], tombstones: [] };
+		const res = await openBrambleFile(fakeDeps(payload).deps, plainFile(), "pw");
+		expect(res?.imported).toEqual([
+			{ type: "login", name: "old", urls: ["https://example.com"], username: "u", password: "p" },
+		]);
+	});
+
 	it("counts an entry that won't open rather than dropping it silently", async () => {
 		const payload = {
 			entries: [

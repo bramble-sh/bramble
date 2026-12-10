@@ -15,9 +15,10 @@ import type { EntryData } from "../hooks/useVault";
 import { decodeEntriesPayload, type FileRecord } from "../sync/entries-payload";
 import { liveFiles } from "../sync/vault-merge";
 import type { BlobStore } from "../vault/blob-store";
+import { entryShapeIssues, normalizeEntryData } from "../vault/entry-normalize";
 import { type FileMeta, plaintextSize, type SealedFile } from "../vault/file-mutations";
 import { verifierPrefix } from "../vault-format";
-import { tallyByType } from "./shared";
+import { shapeWarning, tallyByType } from "./shared";
 import type { ImportAttachment, ImportResult, SealedSource } from "./types";
 
 /** A picked file that isn't a .bramble this screen can open. */
@@ -64,9 +65,12 @@ export async function openBrambleFile(
 	if (!Array.isArray(entries)) throw new BrambleFileError("damaged");
 	// A portable export's entries are plain; a backup's are `{ id, ciphertext, ... }` records.
 	if (!entries.some((e) => typeof e === "object" && e !== null && "ciphertext" in e)) {
-		const imported = (entries as EntryData[]).filter((e) => !isUnlockKey(e));
+		const kept = entries.filter((e) => !isUnlockKey(e));
+		const imported = kept.filter((e) => entryShapeIssues(e).length === 0) as EntryData[];
+		const misshapen = kept.length - imported.length;
 		const skipped = entries.length - imported.length;
-		return { imported, byType: tallyByType(imported), skipped, warnings: [] };
+		const warnings = misshapen > 0 ? [shapeWarning(misshapen)] : [];
+		return { imported, byType: tallyByType(imported), skipped, warnings };
 	}
 
 	const payload = decodeEntriesPayload(json);
@@ -96,7 +100,7 @@ export async function openBrambleFile(
 	const byId = new Map<string, EntryData>();
 	missing.forEach((e, i) => {
 		const entry = parseEntry(opened.entries[i] ?? null);
-		if (!entry || isUnlockKey(entry)) return;
+		if (!entry || isUnlockKey(entry) || entryShapeIssues(entry).length > 0) return;
 		imported.push(entry);
 		byId.set(e.id, entry);
 	});
@@ -176,8 +180,9 @@ function parseEntry(json: string | null): EntryData | null {
 	if (json === null) return null;
 	try {
 		const parsed: unknown = JSON.parse(json);
+		// As the vault itself reads it: an older backup holds entries in older shapes.
 		return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-			? withoutId(parsed as EntryData)
+			? withoutId(normalizeEntryData(parsed as Record<string, unknown>))
 			: null;
 	} catch {
 		return null;

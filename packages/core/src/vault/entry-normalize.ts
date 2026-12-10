@@ -138,6 +138,19 @@ export const KNOWN_ENTRY_TYPES: ReadonlySet<string> = new Set(
 	entryUnion.options.map((option) => option.shape.type.value),
 );
 
+// A type a newer build made keeps every field this build doesn't know, but the fields every entry
+// shares must still have their shape: the vault list and search read them from every entry.
+const sharedFieldsSchema = z.looseObject({ ...baseEntryFields, type: z.string() });
+
+/** Where an entry breaks its shape, as paths (never values: an entry holds secrets). Empty when it
+ * has none. A type a newer build made is checked only for the fields every entry shares. */
+export function entryShapeIssues(data: unknown): string[] {
+	const type = typeof data === "object" && data !== null ? (data as { type?: unknown }).type : null;
+	const newer = typeof type === "string" && !KNOWN_ENTRY_TYPES.has(type);
+	const result = (newer ? sharedFieldsSchema : entryDataSchema).safeParse(data);
+	return result.success ? [] : result.error.issues.map((i) => i.path.join(".") || "<root>");
+}
+
 /**
  * Migrate a decrypted entry to the current shape: typeless entries become
  * logins, legacy `url: string` collapses into `urls`. Never drops the entry on

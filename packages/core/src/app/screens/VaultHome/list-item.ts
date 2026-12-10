@@ -53,6 +53,22 @@ function project(entry: Entry) {
 	}
 }
 
+/** What the list reads of the fields every entry shares, or none of it when one breaks its shape:
+ * one entry must never take the whole list down. */
+function sharedParts(entry: Entry) {
+	try {
+		return {
+			tagKeys: entry.tags?.map(tagKey),
+			tagText: (entry.tags ?? []).join(" "),
+			fieldText: customFieldsSearchText(entry.customFields),
+			fieldCopies: customFieldsCopyItems(entry.customFields),
+		};
+	} catch {
+		console.error(`[vault] can't list an entry's tags or custom fields (type=${entry.type})`);
+		return { tagKeys: undefined, tagText: "", fieldText: "", fieldCopies: [] };
+	}
+}
+
 /** `showBreaches` off hides the badge without the list having to know why. */
 export function toListItem(
 	entry: Entry,
@@ -61,13 +77,12 @@ export function toListItem(
 ): VaultListItem {
 	const { view: row, search, readOnly } = project(entry);
 	const { leaked = false, ...view } = row;
+	const { tagKeys, tagText, fieldText, fieldCopies } = sharedParts(entry);
 	// Ranked in this order while searching (vault-search.ts). Tags join the free text as well as
 	// driving the `#tag` filter, so a plain "work" finds the entries tagged work.
-	const searchTiers = [
-		entry.name,
-		`${search} ${(entry.tags ?? []).join(" ")}`,
-		`${entry.notes ?? ""} ${customFieldsSearchText(entry.customFields)}`,
-	].map((tier) => tier.toLowerCase());
+	const searchTiers = [entry.name, `${search} ${tagText}`, `${entry.notes ?? ""} ${fieldText}`].map(
+		(tier) => tier.toLowerCase(),
+	);
 	return {
 		...view,
 		id: entry.id,
@@ -77,7 +92,7 @@ export function toListItem(
 		reuseGroup,
 		// Custom fields are shared across all modes, so they fold into copy actions and search
 		// text here rather than in each descriptor.
-		copyItems: [...view.copyItems, ...customFieldsCopyItems(entry.customFields)],
+		copyItems: [...view.copyItems, ...fieldCopies],
 		searchText: searchTiers.join(" "),
 		searchTiers,
 		createdAt: entry.createdAt,
@@ -85,7 +100,7 @@ export function toListItem(
 		lastUsedAt: entry.lastUsedAt,
 		archived: entry.archivedAt !== undefined,
 		conflict: conflict !== undefined,
-		tagKeys: entry.tags?.map(tagKey),
+		tagKeys,
 		hasFiles,
 		...(readOnly ? { readOnly } : {}),
 	};
