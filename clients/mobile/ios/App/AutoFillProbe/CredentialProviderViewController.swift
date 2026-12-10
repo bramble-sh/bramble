@@ -1053,13 +1053,10 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 			return
 		}
 		// Durable path: hand the credential to the main app to merge into the vault (it owns the
-		// vault + sync). Immediate path: also write the derived caches the extension can reach so
-		// the new passkey is usable for sign-in right away, before the app reconciles - otherwise
-		// the user would have to open Bramble before they could use what they just created. Both
-		// are byte-for-byte what the main app's setIndex rebuild produces, so reconciliation on
-		// next unlock is idempotent. See docs/passkey-provider.md.
+		// vault + sync). A sign-in reads it from there too until then (loadPasskeyBundle), and the OS
+		// gets its identity now, so the new passkey works right away rather than only once the user
+		// has opened Bramble. See docs/passkey-provider.md.
 		stashPendingPasskey(reg, req: req)
-		appendToPasskeyBundle(reg, req: req)
 		registerPasskeyIdentity(reg, req: req)
 		let credential: ASPasskeyRegistrationCredential
 		if #available(iOS 18.0, *), let prf = req.prf {
@@ -1080,7 +1077,8 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 	}
 
 	// The extension can't write the vault, so encrypt the new credential under the VEK and
-	// append it to the App Group handoff; the main app drains + persists it on next launch.
+	// append it to the App Group handoff; the main app drains + persists it on next launch. Until
+	// then a sign-in finds it there (loadPasskeyBundle).
 	@available(iOS 17.0, *)
 	private func stashPendingPasskey(_ reg: PasskeyRegistration, req: PasskeyCreate) {
 		// Mirrors core's PasskeyCredential (all base64 fields STANDARD, as elsewhere).
@@ -1103,51 +1101,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 		AppGroupHandoff.append(["iv": enc.iv, "ciphertext": enc.ciphertext], to: .passkeys)
 	}
 
-	// Immediate-use bridge #1: append the new passkey to the (VEK-encrypted) assertion bundle so
-	// a sign-in can find it before the main app reconciles. Same StoredPasskey shape the main app
-	// writes (all STANDARD base64); the main app's next setIndex rebuild reproduces it exactly.
-	@available(iOS 17.0, *)
-	private func appendToPasskeyBundle(_ reg: PasskeyRegistration, req: PasskeyCreate) {
-		// Locked against the app republishing the bundle mid-append, which would revert it.
-		AppGroupHandoff.locked { appendToPasskeyBundleLocked(reg, req: req) }
-	}
-
-	@available(iOS 17.0, *)
-	private func appendToPasskeyBundleLocked(_ reg: PasskeyRegistration, req: PasskeyCreate) {
-		let defaults = UserDefaults(suiteName: BrambleVault.appGroup)
-		// [String: Any], not [String: String]: `alg` is a number, and the stricter cast would
-		// return nil for a bundle containing one, silently dropping every passkey already in it.
-		var list: [[String: Any]] = []
-		if let data = defaults?.data(forKey: BrambleVault.passkeyBundleKey),
-			let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-			let iv = d["iv"] as? String, let ct = d["ciphertext"] as? String,
-			let json = try? decryptWithVek(ivB64: iv, ciphertextB64: ct),
-			let existing = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [[String: Any]]
-		{
-			list = existing
-		}
-		list.append([
-			"credentialId": reg.credentialId,
-			"rpId": req.rpId,
-			"userName": req.userName,
-			"userHandle": req.userHandle.base64EncodedString(),
-			"privateKey": reg.privateKey,
-			// We only ever mint ES256; imported EdDSA passkeys reach this bundle from the main
-			// app's setIndex rebuild, not from here.
-			"alg": -7,
-			"prf": prfSecrets(reg),
-		])
-		guard let plain = try? JSONSerialization.data(withJSONObject: list),
-			let str = String(data: plain, encoding: .utf8),
-			let enc = try? encryptWithVek(plaintext: str),
-			let blob = try? JSONSerialization.data(withJSONObject: [
-				"iv": enc.iv, "ciphertext": enc.ciphertext,
-			])
-		else { return }
-		defaults?.set(blob, forKey: BrambleVault.passkeyBundleKey)
-	}
-
-	// Immediate-use bridge #2: register the new credential's OS identity so iOS offers Bramble for
+	// Immediate use: register the new credential's OS identity so iOS offers Bramble for
 	// this site's sign-in right away. saveCredentialIdentities is an additive UPSERT (we only know
 	// this one credential); the main app's authoritative replaceCredentialIdentities (full set from
 	// the vault) supersedes it on next unlock.
@@ -1164,17 +1118,28 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 		}
 	}
 
-	// Decrypt the passkey bundle (empty if none / not unlocked). VEK must already be loaded.
+	// Decrypt the passkey bundle (empty if none / not unlocked), with the passkeys minted here that
+	// the app hasn't taken in yet. Only the app writes the bundle, whole: a passkey added to it here
+	// was lost when the app wrote it again first. VEK must already be loaded.
 	private func loadPasskeyBundle() -> [Passkey] {
-		guard
-			let data = UserDefaults(suiteName: BrambleVault.appGroup)?.data(
-				forKey: BrambleVault.passkeyBundleKey),
+		var bundle: [Passkey] = []
+		if let data = UserDefaults(suiteName: BrambleVault.appGroup)?.data(
+			forKey: BrambleVault.passkeyBundleKey),
 			let d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
 			let iv = d["iv"] as? String, let ct = d["ciphertext"] as? String,
 			let json = try? decryptWithVek(ivB64: iv, ciphertextB64: ct),
 			let creds = try? JSONDecoder().decode([Passkey].self, from: Data(json.utf8))
-		else { return [] }
-		return creds
+		{
+			bundle = creds
+		}
+		// Another vault's records don't open under this VEK, and are left out.
+		let pending: [Passkey] = AppGroupHandoff.peek(.passkeys).compactMap { record in
+			guard let iv = record["iv"], let ct = record["ciphertext"],
+				let json = try? decryptWithVek(ivB64: iv, ciphertextB64: ct)
+			else { return nil }
+			return try? JSONDecoder().decode(Passkey.self, from: Data(json.utf8))
+		}
+		return AppGroupHandoff.withPending(bundle, pending) { $0.credentialId }
 	}
 
 	private func showUnlock(message: String? = nil) {

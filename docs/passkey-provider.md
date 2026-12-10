@@ -142,11 +142,11 @@ The extension already decrypts the vault natively via App Group + uniffi. What w
   immediately and the vault catches up silently: (1) the drain runs on app **foreground**
   (`visibilitychange`), not only on an unlock transition — returning from a Safari create to an
   already-unlocked vault has no lock/unlock change to ride; (2) at create-time AutoFillProbe also
-  writes the two derived caches it can reach — appends the passkey to the assertion bundle and
-  registers its `ASPasskeyCredentialIdentity` (`saveCredentialIdentities` = additive upsert) — so
-  sign-in works before the main app reconciles. Both are byte-identical to the main app's
-  `setIndex` rebuild, so the next-unlock reconciliation (drain -> vault -> full
-  `replaceCredentialIdentities`) is idempotent. Why writes still can't happen with the app fully
+  registers its `ASPasskeyCredentialIdentity` (`saveCredentialIdentities` = additive upsert), and a
+  sign-in reads the assertion bundle together with the pending-passkey queue (`loadPasskeyBundle`,
+  `AppGroupHandoff.withPending`), so sign-in works before the main app reconciles. Only the app
+  writes the bundle, whole and under the App Group lock. The next-unlock reconciliation (drain -> vault -> bundle and full `replaceCredentialIdentities`) is
+  idempotent. Why writes still can't happen with the app fully
   closed: the vault write needs the main app's HLC stamping + single-writer discipline + TS
   mutation layer; iOS won't run that headlessly for us and the extension can't wake the app, so
   the durable commit rides the next app open. The residual gap (create, never open the app, then

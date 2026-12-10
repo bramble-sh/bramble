@@ -58,8 +58,9 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 			defaults?.set(slotJson, forKey: BrambleVault.slotKey)
 		}
 		// Passkey bundle (provider role): a second VEK-encrypted blob the extension decrypts
-		// to assert. Its own key so the login/password path above is untouched. Locked against
-		// the extension appending a passkey it just minted.
+		// to assert. Its own key so the login/password path above is untouched. Only this writes
+		// it, whole and under the App Group lock; passkeys the extension mints wait in the handoff
+		// queue, which it reads with the bundle.
 		if let pkIv = call.getString("passkeyIv"), let pkCt = call.getString("passkeyCiphertext"),
 			let pkData = try? JSONSerialization.data(withJSONObject: ["iv": pkIv, "ciphertext": pkCt])
 		{
@@ -178,7 +179,7 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 		let defaults = UserDefaults(suiteName: BrambleVault.appGroup)
 		defaults?.removeObject(forKey: BrambleVault.bundleKey)
 		defaults?.removeObject(forKey: BrambleVault.slotKey)
-		defaults?.removeObject(forKey: BrambleVault.passkeyBundleKey)
+		AppGroupHandoff.locked { defaults?.removeObject(forKey: BrambleVault.passkeyBundleKey) }
 		AppGroupHandoff.removeAll()
 		// Without this the extension still believes it holds a bundle for the deleted vault.
 		defaults?.removeObject(forKey: BrambleVault.bundleVaultKey)

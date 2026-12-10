@@ -18,6 +18,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, "..", "macos", "BrambleAutoFill");
 // The code iOS's extension shares with this one (build-appex.mjs).
 const shared = join(here, "..", "..", "mobile", "ios", "App", "AutoFillProbe");
+// And with the iOS app, whose handoff queue the extension reads.
+const app = join(here, "..", "..", "mobile", "ios", "App", "App");
 const out = mkdtempSync(join(tmpdir(), "bramble-appex-test-"));
 try {
 	const suites = [
@@ -26,12 +28,18 @@ try {
 		[join(shared, "AutofillMatch.swift"), "AutofillMatchTests.swift"],
 		[join(shared, "AutofillTheme.swift"), "AutofillThemeTests.swift"],
 		[join(shared, "Totp.swift"), "TotpTests.swift"],
+		[
+			[join(app, "AppGroupHandoff.swift"), join(app, "BrambleConstants.swift")],
+			"AppGroupHandoffTests.swift",
+		],
 	];
-	for (const [file, tests] of suites) {
+	for (const [files, tests] of suites) {
 		const bin = join(out, tests.replace(".swift", ""));
-		execFileSync("swiftc", ["-parse-as-library", "-o", bin, file, join(src, "Tests", tests)], {
-			stdio: "inherit",
-		});
+		execFileSync(
+			"swiftc",
+			["-parse-as-library", "-o", bin, ...[files].flat(), join(src, "Tests", tests)],
+			{ stdio: "inherit" },
+		);
 		execFileSync(bin, { stdio: "inherit" });
 	}
 } finally {

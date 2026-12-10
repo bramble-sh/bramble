@@ -71,6 +71,13 @@ enum AppGroupHandoff {
 		}
 	}
 
+	/// `held`, then each of `pending` it doesn't hold yet, once: what a reader sees while the app
+	/// hasn't taken a queue's records in.
+	static func withPending<T>(_ held: [T], _ pending: [T], id: (T) -> String) -> [T] {
+		var seen = Set(held.map(id))
+		return held + pending.filter { seen.insert(id($0)).inserted }
+	}
+
 	/// Run `body` holding the App Group lock, for other read-modify-writes of shared state.
 	static func locked<T>(_ body: () -> T) -> T {
 		let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: BrambleVault.appGroup)
