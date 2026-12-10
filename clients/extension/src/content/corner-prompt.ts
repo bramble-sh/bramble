@@ -9,7 +9,7 @@ import { t } from "./i18n";
 import { EARLY_CLICK_MS, hostIsTrustworthy } from "./legibility";
 import { isExtensionAlive, markExtensionDead, onTeardown, safeSendMessage } from "./lifecycle";
 import { styleShadow } from "./shadow-style";
-import { html } from "./template";
+import { html, nest } from "./template";
 import { applyTextScale, watchTextScale } from "./text-scale";
 import { applyColors } from "./theme-colors";
 import type { CornerPromptPayload } from "./types";
@@ -312,12 +312,30 @@ function handleCornerCardClick(e: Event): void {
 		}
 		const menu = document.createElement("div");
 		menu.className = "tp-menu";
-		menu.innerHTML = html`<button data-tp-action="never">${t("menuNeverForSite")}</button>`;
+		const update =
+			currentPrompt.kind === "save-login" && currentPrompt.others?.length
+				? html`<button data-tp-action="update-existing">${t("menuUpdateExisting")}</button>`
+				: "";
+		menu.innerHTML = html`${nest(update)}<button data-tp-action="never">${t("menuNeverForSite")}</button>`;
 		const actions = cornerShadow.querySelector(".tp-actions");
 		(actions ?? cornerShadow).appendChild(menu);
 		return;
 	}
 
+	if (action === "update-existing") {
+		if (currentPrompt.kind !== "save-login" || !currentPrompt.others?.length) return;
+		const { promptId, hostname, username, password, others } = currentPrompt;
+		handleCornerPromptShow({
+			kind: "update-login",
+			promptId,
+			hostname,
+			locked: false,
+			candidates: others,
+			newPassword: password,
+			newUsername: username,
+		});
+		return;
+	}
 	if (action === "save") {
 		void saveWithUsername("save");
 		return;

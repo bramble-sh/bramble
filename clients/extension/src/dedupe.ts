@@ -85,10 +85,11 @@ export function hostSpecificity(hostnames: readonly string[], pageHostname: stri
 	return best;
 }
 
-/** Result of matching a captured credential against the index: identical, new, or update-an-existing. */
+/** Result of matching a captured credential against the index: identical, new, or update-an-existing.
+ *  `others` are the site's logins for other accounts, which the save card can still update. */
 export type DedupeOutcome =
 	| { kind: "exact" }
-	| { kind: "save" }
+	| { kind: "save"; others?: LoginIndexEntry[] }
 	| { kind: "update"; candidates: LoginIndexEntry[] };
 
 /** Classify a captured credential vs the vault index. Null index (locked) degrades to save. */
@@ -110,14 +111,23 @@ export function dedupeCapture(
 		candidates.push(entry);
 	}
 	if (candidates.length === 0) return { kind: "save" };
+	const sameUser = (e: LoginIndexEntry) => sameUsername(e.username, username);
 	// Same-username matches float to the top, then the closest host.
-	candidates.sort((a, b) => {
-		const aMatch = a.username === username ? 0 : 1;
-		const bMatch = b.username === username ? 0 : 1;
-		return (
-			aMatch - bMatch ||
-			hostSpecificity(a.hostnames, hostname) - hostSpecificity(b.hostnames, hostname)
-		);
-	});
-	return { kind: "update", candidates };
+	candidates.sort(
+		(a, b) =>
+			Number(!sameUser(a)) - Number(!sameUser(b)) ||
+			hostSpecificity(a.hostnames, hostname) - hostSpecificity(b.hostnames, hostname),
+	);
+	// A password-change page names no account, so every login is a candidate. A username does:
+	// only its own logins, or one holding this password, are updates; anything else is another
+	// account, saved new (#334).
+	if (!username.trim()) return { kind: "update", candidates };
+	const related = candidates.filter((e) => sameUser(e) || e.password === password);
+	return related.length > 0
+		? { kind: "update", candidates: related }
+		: { kind: "save", others: candidates };
+}
+
+function sameUsername(a: string, b: string): boolean {
+	return a.trim().toLowerCase() === b.trim().toLowerCase();
 }

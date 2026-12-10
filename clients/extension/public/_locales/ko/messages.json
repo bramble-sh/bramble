@@ -23,6 +23,10 @@
 		"message": "숨기기",
 		"description": "Hide the revealed password in the save-login card."
 	},
+	"menuUpdateExisting": {
+		"message": "기존 로그인 정보 업데이트",
+		"description": "Overflow-menu action on the save card: update one of the site's saved logins instead of saving a new one."
+	},
 	"menuNeverForSite": {
 		"message": "이 사이트에서는 사용 안 함",
 		"description": "Overflow-menu action: stop offering to save logins on this site."

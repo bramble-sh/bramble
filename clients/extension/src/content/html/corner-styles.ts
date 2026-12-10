@@ -87,6 +87,8 @@ ${themeTokens(".tp-card")}
 			}
 			.tp-candidates {
 				margin-bottom: 14px;
+				max-height: min(calc(240px * var(--tp-text-scale, 1)), 45vh);
+				overflow-y: auto;
 			}
 			.tp-choice,
 			.tp-candidate {

@@ -406,6 +406,58 @@ describe("update card with two logins for the site", () => {
 	});
 });
 
+// Another account signed in on a site with saved logins is a save, but the menu can still turn
+// the card into the site's logins to update one of them (#334).
+describe("save card with the site's other logins", () => {
+	const save = {
+		kind: "save-login" as const,
+		promptId: "p4",
+		hostname: "example.com",
+		locked: false,
+		username: "bob@example.com",
+		password: "new-pw",
+		others: [
+			{ id: "a", name: "Example", username: "alice@example.com" },
+			{ id: "c", name: "Example", username: "carol@example.com" },
+		],
+	};
+
+	function card(payload: CornerPromptPayload) {
+		const root = mount(payload);
+		vi.advanceTimersByTime(1000);
+		const click = (action: string) =>
+			root.querySelector<HTMLElement>(`[data-tp-action="${action}"]`)?.click();
+		return { root, click };
+	}
+
+	it("offers them from its menu, then updates the one picked", () => {
+		const { click } = card(save);
+		click("toggle-menu");
+		click("update-existing");
+		expect(h.sent).toEqual([]);
+		const root = document.getElementById("bramble-corner-prompt")?.shadowRoot;
+		if (!root) throw new Error("card not mounted");
+		const ids = [...root.querySelectorAll<HTMLInputElement>('input[name="tp-update-target"]')];
+		expect(ids.map((i) => i.value)).toEqual(["a", "c"]);
+		vi.advanceTimersByTime(1000);
+		ids[1]?.click();
+		root.querySelector<HTMLElement>('[data-tp-action="update"]')?.click();
+		expect(h.sent).toEqual([
+			{
+				type: "CORNER_PROMPT_RESPONSE",
+				payload: { promptId: "p4", action: "update", chosenEntryId: "c" },
+			},
+		]);
+	});
+
+	it("leaves the menu as it was when there are none", () => {
+		const { root, click } = card({ ...save, others: undefined });
+		click("toggle-menu");
+		expect(root.querySelector('[data-tp-action="update-existing"]')).toBeNull();
+		expect(root.querySelector('[data-tp-action="never"]')).not.toBeNull();
+	});
+});
+
 describe("save card survives the page replacing its body", () => {
 	const save = {
 		kind: "save-login" as const,

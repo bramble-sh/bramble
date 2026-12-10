@@ -73,9 +73,9 @@ test("'Save as new' on the update card adds a login and keeps the existing one",
 	await serve(page, LOGIN);
 	await page.goto("https://bar.example.com/");
 
-	// A second account on a sibling subdomain. Dedupe matches on eTLD+1, so the card offers to
-	// update the saved alice login.
-	await page.locator("#user").fill("bob@example.com");
+	// The same account with a new password on a sibling subdomain. Dedupe matches on eTLD+1, so
+	// the card offers to update the saved alice login.
+	await page.locator("#user").fill("alice@example.com");
 	await page.locator("#pass").fill("B0b-Second-Account-Pw");
 	await page.getByRole("button", { name: "Sign in" }).click();
 
@@ -100,7 +100,7 @@ test("'Save as new' on the update card adds a login and keeps the existing one",
 	const added = await readLogin(popup, "bar.example.com");
 	expect(added).toContain("https://bar.example.com");
 	expect(added).not.toContain("foo.example.com");
-	expect(added).toContain("bob@example.com");
+	expect(added).toContain("alice@example.com");
 	expect(added).toContain("B0b-Second-Account-Pw");
 });
 
@@ -116,7 +116,7 @@ test("a click through a decoy over the card changes nothing; the keyboard still 
 	const page = await context.newPage();
 	await serve(page, LOGIN);
 	await page.goto("https://bar.example.com/");
-	await page.locator("#user").fill("bob@example.com");
+	await page.locator("#user").fill("alice@example.com");
 	await page.locator("#pass").fill("B0b-Second-Account-Pw");
 	await page.getByRole("button", { name: "Sign in" }).click();
 	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });

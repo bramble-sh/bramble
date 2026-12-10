@@ -161,8 +161,8 @@ describe("dedupeCapture", () => {
 		expect(result.kind).toBe("update");
 	});
 
-	it("returns update with multiple candidates when several entries match", () => {
-		const index = indexOf(
+	const twoAccounts = () =>
+		indexOf(
 			login({
 				id: "personal",
 				hostnames: ["example.com"],
@@ -176,13 +176,26 @@ describe("dedupeCapture", () => {
 				password: "b",
 			}),
 		);
-		const result = dedupeCapture(index, "example.com", "alice@personal.com", "c");
+
+	it("offers only the typed account's login for an update (#334)", () => {
+		const result = dedupeCapture(twoAccounts(), "example.com", "Alice@Personal.com ", "c");
+		expect(result.kind).toBe("update");
+		if (result.kind !== "update") throw new Error("unreachable");
+		expect(result.candidates.map((c) => c.id)).toEqual(["personal"]);
+	});
+
+	it("saves another account new, keeping the site's logins to update instead (#334)", () => {
+		const result = dedupeCapture(twoAccounts(), "example.com", "bob@example.com", "c");
+		expect(result.kind).toBe("save");
+		if (result.kind !== "save") throw new Error("unreachable");
+		expect(result.others?.map((c) => c.id).sort()).toEqual(["personal", "work"]);
+	});
+
+	it("offers every login when the page names no account", () => {
+		const result = dedupeCapture(twoAccounts(), "example.com", "", "c");
 		expect(result.kind).toBe("update");
 		if (result.kind !== "update") throw new Error("unreachable");
 		expect(result.candidates).toHaveLength(2);
-		// Same-username candidate floats to the top.
-		expect(result.candidates[0]!.id).toBe("personal");
-		expect(result.candidates[1]!.id).toBe("work");
 	});
 
 	it("ignores card entries when matching", () => {

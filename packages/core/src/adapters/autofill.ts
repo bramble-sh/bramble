@@ -197,6 +197,8 @@ export interface SaveLoginPrompt extends CornerPromptCommon {
 	kind: "save-login";
 	username: string;
 	password: string;
+	/** The site's logins for other accounts; the card's menu can update one of them instead. */
+	others?: { id: string; name: string; username: string }[];
 }
 
 /** In-page prompt to update an existing login whose stored password differs from the one just submitted. */

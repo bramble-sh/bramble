@@ -23,6 +23,10 @@
 		"message": "Nascondi",
 		"description": "Hide the revealed password in the save-login card."
 	},
+	"menuUpdateExisting": {
+		"message": "Aggiorna un accesso esistente",
+		"description": "Overflow-menu action on the save card: update one of the site's saved logins instead of saving a new one."
+	},
 	"menuNeverForSite": {
 		"message": "Mai per questo sito",
 		"description": "Overflow-menu action: stop offering to save logins on this site."

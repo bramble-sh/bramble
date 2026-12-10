@@ -23,6 +23,10 @@
 		"message": "Masquer",
 		"description": "Hide the revealed password in the save-login card."
 	},
+	"menuUpdateExisting": {
+		"message": "Mettre à jour une connexion existante",
+		"description": "Overflow-menu action on the save card: update one of the site's saved logins instead of saving a new one."
+	},
 	"menuNeverForSite": {
 		"message": "Jamais pour ce site",
 		"description": "Overflow-menu action: stop offering to save logins on this site."

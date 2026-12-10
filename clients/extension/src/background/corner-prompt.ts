@@ -131,6 +131,8 @@ function buildCornerPayload(
 	locked: boolean,
 ): CornerPromptPayload | null {
 	if (outcome.kind === "exact") return null;
+	const choices = (logins: LoginIndexEntry[]) =>
+		logins.map((c) => ({ id: c.id, name: c.name, username: c.username }));
 	if (outcome.kind === "save") {
 		const payload: SaveLoginPrompt = {
 			kind: "save-login",
@@ -139,6 +141,7 @@ function buildCornerPayload(
 			locked,
 			username: capture.username,
 			password: capture.password,
+			...(outcome.others?.length ? { others: choices(outcome.others) } : {}),
 		};
 		return payload;
 	}
@@ -147,11 +150,7 @@ function buildCornerPayload(
 		promptId: capture.promptId,
 		hostname: capture.hostname,
 		locked,
-		candidates: outcome.candidates.map((c) => ({
-			id: c.id,
-			name: c.name,
-			username: c.username,
-		})),
+		candidates: choices(outcome.candidates),
 		newPassword: capture.password,
 		newUsername: capture.username,
 	};

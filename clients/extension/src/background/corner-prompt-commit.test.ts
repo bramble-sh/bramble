@@ -330,7 +330,7 @@ describe("commit: Save as new on the update card", () => {
 	it("adds a second login instead of rotating the single candidate", async () => {
 		const bg = await unlocked();
 		const cap = await bg.send(
-			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "bob", password: "SECOND" } },
+			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "alice", password: "SECOND" } },
 			pageSender("example.com", 5),
 		);
 		expect(cap.resp.data.kind).toBe("update-login");
@@ -350,12 +350,44 @@ describe("commit: Save as new on the update card", () => {
 			{ type: "AUTOFILL_FIND", payload: { hostname: "example.com", hasLogin: true } },
 			extensionSender,
 		);
-		expect(find.resp.data.logins.map((l: any) => l.secondary).sort()).toEqual(["alice", "bob"]);
+		expect(find.resp.data.logins.map((l: any) => l.secondary)).toEqual(["alice", "alice"]);
 		const fetched = await bg.send(
 			{ type: "AUTOFILL_FETCH", payload: { entryId: "login1" } },
 			extensionSender,
 		);
 		expect(fetched.resp.data.username).toBe("alice");
+		expect(fetched.resp.data.password).toBe("pw1");
+	});
+});
+
+describe("commit: another account on the site (#334)", () => {
+	it("is saved new, with the site's login offered to update instead, and leaves it alone", async () => {
+		const bg = await unlocked();
+		const cap = await bg.send(
+			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "bob", password: "SECOND" } },
+			pageSender("example.com", 5),
+		);
+		expect(cap.resp.data.kind).toBe("save-login");
+		expect(cap.resp.data.others).toEqual([
+			{ id: "login1", name: expect.any(String), username: "alice" },
+		]);
+
+		await bg.send(
+			{
+				type: "CORNER_PROMPT_RESPONSE",
+				payload: { promptId: cap.resp.data.promptId, action: "save" },
+			},
+			pageSender("example.com", 5),
+		);
+		const find = await bg.send(
+			{ type: "AUTOFILL_FIND", payload: { hostname: "example.com", hasLogin: true } },
+			extensionSender,
+		);
+		expect(find.resp.data.logins.map((l: any) => l.secondary).sort()).toEqual(["alice", "bob"]);
+		const fetched = await bg.send(
+			{ type: "AUTOFILL_FETCH", payload: { entryId: "login1" } },
+			extensionSender,
+		);
 		expect(fetched.resp.data.password).toBe("pw1");
 	});
 });
