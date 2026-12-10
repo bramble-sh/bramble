@@ -30,6 +30,9 @@ keywords:
   - tried to join with a different code
   - same code
   - no longer recognize this one
+  - can't read its sync key
+  - restored from a backup
+  - new iPhone from backup
   - new phone won't connect
   - can't pair
   - pairing doesn't work
@@ -61,7 +64,7 @@ keywords:
   - A wrong code was entered on another device
   - Too many wrong tries
   - Enter the pairing code from your other device
-updatedDate: 2026-11-07
+updatedDate: 2026-12-09
 ---
 
 ## Check these first
@@ -95,6 +98,7 @@ The new device can't reach your other device.<Since commit="62709a1e"> With the 
 | Camera permission denied. | Allow camera access for Bramble in your phone's settings, or paste the code. |
 | That isn't a Bramble pairing code. Or: That code is incomplete. Copy the whole code from your other device.<Since commit="62709a1e"> Or: A short code has 16 digits. Or: That code has a typo. Check it against your other device. Or: That relay address after @ isn't valid. Or: That code didn't work. Check it and try again.</Since> | Copy the whole code with **Copy** on your other device and paste it again.<Since commit="62709a1e"> For the 16-digit code, check every digit, and anything after **@**, against your other device and type it again. A device that says **That isn't a Bramble pairing code** to a 16-digit code runs an older version: update it, or use **Show full code (for older versions)**.</Since> |
 | Not syncing: your other devices no longer recognize this one. | This device was removed from the group. Choose <Since commit="62e3aa81">**Stop syncing this device** in **Settings → Sync → Devices**</Since><Until commit="62e3aa81">**Disconnect**</Until>, then [join again](/docs/add-a-device) with a new code. |
+| Not syncing: this device can't read its sync key right now. | Lock and unlock Bramble. If it keeps happening, choose <Since commit="62e3aa81">**Stop syncing this device** in **Settings → Sync → Devices**</Since><Until commit="62e3aa81">**Disconnect**</Until>, then [join again](/docs/add-a-device) with a new code.<Since commit="6633f710" on="ios"> An iPhone set up from another iPhone's backup always shows this: each phone's sync key stays on that phone.</Since> |
 
 ## The symbols don't match
 
