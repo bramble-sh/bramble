@@ -5,7 +5,7 @@ project commits to. It covers the code in this repository and the apps built fro
 
 ## Roles
 
-- **Lead maintainer:** [@flythenimbus](https://github.com/flythenimbus). Sets the roadmap,
+- **Lead maintainer:** [@flythenimbus](https://github.com/flythenimbus). Sets the [roadmap](https://github.com/orgs/bramble-sh/projects/1/views/2),
   reviews and merges changes, approves every release, and handles security reports. The lead
   maintainer is the only person with merge rights and access to the release signing keys.
 - **Contributors:** anyone who opens an issue, reviews a change, translates, or sends a pull

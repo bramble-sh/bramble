@@ -151,6 +151,8 @@ Maintainers and contributors use LLMs to help write code, alongside code written
 
 Open source and contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md) and [code of conduct](CODE_OF_CONDUCT.md) before opening a PR. 
 
+See what's planned on the [roadmap](https://github.com/orgs/bramble-sh/projects/1/views/2).
+
 **Found a security issue?** Please report via [GitHub Security Advisories](https://github.com/bramble-sh/bramble/security/advisories) or email; See [SECURITY.md](SECURITY.md) for details.
 
 ## Support
