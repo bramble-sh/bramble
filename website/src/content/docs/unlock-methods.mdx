@@ -57,6 +57,11 @@ keywords:
   - unlock without password
   - passwordless
   - Require master password to unlock
+  - Confirm it's you
+  - Use your emergency code instead
+  - Continue in a window
+  - Incorrect emergency code
+  - Couldn't verify your key
   - Allow passcode fallback
   - Unlock on open
   - Unlock with recovery code
@@ -98,11 +103,11 @@ Your master password encrypts your vault. Bramble never stores it or sends it an
 ## Face ID or fingerprint (phone)
 
 1. Unlock with your master password.
-2. Open **Settings → Security** and turn on **Face ID**, **Touch ID** or **Biometric unlock**.
+2. Open **Settings → Security** and turn on **Face ID**, **Touch ID** or **Biometric unlock**.<Since commit="2a11fa0e" on="android ios"> Enter your **Master password** and choose **Confirm**.</Since>
 
 Your phone's secure hardware keeps the key, so this works on that phone only. Your master password keeps working too.
 
-- **Allow passcode fallback** (iPhone) lets the phone's passcode unlock your vault too. It's off by default: with it on, anyone who knows your passcode can open your vault.
+- **Allow passcode fallback** (iPhone) lets the phone's passcode unlock your vault too. It's off by default: with it on, anyone who knows your passcode can open your vault.<Since commit="2a11fa0e" on="ios"> Turning it on asks for your master password.</Since>
 - **Unlock on open** asks for Face ID or your fingerprint as soon as Bramble opens.
 - Adding or removing a face or fingerprint on the phone turns biometric unlock off. Unlock with your master password and turn it back on.
 
@@ -123,7 +128,7 @@ Turn on **Unlock on open** to get the prompt as soon as Bramble opens.
 ### In the desktop app
 
 1. Unlock with your master password.
-2. Open **Settings → Security** and turn on **Touch ID** on a Mac or **Windows Hello** on Windows<Since commit="aa09fc41" on="desktop">. On a Mac without Touch ID it's called **Apple Watch**, and **Touch ID or Apple Watch** where both can unlock it</Since>.
+2. Open **Settings → Security** and turn on **Touch ID** on a Mac or **Windows Hello** on Windows<Since commit="aa09fc41" on="desktop">. On a Mac without Touch ID it's called **Apple Watch**, and **Touch ID or Apple Watch** where both can unlock it</Since>.<Since commit="2a11fa0e" on="desktop"> Enter your **Master password** and choose **Confirm**.</Since>
 
 It works on that computer only.
 
@@ -131,7 +136,7 @@ It works on that computer only.
 To use your Apple Watch, turn it on in your Mac's System Settings first, under **Apple Watch**. See Apple's [Unlock your Mac and approve requests with Apple Watch](https://support.apple.com/guide/mac-help/unlock-your-mac-with-apple-watch-mchl4f800a42/mac). When Bramble asks, double-click the side button on your watch. Set up Touch ID before this update and your watch isn't asked? Turn **Touch ID** off and on again.
 </Since>
 
-- **Allow passcode fallback** lets your Mac's login password unlock your vault too. It's off by default.
+- **Allow passcode fallback** lets your Mac's login password unlock your vault too. It's off by default.<Since commit="2a11fa0e" on="desktop"> Turning it on asks for your master password.</Since>
 - On Windows, Windows Hello also accepts your Windows Hello PIN.
 - Linux has no secure equivalent, so the desktop app on Linux unlocks with your master password.
 
@@ -176,7 +181,7 @@ On Android, enter the key's PIN under **Security key PIN** before you choose **A
 
 ### Unlock with a key only
 
-In the browser extension, once a key is under **Tap to unlock**, you can turn off **Require master password to unlock**. Your key and <Since commit="c579d420">emergency code</Since><Until commit="c579d420">recovery code</Until> are then the only ways in.<Since commit="9c324cf2"> To add another key or export a KeePass file, you tap one of your keys first.</Since> <Since commit="da08bdf2" on="android ios">The desktop app and the phone app always keep their master password.</Since><Until commit="da08bdf2" on="android ios">The desktop app always keeps its master password.</Until>
+In the browser extension, once a key is under **Tap to unlock**, you can turn off **Require master password to unlock**. Your key and <Since commit="c579d420">emergency code</Since><Until commit="c579d420">recovery code</Until> are then the only ways in.<Since commit="2a11fa0e" on="chromium firefox"> To add another key, export entries or turn the master password back on, you tap one of your keys first. Lost your keys? Choose **Use your emergency code instead**. If Bramble says **Confirming with your key continues in a window**, choose **Continue in a window** and carry on there.</Since> <Since commit="da08bdf2" on="android ios">The desktop app and the phone app always keep their master password.</Since><Until commit="da08bdf2" on="android ios">The desktop app always keeps its master password.</Until>
 
 <Callout type="warning" title="Things that still need a master password">
 Adding a device, connecting a browser and restoring a backup all need a master password. Turn it back on before you do any of them.
