@@ -107,6 +107,8 @@ export async function biometricUnlockFlow(opts: {
 	try {
 		await opts.loadEntries();
 	} catch (cause) {
+		// Locked under the load (leaving the app right after Face ID): that says nothing about the key.
+		if (await opts.crypto.isLocked().catch(() => false)) throw cause;
 		await opts.crypto.lock().catch(() => {});
 		await opts.biometric.disable(opts.vaultId).catch(() => {});
 		opts.onStaleCache();

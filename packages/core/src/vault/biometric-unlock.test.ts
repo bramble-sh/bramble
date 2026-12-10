@@ -14,8 +14,11 @@ function invalidated(): Error {
 	return Object.assign(new Error("enrolment changed"), { code: "invalidated" });
 }
 
-function fakeCrypto(): CryptoAdapter {
-	return { lock: vi.fn(async () => {}) } as unknown as CryptoAdapter;
+function fakeCrypto(locked = false): CryptoAdapter {
+	return {
+		lock: vi.fn(async () => {}),
+		isLocked: vi.fn(async () => locked),
+	} as unknown as CryptoAdapter;
 }
 
 function fakeBiometric(over: Partial<BiometricUnlock> = {}): BiometricUnlock {
@@ -130,6 +133,28 @@ describe("biometricUnlockFlow", () => {
 		// The type is the contract: it is the one biometric failure the unlock screen shows for a
 		// prompt the user never asked for, because the button it came from is gone with it.
 		expect(onStaleCache).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps the gate when a lock lands while the entries load", async () => {
+		// Leaving the app right after Face ID locks the vault under the load. That says nothing
+		// about the cached key, and turning the gate off would cost the user a password.
+		const crypto = fakeCrypto(true);
+		const biometric = fakeBiometric();
+		const onStaleCache = vi.fn();
+		await expect(
+			biometricUnlockFlow({
+				crypto,
+				biometric,
+				vaultId: VID,
+				allowPasscode: false,
+				loadEntries: vi.fn(async () => {
+					throw new Error("vault is locked");
+				}),
+				onStaleCache,
+			}),
+		).rejects.toThrow("vault is locked");
+		expect(biometric.disable).not.toHaveBeenCalled();
+		expect(onStaleCache).not.toHaveBeenCalled();
 	});
 
 	it("does not surface a raw decrypt error to the unlock screen", async () => {
