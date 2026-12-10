@@ -1624,8 +1624,8 @@ msgstr "Código"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Code from the desktop app"
-msgstr "Código de la aplicación de escritorio"
+#~ msgid "Code from the desktop app"
+#~ msgstr "Código de la aplicación de escritorio"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Code scanned"
@@ -1761,8 +1761,8 @@ msgstr "Conflicto"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Connect"
-msgstr "Conectar"
+#~ msgid "Connect"
+#~ msgstr "Conectar"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Connect {name}"
@@ -5828,8 +5828,8 @@ msgstr "El navegador no se vinculó."
 #~ msgstr "No se pudo confirmar la copia, por lo que se mantiene la caja fuerte antigua."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
-msgid "The desktop app did not accept that code."
-msgstr "La aplicación de escritorio no aceptó ese código."
+#~ msgid "The desktop app did not accept that code."
+#~ msgstr "La aplicación de escritorio no aceptó ese código."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "The desktop app didn't send its vault."
@@ -6131,8 +6131,8 @@ msgstr "Esto crea una nueva bóveda en este dispositivo y la sincroniza desde su
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
-msgstr "Esta aplicación de escritorio se vincula con un código. Introduzca el que muestra la pantalla Conectar un navegador."
+#~ msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
+#~ msgstr "Esta aplicación de escritorio se vincula con un código. Introduzca el que muestra la pantalla Conectar un navegador."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx

@@ -11,17 +11,12 @@ import { Button } from "../../../components/ui/button";
 import { InlineConfirm } from "../../../components/ui/inline-confirm";
 import { Modal } from "../../../components/ui/modal";
 import { PasswordField } from "../../../components/ui/password-field";
-import { TextField } from "../../../components/ui/text-field";
 import { cn } from "../../../components/ui/utils";
 import { useDesktopLink } from "../../../hooks/useDesktopLink";
 import { usePopOut } from "../../../hooks/usePopOut";
 import { CombineResult } from "./CombineResult";
 import { shortKey } from "./sync-log";
 import { OtherDevicesWarning, type TwoVaultsChoice, TwoVaultsPrompt } from "./TwoVaultsPrompt";
-
-/** Codes are 8 characters from an alphabet with no lookalikes; see the desktop app's
- * pairing.rs. Anything longer is a paste that picked up whitespace. */
-const CODE_LENGTH = 8;
 
 /** Link this browser to the Bramble desktop app. Rendered only where the platform provides a
  * desktop-link adapter, which today is the extension. See docs/desktop-port.md. */
@@ -306,7 +301,7 @@ export function DesktopLinkSection() {
 				</>
 			) : link.linking ? (
 				emojiConfirm
-			) : !link.legacy ? (
+			) : (
 				<>
 					{lead}
 					<Button variant="primary" size="sm" disabled={busy} onClick={() => void link.start()}>
@@ -319,36 +314,6 @@ export function DesktopLinkSection() {
 						</Trans>
 					</p>
 				</>
-			) : (
-				<div className="space-y-3">
-					{lead}
-					<p className="text-xs text-muted-foreground">
-						<Trans>
-							This desktop app links with a code. Enter the one its Connect a browser screen shows.
-						</Trans>
-					</p>
-					<TextField
-						label={t`Code from the desktop app`}
-						value={link.code}
-						autoComplete="off"
-						spellCheck={false}
-						// The alphabet is uppercase; the app folds case anyway, but showing it the
-						// way it is displayed avoids a mismatch the user cannot see.
-						onChange={(e) => link.setCode(e.target.value.toUpperCase().trim())}
-						onKeyDown={(e) => {
-							if (e.key === "Enter" && link.code.length === CODE_LENGTH) void link.pairWithCode();
-						}}
-						className="font-mono tracking-widest"
-					/>
-					<Button
-						variant="primary"
-						size="sm"
-						disabled={busy || link.code.length !== CODE_LENGTH}
-						onClick={() => void link.pairWithCode()}
-					>
-						<Trans>Connect</Trans>
-					</Button>
-				</div>
 			)}
 
 			{error && <p className="text-xs text-destructive">{error}</p>}

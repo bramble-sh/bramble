@@ -136,9 +136,6 @@ export function useDesktopLink({
 	const [linking, setLinking] = useState<{ id: string; sas: PairingSas } | null>(null);
 	/** This screen said they match; the link completes once the desktop app approves too. */
 	const [awaitingApp, setAwaitingApp] = useState(false);
-	/** The desktop app predates the emoji, so the code is the way to link. */
-	const [legacy, setLegacy] = useState(false);
-	const [code, setCode] = useState("");
 	/** The invite the app handed over, waiting on the master password. */
 	const [invite, setInvite] = useState<string | null>(null);
 	const [outcome, setOutcome] = useState<LinkOutcome | null>(null);
@@ -154,7 +151,7 @@ export function useDesktopLink({
 	const [joining, setJoining] = useState(false);
 	const [inviteError, setInviteError] = useState<string | null>(null);
 	/** How this browser linked: only an emoji link may copy the vault over the link. */
-	const [linkedBy, setLinkedBy] = useState<"emoji" | "code" | null>(null);
+	const [linkedBy, setLinkedBy] = useState<"emoji" | null>(null);
 	/** The emoji an older desktop app asks to compare during a relay copy. */
 	const [joinSas, setJoinSas] = useState<{ digits: string; emoji?: number[] } | null>(null);
 	/** Other devices syncing this browser's vault: combining moves only this browser. */
@@ -253,9 +250,7 @@ export function useDesktopLink({
 		setBusy(true);
 		setError(null);
 		try {
-			const started = desktopLink.start ? await desktopLink.start() : { legacy: true as const };
-			if ("legacy" in started) setLegacy(true);
-			else setLinking(started);
+			setLinking(await desktopLink.start());
 		} catch (e) {
 			setError(e instanceof Error && e.message ? e.message : t`Could not reach the desktop app.`);
 		} finally {
@@ -313,27 +308,6 @@ export function useDesktopLink({
 		},
 		[linking, desktopLink, claimAfterLink, t],
 	);
-
-	/** Link with the code, for a desktop app that predates the emoji. */
-	const pairWithCode = useCallback(async () => {
-		if (!desktopLink) return;
-		setBusy(true);
-		setError(null);
-		try {
-			await desktopLink.pair(code);
-			unattached.current = true;
-			setCode("");
-			setLinkedBy("code");
-			await claimAfterLink();
-		} catch (e) {
-			// The app refuses a wrong, expired and already-used code identically.
-			setError(
-				e instanceof Error && e.message ? e.message : t`The desktop app did not accept that code.`,
-			);
-		} finally {
-			setBusy(false);
-		}
-	}, [desktopLink, code, claimAfterLink, t]);
 
 	// A link nobody answered is let go when this screen goes away, rather than held open.
 	const linkingRef = useRef(linking);
@@ -600,9 +574,6 @@ export function useDesktopLink({
 		setError,
 		linking,
 		awaitingApp,
-		legacy,
-		code,
-		setCode,
 		invite,
 		outcome,
 		sharedIsOpen,
@@ -611,7 +582,6 @@ export function useDesktopLink({
 		inviteError,
 		start,
 		answer,
-		pairWithCode,
 		accept,
 		abandon,
 		claimFailed,

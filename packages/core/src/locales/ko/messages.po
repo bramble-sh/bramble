@@ -1516,8 +1516,8 @@ msgstr "코드"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Code from the desktop app"
-msgstr "데스크톱 앱의 코드"
+#~ msgid "Code from the desktop app"
+#~ msgstr "데스크톱 앱의 코드"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Code scanned"
@@ -1649,8 +1649,8 @@ msgstr "충돌"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Connect"
-msgstr "연결"
+#~ msgid "Connect"
+#~ msgstr "연결"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Connect {name}"
@@ -5495,8 +5495,8 @@ msgid "The browser was not linked."
 msgstr "브라우저가 연결되지 않았습니다."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
-msgid "The desktop app did not accept that code."
-msgstr "데스크톱 앱이 해당 코드를 수락하지 않았습니다."
+#~ msgid "The desktop app did not accept that code."
+#~ msgstr "데스크톱 앱이 해당 코드를 수락하지 않았습니다."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "The desktop app didn't send its vault."
@@ -5754,8 +5754,8 @@ msgstr "이 기기에 새 볼트를 만들고 다른 기기에서 동기화합�
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
-msgstr "이 데스크톱 앱은 코드로 연결합니다. 브라우저 연결 화면에 표시된 코드를 입력하세요."
+#~ msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
+#~ msgstr "이 데스크톱 앱은 코드로 연결합니다. 브라우저 연결 화면에 표시된 코드를 입력하세요."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx

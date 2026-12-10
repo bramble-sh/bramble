@@ -1624,8 +1624,8 @@ msgstr "Code"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Code from the desktop app"
-msgstr "Code de l'application de bureau"
+#~ msgid "Code from the desktop app"
+#~ msgstr "Code de l'application de bureau"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Code scanned"
@@ -1761,8 +1761,8 @@ msgstr "Conflit"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Connect"
-msgstr "Connecter"
+#~ msgid "Connect"
+#~ msgstr "Connecter"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Connect {name}"
@@ -5828,8 +5828,8 @@ msgstr "Le navigateur n'a pas été lié."
 #~ msgstr "La copie n'a pas pu être confirmée, l'ancien coffre est donc conservé."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
-msgid "The desktop app did not accept that code."
-msgstr "L’application de bureau n’a pas accepté ce code."
+#~ msgid "The desktop app did not accept that code."
+#~ msgstr "L’application de bureau n’a pas accepté ce code."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "The desktop app didn't send its vault."
@@ -6131,8 +6131,8 @@ msgstr "Cette action crée un nouveau coffre sur cet appareil et le synchronise 
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
-msgstr "Cette application de bureau s’associe avec un code. Saisissez le code affiché sur son écran « Connecter un navigateur »."
+#~ msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
+#~ msgstr "Cette application de bureau s’associe avec un code. Saisissez le code affiché sur son écran « Connecter un navigateur »."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx

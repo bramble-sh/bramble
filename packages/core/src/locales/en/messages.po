@@ -1632,8 +1632,8 @@ msgstr "Code"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Code from the desktop app"
-msgstr "Code from the desktop app"
+#~ msgid "Code from the desktop app"
+#~ msgstr "Code from the desktop app"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Code scanned"
@@ -1769,8 +1769,8 @@ msgstr "Conflict"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Connect"
-msgstr "Connect"
+#~ msgid "Connect"
+#~ msgstr "Connect"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Connect {name}"
@@ -5852,8 +5852,8 @@ msgstr "The browser was not linked."
 #~ msgstr "The desktop app answered."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
-msgid "The desktop app did not accept that code."
-msgstr "The desktop app did not accept that code."
+#~ msgid "The desktop app did not accept that code."
+#~ msgstr "The desktop app did not accept that code."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "The desktop app didn't send its vault."
@@ -6155,8 +6155,8 @@ msgstr "This creates a new vault on this device and syncs it from your other dev
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
-msgstr "This desktop app links with a code. Enter the one its Connect a browser screen shows."
+#~ msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
+#~ msgstr "This desktop app links with a code. Enter the one its Connect a browser screen shows."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx

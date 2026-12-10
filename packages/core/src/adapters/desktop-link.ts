@@ -42,17 +42,8 @@ export interface DesktopLinkStatus {
 
 export interface DesktopLinkAdapter {
 	status(): Promise<DesktopLinkStatus>;
-	/**
-	 * Pair using the code shown in the desktop app. Rejects if the app refuses it, which it
-	 * does identically for a wrong code, an expired one and one already used: the app
-	 * deliberately does not say which, so this cannot report it either.
-	 */
-	pair(code: string): Promise<void>;
-	/**
-	 * Start linking by emoji: resolves with the emoji to show once the handshake is done, or
-	 * `{ legacy: true }` for an app that only knows the code. Absent where only the code exists.
-	 */
-	start?(): Promise<{ id: string; sas: PairingSas } | { legacy: true }>;
+	/** Start linking by emoji: resolves with the emoji to show once the handshake is done. */
+	start(): Promise<{ id: string; sas: PairingSas }>;
 	/** The user's answer to the emoji. Resolves once the app has approved too; nothing is stored
 	 * otherwise. */
 	confirm?(id: string, matches: boolean): Promise<void>;

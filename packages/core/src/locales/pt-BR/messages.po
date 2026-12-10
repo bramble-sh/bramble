@@ -1624,8 +1624,8 @@ msgstr "Código"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Code from the desktop app"
-msgstr "Código do aplicativo de desktop"
+#~ msgid "Code from the desktop app"
+#~ msgstr "Código do aplicativo de desktop"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Code scanned"
@@ -1761,8 +1761,8 @@ msgstr "Conflito"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Connect"
-msgstr "Conectar"
+#~ msgid "Connect"
+#~ msgstr "Conectar"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Connect {name}"
@@ -5828,8 +5828,8 @@ msgstr "O navegador não foi vinculado."
 #~ msgstr "A cópia não pôde ser confirmada, portanto o cofre antigo será mantido."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
-msgid "The desktop app did not accept that code."
-msgstr "O aplicativo de desktop não aceitou esse código."
+#~ msgid "The desktop app did not accept that code."
+#~ msgstr "O aplicativo de desktop não aceitou esse código."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "The desktop app didn't send its vault."
@@ -6131,8 +6131,8 @@ msgstr "Isso cria um novo cofre neste dispositivo e o sincroniza a partir do seu
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
-msgstr "Este aplicativo para desktop é vinculado com um código. Digite o código exibido na tela Conectar um navegador."
+#~ msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
+#~ msgstr "Este aplicativo para desktop é vinculado com um código. Digite o código exibido na tela Conectar um navegador."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx

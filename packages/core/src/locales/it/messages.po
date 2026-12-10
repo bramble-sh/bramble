@@ -1624,8 +1624,8 @@ msgstr "Codice"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Code from the desktop app"
-msgstr "Codice dall'app desktop"
+#~ msgid "Code from the desktop app"
+#~ msgstr "Codice dall'app desktop"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Code scanned"
@@ -1761,8 +1761,8 @@ msgstr "Conflitto"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Connect"
-msgstr "Collegare"
+#~ msgid "Connect"
+#~ msgstr "Collegare"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Connect {name}"
@@ -5828,8 +5828,8 @@ msgstr "Il browser non è stato collegato."
 #~ msgstr "Non è stato possibile confermare la copia, pertanto viene mantenuto il vault precedente."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
-msgid "The desktop app did not accept that code."
-msgstr "L'app desktop non ha accettato quel codice."
+#~ msgid "The desktop app did not accept that code."
+#~ msgstr "L'app desktop non ha accettato quel codice."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "The desktop app didn't send its vault."
@@ -6131,8 +6131,8 @@ msgstr "Questa operazione crea un nuovo vault su questo dispositivo e lo sincron
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
-msgstr "Questa app desktop si collega con un codice. Inserisca il codice mostrato nella schermata Collega un browser."
+#~ msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
+#~ msgstr "Questa app desktop si collega con un codice. Inserisca il codice mostrato nella schermata Collega un browser."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx

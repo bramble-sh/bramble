@@ -38,9 +38,9 @@ No action needed. Listed so the next recheck has a baseline.
 | # | Item | Scope | Effort | Closes | State |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Correct the in-app pairing copy | Two strings in `SyncConnectSection.tsx`, then the i18n pipeline | ~1 hour + a translation run | The advisory's claim that the copy was fixed | Done 2026-12-02 |
-| 2 | Browser link: confirm the desktop's key before pinning it | `pairWithDesktop` in the extension, maybe one op in `socket.rs` | ~half a day | Impersonating the desktop at first pairing without the code | Overtaken by the emoji link, except the code fallback |
+| 2 | Browser link: confirm the desktop's key before pinning it | `pairWithDesktop` in the extension, maybe one op in `socket.rs` | ~half a day | Impersonating the desktop at first pairing without the code | Done 2026-12-10: the emoji link, and the code fallback removed |
 | 3 | Sync enrollment: check the inviter's key before message 3 | Planned in `core-rust` and every binding; done in TypeScript only | ~2 hours as built | Advisory item 5 (joiner key disclosure) | Done 2026-12-02 |
-| 4 | Browser link: make the code impossible to guess offline | Code format, or a PAKE | ~half a day (long code) to ~2 days (PAKE) | Recovering the link code from one transcript | Overtaken by the emoji link, except the code fallback |
+| 4 | Browser link: make the code impossible to guess offline | Code format, or a PAKE | ~half a day (long code) to ~2 days (PAKE) | Recovering the link code from one transcript | Done 2026-12-10: the emoji link, and the code fallback removed |
 | 5 | Approval prompt polish | Copy, and display truncation of the label | ~1 hour | Nothing structural. Makes the SAS gate harder to talk past | Open |
 | 6 | Correct the published advisory | GitHub, not this repo | ~30 minutes, after 1 and 3 ship | Advisory text that contradicts the code | Text corrected 2026-12-02; versions after the release |
 
@@ -87,23 +87,16 @@ extension and **Approve** on the desktop, and derives the emoji from committed n
 [desktop-link-onboarding.md](desktop-link-onboarding.md). It covers item 4 too: the link handshake
 has no PSK, so there is no code to crack.
 
-**What remains is the extension's code fallback** for desktop apps from before the emoji link:
-`pairWithDesktop` (`clients/extension/src/background/desktop-link.ts:448-499`). It still pins the
-app's key on a plain `done: true` frame (`holdInProgress(..., true)`), with both gaps described
-here and in 4. It is also reachable as a downgrade: `startDesktopLink` takes a host that closes on
-the `link` hello for an older app and offers the code field (`:572-579`), so a swapped native host
-can bring it up against a current desktop and pin itself on whatever code the user types. A current
-app never shows a code, so this needs a user who types one anyway.
-
-Only desktop 0.15.0 and earlier (released up to 2026-11-03) need the fallback. 0.16.0 shipped
-2026-11-08, and 0.15.0 already had the in-app updater, so direct downloads have been offered the
-update since; package-manager installs update with the system. Nothing else in the extension depends
-on the code path. Remove it (`pairWithDesktop` and its message handler, the `legacy` result of
-`startDesktopLink`, `LINK_ENROLL_INITIATOR`, the adapter's `pair`, and the code field in
-`DesktopLinkCard.tsx` and `DesktopLinkSection.tsx`) once 0.15.0 and earlier are out of support, and
-have `startDesktopLink` say to update the desktop app instead. Not checked: whether a 0.15.0 desktop
-can still finish a link and keep syncing with an extension that enforces admission (`8a1748ff`,
-chromium 1.45.0 and firefox 1.42.0). If it can't, the fallback already buys nothing.
+**The extension's code fallback is gone (2026-12-10).** It linked desktop apps from before the emoji
+link, and pinned the app's key on a plain `done: true` frame, with both gaps described here and in 4.
+It was also reachable as a downgrade: `startDesktopLink` took a host that closed on the `link` hello
+for an older app and offered the code field, so a swapped native host could bring it up against a
+current desktop and pin itself on whatever code the user typed. Only desktop 0.15.0 and earlier
+(released up to 2026-11-03) needed it; 0.15.0 already had the in-app updater. `pairWithDesktop`, its
+message handler, `LINK_ENROLL_INITIATOR`, the adapter's `pair` and the code field went, and a host
+that closes on the `link` hello is now told "Update the desktop app, then link again." with nothing
+stored. The desktop still answers a `pair` hello, for an extension from before the emoji link: there
+the desktop checks the code, so that direction proves what it needs.
 
 The October analysis follows.
 

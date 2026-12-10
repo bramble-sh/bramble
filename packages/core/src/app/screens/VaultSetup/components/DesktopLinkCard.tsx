@@ -7,11 +7,7 @@ import { SasDisplay } from "../../../components/SasDisplay";
 import { BackButton } from "../../../components/ui/back-button";
 import { Button } from "../../../components/ui/button";
 import { PasswordField } from "../../../components/ui/password-field";
-import { TextField } from "../../../components/ui/text-field";
 import { useDesktopLink } from "../../../hooks/useDesktopLink";
-
-/** Codes are 8 characters; see the desktop app's pairing.rs. Only an older app uses one. */
-const CODE_LENGTH = 8;
 
 /**
  * Link the desktop app from the setup screen, so its vault becomes this browser's vault.
@@ -154,31 +150,6 @@ export function DesktopLinkCard({
 					<Trans>Link</Trans>
 				</Button>
 			</form>
-		);
-	} else if (link.legacy) {
-		body = (
-			<>
-				<p className="text-sm text-muted-foreground">
-					<Trans>
-						This desktop app links with a code. Enter the one its Connect a browser screen shows.
-					</Trans>
-				</p>
-				<TextField
-					label={t`Code from the desktop app`}
-					value={link.code}
-					autoComplete="off"
-					spellCheck={false}
-					onChange={(e) => link.setCode(e.target.value.toUpperCase().trim())}
-					className="font-mono tracking-widest"
-				/>
-				<Button
-					fullWidth
-					disabled={link.busy || link.code.length !== CODE_LENGTH}
-					onClick={() => void link.pairWithCode()}
-				>
-					<Trans>Connect</Trans>
-				</Button>
-			</>
 		);
 	} else {
 		body = (

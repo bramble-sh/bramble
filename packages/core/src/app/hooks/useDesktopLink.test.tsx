@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
 	/** The groups the invite's vault left by rotating its key. */
 	inviteWas: undefined as string[] | undefined,
 	start: { id: "L1", sas: { emoji: [0, 1, 2, 3, 4, 5, 6], digits: "1" } } as unknown,
+	startError: null as Error | null,
 	steps: [] as string[],
 	entries: [] as unknown[],
 	files: [] as unknown[],
@@ -225,7 +226,10 @@ const platform = {
 	},
 	desktopLink: {
 		status: async () => ({ paired: true }),
-		start: async () => h.start,
+		start: async () => {
+			if (h.startError) throw h.startError;
+			return h.start;
+		},
 		confirm: async () => {
 			h.calls.push("confirm");
 			await h.confirmHold;
@@ -236,9 +240,6 @@ const platform = {
 		vaultSummary: async () => {
 			h.calls.push("summary");
 			return h.summary;
-		},
-		pair: async () => {
-			h.calls.push("pair");
 		},
 		claimSyncInvite: async () => {
 			h.calls.push("claim");
@@ -350,14 +351,31 @@ describe("useDesktopLink", () => {
 		}
 	});
 
-	it("falls back to the code for a desktop app that predates the emoji", async () => {
-		h.start = { legacy: true };
-		const { result } = renderHook(() => useDesktopLink({ from: "setup" }), { wrapper });
-		await act(async () => {
-			await result.current.start();
-		});
-		expect(result.current.legacy).toBe(true);
-		h.start = { id: "L1", sas: { emoji: [0, 1, 2, 3, 4, 5, 6], digits: "1" } };
+	it("asks to update a desktop app that predates the emoji, and links nothing", async () => {
+		h.startError = new Error("Update the desktop app, then link again.");
+		h.calls = [];
+		try {
+			const { result } = renderHook(() => useDesktopLink({ from: "setup" }), { wrapper });
+			await act(async () => {
+				await result.current.start();
+			});
+			expect(result.current.error).toBe("Update the desktop app, then link again.");
+			expect(result.current.linking).toBeNull();
+			expect(h.calls).not.toContain("claim");
+		} finally {
+			h.startError = null;
+		}
+	});
+
+	it("shows the emoji an older app asks to compare during the copy", async () => {
+		h.vaults = [];
+		const result = await linkedFrom("setup");
+		act(() =>
+			h.syncEvent?.({ kind: "sas", sas: "1234 5678 9012", sasEmoji: [1, 2, 3, 4, 5, 6, 7] }),
+		);
+		expect(result.current.joinSas?.digits).toBe("1234 5678 9012");
+		act(() => h.syncEvent?.({ kind: "joined" }));
+		expect(result.current.joinSas).toBeNull();
 	});
 });
 
@@ -1287,55 +1305,6 @@ describe("an empty browser vault", () => {
 		expect(h.steps).toEqual(["join"]);
 		expect(result.current.inviteError).toMatch(/join failed/i);
 		h.joinFails = false;
-	});
-});
-
-describe("an older desktop app, linked with the code", () => {
-	async function linkedByCode() {
-		h.vaults = [];
-		h.start = { legacy: true };
-		h.summary = null;
-		h.joins = [];
-		const { result } = renderHook(() => useDesktopLink({ from: "setup" }), { wrapper });
-		await act(async () => {
-			await result.current.start();
-		});
-		act(() => result.current.setCode("ABCD2345"));
-		await act(async () => {
-			await result.current.pairWithCode();
-		});
-		h.start = { id: "L1", sas: { emoji: [0, 1, 2, 3, 4, 5, 6], digits: "1" } };
-		return result;
-	}
-
-	it("joins over the relay, which is all an older app can serve", async () => {
-		const result = await linkedByCode();
-		await act(async () => {
-			await result.current.accept("pw");
-		});
-		expect(h.joins[0]?.[3]).toEqual({ viaLink: false, openIfHeld: true });
-	});
-
-	it("offers Try again when it sends no vault, as an emoji link does", async () => {
-		// A link with no vault in the browser is half a pairing, however it was made.
-		h.invite = null;
-		try {
-			const result = await linkedByCode();
-			expect(result.current.claimFailed).toBe(true);
-			expect(result.current.error).toBeTruthy();
-		} finally {
-			h.invite = "invite";
-		}
-	});
-
-	it("shows the emoji the older app asks to compare during the copy", async () => {
-		const result = await linkedByCode();
-		act(() =>
-			h.syncEvent?.({ kind: "sas", sas: "1234 5678 9012", sasEmoji: [1, 2, 3, 4, 5, 6, 7] }),
-		);
-		expect(result.current.joinSas?.digits).toBe("1234 5678 9012");
-		act(() => h.syncEvent?.({ kind: "joined" }));
-		expect(result.current.joinSas).toBeNull();
 	});
 });
 

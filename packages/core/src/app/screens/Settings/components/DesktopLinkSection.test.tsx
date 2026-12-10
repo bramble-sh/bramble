@@ -44,7 +44,7 @@ const h = vi.hoisted(() => ({
 	/** What desktopLink.start() resolves with. */
 	startResult: { id: "L1", sas: { emoji: [0, 1, 2, 3, 4, 5, 6], digits: "1234 5678 9012" } } as
 		| { id: string; sas: { emoji: number[]; digits: string } }
-		| { legacy: true },
+		| Error,
 	confirms: [] as [string, boolean][],
 	/** How many vaults still have a link after an unlink. */
 	remaining: 0,
@@ -151,7 +151,10 @@ const platform = {
 		},
 		desktopSyncKey: async () => h.desktopKey,
 		vaultSummary: async () => (h.desktopEmpty ? { name: "Home", empty: true, entries: 0 } : null),
-		start: async () => h.startResult,
+		start: async () => {
+			if (h.startResult instanceof Error) throw h.startResult;
+			return h.startResult;
+		},
 		confirm: async (id: string, matches: boolean) => {
 			h.confirms.push([id, matches]);
 			if (!matches) throw new Error("The symbols did not match, so nothing was linked.");
@@ -686,13 +689,16 @@ describe("linking by emoji", () => {
 		expect(await screen.findByText(/sync with the desktop app/i)).toBeTruthy();
 	});
 
-	it("offers the code for a desktop app that predates the emoji", async () => {
+	it("asks to update a desktop app that predates the emoji, and offers no code", async () => {
 		h.paired = false;
-		h.startResult = { legacy: true };
+		h.startResult = new Error("Update the desktop app, then link again.");
 		mount();
 		fireEvent.click(await screen.findByRole("button", { name: /^link$/i }));
 
-		expect(await screen.findByLabelText(/code from the desktop app/i)).toBeTruthy();
+		expect(await screen.findByText("Update the desktop app, then link again.")).toBeTruthy();
+		expect(screen.queryByRole("textbox")).toBeNull();
+		expect(screen.getByRole("button", { name: /^link$/i })).toBeTruthy();
+		expect(h.claims).toBe(0);
 	});
 
 	it("links nothing when the symbols do not match", async () => {

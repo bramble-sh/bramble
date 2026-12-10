@@ -124,7 +124,7 @@ async function removeLink(key: string): Promise<void> {
  * only once the browser holds the desktop's vault. In memory, so a worker that restarts mid-copy
  * abandons it, and the app forgets its half when its window closes.
  */
-let inProgress: { state: LinkState; listed: boolean } | null = null;
+let inProgress: { state: LinkState } | null = null;
 
 /** Which link a session speaks as: a vault's own, the single link an earlier build kept
  * (`legacy`), or the one in progress (`vaultId` null). Read once, so a vault change mid-connect
@@ -250,6 +250,8 @@ interface LinkTransport {
 	onDead(cb: () => void): void;
 }
 
+const WINDOW_CLOSED = "the pairing window closed";
+
 /**
  * A pipe whose native end lives in a page, relayed frame for frame over a runtime port.
  *
@@ -272,7 +274,7 @@ class ProxiedSession implements LinkTransport {
 		});
 		// The page closing mid-handshake is a dead pipe, not a silent stall: whoever is waiting
 		// has to be told, or pairing hangs on a promise nothing will ever settle.
-		port.onDisconnect.addListener(() => this.die("the pairing window closed"));
+		port.onDisconnect.addListener(() => this.die(WINDOW_CLOSED));
 	}
 
 	private die(reason: string): void {
@@ -438,67 +440,6 @@ async function offscreen(type: string, payload?: Record<string, unknown>): Promi
 	return res.data;
 }
 
-/**
- * Pair with the desktop app using the code the user is reading off it.
- *
- * Throws with something the UI can show. A wrong code fails inside the AEAD rather than at any
- * check of ours, so it surfaces as a refusal from the app rather than a distinguishable error,
- * which is deliberate on the app's side.
- */
-export async function pairWithDesktop(code: string, via?: string): Promise<LinkState> {
-	const kp = (await offscreen("SYNC_GENERATE_KEYPAIR")) as {
-		privateKey: string;
-		publicKey: string;
-	};
-	const psk = await pskFor(code);
-	const start = (await offscreen("LINK_ENROLL_INITIATOR", {
-		privateKey: kp.privateKey,
-		psk,
-	})) as { sessionId: number; message: string };
-
-	// The pairing window's transport when it lent one, which is the ordinary case on a browser
-	// that has just granted the permission. A direct session otherwise: a worker that started
-	// after the grant has the binding and needs no help.
-	const session = await pipeFor(via);
-	if (!session) {
-		await offscreen("LINK_CLOSE", { sessionId: start.sessionId }).catch(() => {});
-		throw new Error("This browser cannot reach the desktop app yet.");
-	}
-	try {
-		session.send({
-			kind: "pair",
-			v: PROTOCOL_VERSION,
-			// What the desktop lists this browser as. The same name sync gives it, rather than an
-			// origin, which Firefox does not have in chrome-extension:// form.
-			label: await extensionDeviceLabel(),
-		});
-		const reply = await session.request({ message: start.message });
-		if (!reply?.ok) throw new Error("The desktop app refused the code.");
-
-		const next = (await offscreen("LINK_READ", {
-			sessionId: start.sessionId,
-			message: reply.message,
-		})) as { message?: string; done: boolean };
-		if (!next.message) throw new Error("Pairing did not complete.");
-
-		const done = await session.request({ message: next.message });
-		if (!done?.done) throw new Error("The desktop app refused the code.");
-
-		const appPublicKey = (await offscreen("LINK_REMOTE_STATIC", {
-			sessionId: start.sessionId,
-		})) as string;
-
-		// Only an app from before the emoji link pairs by code, and it lists a browser as it pairs.
-		return holdInProgress(
-			{ privateKey: kp.privateKey, publicKey: kp.publicKey, appPublicKey, pairedAt: Date.now() },
-			true,
-		);
-	} finally {
-		await offscreen("LINK_CLOSE", { sessionId: start.sessionId }).catch(() => {});
-		session.close();
-	}
-}
-
 /** A link the user has not answered yet: the open pipe and handshake, waiting on "They match". */
 interface PendingLink {
 	session: LinkTransport;
@@ -533,17 +474,17 @@ const HOST_MISSING = /not found|no such native application/i;
  */
 const LINK_ANSWER_MS = 15_000;
 const NO_ANSWER = "The desktop app didn't answer. Check that it's open, then try again.";
+const UPDATE_APP = "Update the desktop app, then link again.";
 
 /**
  * Start linking with the desktop app by emoji. Resolves with the emoji to show once the
- * handshake is done, or `{ legacy: true }` for an app that predates this and only knows the code.
+ * handshake is done. An app that predates this is asked to update: the code it linked with never
+ * had it prove anything, so whatever answered would have been trusted.
  *
  * Nothing is stored here: the app is trusted only after `confirmDesktopLink` with the user's
  * "They match" AND the app's own approval.
  */
-export async function startDesktopLink(
-	via?: string,
-): Promise<{ id: string; sas: PairingSas } | { legacy: true }> {
+export async function startDesktopLink(via?: string): Promise<{ id: string; sas: PairingSas }> {
 	const kp = (await offscreen("SYNC_GENERATE_KEYPAIR")) as {
 		privateKey: string;
 		publicKey: string;
@@ -571,12 +512,12 @@ export async function startDesktopLink(
 		try {
 			reply = await Promise.race([session.request({ message: start.message }), silent]);
 		} catch (e) {
-			if (e instanceof Error && e.message === NO_ANSWER) throw e;
 			// An older app closes on a hello it does not know, without a word. A host that is not
-			// installed at all is a different failure, and says so.
-			if (e instanceof Error && HOST_MISSING.test(e.message)) throw e;
-			await fail();
-			return { legacy: true };
+			// installed at all is a different failure, and says so, as does the window closing.
+			const known =
+				e instanceof Error &&
+				(e.message === NO_ANSWER || e.message === WINDOW_CLOSED || HOST_MISSING.test(e.message));
+			throw known ? e : new Error(UPDATE_APP);
 		} finally {
 			clearTimeout(timer);
 		}
@@ -702,7 +643,7 @@ export async function confirmDesktopLink(id: string, matches: boolean): Promise<
 			const wasHeld = held === link;
 			if (wasHeld) held = null;
 			// The vault copy runs in the page that lent this pipe: with it gone, nothing finishes.
-			if (inProgress?.state === state && !inProgress.listed) void abandonLink();
+			if (inProgress?.state === state) void abandonLink();
 			// Closed with that page, routinely: hold the vault's link again now, not at the keepalive.
 			else if (wasHeld) void ensureHeld().catch(() => {});
 		});
@@ -1354,8 +1295,8 @@ async function routeInbound(link: HeldLink, sealed: string): Promise<void> {
 
 /** Make a new link the one in progress, and let go of any held one: it speaks as another key,
  * and the app binds its invite to the key that just linked. */
-async function holdInProgress(state: LinkState, listed = false): Promise<LinkState> {
-	inProgress = { state, listed };
+async function holdInProgress(state: LinkState): Promise<LinkState> {
+	inProgress = { state };
 	linkGen++;
 	await dropHeld();
 	return state;
@@ -1368,11 +1309,7 @@ async function holdInProgress(state: LinkState, listed = false): Promise<LinkSta
  */
 export async function attachLink(vaultId: string): Promise<boolean> {
 	if (!inProgress) return false;
-	const { state, listed } = inProgress;
-	if (listed) {
-		await settle(vaultId, state);
-		return true;
-	}
+	const { state } = inProgress;
 	const link = held?.vaultId === null ? held : await ensureHeld();
 	const answer = link
 		? ((await askOverHeld(link, { op: "linkComplete" }).catch(() => null)) as {
@@ -1430,22 +1367,6 @@ async function dropHeld(): Promise<void> {
 	if (!link) return;
 	await offscreen("LINK_CLOSE", { sessionId: link.sessionId }).catch(() => {});
 	link.session.close();
-}
-
-/**
- * The 32-byte PSK the handshake wants, derived from the typed code.
- *
- * Must match `psk_for` in the desktop app's src-tauri/src/pairing.rs byte for byte: same
- * domain-separation string, same case folding, same base64. If these drift the handshake
- * simply fails, with no clue as to why.
- */
-const PSK_INFO = "bramble/desktop/extension-pairing/psk/v1";
-
-async function pskFor(code: string): Promise<string> {
-	const encoder = new TextEncoder();
-	const input = encoder.encode(PSK_INFO + code.trim().toUpperCase());
-	const digest = await crypto.subtle.digest("SHA-256", input);
-	return btoa(String.fromCharCode(...new Uint8Array(digest)));
 }
 
 /** Disconnect one vault's link, and say how many vaults still have one: the browser permission
@@ -1603,20 +1524,8 @@ on(
 		const { id, matches } = message as { id?: unknown; matches?: unknown };
 		if (typeof id !== "string") return { ok: false, error: "no link id" };
 		const state = await confirmDesktopLink(id, matches === true);
-		// As after a code pairing: the link is usable from this moment.
-		void openDesktopLink().catch(() => {});
-		return { ok: true, data: { publicKey: state.publicKey, pairedAt: state.pairedAt } };
-	}),
-);
-
-on(
-	"DESKTOP_LINK_PAIR",
-	extensionOnly(async (message) => {
-		const code = String((message as { code?: unknown }).code ?? "");
-		if (!code) return { ok: false, error: "no code" };
-		const state = await pairWithDesktop(code, viaOf(message));
 		// A link is possible from this moment; without this it would wait for a browser restart,
-		// since openDesktopLink now declines to arm anything for an unpaired browser.
+		// since openDesktopLink declines to arm anything for an unpaired browser.
 		void openDesktopLink().catch(() => {});
 		return { ok: true, data: { publicKey: state.publicKey, pairedAt: state.pairedAt } };
 	}),

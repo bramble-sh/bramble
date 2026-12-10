@@ -976,14 +976,6 @@ export async function handleHostMessage(type: string, payload: unknown): Promise
 				const w = await getWasm();
 				return { ok: true, data: w.handshake_generate_keypair() };
 			}
-			case "LINK_ENROLL_INITIATOR": {
-				// Pairing with the desktop app: XXpsk3 keyed on the code the user typed. The
-				// background holds the native port but has no WASM, so the handshake runs here
-				// and it relays the messages. See background/desktop-link.ts.
-				const w = await getWasm();
-				const { privateKey, psk } = payload as { privateKey: string; psk: string };
-				return { ok: true, data: w.handshake_enroll_initiator(privateKey, psk) };
-			}
 			case "LINK_START_INITIATOR": {
 				// Reconnecting to an already-paired desktop app: KK against its known static key.
 				const w = await getWasm();

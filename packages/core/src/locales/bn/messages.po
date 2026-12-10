@@ -1620,8 +1620,8 @@ msgstr "কোড"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Code from the desktop app"
-msgstr "ডেস্কটপ অ্যাপের কোড"
+#~ msgid "Code from the desktop app"
+#~ msgstr "ডেস্কটপ অ্যাপের কোড"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Code scanned"
@@ -1757,8 +1757,8 @@ msgstr "কনফ্লিক্ট"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Connect"
-msgstr "কানেক্ট করুন"
+#~ msgid "Connect"
+#~ msgstr "কানেক্ট করুন"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Connect {name}"
@@ -5824,8 +5824,8 @@ msgstr "ব্রাউজারটি লিংক হয়নি।"
 #~ msgstr "The desktop app answered."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
-msgid "The desktop app did not accept that code."
-msgstr "ডেস্কটপ অ্যাপ ওই কোডটি নেয়নি।"
+#~ msgid "The desktop app did not accept that code."
+#~ msgstr "ডেস্কটপ অ্যাপ ওই কোডটি নেয়নি।"
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "The desktop app didn't send its vault."
@@ -6127,8 +6127,8 @@ msgstr "এতে এই ডিভাইসে নতুন একটি ভল�
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
-msgstr "এই ডেস্কটপ অ্যাপ একটি কোড দিয়ে লিংক হয়। এর ‘ব্রাউজার কানেক্ট করুন’ স্ক্রিনে যে কোডটি দেখাচ্ছে সেটি দিন।"
+#~ msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
+#~ msgstr "এই ডেস্কটপ অ্যাপ একটি কোড দিয়ে লিংক হয়। এর ‘ব্রাউজার কানেক্ট করুন’ স্ক্রিনে যে কোডটি দেখাচ্ছে সেটি দিন।"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx

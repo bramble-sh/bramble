@@ -206,23 +206,17 @@ function releaseLinkProxy(): void {
 
 const adapter: DesktopLinkAdapter = {
 	status: () => dispatch<DesktopLinkStatus>("DESKTOP_LINK_STATUS"),
-	// The code goes straight through to the background and is never stored here.
-	pair: (code) =>
-		withNativeProxy(async (via) => void (await dispatch("DESKTOP_LINK_PAIR", { code, via }))),
 	// The emoji link spans two calls on one pipe, so the lent port stays open past the answer.
 	start: async () => {
 		linkProxy?.close();
 		linkProxy = openNativeProxy();
 		await linkProxy?.ready;
-		const started = await dispatch<{ id: string; sas: PairingSas } | { legacy: true }>(
-			"DESKTOP_LINK_START",
-			{ via: linkProxy?.via },
-		).catch((e) => {
+		return dispatch<{ id: string; sas: PairingSas }>("DESKTOP_LINK_START", {
+			via: linkProxy?.via,
+		}).catch((e) => {
 			releaseLinkProxy();
 			throw e;
 		});
-		if ("legacy" in started) releaseLinkProxy();
-		return started;
 	},
 	cancel: async (id) => {
 		try {

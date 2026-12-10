@@ -169,11 +169,9 @@ vi.mock("./offscreen-client", () => ({
 		switch (msg.type) {
 			case "LINK_START_INITIATOR":
 				return { ok: true, data: { sessionId: 7, message: "kk1" } };
-			// Pairing (XXpsk3) rather than reconnect (KK). Only the pairing tests reach these.
+			// Linking rather than reconnect (KK). Only the linking tests reach these.
 			case "SYNC_GENERATE_KEYPAIR":
 				return { ok: true, data: { privateKey: "priv", publicKey: "pub" } };
-			case "LINK_ENROLL_INITIATOR":
-				return { ok: true, data: { sessionId: 9, message: "xx1" } };
 			case "LINK_PAIR_INITIATOR":
 				return { ok: true, data: { sessionId: 11, message: "xl1" } };
 			case "LINK_HANDSHAKE_HASH":
@@ -1127,39 +1125,23 @@ describe("pairing borrows the page's native transport", () => {
 	/** A popup or pop-out: the extension origin. See the getURL note on the platform-api mock. */
 	const EXT_SENDER = { origin: "https://bramble-test.example" };
 
-	/** Drive a pairing to completion over `page`, resolving what pairWithDesktop returned. */
-	async function pairOver(
-		mod: { pairWithDesktop: (c: string, via?: string) => Promise<unknown> },
-		page: ReturnType<typeof lend>,
-	) {
-		const paired = mod.pairWithDesktop("ABCD1234", page.id);
-		await vi.waitFor(() => expect(page.sent.length).toBe(3));
-		page.deliver({ ok: true, message: "xx2" });
-		await vi.waitFor(() => expect(page.sent.length).toBe(4));
-		page.deliver({ done: true });
-		return paired;
-	}
-
 	it("acks the port, so the page can pair without racing the connect", async () => {
 		await load();
 
 		expect(lend(EXT_SENDER).sent[0]).toEqual({ ready: true });
 	});
 
-	it("pairs over the lent port and never opens a native port of its own", async () => {
+	it("links over the lent port and never opens a native port of its own", async () => {
 		const mod = await load();
 		const page = lend(EXT_SENDER);
 
-		await expect(pairOver(mod, page)).resolves.toMatchObject({
-			publicKey: "pub",
-			appPublicKey: "app-pub",
-		});
+		await expect(linkOver(mod, page)).resolves.toMatchObject({ id: expect.any(String) });
 		// The assertion the whole design rests on. A direct connectNative here would be the
 		// undefined binding, i.e. a TypeError swallowed into a silently dead link.
 		expect(h.connects).toBe(0);
 		// Opaque frames only: the page relays what it is given and reads none of it.
-		expect(page.sent[1]).toMatchObject({ frame: { kind: "pair" } });
-		expect(page.sent[2]).toEqual({ frame: { message: "xx1" } });
+		expect(page.sent[1]).toMatchObject({ frame: { kind: "link" } });
+		expect(page.sent[2]).toEqual({ frame: { message: "xl1" } });
 	});
 
 	it("names itself to the desktop app as the browser, not an extension origin", async () => {
@@ -1172,21 +1154,21 @@ describe("pairing borrows the page's native transport", () => {
 		try {
 			const mod = await load();
 			const page = lend(EXT_SENDER);
-			await pairOver(mod, page);
-			expect(page.sent[1]).toMatchObject({ frame: { kind: "pair", label: "Firefox on Mac" } });
+			await linkOver(mod, page);
+			expect(page.sent[1]).toMatchObject({ frame: { kind: "link", label: "Firefox on Mac" } });
 		} finally {
 			vi.unstubAllGlobals();
 		}
 	});
 
-	it("refuses a port from a content script and does not pair over it", async () => {
+	it("refuses a port from a content script and does not link over it", async () => {
 		const mod = await load();
 		const evil = lend({ origin: "https://evil.example", tab: { id: 1 } });
 
 		expect(evil.disconnected).toBe(true);
 		// Rejecting the port is only half of it; it must also never have become the transport.
 		// Falling back to a direct session is what proves it did not.
-		void mod.pairWithDesktop("ABCD1234", evil.id).catch(() => {});
+		void mod.startDesktopLink(evil.id).catch(() => {});
 		await vi.waitFor(() => expect(h.connects).toBe(1));
 		expect(evil.sent).toEqual([]);
 	});
@@ -1195,25 +1177,25 @@ describe("pairing borrows the page's native transport", () => {
 		const mod = await load();
 		const page = lend(EXT_SENDER);
 
-		const paired = mod.pairWithDesktop("ABCD1234", page.id);
+		const started = mod.startDesktopLink(page.id);
 		await vi.waitFor(() => expect(page.sent.length).toBe(3));
 		page.drop();
 
-		// Without this the pairing sits on a promise nothing will ever settle, and the UI spins.
-		await expect(paired).rejects.toThrow(/pairing window closed/);
+		// Without this the link sits on a promise nothing will ever settle, and the UI spins.
+		await expect(started).rejects.toThrow(/pairing window closed/);
 	});
 
 	it("surfaces a native host the page could not reach", async () => {
 		const mod = await load();
 		const page = lend(EXT_SENDER);
 
-		const paired = mod.pairWithDesktop("ABCD1234", page.id);
+		const started = mod.startDesktopLink(page.id);
 		await vi.waitFor(() => expect(page.sent.length).toBe(3));
 		// The ordinary "desktop app is not installed" case: Chrome reports it as a bare
 		// disconnect and the page forwards the reason.
 		page.die("Specified native messaging host not found.");
 
-		await expect(paired).rejects.toThrow(/not found/);
+		await expect(started).rejects.toThrow(/not found/);
 	});
 
 	// #235, #239: a sandboxed browser can hold the pipe open without reaching the app or the
@@ -1373,15 +1355,6 @@ describe("pairing borrows the page's native transport", () => {
 		await vi.waitFor(() => expect(enrolled).toEqual(["offer"]));
 	});
 
-	it("drops a held link once a code pairing is stored, for the same reason", async () => {
-		const mod = await load();
-		await open(mod, []);
-		const before = h.disconnects;
-		await pairOver(mod, lend(EXT_SENDER));
-
-		expect(h.disconnects).toBe(before + 1);
-	});
-
 	it("stores nothing when the user says the emoji do not match", async () => {
 		const mod = await load();
 		h.setCalls.length = 0;
@@ -1425,15 +1398,22 @@ describe("pairing borrows the page's native transport", () => {
 		expect(h.setCalls).toEqual([]);
 	});
 
-	it("falls back to the code for an app that does not know the link hello", async () => {
+	it("asks to update an app that does not know the link hello, and trusts nothing it says", async () => {
 		const mod = await load();
+		h.setCalls.length = 0;
 		const page = lend(EXT_SENDER);
 		const started = mod.startDesktopLink(page.id);
 		await vi.waitFor(() => expect(page.sent.length).toBe(3));
-		// An older app closes the connection on an unknown hello without a word.
+		// An older app closes the connection on an unknown hello without a word. So would anything
+		// else answering in its place, which the code an older app linked with never proved.
 		page.die("Native host has exited.");
 
-		await expect(started).resolves.toEqual({ legacy: true });
+		await expect(started).rejects.toThrow("Update the desktop app, then link again.");
+		// The hello and the first handshake message, and nothing after.
+		expect(
+			page.sent.filter((m) => typeof m === "object" && m !== null && "frame" in m),
+		).toHaveLength(2);
+		expect(h.setCalls).toEqual([]);
 	});
 
 	it("lets go of a link the user walks away from", async () => {
@@ -1461,7 +1441,7 @@ describe("pairing borrows the page's native transport", () => {
 		vi.useRealTimers();
 	});
 
-	it("says the app is missing on Firefox too, rather than offering the code", async () => {
+	it("says the app is missing on Firefox too, rather than asking to update it", async () => {
 		const mod = await load();
 		const page = lend(EXT_SENDER);
 		const started = mod.startDesktopLink(page.id);
@@ -1891,30 +1871,6 @@ describe("pairing borrows the page's native transport", () => {
 
 			expect(h.stored["desktopLink:v2"]).toBeDefined();
 			expect(mod.heldVault()).not.toBe("v2");
-		});
-
-		it("holds an attached code pairing as that vault's, not as one still in progress", async () => {
-			const mod = await load();
-			h.activeVault = "v2";
-			await pairOver(mod, lend(EXT_SENDER));
-			const opening = mod.openDesktopLink();
-			await vi.waitFor(() => expect(h.onMessage.length).toBeGreaterThan(0));
-			completeHandshake();
-			await opening;
-
-			await mod.attachLink("v2");
-
-			expect(mod.heldVault()).toBe("v2");
-		});
-
-		it("keeps a code pairing in progress too, until it attaches", async () => {
-			const mod = await load();
-			h.setCalls.length = 0;
-			await pairOver(mod, lend(EXT_SENDER));
-
-			expect(h.setCalls).toEqual([]);
-			await expect(mod.attachLink("v2")).resolves.toBe(true);
-			expect(h.stored["desktopLink:v2"]).toBeDefined();
 		});
 
 		it("attaches a link to an app from before linkComplete, which listed it already", async () => {

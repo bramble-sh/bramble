@@ -1624,8 +1624,8 @@ msgstr "Code"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Code from the desktop app"
-msgstr "Code aus der Desktop-App"
+#~ msgid "Code from the desktop app"
+#~ msgstr "Code aus der Desktop-App"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Code scanned"
@@ -1761,8 +1761,8 @@ msgstr "Konflikt"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Connect"
-msgstr "Verbinden"
+#~ msgid "Connect"
+#~ msgstr "Verbinden"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Connect {name}"
@@ -5828,8 +5828,8 @@ msgstr "Der Browser wurde nicht verknüpft."
 #~ msgstr "Die Kopie konnte nicht bestätigt werden, daher wird der alte Tresor beibehalten."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
-msgid "The desktop app did not accept that code."
-msgstr "Die Desktop-App hat diesen Code nicht akzeptiert."
+#~ msgid "The desktop app did not accept that code."
+#~ msgstr "Die Desktop-App hat diesen Code nicht akzeptiert."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "The desktop app didn't send its vault."
@@ -6131,8 +6131,8 @@ msgstr "Dies erstellt einen neuen Tresor auf diesem Gerät und synchronisiert ih
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
-msgstr "Diese Desktop-App wird über einen Code verknüpft. Geben Sie den Code ein, der auf dem Bildschirm „Browser verbinden“ angezeigt wird."
+#~ msgid "This desktop app links with a code. Enter the one its Connect a browser screen shows."
+#~ msgstr "Diese Desktop-App wird über einen Code verknüpft. Geben Sie den Code ein, der auf dem Bildschirm „Browser verbinden“ angezeigt wird."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
