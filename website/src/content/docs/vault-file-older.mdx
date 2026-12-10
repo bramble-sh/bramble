@@ -1,0 +1,44 @@
+---
+title: Why does Bramble say my vault's file is older, or was damaged?
+description: The unlock screen found other unlock methods in the vault's file than the ones last saved, or the file was damaged and its previous copy was opened.
+section: unlock
+kind: question
+order: 3
+since: "7d08ea7a"
+keywords:
+  - This vault's file is older than expected
+  - older than expected
+  - Open it anyway
+  - older than the last one saved on this device
+  - nothing is being saved
+  - Nothing was saved
+  - old password works again
+  - old master password
+  - restored vault file
+  - put back an old copy
+  - Time Machine
+  - This vault's file was damaged, so its previous copy was opened
+  - previous copy was opened
+  - Your last change may be missing
+  - vault damaged
+  - vault corrupted
+  - change missing
+updatedDate: 2026-12-10
+---
+
+## This vault's file is older than expected
+
+The desktop app and the Android and iPhone apps remember the unlock methods they last saved for each vault: your master password, security keys and emergency code. They keep this in your system's keychain or secure storage, apart from the vault's file. If the file holds others, Bramble shows **This vault's file is older than expected** instead of asking you to unlock.
+
+This happens when an older copy of the file is put back, for example from a Time Machine or other file backup, or by a sync tool that keeps files. That older copy still opens with the master password you had then. Someone with access to your files could put one back to use a password or security key you replaced.
+
+- **You put the older copy back yourself:** choose **Open it anyway**, then unlock with the master password that copy uses. Then change your master password in **Settings → Security** and check your security keys.
+- **You didn't:** don't open it. Restore your vault from a backup instead: see [Restore a backup](/docs/back-up-your-vault#restore-a-backup).
+
+If this happens while your vault is open, Bramble stops saving and a card above your vault list says **This vault's file is older than the last one saved on this device, so nothing is being saved.** Nothing you have open is lost. Choose **Lock** to get to the choice above.
+
+## This vault's file was damaged, so its previous copy was opened
+
+Bramble keeps the previous copy of each vault's file. When the file can't be read, Bramble opens that copy and says **This vault's file was damaged, so its previous copy was opened. Your last change may be missing.**
+
+Check your last change and make it again if it's gone.
