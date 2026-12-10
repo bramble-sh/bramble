@@ -1,6 +1,8 @@
 # Short pairing code (design)
 
-Status (2026-12-07): **built, unreleased**, on top of the redesign; lands on main with it.
+Status (2026-12-09): **built, on main, unreleased.** Not yet safe from a recording broken later by a
+quantum computer: Phase 1 of [post-quantum.md](post-quantum.md) seals the full code with ML-KEM
+before the first release.
 Tested in unit tests, against the real WASM, and end to end with two browsers over a local relay.
 Owed by hand on devices: a Mac to a Linux laptop on the hosted relay, a phone inviting a laptop, a
 self-hosted relay (the code ends in `@ host`), and the Argon2 wait on a phone inviter.

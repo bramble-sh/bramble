@@ -28,9 +28,17 @@ holds K1, G1 and everything sealed under them, including the G1 mailbox.
 
 - Each device already has an X25519 static key (its Noise key), kept outside the vault (Keychain
   or Keystore on the phones, `chrome.storage` on the extension) and published in its signed roster
-  entry. An envelope is HPKE (base mode, X25519, HKDF-SHA256,
-  AES-256-GCM) to that key, with the rotation's id and the recipient's roster id as associated data.
-  This is one new Rust export on every host (seal and open), the only native change.
+  entry. Each device also makes an ML-KEM-768 key, kept and published the same way.
+- An envelope is sealed to both: a hybrid KEM over the X25519 and ML-KEM-768 shared secrets (X-Wing's
+  combiner, or the same shape over HKDF while X-Wing is a draft), then AES-256-GCM, with the
+  rotation's id and the recipient's roster id as associated data. The envelopes ride the G1 roster
+  and mailbox, which the lost device keeps receiving, so with X25519 alone a lost device with a
+  quantum computer later could open them ([post-quantum.md](post-quantum.md)).
+- A device whose roster entry has no ML-KEM key gets no envelope and pairs again by hand, as today.
+  It never gets one sealed with X25519 alone.
+- The native change is two Rust exports on every host (seal and open), plus making and keeping the
+  ML-KEM key beside the Noise key. Open for whoever builds it: older builds strip unknown
+  roster-entry keys, so check the ML-KEM key survives a roster passing through one.
 - The envelope is signed by the rotating device's roster signing key. A device accepts one only from
   a member that is in its roster and not revoked, so the lost device can't push a rotation of its
   own once the removal has reached a device.

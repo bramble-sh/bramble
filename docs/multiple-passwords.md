@@ -69,6 +69,11 @@ The synced-settings rules give this most of what it needs for free:
 - A joining device receives every password in the enrollment bundle's payload, with no new wire
   field.
 
+Each slot's value crosses sealed under the VEK, not as a plain setting. Synced settings cross direct
+sync sessions under X25519 alone, both with older builds and until Phase 2 of
+[post-quantum.md](post-quantum.md) ships, and older builds pass on keys they don't understand. A
+plain slot would let a recording, broken later, be used to guess that password offline.
+
 The vault file's header stays the source unlock reads, because it must be readable while locked.
 After any change to the synced passwords (a local write or a merge), the device rewrites its
 header's password slots to match: add the ones it lacks, drop the ones set to `null`. Security-key
