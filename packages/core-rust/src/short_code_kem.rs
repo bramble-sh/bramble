@@ -28,9 +28,13 @@ const NONCE: [u8; IV_LEN] = [0; IV_LEN];
 
 struct Key {
     at_ms: u64,
+    /// Held as is: libcrux-ml-kem 0.0.13 zeroizes a private key in its Drop.
     dk: MlKem768PrivateKey,
     ek: MlKem768PublicKey,
 }
+
+// A libcrux without that Drop fails the build here.
+const _: () = assert!(std::mem::needs_drop::<MlKem768PrivateKey>());
 
 fn keys() -> &'static Mutex<HashMap<u32, Key>> {
     static KEYS: OnceLock<Mutex<HashMap<u32, Key>>> = OnceLock::new();
