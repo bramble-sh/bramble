@@ -3,6 +3,7 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { ReauthFailedError } from "../../../vault/reauth";
 import { FilePasswordDialog } from "./file-password-dialog";
 
 // A file's password is its only defence once the file has left: held to the master password's
@@ -16,8 +17,14 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-function show({ onDone }: { onDone?: () => void } = {}) {
-	const onSubmit = vi.fn(async (_password: string) => {});
+function show({
+	onDone,
+	askMasterPassword,
+}: {
+	onDone?: () => void;
+	askMasterPassword?: boolean;
+} = {}) {
+	const onSubmit = vi.fn(async (_password: string, _master: string) => {});
 	const onClose = vi.fn();
 	render(
 		<I18nProvider i18n={i18n}>
@@ -29,6 +36,7 @@ function show({ onDone }: { onDone?: () => void } = {}) {
 				description="A file"
 				submitLabel="Export"
 				busyLabel="Exporting…"
+				askMasterPassword={askMasterPassword}
 				onSubmit={onSubmit}
 			/>
 		</I18nProvider>,
@@ -65,14 +73,14 @@ describe("the export file's password", () => {
 		fireEvent.click(screen.getByText("Use this password anyway"));
 		await waitFor(() => expect(submit().disabled).toBe(false));
 		fireEvent.click(submit());
-		await waitFor(() => expect(onSubmit).toHaveBeenCalledWith("password1"));
+		await waitFor(() => expect(onSubmit).toHaveBeenCalledWith("password1", ""));
 	});
 
 	it("takes a strong one at once", async () => {
 		const { onSubmit, enter, submit } = show();
 		enter(STRONG);
 		fireEvent.click(submit());
-		await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(STRONG));
+		await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(STRONG, ""));
 		expect(screen.queryByText(/This password is weak/)).toBeNull();
 	});
 });
@@ -158,4 +166,36 @@ it("says all of it in the user's language", async () => {
 	} finally {
 		i18n.activate("en");
 	}
+});
+
+describe("asking for the master password too", () => {
+	const master = () => screen.getByLabelText("Master password");
+
+	it("only asks when told to", () => {
+		show();
+		expect(screen.queryByLabelText("Master password")).toBeNull();
+	});
+
+	it("holds the export until it's typed, then hands it on with the file's own", async () => {
+		const { onSubmit, enter, submit } = show({ askMasterPassword: true });
+		enter(STRONG);
+		expect(submit().disabled).toBe(true);
+		fireEvent.submit(submit().closest("form") as HTMLFormElement);
+		expect(onSubmit).not.toHaveBeenCalled();
+
+		fireEvent.change(master(), { target: { value: "my-master" } });
+		fireEvent.click(submit());
+		await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(STRONG, "my-master"));
+	});
+
+	it("says a wrong one under its own field, not the file's", async () => {
+		const { onSubmit, enter, submit } = show({ askMasterPassword: true });
+		onSubmit.mockRejectedValueOnce(new ReauthFailedError("Incorrect master password"));
+		fireEvent.change(master(), { target: { value: "guess" } });
+		enter(STRONG);
+		fireEvent.click(submit());
+		expect(await screen.findByText("Incorrect master password")).toBeTruthy();
+		expect(master().getAttribute("aria-invalid")).toBe("true");
+		expect(screen.queryByText(/File saved/)).toBeNull();
+	});
 });

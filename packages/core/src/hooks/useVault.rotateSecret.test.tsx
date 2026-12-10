@@ -593,7 +593,7 @@ describe("writes that start from an earlier read", () => {
 			};
 		};
 		await act(async () => {
-			await get().registerWebauthnKey("Key");
+			await get().registerWebauthnKey("Key", "securityKey", { password: "hunter2" });
 		});
 		expect(encoded.at(-1)?.entriesCiphertext).toEqual(later.entriesCiphertext);
 	});

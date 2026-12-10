@@ -600,16 +600,22 @@ export async function addVirtualAuthenticator(
 	};
 }
 
-/** Register a key through the real Settings UI. Requires an unlocked vault on `page`. */
+/** Register a key through the real Settings UI. Requires an unlocked vault on `page`. Adding a key
+ * asks for the master password again, typed as `master`; a vault without one skips it. */
 export async function addTapToUnlockKey(
 	page: Page,
 	kind: "This device" | "Security key",
 	label?: string,
+	master = STRONG_PW,
 ) {
 	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("button", { name: "Security", exact: true }).click();
 	await page.getByRole("button", { name: "Add", exact: true }).click();
-	if (label) await page.getByLabel(/Name this key/i).fill(label);
+	const name = page.getByLabel(/Name this key/i);
+	await name.waitFor();
+	if (label) await name.fill(label);
+	const field = page.getByRole("dialog").getByLabel("Master password", { exact: true });
+	if (await field.isVisible()) await field.fill(master);
 	await page.getByRole("button", { name: kind, exact: true }).click();
 }
 

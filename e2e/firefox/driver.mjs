@@ -22,7 +22,7 @@ const EXTENSION =
 const UUID = "0f0e0d0c-1a2b-4c3d-8e9f-aabbccddeeff";
 export const EXT_ORIGIN = `moz-extension://${UUID}`;
 /** A strong master password that clears the weak-password gate, as in extension/helpers.ts. */
-const STRONG_PW = "Zx9-mQ2-vLp7-wK4-tR8";
+export const STRONG_PW = "Zx9-mQ2-vLp7-wK4-tR8";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

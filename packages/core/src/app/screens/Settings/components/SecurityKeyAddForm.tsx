@@ -1,11 +1,12 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { KeyRound, Tag } from "lucide-react";
+import { KeyRound, LockIcon, Tag } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { SecurityKeyError } from "../../../../adapters/security-key";
 import { usePlatform } from "../../../../context/PlatformContext";
 import { useVault } from "../../../../hooks/useVault";
+import { ReauthFailedError } from "../../../../vault/reauth";
 import { KeyStatusLine } from "../../../components/KeyStatusLine";
 import { Button } from "../../../components/ui/button";
 import { ModalHeader } from "../../../components/ui/modal";
@@ -22,7 +23,8 @@ const MIN_PIN_LENGTH = 4;
  * PIN typed right here, and the touches (or, on a phone, the key held to it), shown as their own
  * step. A key with no PIN yet is given one first. Where Windows or iOS asks for the PIN in its own
  * dialog, there is no PIN field. See docs/security-keys-desktop-firefox.md, section 6, and
- * docs/security-keys-mobile.md.
+ * docs/security-keys-mobile.md. A new key is a new way in, so the master password is asked for too
+ * (a vault without one taps a key it already has first).
  */
 export function SecurityKeyAddForm({
 	onDone,
@@ -31,11 +33,13 @@ export function SecurityKeyAddForm({
 	onDone: () => void;
 	onCancel: () => void;
 }) {
-	const { registerWebauthnKey } = useVault();
+	const { registerWebauthnKey, hasPasswordSlot } = useVault();
 	const { securityKeyPin: keyPin, target } = usePlatform();
 	const status = useKeyStatus(keyPin);
 	const { t } = useLingui();
 	const [label, setLabel] = useState("");
+	const [master, setMaster] = useState("");
+	const [masterError, setMasterError] = useState<string | null>(null);
 	const [pin, setPin] = useState("");
 	const [newPin, setNewPin] = useState("");
 	const [confirm, setConfirm] = useState("");
@@ -50,7 +54,7 @@ export function SecurityKeyAddForm({
 
 	const submit = async (e: FormEvent) => {
 		e.preventDefault();
-		if (busy) return;
+		if (busy || (hasPasswordSlot && !master)) return;
 		let opts: { pin?: string; newPin?: string } = {};
 		if (keyPin && choosing) {
 			if (newPin.length < MIN_PIN_LENGTH) return setError(i18n._(msg`Use at least 4 characters.`));
@@ -61,13 +65,23 @@ export function SecurityKeyAddForm({
 			opts = { pin };
 		}
 		setError(null);
+		setMasterError(null);
 		setNotice(null);
 		setBusy(true);
 		try {
-			await registerWebauthnKey(label.trim() || i18n._(msg`Security key`), "securityKey", opts);
+			await registerWebauthnKey(
+				label.trim() || i18n._(msg`Security key`),
+				"securityKey",
+				hasPasswordSlot ? { password: master } : { webauthnKey: true },
+				opts,
+			);
 			onDone();
 		} catch (err) {
 			if (cancelled.current) return;
+			if (err instanceof ReauthFailedError && hasPasswordSlot) {
+				setMasterError(err.message);
+				return;
+			}
 			const trouble = err instanceof SecurityKeyError ? err.trouble : null;
 			if (trouble === "not-set") {
 				setChoosing(true);
@@ -160,6 +174,20 @@ export function SecurityKeyAddForm({
 						onChange={(e) => setLabel(e.target.value)}
 						disabled={busy}
 					/>
+					{hasPasswordSlot ? (
+						<PasswordField
+							label={t`Master password`}
+							startAdornment={<LockIcon className="w-4 h-4" />}
+							value={master}
+							onChange={(e) => setMaster(e.target.value)}
+							error={masterError ?? undefined}
+							disabled={busy}
+						/>
+					) : (
+						<p className="text-xs text-muted-foreground">
+							<Trans>You'll confirm it's you with one of your keys first.</Trans>
+						</p>
+					)}
 					{!keyPin && (
 						// Windows and iOS can't read the secret while they add the key, so they ask again for
 						// the read.
@@ -234,7 +262,7 @@ export function SecurityKeyAddForm({
 					type="submit"
 					variant="primary"
 					size="none"
-					disabled={busy}
+					disabled={busy || (hasPasswordSlot && !master)}
 					className="px-4 py-1.5 text-sm font-semibold"
 				>
 					{busy ? t`Adding…` : t`Add key`}

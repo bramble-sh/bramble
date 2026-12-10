@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Fingerprint, KeyRound, Tag, Zap } from "lucide-react";
+import { Fingerprint, KeyRound, LockIcon, Tag, Zap } from "lucide-react";
 import { useCallback, useState } from "react";
 import { SecurityKeyError } from "../../../../adapters/security-key";
 import { useCan } from "../../../../context/PlatformContext";
@@ -7,11 +7,13 @@ import { usePrefs } from "../../../../hooks/usePrefs";
 import { useVault } from "../../../../hooks/useVault";
 import { useVaultRegistry } from "../../../../hooks/useVaultRegistry";
 import { browserName } from "../../../../util/device-label";
+import { ReauthFailedError } from "../../../../vault/reauth";
 import { displayLabel } from "../../../../vault/vault-registry";
 import type { WebauthnKeyKind } from "../../../../vault/webauthn-ceremony";
 import { Button } from "../../../components/ui/button";
 import { InlineConfirm } from "../../../components/ui/inline-confirm";
 import { Modal, ModalHeader } from "../../../components/ui/modal";
+import { PasswordField } from "../../../components/ui/password-field";
 import { TextField } from "../../../components/ui/text-field";
 import { Toggle } from "../../../components/ui/toggle";
 import { securityKeyErrorText } from "../../../hooks/useSecurityKeyPin";
@@ -27,9 +29,12 @@ import { SecurityKeyAddForm } from "./SecurityKeyAddForm";
  *
  * Each option shows where its kind of key can be added: Touch ID / Windows Hello in the browsers,
  * security keys wherever `securityKeys` is on. See docs/security-keys-desktop-firefox.md.
+ *
+ * A new key is a new way in, so adding one asks for the master password (a vault without one taps
+ * a key it already has instead): a device left unlocked must not be enough to add a stranger's.
  */
 export function TapToUnlockSection() {
-	const { webauthnKeys, registerWebauthnKey, revokeWebauthnKey } = useVault();
+	const { webauthnKeys, registerWebauthnKey, revokeWebauthnKey, hasPasswordSlot } = useVault();
 	const canPlatformKeys = useCan("platformKeys");
 	const canSecurityKeys = useCan("securityKeys");
 	const { prefs, update } = usePrefs();
@@ -37,6 +42,8 @@ export function TapToUnlockSection() {
 	const { t } = useLingui();
 	const [adding, setAdding] = useState(false);
 	const [label, setLabel] = useState("");
+	const [master, setMaster] = useState("");
+	const [masterError, setMasterError] = useState<string | null>(null);
 	const [busy, setBusy] = useState<WebauthnKeyKind | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	// The key being asked about: its "where it lives" note makes way for the buttons.
@@ -45,12 +52,22 @@ export function TapToUnlockSection() {
 	const runRegister = useCallback(
 		async (kind: WebauthnKeyKind, named: string) => {
 			setError(null);
+			setMasterError(null);
 			setBusy(kind);
 			try {
-				await registerWebauthnKey(named, kind);
+				await registerWebauthnKey(
+					named,
+					kind,
+					hasPasswordSlot ? { password: master } : { webauthnKey: true },
+				);
 				setLabel("");
+				setMaster("");
 				setAdding(false);
 			} catch (err) {
+				if (err instanceof ReauthFailedError && hasPasswordSlot) {
+					setMasterError(err.message);
+					return;
+				}
 				// A key this vault already has is the one refusal with words of its own here.
 				setError(
 					err instanceof SecurityKeyError
@@ -61,26 +78,27 @@ export function TapToUnlockSection() {
 				setBusy(null);
 			}
 		},
-		[registerWebauthnKey],
+		[registerWebauthnKey, hasPasswordSlot, master],
 	);
 
 	// Resume a registration the popup could not host (Firefox); no-op everywhere else. The name
-	// travels with it so the user does not retype what they already entered.
-	const onResume = useCallback(
-		(intent: WebauthnHandoff) => {
-			if (intent.webauthn !== "register") return;
-			setAdding(true);
-			setLabel(intent.label);
-			void runRegister(intent.kind, intent.label);
-		},
-		[runRegister],
-	);
+	// travels with it so the user does not retype what they already entered. The master password
+	// does not travel, so the dialog opens again here to ask for it, and the key is added from there.
+	const onResume = useCallback((intent: WebauthnHandoff) => {
+		if (intent.webauthn !== "register") return;
+		setAdding(true);
+		setLabel(intent.label);
+	}, []);
 	const { mustHandOff, handOff } = useWebauthnHandoff(onResume);
+	// Asked here only when this window adds the key itself: a handoff asks in the window it opens.
+	const askMaster = hasPasswordSlot && !mustHandOff;
 
 	const closeAdd = () => {
 		if (busy !== null) return;
 		setAdding(false);
 		setLabel("");
+		setMaster("");
+		setMasterError(null);
 		setError(null);
 	};
 
@@ -240,7 +258,22 @@ export function TapToUnlockSection() {
 						onChange={(e) => setLabel(e.target.value)}
 						disabled={busy !== null}
 					/>
+					{askMaster && (
+						<PasswordField
+							label={t`Master password`}
+							startAdornment={<LockIcon className="w-4 h-4" />}
+							value={master}
+							onChange={(e) => setMaster(e.target.value)}
+							error={masterError ?? undefined}
+							disabled={busy !== null}
+						/>
+					)}
 					<p className="text-xs text-muted-foreground">
+						{!hasPasswordSlot && !mustHandOff && (
+							<>
+								<Trans>You'll confirm it's you with one of your keys first.</Trans>{" "}
+							</>
+						)}
 						{canSecurityKeys ? (
 							<Trans>
 								Registering with this device takes one tap. A security key takes two: one to create
@@ -266,7 +299,7 @@ export function TapToUnlockSection() {
 								variant="secondary"
 								size="none"
 								onClick={() => handleAdd("securityKey")}
-								disabled={busy !== null}
+								disabled={busy !== null || (askMaster && !master)}
 								className="px-4 py-1.5 text-sm font-semibold"
 							>
 								{busy === "securityKey" ? t`Tap your key…` : t`Security key`}
@@ -276,7 +309,7 @@ export function TapToUnlockSection() {
 							variant="primary"
 							size="none"
 							onClick={() => handleAdd("platform")}
-							disabled={busy !== null}
+							disabled={busy !== null || (askMaster && !master)}
 							className="px-4 py-1.5 text-sm font-semibold"
 						>
 							{busy === "platform" ? t`Confirm on your device…` : t`This device`}

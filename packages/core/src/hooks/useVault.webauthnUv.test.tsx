@@ -31,6 +31,8 @@ const WITH_PIN = new Uint8Array(32).fill(1);
 const WITHOUT_PIN = new Uint8Array(32).fill(2);
 
 const zeros = (n: number) => new Uint8Array(n);
+// Adding a key asks for the master password again; useVault.reauth.test.tsx covers a wrong one.
+const MASTER = { password: "master-pw" };
 
 // A second key, for vaults holding more than one.
 const OTHER_SLOT_ID = new Uint8Array(LEN_SLOT_ID).fill(3);
@@ -129,6 +131,7 @@ async function mountReady(opts: {
 				wrappedVek: bytesToBase64(zeros(LEN_WRAPPED_VEK)),
 			}),
 			generateSlotId: async () => NEW_SLOT_ID,
+			verifyPasswordSlot: async () => true,
 			decryptEntries: async () => [],
 			lock: async () => {
 				locked = true;
@@ -160,7 +163,7 @@ describe("adding a key", () => {
 		installKey([{ uv: true, secret: WITH_PIN }]);
 		const { actions, labels } = await mountReady({ unlocked: true });
 
-		await act(() => actions().registerWebauthnKey("Key", "securityKey"));
+		await act(() => actions().registerWebauthnKey("Key", "securityKey", MASTER));
 
 		expect(labels()[NEW_SLOT_ID]).toMatchObject({ kind: "securityKey", uv: true });
 	});
@@ -169,7 +172,7 @@ describe("adding a key", () => {
 		const key = installKey([{ uv: true, secret: WITH_PIN }]);
 		const { actions } = await mountReady({ unlocked: true });
 
-		await act(() => actions().registerWebauthnKey("Key", "securityKey"));
+		await act(() => actions().registerWebauthnKey("Key", "securityKey", MASTER));
 
 		expect(key.create).toHaveBeenCalledWith(expect.objectContaining({ exclude: [CRED] }));
 	});
@@ -258,7 +261,9 @@ describe("a PIN typed into Bramble", () => {
 		const key = installKey([{ uv: true, secret: WITH_PIN }]);
 		const { actions } = await mountReady({ unlocked: true });
 
-		await act(() => actions().registerWebauthnKey("Key", "securityKey", { newPin: "4321" }));
+		await act(() =>
+			actions().registerWebauthnKey("Key", "securityKey", MASTER, { newPin: "4321" }),
+		);
 
 		expect(key.create).toHaveBeenCalledWith(expect.objectContaining({ newPin: "4321" }));
 	});

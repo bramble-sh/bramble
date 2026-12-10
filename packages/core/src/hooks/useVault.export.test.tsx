@@ -10,6 +10,30 @@ import { useVaultActions, VaultProvider } from "./useVault";
 
 afterEach(cleanup);
 
+// exportKdbx asks for the master password again, so the vault it reads holds a password slot.
+// exportVault never decodes the blob, so it is untouched by this.
+vi.mock("../vault-format", async (importOriginal) => {
+	const real = await importOriginal<typeof import("../vault-format")>();
+	return {
+		...real,
+		decodeVaultBlob: () => ({
+			slots: [
+				{
+					kind: real.SLOT_KIND_PASSWORD,
+					slotId: new Uint8Array(real.LEN_SLOT_ID),
+					salt: new Uint8Array(real.LEN_SALT),
+					verifier: new Uint8Array(real.LEN_VERIFIER),
+					wrapIv: new Uint8Array(real.LEN_WRAP_IV),
+					wrappedVek: new Uint8Array(real.LEN_WRAPPED_VEK),
+				},
+			],
+			entriesIv: new Uint8Array(12),
+			entriesCiphertext: new Uint8Array(0),
+		}),
+	};
+});
+const MASTER = { password: "master-pw" };
+
 // VaultProvider translates the errors it rejects with; an empty catalog keeps source strings.
 i18n.load("en", {});
 i18n.activate("en");
@@ -114,6 +138,7 @@ function makeKdbxPlatform(opts: {
 		isLocked: vi.fn(async () => true),
 		onExternalLock: vi.fn(() => () => {}),
 		onExternalChange: vi.fn(() => () => {}),
+		verifyPasswordSlot: vi.fn(async (i: { password: string }) => i.password === MASTER.password),
 		...(opts.saveKdbx ? { saveKdbx: opts.saveKdbx } : {}),
 	};
 	const platform = {
@@ -137,7 +162,7 @@ describe("exportKdbx", () => {
 		await act(async () => {}); // the registry loads, and its one vault is the active one
 
 		await act(async () => {
-			await getActions().exportKdbx("file-password");
+			await getActions().exportKdbx("file-password", MASTER);
 		});
 
 		const name = expect.stringMatching(/^bramble-vault-\d{4}-\d{2}-\d{2}\.kdbx$/);
@@ -160,21 +185,23 @@ describe("exportKdbx", () => {
 		const saveKdbx = vi.fn(async (): Promise<Exported> => new Uint8Array(0));
 		const getActions = mountActions(makeKdbxPlatform({ saveKdbx }));
 
-		await expect(getActions().exportKdbx("pw")).rejects.toThrow(/Export isn't available/);
+		await expect(getActions().exportKdbx("pw", MASTER)).rejects.toThrow(/Export isn't available/);
 		expect(saveKdbx).not.toHaveBeenCalled();
 	});
 
 	it("rejects where the crypto adapter can't write a .kdbx", async () => {
 		const getActions = mountActions(makeKdbxPlatform({ exportBytes: async () => {} }));
 
-		await expect(getActions().exportKdbx("pw")).rejects.toThrow(/KDBX export isn't available/);
+		await expect(getActions().exportKdbx("pw", MASTER)).rejects.toThrow(
+			/KDBX export isn't available/,
+		);
 	});
 
 	it("rejects an empty password rather than writing an unopenable file", async () => {
 		const saveKdbx = vi.fn(async (): Promise<Exported> => new Uint8Array(0));
 		const getActions = mountActions(makeKdbxPlatform({ exportBytes: async () => {}, saveKdbx }));
 
-		await expect(getActions().exportKdbx("")).rejects.toThrow(/Choose a password/);
+		await expect(getActions().exportKdbx("", MASTER)).rejects.toThrow(/Choose a password/);
 		expect(saveKdbx).not.toHaveBeenCalled();
 	});
 });

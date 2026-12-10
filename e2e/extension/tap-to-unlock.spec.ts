@@ -8,6 +8,7 @@ import {
 	gotoSync,
 	lock,
 	openPopup,
+	STRONG_PW,
 } from "./helpers";
 
 // Tap to unlock (github issue #67), driven through the real Settings and unlock UI against a CDP
@@ -127,6 +128,7 @@ test("the same security key is not added twice", async ({ context, extensionId }
 	await expect(popup.getByText("Spare key")).toBeVisible();
 	await popup.getByRole("button", { name: "Add", exact: true }).click();
 	await popup.getByLabel(/Name this key/i).fill("Spare key again");
+	await popup.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
 	await popup.getByRole("button", { name: "Security key", exact: true }).click();
 
 	await expect(popup.getByText("This key is already added.")).toBeVisible();
@@ -308,4 +310,74 @@ test("a synced vault keeps its master password until this device leaves sync", a
 	await toggle.click();
 	await popup.getByRole("button", { name: "Disable master password" }).click();
 	await expect(popup.getByText(/Off\. You unlock by tapping a key/i)).toBeVisible();
+});
+
+// A new key is a new way in, so a popup left unlocked must not be enough to add a stranger's.
+test("adding a key needs the master password, and a wrong one adds nothing", async ({
+	context,
+	extensionId,
+}) => {
+	const setup = await context.newPage();
+	await createVault(setup, extensionId);
+
+	const popup = await context.newPage();
+	await addVirtualAuthenticator(popup, { hasPrf: true });
+	await openPopup(popup, extensionId, { detached: true });
+	await expectUnlocked(popup);
+
+	await addTapToUnlockKey(popup, "This device", "Stranger's key", `${STRONG_PW}-wrong`);
+	await expect(popup.getByText("Incorrect master password")).toBeVisible();
+	await expect(popup.getByRole("dialog")).toBeVisible();
+
+	await popup.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
+	await popup.getByRole("button", { name: "This device", exact: true }).click();
+	await expect(popup.getByRole("dialog")).toBeHidden();
+	await expect(popup.getByText("Stranger's key")).toBeVisible();
+	const labels = await popup.evaluate(
+		async () =>
+			(await chrome.storage.local.get("pref.securityKeyLabels"))["pref.securityKeyLabels"],
+	);
+	expect(Object.keys(labels as object)).toHaveLength(1);
+});
+
+// Without a master password, a tap of a key the vault has stands in for it. One authenticator, so
+// the tap can only go to the key that holds the credential (with a second attached, Chrome hands
+// it to whichever answers first); adding it again then fails as a key the vault already has, which
+// is only reached once the tap has passed.
+test("a key-only vault asks for a tap of a key it has before adding one", async ({
+	context,
+	extensionId,
+}) => {
+	const setup = await context.newPage();
+	await createVault(setup, extensionId);
+
+	const popup = await context.newPage();
+	await addVirtualAuthenticator(popup, { hasPrf: true });
+	await openPopup(popup, extensionId, { detached: true });
+	await expectUnlocked(popup);
+
+	await addTapToUnlockKey(popup, "This device", "Only key");
+	await expect(popup.getByText("Only key")).toBeVisible();
+	await popup.getByRole("button", { name: /Require master password to unlock/i }).click();
+	await popup.getByRole("button", { name: "Disable master password" }).click();
+	await expect(popup.getByText(/Off\. You unlock by tapping a key/i)).toBeVisible();
+
+	await popup.evaluate(() => {
+		const get = navigator.credentials.get.bind(navigator.credentials);
+		(window as unknown as { taps: number }).taps = 0;
+		navigator.credentials.get = (opts) => {
+			(window as unknown as { taps: number }).taps++;
+			return get(opts);
+		};
+	});
+	await popup.getByRole("button", { name: "Add", exact: true }).click();
+	await expect(popup.getByLabel("Master password", { exact: true })).toHaveCount(0);
+	await expect(
+		popup.getByText(/You'll confirm it's you with one of your keys first\./),
+	).toBeVisible();
+	await popup.getByRole("button", { name: "This device", exact: true }).click();
+
+	await expect(popup.getByText("This key is already added.")).toBeVisible();
+	await expect(popup.getByText(/Couldn't verify your key/)).toHaveCount(0);
+	expect(await popup.evaluate(() => (window as unknown as { taps: number }).taps)).toBe(1);
 });

@@ -10,6 +10,8 @@ import {
 } from "../../../../adapters/security-key";
 import { type Platform, PlatformProvider } from "../../../../context/PlatformContext";
 import type { CapabilityKey } from "../../../../flags";
+import { ReauthFailedError, type VaultReauth } from "../../../../vault/reauth";
+import type { WebauthnHandoff } from "../../../hooks/useWebauthnHandoff";
 import { TapToUnlockSection } from "./TapToUnlockSection";
 
 // Capability overrides for one test. No target has platform keys off and security keys on until
@@ -27,8 +29,23 @@ vi.mock("../../../../context/PlatformContext", async (importOriginal) => {
 });
 
 const registerWebauthnKey = vi.fn(
-	async (_label: string, _kind?: string, _opts?: { pin?: string; newPin?: string }) => {},
+	async (
+		_label: string,
+		_kind: string,
+		_auth: VaultReauth,
+		_opts?: { pin?: string; newPin?: string },
+	) => {},
 );
+// Most suites here are about the key itself, so they run on a vault without a master password,
+// where adding one asks for a tap of a key it has (`KEY`). "Asking who is at the device" covers
+// the master password.
+const KEY = { webauthnKey: true };
+const vault = vi.hoisted(() => ({ hasPasswordSlot: false }));
+const handoff = vi.hoisted(() => ({
+	mustHandOff: false,
+	handOff: (_intent: unknown) => {},
+	onResume: undefined as ((intent: unknown) => void) | undefined,
+}));
 let keys: {
 	slotIdB64: string;
 	label: string;
@@ -40,7 +57,12 @@ let keys: {
 }[] = [];
 
 vi.mock("../../../../hooks/useVault", () => ({
-	useVault: () => ({ webauthnKeys: keys, registerWebauthnKey, revokeWebauthnKey: vi.fn() }),
+	useVault: () => ({
+		webauthnKeys: keys,
+		registerWebauthnKey,
+		revokeWebauthnKey: vi.fn(),
+		hasPasswordSlot: vault.hasPasswordSlot,
+	}),
 }));
 vi.mock("../../../../hooks/usePrefs", () => ({
 	usePrefs: () => ({ prefs: { biometricAutoPrompt: false }, update: vi.fn() }),
@@ -53,14 +75,20 @@ vi.mock("../../../../hooks/useVaultRegistry", () => ({
 }));
 vi.mock("../../../../util/device-label", () => ({ browserName: () => "Firefox" }));
 vi.mock("../../../hooks/useWebauthnHandoff", () => ({
-	useWebauthnHandoff: () => ({ mustHandOff: false, handOff: vi.fn() }),
+	useWebauthnHandoff: (onResume?: (intent: unknown) => void) => {
+		handoff.onResume = onResume;
+		return { mustHandOff: handoff.mustHandOff, handOff: handoff.handOff };
+	},
 }));
 
 afterEach(() => {
 	cleanup();
 	keys = [];
 	caps.over = {};
-	registerWebauthnKey.mockClear();
+	vault.hasPasswordSlot = false;
+	handoff.mustHandOff = false;
+	handoff.handOff = () => {};
+	registerWebauthnKey.mockReset();
 });
 
 beforeAll(() => {
@@ -127,7 +155,7 @@ describe("TapToUnlockSection, naming a new key", () => {
 		await act(async () => {
 			fireEvent.click(screen.getByRole("button", { name: "This device" }));
 		});
-		expect(registerWebauthnKey).toHaveBeenCalledWith("Firefox · Personal", "platform");
+		expect(registerWebauthnKey).toHaveBeenCalledWith("Firefox · Personal", "platform", KEY);
 	});
 });
 
@@ -244,7 +272,9 @@ describe("TapToUnlockSection on desktop", () => {
 		type("Key name (optional)", "Work key");
 		type("Security key PIN", "1234");
 		await addKey();
-		expect(registerWebauthnKey).toHaveBeenCalledWith("Work key", "securityKey", { pin: "1234" });
+		expect(registerWebauthnKey).toHaveBeenCalledWith("Work key", "securityKey", KEY, {
+			pin: "1234",
+		});
 	});
 
 	it("says the PIN it asks for is never kept", async () => {
@@ -280,7 +310,7 @@ describe("TapToUnlockSection on desktop", () => {
 		expect(screen.getByText("The PINs don't match.")).toBeTruthy();
 		type("Confirm PIN", "4321");
 		await addKey();
-		expect(registerWebauthnKey).toHaveBeenLastCalledWith("Security key", "securityKey", {
+		expect(registerWebauthnKey).toHaveBeenLastCalledWith("Security key", "securityKey", KEY, {
 			newPin: "4321",
 		});
 	});
@@ -326,7 +356,7 @@ describe("TapToUnlockSection on desktop", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Add" }));
 		expect(screen.queryByLabelText("Security key PIN")).toBeNull();
 		await addKey();
-		expect(registerWebauthnKey).toHaveBeenCalledWith("Security key", "securityKey", {});
+		expect(registerWebauthnKey).toHaveBeenCalledWith("Security key", "securityKey", KEY, {});
 	});
 
 	it("says Windows asks twice, so its second prompt is no surprise", async () => {
@@ -434,8 +464,122 @@ describe("TapToUnlockSection on desktop", () => {
 		expect(screen.getByText("This key has a PIN now. Enter it to add the key.")).toBeTruthy();
 		type("Security key PIN", "4321");
 		await addKey();
-		expect(registerWebauthnKey).toHaveBeenLastCalledWith("Security key", "securityKey", {
+		expect(registerWebauthnKey).toHaveBeenLastCalledWith("Security key", "securityKey", KEY, {
 			pin: "4321",
 		});
+	});
+});
+
+// A new key is a new way in: an unlocked vault left alone must not be enough to add a stranger's.
+describe("TapToUnlockSection, asking who is at the device", () => {
+	const type = (label: string, value: string) =>
+		fireEvent.change(screen.getByLabelText(label), { target: { value } });
+	const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+	const click = (name: string) =>
+		act(async () => {
+			fireEvent.click(button(name));
+		});
+
+	it("holds both kinds of key until the master password is typed, then adds with it", async () => {
+		vault.hasPasswordSlot = true;
+		await mount();
+		await click("Add");
+		expect(button("This device").disabled).toBe(true);
+		expect(button("Security key").disabled).toBe(true);
+
+		type("Master password", "my-master");
+		await click("This device");
+		expect(registerWebauthnKey).toHaveBeenCalledWith("Firefox · Personal", "platform", {
+			password: "my-master",
+		});
+	});
+
+	it("says a wrong master password under its field and keeps the dialog open", async () => {
+		vault.hasPasswordSlot = true;
+		registerWebauthnKey.mockRejectedValueOnce(new ReauthFailedError("Incorrect master password"));
+		await mount();
+		await click("Add");
+		type("Master password", "guess");
+		await click("Security key");
+		expect(screen.getByText("Incorrect master password")).toBeTruthy();
+		expect(screen.getByLabelText("Master password").getAttribute("aria-invalid")).toBe("true");
+	});
+
+	it("tells a vault without one that a key it has confirms it first", async () => {
+		await mount();
+		await click("Add");
+		expect(screen.queryByLabelText("Master password")).toBeNull();
+		expect(screen.getByText(/You'll confirm it's you with one of your keys first\./)).toBeTruthy();
+	});
+
+	it("asks in the window a Firefox popup hands the key to, never in the popup", async () => {
+		vault.hasPasswordSlot = true;
+		handoff.mustHandOff = true;
+		const handOff = vi.fn();
+		handoff.handOff = handOff;
+		await mount();
+		await click("Add");
+		expect(screen.queryByLabelText("Master password")).toBeNull();
+		await click("This device");
+		expect(handOff).toHaveBeenCalledWith({
+			webauthn: "register",
+			kind: "platform",
+			label: "Firefox · Personal",
+		});
+		expect(registerWebauthnKey).not.toHaveBeenCalled();
+	});
+
+	it("opens the dialog again in that window, named, and adds nothing until asked", async () => {
+		vault.hasPasswordSlot = true;
+		await mount();
+		const intent: WebauthnHandoff = { webauthn: "register", kind: "platform", label: "Laptop" };
+		await act(async () => handoff.onResume?.(intent));
+		expect((screen.getByLabelText(/Name this key/) as HTMLInputElement).value).toBe("Laptop");
+		expect(screen.getByLabelText("Master password")).toBeTruthy();
+		expect(registerWebauthnKey).not.toHaveBeenCalled();
+	});
+
+	it("asks for it on desktop too, beside the key's PIN", async () => {
+		vault.hasPasswordSlot = true;
+		const platform = { target: "desktop" } as unknown as Platform;
+		await act(async () => {
+			render(
+				<I18nProvider i18n={i18n}>
+					<PlatformProvider platform={platform}>
+						<TapToUnlockSection />
+					</PlatformProvider>
+				</I18nProvider>,
+			);
+		});
+		await click("Add");
+		expect(button("Add key").disabled).toBe(true);
+		type("Master password", "my-master");
+		await click("Add key");
+		expect(registerWebauthnKey).toHaveBeenCalledWith(
+			"Security key",
+			"securityKey",
+			{ password: "my-master" },
+			{},
+		);
+	});
+
+	it("says a wrong one on desktop under its field", async () => {
+		vault.hasPasswordSlot = true;
+		registerWebauthnKey.mockRejectedValueOnce(new ReauthFailedError("Incorrect master password"));
+		const platform = { target: "desktop" } as unknown as Platform;
+		await act(async () => {
+			render(
+				<I18nProvider i18n={i18n}>
+					<PlatformProvider platform={platform}>
+						<TapToUnlockSection />
+					</PlatformProvider>
+				</I18nProvider>,
+			);
+		});
+		await click("Add");
+		type("Master password", "guess");
+		await click("Add key");
+		expect(screen.getByLabelText("Master password").getAttribute("aria-invalid")).toBe("true");
+		expect(screen.getByText("Incorrect master password")).toBeTruthy();
 	});
 });

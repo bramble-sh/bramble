@@ -15,7 +15,16 @@
 // elsewhere, click into it when asked.
 
 import { execSync } from "node:child_process";
-import { EXT_ORIGIN, launch, literal, OPENER_PAGE, serve, sleep, waitFor } from "./driver.mjs";
+import {
+	EXT_ORIGIN,
+	launch,
+	literal,
+	OPENER_PAGE,
+	STRONG_PW,
+	serve,
+	sleep,
+	waitFor,
+} from "./driver.mjs";
 
 if (!process.env.HEADED) {
 	console.error("Run with HEADED=1: the key's dialog needs a real window.");
@@ -76,6 +85,9 @@ try {
 	await waitFor(() => firefox.evaluate(popout, `!!${button("Security key")}`), "Security key");
 	await firefox.clickElement(popout, `document.querySelector('input[placeholder^="Name this key"]')`);
 	await firefox.type(popout, "Firefox YubiKey");
+	// Adding a key asks for the master password again.
+	await firefox.clickElement(popout, `document.querySelector('[role="dialog"] input[type="password"]')`);
+	await firefox.type(popout, STRONG_PW);
 	raise();
 	await waitFor(() => firefox.evaluate(popout, "document.hasFocus()"), "window focus", 60_000);
 	console.log(">>> Adding the key: enter its PIN, touch it, then touch it again.");

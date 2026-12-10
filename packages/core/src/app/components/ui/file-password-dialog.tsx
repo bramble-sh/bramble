@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Loader2, LockIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useWeakPassword } from "../../../hooks/usePasswordStrength";
+import { ReauthFailedError } from "../../../vault/reauth";
 import { usePasswordFloor } from "../../hooks/usePasswordFloor";
 import { Button } from "./button";
 import { Modal, ModalHeader } from "./modal";
@@ -19,8 +20,11 @@ interface FilePasswordDialogProps {
 	detail?: ReactNode;
 	submitLabel: ReactNode;
 	busyLabel: ReactNode;
-	/** Rejections surface as the field error; resolving shows the reminder to delete the file. */
-	onSubmit: (password: string) => Promise<void>;
+	/** Ask for the master password too, above the file's own, and hand it to `onSubmit`. */
+	askMasterPassword?: boolean;
+	/** Rejections surface as the field error (a ReauthFailedError as the master password's);
+	 * resolving shows the reminder to delete the file. */
+	onSubmit: (password: string, masterPassword: string) => Promise<void>;
 	/** The file was written and the user has read the reminder. Defaults to `onClose`. */
 	onDone?: () => void;
 }
@@ -41,10 +45,13 @@ export function FilePasswordDialog({
 	detail,
 	submitLabel,
 	busyLabel,
+	askMasterPassword = false,
 	onSubmit,
 	onDone = onClose,
 }: FilePasswordDialogProps) {
 	const { t } = useLingui();
+	const [master, setMaster] = useState("");
+	const [masterError, setMasterError] = useState<string | null>(null);
 	const [password, setPassword] = useState("");
 	const [confirm, setConfirm] = useState("");
 	const [error, setError] = useState<string | null>(null);
@@ -55,6 +62,8 @@ export function FilePasswordDialog({
 	const [acceptedWeak, setAcceptedWeak] = useState(false);
 
 	const reset = () => {
+		setMaster("");
+		setMasterError(null);
 		setPassword("");
 		setConfirm("");
 		setError(null);
@@ -72,6 +81,7 @@ export function FilePasswordDialog({
 
 	const submit = async (e: React.SyntheticEvent) => {
 		e.preventDefault();
+		if (askMasterPassword && !master) return;
 		if (!password) {
 			setError(t`Choose a password for the exported file.`);
 			return;
@@ -87,12 +97,14 @@ export function FilePasswordDialog({
 		}
 		if (weak && !acceptedWeak) return;
 		setError(null);
+		setMasterError(null);
 		setBusy(true);
 		try {
-			await onSubmit(password);
+			await onSubmit(password, master);
 			setSaved(true);
 		} catch (err) {
-			setError(err instanceof Error ? err.message : t`Couldn't write the file.`);
+			if (askMasterPassword && err instanceof ReauthFailedError) setMasterError(err.message);
+			else setError(err instanceof Error ? err.message : t`Couldn't write the file.`);
 		} finally {
 			setBusy(false);
 		}
@@ -132,11 +144,21 @@ export function FilePasswordDialog({
 					<p className="text-sm text-muted-foreground">{description}</p>
 					{detail && <p className="text-sm text-muted-foreground">{detail}</p>}
 				</div>
+				{askMasterPassword && (
+					<PasswordField
+						label={t`Master password`}
+						startAdornment={<LockIcon className="w-4 h-4" />}
+						autoFocus
+						value={master}
+						onChange={(e) => setMaster(e.target.value)}
+						error={masterError ?? undefined}
+					/>
+				)}
 				<div>
 					<PasswordField
 						label={t`Password for the file`}
 						startAdornment={<LockIcon className="w-4 h-4" />}
-						autoFocus
+						autoFocus={!askMasterPassword}
 						value={password}
 						onChange={(e) => setPassword(e.target.value)}
 					/>
@@ -171,7 +193,7 @@ export function FilePasswordDialog({
 						variant="primary"
 						size="none"
 						type="submit"
-						disabled={busy || (weak && !acceptedWeak)}
+						disabled={busy || (weak && !acceptedWeak) || (askMasterPassword && !master)}
 						className="px-4 py-1.5 text-sm font-semibold"
 					>
 						{busy ? (

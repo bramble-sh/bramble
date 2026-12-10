@@ -1,22 +1,35 @@
 /** @vitest-environment happy-dom */
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { UnexportablePasskeyError } from "../../../../export/kdbx";
 import type { EntryConflict } from "../../../../sync";
+import type { VaultReauth } from "../../../../vault/reauth";
 import { KdbxExportDialog } from "./KdbxExportDialog";
 
 const h = vi.hoisted(() => ({
 	conflicts: new Map<string, EntryConflict>(),
-	exportKdbx: async (_password: string) => {},
+	exportKdbx: async (_password: string, _auth: VaultReauth) => {},
+	hasPasswordSlot: true,
 }));
 
 vi.mock("../../../../hooks/useVault", () => ({
-	useVault: () => ({ exportKdbx: h.exportKdbx, conflicts: h.conflicts }),
+	useVault: () => ({
+		exportKdbx: h.exportKdbx,
+		conflicts: h.conflicts,
+		hasPasswordSlot: h.hasPasswordSlot,
+	}),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	h.hasPasswordSlot = true;
+});
+
+const STRONG = "kX7#pQz!2vLm9wRt";
+const fill = (label: string, value: string) =>
+	fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 beforeAll(() => {
 	i18n.load("en", {});
@@ -62,10 +75,38 @@ describe("the KeePass export dialog", () => {
 			throw new UnexportablePasskeyError("GitHub");
 		};
 		show();
-		for (const label of ["Password for the file", "Confirm password"]) {
-			fireEvent.change(screen.getByLabelText(label), { target: { value: "kX7#pQz!2vLm9wRt" } });
-		}
+		fill("Master password", "my-master");
+		fill("Password for the file", STRONG);
+		fill("Confirm password", STRONG);
 		fireEvent.click(screen.getByRole("button", { name: "Export" }));
 		expect(await screen.findByText(/A passkey on "GitHub" is damaged/)).toBeTruthy();
+	});
+
+	// The file opens anywhere under a password of the holder's choosing, so an unlocked device left
+	// alone must not be enough to write it.
+	it("asks for the master password and exports with it", async () => {
+		h.conflicts = new Map();
+		const exportKdbx = vi.fn(async (_password: string, _auth: VaultReauth) => {});
+		h.exportKdbx = exportKdbx;
+		show();
+		fill("Master password", "my-master");
+		fill("Password for the file", STRONG);
+		fill("Confirm password", STRONG);
+		fireEvent.click(screen.getByRole("button", { name: "Export" }));
+		await waitFor(() => expect(exportKdbx).toHaveBeenCalledWith(STRONG, { password: "my-master" }));
+	});
+
+	it("asks a vault with no master password for one of its keys instead", async () => {
+		h.conflicts = new Map();
+		h.hasPasswordSlot = false;
+		const exportKdbx = vi.fn(async (_password: string, _auth: VaultReauth) => {});
+		h.exportKdbx = exportKdbx;
+		show();
+		expect(screen.queryByLabelText("Master password")).toBeNull();
+		expect(screen.getByText(/You'll confirm it's you with one of your keys first\./)).toBeTruthy();
+		fill("Password for the file", STRONG);
+		fill("Confirm password", STRONG);
+		fireEvent.click(screen.getByRole("button", { name: "Export" }));
+		await waitFor(() => expect(exportKdbx).toHaveBeenCalledWith(STRONG, { webauthnKey: true }));
 	});
 });
