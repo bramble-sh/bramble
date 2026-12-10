@@ -6,7 +6,8 @@ reader knows the key hierarchy in [cryptography.md](cryptography.md) and the enr
 [p2p-sync.md](p2p-sync.md). This supersedes the "Deferred hardening: VEK never in JS" paragraph in
 cryptography.md, which described the goal without an inventory.
 
-Platform facts are dated **September 2026**; re-verify before acting on them later.
+Platform facts are dated **September 2026**, item 3's **December 2026**; re-verify before acting
+on them later.
 
 ## Why this list looks the way it does
 
@@ -56,7 +57,7 @@ a crossing rather than changing its type.
 | --- | --- | --- | --- | --- |
 | 1 | Stop returning unused VEKs | Mobile plugin + Tauri commands for `generateVek` / `rotateVek` resolve with nothing | ~1 hour | Two crossings, no behaviour change |
 | 2 | Android manifest hardening | `android:memtagMode="sync"`; decide `allowBackup` | ~1 hour + one device check | Nothing about residency; MTE coverage of native code |
-| 3 | Pin the slot page | `mlock` + `MADV_DONTDUMP` on `vek_slot()`, `PR_SET_DUMPABLE=0` in the Tauri app | ~half a day | Swap and core-dump exposure on native builds |
+| 3 | Non-dumpable Linux app | `PR_SET_DUMPABLE=0` in the Tauri app on Linux, after its one portal read; `load_vek` writes in place | ~half a day + a GNOME and KDE check | Same-user reads of the open VEK and core dumps on Linux; the stack copy `load_vek` leaves |
 | 4 | Native-only biometric gate | Arm and unlock the OS-gated cache inside the native plugins; JS only triggers | ~1.5 to 2 days incl. device testing on both platforms | The most frequent crossing (twice per iOS unlock) |
 | 5 | Enrollment without a JS copy | Session-scoped VEK holder in Rust + the VEK as its own Noise frame | 1 to 1.5 weeks; protocol change; coordinated release | The last avoidable crossing |
 
@@ -84,21 +85,41 @@ Confirming it engages needs a Pixel 8 or newer.
 disables device-to-device transfer of app data, so users rely on Bramble's own backup and sync,
 which is arguably right for a password manager. Decide it in the same change.
 
-### 3. Pin the slot page
+### 3. Non-dumpable Linux app
 
-`vek_slot()` has a stable address for the process lifetime, so this is a one-time call at first
-init, under `cfg(not(target_arch = "wasm32"))`, with `libc` added as a non-wasm target
-dependency:
+Reshaped 2026-12-10 from "pin the slot page", which was `mlock` and `MADV_DONTDUMP` on
+`vek_slot()` plus `PR_SET_DUMPABLE=0` in the Tauri app. Only the last is kept, so core-rust stays
+free of `unsafe`:
 
-- `mlock(addr, 32)`: page-granular, so it pins the page containing the static (fine). Best-effort:
-  `RLIMIT_MEMLOCK` can refuse it and the failure is ignored.
-- `madvise(addr, len, MADV_DONTDUMP)`: Linux and Android only. No macOS/iOS equivalent.
-- `prctl(PR_SET_DUMPABLE, 0)` in the Tauri app: disables core dumps process-wide and blocks
-  non-root ptrace, which is the strongest of the three and costs nothing on a desktop app.
+- `PR_SET_DUMPABLE=0` at startup on Linux, through rustix's safe
+  `process::set_dumpable_behavior` (rustix is already in the Linux tree through zbus, `process`
+  feature included). Other non-root processes can then neither ptrace the app nor read
+  `/proc/<pid>/mem` (Yama blocks both only where `ptrace_scope` is 1 or more), and the kernel
+  writes no core dump for it. `execve` resets the flag, so the WebKit web process, which holds the
+  decrypted entries the page shows, is not covered.
+- **It shuts the app out of the desktop portal.** xdg-desktop-portal identifies a caller by
+  opening `/proc/<pid>/root`, which a non-dumpable process denies, and refuses rather than guess.
+  Measured 2026-12-10 on Debian trixie (xdg-desktop-portal 1.20.3, GTK backend): with the caller
+  non-dumpable, `Settings.ReadOne` and `NetworkMonitor.GetAvailable` both failed with "Portal
+  operation not allowed: Unable to open /proc/<pid>/root", while `SettingChanged` still arrived.
+  Our one portal call is the text size (`display.rs`), which each page asks for on load. So read
+  it once at setup, serve `display_settings` from that value, keep it current from
+  `SettingChanged`, and go non-dumpable right after the read, in any case before the first unlock.
+  A later feature that needs a portal method (Wayland global shortcuts, say) has to call it from
+  another process. GTK and WebKitGTK may call portals from the app process themselves: check dark
+  mode and the file dialogs on GNOME and KDE.
+- `load_vek` writes the key straight into the slot (`Option::insert`, then copy) instead of
+  moving a stack `Zeroizing` in: a move leaves the source bytes behind, unwiped.
 
-Transient KEK/DEK/plaintext copies are not covered; they are stack or short-lived heap values that
-are already zeroed on drop. Value by platform: macOS/Linux desktop (real swap, real core dumps) >
-Android (zram) > iOS (no swap file).
+Dropped:
+
+- `MADV_DONTDUMP`: once the process is non-dumpable there is no core dump to keep the page out
+  of. It also needed a page-aligned address, which the slot's is not.
+- `mlock`: the slot's page is read on every crypto op while the vault is open and holds zeros once
+  it is locked, so it is a poor swap candidate. Pinning it would mean the first `unsafe` in
+  core-rust (rustix's `mlock` is `unsafe` too) or exporting the slot's address to the desktop
+  crate. macOS encrypts swap, iOS has no swap file, and Android swaps to zram. A hibernation image
+  takes locked pages too.
 
 ### 4. Native-only biometric gate
 
