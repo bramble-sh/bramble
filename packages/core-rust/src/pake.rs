@@ -28,7 +28,7 @@ const S_IN_BYTES: usize = 128;
 const PRS_INFO: &[u8] = b"bramble/pairing-pake/v1";
 /// No exchange outlives this, whether or not its session was ever closed: every start, finish and
 /// verify drops the older ones first.
-const MAX_AGE_MS: u64 = 10 * 60 * 1000;
+pub(crate) const MAX_AGE_MS: u64 = 10 * 60 * 1000;
 
 type HmacSha512 = Hmac<Sha512>;
 
@@ -174,12 +174,12 @@ fn purge(entries: &mut HashMap<u32, Entry>, now_ms: u64, max_age_ms: u64) {
 }
 
 #[cfg(all(target_arch = "wasm32", feature = "wasm"))]
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     js_sys::Date::now() as u64
 }
 
 #[cfg(not(all(target_arch = "wasm32", feature = "wasm")))]
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -384,9 +384,7 @@ pub fn pairing_pake_verify(session_id: u32, peer_tag_b64: String) -> Result<bool
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::handshake::{
-        close, enroll_start_initiator, enroll_start_responder, gen_keypair, read,
-    };
+    use crate::handshake::{close, enroll_pair, gen_keypair};
 
     fn hex(s: &str) -> Vec<u8> {
         (0..s.len())
@@ -517,19 +515,8 @@ mod tests {
         inviter_pub: String,
     }
 
-    /// A completed XXpsk3 enrollment session pair, joiner = initiator.
     fn pair() -> Pair {
-        let (j_priv, j_pub) = gen_keypair().unwrap();
-        let (i_priv, i_pub) = gen_keypair().unwrap();
-        let psk = [7u8; 32];
-        let (joiner, msg1) = enroll_start_initiator(&j_priv, &psk).unwrap();
-        let inviter = enroll_start_responder(&i_priv, &psk).unwrap();
-        let (msg2, done) = read(inviter, &msg1).unwrap();
-        assert!(!done);
-        let (msg3, done) = read(joiner, &msg2.unwrap()).unwrap();
-        assert!(done);
-        let (none, done) = read(inviter, &msg3.unwrap()).unwrap();
-        assert!(none.is_none() && done);
+        let ((joiner, j_pub), (inviter, i_pub)) = enroll_pair();
         Pair {
             joiner,
             inviter,

@@ -70,7 +70,13 @@ const MAX_HANDSHAKES: usize = 64;
 const MAX_SESSIONS: usize = 1024;
 
 fn insert_session(reg: &mut Registry, s: Session) -> u32 {
-    insert_bounded(reg, s, MAX_HANDSHAKES, MAX_SESSIONS, crate::pake::forget)
+    insert_bounded(reg, s, MAX_HANDSHAKES, MAX_SESSIONS, forget_session_state)
+}
+
+/// Drop what other modules keep for a session: its CPace exchange and its short-code key.
+fn forget_session_state(session_id: u32) {
+    crate::pake::forget(session_id);
+    crate::short_code_kem::forget(session_id);
 }
 
 fn insert_bounded(
@@ -255,7 +261,7 @@ fn decrypt(session_id: u32, ciphertext: &[u8]) -> Result<Vec<u8>, String> {
 
 pub(crate) fn close(session_id: u32) {
     registry().lock().unwrap().sessions.remove(&session_id);
-    crate::pake::forget(session_id);
+    forget_session_state(session_id);
 }
 
 // ---- enrollment handshake (Noise XXpsk3) ----
@@ -300,6 +306,24 @@ pub(crate) fn enroll_start_responder(local_priv: &[u8], psk: &[u8]) -> Result<u3
         .map_err(|e| format!("build enroll responder: {e}"))?;
     let mut reg = registry().lock().unwrap();
     Ok(insert_session(&mut reg, Session::Handshake(Box::new(hs))))
+}
+
+/// A completed enrollment, for the tests of what runs on one: (joiner, its public key) and
+/// (inviter, its public key), the joiner being the initiator.
+#[cfg(test)]
+pub(crate) fn enroll_pair() -> ((u32, Vec<u8>), (u32, Vec<u8>)) {
+    let (j_priv, j_pub) = gen_keypair().unwrap();
+    let (i_priv, i_pub) = gen_keypair().unwrap();
+    let psk = [7u8; 32];
+    let (joiner, msg1) = enroll_start_initiator(&j_priv, &psk).unwrap();
+    let inviter = enroll_start_responder(&i_priv, &psk).unwrap();
+    let (msg2, done) = read(inviter, &msg1).unwrap();
+    assert!(!done);
+    let (msg3, done) = read(joiner, &msg2.unwrap()).unwrap();
+    assert!(done);
+    let (none, done) = read(inviter, &msg3.unwrap()).unwrap();
+    assert!(none.is_none() && done);
+    ((joiner, j_pub), (inviter, i_pub))
 }
 
 // ---- browser link handshake (Noise XX, no PSK) ----
@@ -822,5 +846,22 @@ mod tests {
         let (m2, _) = read(inviter, &m1).unwrap();
         let (m3, _) = read(joiner, &m2.unwrap()).unwrap();
         assert!(read(inviter, &m3.unwrap()).is_err(), "wrong PSK must fail");
+    }
+
+    #[test]
+    fn an_evicted_session_drops_its_short_code_kem_key() {
+        use crate::short_code_kem::{holds_key, short_code_kem_keypair};
+        let ((j, _), _) = super::enroll_pair();
+        short_code_kem_keypair(j).unwrap();
+        // A scratch registry whose first handshake takes j's id, so the one past the bound evicts it.
+        let mut reg = Registry {
+            next: j,
+            sessions: HashMap::new(),
+        };
+        for _ in 0..=super::MAX_HANDSHAKES {
+            super::insert_session(&mut reg, handshake());
+        }
+        assert!(!reg.sessions.contains_key(&j));
+        assert!(!holds_key(j));
     }
 }
