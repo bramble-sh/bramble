@@ -14,7 +14,7 @@ export interface ShortCode {
 	relayUrl: string | null;
 }
 
-export const SHORT_CODE_ROOM_LABEL = "bramble/short-code/v1";
+export const SHORT_CODE_ROOM_LABEL = "bramble/short-code/v2";
 
 // The user's messages, in English: the app translates them where they surface (useVault).
 export const SHORT_CODE_LENGTH = "A short code has 16 digits.";

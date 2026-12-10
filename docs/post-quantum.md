@@ -1,7 +1,7 @@
 # Post-quantum protection in transit
 
-Status: design, not built (2026-12-09). Phases 1 and 2 ship together in the next release. Phase 1
-blocks it: it fixes the short pairing code (9c93d0eec), which is on main and unreleased.
+Status (2026-12-09): **Phase 1 built**, Phase 2 not yet. Both ship together in the next release,
+the first with the short pairing code (9c93d0eec).
 
 Someone who records Bramble's traffic today and has a quantum computer later can break X25519, the
 key agreement under every Noise handshake and every WebRTC DTLS session ("harvest now, decrypt
@@ -106,8 +106,9 @@ such as the internal beta AppImage, then never meets one after it, and both side
 reach your other device" instead of a misleading wrong-code error.
 
 **Cost.** The two frames grow by about 1.6 KB and 1.5 KB of base64, far below the 32 KiB Noise chunk
-and the relay's 64 KiB cap. ML-KEM's time is measured in the plan's first task. It should vanish
-next to the Argon2 already in the exchange.
+and the relay's 64 KiB cap. Key pair, seal and open each take about 0.4 ms in WASM and 0.25 ms
+natively on an Apple Silicon Mac, nothing next to the Argon2 already in the exchange. The WASM grows
+by about 25 KB gzipped (100 KB raw).
 
 ### Library and parameters
 
@@ -120,7 +121,7 @@ but its README says it "has never been independently audited".
 
 It is an optional dependency under the `wasm` and `native` features, like `snow`. So the scrub WASM
 doesn't carry it, and the AutoFill extensions, which build with `ffi` and so `native`, carry it
-unused as they carry `snow`. The version is pinned when it's added.
+unused as they carry `snow`. The version is pinned at 0.0.13.
 
 **ML-KEM-768**, NIST category 3: the set in TLS's X25519MLKEM768, OpenSSH's mlkem768x25519 and
 X-Wing. One set is compiled in, and Phase 3 uses the same one.

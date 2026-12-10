@@ -80,13 +80,21 @@ async function noiseAsJoiner(peer: PeerSession, wasm: FakeCourierWasm) {
 	return { sid: sessionId, pub: keys.publicKey };
 }
 
-async function sendPake(peer: PeerSession, wasm: FakeCourierWasm, sid: number, pub: string) {
+/** The joiner's opening frame. Without its key, it is what a build from before the seal sent. */
+async function sendPake(
+	peer: PeerSession,
+	wasm: FakeCourierWasm,
+	sid: number,
+	pub: string,
+	withKey = true,
+) {
+	const kem = withKey ? wasm.short_code_kem_keypair(sid) : undefined;
 	const message = wasm.pairing_pake_start(sid, SECRET, await shortCodeSalt(ROOM), pub, true);
 	await sendSecure(
 		peer.channel,
 		wasm,
 		sid,
-		JSON.stringify({ kind: "bramble/short-code/pake", message }),
+		JSON.stringify({ kind: "bramble/short-code/pake", message, kem }),
 	);
 }
 
@@ -333,13 +341,76 @@ describe("short-code courier", () => {
 			JSON.stringify({ kind: "bramble/short-code/answer", message, confirm }),
 		);
 		await recv();
+		const sealed = wasm.short_code_kem_seal(sid, hello.kem, "nope");
 		await sendSecure(
 			peer.channel,
 			wasm,
 			sid,
-			JSON.stringify({ kind: "bramble/short-code/code", pairingCode: "nope" }),
+			JSON.stringify({ kind: "bramble/short-code/code", ...sealed }),
 		);
 		await expect(joiner.result).rejects.toThrow(MISMATCH);
+	});
+
+	it("the full code never crosses in the clear", async () => {
+		const { room, serve, claim } = setup();
+		const inviter = await serve();
+		await expect(claim().result).resolves.toBe(inviter.pairingCode);
+		const handed = inviter.wasm.handshake_encrypt.mock.calls.map((c) => c[1]);
+		expect(handed.length).toBeGreaterThan(0);
+		expect(handed.join("\n")).not.toContain(inviter.pairingCode);
+		expect(room.sent.join("\n")).not.toContain(inviter.pairingCode);
+	});
+
+	it("a pake frame without a key is ignored and not counted", async () => {
+		const { room, serve, fakeWasm } = setup();
+		const inviter = await serve();
+		const peer = await room.raw().next();
+		const wasm = fakeWasm();
+		const { sid, pub } = await noiseAsJoiner(peer, wasm);
+		await sendPake(peer, wasm, sid, pub, false);
+		await vi.waitFor(() => expect(inviter.wasm.handshake_close).toHaveBeenCalled());
+		expect(inviter.wasm.pairing_pake_start).not.toHaveBeenCalled();
+		expect(inviter.ev.wrong).toEqual([]);
+	});
+
+	it("a key the seal refuses is ignored and not counted", async () => {
+		const { room, serve, fakeWasm } = setup();
+		const inviter = await serve();
+		inviter.wasm.short_code_kem_seal.mockImplementationOnce(() => {
+			throw new Error("short code: bad key");
+		});
+		const peer = await room.raw().next();
+		const wasm = fakeWasm();
+		const { sid, pub } = await noiseAsJoiner(peer, wasm);
+		await sendPake(peer, wasm, sid, pub);
+		await vi.waitFor(() => expect(inviter.wasm.handshake_close).toHaveBeenCalled());
+		expect(inviter.wasm.pairing_pake_start).not.toHaveBeenCalled();
+		expect(inviter.ev.wrong).toEqual([]);
+	});
+
+	it("a code frame that doesn't open reads as a wrong code", async () => {
+		const { serve, claim } = setup();
+		await serve();
+		const joiner = claim();
+		joiner.wasm.short_code_kem_open.mockImplementationOnce(() => {
+			throw new Error("short code: seal does not open");
+		});
+		await expect(joiner.result).rejects.toThrow(MISMATCH);
+	});
+
+	it("a joiner whose own keypair fails reads as unreachable", async () => {
+		vi.useFakeTimers();
+		const { serve, claim } = setup();
+		const inviter = await serve();
+		const joiner = claim();
+		joiner.wasm.short_code_kem_keypair.mockImplementation(() => {
+			throw new Error("rng: unavailable");
+		});
+		const result = expect(joiner.result).rejects.toThrow(UNREACHABLE);
+		await vi.waitFor(() => expect(joiner.wasm.short_code_kem_keypair).toHaveBeenCalled());
+		await vi.advanceTimersByTimeAsync(CLAIM_TIMEOUT_MS);
+		await result;
+		expect(inviter.ev.wrong).toEqual([]);
 	});
 
 	it("says it couldn't reach the other device when nobody answers", async () => {

@@ -147,8 +147,9 @@ X25519 does carry data in three places (`core-rust/src/handshake.rs`):
   transport keys that mix in the 32-byte PSK from the pairing code. Paired by QR code
   or full code, the PSK never crosses the network, so a recorded enrollment cannot be
   decrypted later without the code. Paired by short code, the full code crosses inside
-  the courier with X25519 alone around it, so a recording of both could be decrypted
-  later. Unreleased; Phase 1 of [post-quantum.md](post-quantum.md) fixes it first.
+  the courier sealed to a one-time ML-KEM-768 key as well as under X25519, so a
+  recording of both can't be decrypted later either (Phase 1 of
+  [post-quantum.md](post-quantum.md)).
 - **Ongoing P2P sync** (Noise KK, no PSK, inside DTLS, which is also classical).
   Relay-forwarded frames are also sealed under the group key, so only direct WebRTC
   sessions rest on X25519 alone. Entries inside are already sealed under the VEK, but

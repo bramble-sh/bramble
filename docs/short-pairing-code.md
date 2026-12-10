@@ -1,8 +1,8 @@
 # Short pairing code (design)
 
-Status (2026-12-09): **built, on main, unreleased.** Not yet safe from a recording broken later by a
-quantum computer: Phase 1 of [post-quantum.md](post-quantum.md) seals the full code with ML-KEM
-before the first release.
+Status (2026-12-09): **built, on main, unreleased.** The full code crosses sealed with ML-KEM-768 as
+well as Noise, so a recording broken later by a quantum computer doesn't open it (Phase 1 of
+[post-quantum.md](post-quantum.md)).
 Tested in unit tests, against the real WASM, and end to end with two browsers over a local relay.
 Owed by hand on devices: a Mac to a Linux laptop on the hosted relay, a phone inviting a laptop, a
 self-hosted relay (the code ends in `@ host`), and the Argon2 wait on a phone inviter.
@@ -83,7 +83,7 @@ The short code is a courier for the full code. Nothing about enrollment changes 
 2. **Joiner.** Parses the code, checks the check digit, and joins the same room on the default
    relay or the suffix's.
 3. **Meeting.** The room key is `SHA-256("bramble/short-code/room/v1" || room number)`, under the
-   room label `bramble/short-code/v1`. The room key is public, so signalling in this room is
+   room label `bramble/short-code/v2`. The room key is public, so signalling in this room is
    readable by anyone who knows the number, which is why the room is **relay-only** (below).
 4. **Noise.** The joiner opens XXpsk3 with the existing `handshake_enroll_initiator`, the inviter
    answers with `handshake_enroll_responder`. Both use **throwaway static keys** from
@@ -96,18 +96,25 @@ The short code is a courier for the full code. Nothing about enrollment changes 
    `SHA-256("bramble/short-code/salt/v1" || room number)` as the salt. Its session id is the Noise
    handshake hash and both throwaway keys go into its channel identifier, so a verified tag means
    the peer on **this** session knows the secret.
-6. **Order.** Joiner sends its CPace message. Inviter answers with its message and its tag. The
-   joiner checks that tag and stops on a mismatch. Otherwise it sends its own tag. The inviter
-   checks it, and only then sends the full code, sealed with `handshake_encrypt`. The joiner
-   answers with a sealed receipt and both close the session. A joiner whose check fails sends a
+6. **Order.** Joiner makes a one-time ML-KEM-768 key pair on the session
+   (`short_code_kem_keypair`) and sends its CPace message with the encapsulation key:
+   `{ kind: "bramble/short-code/pake", message, kem }`. The inviter seals the full code to that key
+   (`short_code_kem_seal`) before running CPace, so a key the seal refuses costs no Argon2 and no
+   try, and answers with its message and its tag. The joiner checks that tag and stops on a
+   mismatch. Otherwise it sends its own tag. The inviter checks it, and only then sends the sealed
+   code, `{ kind: "bramble/short-code/code", kem, sealed }`, inside the Noise session. The joiner
+   opens it (`short_code_kem_open`), answers with a sealed receipt, and both close the session. A joiner whose check fails sends a
    mismatch notice and closes, so the inviter counts the try at once. Closing straight after the
    last frame relies on the mesh's `stop()` letting frames still being sealed reach the relay;
    before it did, both the notice and the receipt were lost on the relay transport.
 7. **Then as today.** The joiner calls `startJoin` with the full code: pinned inviter key,
    XXpsk3 with the invite's PSK, the master-password exchange, the symbols, Approve.
 
-No Rust change and no new binding: every export above already exists on all three hosts (WASM in
-the extension and the desktop webview, uniffi on iOS and Android, the desktop's `sync_crypto`).
+Every export above but the seal already existed on all three hosts (WASM in the extension and the
+desktop webview, uniffi on iOS and Android, the desktop's `sync_crypto`). The seal is
+`packages/core-rust/src/short_code_kem.rs`, keyed by the Noise session like CPace: its key is
+HKDF-SHA256 of the ML-KEM shared secret, salted with the handshake hash, so a seal made on another
+session doesn't open, and the decapsulation key never leaves the core.
 `pairing_pake_start` stretches the password with Argon2 first, which a short-code PAKE doesn't
 need. It costs the inviter about the same as the password exchange already does, and is accepted
 so as not to touch the core.
@@ -162,7 +169,8 @@ Rules the build must keep:
 1. **The secret digits go into CPace and nowhere else.** No room id, PSK, hash, MAC or encryption
    key is ever derived from them. Hashing a short code into something sent is how the browser
    link's code became crackable offline ([pairing-hardening.md](pairing-hardening.md), item 4).
-2. **The full code leaves the inviter only on a session whose CPace tag verified.**
+2. **The full code leaves the inviter only on a session whose CPace tag verified,** sealed to the
+   ML-KEM key the joiner sent on that session.
 3. **Throwaway keys.** The courier session never uses a device's sync key, so a room squatter
    learns nothing that lasts (compare item 3 in [pairing-hardening.md](pairing-hardening.md)).
 4. **Relay-only,** so a room squatter sees no IP addresses.
@@ -176,6 +184,7 @@ Rules the build must keep:
 | Someone who reads the short code while the invite is live | What reading the full code gives today: still stopped by the master-password exchange, the symbols and Approve |
 | Someone squatting room numbers | Can use up an invite's tries (denial of service), can't get in. The same class as a relay refusing service |
 | Someone who finds the code in a chat later | Nothing: it died with its invite |
+| Someone who records the exchange and breaks X25519 later, with a quantum computer | Not the full code, which crossed sealed with ML-KEM-768. At most the secret digits, which died with the invite |
 | A fake inviter in the room | One guess per joiner attempt, and the full code it would need to hand over is its own, which fails the master-password exchange |
 
 What gets better, beyond typing: the group key and the invite PSK stop appearing on screens, in
@@ -213,8 +222,9 @@ screen".
 
 The full code, the QR and the enrollment protocol are untouched, so there is no downgrade to
 worry about: the short code only ever leads to the path every client already runs. The courier
-protocol is versioned by its room label and domain strings (`/v1`). A change bumps them, and an
-old joiner then finds an empty room and times out with the message above.
+protocol is versioned by its room label and domain strings. A change bumps them, and an old joiner
+then finds an empty room and times out with the message above. The ML-KEM seal bumped the room
+label to `/v2`, so a beta from before it and a build with it don't meet.
 
 ## Where it changes
 
@@ -236,8 +246,11 @@ old joiner then finds an empty room and times out with the message above.
   neighbour swap caught by the check digit; the courier over in-memory channels (right code, wrong
   code, a peer that leaves after the answer, cap, one at a time, a joiner waiting its turn, at
   most 4 peers, stall, two inviters in one room,
-  rule 1 checked by asserting no sent frame contains or depends on the secret); the courier again
-  with the real WASM core, as `enroll-pin.integration.test.ts` does for enrollment.
+  rule 1 checked by asserting no sent frame contains or depends on the secret, the full code
+  checked the same way against everything the inviter hands its Noise session, a frame without a
+  key, a key the seal refuses, a seal that doesn't open); the courier again with the real WASM
+  core, as `enroll-pin.integration.test.ts` does for enrollment. The seal's own tests are in
+  `short_code_kem.rs`.
 - Mesh: a `relayOnly` session sends no offer, answer or candidate and makes no ICE request.
 - e2e (sync suite, local relay, so the suffix path runs): two extension peers pair by short code; a
   wrong code then the right one; five wrong codes withdraw the short code and the QR still works.

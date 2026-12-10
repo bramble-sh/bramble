@@ -61,9 +61,16 @@ export const MAX_SERVED_PEERS = 4;
 const RECEIPT_TIMEOUT_MS = 5_000;
 
 const RECEIVED = "bramble/short-code/received";
+/** ML-KEM-768's encapsulation key and ciphertext, in base64. */
+const EK_B64_LENGTH = 1580;
+const KEM_B64_LENGTH = 1452;
 
 const FrameSchema = z.discriminatedUnion("kind", [
-	z.object({ kind: z.literal("bramble/short-code/pake"), message: z.string().min(1) }),
+	z.object({
+		kind: z.literal("bramble/short-code/pake"),
+		message: z.string().min(1),
+		kem: z.string().length(EK_B64_LENGTH),
+	}),
 	z.object({
 		kind: z.literal("bramble/short-code/answer"),
 		message: z.string().min(1),
@@ -71,7 +78,11 @@ const FrameSchema = z.discriminatedUnion("kind", [
 	}),
 	z.object({ kind: z.literal("bramble/short-code/confirm"), confirm: z.string().min(1) }),
 	z.object({ kind: z.literal("bramble/short-code/mismatch") }),
-	z.object({ kind: z.literal("bramble/short-code/code"), pairingCode: z.string().min(1) }),
+	z.object({
+		kind: z.literal("bramble/short-code/code"),
+		kem: z.string().length(KEM_B64_LENGTH),
+		sealed: z.string().min(1),
+	}),
 ]);
 type Frame = z.infer<typeof FrameSchema>;
 
@@ -180,7 +191,10 @@ export async function serveShortCode(opts: ServeShortCodeOptions): Promise<Stopp
 				typeof frame === "string" ? frame : JSON.stringify(frame),
 			);
 		const hello = parseFrame(await recv());
-		if (hello?.kind !== "bramble/short-code/pake" || finished) return;
+		if (hello?.kind !== "bramble/short-code/pake") return;
+		// Sealed now, sent only to a joiner that proves the code. A key the seal refuses costs nothing.
+		const sealed = await wasm.short_code_kem_seal(sid, hello.kem, opts.pairingCode);
+		if (finished) return;
 		// From here the peer costs an Argon2 and, once answered, can test a guess against our tag,
 		// so this counts unless it verifies.
 		outcome.spent = true;
@@ -193,7 +207,7 @@ export async function serveShortCode(opts: ServeShortCodeOptions): Promise<Stopp
 		if (!(await wasm.pairing_pake_verify(sid, reply.confirm)) || finished) return;
 		outcome.verified = true;
 		finished = true;
-		await send({ kind: "bramble/short-code/code", pairingCode: opts.pairingCode });
+		await send({ kind: "bramble/short-code/code", kem: sealed.kem, sealed: sealed.sealed });
 		await withTimeout(recv(), RECEIPT_TIMEOUT_MS, "receipt").catch(() => {});
 		opts.onClaimed();
 		room.stop();
@@ -306,8 +320,9 @@ export function claimShortCode(opts: ClaimShortCodeOptions): Promise<string> {
 						id,
 						typeof frame === "string" ? frame : JSON.stringify(frame),
 					);
+				const kem = await wasm.short_code_kem_keypair(id);
 				const message = await wasm.pairing_pake_start(id, code.secret, salt, keys.publicKey, true);
-				await send({ kind: "bramble/short-code/pake", message });
+				await send({ kind: "bramble/short-code/pake", message, kem });
 				// The inviter may be serving another device first, so this waits as long as the claim.
 				const answer = parseFrame(await recv(CLAIM_TIMEOUT_MS));
 				if (answer?.kind !== "bramble/short-code/answer") return null;
@@ -319,13 +334,15 @@ export function claimShortCode(opts: ClaimShortCodeOptions): Promise<string> {
 				await send({ kind: "bramble/short-code/confirm", confirm });
 				const delivered = parseFrame(await recv());
 				if (delivered?.kind !== "bramble/short-code/code") return "failed";
+				let pairingCode: string;
 				try {
-					decodePairingCode(delivered.pairingCode);
+					pairingCode = await wasm.short_code_kem_open(id, delivered.kem, delivered.sealed);
+					decodePairingCode(pairingCode);
 				} catch {
 					return "failed";
 				}
 				await send(RECEIVED);
-				return delivered.pairingCode;
+				return pairingCode;
 			} catch (e) {
 				opts.report(`short code: ${(e as Error).message}`);
 				return null;

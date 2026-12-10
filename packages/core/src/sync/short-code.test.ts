@@ -5,6 +5,7 @@ import {
 	formatShortCode,
 	mintShortCode,
 	parseShortCode,
+	SHORT_CODE_ROOM_LABEL,
 	type ShortCode,
 	ShortCodeError,
 	shortCodeNoisePsk,
@@ -96,6 +97,10 @@ describe("short code", () => {
 
 	it("leaves a full pairing code alone", () => {
 		expect(parseShortCode("bramble-pair-1.eyJ2IjoxfQ==")).toBeNull();
+	});
+
+	it("short codes meet in the v2 room", () => {
+		expect(SHORT_CODE_ROOM_LABEL).toBe("bramble/short-code/v2");
 	});
 
 	it("derives the room's public values from the room number alone", async () => {
