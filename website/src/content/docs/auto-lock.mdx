@@ -20,6 +20,8 @@ keywords:
   - Until app closes
   - lock on sleep
   - lock when computer locks
+  - Lock when the screen locks
+  - lock when switching user
   - lock shortcut
   - lock hotkey
   - Lock Bramble
@@ -75,7 +77,7 @@ Time Bramble spends in the background counts as inactivity. With **5 minutes**, 
 </div>
 <div slot="desktop">
 
-Typing, clicking or scrolling in Bramble or its quick-access panel restarts the timer, and so does filling a page through a linked browser.
+Typing, clicking or scrolling in Bramble or its quick-access panel restarts the timer<Until commit="105f951c" on="desktop">, and so does filling a page through a linked browser</Until>.
 
 Time your computer spends asleep counts as inactivity.
 
@@ -95,6 +97,11 @@ To stay unlocked through screen locks, choose **Until browser closes** and turn 
 <div slot="mobile">
 
 Locking your phone counts as leaving Bramble. With **Immediate**, your vault locks. With a timeout, the time keeps counting.
+
+</div>
+<div slot="desktop">
+
+<Since commit="a01d51e8" on="desktop">**Lock when the screen locks** is in **Settings → General** and is on by default. It locks your vault when your computer locks, sleeps or switches to another user, whatever the timeout. To stay unlocked through these, choose **Until Bramble quits** and turn this off.</Since><Until commit="a01d51e8" on="desktop">Your vault locks after your timeout, and the time your computer is locked or asleep counts toward it.</Until>
 
 </div>
 </PlatformTabs>
