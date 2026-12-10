@@ -405,3 +405,26 @@ describe("parseOnePassword: identities", () => {
 		});
 	});
 });
+
+describe("parseOnePassword at scale", () => {
+	it("keeps each of many URLs once, in order, in linear time", () => {
+		const urls = Array.from({ length: 100_000 }, (_, i) => ({ url: `https://h${i}.example` }));
+		const file = pux(
+			items({
+				categoryUuid: "001",
+				overview: { title: "Many", url: "https://h1.example", urls },
+				details: { loginFields: [{ designation: "password", value: "pw" }] },
+			}),
+		);
+		const started = performance.now();
+		const res = parseOnePassword(file);
+		expect(performance.now() - started).toBeLessThan(3000);
+		const login = res.imported[0] as { urls?: string[] };
+		expect(login.urls).toHaveLength(100_000);
+		expect(login.urls?.slice(0, 3)).toEqual([
+			"https://h1.example",
+			"https://h0.example",
+			"https://h2.example",
+		]);
+	});
+});

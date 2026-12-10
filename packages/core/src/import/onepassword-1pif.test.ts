@@ -545,3 +545,60 @@ describe("1pif identities", () => {
 		expect(parseOnePassword(pif(record)).imported[0]?.type).toBe("note");
 	});
 });
+
+describe("1pif at scale", () => {
+	const login = (over: object) => ({
+		uuid: "U1",
+		typeName: "webforms.WebForm",
+		title: "Big",
+		secureContents: {
+			fields: [{ name: "password", type: "P", value: "pw", designation: "password" }],
+		},
+		...over,
+	});
+
+	it("keeps each of many URLs once, in order, in linear time", () => {
+		const URLs = Array.from({ length: 100_000 }, (_, i) => ({ url: `https://h${i}.example` }));
+		const text = pif(login({ location: "https://h1.example", secureContents: { URLs } }));
+		const started = performance.now();
+		const res = parseOnePassword(strToU8(text));
+		expect(performance.now() - started).toBeLessThan(3000);
+		const urls = (res.imported[0] as { urls?: string[] }).urls;
+		expect(urls).toHaveLength(100_000);
+		expect(urls?.slice(0, 3)).toEqual([
+			"https://h0.example",
+			"https://h1.example",
+			"https://h2.example",
+		]);
+	});
+
+	it("walks a deep folder chain in time linear in its depth", () => {
+		const depth = 40_000;
+		const chain = Array.from({ length: depth }, (_, i) => ({
+			uuid: `F${i}`,
+			typeName: "system.folder.Regular",
+			title: `L${i}`,
+			...(i > 0 ? { folderUuid: `F${i - 1}` } : {}),
+		}));
+		const logins = Array.from({ length: 64 }, (_, i) =>
+			login({ uuid: `U${i}`, folderUuid: `F${depth - 1}` }),
+		);
+		const text = pif(...chain, ...logins);
+		const started = performance.now();
+		const res = parseOnePassword(strToU8(text));
+		expect(performance.now() - started).toBeLessThan(3000);
+		expect(res.imported).toHaveLength(64);
+		expect(res.imported[63]?.tags?.slice(0, 3)).toEqual(["L0", "L1", "L2"]);
+	}, 30_000);
+
+	it("gathers many files on one item in linear time", () => {
+		const files: Record<string, Uint8Array> = { "data.1pif": strToU8(pif(login({}))) };
+		for (let i = 0; i < 40_000; i++) files[`attachments/U1/f${i}.txt`] = strToU8("x");
+		const zip = zipSync(files);
+		const started = performance.now();
+		const res = parseOnePassword(zip);
+		expect(performance.now() - started).toBeLessThan(2000);
+		expect(res.attachments).toHaveLength(40_000);
+		expect(res.attachments?.slice(0, 2).map((a) => a.name)).toEqual(["f0.txt", "f1.txt"]);
+	}, 30_000);
+});

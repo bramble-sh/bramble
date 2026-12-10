@@ -316,9 +316,9 @@ function folderPaths(folders: Folders): (uuid: string) => string[] {
 		const seen = new Set<string>();
 		for (let f = byId.get(uuid); f?.uuid && !seen.has(f.uuid); f = byId.get(f.parent_uuid ?? "")) {
 			seen.add(f.uuid);
-			path.unshift(f.title ?? "");
+			path.push(f.title ?? "");
 		}
-		return path;
+		return path.reverse();
 	};
 }
 

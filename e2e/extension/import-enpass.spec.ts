@@ -40,3 +40,43 @@ test("imports an Enpass .json export end to end", async ({ context, extensionId 
 	await search.fill("#clients");
 	await expect(popup.getByText("1 item", { exact: true })).toBeVisible();
 });
+
+test("a deep folder chain reaches the preview at once", async ({ context, extensionId }) => {
+	// 64 items at the bottom of an 80,000-folder chain: each item's tags walk the whole chain.
+	// Built a level at a time from the front, that took 19 s here; walked once and turned round,
+	// under 2.
+	const depth = 80_000;
+	const folders = Array.from({ length: depth }, (_, i) => ({
+		uuid: `f${i}`,
+		parent_uuid: i === 0 ? "" : `f${i - 1}`,
+		title: `L${i}`,
+	}));
+	const items = Array.from({ length: 64 }, (_, i) => ({
+		uuid: `u${i}`,
+		title: `Deep ${i}`,
+		category: "login",
+		template_type: "login.default",
+		trashed: 0,
+		archived: 0,
+		folders: [`f${depth - 1}`],
+		fields: [
+			{ type: "password", label: "Password", value: "pw", sensitive: 1, deleted: 0, uid: 1 },
+		],
+	}));
+
+	const page = await context.newPage();
+	await createVault(page, extensionId);
+	await page.goto(`${optionsUrl(extensionId)}?screen=import`);
+	const card = page
+		.locator("label")
+		.filter({ hasText: /Enpass/ })
+		.first();
+	await card.locator('input[type="file"]').setInputFiles({
+		name: "deep.json",
+		mimeType: "application/json",
+		buffer: Buffer.from(JSON.stringify({ folders, items })),
+	});
+	await expect(page.getByRole("button", { name: /Import 64 items/i })).toBeVisible({
+		timeout: 6_000,
+	});
+});
