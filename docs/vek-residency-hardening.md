@@ -57,7 +57,7 @@ a crossing rather than changing its type.
 | --- | --- | --- | --- | --- |
 | 1 | Stop returning unused VEKs | Mobile plugin + Tauri commands for `generateVek` / `rotateVek` resolve with nothing | ~1 hour | Two crossings, no behaviour change |
 | 2 | Android manifest hardening | `android:memtagMode="sync"`; decide `allowBackup` | ~1 hour + one device check | Nothing about residency; MTE coverage of native code |
-| 3 | Non-dumpable Linux app | `PR_SET_DUMPABLE=0` in the Tauri app on Linux, after its one portal read; `load_vek` writes in place | ~half a day + a GNOME and KDE check | Same-user reads of the open VEK and core dumps on Linux; the stack copy `load_vek` leaves |
+| 3 | Non-dumpable Linux app | `PR_SET_DUMPABLE=0` in the Tauri app on Linux, after one portal read over GTK's D-Bus connection; `load_vek` writes in place | ~half a day + a GNOME, KDE and Flatpak check | Same-user reads of the open VEK and core dumps on Linux; the stack copy `load_vek` leaves |
 | 4 | Native-only biometric gate | Arm and unlock the OS-gated cache inside the native plugins; JS only triggers | ~1.5 to 2 days incl. device testing on both platforms | The most frequent crossing (twice per iOS unlock) |
 | 5 | Enrollment without a JS copy | Session-scoped VEK holder in Rust + the VEK as its own Noise frame | 1 to 1.5 weeks; protocol change; coordinated release | The last avoidable crossing |
 
@@ -97,17 +97,26 @@ free of `unsafe`:
   `/proc/<pid>/mem` (Yama blocks both only where `ptrace_scope` is 1 or more), and the kernel
   writes no core dump for it. `execve` resets the flag, so the WebKit web process, which holds the
   decrypted entries the page shows, is not covered.
-- **It shuts the app out of the desktop portal.** xdg-desktop-portal identifies a caller by
-  opening `/proc/<pid>/root`, which a non-dumpable process denies, and refuses rather than guess.
-  Measured 2026-12-10 on Debian trixie (xdg-desktop-portal 1.20.3, GTK backend): with the caller
-  non-dumpable, `Settings.ReadOne` and `NetworkMonitor.GetAvailable` both failed with "Portal
-  operation not allowed: Unable to open /proc/<pid>/root", while `SettingChanged` still arrived.
-  Our one portal call is the text size (`display.rs`), which each page asks for on load. So read
-  it once at setup, serve `display_settings` from that value, keep it current from
-  `SettingChanged`, and go non-dumpable right after the read, in any case before the first unlock.
-  A later feature that needs a portal method (Wayland global shortcuts, say) has to call it from
-  another process. GTK and WebKitGTK may call portals from the app process themselves: check dark
-  mode and the file dialogs on GNOME and KDE.
+- **It shuts the app out of the desktop portal, except on connections the portal already knows.**
+  xdg-desktop-portal identifies a caller by opening `/proc/<pid>/root`, which a non-dumpable
+  process denies, and refuses rather than guess, but it remembers each D-Bus connection it has
+  identified. Measured 2026-12-10 on Debian trixie (xdg-desktop-portal 1.20.3, GTK backend): a
+  connection that made one call before the switch kept working after it, `FileChooser.OpenFile`
+  included. A new connection, or a process that switched before its first call, got "Portal
+  operation not allowed: Unable to open /proc/<pid>/root" on every call tried (`Settings`,
+  `NetworkMonitor`, `FileChooser`). `SettingChanged` still arrived.
+- **So the one read before the switch goes over GTK's connection.** Our own portal call is the
+  text size (`display.rs`), asked for on each page load over a new zbus connection. Read it once
+  at setup instead, through gio's shared session bus (`gio::bus_get_sync`; gio is already in the
+  tree through Tauri), serve `display_settings` from that value, keep it current from
+  `SettingChanged`, and go non-dumpable right after, in any case before the first unlock. In the
+  Flatpak, GTK opens every file picker (attachments, imports, save dialogs) through the portal,
+  from the app process and on that shared connection, so without this they stop opening. Native
+  packages use GTK's own dialog unless `GTK_USE_PORTAL=1` is set.
+- This leans on the portal's memory: if xdg-desktop-portal restarts while the app runs, the
+  Flatpak's file pickers stop until the app restarts too. A later feature that needs a portal
+  method (Wayland global shortcuts, say) uses the same connection or calls from another process.
+  Check dark mode and the file pickers on GNOME and KDE, in the Flatpak as well.
 - `load_vek` writes the key straight into the slot (`Option::insert`, then copy) instead of
   moving a stack `Zeroizing` in: a move leaves the source bytes behind, unwiped.
 
