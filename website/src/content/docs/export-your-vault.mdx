@@ -35,6 +35,7 @@ keywords:
   - Export selection (.bramble)
   - Select items
   - Password for the file
+  - Use this password anyway
   - Export isn't available here.
   - An attachment hasn't reached this device yet
   - Those passwords don't match.
@@ -84,9 +85,9 @@ Use this to move to another password manager, or to read your vault without Bram
 
 1. Open **Settings → Backups**. Next to **Export as KeePass**, choose **Export**.
 2. Type a **Password for the file** and **Confirm password**, then choose **Export**.
-3. Save the file.
+3. Save the file.<Since commit="d0bee048"> Then choose **Done**.</Since>
 
-The file's password is separate from your master password. Bramble doesn't keep a copy, so without it nobody can open the file.
+The file's password is separate from your master password. Bramble doesn't keep a copy, so without it nobody can open the file.<Since commit="d0bee048"> It needs at least 8 characters, and a weak one needs **Use this password anyway**. Delete the file once you're done with it: anyone who gets a copy can keep guessing its password.</Since>
 
 KeePass has only one kind of entry, so a few things change on the way:
 
@@ -107,9 +108,9 @@ Use this to move some entries to another vault.<Since commit="1b8a23ac"> For a v
 1. In your vault list, choose the **Select items** button next to the item count. On a phone, you can also press and hold an entry.
 2. Tick the entries you want, or choose **Select all**.
 3. Open **Actions** and choose **Export selection**.
-4. Pick a password for the file and choose **Export**.
+4. Pick a password for the file and choose **Export**.<Since commit="d0bee048"> It needs at least 8 characters. Then choose **Done**.</Since>
 
-To bring the entries into another vault, open **Settings → Backups** in that vault and choose **Import** next to **Import a backup**.
+To bring the entries into another vault, open **Settings → Backups** in that vault and choose **Import** next to **Import a backup**.<Since commit="d0bee048"> Delete the file once they're in.</Since>
 
 ## Send to another app (iPhone)
 
