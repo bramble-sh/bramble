@@ -136,7 +136,7 @@ test("flipping it off deletes the card, and says so", async ({ page }) => {
 for (const [state, line, button] of [
 	[
 		"retrying",
-		"Your card couldn't be charged. It will be tried again before the mailbox ends.",
+		"Your card couldn't be charged. Trying again before the mailbox ends.",
 		"Use another card",
 	],
 	[

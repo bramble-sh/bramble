@@ -447,12 +447,10 @@ describe("the mailbox card", () => {
 		expect(screen.queryByRole("button", { name: "Stop using the mailbox" })).toBeNull();
 	});
 
-	it("a card that couldn't be charged says it's tried again before the end", () => {
+	it("a card that couldn't be charged says it's trying again before the end", () => {
 		show(expiry({ renewal: { months: 12, state: "retrying", renewsOn: ENDS } }));
 		expect(
-			screen.getByText(
-				"Your card couldn't be charged. It will be tried again before the mailbox ends.",
-			),
+			screen.getByText("Your card couldn't be charged. Trying again before the mailbox ends."),
 		).toBeTruthy();
 		expect(screen.getByText("Mailbox active until Dec 8, 2026")).toBeTruthy();
 		expect(screen.getByRole("link", { name: /Manage auto-renew/ })).toBeTruthy();

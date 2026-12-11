@@ -212,7 +212,7 @@ test("after paying, the page waits for the time to land", async ({ page }) => {
 	expect(asked).toBeGreaterThan(1);
 	// More time on a number already in use: shown again, with nothing to set up.
 	await expect(page.getByText(NUMBER, { exact: true })).toBeVisible();
-	await expect(page.getByText(/nothing to change in Bramble/)).toBeVisible();
+	await expect(page.getByText(/see the new date on their next sync/)).toBeVisible();
 	await expect(page.getByRole("heading", { name: "What to do next" })).toBeHidden();
 });
 
@@ -342,8 +342,12 @@ test("Sign out forgets the number here and deletes nothing", async ({ page }) =>
 test("Delete account asks first, and Keep it changes nothing", async ({ page }) => {
 	await fromApp(page);
 	await page.getByRole("button", { name: "Delete account" }).click();
-	await expect(page.getByText(/Delete this account\? Any active months are lost/)).toBeVisible();
-	await expect(page.getByText(/Your vault isn't\s+affected/)).toBeVisible();
+	await expect(
+		page.getByText(/Delete this account\? The months left on it are lost/),
+	).toBeVisible();
+	await expect(
+		page.getByText(/stop syncing through\s+the mailbox\. This can't be undone\./),
+	).toBeVisible();
 	expect(callsTo("/v1/accounts/delete")).toHaveLength(0);
 	await page.getByRole("button", { name: "Keep it" }).click();
 	await expect(page.getByRole("button", { name: "Yes, delete" })).toBeHidden();
@@ -547,8 +551,6 @@ test("back from a crypto payment, the page says the time lands once it confirms"
 	services.status = () => ({ code: 200, body: PAID });
 	await page.goto("/account/paid?via=crypto");
 	await page.clock.runFor(35_000);
-	await expect(
-		page.getByText(/once the payment confirms, which can take up to an hour/),
-	).toBeVisible();
+	await expect(page.getByText(/Your account will update within an hour/)).toBeVisible();
 	await expect(page.getByText(NUMBER, { exact: true })).toBeVisible();
 });

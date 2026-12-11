@@ -7890,8 +7890,12 @@ msgstr "Votre navigateur demandera l’autorisation de communiquer avec l’appl
 #~ msgstr "Votre carte n’a pas pu être débitée. Bramble effectuera une nouvelle tentative avant la fin de votre période."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Your card couldn't be charged. It will be tried again before the mailbox ends."
-msgstr "Votre carte n’a pas pu être débitée. Une nouvelle tentative sera effectuée avant que la boîte aux lettres n’expire."
+#~ msgid "Your card couldn't be charged. It will be tried again before the mailbox ends."
+#~ msgstr "Votre carte n’a pas pu être débitée. Une nouvelle tentative sera effectuée avant que la boîte aux lettres n’expire."
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Your card couldn't be charged. Trying again before the mailbox ends."
+msgstr "Votre carte n’a pas pu être débitée. Nouvelle tentative avant l’expiration de la boîte aux lettres."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card needs attention"

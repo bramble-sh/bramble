@@ -82,9 +82,7 @@ export function MailboxExpiryCard({
 			)}
 			{renewal?.state === "retrying" && (
 				<p className="pr-6 text-sm">
-					<Trans>
-						Your card couldn't be charged. It will be tried again before the mailbox ends.
-					</Trans>
+					<Trans>Your card couldn't be charged. Trying again before the mailbox ends.</Trans>
 				</p>
 			)}
 			{renewal?.state === "stopped" && (

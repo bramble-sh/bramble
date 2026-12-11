@@ -7890,7 +7890,11 @@ msgstr "Su navegador le pedirá permiso para comunicarse con la aplicación de e
 #~ msgstr "No se pudo realizar el cargo a su tarjeta. Bramble lo intentará de nuevo antes de que finalice su período."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Your card couldn't be charged. It will be tried again before the mailbox ends."
+#~ msgid "Your card couldn't be charged. It will be tried again before the mailbox ends."
+#~ msgstr "No se pudo realizar el cargo a su tarjeta. Se intentará de nuevo antes de que finalice el buzón."
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Your card couldn't be charged. Trying again before the mailbox ends."
 msgstr "No se pudo realizar el cargo a su tarjeta. Se intentará de nuevo antes de que finalice el buzón."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx

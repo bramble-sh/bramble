@@ -7878,7 +7878,11 @@ msgstr "আপনার ব্রাউজার ডেস্কটপ অ্য
 #~ msgstr "আপনার কার্ড থেকে চার্জ করা যায়নি। আপনার মেয়াদ শেষ হওয়ার আগে Bramble আবার চেষ্টা করবে।"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Your card couldn't be charged. It will be tried again before the mailbox ends."
+#~ msgid "Your card couldn't be charged. It will be tried again before the mailbox ends."
+#~ msgstr "আপনার কার্ডে চার্জ করা যায়নি। মেইলবক্সের মেয়াদ শেষ হওয়ার আগে পুনরায় চেষ্টা করা হবে।"
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Your card couldn't be charged. Trying again before the mailbox ends."
 msgstr "আপনার কার্ডে চার্জ করা যায়নি। মেইলবক্সের মেয়াদ শেষ হওয়ার আগে পুনরায় চেষ্টা করা হবে।"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx

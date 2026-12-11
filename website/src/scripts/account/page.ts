@@ -77,7 +77,7 @@ export function renewalLine(renewal: RenewalStatus, paidThrough: number, now = D
 		case "pending":
 			return "Waiting for your card. Finish saving it at Stripe, or turn auto-renew off.";
 		case "retrying":
-			return "Your card couldn't be charged. It will be tried again before the mailbox ends.";
+			return "Your card couldn't be charged. Trying again before the mailbox ends.";
 		case "needs_card":
 			return "Your card needs attention: your bank wants to confirm it, or it no longer works. Save a card to renew.";
 		case "on": {

@@ -42,7 +42,7 @@ export async function waitForTime(
 	// A crypto payment returns here once it's seen, and its time lands when it confirms.
 	message.textContent =
 		new URLSearchParams(location.search).get("via") === "crypto"
-			? "Payment received. Your account updates once the payment confirms, which can take up to an hour."
+			? "Payment received. Your account will update within an hour."
 			: "Payment received. Your account will update in a few minutes.";
 }
 
