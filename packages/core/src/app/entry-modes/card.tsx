@@ -15,6 +15,7 @@ import {
 	formatCardNumber,
 } from "../../util/card";
 import { Button } from "../components/ui/button";
+import { FieldAction } from "../components/ui/field-action";
 import { NotesField } from "../components/ui/notes-field";
 import { TextField } from "../components/ui/text-field";
 import { useRevealState } from "../hooks/useRevealState";
@@ -126,15 +127,12 @@ function CardFields() {
 				error={errors.number?.message as string | undefined}
 				maxLength={CARD_NUMBER_MAX_INPUT}
 				endAdornment={
-					<Button
-						variant="ghost"
-						size="none"
+					<FieldAction
 						onClick={() => setShowNumber((v) => !v)}
-						className="p-1.5 rounded-md"
 						aria-label={showNumber ? t`Hide card number` : t`Show card number`}
 					>
 						{showNumber ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-					</Button>
+					</FieldAction>
 				}
 				{...register("number", { validate: validateNumber })}
 			/>
@@ -166,15 +164,12 @@ function CardFields() {
 					maxLength={4}
 					error={errors.cvv?.message as string | undefined}
 					endAdornment={
-						<Button
-							variant="ghost"
-							size="none"
+						<FieldAction
 							onClick={() => setShowCvv((v) => !v)}
-							className="p-1.5 rounded-md"
 							aria-label={showCvv ? t`Hide CVV` : t`Show CVV`}
 						>
 							{showCvv ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-						</Button>
+						</FieldAction>
 					}
 					{...register("cvv", { validate: validateCvv })}
 				/>

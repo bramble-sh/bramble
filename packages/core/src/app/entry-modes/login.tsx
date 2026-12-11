@@ -50,6 +50,7 @@ import { TotpLine } from "../components/TotpCode";
 import { AdvancedDisclosure } from "../components/ui/advanced-disclosure";
 import { breakable } from "../components/ui/breakable";
 import { Button } from "../components/ui/button";
+import { FieldAction } from "../components/ui/field-action";
 import { FormSectionAdd, FormSectionHeading } from "../components/ui/form-section";
 import { NotesField } from "../components/ui/notes-field";
 import { PasswordStrengthMeter } from "../components/ui/password-strength-meter";
@@ -237,16 +238,13 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 										endAdornment={
 											// Empty rows only, so it never replaces a URL the user typed.
 											currentSite && !urlValues?.[index]?.value?.trim() ? (
-												<Button
-													variant="ghost"
-													size="none"
+												<FieldAction
 													onClick={() => fillCurrentSite(index, currentSite)}
-													className="p-1.5"
 													aria-label={t`Use current site`}
 													title={t`Use ${currentSite}`}
 												>
 													<Plus className="w-4 h-4" />
-												</Button>
+												</FieldAction>
 											) : undefined
 										}
 										{...register(`urls.${index}.value`)}
@@ -285,12 +283,9 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 							startAdornment={<User className="w-4 h-4" />}
 							endAdornment={
 								aliases.enabled ? (
-									<Button
-										variant="ghost"
-										size="none"
+									<FieldAction
 										onClick={generateAlias}
 										disabled={aliasState.kind === "busy"}
-										className="p-1.5"
 										aria-label={t`Generate email alias`}
 									>
 										{aliasState.kind === "busy" ? (
@@ -298,7 +293,7 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 										) : (
 											<AtSign className="w-4 h-4" />
 										)}
-									</Button>
+									</FieldAction>
 								) : undefined
 							}
 							{...register("username")}
@@ -317,24 +312,15 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 							startAdornment={<Lock className="w-4 h-4" />}
 							endAdornment={
 								<>
-									<Button
-										variant="ghost"
-										size="none"
-										onClick={regeneratePassword}
-										className="p-1.5"
-										aria-label={t`Generate password`}
-									>
+									<FieldAction onClick={regeneratePassword} aria-label={t`Generate password`}>
 										<Dices className="w-4 h-4" />
-									</Button>
-									<Button
-										variant="ghost"
-										size="none"
+									</FieldAction>
+									<FieldAction
 										onClick={() => setShowPassword(!showPassword)}
-										className="p-1.5"
 										aria-label={showPassword ? t`Hide password` : t`Show password`}
 									>
 										{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-									</Button>
+									</FieldAction>
 								</>
 							}
 							{...register("password")}
@@ -372,12 +358,9 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 							startAdornment={<Clock className="w-4 h-4" />}
 							endAdornment={
 								<>
-									<Button
-										variant="ghost"
-										size="none"
+									<FieldAction
 										onClick={scanTotp}
 										disabled={totpScan.kind === "scanning"}
-										className="p-1.5"
 										aria-label={t`Scan QR code from current webpage`}
 										title={t`Scan authenticator QR code from current webpage`}
 									>
@@ -386,16 +369,13 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 										) : (
 											<Camera className="w-4 h-4" />
 										)}
-									</Button>
-									<Button
-										variant="ghost"
-										size="none"
+									</FieldAction>
+									<FieldAction
 										onClick={() => setShowTotp((v) => !v)}
-										className="p-1.5"
 										aria-label={showTotp ? t`Hide authenticator key` : t`Show authenticator key`}
 									>
 										{showTotp ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-									</Button>
+									</FieldAction>
 								</>
 							}
 							{...register("totp")}

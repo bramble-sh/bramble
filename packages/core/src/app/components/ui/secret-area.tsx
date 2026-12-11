@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { Eye, EyeOff } from "lucide-react";
 import { type ComponentProps, forwardRef, useId } from "react";
 import { useRevealState } from "../../hooks/useRevealState";
-import { Button } from "./button";
+import { FieldAction } from "./field-action";
 import { FieldOutline } from "./field-outline";
 import { cn } from "./utils";
 
@@ -49,15 +49,13 @@ export const SecretArea = forwardRef<HTMLTextAreaElement, SecretAreaProps>(funct
 					)}
 					{...props}
 				/>
-				<Button
-					variant="ghost"
-					size="none"
+				<FieldAction
 					onClick={() => setRevealed((v) => !v)}
-					className="absolute right-2 top-2 z-10 p-1.5 rounded-md"
+					className="absolute right-2 top-2 z-10"
 					aria-label={revealed ? t`Hide value` : t`Show value`}
 				>
 					{revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-				</Button>
+				</FieldAction>
 				<FieldOutline invalid={invalid} />
 				<label
 					htmlFor={id}

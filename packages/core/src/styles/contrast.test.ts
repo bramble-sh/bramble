@@ -147,6 +147,8 @@ describe("the tints", () => {
 	const white = hex("#ffffff");
 	const darkBg = color(dark.background);
 	const darkCard = color(dark.card);
+	const lightField = color(light["input-background"], color(light.background));
+	const darkField = color(dark["input-background"], darkCard);
 	it.each(["none", ...TINTS])("%s clears every floor it is drawn at", (key) => {
 		const { h, c, l } = tintOf(key);
 		const pastel = oklch(l, c, h);
@@ -155,10 +157,12 @@ describe("the tints", () => {
 		const pairs: [string, RGB, RGB, number][] = [
 			// Light mode draws with the deep shade: links, the focus ring, the switch's track.
 			["light: deep shade as text on white", deep, white, 4.5],
+			["light: deep shade as an icon in a field", deep, lightField, 3],
 			["light: white knob on the deep track", white, deep, 3],
 			// Dark mode draws with the pastel itself, and a knob in the page colour on it.
 			["dark: pastel as text on the page", pastel, darkBg, 4.5],
 			["dark: pastel as text on a card", pastel, darkCard, 4.5],
+			["dark: pastel as an icon in a field", pastel, darkField, 3],
 			["dark: page-coloured knob on the pastel track", darkBg, pastel, 3],
 			// A vault's avatar: dark letters on the pastel.
 			["letters on the pastel", onTint, pastel, 4.5],

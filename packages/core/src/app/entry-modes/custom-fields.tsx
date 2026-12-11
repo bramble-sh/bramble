@@ -3,6 +3,7 @@ import { Eye, EyeOff, X } from "lucide-react";
 import { useFieldArray, useFormContext } from "react-hook-form";
 import type { CustomField } from "../../hooks/useVault";
 import { Button } from "../components/ui/button";
+import { FieldAction } from "../components/ui/field-action";
 import { FormSectionAdd, FormSectionHeading } from "../components/ui/form-section";
 import { SelectField } from "../components/ui/select-field";
 import { TextField } from "../components/ui/text-field";
@@ -111,11 +112,8 @@ export function CustomFieldsEditor() {
 									autoComplete="off"
 									endAdornment={
 										type === "password" ? (
-											<Button
-												variant="ghost"
-												size="none"
+											<FieldAction
 												onClick={() => setShown((s) => ({ ...s, [field.id]: !isShown }))}
-												className="p-1.5 rounded-md"
 												aria-label={isShown ? t`Hide value` : t`Show value`}
 											>
 												{isShown ? (
@@ -123,7 +121,7 @@ export function CustomFieldsEditor() {
 												) : (
 													<Eye className="w-3.5 h-3.5" />
 												)}
-											</Button>
+											</FieldAction>
 										) : undefined
 									}
 									{...register(`${CUSTOM_FIELDS_NAME}.${index}.value`)}

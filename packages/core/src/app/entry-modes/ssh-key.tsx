@@ -7,6 +7,7 @@ import { useFieldArray, useFormContext } from "react-hook-form";
 import type { SshKeyEntry, SshKeyEntryData } from "../../hooks/useVault";
 import { deriveKeyType, normalizeHost, sshFingerprint } from "../../util/ssh";
 import { Button } from "../components/ui/button";
+import { FieldAction } from "../components/ui/field-action";
 import { NotesField } from "../components/ui/notes-field";
 import { SecretArea } from "../components/ui/secret-area";
 import { TextArea } from "../components/ui/text-area";
@@ -128,15 +129,12 @@ function SshKeyFields() {
 				type={showPassphrase ? "text" : "password"}
 				autoComplete="off"
 				endAdornment={
-					<Button
-						variant="ghost"
-						size="none"
+					<FieldAction
 						onClick={() => setShowPassphrase((v) => !v)}
-						className="p-1.5 rounded-md"
 						aria-label={showPassphrase ? t`Hide passphrase` : t`Show passphrase`}
 					>
 						{showPassphrase ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-					</Button>
+					</FieldAction>
 				}
 				{...register("passphrase")}
 			/>
