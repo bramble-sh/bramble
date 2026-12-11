@@ -116,6 +116,12 @@ export interface ShellAdapter {
 	 */
 	openSetup(screen?: OptionsScreen): Promise<void>;
 	/**
+	 * A setup flow has nothing left to do in this window. Extension: its tab stays open on the
+	 * finished screen, and stops counting as Bramble being in use for Immediate auto-lock. Absent
+	 * where setup shares the app's one window.
+	 */
+	setupFinished?(): void;
+	/**
 	 * Save bytes to a file the user keeps, for the vault export / backup flow. Extension: a
 	 * download. Absent where there is no save mechanism, which hides the export affordance.
 	 * The bytes are the encrypted vault, so the file is safe at rest (still needs the master

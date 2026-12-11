@@ -8,10 +8,15 @@ import { api } from "./platform-api";
 // tears down this context and disconnects the port for good; if the service worker
 // recycles under a still-open view instead, we reconnect so the view keeps counting.
 const VIEW_PORT = "tp-view"; // must match background/view-lock.ts
+const VIEW_FINISHED = "finished"; // must match background/view-lock.ts
+
+let port: chrome.runtime.Port | undefined;
+let finished = false;
 
 export function connectViewPort(): void {
 	try {
-		const port = api.runtime.connect({ name: VIEW_PORT });
+		port = api.runtime.connect({ name: VIEW_PORT });
+		if (finished) port.postMessage(VIEW_FINISHED);
 		port.onDisconnect.addListener(() => {
 			// Fires when the SW recycles while this view is still open (a real page close
 			// destroys this context first, so it never runs then). Reconnect after a beat
@@ -20,5 +25,16 @@ export function connectViewPort(): void {
 		});
 	} catch {
 		// No runtime (e.g. a non-extension context): nothing to hold open.
+	}
+}
+
+/** This view is done with the vault: a setup tab on its finished screen, which stays open until
+ * someone closes it and would otherwise hold off the lock. */
+export function finishView(): void {
+	finished = true;
+	try {
+		port?.postMessage(VIEW_FINISHED);
+	} catch {
+		// Disconnected by a background restart: the reconnect says it instead.
 	}
 }

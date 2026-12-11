@@ -17,6 +17,7 @@ import { ImportShell } from "./ImportShell";
 const { parseOffThread, vault } = vi.hoisted(() => ({
 	parseOffThread: vi.fn(),
 	vault: {
+		isLocked: false,
 		entries: [] as unknown[],
 		importEntries: (() => {}) as (...args: unknown[]) => Promise<unknown>,
 	},
@@ -30,7 +31,7 @@ vi.mock("../../../hooks/useVault", async (importOriginal) => ({
 	useVault: () => ({
 		ready: true,
 		hasVault: true,
-		isLocked: false,
+		isLocked: vault.isLocked,
 		vaultOpen: true,
 		unlock: vi.fn(),
 		switchVault: vi.fn(),
@@ -49,9 +50,10 @@ vi.mock("../../../hooks/useVaultRegistry", () => ({
 	}),
 }));
 
+const setupFinished = vi.fn();
 const platform = {
 	target: "chromium",
-	shell: { appName: "Bramble" },
+	shell: { appName: "Bramble", setupFinished },
 	storage: { getMeta: async () => undefined },
 	crypto: {},
 } as unknown as Platform;
@@ -62,20 +64,21 @@ beforeAll(() => {
 });
 beforeEach(() => {
 	parseOffThread.mockReset();
+	setupFinished.mockReset();
+	vault.isLocked = false;
 	vault.entries = [];
 	vault.importEntries = vi.fn(async () => []);
 });
 afterEach(cleanup);
 
-function renderShell() {
-	return render(
-		<I18nProvider i18n={i18n}>
-			<PlatformProvider platform={platform}>
-				<ImportShell onClose={() => {}} />
-			</PlatformProvider>
-		</I18nProvider>,
-	);
-}
+const shellTree = () => (
+	<I18nProvider i18n={i18n}>
+		<PlatformProvider platform={platform}>
+			<ImportShell onClose={() => {}} />
+		</PlatformProvider>
+	</I18nProvider>
+);
+const renderShell = () => render(shellTree());
 
 /** Picks a Google Password Manager CSV. */
 function pick(view: ReturnType<typeof render>) {
@@ -226,4 +229,19 @@ it("keeps a backup's attachment whatever its size: it comes sealed, from a vault
 	pick(renderShell());
 	expect(await screen.findByText(/· 1 attachment$/)).toBeTruthy();
 	expect(screen.queryByText(/over 90 MB/)).toBeNull();
+});
+
+it("tells the host once the import is done, and a lock leaves its summary up", async () => {
+	parseOffThread.mockResolvedValueOnce(withFiles([]));
+	const view = renderShell();
+	pick(view);
+	const button = await screen.findByRole("button", { name: /Import 1 item/ });
+	expect(setupFinished).not.toHaveBeenCalled();
+	fireEvent.click(button);
+	expect(await screen.findByText("Imported 1 items")).toBeTruthy();
+	expect(setupFinished).toHaveBeenCalledTimes(1);
+
+	vault.isLocked = true;
+	view.rerender(shellTree());
+	expect(screen.getByText("Imported 1 items")).toBeTruthy();
 });

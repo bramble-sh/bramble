@@ -11,6 +11,7 @@ import { RecoveryCodeDisplay } from "./components/RecoveryCodeDisplay";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { pendingFirstColor, setPendingFirstColor } from "./first-vault-color";
 import { DisplayProvider } from "./hooks/useDisplay";
+import { useSetupFinished } from "./hooks/useSetupFinished";
 import { ThemeProvider } from "./hooks/useTheme";
 import { LocaleGate } from "./LocaleGate";
 import { RestoreShell } from "./screens/Restore/RestoreShell";
@@ -73,6 +74,7 @@ function SetupShell({
 	// "added" = a backup was restored isnto a new, locked vault (vaults already existed).
 	const [done, setDone] = useState<null | "created" | "opened" | "added">(null);
 	const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+	useSetupFinished(done !== null);
 
 	if (recoveryCode) {
 		return (

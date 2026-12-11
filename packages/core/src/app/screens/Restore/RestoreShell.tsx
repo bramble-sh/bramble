@@ -19,6 +19,7 @@ import { DoneMark, GlyphHeader } from "../../components/GlyphHeader";
 import { Button } from "../../components/ui/button";
 import { PasswordField } from "../../components/ui/password-field";
 import { TextField } from "../../components/ui/text-field";
+import { useSetupFinished } from "../../hooks/useSetupFinished";
 
 function Wrapper({
 	children,
@@ -96,6 +97,7 @@ export function RestoreShell({
 	const [label, setLabel] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [done, setDone] = useState(false);
+	useSetupFinished(done);
 	// True when the restore added a new vault (locked, to unlock from the picker) rather than
 	// filling the first/only vault (which is unlocked in place). Changes the terminal message.
 	const [addedNew, setAddedNew] = useState(false);

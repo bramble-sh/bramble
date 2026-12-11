@@ -60,6 +60,36 @@ describe("view-lock: Immediate mode locks when the last view closes", () => {
 		expect(bg.state.session[VEK_KEY]).toBeUndefined();
 	});
 
+	// A setup tab left on "Vault ready" is open, but nobody is using Bramble in it.
+	it("locks when the popup closes over a finished setup tab", async () => {
+		const bg = await unlocked(-1);
+		bg.fireConnect().post("finished");
+		bg.fireConnect().disconnect();
+		await vi.advanceTimersByTimeAsync(300);
+		expect(bg.state.session[VEK_KEY]).toBeUndefined();
+	});
+
+	it("a setup tab finishing keeps the vault open until it closes", async () => {
+		const bg = await unlocked(-1);
+		const setup = bg.fireConnect();
+		setup.post("finished");
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(bg.state.session[VEK_KEY]).toBe("VEK_GENERATED");
+		setup.disconnect();
+		await vi.advanceTimersByTimeAsync(300);
+		expect(bg.state.session[VEK_KEY]).toBeUndefined();
+	});
+
+	it("a finished setup tab closing leaves an open popup alone", async () => {
+		const bg = await unlocked(-1);
+		const setup = bg.fireConnect();
+		setup.post("finished");
+		bg.fireConnect();
+		setup.disconnect();
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(bg.state.session[VEK_KEY]).toBe("VEK_GENERATED");
+	});
+
 	it("a view reopening before the debounce cancels the pending lock", async () => {
 		const bg = await unlocked(-1);
 		bg.fireConnect().disconnect();

@@ -44,6 +44,7 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../components/ui/utils";
 import { VaultChoiceList } from "../../components/VaultChoiceList";
 import { useCanAddFiles } from "../../hooks/useCanAddFiles";
+import { useSetupFinished } from "../../hooks/useSetupFinished";
 import { Header } from "./components/Header";
 import { KdbxUnlock } from "./components/KdbxUnlock";
 import { Shell } from "./components/Shell";
@@ -93,6 +94,7 @@ export function ImportShell({
 	const [imported, setImported] = useState<number | null>(null);
 	const [importedFiles, setImportedFiles] = useState(0);
 	const [importedTag, setImportedTag] = useState("");
+	useSetupFinished(imported !== null);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	// Encrypted .kdbx or .bramble picked, awaiting its password. Kept as the file, not its bytes:
@@ -334,8 +336,7 @@ export function ImportShell({
 		);
 	}
 
-	if (isLocked) return <UnlockGate onUnlock={unlock} />;
-
+	// Ahead of the lock check: a finished import needs no vault, so a lock doesn't cover its summary.
 	if (imported !== null) {
 		return (
 			<Shell onClose={onClose}>
@@ -379,6 +380,8 @@ export function ImportShell({
 			</Shell>
 		);
 	}
+
+	if (isLocked) return <UnlockGate onUnlock={unlock} />;
 
 	const onFile = async (p: ImportProviderInfo, file: File | undefined) => {
 		if (!file) return;

@@ -74,8 +74,8 @@ export interface BackgroundHarness {
 	fireStartup: () => void;
 	fireWindowCreated: (win: AnyMsg) => void;
 	/** Simulate a view (popup/options/pop-out) opening a runtime port; returns a handle whose
-	 * disconnect() models the view closing. */
-	fireConnect: (name?: string) => { disconnect: () => void };
+	 * disconnect() models the view closing, and post() a message from it. */
+	fireConnect: (name?: string) => { disconnect: () => void; post: (message: unknown) => void };
 	/** Drain pending microtasks + timers so async listener work settles. */
 	flush: () => Promise<void>;
 	/** Deliver deferred session storage notifications, if that mode was requested. */
@@ -490,12 +490,19 @@ export async function loadBackground(opts: ChromeMockOptions = {}): Promise<Back
 		},
 		fireConnect: (name = "tp-view") => {
 			const disconnectListeners: Array<() => void> = [];
+			const messageListeners: Array<(message: unknown) => void> = [];
 			const port = {
 				name,
 				onDisconnect: { addListener: (fn: () => void) => disconnectListeners.push(fn) },
+				onMessage: {
+					addListener: (fn: (message: unknown) => void) => messageListeners.push(fn),
+				},
 			};
 			state.listeners.connect?.(port);
 			return {
+				post: (message) => {
+					for (const fn of [...messageListeners]) fn(message);
+				},
 				disconnect: () => {
 					for (const fn of [...disconnectListeners]) fn();
 				},
