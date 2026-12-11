@@ -157,13 +157,12 @@ const faqs: {
 					</h1>
 					<p class="mt-5 max-w-xl text-muted-foreground text-pretty sm:text-lg">
 						The mailbox holds your encrypted changes until your other devices collect them, then
-						deletes them. Your phone and your laptop stay in step, even if they're never on at the
-						same time.
+						deletes them. It works even if they're never on at the same time.
 					</p>
 					<div class="mt-8 flex flex-wrap items-center gap-3">
 						<Button href="/account" size="lg">Get a mailbox</Button>
 						<Button href="#how" variant="ghost" size="lg">
-							How it helps
+							How it works
 							<ArrowDown />
 						</Button>
 					</div>
@@ -181,8 +180,8 @@ const faqs: {
 					<h2 class="mbx-h2">Direct sync needs two devices awake together.</h2>
 					<p class="mt-5 text-muted-foreground text-pretty">
 						Bramble's devices sync straight to each other, with nothing in between keeping a copy.
-						That's the point of it. It also means a change can only travel while two of your devices
-						are unlocked and online at the same moment.
+						That also means a change can only travel while two of your devices are unlocked and
+						online at the same moment.
 					</p>
 					<p class="mt-4 text-muted-foreground text-pretty">
 						The mailbox removes the wait. Each device leaves its sealed changes there, and the others
@@ -263,14 +262,6 @@ const faqs: {
 							</ul>
 						</div>
 					</div>
-					<p class="mt-8 text-sm text-muted-foreground text-pretty">
-						Card payments go through Stripe, which is never given your account number. After 120
-						days nothing on our side links a payment to an account. The mailbox runs on Cloudflare,
-						with its data stored in the EU, and it's deployed only from the public source: a
-						<a href="/transparency" class="mbx-link">public check</a> compares the two every hour.
-						The <a href="/privacy#the-mailbox-optional" class="mbx-link">privacy policy</a> has the
-						rest.
-					</p>
 				</div>
 			</div>
 		</section>
@@ -313,12 +304,10 @@ const faqs: {
 				<div>
 					<h2 class="mbx-h2">Where the {price} goes.</h2>
 					<p class="mt-5 text-muted-foreground text-pretty">
-						Bramble is paid for by donations, grants and the mailbox. Where the money comes from is
-						published.
+						Bramble is paid for by donations and the mailbox.
 					</p>
 					<ul class="mt-6 flex flex-col gap-2 text-sm">
 						<li><a href="/ethos" class="mbx-link">Our ethos</a></li>
-						<li><a href="/funding.json" class="mbx-link">Where the money comes from</a></li>
 						<li><a href="/donate" class="mbx-link">Donate instead</a></li>
 					</ul>
 				</div>
@@ -335,10 +324,6 @@ const faqs: {
 						What it earns pays for three things: running the mailbox, the work of building Bramble,
 						and security audits by outside experts, whose reports we'll publish in full.
 					</p>
-					<p>
-						If you'd rather not pay, you lose nothing. Run a mailbox of your own, or keep syncing
-						device to device.
-					</p>
 					<p>Thank you for keeping this going.</p>
 				</ProjectLetter>
 			</div>
@@ -352,7 +337,7 @@ const faqs: {
 						<p class="mt-3 max-w-2xl text-muted-foreground text-pretty">
 							The mailbox server is open source, under the AGPL. It runs on Node and keeps
 							everything it stores in one folder. Point Bramble at it under Settings, Sync, Mailbox,
-							Advanced. No account, no time limit, nothing to pay.
+							Advanced. No account, no time limit.
 						</p>
 					</div>
 					<div class="flex flex-wrap gap-3">
