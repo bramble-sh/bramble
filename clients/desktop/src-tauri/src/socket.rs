@@ -1369,6 +1369,9 @@ pub fn listen(root: &Path) -> std::io::Result<()> {
                         log::warn!("socket connection refused: {e}");
                     }
                 }
+                // Not left to the drop: on Windows that waits behind every other pipe whose
+                // browser has not read its last answer.
+                ipc::shutdown(&stream);
             });
         }
     });
@@ -2946,6 +2949,38 @@ mod tests {
         window_cancel(None);
         handshake::handshake_close(a.session_id);
         handshake::handshake_close(b.session_id);
+    }
+
+    /// A dropped Windows pipe waits its turn behind every other one for its browser to read.
+    #[cfg(windows)]
+    #[test]
+    fn a_browser_that_stops_reading_does_not_keep_a_refused_one_connected() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        let pause = || std::thread::sleep(std::time::Duration::from_millis(200));
+        link_window_begin();
+        let mut deaf = LinkClient::start(&dir).expect("link");
+        await_pending(true);
+        link_pair_answer(true);
+        pause();
+        window_cancel(None);
+        pause();
+        // The app has answered "refused", unread, and was still listening for this.
+        deaf.send(serde_json::json!({ "op": "linkConfirm" }));
+        pause();
+
+        let mut client = Client::connect(dir.path());
+        client.send(serde_json::json!({ "kind": "pair", "v": 1, "label": "x" }));
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut byte = [0u8; 1];
+            let _ = tx.send(client.stream.read(&mut byte).map_err(|e| e.kind()));
+        });
+        let read = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("still open");
+        assert!(!matches!(read, Ok(n) if n > 0), "{read:?}");
+        handshake::handshake_close(deaf.session_id);
     }
 
     #[test]
