@@ -7895,7 +7895,7 @@ msgstr "Il suo browser chiederà il permesso di comunicare con l'app desktop."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card couldn't be charged. Trying again before the mailbox ends."
-msgstr "Non è stato possibile effettuare l'addebito sulla sua carta. Il pagamento verrà ritentato prima che la casella scada."
+msgstr "Impossibile addebitare la sua carta. Nuovo tentativo prima della scadenza della casella."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card needs attention"

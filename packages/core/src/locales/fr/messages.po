@@ -7895,7 +7895,7 @@ msgstr "Votre navigateur demandera l’autorisation de communiquer avec l’appl
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card couldn't be charged. Trying again before the mailbox ends."
-msgstr "Votre carte n’a pas pu être débitée. Nouvelle tentative avant l’expiration de la boîte aux lettres."
+msgstr "Votre carte n’a pas pu être débitée. Nouvelle tentative avant que la boîte aux lettres expire."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card needs attention"

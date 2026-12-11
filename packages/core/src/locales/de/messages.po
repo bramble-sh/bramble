@@ -7895,7 +7895,7 @@ msgstr "Ihr Browser wird um Erlaubnis bitten, mit der Desktop-App zu kommunizier
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card couldn't be charged. Trying again before the mailbox ends."
-msgstr "Ihre Karte konnte nicht belastet werden. Die Belastung wird erneut versucht, bevor das Postfach abläuft."
+msgstr "Ihre Karte konnte nicht belastet werden. Erneuter Versuch vor Ablauf des Postfachs."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card needs attention"

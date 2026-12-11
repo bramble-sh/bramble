@@ -7883,7 +7883,7 @@ msgstr "আপনার ব্রাউজার ডেস্কটপ অ্য
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card couldn't be charged. Trying again before the mailbox ends."
-msgstr "আপনার কার্ডে চার্জ করা যায়নি। মেইলবক্সের মেয়াদ শেষ হওয়ার আগে পুনরায় চেষ্টা করা হবে।"
+msgstr "আপনার কার্ড থেকে চার্জ করা যায়নি। মেইলবক্স শেষ হওয়ার আগে আবার চেষ্টা করা হবে।"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card needs attention"

@@ -7465,7 +7465,7 @@ msgstr "브라우저가 데스크톱 앱과 통신하기 위한 권한을 요청
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card couldn't be charged. Trying again before the mailbox ends."
-msgstr "카드 결제에 실패했습니다. 메일함 종료 전에 다시 결제가 시도됩니다."
+msgstr "카드 결제에 실패했습니다. 메일함 사용 기간이 종료되기 전에 다시 시도합니다."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card needs attention"
