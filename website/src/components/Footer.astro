@@ -4,6 +4,7 @@ import BrandMatrix from "@tabler/icons/outline/brand-matrix.svg";
 import Heart from "@tabler/icons/outline/heart.svg";
 import { Separator } from "@/components/starwind/separator";
 import { LINKS, SITE } from "@/consts";
+import { DESKTOP_RELEASES, DOWNLOADS } from "@/downloads";
 
 const year = new Date().getFullYear();
 
@@ -13,6 +14,9 @@ const columns = [
 		links: [
 			{ label: "Chrome & Brave", href: LINKS.chrome },
 			{ label: "Firefox", href: LINKS.firefox },
+			{ label: "macOS", href: DOWNLOADS.macos ?? DESKTOP_RELEASES },
+			{ label: "Windows", href: DOWNLOADS.windows ?? DESKTOP_RELEASES },
+			{ label: "Linux (AppImage)", href: DOWNLOADS.appimage ?? DESKTOP_RELEASES },
 			{ label: "iOS", href: LINKS.ios },
 			{ label: "Android", href: LINKS.android },
 		],
