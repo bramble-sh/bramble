@@ -451,7 +451,7 @@ describe("the mailbox card", () => {
 		show(expiry({ renewal: { months: 12, state: "retrying", renewsOn: ENDS } }));
 		expect(
 			screen.getByText(
-				"Your card couldn't be charged. Bramble tries again before the mailbox ends.",
+				"Your card couldn't be charged. It will be tried again before the mailbox ends.",
 			),
 		).toBeTruthy();
 		expect(screen.getByText("Mailbox active until Dec 8, 2026")).toBeTruthy();

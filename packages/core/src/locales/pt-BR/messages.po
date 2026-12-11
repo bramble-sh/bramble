@@ -7882,12 +7882,16 @@ msgid "Your browser will ask for permission to talk to the desktop app."
 msgstr "Seu navegador solicitará permissão para se comunicar com o aplicativo de desktop."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Your card couldn't be charged. Bramble tries again before the mailbox ends."
-msgstr "Não foi possível cobrar o seu cartão. O Bramble tentará novamente antes de a caixa de correio expirar."
+#~ msgid "Your card couldn't be charged. Bramble tries again before the mailbox ends."
+#~ msgstr "Não foi possível cobrar o seu cartão. O Bramble tentará novamente antes de a caixa de correio expirar."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 #~ msgid "Your card couldn't be charged. Bramble tries again before your time ends."
 #~ msgstr "Seu cartão não pôde ser cobrado. O Bramble tentará novamente antes que seu período termine."
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Your card couldn't be charged. It will be tried again before the mailbox ends."
+msgstr "Não foi possível cobrar seu cartão. Será feita uma nova tentativa antes de a caixa de correio expirar."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card needs attention"
