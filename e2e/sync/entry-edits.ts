@@ -33,9 +33,14 @@ export async function openEntry(page: Page, name: string): Promise<void> {
 	const heading = page.getByRole("heading", { name, exact: true });
 	for (let step = 0; step < 6; step++) {
 		await expect(detail.or(form).or(list).first()).toBeVisible();
-		if ((await detail.isVisible()) && (await heading.isVisible())) return;
-		if ((await form.isVisible()) || (await detail.isVisible())) await back(page);
-		else await page.getByText(name).first().click();
+		const onDetail = await detail.isVisible();
+		if (onDetail && (await heading.isVisible())) return;
+		const leaving = onDetail ? detail : (await form.isVisible()) ? form : null;
+		if (leaving) {
+			await back(page);
+			// Until it goes, the screen being left can pass for the one this is after.
+			await expect(leaving).toBeHidden();
+		} else await page.getByText(name).first().click();
 	}
 	throw new Error(`couldn't reach the detail view of ${name}`);
 }

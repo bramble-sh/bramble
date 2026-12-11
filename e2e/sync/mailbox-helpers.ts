@@ -19,7 +19,8 @@ export async function toList(page: Page): Promise<void> {
 	for (let step = 0; step < 6; step++) {
 		await expect(addNew.or(backButton).first()).toBeVisible();
 		if (await addNew.isVisible()) return;
-		await backButton.click();
+		// The screen can move on between the look and the click, taking the button with it.
+		await backButton.click({ timeout: 5_000 }).catch(() => {});
 	}
 	throw new Error("couldn't reach the vault list");
 }
