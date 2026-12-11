@@ -1,0 +1,246 @@
+---
+// The same login open on a phone and a laptop: each changes a different part, and both end up with
+// both. Plays once, under five seconds, each time it scrolls into view. Without motion or scripts
+// it shows the end, with the two changes on their way across.
+
+const devices = [
+	{ id: "phone", x: 18, y: 110 },
+	{ id: "laptop", x: 208, y: 102 },
+] as const;
+---
+
+<figure class="pair" data-pair>
+	<svg
+		viewBox="0 0 444 300"
+		role="img"
+		aria-label="The same login open on a phone and a laptop. Its password is changed on the phone and its note on the laptop. After they sync, both devices have both changes."
+	>
+		<path class="way" d="M72 42C118 4 262 0 310 38"></path>
+		<path class="way" d="M310 244C296 296 206 304 150 258"></path>
+
+		<rect class="body" x="1" y="50" width="142" height="222" rx="22"></rect>
+		<path class="line" d="M60 62h24"></path>
+
+		<path class="body" d="M202 46h216a10 10 0 0 1 10 10v154H192V56a10 10 0 0 1 10-10z"></path>
+		<path class="body" d="M177 210h266l-9 14a8 8 0 0 1-6.7 3.5H192.7a8 8 0 0 1-6.7-3.5z"></path>
+
+		{
+			devices.map(({ id, x, y }) => (
+				<g class={id} transform={`translate(${x} ${y})`}>
+					<rect class="tile" y="-30" width="24" height="24" rx="7" />
+					<text class="initial" x="12" y="-13.5" text-anchor="middle">
+						R
+					</text>
+					<text class="name" x="32" y="-13">
+						Reddit
+					</text>
+					<text class="label" y="22">
+						Username
+					</text>
+					<text class="value" y="39">
+						jordanavery
+					</text>
+					<text class="label" y="66">
+						Password
+					</text>
+					<text class="value secret old password" y="83">
+						hunter2
+					</text>
+					<text class="value secret new password" y="83">
+						plum-otter-41
+					</text>
+					<text class="label" y={id === "phone" ? 110 : 22} x={id === "phone" ? 0 : 120}>
+						Note
+					</text>
+					<text class="value new note" y={id === "phone" ? 127 : 39} x={id === "phone" ? 0 : 120}>
+						Alt account
+					</text>
+				</g>
+			))
+		}
+
+		<g class="sent sent-password">
+			<circle r="17"></circle>
+			<g transform="translate(-14.4 -14.4) scale(0.6)">
+				<circle cx="12" cy="24" r="7"></circle>
+				<circle cx="12" cy="24" r="2.5"></circle>
+				<path d="M19 24h22M35 24v5M39 24v4M31 24v3"></path>
+			</g>
+		</g>
+		<g class="sent sent-note">
+			<circle r="17"></circle>
+			<g transform="translate(-13.2 -13.2) scale(0.55)">
+				<path d="M10 10h28v20l-8 8H10z"></path>
+				<path d="M30 38v-8h8M15 17h18M15 22h14"></path>
+			</g>
+		</g>
+	</svg>
+</figure>
+
+<script>
+	const still = matchMedia("(prefers-reduced-motion: reduce)");
+	for (const pair of document.querySelectorAll<HTMLElement>("[data-pair]")) {
+		if (still.matches) continue;
+		// Armed holds the first frame, so the end never shows before the start.
+		pair.dataset.pair = "armed";
+		new IntersectionObserver(
+			([entry]) => {
+				if (!entry) return;
+				if (entry.intersectionRatio >= 0.6) pair.dataset.pair = "play";
+				if (entry.isIntersecting) return;
+				pair.dataset.pair = "armed";
+				for (const animation of pair.getAnimations({ subtree: true })) animation.currentTime = 0;
+			},
+			{ threshold: [0, 0.6] },
+		).observe(pair);
+	}
+</script>
+
+<style>
+	.pair {
+		width: 100%;
+		max-width: 33rem;
+		margin-inline: auto;
+	}
+	svg {
+		display: block;
+		width: 100%;
+		overflow: visible;
+	}
+
+	.body,
+	.line,
+	.way,
+	.sent {
+		fill: none;
+		stroke: var(--foreground);
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.body {
+		fill: var(--background);
+	}
+	.way {
+		stroke: var(--muted-foreground);
+		stroke-width: 1.75;
+		stroke-dasharray: 0.1 6.5;
+	}
+
+	.tile {
+		fill: var(--tint);
+	}
+	.initial {
+		fill: var(--on-tint);
+		font-size: 13px;
+		font-weight: 700;
+	}
+	.name {
+		fill: var(--foreground);
+		font-size: 15px;
+		font-weight: 600;
+	}
+	.label {
+		fill: var(--muted-foreground);
+		font-size: 12px;
+	}
+	.value {
+		fill: var(--foreground);
+		font-size: 14px;
+	}
+	.secret {
+		font-family: var(--font-mono, ui-monospace, monospace);
+		font-size: 13.5px;
+	}
+	.new {
+		fill: var(--tint-ink);
+		font-weight: 600;
+	}
+	.old {
+		opacity: 0;
+	}
+
+	.sent {
+		stroke: var(--tint-ink);
+		stroke-width: 1.75;
+		offset-rotate: 0deg;
+		offset-distance: 50%;
+	}
+	.sent > circle {
+		fill: var(--background);
+	}
+	.sent :not(circle) {
+		stroke-width: 2.75;
+	}
+	.sent-password {
+		offset-path: path("M72 42C118 4 262 0 310 38");
+	}
+	.sent-note {
+		offset-path: path("M310 244C296 296 206 304 150 258");
+	}
+
+	/* The phone's password changes at 0.6 s and the laptop's note at 1.3 s; they cross from 2.1 s
+	   and land at 3.5 s. */
+	[data-pair="armed"] *,
+	[data-pair="play"] * {
+		animation-duration: 0.35s;
+		animation-timing-function: ease-out;
+		animation-fill-mode: both;
+	}
+	[data-pair="armed"] * {
+		animation-play-state: paused;
+	}
+	:is([data-pair="armed"], [data-pair="play"]) {
+		& .new {
+			animation-name: pair-in;
+		}
+		& .old {
+			animation-name: pair-out;
+		}
+		& .phone .password {
+			animation-delay: 0.6s;
+		}
+		& .laptop .note {
+			animation-delay: 1.3s;
+		}
+		& .laptop .password,
+		& .phone .note {
+			animation-delay: 3.5s;
+		}
+		& .sent {
+			animation: pair-send 1.6s 2.1s cubic-bezier(0.45, 0, 0.3, 1) both;
+		}
+	}
+	[data-pair="armed"] .sent {
+		animation-play-state: paused;
+	}
+
+	@keyframes pair-in {
+		from {
+			opacity: 0;
+			transform: translateY(5px);
+		}
+	}
+	@keyframes pair-out {
+		from {
+			opacity: 1;
+		}
+		to {
+			opacity: 0;
+		}
+	}
+	@keyframes pair-send {
+		0% {
+			offset-distance: 0%;
+			opacity: 0;
+		}
+		15%,
+		85% {
+			opacity: 1;
+		}
+		100% {
+			offset-distance: 100%;
+			opacity: 0;
+		}
+	}
+</style>

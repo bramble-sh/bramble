@@ -23,6 +23,7 @@ import HeroThings from "@/components/HeroThings.astro";
 import MailboxLetter from "@/components/MailboxLetter.astro";
 import Newsletter from "@/components/Newsletter.astro";
 import ScreenshotGallery from "@/components/ScreenshotGallery.astro";
+import SyncScene from "@/components/SyncScene.astro";
 import { LINKS, SITE } from "@/consts";
 import { gateStatus, shows } from "@/doc-gates";
 import Layout from "@/layouts/Layout.astro";
@@ -212,33 +213,53 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
         {/* Sync */}
         <section class="border-t border-border/60 py-20 sm:py-24">
             <div class="mx-auto max-w-6xl px-4 sm:px-6">
-                <div class="max-w-2xl">
-                    <p class="mb-2 text-sm italic text-muted-foreground">
-                        Private sync
-                    </p>
-                    <h2 class="text-3xl text-balance sm:text-4xl">
-                        Your devices sync straight to each other
-                    </h2>
-                    <p class="mt-4 text-muted-foreground text-pretty">
-                        No account, and no middleman that can read your
-                        vault. Pair two devices and they connect directly,
-                        exchanging the vault over an encrypted channel.
-                    </p>
+                <div class="grid gap-12 lg:grid-cols-2 lg:items-center">
+                    <div>
+                        <p class="mb-2 text-sm italic text-muted-foreground">
+                            Private sync
+                        </p>
+                        <h2 class="text-3xl text-balance sm:text-4xl">
+                            Your devices sync straight to each other
+                        </h2>
+                        <p class="mt-4 text-muted-foreground text-pretty">
+                            No account, and no middleman that can read your
+                            vault. Pair two devices and they connect directly,
+                            exchanging the vault over an encrypted channel.
+                        </p>
+                        <div class="mt-8 flex flex-wrap gap-3">
+                            <Button
+                                href="/docs/how-sync-works"
+                                variant="outline"
+                            >
+                                How sync works
+                            </Button>
+                            <Button
+                                href={`${LINKS.github}/blob/main/docs/p2p-sync.md`}
+                                target="_blank"
+                                rel="noopener"
+                                variant="outline"
+                            >
+                                <Terminal2 />
+                                Nerd talk
+                            </Button>
+                        </div>
+                    </div>
+                    <SyncScene />
                 </div>
 
-                <dl class="mt-12 grid gap-x-12 sm:grid-cols-3">
+                <dl class="mt-14 grid gap-x-12 sm:grid-cols-3">
                     {[
                         {
-                                                title: "Direct and end-to-end encrypted",
-                            body: "Your devices talk to each other over a direct, mutually authenticated channel. The vault stays encrypted under a key only they hold, so nothing readable ever crosses the wire.",
+                            title: "End-to-end encrypted",
+                            body: "Only your devices can read your vault. The relay that connects them can't.",
                         },
                         {
-                                                title: "Swap the signaling relay",
-                            body: "Devices meet through a Nostr relay that only ever sees ciphertext and can't link it to you. Use the default, run your own, or point at any public relay that speaks the protocol.",
+                            title: "Edit on any device",
+                            body: "Change the same login on two devices and you keep both changes. If they clash, you pick.",
                         },
                         {
-                                                title: "Bring your own TURN",
-                            body: "When a direct link is blocked, a STUN/TURN server relays the still-encrypted channel. Configure your own ICE servers, or stay strictly direct-only. Your call.",
+                            title: "Host it yourself",
+                            body: "Run your own relay and TURN server, and sync never touches ours.",
                         },
                     ].map((item) => (
                         <div class="border-t border-border py-5">
@@ -249,54 +270,6 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                         </div>
                     ))}
                 </dl>
-
-                <aside
-                    aria-labelledby="nerd-talk"
-                    class="mt-10 max-w-3xl rounded-3xl bg-muted px-6 py-5"
-                >
-                    <p
-                        id="nerd-talk"
-                        class="mb-2 flex items-center gap-2 font-semibold"
-                    >
-                        <Terminal2 class="size-5 text-tint-ink" />
-                        Nerd talk
-                    </p>
-                    <p class="text-sm text-pretty">
-                        Bramble merges your vault entry by entry, and each entry
-                        field by field, instead of copying one whole vault over
-                        another. Every login, card, and note is encrypted on its
-                        own and stamped by a hybrid logical clock (the time, a
-                        counter, and the device that made the change, so clocks
-                        that disagree a little can't scramble the order). Each
-                        version records which ones it replaced, so when two
-                        devices edit an entry before they sync, Bramble sees
-                        both edits and combines them on your device. A login's
-                        username, password, and one-time code travel together,
-                        so a combine never pairs one device's username with the
-                        other's password. Every device ends up with the same
-                        vault. A delete
-                        leaves a small tombstone that syncs like any other
-                        change, so a device that was offline at the time can't
-                        bring the entry back.
-                    </p>
-                    <ul class="mt-3 flex flex-col gap-1.5 text-sm text-pretty">
-                        <li>
-                            <strong class="font-medium">
-                                Different entries:
-                            </strong>{" "}
-                            change your Reddit password on your phone and add a
-                            GitHub login on your laptop. After they sync, both
-                            devices have both.
-                        </li>
-                        <li>
-                            <strong class="font-medium">Same entry:</strong>{" "}
-                            change the Reddit password on your phone and its
-                            notes on your laptop before they sync, and the login
-                            keeps both. Change the password on both, and you
-                            choose which one to keep.
-                        </li>
-                    </ul>
-                </aside>
             </div>
         </section>
 
