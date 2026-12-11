@@ -76,7 +76,7 @@ Your other devices pick up the mailbox and the number on their own the next time
 
 An account number is 25 digits. There's no email, name or password: the number is the account. The mailbox is $2 a month, sold 6 to 36 months at a time, and each account can hold 1 GB at once across all your devices. The prices are in US dollars, and tax is added at checkout where it applies.
 
-The iPhone and iPad app doesn't sell the mailbox. Buy it at [bramble.sh/account](https://bramble.sh/account) in a browser, then sign in with the number in the app.
+The iPhone and iPad app doesn't sell months. Buy them at [bramble.sh/account](https://bramble.sh/account) in a browser, then sign in with the number in the app.
 
 ## See how it's doing
 
@@ -120,7 +120,7 @@ From 14 days before the mailbox ends, the vault list says how auto-renew is doin
 | The vault list says | What it means |
 | --- | --- |
 | Renews on (date) for (amount) plus tax | Auto-renew is on. **Manage auto-renew** opens the account page. |
-| Your card couldn't be charged. <Since commit="1efe811d">It will be tried again before the mailbox ends.</Since><Until commit="1efe811d">Bramble tries again before your time ends.</Until> | The charge failed. Bramble tries up to twice more, 3 days apart. To use another card, choose **Manage auto-renew**. |
+| Your card couldn't be charged. <Since commit="da9fae06">Trying again before the mailbox ends.</Since><Until commit="da9fae06">Bramble tries again before your time ends.</Until> | The charge failed. Bramble tries up to twice more, 3 days apart. To use another card, choose **Manage auto-renew**. |
 | Your card needs attention | Your bank wants to confirm the payment, or the card no longer works. Choose **Save a card** and save it again: the renewal is charged once it's saved. |
 | Auto-renew stopped: your card was declined | Bramble stopped trying and deleted the card at Stripe. Buy months as usual. To renew automatically again, tick **Renew automatically** when you pay by card. |
 
@@ -132,7 +132,7 @@ Purchases can be refunded for 14 days, less the days since you bought them, on [
 
 A renewal counts its days from when its months begin, so one refunded before then comes back in full. Any refund turns auto-renew off, so the card isn't charged again for the months it took back.
 
-To delete the account, choose **Delete account** on the same page. Any active months are lost and it can't be undone. Your vault isn't affected.
+To delete the account, choose **Delete account** on the same page. The months left on it are lost and it can't be undone. Your vault isn't affected.
 
 ## Turn it off
 
