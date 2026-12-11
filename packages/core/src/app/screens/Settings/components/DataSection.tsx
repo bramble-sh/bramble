@@ -120,7 +120,7 @@ export function DataSection() {
 				<Row
 					icon={<Upload className="w-4 h-4 text-primary" />}
 					title={t`Import from another manager`}
-					subtitle={t`Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google`}
+					subtitle={t`Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google and more`}
 				>
 					{/* Both groups render a button reading "Import", told apart by their aria-labels. */}
 					<Button

@@ -5315,8 +5315,12 @@ msgid "Support Bramble"
 msgstr "Bramble 후원하기"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
-msgid "Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
-msgstr "지원 대상: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
+#~ msgid "Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
+#~ msgstr "지원 대상: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
+
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
+msgid "Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google and more"
+msgstr "지원: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google 등"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Symbols to use"

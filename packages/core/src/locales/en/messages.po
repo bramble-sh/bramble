@@ -5652,8 +5652,12 @@ msgid "Support Bramble"
 msgstr "Support Bramble"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
-msgid "Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
-msgstr "Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
+#~ msgid "Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
+#~ msgstr "Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
+
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
+msgid "Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google and more"
+msgstr "Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google and more"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Symbols to use"
