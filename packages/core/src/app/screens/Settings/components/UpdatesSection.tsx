@@ -53,10 +53,7 @@ export function UpdatesSection() {
 		return (
 			<Section icon={<RefreshCw className="w-4 h-4 text-primary" />} title={t`Updates`}>
 				<p className="text-xs text-muted-foreground leading-snug">
-					<Trans>
-						This copy of Bramble is kept up to date by your system's package manager. Updating your
-						system updates Bramble with it.
-					</Trans>
+					<Trans>Bramble updates along with your system.</Trans>
 				</p>
 			</Section>
 		);
@@ -108,10 +105,10 @@ export function UpdatesSection() {
 					downloading
 						? t`Bramble restarts by itself once this finishes.`
 						: found
-							? t`Downloads and restarts Bramble. Your vault is untouched.`
+							? t`Downloads and restarts Bramble.`
 							: current
 								? t`Bramble is up to date.`
-								: t`Bramble is installed directly, so updates are checked here.`
+								: t`Checks bramble.sh for a new version`
 				}
 			>
 				{downloading ? (
@@ -149,7 +146,7 @@ export function UpdatesSection() {
 				<Row
 					icon={<Rocket className="w-4 h-4 text-primary" />}
 					title={t`Check for updates when Bramble opens`}
-					subtitle={t`Fetches the latest version number from bramble.sh. Nothing from your vault is sent.`}
+					subtitle={t`Fetches the latest version number from bramble.sh`}
 				>
 					<Toggle
 						checked={checkOnLaunch}
@@ -185,7 +182,7 @@ function MobileUpdateCheck() {
 			<Row
 				icon={<Rocket className="w-4 h-4 text-primary" />}
 				title={t`Check for updates when Bramble opens`}
-				subtitle={t`Fetches the latest version number from bramble.sh. Nothing from your vault is sent.`}
+				subtitle={t`Fetches the latest version number from bramble.sh`}
 			>
 				<Toggle
 					checked={prefs.updateCheck}

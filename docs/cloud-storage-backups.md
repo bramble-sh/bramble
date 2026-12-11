@@ -407,16 +407,10 @@ holding attachments is planned from its cached list there, or waits, as on deskt
 
 ### Helper text
 
-Shown under the frequency selector (Lingui `<Trans>` in the shared Settings UI,
-so run `pnpm i18n:extract` after wiring it):
+Shown under the backup list wherever backups wait for an unlock (extension and mobile, not the
+unattended desktop runner):
 
-> Backups are best-effort, not a fixed time. Bramble backs up at most once per
-> {frequency}, the next time you unlock the extension after one is due, so how
-> often backups actually happen depends on how often you open Bramble on this
-> device. Unchanged vaults are skipped. Need one right now? Use Back up now.
-
-Mobile swaps "unlock the extension" and "open Bramble on this device" for "open
-the app".
+> Due backups run when you unlock Bramble.
 
 ## Desktop: the one platform that can keep a schedule
 

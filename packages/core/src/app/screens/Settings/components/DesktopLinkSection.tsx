@@ -258,9 +258,8 @@ export function DesktopLinkSection() {
 						onConfirm={unlink}
 						note={
 							<Trans>
-								Stops filling and unlocking through the desktop app on this browser. This vault
-								keeps syncing with it, and nothing is deleted anywhere. To take this browser out of
-								the vault entirely, remove it under Devices.
+								This browser stops filling and unlocking through the desktop app. The vault keeps
+								syncing.
 							</Trans>
 						}
 						trigger={(arm) => (
@@ -284,7 +283,7 @@ export function DesktopLinkSection() {
 						<Trans>Link</Trans>
 					</Button>
 					<p className="text-xs text-muted-foreground">
-						<Trans>Linking continues in a window, which stays open while you switch apps.</Trans>
+						<Trans>Linking continues in a window.</Trans>
 					</p>
 				</>
 			) : allowed === false ? (
@@ -370,10 +369,7 @@ export function DesktopLinkSection() {
 							{link.sharedIsOpen ? (
 								<Trans>This vault already syncs with the desktop app.</Trans>
 							) : (
-								<Trans>
-									This browser already shares that vault with the desktop app. Opening it just
-									switches you to it; the vault you are in now stays exactly as it is.
-								</Trans>
+								<Trans>This browser already has that vault. Opening it switches you to it.</Trans>
 							)}
 						</p>
 					) : (
@@ -391,10 +387,7 @@ export function DesktopLinkSection() {
 							) : (
 								<p className="text-xs text-muted-foreground">
 									{outcome === "add" ? (
-										<Trans>
-											This adds the desktop's vault to this browser as a separate one. Your existing
-											vaults stay as they are.
-										</Trans>
+										<Trans>This adds the desktop's vault to this browser as a separate one.</Trans>
 									) : outcome === "again" ? (
 										<Trans>
 											This vault's key was changed in the desktop app. What changed here comes
@@ -427,10 +420,7 @@ export function DesktopLinkSection() {
 					{link.joinSas && (
 						<>
 							<p className="text-xs text-muted-foreground">
-								<Trans>
-									The desktop app is showing the same symbols and waiting for you to approve there.
-									Approve only if they match.
-								</Trans>
+								<Trans>Approve in the desktop app, only if it shows the same symbols.</Trans>
 							</p>
 							<SasDisplay digits={link.joinSas.digits} emoji={link.joinSas.emoji} />
 						</>

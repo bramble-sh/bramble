@@ -35,11 +35,7 @@ export function KdbxExportDialog({ open, onClose }: { open: boolean; onClose: ()
 			onClose={onClose}
 			title={<Trans>Export as KeePass (.kdbx)</Trans>}
 			description={
-				<Trans>
-					Pick a password for the exported file. It's separate from your master password, and it's
-					the only way to open the file: we don't keep a copy. Your attachments and passkeys go with
-					it.
-				</Trans>
+				<Trans>Pick a new password for the file. Attachments and passkeys are included.</Trans>
 			}
 			reauth={reauth}
 			detail={

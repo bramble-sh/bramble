@@ -71,7 +71,7 @@ describe("the KeePass export dialog", () => {
 	it("says the file carries passkeys as well as attachments", () => {
 		h.conflicts = new Map();
 		show();
-		expect(screen.getByText(/Your attachments and passkeys go with it\./)).toBeTruthy();
+		expect(screen.getByText(/Attachments and passkeys are included\./)).toBeTruthy();
 	});
 
 	it("names the entry whose damaged passkey stopped the export", async () => {

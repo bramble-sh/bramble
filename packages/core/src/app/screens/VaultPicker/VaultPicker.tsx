@@ -172,10 +172,7 @@ function DeleteVaultDialog({
 					<Trans>Delete {vault.label}?</Trans>
 				</h2>
 				<p className="text-sm text-muted-foreground">
-					<Trans>
-						Everything in it is deleted from this device and can't be recovered here. Copies on your
-						other devices and in backups aren't affected.
-					</Trans>
+					<Trans>Deletes everything in it from this device only. This can't be undone.</Trans>
 				</p>
 				<TextField
 					label={t`Type ${vault.label} to confirm`}

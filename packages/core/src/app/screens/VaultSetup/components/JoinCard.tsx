@@ -154,10 +154,7 @@ export function JoinCard({ onJoin, busy, error, again, onCancel }: JoinCardProps
 						Use a code from a device that has this vault's new key. What changed here comes along.
 					</Trans>
 				) : (
-					<Trans>
-						This creates a new vault on this device and syncs it from your other device. Use the
-						same master password as that device.
-					</Trans>
+					<Trans>Use the same master password as your other device.</Trans>
 				)}
 			</p>
 			{shownError && (

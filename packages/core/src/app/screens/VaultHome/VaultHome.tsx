@@ -436,7 +436,7 @@ export function VaultHome({
 					<p className="px-4 py-12 text-center text-muted-foreground text-sm">
 						{search.archived ? (
 							archivedCount === 0 ? (
-								<Trans>Nothing is archived. Archived items are kept here, out of autofill.</Trans>
+								<Trans>Nothing is archived.</Trans>
 							) : (
 								<Trans>No archived items found matching your search.</Trans>
 							)

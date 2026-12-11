@@ -38,12 +38,9 @@ function dialogFor(archived: boolean) {
 			>
 				<p className="text-sm text-muted-foreground">
 					{archived ? (
-						<Trans>
-							They stay in your vault and in exports, but leave the list and are never offered for
-							autofill. You can restore them at any time.
-						</Trans>
+						<Trans>Hides them from the list and autofill.</Trans>
 					) : (
-						<Trans>They return to the list and become available for autofill again.</Trans>
+						<Trans>Returns them to the list and autofill.</Trans>
 					)}
 				</p>
 			</ConfirmDialog>

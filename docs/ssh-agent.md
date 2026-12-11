@@ -92,9 +92,8 @@ Settings > General > **SSH agent**, desktop only:
   - The row reads **Added to ~/.ssh/config** when the line is in the file before any `Host` or
     `Match`, and **Move this line to the top of ~/.ssh/config** when it's lower down.
 - **Ask before each use**, off. "Bramble asks every time a key is used, even while unlocked."
-- **Use Bramble for every server**, shown while the agent listens (macOS and Linux): "Servers not
-  named on a key, and git commit signing, use your usual SSH agent. To use Bramble for them too, add
-  this line to your shell profile, such as ~/.zshrc." with `export SSH_AUTH_SOCK='…'` and
+- **Use Bramble for every server**, shown while the agent listens (macOS and Linux): "Add this
+  line to your shell profile, such as ~/.zshrc." with `export SSH_AUTH_SOCK='…'` and
   **Copy**. Bramble never edits a shell profile. It replaced a switch that wrote
   `Host *` / `IdentitiesOnly yes`, which overrode the user's own per-host agent lines too.
 - **Keys Bramble can't use**, with the reason and the fix, and hosts it left out.

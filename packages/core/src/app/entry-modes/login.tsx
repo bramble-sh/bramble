@@ -195,11 +195,11 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 			case "vendor-app":
 				// The whole point of naming the app: the way out is a link the site
 				// hides behind "Can't scan?" or similar, and nobody finds it by guessing.
-				return t`That QR sets up ${totpScan.vendor ?? "another authenticator app"}, so it holds no key to save. On the site, choose to use a different authenticator app, then scan the code it offers.`;
+				return t`That QR sets up ${totpScan.vendor ?? "another authenticator app"}, not Bramble. On the site, choose a different authenticator app, then scan the code it offers.`;
 			case "migration":
-				return t`That QR is an authenticator export holding several accounts, not a setup code. Add each account from its own site instead.`;
+				return t`That QR holds several accounts. Add each one from its own site instead.`;
 			case "not-totp":
-				return t`A QR code was found, but it isn't an authenticator setup code. Open the site's 2FA page, or paste the setup key.`;
+				return t`That QR isn't an authenticator setup code. Open the site's 2FA page, or paste the setup key.`;
 			default:
 				return t`No QR code found on the page. Make sure it's visible, then retry, or paste the setup key.`;
 		}
@@ -266,9 +266,7 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 					</div>
 				) : (
 					<p className="text-xs text-muted-foreground">
-						<Trans>
-							Add the websites this login covers. Leave empty for a credential not tied to a site.
-						</Trans>
+						<Trans>Add the websites this login covers.</Trans>
 					</p>
 				)}
 			</div>
@@ -445,7 +443,7 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 						))}
 					</div>
 					<p className="text-xs text-muted-foreground mt-1.5">
-						<Trans>Added when you create a passkey on a site with Bramble. Remove to delete.</Trans>
+						<Trans>Removing a passkey deletes it.</Trans>
 					</p>
 				</div>
 			)}
@@ -455,13 +453,13 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 			<AdvancedDisclosure>
 				<ToggleRow
 					title={t`Enable autofill`}
-					subtitle={t`Show this entry in the autofill dropdown. When off, it's never auto-filled but stays in your vault.`}
+					subtitle={t`Show this entry in the autofill dropdown.`}
 					checked={watch("autofillEnabled")}
 					onChange={(v) => setValue("autofillEnabled", v, { shouldDirty: true })}
 				/>
 				<ToggleRow
 					title={t`Auto-submit after fill`}
-					subtitle={t`Press Enter / submit the form right after the credentials are filled in.`}
+					subtitle={t`Submit the form right after filling.`}
 					checked={watch("autoSubmit")}
 					onChange={(v) => setValue("autoSubmit", v, { shouldDirty: true })}
 				/>
@@ -891,7 +889,7 @@ export const loginMode: EntryMode = {
 		(entry as LoginEntry).breach?.leaked === true
 			? {
 					title: i18n._(msg`This password appeared in a known data breach.`),
-					body: i18n._(msg`Change it on the site to keep your account safe.`),
+					body: i18n._(msg`Change it on the site.`),
 				}
 			: null,
 

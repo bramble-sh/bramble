@@ -103,19 +103,13 @@ describe("GeneralSection lock when the screen locks", () => {
 		mount("desktop");
 		expect(toggle()).not.toBeNull();
 		expect(
-			screen.getByText(
-				"Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout.",
-			),
+			screen.getByText("Locks the vault when your computer locks, sleeps or switches user."),
 		).toBeTruthy();
 	});
 
 	it("keeps the screen-lock wording in Chromium, and isn't in Firefox or on phones", () => {
 		mount("chromium");
-		expect(
-			screen.getByText(
-				"Also lock the vault whenever your computer's screen locks, whatever the timeout.",
-			),
-		).toBeTruthy();
+		expect(screen.getByText("Locks the vault regardless of the timeout.")).toBeTruthy();
 		cleanup();
 		for (const target of ["firefox", "ios", "android"] as Target[]) {
 			mount(target);

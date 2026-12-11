@@ -117,11 +117,7 @@ describe("once the file is written", () => {
 		const { onClose, enter, submit } = show({ onDone });
 		enter(STRONG);
 		fireEvent.click(submit());
-		expect(
-			await screen.findByText(
-				"File saved. Delete it once you're done with it: anyone who gets a copy can keep guessing its password.",
-			),
-		).toBeTruthy();
+		expect(await screen.findByText("File saved. Delete it once you're done with it.")).toBeTruthy();
 		expect(onDone).not.toHaveBeenCalled();
 		fireEvent.click(screen.getByRole("button", { name: "Done" }));
 		expect(onDone).toHaveBeenCalledTimes(1);

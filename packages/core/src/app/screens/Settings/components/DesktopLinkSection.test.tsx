@@ -514,8 +514,7 @@ describe("disconnecting", () => {
 		mount();
 		fireEvent.click(await screen.findByRole("button", { name: /disconnect/i }));
 
-		expect(screen.getByText(/keeps syncing with it/i)).toBeTruthy();
-		expect(screen.getByText(/remove it under Devices/i)).toBeTruthy();
+		expect(screen.getByText(/vault keeps syncing/i)).toBeTruthy();
 		// And it has not happened yet: the wording is there to be read first.
 		expect(screen.getByRole("button", { name: /stop using the app/i })).toBeTruthy();
 	});
@@ -526,7 +525,7 @@ describe("disconnecting", () => {
 		fireEvent.click(await screen.findByRole("button", { name: /disconnect/i }));
 		fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
 
-		expect(screen.queryByText(/keeps syncing with it/i)).toBeNull();
+		expect(screen.queryByText(/vault keeps syncing/i)).toBeNull();
 	});
 });
 
@@ -724,7 +723,7 @@ describe("an older desktop app's copy", () => {
 		act(() =>
 			h.syncEvent?.({ kind: "sas", sas: "1234 5678 9012", sasEmoji: [0, 1, 2, 3, 4, 5, 6] }),
 		);
-		expect(await screen.findByText(/approve only if they match/i)).toBeTruthy();
+		expect(await screen.findByText(/only if it shows the same symbols/i)).toBeTruthy();
 	});
 });
 

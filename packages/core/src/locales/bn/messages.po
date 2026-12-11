@@ -18,15 +18,30 @@ msgstr ""
 msgid "…and {0} more"
 msgstr "…এবং আরও {0}টি"
 
+#. placeholder {0}: outcome.unstorable
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+msgid "{0, plural, one {# attachment can't be stored on this device yet. Keep the backup file.} other {# attachments can't be stored on this device yet. Keep the backup file.}}"
+msgstr "{0, plural, one {এই ডিভাইসে এখনও #টি সংযুক্তি সংরক্ষণ করা যায় না। ব্যাকআপ ফাইলটি রাখুন।} other {এই ডিভাইসে এখনও #টি সংযুক্তি সংরক্ষণ করা যায় না। ব্যাকআপ ফাইলটি রাখুন।}}"
+
 #. placeholder {0}: outcome.rejected
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "{0, plural, one {# attachment in the backup file was damaged and wasn't restored. The vault still lists it.} other {# attachments in the backup file were damaged and weren't restored. The vault still lists them.}}"
-msgstr "{0, plural, one {ব্যাকআপ ফাইলের #টি সংযুক্তি নষ্ট ছিল, তাই রিস্টোর হয়নি। ভল্টের তালিকায় এটি এখনো আছে।} other {ব্যাকআপ ফাইলের #টি সংযুক্তি নষ্ট ছিল, তাই রিস্টোর হয়নি। ভল্টের তালিকায় এগুলো এখনো আছে।}}"
+#~ msgid "{0, plural, one {# attachment in the backup file was damaged and wasn't restored. The vault still lists it.} other {# attachments in the backup file were damaged and weren't restored. The vault still lists them.}}"
+#~ msgstr "{0, plural, one {ব্যাকআপ ফাইলের #টি সংযুক্তি নষ্ট ছিল, তাই রিস্টোর হয়নি। ভল্টের তালিকায় এটি এখনো আছে।} other {ব্যাকআপ ফাইলের #টি সংযুক্তি নষ্ট ছিল, তাই রিস্টোর হয়নি। ভল্টের তালিকায় এগুলো এখনো আছে।}}"
+
+#. placeholder {0}: outcome.rejected
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+msgid "{0, plural, one {# attachment in the backup was damaged and wasn't restored.} other {# attachments in the backup were damaged and weren't restored.}}"
+msgstr "{0, plural, one {ব্যাকআপে থাকা #টি সংযুক্তি ক্ষতিগ্রস্ত হয়েছিল এবং পুনরুদ্ধার করা হয়নি।} other {ব্যাকআপে থাকা #টি সংযুক্তি ক্ষতিগ্রস্ত হয়েছিল এবং পুনরুদ্ধার করা হয়নি।}}"
 
 #. placeholder {0}: result.leftOut.attachments
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{0, plural, one {# attachment in this backup can't be read, so it's left out.} other {# attachments in this backup can't be read, so they're left out.}}"
 msgstr "{0, plural, one {এই ব্যাকআপের #টি সংযুক্তি পড়া যায় না, তাই এটি বাদ দেওয়া হয়েছে।} other {এই ব্যাকআপের #টি সংযুক্তি পড়া যায় না, তাই সেগুলি বাদ দেওয়া হয়েছে।}}"
+
+#. placeholder {0}: outcome.notCarried
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+msgid "{0, plural, one {# attachment isn't in this backup. An older one may have it.} other {# attachments aren't in this backup. An older one may have them.}}"
+msgstr "{0, plural, one {#টি সংযুক্তি এই ব্যাকআপে নেই। পুরোনো কোনো ব্যাকআপে এটি থাকতে পারে।} other {#টি সংযুক্তি এই ব্যাকআপে নেই। পুরোনো কোনো ব্যাকআপে সেগুলো থাকতে পারে।}}"
 
 #. placeholder {0}: outcome.restored
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -35,8 +50,8 @@ msgstr "{0, plural, one {সাথে #টি সংযুক্তি রিস
 
 #. placeholder {0}: outcome.notCarried
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "{0, plural, one {# attachment the vault lists isn't in this backup, so it wasn't restored. An older backup may have it.} other {# attachments the vault lists aren't in this backup, so they weren't restored. An older backup may have them.}}"
-msgstr "{0, plural, one {ভল্টে তালিকাভুক্ত #টি সংযুক্তি এই ব্যাকআপে নেই, তাই এটি রিস্টোর হয়নি। পুরোনো কোনো ব্যাকআপে এটি থাকতে পারে।} other {ভল্টে তালিকাভুক্ত #টি সংযুক্তি এই ব্যাকআপে নেই, তাই সেগুলো রিস্টোর হয়নি। পুরোনো কোনো ব্যাকআপে সেগুলো থাকতে পারে।}}"
+#~ msgid "{0, plural, one {# attachment the vault lists isn't in this backup, so it wasn't restored. An older backup may have it.} other {# attachments the vault lists aren't in this backup, so they weren't restored. An older backup may have them.}}"
+#~ msgstr "{0, plural, one {ভল্টে তালিকাভুক্ত #টি সংযুক্তি এই ব্যাকআপে নেই, তাই এটি রিস্টোর হয়নি। পুরোনো কোনো ব্যাকআপে এটি থাকতে পারে।} other {ভল্টে তালিকাভুক্ত #টি সংযুক্তি এই ব্যাকআপে নেই, তাই সেগুলো রিস্টোর হয়নি। পুরোনো কোনো ব্যাকআপে সেগুলো থাকতে পারে।}}"
 
 #. placeholder {0}: leftBehind.unreadableTargets
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
@@ -45,13 +60,18 @@ msgstr "{0, plural, one {#টি ব্যাকআপের জায়গা 
 
 #. placeholder {0}: unsigned.length
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "{0, plural, one {# device has not signed its roster entry yet. Each device signs itself the next time Bramble opens on it; until then the others cannot tell it from an impostor.} other {# devices have not signed their roster entries yet. Each device signs itself the next time Bramble opens on it; until then the others cannot tell them from an impostor.}}"
-msgstr "{0, plural, one {#টি ডিভাইস এখনো ডিভাইসের তালিকায় নিজের এন্ট্রিতে সাইন করেনি। পরের বার সেই ডিভাইসে Bramble খুললে সেটি নিজেই সাইন করে নেবে; ততক্ষণ অন্য ডিভাইসগুলো এটিকে কোনো ভুয়া ডিভাইস থেকে আলাদা করতে পারবে না।} other {#টি ডিভাইস এখনো ডিভাইসের তালিকায় নিজেদের এন্ট্রিতে সাইন করেনি। পরের বার সেই ডিভাইসগুলোতে Bramble খুললে সেগুলো নিজেই সাইন করে নেবে; ততক্ষণ অন্য ডিভাইসগুলো এগুলোকে কোনো ভুয়া ডিভাইস থেকে আলাদা করতে পারবে না।}}"
+#~ msgid "{0, plural, one {# device has not signed its roster entry yet. Each device signs itself the next time Bramble opens on it; until then the others cannot tell it from an impostor.} other {# devices have not signed their roster entries yet. Each device signs itself the next time Bramble opens on it; until then the others cannot tell them from an impostor.}}"
+#~ msgstr "{0, plural, one {#টি ডিভাইস এখনো ডিভাইসের তালিকায় নিজের এন্ট্রিতে সাইন করেনি। পরের বার সেই ডিভাইসে Bramble খুললে সেটি নিজেই সাইন করে নেবে; ততক্ষণ অন্য ডিভাইসগুলো এটিকে কোনো ভুয়া ডিভাইস থেকে আলাদা করতে পারবে না।} other {#টি ডিভাইস এখনো ডিভাইসের তালিকায় নিজেদের এন্ট্রিতে সাইন করেনি। পরের বার সেই ডিভাইসগুলোতে Bramble খুললে সেগুলো নিজেই সাইন করে নেবে; ততক্ষণ অন্য ডিভাইসগুলো এগুলোকে কোনো ভুয়া ডিভাইস থেকে আলাদা করতে পারবে না।}}"
 
 #. placeholder {0}: unsigned.length
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "{0, plural, one {# device has not signed its roster entry yet. Open Bramble on it once to finish; a signature is how the others tell it apart from an impostor.} other {# devices have not signed their roster entries yet. Open Bramble on each once to finish; a signature is how the others tell them apart from an impostor.}}"
 #~ msgstr "{0, plural, one {# device has not signed its roster entry yet. Open Bramble on it once to finish; a signature is how the others tell it apart from an impostor.} other {# devices have not signed their roster entries yet. Open Bramble on each once to finish; a signature is how the others tell them apart from an impostor.}}"
+
+#. placeholder {0}: unsigned.length
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "{0, plural, one {# device hasn't confirmed itself yet. Open Bramble on it.} other {# devices haven't confirmed themselves yet. Open Bramble on them.}}"
+msgstr "{0, plural, one {#টি ডিভাইস এখনও নিজেকে নিশ্চিত করেনি। এতে Bramble খুলুন।} other {#টি ডিভাইস এখনও নিজেদের নিশ্চিত করেনি। সেগুলোতে Bramble খুলুন।}}"
 
 #. placeholder {0}: entries.length
 #: packages/core/src/app/bulk-actions/export.tsx
@@ -85,8 +105,8 @@ msgstr "{0, plural, one {ব্যাকআপ হয়নি: #টি সং�
 
 #. placeholder {0}: outcome.unstorable
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "{0, plural, one {This backup has # attachment, which Bramble can't store on this device yet. Keep the backup file, which still has it.} other {This backup has # attachments, which Bramble can't store on this device yet. Keep the backup file, which still has them.}}"
-msgstr "{0, plural, one {এই ব্যাকআপে #টি সংযুক্তি আছে, যা Bramble এখনো এই ডিভাইসে রাখতে পারে না। ব্যাকআপ ফাইলটি রেখে দিন, এতে সংযুক্তিটি এখনো আছে।} other {এই ব্যাকআপে #টি সংযুক্তি আছে, যা Bramble এখনো এই ডিভাইসে রাখতে পারে না। ব্যাকআপ ফাইলটি রেখে দিন, এতে সংযুক্তিগুলো এখনো আছে।}}"
+#~ msgid "{0, plural, one {This backup has # attachment, which Bramble can't store on this device yet. Keep the backup file, which still has it.} other {This backup has # attachments, which Bramble can't store on this device yet. Keep the backup file, which still has them.}}"
+#~ msgstr "{0, plural, one {এই ব্যাকআপে #টি সংযুক্তি আছে, যা Bramble এখনো এই ডিভাইসে রাখতে পারে না। ব্যাকআপ ফাইলটি রেখে দিন, এতে সংযুক্তিটি এখনো আছে।} other {এই ব্যাকআপে #টি সংযুক্তি আছে, যা Bramble এখনো এই ডিভাইসে রাখতে পারে না। ব্যাকআপ ফাইলটি রেখে দিন, এতে সংযুক্তিগুলো এখনো আছে।}}"
 
 #. placeholder {0}: e.attemptsLeft
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
@@ -116,8 +136,13 @@ msgstr "{0} (আপনার ডোমেইন)"
 
 #. placeholder {0}: heldBack.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "{0} more look like entries you already have (the same site, username and password, or the same card number), so they are held back."
-msgstr "আরও {0}টি দেখে মনে হচ্ছে আপনার আগের এন্ট্রির মতোই (একই সাইট, ইউজারনেম আর পাসওয়ার্ড, অথবা একই কার্ড নম্বর), তাই এগুলো আলাদা রাখা হয়েছে।"
+#~ msgid "{0} more look like entries you already have (the same site, username and password, or the same card number), so they are held back."
+#~ msgstr "আরও {0}টি দেখে মনে হচ্ছে আপনার আগের এন্ট্রির মতোই (একই সাইট, ইউজারনেম আর পাসওয়ার্ড, অথবা একই কার্ড নম্বর), তাই এগুলো আলাদা রাখা হয়েছে।"
+
+#. placeholder {0}: heldBack.length
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "{0} more look like entries you already have."
+msgstr "আরও {0}টি আপনার বিদ্যমান এন্ট্রির মতো দেখায়।"
 
 #. placeholder {0}: current.caller
 #: packages/core/src/app/components/SshAgentRequests.tsx
@@ -260,8 +285,12 @@ msgid "{days, plural, one {Ends in # day} other {Ends in # days}}"
 msgstr "{days, plural, one {# দিনের মধ্যে শেষ হবে} other {# দিনের মধ্যে শেষ হবে}}"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "{duplicates} more were already in your vault and will not be added again."
-msgstr "আরও {duplicates}টি আগে থেকেই আপনার ভল্টে আছে, তাই আবার যোগ করা হবে না।"
+msgid "{duplicates} more are already in your vault."
+msgstr "আরও {duplicates}টি ইতিমধ্যে আপনার ভল্টে রয়েছে।"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "{duplicates} more were already in your vault and will not be added again."
+#~ msgstr "আরও {duplicates}টি আগে থেকেই আপনার ভল্টে আছে, তাই আবার যোগ করা হবে না।"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "{from} has it. Coming next."
@@ -362,8 +391,12 @@ msgid "{passkeys, plural, one {# passkey} other {# passkeys}}"
 msgstr "{passkeys, plural, one {#টি পাসকি} other {#টি পাসকি}}"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "{passwordDiffers} share a site and username with an entry you already have, but with a different password. They will be added as new entries."
-msgstr "{passwordDiffers}টির সাইট আর ইউজারনেম আপনার আগের একটি এন্ট্রির মতো, কিন্তু পাসওয়ার্ড আলাদা। এগুলো নতুন এন্ট্রি হিসেবে যোগ হবে।"
+msgid "{passwordDiffers} match an entry you already have, but with a different password. They will be added as new entries."
+msgstr "{passwordDiffers}টি আপনার ইতিমধ্যে থাকা কোনো এন্ট্রির সাথে মেলে, তবে ভিন্ন পাসওয়ার্ড সহ। সেগুলো নতুন এন্ট্রি হিসেবে যোগ করা হবে।"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "{passwordDiffers} share a site and username with an entry you already have, but with a different password. They will be added as new entries."
+#~ msgstr "{passwordDiffers}টির সাইট আর ইউজারনেম আপনার আগের একটি এন্ট্রির মতো, কিন্তু পাসওয়ার্ড আলাদা। এগুলো নতুন এন্ট্রি হিসেবে যোগ হবে।"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "{quarantined, plural, one {# damaged entry stayed in the old vault.} other {# damaged entries stayed in the old vault.}}"
@@ -390,8 +423,12 @@ msgid "{server} wants to use <0>{keyName}</0>"
 msgstr "{server} <0>{keyName}</0> ব্যবহার করতে চায়"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "{skippedFiles, plural, one {# attachment in this file is left out: this browser can add files only once it's linked to the Bramble desktop app.} other {# attachments in this file are left out: this browser can add files only once it's linked to the Bramble desktop app.}}"
-msgstr "{skippedFiles, plural, one {এই ফাইলের #টি সংযুক্তি বাদ পড়েছে: ফাইল যোগ করতে এই ব্রাউজারকে আগে Bramble ডেস্কটপ অ্যাপের সাথে যুক্ত করতে হবে।} other {এই ফাইলের #টি সংযুক্তি বাদ পড়েছে: ফাইল যোগ করতে এই ব্রাউজারকে আগে Bramble ডেস্কটপ অ্যাপের সাথে যুক্ত করতে হবে।}}"
+#~ msgid "{skippedFiles, plural, one {# attachment in this file is left out: this browser can add files only once it's linked to the Bramble desktop app.} other {# attachments in this file are left out: this browser can add files only once it's linked to the Bramble desktop app.}}"
+#~ msgstr "{skippedFiles, plural, one {এই ফাইলের #টি সংযুক্তি বাদ পড়েছে: ফাইল যোগ করতে এই ব্রাউজারকে আগে Bramble ডেস্কটপ অ্যাপের সাথে যুক্ত করতে হবে।} other {এই ফাইলের #টি সংযুক্তি বাদ পড়েছে: ফাইল যোগ করতে এই ব্রাউজারকে আগে Bramble ডেস্কটপ অ্যাপের সাথে যুক্ত করতে হবে।}}"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "{skippedFiles, plural, one {# attachment is left out. Link this browser to the Bramble desktop app to add files.} other {# attachments are left out. Link this browser to the Bramble desktop app to add files.}}"
+msgstr "{skippedFiles, plural, one {#টি সংযুক্তি বাদ দেওয়া হয়েছে। ফাইল যোগ করতে এই ব্রাউজারটি Bramble ডেস্কটপ অ্যাপের সাথে লিংক করুন।} other {#টি সংযুক্তি বাদ দেওয়া হয়েছে। ফাইল যোগ করতে এই ব্রাউজারটি Bramble ডেস্কটপ অ্যাপের সাথে লিংক করুন।}}"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "{titleText}, choose a different vault"
@@ -494,8 +531,8 @@ msgid "A device"
 msgstr "একটি ডিভাইস"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "A device has connected with your pairing code. Check that it is showing these exact symbols, then approve. Your vault has not been sent yet."
-msgstr "একটি ডিভাইস আপনার পেয়ারিং কোড দিয়ে যুক্ত হয়েছে। দেখে নিন সেটিতে হুবহু এই চিহ্নগুলোই দেখাচ্ছে কিনা, তারপর অনুমোদন দিন। আপনার ভল্ট এখনো পাঠানো হয়নি।"
+#~ msgid "A device has connected with your pairing code. Check that it is showing these exact symbols, then approve. Your vault has not been sent yet."
+#~ msgstr "একটি ডিভাইস আপনার পেয়ারিং কোড দিয়ে যুক্ত হয়েছে। দেখে নিন সেটিতে হুবহু এই চিহ্নগুলোই দেখাচ্ছে কিনা, তারপর অনুমোদন দিন। আপনার ভল্ট এখনো পাঠানো হয়নি।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "A device has connected with your pairing code. Check that it is showing this exact number, then approve. Your vault has not been sent yet."
@@ -517,6 +554,10 @@ msgstr "একটি ডিভাইস অনলাইনে আছে, কি�
 msgid "A device is trying to sync with this one."
 msgstr "একটি ডিভাইস এই ডিভাইসটির সাথে সিঙ্ক করার চেষ্টা করছে।"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "A device used your pairing code. Approve only if it shows these exact symbols."
+msgstr "একটি ডিভাইস আপনার পেয়ারিং কোড ব্যবহার করেছে। এই সঠিক প্রতীকগুলো দেখালে তবেই অনুমোদন করুন।"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "A new address needs its credentials entered again."
 msgstr "নতুন ঠিকানার জন্য এর লগইন তথ্য আবার দিতে হবে।"
@@ -534,12 +575,16 @@ msgid "A passkey on \"{name}\" is damaged, so it can't be exported. Remove it, t
 msgstr "\"{name}\"-এ থাকা একটি পাসকি ক্ষতিগ্রস্ত, তাই এটি রপ্তানি করা যাবে না। এটি সরান, তারপর আবার চেষ্টা করুন।"
 
 #: packages/core/src/app/entry-modes/login.tsx
-msgid "A QR code was found, but it isn't an authenticator setup code. Open the site's 2FA page, or paste the setup key."
-msgstr "QR কোড পাওয়া গেছে, তবে সেটি অথেনটিকেটর সেটআপ কোড নয়। সাইটের 2FA পেজ খুলুন, অথবা সেটআপ কি পেস্ট করুন।"
+#~ msgid "A QR code was found, but it isn't an authenticator setup code. Open the site's 2FA page, or paste the setup key."
+#~ msgstr "QR কোড পাওয়া গেছে, তবে সেটি অথেনটিকেটর সেটআপ কোড নয়। সাইটের 2FA পেজ খুলুন, অথবা সেটআপ কি পেস্ট করুন।"
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "A security code is 3 or 4 digits."
 msgstr "সিকিউরিটি কোড ৩ বা ৪ ডিজিটের হয়।"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "A security key needs two taps."
+msgstr "একটি নিরাপত্তা কী-তে দুবার ট্যাপ করতে হয়।"
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "A server you're connected to with ssh -A wants to see and use your keys until Bramble locks."
@@ -613,8 +658,8 @@ msgid "Add a device first"
 msgstr "প্রথমে একটি ডিভাইস যোগ করুন"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Add a device invites a new device. Join a device accepts an existing invite."
-msgstr "ডিভাইস যোগ করুন একটি নতুন ডিভাইসকে আমন্ত্রণ জানায়। ডিভাইস যুক্ত করুন একটি বিদ্যমান আমন্ত্রণ গ্রহণ করে।"
+#~ msgid "Add a device invites a new device. Join a device accepts an existing invite."
+#~ msgstr "ডিভাইস যোগ করুন একটি নতুন ডিভাইসকে আমন্ত্রণ জানায়। ডিভাইস যুক্ত করুন একটি বিদ্যমান আমন্ত্রণ গ্রহণ করে।"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Add a key outside Bramble Desktop before you can turn off the master password."
@@ -665,8 +710,8 @@ msgid "Add another target"
 msgstr "আরেকটি জায়গা যোগ করুন"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
-msgid "Add custom fields to store additional information like security questions, billing postal codes, account numbers, etc."
-msgstr "বাড়তি তথ্য রাখতে কাস্টম ফিল্ড যোগ করুন, যেমন সিকিউরিটি প্রশ্ন, বিলিংয়ের পোস্টাল কোড, অ্যাকাউন্ট নম্বর ইত্যাদি।"
+#~ msgid "Add custom fields to store additional information like security questions, billing postal codes, account numbers, etc."
+#~ msgstr "বাড়তি তথ্য রাখতে কাস্টম ফিল্ড যোগ করুন, যেমন সিকিউরিটি প্রশ্ন, বিলিংয়ের পোস্টাল কোড, অ্যাকাউন্ট নম্বর ইত্যাদি।"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Add field"
@@ -710,12 +755,20 @@ msgid "Add the servers ssh uses this key for, like github.com or 10.0.0.5."
 msgstr "SSH এই কীটি যে সার্ভারগুলির জন্য ব্যবহার করে, সেগুলি যোগ করুন, যেমন github.com বা 10.0.0.5।"
 
 #: packages/core/src/app/entry-modes/login.tsx
-msgid "Add the websites this login covers. Leave empty for a credential not tied to a site."
-msgstr "এই লগইন কোন কোন ওয়েবসাইটের জন্য, সেগুলো যোগ করুন। কোনো সাইটের সাথে যুক্ত নয় এমন লগইনের জন্য ফাঁকা রাখুন।"
+msgid "Add the websites this login covers."
+msgstr "এই লগইনটি যে ওয়েবসাইটগুলোর জন্য প্রযোজ্য, সেগুলো যোগ করুন।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Add the websites this login covers. Leave empty for a credential not tied to a site."
+#~ msgstr "এই লগইন কোন কোন ওয়েবসাইটের জন্য, সেগুলো যোগ করুন। কোনো সাইটের সাথে যুক্ত নয় এমন লগইনের জন্য ফাঁকা রাখুন।"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Add this line to the top of ~/.ssh/config"
 msgstr "এই লাইনটি ~/.ssh/config-এর শুরুতে যোগ করুন"
+
+#: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
+msgid "Add this line to your shell profile, such as ~/.zshrc."
+msgstr "আপনার শেল প্রোফাইলে এই লাইনটি যোগ করুন, যেমন ~/.zshrc।"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Add time"
@@ -759,8 +812,8 @@ msgid "Added to ~/.ssh/config"
 msgstr "~/.ssh/config-এ যোগ করা হয়েছে"
 
 #: packages/core/src/app/entry-modes/login.tsx
-msgid "Added when you create a passkey on a site with Bramble. Remove to delete."
-msgstr "Bramble দিয়ে কোনো সাইটে পাসকি তৈরি করলে এখানে যোগ হয়। মুছে ফেলতে চাইলে সরিয়ে দিন।"
+#~ msgid "Added when you create a passkey on a site with Bramble. Remove to delete."
+#~ msgstr "Bramble দিয়ে কোনো সাইটে পাসকি তৈরি করলে এখানে যোগ হয়। মুছে ফেলতে চাইলে সরিয়ে দিন।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Adding a device needs a master password"
@@ -874,20 +927,24 @@ msgstr "আপনার অন্যান্য ডিভাইসে ইতি
 #~ msgstr "Also copy this vault's {0} entries into it, so everything is in one place. They stay here too; nothing is deleted."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout."
-msgstr "আপনার কম্পিউটার লক, স্লিপ বা ব্যবহারকারী পরিবর্তন হলে টাইমআউট যা-ই হোক, ভল্টটিও লক করুন।"
+#~ msgid "Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout."
+#~ msgstr "আপনার কম্পিউটার লক, স্লিপ বা ব্যবহারকারী পরিবর্তন হলে টাইমআউট যা-ই হোক, ভল্টটিও লক করুন।"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Also lock the vault whenever your computer's screen locks, whatever the timeout."
-msgstr "সময়সীমা যা-ই হোক, কম্পিউটারের স্ক্রিন লক হলেই ভল্টও লক হবে।"
+#~ msgid "Also lock the vault whenever your computer's screen locks, whatever the timeout."
+#~ msgstr "সময়সীমা যা-ই হোক, কম্পিউটারের স্ক্রিন লক হলেই ভল্টও লক হবে।"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "An account number is 25 digits"
 msgstr "একটি অ্যাকাউন্ট নম্বর ২৫ অঙ্কের"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "An app password reaches every file in the account, not just this folder, and cannot be narrowed. For a backup that holds your whole vault history, a separate account used only for backups is worth the two minutes."
-msgstr "অ্যাপ পাসওয়ার্ড দিয়ে শুধু এই ফোল্ডার নয়, অ্যাকাউন্টের সব ফাইলে ঢোকা যায়, আর এটি সীমিত করা যায় না। যে ব্যাকআপে আপনার ভল্টের পুরো ইতিহাস থাকে, তার জন্য শুধু ব্যাকআপের কাজে আলাদা একটি অ্যাকাউন্ট খুলতে দুই মিনিট খরচ করাই ভালো।"
+#~ msgid "An app password reaches every file in the account, not just this folder, and cannot be narrowed. For a backup that holds your whole vault history, a separate account used only for backups is worth the two minutes."
+#~ msgstr "অ্যাপ পাসওয়ার্ড দিয়ে শুধু এই ফোল্ডার নয়, অ্যাকাউন্টের সব ফাইলে ঢোকা যায়, আর এটি সীমিত করা যায় না। যে ব্যাকআপে আপনার ভল্টের পুরো ইতিহাস থাকে, তার জন্য শুধু ব্যাকআপের কাজে আলাদা একটি অ্যাকাউন্ট খুলতে দুই মিনিট খরচ করাই ভালো।"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "An app password reaches every file in the account."
+msgstr "একটি অ্যাপ পাসওয়ার্ড অ্যাকাউন্টের প্রতিটি ফাইলে অ্যাক্সেস করতে পারে।"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "An attachment hasn't reached this device yet, so the export would be missing it. Try again once it has."
@@ -941,6 +998,11 @@ msgstr "Apple Watch"
 msgid "Approve"
 msgstr "অনুমোদন করুন"
 
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
+msgid "Approve in the desktop app, only if it shows the same symbols."
+msgstr "ডেস্কটপ অ্যাপে অনুমোদন করুন, কেবল যদি এটি একই প্রতীক দেখায়।"
+
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "Approve only if your browser shows the same symbols."
 msgstr "আপনার ব্রাউজারে একই চিহ্নগুলো দেখালে তবেই অনুমোদন দিন।"
@@ -978,24 +1040,40 @@ msgid "Ask before each use"
 msgstr "প্রতিটি ব্যবহারের আগে জিজ্ঞাসা করুন"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Ask for {brand} as soon as the unlock screen appears, with no tap."
-msgstr "আনলক স্ক্রিন আসামাত্রই ট্যাপ ছাড়াই {brand} চাওয়া হবে।"
+#~ msgid "Ask for {brand} as soon as the unlock screen appears, with no tap."
+#~ msgstr "আনলক স্ক্রিন আসামাত্রই ট্যাপ ছাড়াই {brand} চাওয়া হবে।"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Ask for {brand} as soon as the unlock screen appears."
+msgstr "আনলক স্ক্রিন আসামাত্রই {brand} চাওয়া হবে।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Ask for {name} as soon as the unlock screen appears, with no tap."
 #~ msgstr "Ask for {name} as soon as the unlock screen appears, with no tap."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Ask for Face ID or a fingerprint as soon as the unlock screen appears, with no tap."
-msgstr "আনলক স্ক্রিন আসামাত্রই ট্যাপ ছাড়াই Face ID বা ফিঙ্গারপ্রিন্ট চাওয়া হবে।"
-
-#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
-msgid "Ask for Touch ID or Windows Hello as soon as Bramble opens, with no tap."
-msgstr "Bramble খোলামাত্রই ট্যাপ ছাড়াই Touch ID বা Windows Hello চাওয়া হবে।"
+#~ msgid "Ask for Face ID or a fingerprint as soon as the unlock screen appears, with no tap."
+#~ msgstr "আনলক স্ক্রিন আসামাত্রই ট্যাপ ছাড়াই Face ID বা ফিঙ্গারপ্রিন্ট চাওয়া হবে।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Ask for your passcode as soon as the unlock screen appears, with no tap."
-msgstr "আনলক স্ক্রিন আসামাত্রই ট্যাপ ছাড়াই আপনার পাসকোড চাওয়া হবে।"
+msgid "Ask for Face ID or a fingerprint as soon as the unlock screen appears."
+msgstr "আনলক স্ক্রিন আসামাত্রই Face ID বা ফিঙ্গারপ্রিন্ট চাওয়া হবে।"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#~ msgid "Ask for Touch ID or Windows Hello as soon as Bramble opens, with no tap."
+#~ msgstr "Bramble খোলামাত্রই ট্যাপ ছাড়াই Touch ID বা Windows Hello চাওয়া হবে।"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Ask for Touch ID or Windows Hello as soon as Bramble opens."
+msgstr "Bramble খোলামাত্রই Touch ID বা Windows Hello চাওয়া হবে।"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+#~ msgid "Ask for your passcode as soon as the unlock screen appears, with no tap."
+#~ msgstr "আনলক স্ক্রিন আসামাত্রই ট্যাপ ছাড়াই আপনার পাসকোড চাওয়া হবে।"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Ask for your passcode as soon as the unlock screen appears."
+msgstr "আনলক স্ক্রিন আসামাত্রই আপনার পাসকোড চাওয়া হবে।"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Ask to save a sign-in that Bramble doesn't have yet."
@@ -1034,8 +1112,12 @@ msgid "Attachments can't move from this app yet. Keep a copy here instead."
 msgstr "এই অ্যাপ থেকে সংযুক্তিগুলি এখনও সরানো যায় না। এর পরিবর্তে এখানে একটি কপি রাখুন।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "Attachments don't come with a transfer. To bring them, import an export file from the other app instead."
-msgstr "সংযুক্তিগুলি ট্রান্সফারের সাথে আসে না। সেগুলি আনতে, পরিবর্তে অন্য অ্যাপ থেকে একটি এক্সপোর্ট ফাইল ইমপোর্ট করুন।"
+msgid "Attachments don't come with a transfer. Import an export file to bring them."
+msgstr "সংযুক্তিগুলো ট্রান্সফারের সাথে আসে না। সেগুলো আনতে একটি এক্সপোর্ট ফাইল ইমপোর্ট করুন।"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "Attachments don't come with a transfer. To bring them, import an export file from the other app instead."
+#~ msgstr "সংযুক্তিগুলি ট্রান্সফারের সাথে আসে না। সেগুলি আনতে, পরিবর্তে অন্য অ্যাপ থেকে একটি এক্সপোর্ট ফাইল ইমপোর্ট করুন।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Attachments ready to add to entries you already have"
@@ -1135,12 +1217,12 @@ msgid "Backups"
 msgstr "ব্যাকআপ"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Backups are best-effort, not a fixed time. Each target backs up at most as often as you pick, the next time you unlock Bramble after one is due, so real frequency depends on how often you open it on this device. Unchanged vaults are skipped."
-msgstr "ব্যাকআপের কোনো ধরাবাঁধা সময় নেই। প্রতিটি ব্যাকআপ আপনার বেছে নেওয়া সময়ের ব্যবধানের আগে হবে না; সময় পার হওয়ার পর প্রথমবার Bramble আনলক করলেই ব্যাকআপ হবে। তাই ব্যাকআপ আসলে কত ঘন ঘন হবে, তা নির্ভর করে এই ডিভাইসে আপনি কতবার Bramble খোলেন তার ওপর। ভল্টে কোনো পরিবর্তন না হলে ব্যাকআপ নেওয়া হয় না।"
+#~ msgid "Backups are best-effort, not a fixed time. Each target backs up at most as often as you pick, the next time you unlock Bramble after one is due, so real frequency depends on how often you open it on this device. Unchanged vaults are skipped."
+#~ msgstr "ব্যাকআপের কোনো ধরাবাঁধা সময় নেই। প্রতিটি ব্যাকআপ আপনার বেছে নেওয়া সময়ের ব্যবধানের আগে হবে না; সময় পার হওয়ার পর প্রথমবার Bramble আনলক করলেই ব্যাকআপ হবে। তাই ব্যাকআপ আসলে কত ঘন ঘন হবে, তা নির্ভর করে এই ডিভাইসে আপনি কতবার Bramble খোলেন তার ওপর। ভল্টে কোনো পরিবর্তন না হলে ব্যাকআপ নেওয়া হয় না।"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Backups on this computer run when you unlock a vault, because this session has no keyring to keep the connection details in. Starting GNOME Keyring or KWallet, or turning on KeePassXC's Secret Service integration, lets them run on schedule instead."
-msgstr "এই কম্পিউটারে ভল্ট আনলক করলে তবেই ব্যাকআপ হয়, কারণ এই সেশনে কানেকশনের তথ্য রাখার মতো কোনো কিরিং নেই। GNOME Keyring বা KWallet চালু করলে, অথবা KeePassXC-এর Secret Service ইন্টিগ্রেশন চালু করলে, ব্যাকআপ নির্ধারিত সময়ে চলবে।"
+#~ msgid "Backups on this computer run when you unlock a vault, because this session has no keyring to keep the connection details in. Starting GNOME Keyring or KWallet, or turning on KeePassXC's Secret Service integration, lets them run on schedule instead."
+#~ msgstr "এই কম্পিউটারে ভল্ট আনলক করলে তবেই ব্যাকআপ হয়, কারণ এই সেশনে কানেকশনের তথ্য রাখার মতো কোনো কিরিং নেই। GNOME Keyring বা KWallet চালু করলে, অথবা KeePassXC-এর Secret Service ইন্টিগ্রেশন চালু করলে, ব্যাকআপ নির্ধারিত সময়ে চলবে।"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Backups to keep"
@@ -1155,8 +1237,8 @@ msgid "Banana"
 msgstr "কলা"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Before you continue, three things change and none of them can be undone:"
-msgstr "চালিয়ে যাওয়ার আগে জেনে নিন, তিনটি জিনিস বদলে যাবে এবং এগুলোর কোনোটিই আর ফেরানো যাবে না:"
+#~ msgid "Before you continue, three things change and none of them can be undone:"
+#~ msgstr "চালিয়ে যাওয়ার আগে জেনে নিন, তিনটি জিনিস বদলে যাবে এবং এগুলোর কোনোটিই আর ফেরানো যাবে না:"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Bell"
@@ -1204,8 +1286,12 @@ msgid "Book"
 msgstr "বই"
 
 #: packages/core/src/app/update-prompt-copy.tsx
-msgid "Bramble {version} is available. Updating downloads it and restarts the app. Your vault is not touched."
-msgstr "Bramble {version} এসেছে। আপডেট করলে এটি ডাউনলোড হবে এবং অ্যাপ আবার চালু হবে। আপনার ভল্টে কোনো পরিবর্তন হবে না।"
+#~ msgid "Bramble {version} is available. Updating downloads it and restarts the app. Your vault is not touched."
+#~ msgstr "Bramble {version} এসেছে। আপডেট করলে এটি ডাউনলোড হবে এবং অ্যাপ আবার চালু হবে। আপনার ভল্টে কোনো পরিবর্তন হবে না।"
+
+#: packages/core/src/app/update-prompt-copy.tsx
+msgid "Bramble {version} is available. Updating restarts the app."
+msgstr "Bramble {version} উপলব্ধ। আপডেট করলে অ্যাপটি পুনরায় চালু হবে।"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Bramble asks every time a key is used, even while unlocked."
@@ -1252,8 +1338,8 @@ msgid "Bramble doesn't support its size or settings"
 msgstr "Bramble এটির আকার বা সেটিংস সমর্থন করে না"
 
 #: packages/core/src/app/ErrorBoundary.tsx
-msgid "Bramble hit an unexpected error. Your vault is safe — it stays encrypted on this device. Try reloading; if it keeps happening, reopen the app."
-msgstr "Bramble-এ একটি অপ্রত্যাশিত সমস্যা হয়েছে। আপনার ভল্ট নিরাপদ আছে, এটি এই ডিভাইসেই এনক্রিপ্ট করা থাকে। রিলোড করে দেখুন; বারবার এমন হলে অ্যাপটি আবার খুলুন।"
+#~ msgid "Bramble hit an unexpected error. Your vault is safe — it stays encrypted on this device. Try reloading; if it keeps happening, reopen the app."
+#~ msgstr "Bramble-এ একটি অপ্রত্যাশিত সমস্যা হয়েছে। আপনার ভল্ট নিরাপদ আছে, এটি এই ডিভাইসেই এনক্রিপ্ট করা থাকে। রিলোড করে দেখুন; বারবার এমন হলে অ্যাপটি আবার খুলুন।"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Bramble icon"
@@ -1264,16 +1350,20 @@ msgstr "Bramble আইকন"
 #~ msgstr "Bramble is built by one person"
 
 #: packages/core/src/app/screens/Settings/components/SupportSection.tsx
-msgid "Bramble is free and open source. If it's useful to you, a tip helps keep it going. Scan a code with your wallet, or copy the address. Thank you."
-msgstr "Bramble বিনামূল্যের ও ওপেন সোর্স। এটি আপনার কাজে লাগলে, সামান্য অনুদান এর কাজ চালিয়ে যেতে সাহায্য করবে। আপনার ওয়ালেট দিয়ে একটি কোড স্ক্যান করুন, অথবা ঠিকানা কপি করুন। ধন্যবাদ।"
+msgid "Bramble is free and open source. A tip helps keep it going."
+msgstr "Bramble বিনামূল্যে এবং ওপেন সোর্স। একটি টিপ এটি চালিয়ে যেতে সাহায্য করে।"
+
+#: packages/core/src/app/screens/Settings/components/SupportSection.tsx
+#~ msgid "Bramble is free and open source. If it's useful to you, a tip helps keep it going. Scan a code with your wallet, or copy the address. Thank you."
+#~ msgstr "Bramble বিনামূল্যের ও ওপেন সোর্স। এটি আপনার কাজে লাগলে, সামান্য অনুদান এর কাজ চালিয়ে যেতে সাহায্য করবে। আপনার ওয়ালেট দিয়ে একটি কোড স্ক্যান করুন, অথবা ঠিকানা কপি করুন। ধন্যবাদ।"
 
 #: packages/core/src/app/components/SupportCard.tsx
 msgid "Bramble is free, with no ads and no investors. Donations pay for its development and security audits."
 msgstr "Bramble বিনামূল্যে, কোনো বিজ্ঞাপন বা বিনিয়োগকারী নেই। অনুদানই এর উন্নয়ন ও নিরাপত্তা নিরীক্ষার খরচ বহন করে।"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Bramble is installed directly, so updates are checked here."
-msgstr "Bramble সরাসরি ইনস্টল করা হয়েছে, তাই আপডেট এখান থেকেই চেক করা হয়।"
+#~ msgid "Bramble is installed directly, so updates are checked here."
+#~ msgstr "Bramble সরাসরি ইনস্টল করা হয়েছে, তাই আপডেট এখান থেকেই চেক করা হয়।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Bramble is running but locked. Unlock it there first."
@@ -1298,16 +1388,20 @@ msgid "Bramble needs that permission to talk to the desktop app."
 msgstr "ডেস্কটপ অ্যাপের সাথে যোগাযোগ করতে Bramble-এর এই অনুমতি দরকার।"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Bramble needs your permission to talk to the desktop app on this computer. Your browser will ask you to confirm."
-msgstr "এই কম্পিউটারের ডেস্কটপ অ্যাপের সাথে যোগাযোগ করতে Bramble-এর আপনার অনুমতি লাগবে। আপনার ব্রাউজার আপনাকে নিশ্চিত করতে বলবে।"
+#~ msgid "Bramble needs your permission to talk to the desktop app on this computer. Your browser will ask you to confirm."
+#~ msgstr "এই কম্পিউটারের ডেস্কটপ অ্যাপের সাথে যোগাযোগ করতে Bramble-এর আপনার অনুমতি লাগবে। আপনার ব্রাউজার আপনাকে নিশ্চিত করতে বলবে।"
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Bramble never stores this PIN."
+msgstr "Bramble কখনোই এই PIN সংরক্ষণ করে না।"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 #~ msgid "Bramble offers this key only to these hosts."
 #~ msgstr "Bramble এই হোস্টগুলিতে কেবল এই কীটি অফার করে।"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Bramble only needs to upload and list. Restricting the key to this one bucket, and leaving out delete, limits what it can do if it is ever stolen."
-msgstr "Bramble-এর শুধু আপলোড আর তালিকা দেখার অনুমতি লাগে। কি-টিকে শুধু এই একটি বাকেটে সীমিত রাখলে আর মোছার অনুমতি না দিলে, কখনো চুরি হলেও এটি দিয়ে খুব বেশি ক্ষতি করা যাবে না।"
+#~ msgid "Bramble only needs to upload and list. Restricting the key to this one bucket, and leaving out delete, limits what it can do if it is ever stolen."
+#~ msgstr "Bramble-এর শুধু আপলোড আর তালিকা দেখার অনুমতি লাগে। কি-টিকে শুধু এই একটি বাকেটে সীমিত রাখলে আর মোছার অনুমতি না দিলে, কখনো চুরি হলেও এটি দিয়ে খুব বেশি ক্ষতি করা যাবে না।"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Bramble restarts by itself once this finishes."
@@ -1317,9 +1411,13 @@ msgstr "এটি শেষ হলে Bramble নিজে থেকেই আ�
 msgid "Bramble unlocks the browser extension when you use Touch ID there."
 msgstr "সেখানে আপনি Touch ID ব্যবহার করলে Bramble ব্রাউজার এক্সটেনশন আনলক করে।"
 
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Bramble updates along with your system."
+msgstr "Bramble আপনার সিস্টেমের সাথে সাথে আপডেট হয়।"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Bramble will never delete anything here, so this can use a credential that isn't allowed to. One that's stolen then can't destroy your backup history."
-msgstr "Bramble এখানে কখনো কিছু মুছবে না, তাই এমন লগইন তথ্য ব্যবহার করতে পারেন যার মোছার অনুমতি নেই। তাহলে সেটি চুরি হলেও আপনার ব্যাকআপের ইতিহাস নষ্ট করা যাবে না।"
+#~ msgid "Bramble will never delete anything here, so this can use a credential that isn't allowed to. One that's stolen then can't destroy your backup history."
+#~ msgstr "Bramble এখানে কখনো কিছু মুছবে না, তাই এমন লগইন তথ্য ব্যবহার করতে পারেন যার মোছার অনুমতি নেই। তাহলে সেটি চুরি হলেও আপনার ব্যাকআপের ইতিহাস নষ্ট করা যাবে না।"
 
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
@@ -1444,8 +1542,12 @@ msgid "Change account number"
 msgstr "অ্যাকাউন্ট নম্বর পরিবর্তন করুন"
 
 #: packages/core/src/app/entry-modes/login.tsx
-msgid "Change it on the site to keep your account safe."
-msgstr "আপনার অ্যাকাউন্ট নিরাপদ রাখতে সাইটে গিয়ে এটি বদলে নিন।"
+#~ msgid "Change it on the site to keep your account safe."
+#~ msgstr "আপনার অ্যাকাউন্ট নিরাপদ রাখতে সাইটে গিয়ে এটি বদলে নিন।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Change it on the site."
+msgstr "সাইটে এটি পরিবর্তন করুন।"
 
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "Change the Quick Access shortcut"
@@ -1492,8 +1594,12 @@ msgid "Check the digits; that isn't a valid card number."
 msgstr "সংখ্যাগুলো আবার দেখুন; এটি সঠিক কার্ড নম্বর নয়।"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "Check the key first, to load the choices this provider needs."
-msgstr "এই প্রোভাইডারের দরকারি অপশনগুলো আনতে আগে কি যাচাই করুন।"
+#~ msgid "Check the key first, to load the choices this provider needs."
+#~ msgstr "এই প্রোভাইডারের দরকারি অপশনগুলো আনতে আগে কি যাচাই করুন।"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Check the key first."
+msgstr "প্রথমে কীটি পরীক্ষা করুন।"
 
 #. placeholder {0}: linkPending.label
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
@@ -1530,6 +1636,10 @@ msgstr "চেক করা হচ্ছে…"
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Checklist"
 msgstr "চেকলিস্ট"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Checks bramble.sh for a new version"
+msgstr "নতুন সংস্করণের জন্য bramble.sh পরীক্ষা করে"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -1643,8 +1753,8 @@ msgid "Code scanned"
 msgstr "কোড স্ক্যান হয়েছে"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Codes are short-lived on purpose. Generate a new one when your other device is ready to scan it."
-msgstr "নিরাপত্তার জন্য কোডগুলো অল্প সময়ই কাজ করে। আপনার অন্য ডিভাইস স্ক্যান করার জন্য তৈরি হলে নতুন একটি কোড তৈরি করুন।"
+#~ msgid "Codes are short-lived on purpose. Generate a new one when your other device is ready to scan it."
+#~ msgstr "নিরাপত্তার জন্য কোডগুলো অল্প সময়ই কাজ করে। আপনার অন্য ডিভাইস স্ক্যান করার জন্য তৈরি হলে নতুন একটি কোড তৈরি করুন।"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
@@ -1814,8 +1924,12 @@ msgid "Connected {0}"
 msgstr "কানেক্ট হয়েছে {0}"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
-msgid "Connected to {connected}. It is syncing this vault and can fill from it."
-msgstr "{connected}-এর সাথে কানেক্ট করা আছে। এটি এই ভল্ট সিঙ্ক করছে এবং এখান থেকে অটোফিল করতে পারে।"
+msgid "Connected to {connected}."
+msgstr "{connected}-এর সাথে সংযুক্ত।"
+
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+#~ msgid "Connected to {connected}. It is syncing this vault and can fill from it."
+#~ msgstr "{connected}-এর সাথে কানেক্ট করা আছে। এটি এই ভল্ট সিঙ্ক করছে এবং এখান থেকে অটোফিল করতে পারে।"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Connected."
@@ -1902,6 +2016,10 @@ msgstr "কপি করা হয়েছে {into}-এ। সেগুলো 
 #~ msgid "Copies {browserName}'s entries and files into {desktopName}. Exact duplicates are skipped; near-duplicates are held for you to review."
 #~ msgstr "Copies {browserName}'s entries and files into {desktopName}. Exact duplicates are skipped; near-duplicates are held for you to review."
 
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Copies a login's 2FA code when you fill it"
+msgstr "লগইন পূরণ করার সময় এর 2FA কোড কপি করে"
+
 #: packages/core/src/app/components/AliasGenerator.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/components/PasswordGenerator.tsx
@@ -1943,6 +2061,10 @@ msgstr "শেল লাইন কপি করুন"
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Copy SSH config line"
 msgstr "SSH কনফিগ লাইন কপি করুন"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Copy the WebDAV URL from Files → Files settings, and sign in with an app password."
+msgstr "Files → Files settings থেকে WebDAV URL কপি করুন, এবং একটি অ্যাপ পাসওয়ার্ড দিয়ে সাইন ইন করুন।"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "Copy them anyway"
@@ -2080,6 +2202,10 @@ msgstr "ফাইলটি সেভ করা যায়নি।"
 msgid "Couldn't write to the vault."
 msgstr "ভল্টে সেভ করা যায়নি।"
 
+#: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
+msgid "Counter-based (HOTP) codes aren't supported."
+msgstr "কাউন্টার-ভিত্তিক (HOTP) কোড সমর্থিত নয়।"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Country or region"
 msgstr "দেশ বা অঞ্চল"
@@ -2101,8 +2227,12 @@ msgid "Create alias"
 msgstr "বিকল্প নাম তৈরি করুন"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Create an access key with read and write access to a bucket, then paste it below. For the bucket you can paste its full URL (https://host/bucket)."
-msgstr "একটি বাকেটে পড়া ও লেখার অনুমতিসহ একটি অ্যাক্সেস কি তৈরি করুন, তারপর নিচে পেস্ট করুন। বাকেটের জায়গায় এর পুরো URL (https://host/bucket) পেস্ট করতে পারেন।"
+#~ msgid "Create an access key with read and write access to a bucket, then paste it below. For the bucket you can paste its full URL (https://host/bucket)."
+#~ msgstr "একটি বাকেটে পড়া ও লেখার অনুমতিসহ একটি অ্যাক্সেস কি তৈরি করুন, তারপর নিচে পেস্ট করুন। বাকেটের জায়গায় এর পুরো URL (https://host/bucket) পেস্ট করতে পারেন।"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Create an access key with read and write access to a bucket."
+msgstr "একটি বাকেটে পড়া ও লেখার অ্যাক্সেস সহ একটি অ্যাক্সেস কী তৈরি করুন।"
 
 #. placeholder {0}: descriptor.label
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
@@ -2227,6 +2357,10 @@ msgstr "এটি মুছুন"
 #~ msgid "Delete old vault"
 #~ msgstr "Delete old vault"
 
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "Delete the export file once you're done."
+msgstr "আপনার কাজ শেষ হলে এক্সপোর্ট ফাইলটি মুছে ফেলুন।"
+
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "Delete the old vault?"
 #~ msgstr "Delete the old vault?"
@@ -2247,6 +2381,14 @@ msgstr "এই ভল্ট মুছুন"
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Delete vault"
 msgstr "ভল্ট মুছুন"
+
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
+msgid "Deletes everything in it from this device only. This can't be undone."
+msgstr "এর মধ্যে থাকা সবকিছু শুধুমাত্র এই ডিভাইস থেকে মুছে দেয়। এটি ফেরানো যাবে না।"
+
+#: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
+msgid "Deletes the vault from this device only. This can't be undone."
+msgstr "শুধুমাত্র এই ডিভাইস থেকে ভল্টটি মুছে দেয়। এটি ফেরানো যাবে না।"
 
 #: packages/core/src/app/bulk-actions/delete.tsx
 #: packages/core/src/app/components/EntryRow.tsx
@@ -2364,8 +2506,8 @@ msgid "Done selecting"
 msgstr "বাছাই শেষ"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Done. Your old emergency code no longer works. Save this one now: it is shown only here, and it is the only way back in if you forget your master password."
-msgstr "সম্পন্ন হয়েছে। আপনার পুরোনো জরুরি কোড আর কাজ করবে না। এখন এটি সংরক্ষণ করুন: এটি কেবল এখানেই দেখানো হয়, এবং আপনি আপনার মাস্টার পাসওয়ার্ড ভুলে গেলে এটি ভল্টে ফিরে যাওয়ার একমাত্র উপায়।"
+#~ msgid "Done. Your old emergency code no longer works. Save this one now: it is shown only here, and it is the only way back in if you forget your master password."
+#~ msgstr "সম্পন্ন হয়েছে। আপনার পুরোনো জরুরি কোড আর কাজ করবে না। এখন এটি সংরক্ষণ করুন: এটি কেবল এখানেই দেখানো হয়, এবং আপনি আপনার মাস্টার পাসওয়ার্ড ভুলে গেলে এটি ভল্টে ফিরে যাওয়ার একমাত্র উপায়।"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Done. Your old recovery code no longer works. Save this one now: it is shown only here, and it is the only way back in if you forget your master password."
@@ -2405,8 +2547,12 @@ msgid "Downloading…"
 msgstr "ডাউনলোড হচ্ছে…"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Downloads and restarts Bramble. Your vault is untouched."
-msgstr "আপডেট ডাউনলোড করে Bramble আবার চালু হবে। আপনার ভল্টে কোনো পরিবর্তন হবে না।"
+msgid "Downloads and restarts Bramble."
+msgstr "আপডেট ডাউনলোড করে এবং Bramble পুনরায় চালু করে।"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+#~ msgid "Downloads and restarts Bramble. Your vault is untouched."
+#~ msgstr "আপডেট ডাউনলোড করে Bramble আবার চালু হবে। আপনার ভল্টে কোনো পরিবর্তন হবে না।"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "DSA keys aren't supported"
@@ -2417,8 +2563,12 @@ msgstr "DSA কী সমর্থিত নয়"
 #~ msgstr "DuckDuckGo has no API key page. Open the Autofill tab, then your browser's developer tools, click \"Generate Private Duck Address\", and copy the token after \"authorization: Bearer\" in the Network tab."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "DuckDuckGo has no API key page. Open the Autofill tab, then your browser's developer tools, click Generate Private Duck Address, and copy the token that follows authorization: Bearer in the Network tab."
-msgstr "DuckDuckGo-তে API কি-র কোনো পেজ নেই। Autofill ট্যাব খুলুন, তারপর আপনার ব্রাউজারের ডেভেলপার টুলস খুলুন, Generate Private Duck Address-এ ক্লিক করুন, এবং Network ট্যাবে authorization: Bearer-এর পরের টোকেনটি কপি করুন।"
+#~ msgid "DuckDuckGo has no API key page. Open the Autofill tab, then your browser's developer tools, click Generate Private Duck Address, and copy the token that follows authorization: Bearer in the Network tab."
+#~ msgstr "DuckDuckGo-তে API কি-র কোনো পেজ নেই। Autofill ট্যাব খুলুন, তারপর আপনার ব্রাউজারের ডেভেলপার টুলস খুলুন, Generate Private Duck Address-এ ক্লিক করুন, এবং Network ট্যাবে authorization: Bearer-এর পরের টোকেনটি কপি করুন।"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Due backups run when you unlock Bramble."
+msgstr "আপনি Bramble আনলক করলে বাকি থাকা ব্যাকআপগুলো চলে।"
 
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -2432,6 +2582,10 @@ msgstr "এন্ট্রি ডুপ্লিকেট করুন"
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Each has its own master password."
 msgstr "প্রতিটির নিজস্ব মাস্টার পাসওয়ার্ড রয়েছে।"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Each vault has its own backup destinations."
+msgstr "প্রতিটি ভল্টের নিজস্ব ব্যাকআপ গন্তব্য রয়েছে।"
 
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Easy to guess"
@@ -2516,6 +2670,10 @@ msgstr "নতুন পাসওয়ার্ড দিন"
 msgid "Enter code instead"
 msgstr "এর পরিবর্তে কোড লিখুন"
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Enter just the domain, like example.com"
+msgstr "শুধুমাত্র ডোমেইনটি লিখুন, যেমন example.com"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Enter just the server's address, like https://mailbox.example.com"
 msgstr "শুধু সার্ভারের ঠিকানা লিখুন, যেমন https://mailbox.example.com"
@@ -2563,8 +2721,12 @@ msgid "Enter your emergency code"
 msgstr "আপনার জরুরি কোড লিখুন"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Enter your emergency code to unlock. Older copies call it a recovery code. After signing in, generate a new one in Settings."
-msgstr "আনলক করতে আপনার জরুরি কোড লিখুন। পুরোনো সংস্করণে একে রিকভারি কোড বলা হয়। সাইন ইন করার পরে সেটিংসে একটি নতুন তৈরি করুন।"
+#~ msgid "Enter your emergency code to unlock. Older copies call it a recovery code. After signing in, generate a new one in Settings."
+#~ msgstr "আনলক করতে আপনার জরুরি কোড লিখুন। পুরোনো সংস্করণে একে রিকভারি কোড বলা হয়। সাইন ইন করার পরে সেটিংসে একটি নতুন তৈরি করুন।"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Enter your emergency code. Older copies call it a recovery code."
+msgstr "আপনার জরুরি কোড লিখুন। পুরোনো কপিগুলো একে রিকভারি কোড বলে।"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Enter your key's PIN. Then hold your key to your phone, or plug it in."
@@ -2579,12 +2741,20 @@ msgid "Enter your master password so your other devices can sync with this one."
 msgstr "আপনার মাস্টার পাসওয়ার্ড লিখুন যাতে আপনার অন্যান্য ডিভাইস এই ডিভাইসটির সাথে সিঙ্ক করতে পারে।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Enter your master password to authorize the new device. This proves the request came from you, not just a device that was already unlocked."
-msgstr "নতুন ডিভাইসকে অনুমোদন দিতে আপনার মাস্টার পাসওয়ার্ড দিন। এতে প্রমাণ হয় যে অনুরোধটি আপনিই করেছেন, শুধু আগে থেকে আনলক থাকা কোনো ডিভাইস থেকে আসেনি।"
+msgid "Enter your master password to add the new device."
+msgstr "নতুন ডিভাইস যোগ করতে আপনার মাস্টার পাসওয়ার্ড লিখুন।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "Enter your master password to authorize the new device. This proves the request came from you, not just a device that was already unlocked."
+#~ msgstr "নতুন ডিভাইসকে অনুমোদন দিতে আপনার মাস্টার পাসওয়ার্ড দিন। এতে প্রমাণ হয় যে অনুরোধটি আপনিই করেছেন, শুধু আগে থেকে আনলক থাকা কোনো ডিভাইস থেকে আসেনি।"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
-msgid "Enter your master password to connect a browser. This vault is copied to it, so the request has to come from you and not just from a device that was already unlocked."
-msgstr "ব্রাউজার কানেক্ট করতে আপনার মাস্টার পাসওয়ার্ড দিন। এই ভল্টটি সেখানে কপি হবে, তাই অনুরোধটি আপনার কাছ থেকেই আসতে হবে, শুধু আগে থেকে আনলক থাকা কোনো ডিভাইস থেকে নয়।"
+msgid "Enter your master password to connect a browser."
+msgstr "একটি ব্রাউজার সংযুক্ত করতে আপনার মাস্টার পাসওয়ার্ড লিখুন।"
+
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+#~ msgid "Enter your master password to connect a browser. This vault is copied to it, so the request has to come from you and not just from a device that was already unlocked."
+#~ msgstr "ব্রাউজার কানেক্ট করতে আপনার মাস্টার পাসওয়ার্ড দিন। এই ভল্টটি সেখানে কপি হবে, তাই অনুরোধটি আপনার কাছ থেকেই আসতে হবে, শুধু আগে থেকে আনলক থাকা কোনো ডিভাইস থেকে নয়।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password to finish securing sync"
@@ -2595,8 +2765,8 @@ msgstr "সিঙ্ক সুরক্ষা সম্পন্ন করতে
 #~ msgstr "আপনার ভল্ট আনলক করতে মাস্টার পাসওয়ার্ড দিন"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Enter your Nextcloud WebDAV address, not the site you sign in to. Files, then Files settings, shows it at the bottom left; it looks like https://cloud.example.com/remote.php/dav/files/USERNAME/. Sign in with an app password, and write the backup folder below as a path, like /path/to/dir."
-msgstr "আপনার Nextcloud WebDAV ঠিকানা দিন, যে সাইটে সাইন ইন করেন সেটি নয়। Files, তারপর Files settings-এ গেলে নিচে বাঁ দিকে এটি দেখাবে; দেখতে এমন: https://cloud.example.com/remote.php/dav/files/USERNAME/। একটি অ্যাপ পাসওয়ার্ড দিয়ে সাইন ইন করুন, আর নিচে ব্যাকআপ ফোল্ডারটি পাথ হিসেবে লিখুন, যেমন /path/to/dir।"
+#~ msgid "Enter your Nextcloud WebDAV address, not the site you sign in to. Files, then Files settings, shows it at the bottom left; it looks like https://cloud.example.com/remote.php/dav/files/USERNAME/. Sign in with an app password, and write the backup folder below as a path, like /path/to/dir."
+#~ msgstr "আপনার Nextcloud WebDAV ঠিকানা দিন, যে সাইটে সাইন ইন করেন সেটি নয়। Files, তারপর Files settings-এ গেলে নিচে বাঁ দিকে এটি দেখাবে; দেখতে এমন: https://cloud.example.com/remote.php/dav/files/USERNAME/। একটি অ্যাপ পাসওয়ার্ড দিয়ে সাইন ইন করুন, আর নিচে ব্যাকআপ ফোল্ডারটি পাথ হিসেবে লিখুন, যেমন /path/to/dir।"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #~ msgid "Enter your recovery code"
@@ -2630,16 +2800,24 @@ msgid "Every selected entry already has this tag."
 msgstr "বাছাই করা সব এন্ট্রিতে এই ট্যাগ আগে থেকেই আছে।"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
-msgid "Everything in it is deleted from this device and can't be recovered here. Copies on your other devices and in backups aren't affected."
-msgstr "এতে থাকা সবকিছু এই ডিভাইস থেকে মুছে ফেলা হয় এবং এখানে তা পুনরুদ্ধার করা যায় না। আপনার অন্যান্য ডিভাইসে ও ব্যাকআপে থাকা কপিগুলি প্রভাবিত হয় না।"
+#~ msgid "Everything in it is deleted from this device and can't be recovered here. Copies on your other devices and in backups aren't affected."
+#~ msgstr "এতে থাকা সবকিছু এই ডিভাইস থেকে মুছে ফেলা হয় এবং এখানে তা পুনরুদ্ধার করা যায় না। আপনার অন্যান্য ডিভাইসে ও ব্যাকআপে থাকা কপিগুলি প্রভাবিত হয় না।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "Everything in that transfer is already in your vault, so there is nothing to import."
-msgstr "ওই ট্রান্সফারের সবকিছু আগে থেকেই আপনার ভল্টে আছে, তাই ইমপোর্ট করার মতো কিছু নেই।"
+#~ msgid "Everything in that transfer is already in your vault, so there is nothing to import."
+#~ msgstr "ওই ট্রান্সফারের সবকিছু আগে থেকেই আপনার ভল্টে আছে, তাই ইমপোর্ট করার মতো কিছু নেই।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "Everything in this file is already in your vault, so there is nothing to import."
-msgstr "এই ফাইলের সবকিছু আগে থেকেই আপনার ভল্টে আছে, তাই ইমপোর্ট করার মতো কিছু নেই।"
+msgid "Everything in that transfer is already in your vault."
+msgstr "ওই স্থানান্তরের সবকিছু ইতিমধ্যে আপনার ভল্টে রয়েছে।"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "Everything in this file is already in your vault, so there is nothing to import."
+#~ msgstr "এই ফাইলের সবকিছু আগে থেকেই আপনার ভল্টে আছে, তাই ইমপোর্ট করার মতো কিছু নেই।"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "Everything in this file is already in your vault."
+msgstr "এই ফাইলের সবকিছু ইতিমধ্যে আপনার ভল্টে রয়েছে।"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -2734,20 +2912,28 @@ msgid "Fair"
 msgstr "মোটামুটি"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Fetches the latest version number from bramble.sh. Nothing from your vault is sent."
-msgstr "bramble.sh থেকে সর্বশেষ ভার্সন নম্বর আনে। আপনার ভল্টের কিছুই পাঠানো হয় না।"
+msgid "Fetches the latest version number from bramble.sh"
+msgstr "bramble.sh থেকে সর্বশেষ সংস্করণ নম্বর আনে"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+#~ msgid "Fetches the latest version number from bramble.sh. Nothing from your vault is sent."
+#~ msgstr "bramble.sh থেকে সর্বশেষ ভার্সন নম্বর আনে। আপনার ভল্টের কিছুই পাঠানো হয় না।"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Field name"
 msgstr "ফিল্ডের নাম"
 
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
-msgid "File saved. Delete it once you're done with it: anyone who gets a copy can keep guessing its password."
-msgstr "ফাইল সংরক্ষিত হয়েছে। কাজ শেষ হলে এটি মুছে ফেলুন: যে কেউ একটি কপি পেলে সেটির পাসওয়ার্ড অনুমান করে যেতে পারে।"
+#~ msgid "File saved. Delete it once you're done with it: anyone who gets a copy can keep guessing its password."
+#~ msgstr "ফাইল সংরক্ষিত হয়েছে। কাজ শেষ হলে এটি মুছে ফেলুন: যে কেউ একটি কপি পেলে সেটির পাসওয়ার্ড অনুমান করে যেতে পারে।"
+
+#: packages/core/src/app/components/ui/file-password-dialog.tsx
+msgid "File saved. Delete it once you're done with it."
+msgstr "ফাইল সংরক্ষণ করা হয়েছে। কাজ শেষে এটি মুছে ফেলুন।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "Files are read on this device only. Nothing is uploaded. Delete the export file once you're done."
-msgstr "ফাইল শুধু এই ডিভাইসেই পড়া হয়। কিছুই আপলোড হয় না। কাজ শেষ হলে এক্সপোর্ট ফাইলটি মুছে ফেলুন।"
+#~ msgid "Files are read on this device only. Nothing is uploaded. Delete the export file once you're done."
+#~ msgstr "ফাইল শুধু এই ডিভাইসেই পড়া হয়। কিছুই আপলোড হয় না। কাজ শেষ হলে এক্সপোর্ট ফাইলটি মুছে ফেলুন।"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Files over {LIMIT_MB} MB can't be attached."
@@ -2762,8 +2948,8 @@ msgstr "{LIMIT_MB} MB-এর চেয়ে বড় ফাইল সংযু
 #~ msgstr "Fill logins from the Bramble extension without unlocking twice."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Filling a login that has an authenticator key copies its code too, ready to paste on the next page. Cleared after your clipboard auto-clear time."
-msgstr "অথেন্টিকেটর কী আছে এমন একটি লগইন ফিল করলে এর কোডও কপি হয়, পরবর্তী পৃষ্ঠায় পেস্ট করার জন্য প্রস্তুত। আপনার ক্লিপবোর্ড অটো-ক্লিয়ার সময়ের পরে এটি মুছে যায়।"
+#~ msgid "Filling a login that has an authenticator key copies its code too, ready to paste on the next page. Cleared after your clipboard auto-clear time."
+#~ msgstr "অথেন্টিকেটর কী আছে এমন একটি লগইন ফিল করলে এর কোডও কপি হয়, পরবর্তী পৃষ্ঠায় পেস্ট করার জন্য প্রস্তুত। আপনার ক্লিপবোর্ড অটো-ক্লিয়ার সময়ের পরে এটি মুছে যায়।"
 
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Filter by type"
@@ -2896,12 +3082,12 @@ msgid "Hammer"
 msgstr "হাতুড়ি"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
-msgid "Hand your logins, codes and passkeys straight to another password app on this device. Attachments aren't sent, so keep a backup for those."
-msgstr "আপনার লগইন, কোড ও পাসকি এই ডিভাইসের অন্য একটি পাসওয়ার্ড অ্যাপে সরাসরি পাঠান। সংযুক্তি পাঠানো হয় না, তাই সেগুলোর ব্যাকআপ রাখুন।"
+#~ msgid "Hand your logins, codes and passkeys straight to another password app on this device. Attachments aren't sent, so keep a backup for those."
+#~ msgstr "আপনার লগইন, কোড ও পাসকি এই ডিভাইসের অন্য একটি পাসওয়ার্ড অ্যাপে সরাসরি পাঠান। সংযুক্তি পাঠানো হয় না, তাই সেগুলোর ব্যাকআপ রাখুন।"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
-msgid "Hand your logins, codes and passkeys straight to another password app on this device. Nothing is written to a file."
-msgstr "আপনার লগইন, কোড ও পাসকি এই ডিভাইসের অন্য একটি পাসওয়ার্ড অ্যাপে সরাসরি পাঠান। কোনো ফাইলে কিছু সেভ হয় না।"
+#~ msgid "Hand your logins, codes and passkeys straight to another password app on this device. Nothing is written to a file."
+#~ msgstr "আপনার লগইন, কোড ও পাসকি এই ডিভাইসের অন্য একটি পাসওয়ার্ড অ্যাপে সরাসরি পাঠান। কোনো ফাইলে কিছু সেভ হয় না।"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Hat"
@@ -2926,6 +3112,10 @@ msgstr "হৃদয়"
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Hidden"
 msgstr "লুকানো"
+
+#: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+msgid "Hidden from the list and autofill."
+msgstr "তালিকা এবং অটোফিলে দেখানো হয় না।"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Hide"
@@ -2968,6 +3158,10 @@ msgstr "প্রাইভেট কি লুকান"
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Hide value"
 msgstr "মান লুকান"
+
+#: packages/core/src/app/bulk-actions/archive.tsx
+msgid "Hides them from the list and autofill."
+msgstr "তালিকা এবং অটোফিল থেকে সেগুলো লুকিয়ে রাখে।"
 
 #: packages/core/src/app/components/KeyStatusLine.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
@@ -3104,6 +3298,10 @@ msgstr "ইমপোর্ট হচ্ছে…"
 msgid "in Bramble Desktop"
 msgstr "Bramble Desktop-এ"
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "In the Autofill tab, open your browser's developer tools, click Generate Private Duck Address, and copy the token after authorization: Bearer in the Network tab."
+msgstr "Autofill ট্যাবে আপনার ব্রাউজারের ডেভেলপার টুলস খুলুন, Generate Private Duck Address-এ ক্লিক করুন, এবং Network ট্যাবে authorization: Bearer-এর পরের টোকেনটি কপি করুন।"
+
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "In the Bramble extension, open Settings → Sync → Desktop app and enter this code."
 #~ msgstr "In the Bramble extension, open Settings → Sync → Desktop app and enter this code."
@@ -3113,10 +3311,15 @@ msgstr "Bramble Desktop-এ"
 #~ msgstr "Bramble এক্সটেনশনের প্রথম স্ক্রিনে লিংক চাপুন, অথবা সেটিংস → ডেস্কটপ অ্যাপ খুলুন। এরপর দুই স্ক্রিনেই একই চিহ্ন দেখা যাবে।"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
-msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app. Both screens will then show the same symbols."
-msgstr "Bramble এক্সটেনশনে, প্রথম স্ক্রিনে লিংক করুন চাপুন, অথবা সেটিংস → সিঙ্ক → ডেস্কটপ অ্যাপ খুলুন। এরপর উভয় স্ক্রিনে একই প্রতীক দেখানো হবে।"
+msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app."
+msgstr "Bramble এক্সটেনশনে, প্রথম স্ক্রিনে লিংক করুন চাপুন, অথবা সেটিংস → সিঙ্ক → ডেস্কটপ অ্যাপ খুলুন।"
+
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+#~ msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app. Both screens will then show the same symbols."
+#~ msgstr "Bramble এক্সটেনশনে, প্রথম স্ক্রিনে লিংক করুন চাপুন, অথবা সেটিংস → সিঙ্ক → ডেস্কটপ অ্যাপ খুলুন। এরপর উভয় স্ক্রিনে একই প্রতীক দেখানো হবে।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then press Link here."
 msgstr "ডেস্কটপ অ্যাপে, সেটিংস → সিঙ্ক → ব্রাউজার খুলুন, ব্রাউজার কানেক্ট করুন বেছে নিন, তারপর এখানে লিংক করুন চাপুন।"
 
@@ -3319,12 +3522,16 @@ msgid "Keep this screen open until pairing finishes."
 msgstr "ডিভাইস যুক্ত করা শেষ না হওয়া পর্যন্ত এই স্ক্রিন খোলা রাখুন।"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
-msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you forget your master password and lose access to your keys."
-msgstr "এটি অফলাইনে কোনো নিরাপদ জায়গায় রাখুন। এই কোড থাকলে যে কেউ আপনার ভল্ট আনলক করতে পারবে, আর মাস্টার পাসওয়ার্ড ভুলে গেলে ও সিকিউরিটি কি হারিয়ে ফেললে আবার ঢোকার এটাই একমাত্র উপায়।"
+#~ msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you forget your master password and lose access to your keys."
+#~ msgstr "এটি অফলাইনে কোনো নিরাপদ জায়গায় রাখুন। এই কোড থাকলে যে কেউ আপনার ভল্ট আনলক করতে পারবে, আর মাস্টার পাসওয়ার্ড ভুলে গেলে ও সিকিউরিটি কি হারিয়ে ফেললে আবার ঢোকার এটাই একমাত্র উপায়।"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #~ msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you forget your master password and lose your security keys."
 #~ msgstr "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you forget your master password and lose your security keys."
+
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
+msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you're locked out."
+msgstr "এটি কোনো নিরাপদ ও অফলাইন জায়গায় রাখুন। এই কোডটি থাকলে যে কেউ আপনার ভল্ট আনলক করতে পারে, এবং আপনি লক আউট হয়ে গেলে ফিরে আসার একমাত্র উপায় এটি।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "KeePass master password"
@@ -3339,8 +3546,8 @@ msgid "Keeps Bramble out of screenshots, screen sharing and Recall."
 msgstr "Bramble-কে স্ক্রিনশট, স্ক্রিন শেয়ারিং এবং Recall থেকে দূরে রাখে।"
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
-msgid "Kept in your vault, but hidden from the list and never offered for autofill."
-msgstr "আপনার ভল্টেই থাকবে, কিন্তু তালিকায় দেখাবে না এবং কখনো অটোফিলেও আসবে না।"
+#~ msgid "Kept in your vault, but hidden from the list and never offered for autofill."
+#~ msgstr "আপনার ভল্টেই থাকবে, কিন্তু তালিকায় দেখাবে না এবং কখনো অটোফিলেও আসবে না।"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Key"
@@ -3478,6 +3685,10 @@ msgstr "লাইট"
 msgid "Light bulb"
 msgstr "বাল্ব"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Limit the key to this bucket and leave out delete."
+msgstr "কী-টি এই বাকেটে সীমাবদ্ধ রাখুন এবং মুছে ফেলার অনুমতি বাদ দিন।"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
@@ -3520,12 +3731,16 @@ msgstr "লিংক হয়েছে {0}"
 #~ msgstr "Linked to this browser, but the app shares a different vault, not this one."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-msgid "Linking continues in a window, which stays open while you switch apps."
-msgstr "লিংক করা একটি উইন্ডোতে চলতে থাকে, যা অ্যাপ পরিবর্তনের সময় খোলা থাকে।"
+#~ msgid "Linking continues in a window, which stays open while you switch apps."
+#~ msgstr "লিংক করা একটি উইন্ডোতে চলতে থাকে, যা অ্যাপ পরিবর্তনের সময় খোলা থাকে।"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #~ msgid "Linking continues in a window, which stays open while you switch to the desktop app."
 #~ msgstr "Linking continues in a window, which stays open while you switch to the desktop app."
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+msgid "Linking continues in a window."
+msgstr "লিংক করা একটি উইন্ডোতে চলতে থাকবে।"
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "Linking didn't finish. Link again."
@@ -3568,6 +3783,14 @@ msgstr "লক করা"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Locking"
 msgstr "লকিং"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Locks the vault regardless of the timeout."
+msgstr "টাইমআউট নির্বিশেষে ভল্ট লক করে।"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Locks the vault when your computer locks, sleeps or switches user."
+msgstr "আপনার কম্পিউটার লক হলে, স্লিপ হলে বা ব্যবহারকারী পরিবর্তন করলে ভল্ট লক করে।"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Login"
@@ -3836,8 +4059,12 @@ msgstr "সার্চের সাথে মেলে এমন কোনো �
 #~ msgstr "No company and no marketing budget, so reviews are most of how anyone hears about it. If something is broken instead, the issue tracker is faster than a star rating."
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
-msgid "No emergency code yet. Generate one as a backup way in."
-msgstr "এখনও কোনো জরুরি কোড নেই। প্রবেশের ব্যাকআপ উপায় হিসেবে একটি তৈরি করুন।"
+msgid "No emergency code yet."
+msgstr "এখনও কোনো জরুরি কোড নেই।"
+
+#: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+#~ msgid "No emergency code yet. Generate one as a backup way in."
+#~ msgstr "এখনও কোনো জরুরি কোড নেই। প্রবেশের ব্যাকআপ উপায় হিসেবে একটি তৈরি করুন।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "No importable items were found in this database."
@@ -3881,12 +4108,20 @@ msgstr "পেজে কোনো QR কোড পাওয়া যায়�
 #~ msgstr "এখনো কোনো রিকভারি কোড নেই। ঢোকার বিকল্প উপায় হিসেবে একটি তৈরি করে রাখুন।"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "No save card on these sites. Remove to start prompting again."
-msgstr "এই সাইটগুলোতে সেভ করার পপআপ দেখানো হবে না। আবার জিজ্ঞেস করা চালু করতে তালিকা থেকে সরিয়ে দিন।"
+msgid "No save card on these sites"
+msgstr "এই সাইটগুলোতে সেভ করার পপআপ দেখানো হবে না"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "No save card on this site. Remove to start prompting again."
-msgstr "এই সাইটে সেভ করার পপআপ দেখানো হবে না। আবার জিজ্ঞেস করা চালু করতে তালিকা থেকে সরিয়ে দিন।"
+#~ msgid "No save card on these sites. Remove to start prompting again."
+#~ msgstr "এই সাইটগুলোতে সেভ করার পপআপ দেখানো হবে না। আবার জিজ্ঞেস করা চালু করতে তালিকা থেকে সরিয়ে দিন।"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "No save card on this site"
+msgstr "এই সাইটে সেভ করার পপআপ দেখানো হবে না"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#~ msgid "No save card on this site. Remove to start prompting again."
+#~ msgstr "এই সাইটে সেভ করার পপআপ দেখানো হবে না। আবার জিজ্ঞেস করা চালু করতে তালিকা থেকে সরিয়ে দিন।"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "No security key registered on this vault."
@@ -4008,8 +4243,12 @@ msgid "Nothing here yet."
 msgstr "এখানে এখনও কিছু নেই।"
 
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
-msgid "Nothing is archived. Archived items are kept here, out of autofill."
-msgstr "কিছুই আর্কাইভ করা নেই। আর্কাইভ করা আইটেম এখানে থাকে, অটোফিলের বাইরে।"
+msgid "Nothing is archived."
+msgstr "কিছুই আর্কাইভ করা নেই।"
+
+#: packages/core/src/app/screens/VaultHome/VaultHome.tsx
+#~ msgid "Nothing is archived. Archived items are kept here, out of autofill."
+#~ msgstr "কিছুই আর্কাইভ করা নেই। আর্কাইভ করা আইটেম এখানে থাকে, অটোফিলের বাইরে।"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
@@ -4028,8 +4267,8 @@ msgid "Nothing to import"
 msgstr "ইমপোর্ট করার মতো কিছু নেই"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
-msgid "Nothing usable was handed over. Open the site's 2FA page and add the code from the login instead."
-msgstr "ব্যবহার করার মতো কিছু পাওয়া যায়নি। সাইটের 2FA পেজ খুলুন এবং লগইনে গিয়ে কোডটি যোগ করুন।"
+#~ msgid "Nothing usable was handed over. Open the site's 2FA page and add the code from the login instead."
+#~ msgstr "ব্যবহার করার মতো কিছু পাওয়া যায়নি। সাইটের 2FA পেজ খুলুন এবং লগইনে গিয়ে কোডটি যোগ করুন।"
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "Nothing was linked."
@@ -4108,37 +4347,53 @@ msgid "One-click sign-in for {name} is coming in a future update. For now, pick 
 msgstr "{name}-এর জন্য এক ক্লিকে সাইন-ইন আসছে সামনের কোনো আপডেটে। আপাতত \"নিজের স্টোরেজ ব্যবহার করুন\" থেকে একটি প্রোভাইডার বেছে নিন।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
-msgstr "শুধু {brand} দিয়েই আনলক করা যাবে। কোনো ফেস বা ফিঙ্গারপ্রিন্ট যোগ করলে বা সরালে এটি বন্ধ হয়ে যাবে, তখন মাস্টার পাসওয়ার্ড দিয়ে আবার চালু করতে হবে।"
+#~ msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
+#~ msgstr "শুধু {brand} দিয়েই আনলক করা যাবে। কোনো ফেস বা ফিঙ্গারপ্রিন্ট যোগ করলে বা সরালে এটি বন্ধ হয়ে যাবে, তখন মাস্টার পাসওয়ার্ড দিয়ে আবার চালু করতে হবে।"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off."
+msgstr "শুধুমাত্র {brand} আনলক করতে পারে। মুখ বা ফিঙ্গারপ্রিন্ট যোগ বা অপসারণ করলে এটি বন্ধ হয়ে যায়।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Only {name} can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
 #~ msgstr "Only {name} can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Only Face ID or a fingerprint can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
-msgstr "শুধু Face ID বা ফিঙ্গারপ্রিন্ট দিয়েই আনলক করা যাবে। কোনো ফেস বা ফিঙ্গারপ্রিন্ট যোগ করলে বা সরালে এটি বন্ধ হয়ে যাবে, তখন মাস্টার পাসওয়ার্ড দিয়ে আবার চালু করতে হবে।"
+#~ msgid "Only Face ID or a fingerprint can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
+#~ msgstr "শুধু Face ID বা ফিঙ্গারপ্রিন্ট দিয়েই আনলক করা যাবে। কোনো ফেস বা ফিঙ্গারপ্রিন্ট যোগ করলে বা সরালে এটি বন্ধ হয়ে যাবে, তখন মাস্টার পাসওয়ার্ড দিয়ে আবার চালু করতে হবে।"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Only Face ID or a fingerprint can unlock. Adding or removing one turns this off."
+msgstr "শুধুমাত্র Face ID বা ফিঙ্গারপ্রিন্ট আনলক করতে পারে। মুখ বা ফিঙ্গারপ্রিন্ট যোগ বা অপসারণ করলে এটি বন্ধ হয়ে যায়।"
 
 #. placeholder {0}: descriptor.label
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "শুধু নিজে হোস্ট করা {0}-এর জন্য। হোস্ট করা সার্ভিস ব্যবহার করতে খালি রাখুন।"
 
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
+msgstr "শুধুমাত্র এই ফাইলের সংযুক্তিগুলো নতুন। এগুলো যোগ করতে এই ব্রাউজারটি Bramble ডেস্কটপ অ্যাপের সাথে লিংক করুন।"
+
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Only this device"
 msgstr "কেবল এই ডিভাইস"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
-msgid "Only used to add the key. Bramble never stores it."
-msgstr "শুধুমাত্র সিকিউরিটি কি যোগ করার জন্য ব্যবহৃত হয়। Bramble কখনো এটি সংরক্ষণ করে না।"
+#~ msgid "Only used to add the key. Bramble never stores it."
+#~ msgstr "শুধুমাত্র সিকিউরিটি কি যোগ করার জন্য ব্যবহৃত হয়। Bramble কখনো এটি সংরক্ষণ করে না।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only your Apple Watch can unlock."
 msgstr "শুধু আপনার Apple Watch দিয়েই আনলক করা যাবে।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Only your passcode can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
-msgstr "শুধু আপনার পাসকোড দিয়েই আনলক করা যাবে। কোনো ফেস বা ফিঙ্গারপ্রিন্ট যোগ করলে বা সরালে এটি বন্ধ হয়ে যাবে, তখন মাস্টার পাসওয়ার্ড দিয়ে আবার চালু করতে হবে।"
+#~ msgid "Only your passcode can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
+#~ msgstr "শুধু আপনার পাসকোড দিয়েই আনলক করা যাবে। কোনো ফেস বা ফিঙ্গারপ্রিন্ট যোগ করলে বা সরালে এটি বন্ধ হয়ে যাবে, তখন মাস্টার পাসওয়ার্ড দিয়ে আবার চালু করতে হবে।"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Only your passcode can unlock. Adding or removing a face or fingerprint turns this off."
+msgstr "শুধুমাত্র আপনার পাসকোড আনলক করতে পারে। মুখ বা ফিঙ্গারপ্রিন্ট যোগ বা অপসারণ করলে এটি বন্ধ হয়ে যায়।"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
@@ -4176,8 +4431,8 @@ msgid "Open Bramble on that device and enter your master password there."
 msgstr "ওই ডিভাইসে Bramble খুলুন এবং সেখানে আপনার মাস্টার পাসওয়ার্ড লিখুন।"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "Open Bramble on this computer, go to Settings → Sync → Browsers and choose Connect a browser, then press Link. Both screens will show the same symbols."
-msgstr "এই কম্পিউটারে Bramble খুলুন, সেটিংস → সিঙ্ক → ব্রাউজারে যান এবং ব্রাউজার কানেক্ট করুন বেছে নিন, তারপর লিংক করুন চাপুন। উভয় স্ক্রিনে একই প্রতীক দেখানো হবে।"
+#~ msgid "Open Bramble on this computer, go to Settings → Sync → Browsers and choose Connect a browser, then press Link. Both screens will show the same symbols."
+#~ msgstr "এই কম্পিউটারে Bramble খুলুন, সেটিংস → সিঙ্ক → ব্রাউজারে যান এবং ব্রাউজার কানেক্ট করুন বেছে নিন, তারপর লিংক করুন চাপুন। উভয় স্ক্রিনে একই প্রতীক দেখানো হবে।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Open Bramble on this computer, go to Settings and choose Connect a browser, then enter the code it shows."
@@ -4245,8 +4500,12 @@ msgid "Opening…"
 msgstr "খোলা হচ্ছে…"
 
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
-msgid "Opens Quick Access from any app. Choose the button, then press the keys you want."
-msgstr "যেকোনো অ্যাপ থেকে কুইক অ্যাক্সেস খোলে। বোতামটি বেছে নিন, তারপর আপনার পছন্দের কীগুলো চাপুন।"
+msgid "Opens Quick Access from any app"
+msgstr "যেকোনো অ্যাপ থেকে কুইক অ্যাক্সেস খোলে"
+
+#: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
+#~ msgid "Opens Quick Access from any app. Choose the button, then press the keys you want."
+#~ msgstr "যেকোনো অ্যাপ থেকে কুইক অ্যাক্সেস খোলে। বোতামটি বেছে নিন, তারপর আপনার পছন্দের কীগুলো চাপুন।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Optic ID"
@@ -4340,8 +4599,8 @@ msgid "Pairing didn't complete."
 msgstr "ডিভাইস যুক্ত করা শেষ হয়নি।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Pairing gives the new device your vault, so it has to be authorized with your master password. Turn one on in Security, then come back to add the device."
-msgstr "ডিভাইস যুক্ত করলে নতুন ডিভাইসটি আপনার ভল্ট পেয়ে যায়, তাই মাস্টার পাসওয়ার্ড দিয়ে অনুমতি দিতে হয়। নিরাপত্তা থেকে মাস্টার পাসওয়ার্ড চালু করুন, তারপর ফিরে এসে ডিভাইসটি যুক্ত করুন।"
+#~ msgid "Pairing gives the new device your vault, so it has to be authorized with your master password. Turn one on in Security, then come back to add the device."
+#~ msgstr "ডিভাইস যুক্ত করলে নতুন ডিভাইসটি আপনার ভল্ট পেয়ে যায়, তাই মাস্টার পাসওয়ার্ড দিয়ে অনুমতি দিতে হয়। নিরাপত্তা থেকে মাস্টার পাসওয়ার্ড চালু করুন, তারপর ফিরে এসে ডিভাইসটি যুক্ত করুন।"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Panda"
@@ -4497,17 +4756,25 @@ msgstr "আপনার প্রথম ভল্টের জন্য এক�
 msgid "Pick a master password to protect your vault."
 msgstr "আপনার ভল্ট সুরক্ষিত রাখতে একটি মাস্টার পাসওয়ার্ড বেছে নিন।"
 
+#: packages/core/src/app/bulk-actions/export.tsx
+msgid "Pick a new password for the file."
+msgstr "ফাইলটির জন্য একটি নতুন পাসওয়ার্ড বেছে নিন।"
+
+#: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
+msgid "Pick a new password for the file. Attachments and passkeys are included."
+msgstr "ফাইলটির জন্য একটি নতুন পাসওয়ার্ড বেছে নিন। সংযুক্তি এবং পাসকি অন্তর্ভুক্ত।"
+
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 #~ msgid "Pick a password for the exported file. It's separate from your master password, and it's the only way to open the file — we don't keep a copy."
 #~ msgstr "Pick a password for the exported file. It's separate from your master password, and it's the only way to open the file — we don't keep a copy."
 
 #: packages/core/src/app/bulk-actions/export.tsx
-msgid "Pick a password for the exported file. It's separate from your master password, and it's the only way to open the file, so we don't keep a copy."
-msgstr "এক্সপোর্ট করা ফাইলের জন্য একটি পাসওয়ার্ড বেছে নিন। এটি আপনার মাস্টার পাসওয়ার্ড থেকে আলাদা, আর ফাইলটি খোলার একমাত্র উপায়। আমরা এই পাসওয়ার্ডের কোনো কপি রাখি না।"
+#~ msgid "Pick a password for the exported file. It's separate from your master password, and it's the only way to open the file, so we don't keep a copy."
+#~ msgstr "এক্সপোর্ট করা ফাইলের জন্য একটি পাসওয়ার্ড বেছে নিন। এটি আপনার মাস্টার পাসওয়ার্ড থেকে আলাদা, আর ফাইলটি খোলার একমাত্র উপায়। আমরা এই পাসওয়ার্ডের কোনো কপি রাখি না।"
 
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
-msgid "Pick a password for the exported file. It's separate from your master password, and it's the only way to open the file: we don't keep a copy. Your attachments and passkeys go with it."
-msgstr "রপ্তানি করা ফাইলের জন্য একটি পাসওয়ার্ড বেছে নিন। এটি আপনার মাস্টার পাসওয়ার্ড থেকে আলাদা, এবং এটি ফাইলটি খোলার একমাত্র উপায়: আমরা এর কোনো কপি রাখি না। আপনার সংযুক্তি এবং পাসকি এর সাথে যাবে।"
+#~ msgid "Pick a password for the exported file. It's separate from your master password, and it's the only way to open the file: we don't keep a copy. Your attachments and passkeys go with it."
+#~ msgstr "রপ্তানি করা ফাইলের জন্য একটি পাসওয়ার্ড বেছে নিন। এটি আপনার মাস্টার পাসওয়ার্ড থেকে আলাদা, এবং এটি ফাইলটি খোলার একমাত্র উপায়: আমরা এর কোনো কপি রাখি না। আপনার সংযুক্তি এবং পাসকি এর সাথে যাবে।"
 
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 #~ msgid "Pick a password for the exported file. It's separate from your master password, and it's the only way to open the file: we don't keep a copy. Your attachments go with it. Passkeys don't yet, so keep a .bramble backup for those."
@@ -4563,8 +4830,8 @@ msgid "Posting is paused for this account"
 msgstr "এই অ্যাকাউন্টের জন্য পোস্টিং স্থগিত আছে"
 
 #: packages/core/src/app/entry-modes/login.tsx
-msgid "Press Enter / submit the form right after the credentials are filled in."
-msgstr "লগইন তথ্য পূরণ হওয়ার পরপরই Enter চাপবে / ফর্ম জমা দেবে।"
+#~ msgid "Press Enter / submit the form right after the credentials are filled in."
+#~ msgstr "লগইন তথ্য পূরণ হওয়ার পরপরই Enter চাপবে / ফর্ম জমা দেবে।"
 
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "Press Enter or comma to add a tag. Press the left arrow to move into the tags you have already added, then Backspace to remove one. Press the down arrow for suggestions."
@@ -4687,12 +4954,12 @@ msgstr "অঞ্চল"
 #~ msgstr "Register a security key below before you can turn off the master password."
 
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
-msgid "Registering with this device takes one tap."
-msgstr "এই ডিভাইসে নিবন্ধন করতে একটি ট্যাপ লাগে।"
+#~ msgid "Registering with this device takes one tap."
+#~ msgstr "এই ডিভাইসে নিবন্ধন করতে একটি ট্যাপ লাগে।"
 
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
-msgid "Registering with this device takes one tap. A security key takes two: one to create the key, then one to unlock its secret."
-msgstr "এই ডিভাইস দিয়ে রেজিস্টার করতে একবার ট্যাপ লাগে। সিকিউরিটি কি-তে দুইবার: একবার কি তৈরি করতে, তারপর একবার এর গোপন তথ্য আনলক করতে।"
+#~ msgid "Registering with this device takes one tap. A security key takes two: one to create the key, then one to unlock its secret."
+#~ msgstr "এই ডিভাইস দিয়ে রেজিস্টার করতে একবার ট্যাপ লাগে। সিকিউরিটি কি-তে দুইবার: একবার কি তৈরি করতে, তারপর একবার এর গোপন তথ্য আনলক করতে।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -4782,6 +5049,10 @@ msgstr "{removed} ট্যাগ সরানো হয়েছে। {0}ট�
 msgid "Removes location, device and author details from files you attach."
 msgstr "সংযুক্ত করা ফাইল থেকে অবস্থান, ডিভাইস এবং লেখকের বিবরণ মুছে ফেলে।"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Removing a passkey deletes it."
+msgstr "একটি পাসকি অপসারণ করলে তা মুছে যায়।"
+
 #: packages/core/src/app/bulk-actions/tags.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -4869,8 +5140,13 @@ msgstr "রিস্টোর"
 
 #. placeholder {0}: picked.name
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Restore <0>{0}</0> as a new vault. Your existing vaults are left untouched. Enter its master password."
-msgstr "<0>{0}</0> একটি নতুন ভল্ট হিসেবে রিস্টোর করুন। আপনার আগের ভল্টগুলোতে কোনো পরিবর্তন হবে না। এর মাস্টার পাসওয়ার্ড দিন।"
+msgid "Restore <0>{0}</0> as a new vault. Enter its master password."
+msgstr "<0>{0}</0>-কে নতুন ভল্ট হিসেবে পুনরুদ্ধার করুন। এর মাস্টার পাসওয়ার্ড লিখুন।"
+
+#. placeholder {0}: picked.name
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+#~ msgid "Restore <0>{0}</0> as a new vault. Your existing vaults are left untouched. Enter its master password."
+#~ msgstr "<0>{0}</0> একটি নতুন ভল্ট হিসেবে রিস্টোর করুন। আপনার আগের ভল্টগুলোতে কোনো পরিবর্তন হবে না। এর মাস্টার পাসওয়ার্ড দিন।"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -4906,6 +5182,10 @@ msgstr "পুনরুদ্ধার করা হয়েছে"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Restoring…"
 msgstr "রিস্টোর হচ্ছে…"
+
+#: packages/core/src/app/bulk-actions/archive.tsx
+msgid "Returns them to the list and autofill."
+msgstr "তালিকা এবং অটোফিলে সেগুলো ফিরিয়ে আনে।"
 
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Reused"
@@ -4961,16 +5241,24 @@ msgid "Rows"
 msgstr "সারি"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
-msgid "Run the mailbox on a server of your own. All your devices sync through it."
-msgstr "আপনার নিজস্ব একটি সার্ভারে মেইলবক্সটি চালান। আপনার সব ডিভাইস এটির মাধ্যমে সিঙ্ক হয়।"
+msgid "Run the mailbox on a server of your own."
+msgstr "আপনার নিজস্ব সার্ভারে মেইলবক্স চালান।"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+#~ msgid "Run the mailbox on a server of your own. All your devices sync through it."
+#~ msgstr "আপনার নিজস্ব একটি সার্ভারে মেইলবক্সটি চালান। আপনার সব ডিভাইস এটির মাধ্যমে সিঙ্ক হয়।"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Runs in the menu bar"
+msgstr "মেনু বারে চলে"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "Runs on schedule even while Bramble is locked"
 #~ msgstr "Runs on schedule even while Bramble is locked"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Runs quietly in the menu bar so scheduled backups happen without you opening the app."
-msgstr "মেনু বারে নীরবে চলে, তাই অ্যাপ না খুললেও নির্ধারিত সময়ে ব্যাকআপ হয়।"
+#~ msgid "Runs quietly in the menu bar so scheduled backups happen without you opening the app."
+#~ msgstr "মেনু বারে নীরবে চলে, তাই অ্যাপ না খুললেও নির্ধারিত সময়ে ব্যাকআপ হয়।"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
 msgid "Rust"
@@ -5009,16 +5297,24 @@ msgid "Save a card"
 msgstr "কার্ড সংরক্ষণ করুন"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
-msgid "Save an encrypted .bramble copy of your vault. It still needs your master password to open."
-msgstr "আপনার ভল্টের একটি এনক্রিপ্ট করা .bramble কপি সেভ করুন। এটি খুলতেও আপনার মাস্টার পাসওয়ার্ড লাগবে।"
+msgid "Save an encrypted .bramble copy of your vault."
+msgstr "আপনার ভল্টের একটি এনক্রিপ্ট করা .bramble কপি সংরক্ষণ করুন।"
+
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
+#~ msgid "Save an encrypted .bramble copy of your vault. It still needs your master password to open."
+#~ msgstr "আপনার ভল্টের একটি এনক্রিপ্ট করা .bramble কপি সেভ করুন। এটি খুলতেও আপনার মাস্টার পাসওয়ার্ড লাগবে।"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Save attachment"
 msgstr "সংযুক্তি সেভ করুন"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
-msgid "Save it somewhere safe and offline now. It's the only way back in if you forget your master password and lose your security keys, and we can't recover it for you."
-msgstr "এখনই এটি অফলাইনে কোনো নিরাপদ জায়গায় সেভ করে রাখুন। মাস্টার পাসওয়ার্ড ভুলে গেলে ও সিকিউরিটি কি হারালে আবার ঢোকার এটাই একমাত্র উপায়, আর আমরাও এটি আপনার জন্য রিকভার করতে পারব না।"
+#~ msgid "Save it somewhere safe and offline now. It's the only way back in if you forget your master password and lose your security keys, and we can't recover it for you."
+#~ msgstr "এখনই এটি অফলাইনে কোনো নিরাপদ জায়গায় সেভ করে রাখুন। মাস্টার পাসওয়ার্ড ভুলে গেলে ও সিকিউরিটি কি হারালে আবার ঢোকার এটাই একমাত্র উপায়, আর আমরাও এটি আপনার জন্য রিকভার করতে পারব না।"
+
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
+msgid "Save it somewhere safe and offline now. It's the only way back in if you're locked out."
+msgstr "এটি এখনই কোনো নিরাপদ ও অফলাইন জায়গায় সংরক্ষণ করুন। আপনি লক আউট হয়ে গেলে ফিরে আসার একমাত্র উপায় এটি।"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Save new login"
@@ -5031,6 +5327,10 @@ msgstr "নতুন লগইন সংরক্ষণ করুন"
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Save your emergency code"
 msgstr "আপনার জরুরি কোড সংরক্ষণ করুন"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Save your new emergency code now. You won't be able to see it again."
+msgstr "এখনই আপনার নতুন জরুরি কোড সংরক্ষণ করুন। আপনি এটি আর দেখতে পাবেন না।"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #~ msgid "Save your recovery code"
@@ -5095,20 +5395,32 @@ msgstr "সাইটের 2FA পেজের QR কোড স্ক্যা�
 #~ msgstr "আপনার অন্য ডিভাইসে এটি স্ক্যান করুন, অথবা নিচের কোডটি কপি করুন। এটি গোপন রাখুন: এই উইন্ডো খোলা থাকা অবস্থায় যে কেউ এটি দেখলে যুক্ত হওয়ার চেষ্টা করতে পারে। কিছু পাঠানোর আগে দুই ডিভাইসেই একই নম্বর মিলিয়ে নিশ্চিত করবেন।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
-msgstr "আপনার অন্য ডিভাইসে এটি স্ক্যান করুন, অথবা নিচের কোডটি কপি করুন। এটি গোপন রাখুন: এই উইন্ডোটি খোলা থাকাকালীন যে কেউ এটি দেখলে যোগ দেওয়ার চেষ্টা করতে পারে। আপনার ভল্ট পাঠানোর আগে আপনি উভয় ডিভাইসে মিলে যাওয়া চিহ্ন নিশ্চিত করবেন।"
+#~ msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
+#~ msgstr "আপনার অন্য ডিভাইসে এটি স্ক্যান করুন, অথবা নিচের কোডটি কপি করুন। এটি গোপন রাখুন: এই উইন্ডোটি খোলা থাকাকালীন যে কেউ এটি দেখলে যোগ দেওয়ার চেষ্টা করতে পারে। আপনার ভল্ট পাঠানোর আগে আপনি উভয় ডিভাইসে মিলে যাওয়া চিহ্ন নিশ্চিত করবেন।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Scan this on your other device, or type the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
-msgstr "আপনার অন্য ডিভাইসে এটি স্ক্যান করুন, অথবা নিচের কোডটি টাইপ করুন। এটি গোপন রাখুন: এই উইন্ডোটি খোলা থাকা অবস্থায় যে কেউ এটি দেখলে যোগ দেওয়ার চেষ্টা করতে পারে। আপনার ভল্ট পাঠানোর আগে উভয় ডিভাইসে মিলে যাওয়া প্রতীক নিশ্চিত করবেন।"
+msgid "Scan this on your other device, or copy the code below. Keep it private."
+msgstr "এটি আপনার অন্য ডিভাইসে স্ক্যান করুন, অথবা নিচের কোডটি কপি করুন। এটি গোপন রাখুন।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "Scan this on your other device, or type the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
+#~ msgstr "আপনার অন্য ডিভাইসে এটি স্ক্যান করুন, অথবা নিচের কোডটি টাইপ করুন। এটি গোপন রাখুন: এই উইন্ডোটি খোলা থাকা অবস্থায় যে কেউ এটি দেখলে যোগ দেওয়ার চেষ্টা করতে পারে। আপনার ভল্ট পাঠানোর আগে উভয় ডিভাইসে মিলে যাওয়া প্রতীক নিশ্চিত করবেন।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Scan this on your other device, or type the code below. Keep it private."
+msgstr "এটি আপনার অন্য ডিভাইসে স্ক্যান করুন, অথবা নিচের কোডটি টাইপ করুন। এটি গোপন রাখুন।"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scanning…"
 msgstr "স্ক্যান হচ্ছে…"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Scheduled backups only run while Bramble is running. Start it at login and they happen on their own, from the menu bar, without you opening the app."
-msgstr "নির্ধারিত ব্যাকআপ শুধু Bramble চালু থাকলেই হয়। লগইনের সময় এটি চালু করে দিন, তাহলে অ্যাপ না খুলেই মেনু বার থেকে নিজে নিজে ব্যাকআপ হবে।"
+msgid "Scheduled backups only run while Bramble is running."
+msgstr "নির্ধারিত ব্যাকআপগুলো শুধুমাত্র Bramble চালু থাকাকালীন চলে।"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "Scheduled backups only run while Bramble is running. Start it at login and they happen on their own, from the menu bar, without you opening the app."
+#~ msgstr "নির্ধারিত ব্যাকআপ শুধু Bramble চালু থাকলেই হয়। লগইনের সময় এটি চালু করে দিন, তাহলে অ্যাপ না খুলেই মেনু বার থেকে নিজে নিজে ব্যাকআপ হবে।"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Scissors"
@@ -5181,8 +5493,12 @@ msgid "Security keys"
 msgstr "সিকিউরিটি কি"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Security keys and biometric unlock are turned off. Your master password keeps working."
-msgstr "নিরাপত্তা কী এবং বায়োমেট্রিক আনলক বন্ধ করা হয়েছে। আপনার মাস্টার পাসওয়ার্ড আগের মতোই কাজ করবে।"
+msgid "Security keys and biometric unlock are turned off."
+msgstr "নিরাপত্তা কী এবং বায়োমেট্রিক আনলক বন্ধ হয়ে যায়।"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+#~ msgid "Security keys and biometric unlock are turned off. Your master password keeps working."
+#~ msgstr "নিরাপত্তা কী এবং বায়োমেট্রিক আনলক বন্ধ করা হয়েছে। আপনার মাস্টার পাসওয়ার্ড আগের মতোই কাজ করবে।"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Security keys are removed from this vault and have to be added again. Your master password keeps working."
@@ -5217,12 +5533,24 @@ msgid "Send to another app"
 msgstr "অন্য অ্যাপে পাঠান"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
+msgid "Send your logins, codes and passkeys to another password app on this device."
+msgstr "এই ডিভাইসে অন্য একটি পাসওয়ার্ড অ্যাপে আপনার লগইন, কোড এবং পাসকি পাঠান।"
+
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
+msgid "Send your logins, codes and passkeys to another password app on this device. Attachments aren't sent."
+msgstr "এই ডিভাইসে অন্য একটি পাসওয়ার্ড অ্যাপে আপনার লগইন, কোড এবং পাসকি পাঠান। সংযুক্তি পাঠানো হয় না।"
+
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Sending…"
 msgstr "পাঠানো হচ্ছে…"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Sends a 5-character SHA-1 prefix of each saved password to haveibeenpwned.com (k-anonymity)"
-msgstr "প্রতিটি সেভ করা পাসওয়ার্ডের SHA-1-এর প্রথম ৫টি অক্ষর haveibeenpwned.com-এ পাঠায় (k-anonymity)"
+#~ msgid "Sends a 5-character SHA-1 prefix of each saved password to haveibeenpwned.com (k-anonymity)"
+#~ msgstr "প্রতিটি সেভ করা পাসওয়ার্ডের SHA-1-এর প্রথম ৫টি অক্ষর haveibeenpwned.com-এ পাঠায় (k-anonymity)"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Sends the first 5 characters of each password's hash to haveibeenpwned.com"
+msgstr "প্রতিটি পাসওয়ার্ডের হ্যাশের প্রথম ৫টি অক্ষর haveibeenpwned.com-এ পাঠায়"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Separator"
@@ -5250,8 +5578,8 @@ msgstr "সার্ভার URL"
 #~ msgstr "কোনো কী-নাম নেই এমন সার্ভার এবং git কমিট স্বাক্ষরের জন্য আপনার স্বাভাবিক SSH এজেন্ট ব্যবহার করুন। সেগুলির জন্যও Bramble ব্যবহার করতে, এই লাইনটি আপনার শেল প্রোফাইলে যোগ করুন, যেমন ~/.zshrc।"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
-msgid "Servers not named on a key, and git commit signing, use your usual SSH agent. To use Bramble for them too, add this line to your shell profile, such as ~/.zshrc."
-msgstr "কি-তে নাম দেওয়া নেই এমন সার্ভার এবং git কমিট সাইনিংয়ের জন্য আপনার স্বাভাবিক SSH এজেন্ট ব্যবহার করুন। সেগুলোর জন্যও Bramble ব্যবহার করতে, আপনার শেল প্রোফাইলে এই লাইনটি যোগ করুন, যেমন ~/.zshrc।"
+#~ msgid "Servers not named on a key, and git commit signing, use your usual SSH agent. To use Bramble for them too, add this line to your shell profile, such as ~/.zshrc."
+#~ msgstr "কি-তে নাম দেওয়া নেই এমন সার্ভার এবং git কমিট সাইনিংয়ের জন্য আপনার স্বাভাবিক SSH এজেন্ট ব্যবহার করুন। সেগুলোর জন্যও Bramble ব্যবহার করতে, আপনার শেল প্রোফাইলে এই লাইনটি যোগ করুন, যেমন ~/.zshrc।"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 #~ msgid "Servers not named on any key see none of your keys."
@@ -5382,8 +5710,12 @@ msgid "Show items with attachments"
 msgstr "সংযুক্তি আছে এমন আইটেম দেখান"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Show matching logins above the keyboard for one-tap autofill."
-msgstr "এক ট্যাপে অটোফিলের জন্য কিবোর্ডের উপরে মিলে যাওয়া লগইন দেখান।"
+msgid "Show matching logins above the keyboard"
+msgstr "কীবোর্ডের উপরে মিলে যাওয়া লগইন দেখায়"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#~ msgid "Show matching logins above the keyboard for one-tap autofill."
+#~ msgstr "এক ট্যাপে অটোফিলের জন্য কিবোর্ডের উপরে মিলে যাওয়া লগইন দেখান।"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Show passphrase"
@@ -5411,8 +5743,12 @@ msgid "Show the logins at risk"
 msgstr "ঝুঁকিতে থাকা লগইনগুলো দেখুন"
 
 #: packages/core/src/app/entry-modes/login.tsx
-msgid "Show this entry in the autofill dropdown. When off, it's never auto-filled but stays in your vault."
-msgstr "অটোফিল ড্রপডাউনে এই এন্ট্রি দেখান। বন্ধ থাকলে এটি কখনো অটোফিল হবে না, তবে আপনার ভল্টে থেকে যাবে।"
+msgid "Show this entry in the autofill dropdown."
+msgstr "অটোফিল ড্রপডাউনে এই এন্ট্রিটি দেখান।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Show this entry in the autofill dropdown. When off, it's never auto-filled but stays in your vault."
+#~ msgstr "অটোফিল ড্রপডাউনে এই এন্ট্রি দেখান। বন্ধ থাকলে এটি কখনো অটোফিল হবে না, তবে আপনার ভল্টে থেকে যাবে।"
 
 #: packages/core/src/app/components/ui/secret-area.tsx
 #: packages/core/src/app/entry-modes/custom-fields.tsx
@@ -5436,8 +5772,12 @@ msgstr "সাইন ইন করুন"
 #~ msgstr "সাইন ইন করলে Bramble তার নিজের {name} অ্যাপ ফোল্ডারে এনক্রিপ্ট করা ব্যাকআপ রাখে। শুধু এনক্রিপ্ট করা ডেটা আপলোড হয়, তাই {name} আপনার ভল্টের কিছুই পড়তে পারে না।"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Sign in and Bramble stores encrypted backups in its own {name} folder. Only ciphertext is uploaded, so {name} can't read anything in your vault."
-msgstr "সাইন ইন করুন এবং Bramble তার নিজস্ব {name} ফোল্ডারে এনক্রিপ্ট করা ব্যাকআপ সংরক্ষণ করে। শুধুমাত্র সাইফারটেক্সট আপলোড করা হয়, তাই {name} আপনার ভল্টের কিছুই পড়তে পারে না।"
+msgid "Sign in and Bramble stores encrypted backups in its own {name} folder."
+msgstr "সাইন ইন করলে Bramble তার নিজস্ব {name} ফোল্ডারে এনক্রিপ্ট করা ব্যাকআপ সংরক্ষণ করে।"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "Sign in and Bramble stores encrypted backups in its own {name} folder. Only ciphertext is uploaded, so {name} can't read anything in your vault."
+#~ msgstr "সাইন ইন করুন এবং Bramble তার নিজস্ব {name} ফোল্ডারে এনক্রিপ্ট করা ব্যাকআপ সংরক্ষণ করে। শুধুমাত্র সাইফারটেক্সট আপলোড করা হয়, তাই {name} আপনার ভল্টের কিছুই পড়তে পারে না।"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Sign in with it"
@@ -5538,16 +5878,28 @@ msgid "State"
 msgstr "রাজ্য"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Stays unlocked until you lock it or quit Bramble. The key is only kept in memory, so the next start asks once."
-msgstr "আপনি লক না করা বা Bramble বন্ধ না করা পর্যন্ত আনলক থাকবে। কি শুধু মেমোরিতে রাখা হয়, তাই পরের বার চালু করলে একবার আনলক করতে হবে।"
+msgid "Stays unlocked until you lock it or quit Bramble."
+msgstr "এটি আনলক থাকে যতক্ষণ না আপনি এটি লক করেন বা Bramble বন্ধ করেন।"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Stays unlocked until you lock it or quit the browser. The key is only kept in memory, so the next start asks once."
-msgstr "আপনি লক না করা বা ব্রাউজার বন্ধ না করা পর্যন্ত আনলক থাকবে। কি শুধু মেমোরিতে রাখা হয়, তাই পরের বার চালু করলে একবার আনলক করতে হবে।"
+#~ msgid "Stays unlocked until you lock it or quit Bramble. The key is only kept in memory, so the next start asks once."
+#~ msgstr "আপনি লক না করা বা Bramble বন্ধ না করা পর্যন্ত আনলক থাকবে। কি শুধু মেমোরিতে রাখা হয়, তাই পরের বার চালু করলে একবার আনলক করতে হবে।"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Stays unlocked until you lock it or the app is closed. The key is only kept in memory, so the next start asks once."
-msgstr "আপনি লক না করা বা অ্যাপ বন্ধ না হওয়া পর্যন্ত আনলক থাকবে। কি শুধু মেমোরিতে রাখা হয়, তাই পরের বার চালু করলে একবার আনলক করতে হবে।"
+msgid "Stays unlocked until you lock it or quit the browser."
+msgstr "এটি আনলক থাকে যতক্ষণ না আপনি এটি লক করেন বা ব্রাউজার বন্ধ করেন।"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#~ msgid "Stays unlocked until you lock it or quit the browser. The key is only kept in memory, so the next start asks once."
+#~ msgstr "আপনি লক না করা বা ব্রাউজার বন্ধ না করা পর্যন্ত আনলক থাকবে। কি শুধু মেমোরিতে রাখা হয়, তাই পরের বার চালু করলে একবার আনলক করতে হবে।"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Stays unlocked until you lock it or the app is closed."
+msgstr "এটি আনলক থাকে যতক্ষণ না আপনি এটি লক করেন বা অ্যাপ বন্ধ হয়।"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#~ msgid "Stays unlocked until you lock it or the app is closed. The key is only kept in memory, so the next start asks once."
+#~ msgstr "আপনি লক না করা বা অ্যাপ বন্ধ না হওয়া পর্যন্ত আনলক থাকবে। কি শুধু মেমোরিতে রাখা হয়, তাই পরের বার চালু করলে একবার আনলক করতে হবে।"
 
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 msgid "Still saving. This is taking longer than it should."
@@ -5580,12 +5932,20 @@ msgstr "মেইলবক্স ব্যবহার বন্ধ করুন
 #~ msgstr "এর ফলে এই ব্রাউজারে ডেস্কটপ অ্যাপের মাধ্যমে অটোফিল ও আনলক করা বন্ধ হবে। তবে এই ভল্ট এর সাথে সিঙ্ক হতে থাকবে এবং কোথাও কিছু মোছা হবে না। এই ব্রাউজারকে ভল্ট থেকে পুরোপুরি সরাতে, ‘ডিভাইস সিঙ্ক’-এর ডিভাইসের তালিকা থেকে এটি সরিয়ে দিন।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-msgid "Stops filling and unlocking through the desktop app on this browser. This vault keeps syncing with it, and nothing is deleted anywhere. To take this browser out of the vault entirely, remove it under Devices."
-msgstr "এই ব্রাউজারে ডেস্কটপ অ্যাপের মাধ্যমে পূরণ এবং আনলক করা বন্ধ করে। এই ভল্টটি এর সাথে সিঙ্ক হতে থাকে এবং কোথাও কিছু মুছে ফেলা হয় না। এই ব্রাউজারটিকে ভল্ট থেকে সম্পূর্ণভাবে বের করতে, ডিভাইস বিভাগে এটি সরান।"
+#~ msgid "Stops filling and unlocking through the desktop app on this browser. This vault keeps syncing with it, and nothing is deleted anywhere. To take this browser out of the vault entirely, remove it under Devices."
+#~ msgstr "এই ব্রাউজারে ডেস্কটপ অ্যাপের মাধ্যমে পূরণ এবং আনলক করা বন্ধ করে। এই ভল্টটি এর সাথে সিঙ্ক হতে থাকে এবং কোথাও কিছু মুছে ফেলা হয় না। এই ব্রাউজারটিকে ভল্ট থেকে সম্পূর্ণভাবে বের করতে, ডিভাইস বিভাগে এটি সরান।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Stops syncing this device and keeps it offline-only. Your entries stay here; your other devices aren't affected."
-msgstr "এই ডিভাইসে সিঙ্ক বন্ধ করে শুধু অফলাইনে রাখে। আপনার এন্ট্রিগুলো এখানেই থাকবে; অন্য ডিভাইসে কোনো প্রভাব পড়বে না।"
+#~ msgid "Stops syncing this device and keeps it offline-only. Your entries stay here; your other devices aren't affected."
+#~ msgstr "এই ডিভাইসে সিঙ্ক বন্ধ করে শুধু অফলাইনে রাখে। আপনার এন্ট্রিগুলো এখানেই থাকবে; অন্য ডিভাইসে কোনো প্রভাব পড়বে না।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Stops syncing this device. Nothing is deleted."
+msgstr "এই ডিভাইসের সিঙ্কিং বন্ধ করে। কিছুই মুছে ফেলা হয় না।"
+
+#: packages/core/src/app/entry-modes/custom-fields.tsx
+msgid "Store extra details, like security questions or account numbers."
+msgstr "অতিরিক্ত বিবরণ সংরক্ষণ করুন, যেমন নিরাপত্তা প্রশ্ন বা অ্যাকাউন্ট নম্বর।"
 
 #: packages/core/src/app/entry-modes/note.tsx
 msgid "Store sensitive text"
@@ -5614,6 +5974,10 @@ msgstr "আরও গাঢ় টেক্সট ও বর্ডার এব�
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Subdomain match"
 msgstr "সাবডোমেইন মিল"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Submit the form right after filling."
+msgstr "পূরণ করার পরপরই ফর্ম জমা দেয়।"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -5654,8 +6018,12 @@ msgid "Sync now"
 msgstr "এখনই সিঙ্ক করুন"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
-msgid "Sync this vault to the Bramble extension and fill from it without unlocking twice."
-msgstr "এই ভল্টটি Bramble এক্সটেনশনে সিঙ্ক করুন, যাতে দুবার আনলক না করেই সেখান থেকে অটোফিল করা যায়।"
+#~ msgid "Sync this vault to the Bramble extension and fill from it without unlocking twice."
+#~ msgstr "এই ভল্টটি Bramble এক্সটেনশনে সিঙ্ক করুন, যাতে দুবার আনলক না করেই সেখান থেকে অটোফিল করা যায়।"
+
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "Sync this vault to the Bramble extension."
+msgstr "এই ভল্টটি Bramble এক্সটেনশনের সাথে সিঙ্ক করে।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync this vault with the Bramble app on this computer."
@@ -5743,8 +6111,12 @@ msgid "Tags"
 msgstr "ট্যাগ"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Take a backup first, from Backups, so you have a copy that still opens."
-msgstr "আগে 'ব্যাকআপ' থেকে একটি ব্যাকআপ নিয়ে নিন, যাতে খোলা যায় এমন একটি কপি আপনার কাছে থাকে।"
+#~ msgid "Take a backup first, from Backups, so you have a copy that still opens."
+#~ msgstr "আগে 'ব্যাকআপ' থেকে একটি ব্যাকআপ নিয়ে নিন, যাতে খোলা যায় এমন একটি কপি আপনার কাছে থাকে।"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Take a backup first."
+msgstr "প্রথমে একটি ব্যাকআপ নিন।"
 
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 msgid "Take your key away or unplug it, then try again."
@@ -5821,9 +6193,13 @@ msgstr "এই কোডটি {name}-এর জন্য, যার কী অ�
 msgid "That code is for a different vault. To add that vault here, add a vault and choose Join a device."
 msgstr "এই কোডটি একটি ভিন্ন ভল্টের জন্য। সেই ভল্টটি এখানে যোগ করতে, একটি ভল্ট যোগ করুন এবং একটি ডিভাইসে যোগ দিন নির্বাচন করুন।"
 
+#: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
+msgid "That didn't include a setup code. Open the site's 2FA page and add it from the login instead."
+msgstr "সেটিতে কোনো সেটআপ কোড ছিল না। সাইটের 2FA পৃষ্ঠা খুলুন এবং লগইন থেকে এটি যোগ করুন।"
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "That does not look like a domain. Enter it on its own, like example.com, with no @ and no https://"
-msgstr "এটি ডোমেইন বলে মনে হচ্ছে না। কোনো @ বা https:// ছাড়া শুধু ডোমেইনটি লিখুন, যেমন example.com।"
+#~ msgid "That does not look like a domain. Enter it on its own, like example.com, with no @ and no https://"
+#~ msgstr "এটি ডোমেইন বলে মনে হচ্ছে না। কোনো @ বা https:// ছাড়া শুধু ডোমেইনটি লিখুন, যেমন example.com।"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "That doesn't look like a Bramble backup (.bramble) file."
@@ -5838,17 +6214,26 @@ msgid "That isn't the right number of digits for this type of card."
 msgstr "এই ধরনের কার্ডের জন্য ডিজিটের সংখ্যা ঠিক নেই।"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
-msgid "That link is an authenticator export holding several accounts, not a setup code. Add each account from its own site instead."
-msgstr "এই লিংকটি একাধিক অ্যাকাউন্টসহ একটি অথেনটিকেটর এক্সপোর্ট, সেটআপ কোড নয়। প্রতিটি অ্যাকাউন্ট তার নিজের সাইট থেকে আলাদাভাবে যোগ করুন।"
+msgid "That link holds several accounts. Add each one from its own site instead."
+msgstr "সেই লিংকে একাধিক অ্যাকাউন্ট রয়েছে। প্রতিটি নিজ নিজ সাইট থেকে যোগ করুন।"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
-msgid "That link isn't an authenticator setup code Bramble can use. Counter-based (HOTP) codes aren't supported."
-msgstr "এই লিংকের অথেনটিকেটর সেটআপ কোডটি Bramble-এ ব্যবহার করা যাবে না। কাউন্টার-ভিত্তিক (HOTP) কোড সাপোর্ট করে না।"
+#~ msgid "That link is an authenticator export holding several accounts, not a setup code. Add each account from its own site instead."
+#~ msgstr "এই লিংকটি একাধিক অ্যাকাউন্টসহ একটি অথেনটিকেটর এক্সপোর্ট, সেটআপ কোড নয়। প্রতিটি অ্যাকাউন্ট তার নিজের সাইট থেকে আলাদাভাবে যোগ করুন।"
+
+#: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
+#~ msgid "That link isn't an authenticator setup code Bramble can use. Counter-based (HOTP) codes aren't supported."
+#~ msgstr "এই লিংকের অথেনটিকেটর সেটআপ কোডটি Bramble-এ ব্যবহার করা যাবে না। কাউন্টার-ভিত্তিক (HOTP) কোড সাপোর্ট করে না।"
 
 #. placeholder {0}: vendor ?? "another authenticator app"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
-msgid "That link sets up {0}, so it holds no key to save. On the site, choose to use a different authenticator app, then use the code it offers."
-msgstr "এই লিংকটি {0} সেট আপ করে, তাই এতে সেভ করার মতো কোনো কি নেই। সাইটে গিয়ে অন্য একটি অথেনটিকেটর অ্যাপ ব্যবহারের অপশন বেছে নিন, তারপর সেখানে দেওয়া কোডটি ব্যবহার করুন।"
+msgid "That link sets up {0}, not Bramble. On the site, choose a different authenticator app, then use the code it offers."
+msgstr "সেই লিংকটি {0} সেটআপ করে, Bramble নয়। সাইটে একটি ভিন্ন অথেনটিকেটর অ্যাপ বেছে নিন, তারপর সাইটটি যে কোড দেয় তা ব্যবহার করুন।"
+
+#. placeholder {0}: vendor ?? "another authenticator app"
+#: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
+#~ msgid "That link sets up {0}, so it holds no key to save. On the site, choose to use a different authenticator app, then use the code it offers."
+#~ msgstr "এই লিংকটি {0} সেট আপ করে, তাই এতে সেভ করার মতো কোনো কি নেই। সাইটে গিয়ে অন্য একটি অথেনটিকেটর অ্যাপ ব্যবহারের অপশন বেছে নিন, তারপর সেখানে দেওয়া কোডটি ব্যবহার করুন।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "That password didn't open the file."
@@ -5860,13 +6245,26 @@ msgid "That password is incorrect."
 msgstr "পাসওয়ার্ডটি ভুল।"
 
 #: packages/core/src/app/entry-modes/login.tsx
-msgid "That QR is an authenticator export holding several accounts, not a setup code. Add each account from its own site instead."
-msgstr "এই QR কোডটি একাধিক অ্যাকাউন্টের একটি অথেনটিকেটর এক্সপোর্ট, কোনো সেটআপ কোড নয়। বরং প্রতিটি অ্যাকাউন্ট তার নিজের সাইট থেকে যোগ করুন।"
+msgid "That QR holds several accounts. Add each one from its own site instead."
+msgstr "সেই QR কোডে একাধিক অ্যাকাউন্ট রয়েছে। প্রতিটি নিজ নিজ সাইট থেকে যোগ করুন।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "That QR is an authenticator export holding several accounts, not a setup code. Add each account from its own site instead."
+#~ msgstr "এই QR কোডটি একাধিক অ্যাকাউন্টের একটি অথেনটিকেটর এক্সপোর্ট, কোনো সেটআপ কোড নয়। বরং প্রতিটি অ্যাকাউন্ট তার নিজের সাইট থেকে যোগ করুন।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "That QR isn't an authenticator setup code. Open the site's 2FA page, or paste the setup key."
+msgstr "সেই QR কোডটি একটি অথেনটিকেটর সেটআপ কোড নয়। সাইটের 2FA পৃষ্ঠা খুলুন, অথবা সেটআপ কী পেস্ট করুন।"
 
 #. placeholder {0}: totpScan.vendor ?? "another authenticator app"
 #: packages/core/src/app/entry-modes/login.tsx
-msgid "That QR sets up {0}, so it holds no key to save. On the site, choose to use a different authenticator app, then scan the code it offers."
-msgstr "এই QR কোডটি {0} সেট আপ করে, তাই এতে সেভ করার মতো কোনো কি নেই। সাইটে গিয়ে অন্য একটি অথেনটিকেটর অ্যাপ ব্যবহারের অপশন বেছে নিন, তারপর সেখানে দেওয়া কোডটি স্ক্যান করুন।"
+msgid "That QR sets up {0}, not Bramble. On the site, choose a different authenticator app, then scan the code it offers."
+msgstr "সেই QR কোডটি {0} সেটআপ করে, Bramble নয়। সাইটে একটি ভিন্ন অথেনটিকেটর অ্যাপ বেছে নিন, তারপর সাইটটি যে কোড দেয় তা স্ক্যান করুন।"
+
+#. placeholder {0}: totpScan.vendor ?? "another authenticator app"
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "That QR sets up {0}, so it holds no key to save. On the site, choose to use a different authenticator app, then scan the code it offers."
+#~ msgstr "এই QR কোডটি {0} সেট আপ করে, তাই এতে সেভ করার মতো কোনো কি নেই। সাইটে গিয়ে অন্য একটি অথেনটিকেটর অ্যাপ ব্যবহারের অপশন বেছে নিন, তারপর সেখানে দেওয়া কোডটি স্ক্যান করুন।"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "That relay address after @ isn't valid."
@@ -5918,8 +6316,8 @@ msgstr "ডেস্কটপ অ্যাপ ভল্ট পাঠায়ন
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
-msgid "The desktop app is showing the same symbols and waiting for you to approve there. Approve only if they match."
-msgstr "ডেস্কটপ অ্যাপ একই চিহ্নগুলো দেখাচ্ছে এবং সেখানে আপনার অনুমোদনের অপেক্ষায় আছে। চিহ্নগুলো মিললেই শুধু অনুমোদন করুন।"
+#~ msgid "The desktop app is showing the same symbols and waiting for you to approve there. Approve only if they match."
+#~ msgstr "ডেস্কটপ অ্যাপ একই চিহ্নগুলো দেখাচ্ছে এবং সেখানে আপনার অনুমোদনের অপেক্ষায় আছে। চিহ্নগুলো মিললেই শুধু অনুমোদন করুন।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "The desktop app is still linked, but this browser's permission to talk to it was turned off."
@@ -5971,6 +6369,10 @@ msgstr "মেইলবক্স এই অ্যাকাউন্ট নম্
 msgid "The mailbox is full"
 msgstr "মেইলবক্সটি পূর্ণ"
 
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "The mailbox keeps changes for devices that are offline."
+msgstr "মেইলবক্স অফলাইনে থাকা ডিভাইসগুলির জন্য পরিবর্তনগুলি সংরক্ষণ করে।"
+
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The mailbox only delivers right now"
 msgstr "মেইলবক্সটি এখন কেবল ডেলিভারি করছে"
@@ -5992,8 +6394,8 @@ msgid "The only new things in this file are attachments over {ATTACHMENT_LIMIT_M
 msgstr "এই ফাইলের একমাত্র নতুন জিনিস হল {ATTACHMENT_LIMIT_MB} MB-এর বেশি আকারের সংযুক্তিগুলি, যা একটি ভল্টে রাখা যায় না।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "The only new things in this file are attachments, which this browser can add only once it's linked to the Bramble desktop app."
-msgstr "এই ফাইলে নতুন বলতে শুধু সংযুক্তিগুলোই আছে। সেগুলো যোগ করতে এই ব্রাউজারকে আগে Bramble ডেস্কটপ অ্যাপের সাথে যুক্ত করতে হবে।"
+#~ msgid "The only new things in this file are attachments, which this browser can add only once it's linked to the Bramble desktop app."
+#~ msgstr "এই ফাইলে নতুন বলতে শুধু সংযুক্তিগুলোই আছে। সেগুলো যোগ করতে এই ব্রাউজারকে আগে Bramble ডেস্কটপ অ্যাপের সাথে যুক্ত করতে হবে।"
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "The other version"
@@ -6004,8 +6406,12 @@ msgid "The PINs don't match."
 msgstr "PIN মিলছে না।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "The relay that introduces your devices. Bramble's by default; any Nostr relay works."
-msgstr "যে রিলে আপনার ডিভাইসগুলিকে পরিচয় করিয়ে দেয়। ডিফল্টভাবে Bramble-এর; যেকোনো Nostr রিলে কাজ করে।"
+msgid "The relay that introduces your devices. Any Nostr relay works."
+msgstr "যে রিলে আপনার ডিভাইসগুলোকে একে অপরের সাথে পরিচয় করিয়ে দেয়। যেকোনো Nostr রিলে কাজ করে।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "The relay that introduces your devices. Bramble's by default; any Nostr relay works."
+#~ msgstr "যে রিলে আপনার ডিভাইসগুলিকে পরিচয় করিয়ে দেয়। ডিফল্টভাবে Bramble-এর; যেকোনো Nostr রিলে কাজ করে।"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"
@@ -6028,8 +6434,12 @@ msgid "The SSH agent couldn't start. Restart Bramble to try again."
 msgstr "SSH এজেন্ট চালু করা যায়নি। আবার চেষ্টা করতে Bramble পুনরায় চালু করুন।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "The vault locked, so the attachments read from that file were cleared. Open it again to import them."
-msgstr "ভল্ট লক হয়ে গেছে, তাই ওই ফাইল থেকে পড়া সংযুক্তিগুলো মুছে ফেলা হয়েছে। ইমপোর্ট করতে ফাইলটি আবার খুলুন।"
+#~ msgid "The vault locked, so the attachments read from that file were cleared. Open it again to import them."
+#~ msgstr "ভল্ট লক হয়ে গেছে, তাই ওই ফাইল থেকে পড়া সংযুক্তিগুলো মুছে ফেলা হয়েছে। ইমপোর্ট করতে ফাইলটি আবার খুলুন।"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "The vault locked. Open the file again to import its attachments."
+msgstr "ভল্টটি লক হয়ে গেছে। এর সংযুক্তিগুলি আমদানি করতে ফাইলটি আবার খুলুন।"
 
 #: packages/core/src/hooks/useCryptoErrorMessage.tsx
 msgid "The vault was locked or switched while that was in progress. Try again."
@@ -6052,8 +6462,8 @@ msgstr "থিম"
 #~ msgstr "পাসওয়ার্ড রিসেট করার কোনো উপায় নেই। এই পাসওয়ার্ডটি মনে রাখুন, আর এরপর যে রিকভারি কোড পাবেন সেটি নিরাপদ কোথাও রাখুন। দুটোই হারালে আপনার ভল্ট আর ফিরে পাওয়া যাবে না।"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "These destinations belong to the vault you're in. Every vault keeps its own targets and its own backup folder."
-msgstr "এই ব্যাকআপের জায়গাগুলো আপনি যে ভল্টে আছেন সেটির। প্রতিটি ভল্টের নিজস্ব ব্যাকআপের জায়গা আর আলাদা ব্যাকআপ ফোল্ডার থাকে।"
+#~ msgid "These destinations belong to the vault you're in. Every vault keeps its own targets and its own backup folder."
+#~ msgstr "এই ব্যাকআপের জায়গাগুলো আপনি যে ভল্টে আছেন সেটির। প্রতিটি ভল্টের নিজস্ব ব্যাকআপের জায়গা আর আলাদা ব্যাকআপ ফোল্ডার থাকে।"
 
 #. placeholder {0}: nameOf(move.into)
 #: packages/core/src/app/hooks/useVaultTransfer.tsx
@@ -6097,32 +6507,44 @@ msgid "They match, approve"
 msgstr "মিলেছে, অনুমোদন করুন"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
-msgid "They return to the list and become available for autofill again."
-msgstr "এগুলো তালিকায় ফিরে আসবে এবং আবার অটোফিল করা যাবে।"
+#~ msgid "They return to the list and become available for autofill again."
+#~ msgstr "এগুলো তালিকায় ফিরে আসবে এবং আবার অটোফিল করা যাবে।"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
-msgid "They stay in your vault and in exports, but leave the list and are never offered for autofill. You can restore them at any time."
-msgstr "এগুলো আপনার ভল্টে আর এক্সপোর্টে থাকবে, কিন্তু তালিকা থেকে সরে যাবে এবং অটোফিলে কখনো দেখানো হবে না। যেকোনো সময় এগুলো রিস্টোর করতে পারবেন।"
+#~ msgid "They stay in your vault and in exports, but leave the list and are never offered for autofill. You can restore them at any time."
+#~ msgstr "এগুলো আপনার ভল্টে আর এক্সপোর্টে থাকবে, কিন্তু তালিকা থেকে সরে যাবে এবং অটোফিলে কখনো দেখানো হবে না। যেকোনো সময় এগুলো রিস্টোর করতে পারবেন।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "They're in your vault now. For your safety, delete the export file you just imported, as it holds your passwords in plain text."
-msgstr "এগুলো এখন আপনার ভল্টে আছে। নিরাপত্তার জন্য, যে এক্সপোর্ট ফাইলটি এইমাত্র ইমপোর্ট করলেন সেটি মুছে ফেলুন, কারণ এতে আপনার পাসওয়ার্ডগুলো সাধারণ লেখা হিসেবে আছে।"
+msgid "They're in your vault now."
+msgstr "সেগুলি এখন আপনার ভল্টে রয়েছে।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "They're in your vault now. The file is still encrypted, so it's safe to keep."
-msgstr "সেগুলি এখন আপনার ভল্টে রয়েছে। ফাইলটি এখনও এনক্রিপ্ট করা আছে, তাই এটি রাখা নিরাপদ।"
+msgid "They're in your vault now. Delete the export file."
+msgstr "সেগুলি এখন আপনার ভল্টে রয়েছে। এক্সপোর্ট ফাইলটি মুছে ফেলুন।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "They're in your vault now. The transfer happened directly between the two apps, so there's no file to clean up."
-msgstr "এগুলো এখন আপনার ভল্টে আছে। ট্রান্সফারটি সরাসরি দুটি অ্যাপের মধ্যে হয়েছে, তাই মোছার মতো কোনো ফাইল নেই।"
+#~ msgid "They're in your vault now. For your safety, delete the export file you just imported, as it holds your passwords in plain text."
+#~ msgstr "এগুলো এখন আপনার ভল্টে আছে। নিরাপত্তার জন্য, যে এক্সপোর্ট ফাইলটি এইমাত্র ইমপোর্ট করলেন সেটি মুছে ফেলুন, কারণ এতে আপনার পাসওয়ার্ডগুলো সাধারণ লেখা হিসেবে আছে।"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "They're in your vault now. The file is still encrypted, so it's safe to keep."
+#~ msgstr "সেগুলি এখন আপনার ভল্টে রয়েছে। ফাইলটি এখনও এনক্রিপ্ট করা আছে, তাই এটি রাখা নিরাপদ।"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "They're in your vault now. The transfer happened directly between the two apps, so there's no file to clean up."
+#~ msgstr "এগুলো এখন আপনার ভল্টে আছে। ট্রান্সফারটি সরাসরি দুটি অ্যাপের মধ্যে হয়েছে, তাই মোছার মতো কোনো ফাইল নেই।"
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+msgid "This adds the desktop's vault to this browser as a separate one."
+msgstr "এটি ডেস্কটপের ভল্টটিকে এই ব্রাউজারে একটি পৃথক ভল্ট হিসেবে যোগ করে।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "This adds the desktop's vault to this browser as a separate one. Your existing vaults stay as they are: two vaults cannot be combined automatically, because each is encrypted with its own key."
 #~ msgstr "This adds the desktop's vault to this browser as a separate one. Your existing vaults stay as they are: two vaults cannot be combined automatically, because each is encrypted with its own key."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-msgid "This adds the desktop's vault to this browser as a separate one. Your existing vaults stay as they are."
-msgstr "এতে ডেস্কটপের ভল্ট এই ব্রাউজারে আলাদা একটি ভল্ট হিসেবে যোগ হবে। আপনার বর্তমান ভল্টগুলো যেমন আছে তেমনই থাকবে।"
+#~ msgid "This adds the desktop's vault to this browser as a separate one. Your existing vaults stay as they are."
+#~ msgstr "এতে ডেস্কটপের ভল্ট এই ব্রাউজারে আলাদা একটি ভল্ট হিসেবে যোগ হবে। আপনার বর্তমান ভল্টগুলো যেমন আছে তেমনই থাকবে।"
 
 #. placeholder {0}: goesWith.get(d.id)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -6147,8 +6569,12 @@ msgid "This backup has no master password, so it can't be restored here."
 msgstr "এই ব্যাকআপে কোনো মাস্টার পাসওয়ার্ড নেই, তাই এটি এখানে রিস্টোর করা যাবে না।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
-msgid "This browser already shares that vault with the desktop app. Opening it just switches you to it; the vault you are in now stays exactly as it is."
-msgstr "এই ব্রাউজার আগে থেকেই ডেস্কটপ অ্যাপের সঙ্গে ওই ভল্ট শেয়ার করছে। এটি খুললে শুধু ওই ভল্টে চলে যাবেন; আপনার বর্তমান ভল্ট যেমন আছে তেমনই থাকবে।"
+msgid "This browser already has that vault. Opening it switches you to it."
+msgstr "এই ব্রাউজারে ইতিমধ্যে সেই ভল্টটি রয়েছে। এটি খুললে আপনাকে সেটিতে স্যুইচ করা হবে।"
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#~ msgid "This browser already shares that vault with the desktop app. Opening it just switches you to it; the vault you are in now stays exactly as it is."
+#~ msgstr "এই ব্রাউজার আগে থেকেই ডেস্কটপ অ্যাপের সঙ্গে ওই ভল্ট শেয়ার করছে। এটি খুললে শুধু ওই ভল্টে চলে যাবেন; আপনার বর্তমান ভল্ট যেমন আছে তেমনই থাকবে।"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "This browser gets files only from the Bramble desktop app."
@@ -6161,6 +6587,10 @@ msgstr "এই ব্রাউজারে আছে {browserName} ({browserEntr
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "This browser has {browserName} ({browserEntries} entries). The desktop app has {desktopName}."
 msgstr "এই ব্রাউজারে আছে {browserName} ({browserEntries}টি এন্ট্রি)। ডেস্কটপ অ্যাপে আছে {desktopName}।"
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+msgid "This browser stops filling and unlocking through the desktop app. The vault keeps syncing."
+msgstr "এই ব্রাউজারটি ডেস্কটপ অ্যাপের মাধ্যমে পূরণ ও আনলক করা বন্ধ করবে। ভল্টটি সিঙ্ক হতে থাকবে।"
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "This browser will unlock with the desktop app's master password."
@@ -6182,6 +6612,10 @@ msgstr "এই ব্রাউজারের এন্ট্রি আর ফ�
 msgid "This can't be undone, and the deletion syncs to your other devices."
 msgstr "এটি আর ফেরানো যাবে না এবং আপনার অন্য ডিভাইসগুলোতেও এটি সিঙ্ক হবে।"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "This can't be undone:"
+msgstr "এটি পূর্বাবস্থায় ফেরানো যাবে না:"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 #~ msgid "This can't be undone. Any passkeys they hold are deleted with them, and the deletion syncs to your other devices."
 #~ msgstr "This can't be undone. Any passkeys they hold are deleted with them, and the deletion syncs to your other devices."
@@ -6195,12 +6629,12 @@ msgstr "এই কোডের মেয়াদ শেষ হয়ে গে�
 #~ msgstr "This computer keeps these credentials in its own keychain rather than inside the vault, so scheduled backups keep running while Bramble is locked. Your backups stay encrypted with your master password either way."
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "This copy of Bramble is kept up to date by your system's package manager. Updating your system updates Bramble with it."
-msgstr "Bramble-এর এই কপিটি আপনার সিস্টেমের প্যাকেজ ম্যানেজার আপডেট রাখে। সিস্টেম আপডেট করলে Bramble-ও সাথে আপডেট হবে।"
+#~ msgid "This copy of Bramble is kept up to date by your system's package manager. Updating your system updates Bramble with it."
+#~ msgstr "Bramble-এর এই কপিটি আপনার সিস্টেমের প্যাকেজ ম্যানেজার আপডেট রাখে। সিস্টেম আপডেট করলে Bramble-ও সাথে আপডেট হবে।"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
-msgid "This creates a new vault on this device and syncs it from your other device. Use the same master password as that device."
-msgstr "এতে এই ডিভাইসে নতুন একটি ভল্ট তৈরি হবে এবং আপনার অন্য ডিভাইস থেকে সেটি সিঙ্ক হবে। ওই ডিভাইসের মাস্টার পাসওয়ার্ডটিই ব্যবহার করুন।"
+#~ msgid "This creates a new vault on this device and syncs it from your other device. Use the same master password as that device."
+#~ msgstr "এতে এই ডিভাইসে নতুন একটি ভল্ট তৈরি হবে এবং আপনার অন্য ডিভাইস থেকে সেটি সিঙ্ক হবে। ওই ডিভাইসের মাস্টার পাসওয়ার্ডটিই ব্যবহার করুন।"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 #~ msgid "This creates a new vault on this device and syncs it from your other device. You'll register a key here that unlocks only on this device, so the other device keeps its own."
@@ -6250,8 +6684,12 @@ msgid "This device is already in that sync group."
 msgstr "এই ডিভাইসটি ইতিমধ্যে সেই সিঙ্ক গ্রুপে রয়েছে।"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "This device leaves sync. Pair your other devices again from Device sync: what they changed meanwhile comes along. A lost device stays out."
-msgstr "এই ডিভাইসটি সিঙ্ক ছেড়ে যায়। ডিভাইস সিঙ্ক থেকে আপনার অন্যান্য ডিভাইসগুলো আবার পেয়ার করুন: এদিকে তারা যা পরিবর্তন করেছে তা সাথে আসবে। হারানো ডিভাইস বাইরে থাকবে।"
+msgid "This device leaves sync. Pair your other devices again afterwards."
+msgstr "এই ডিভাইসটি সিঙ্ক থেকে বেরিয়ে যায়। পরে আপনার অন্যান্য ডিভাইসগুলি আবার পেয়ার করুন।"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+#~ msgid "This device leaves sync. Pair your other devices again from Device sync: what they changed meanwhile comes along. A lost device stays out."
+#~ msgstr "এই ডিভাইসটি সিঙ্ক ছেড়ে যায়। ডিভাইস সিঙ্ক থেকে আপনার অন্যান্য ডিভাইসগুলো আবার পেয়ার করুন: এদিকে তারা যা পরিবর্তন করেছে তা সাথে আসবে। হারানো ডিভাইস বাইরে থাকবে।"
 
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "This device needs an https:// address for the mailbox"
@@ -6347,8 +6785,8 @@ msgid "This password is weak. Anyone who gets your vault file could crack it off
 msgstr "এই পাসওয়ার্ডটি দুর্বল। আপনার ভল্ট ফাইল পেলে যে কেউ এটি অফলাইনে ক্র্যাক করতে পারে।"
 
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
-msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
-msgstr "এতে এই ডিভাইস থেকে ভল্ট সরিয়ে ফেলা হবে। আপনার অন্য ডিভাইসে সিঙ্ক করা কপিগুলোতে কোনো প্রভাব পড়বে না, আর এটি এখান থেকে আর ফিরিয়ে আনা যাবে না। চালিয়ে যেতে নিশ্চিত করুন।"
+#~ msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
+#~ msgstr "এতে এই ডিভাইস থেকে ভল্ট সরিয়ে ফেলা হবে। আপনার অন্য ডিভাইসে সিঙ্ক করা কপিগুলোতে কোনো প্রভাব পড়বে না, আর এটি এখান থেকে আর ফিরিয়ে আনা যাবে না। চালিয়ে যেতে নিশ্চিত করুন।"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "This vault"
@@ -6439,6 +6877,10 @@ msgstr "শিরোনাম"
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "To add the desktop app's vault, continue in a window."
 #~ msgstr "To add the desktop app's vault, continue in a window."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "To back up on schedule, start GNOME Keyring or KWallet, or turn on KeePassXC's Secret Service integration."
+msgstr "নির্ধারিত সময়ে ব্যাকআপ করতে, GNOME Keyring বা KWallet চালু করুন, অথবা KeePassXC-এর Secret Service ইন্টিগ্রেশন চালু করুন।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "To bring in the desktop app's vault, open Connect a browser there and link again."
@@ -6621,6 +7063,10 @@ msgstr "এখানে এটি চালু করুন"
 msgid "Turn on master password"
 msgstr "মাস্টার পাসওয়ার্ড চালু করুন"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Turn one on in Security first."
+msgstr "প্রথমে নিরাপত্তা থেকে একটি চালু করুন।"
+
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Turns off the browser's built-in password manager"
@@ -6653,8 +7099,12 @@ msgid "Umbrella"
 msgstr "ছাতা"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "Under Connected apps & API tokens, create a token with only Masked Email ticked, so it cannot read your mail. Fastmail shows the token's name on every address it makes, so name it Bramble."
-msgstr "Connected apps & API tokens থেকে একটি টোকেন তৈরি করুন। শুধু Masked Email-এ টিক দিন, যাতে টোকেনটি আপনার ইমেইল পড়তে না পারে। Fastmail এই টোকেন দিয়ে তৈরি প্রতিটি ঠিকানায় টোকেনের নাম দেখায়, তাই নাম দিন Bramble।"
+msgid "Under Connected apps & API tokens, create a token named Bramble with only Masked Email ticked."
+msgstr "Connected apps & API tokens থেকে Bramble নামে একটি টোকেন তৈরি করুন, শুধু Masked Email-এ টিক দিয়ে।"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+#~ msgid "Under Connected apps & API tokens, create a token with only Masked Email ticked, so it cannot read your mail. Fastmail shows the token's name on every address it makes, so name it Bramble."
+#~ msgstr "Connected apps & API tokens থেকে একটি টোকেন তৈরি করুন। শুধু Masked Email-এ টিক দিন, যাতে টোকেনটি আপনার ইমেইল পড়তে না পারে। Fastmail এই টোকেন দিয়ে তৈরি প্রতিটি ঠিকানায় টোকেনের নাম দেখায়, তাই নাম দিন Bramble।"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Underscore (_)"
@@ -6783,12 +7233,16 @@ msgid "Unlock your vault to import into it"
 msgstr "ইমপোর্ট করতে আপনার ভল্ট আনলক করুন"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Unlock your vault using {brand}, instead of your master password."
-msgstr "মাস্টার পাসওয়ার্ডের বদলে {brand} দিয়ে আপনার ভল্ট আনলক করুন।"
+msgid "Unlock your vault using {brand}"
+msgstr "{brand} ব্যবহার করে আপনার ভল্ট আনলক করুন"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Unlock your vault using {brand}."
-msgstr "{brand} দিয়ে আপনার ভল্ট আনলক করুন।"
+#~ msgid "Unlock your vault using {brand}, instead of your master password."
+#~ msgstr "মাস্টার পাসওয়ার্ডের বদলে {brand} দিয়ে আপনার ভল্ট আনলক করুন।"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+#~ msgid "Unlock your vault using {brand}."
+#~ msgstr "{brand} দিয়ে আপনার ভল্ট আনলক করুন।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Unlock your vault using {name}, instead of your master password."
@@ -6799,20 +7253,28 @@ msgstr "{brand} দিয়ে আপনার ভল্ট আনলক কর
 #~ msgstr "Unlock your vault using {name}."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Unlock your vault using Face ID or a fingerprint, instead of your master password."
-msgstr "মাস্টার পাসওয়ার্ডের বদলে Face ID বা ফিঙ্গারপ্রিন্ট দিয়ে আপনার ভল্ট আনলক করুন।"
+msgid "Unlock your vault using Face ID or a fingerprint"
+msgstr "Face ID বা ফিঙ্গারপ্রিন্ট ব্যবহার করে আপনার ভল্ট আনলক করুন"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Unlock your vault using Face ID or a fingerprint."
-msgstr "Face ID বা ফিঙ্গারপ্রিন্ট দিয়ে আপনার ভল্ট আনলক করুন।"
+#~ msgid "Unlock your vault using Face ID or a fingerprint, instead of your master password."
+#~ msgstr "মাস্টার পাসওয়ার্ডের বদলে Face ID বা ফিঙ্গারপ্রিন্ট দিয়ে আপনার ভল্ট আনলক করুন।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Unlock your vault using your passcode, instead of your master password."
-msgstr "মাস্টার পাসওয়ার্ডের বদলে আপনার পাসকোড দিয়ে ভল্ট আনলক করুন।"
+#~ msgid "Unlock your vault using Face ID or a fingerprint."
+#~ msgstr "Face ID বা ফিঙ্গারপ্রিন্ট দিয়ে আপনার ভল্ট আনলক করুন।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-msgid "Unlock your vault using your passcode."
-msgstr "আপনার পাসকোড দিয়ে ভল্ট আনলক করুন।"
+msgid "Unlock your vault using your passcode"
+msgstr "পাসকোড ব্যবহার করে আপনার ভল্ট আনলক করুন"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+#~ msgid "Unlock your vault using your passcode, instead of your master password."
+#~ msgstr "মাস্টার পাসওয়ার্ডের বদলে আপনার পাসকোড দিয়ে ভল্ট আনলক করুন।"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+#~ msgid "Unlock your vault using your passcode."
+#~ msgstr "আপনার পাসকোড দিয়ে ভল্ট আনলক করুন।"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Unlock your vault with your security key"
@@ -6910,8 +7372,12 @@ msgid "Use a key instead"
 msgstr "পরিবর্তে একটি সিকিউরিটি কি ব্যবহার করুন"
 
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
-msgid "Use a security key like a YubiKey instead of typing your master password."
-msgstr "আপনার মাস্টার পাসওয়ার্ড টাইপ করার পরিবর্তে YubiKey-এর মতো একটি সিকিউরিটি কি ব্যবহার করুন।"
+#~ msgid "Use a security key like a YubiKey instead of typing your master password."
+#~ msgstr "আপনার মাস্টার পাসওয়ার্ড টাইপ করার পরিবর্তে YubiKey-এর মতো একটি সিকিউরিটি কি ব্যবহার করুন।"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Use a security key, like a YubiKey"
+msgstr "YubiKey-এর মতো একটি নিরাপত্তা কী ব্যবহার করুন"
 
 #: packages/core/src/app/hooks/usePasswordFloor.tsx
 msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
@@ -6969,6 +7435,10 @@ msgstr "পাসওয়ার্ড ব্যবহার করুন"
 msgid "Use the mailbox on this device"
 msgstr "এই ডিভাইসে মেইলবক্স ব্যবহার করুন"
 
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Use the same master password as your other device."
+msgstr "আপনার অন্য ডিভাইসের মাস্টার পাসওয়ার্ডটিই ব্যবহার করুন।"
+
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Use the vault from the Bramble desktop app on this computer."
 msgstr "এই কম্পিউটারের Bramble ডেস্কটপ অ্যাপের ভল্ট ব্যবহার করুন।"
@@ -6994,12 +7464,20 @@ msgid "Use this server"
 msgstr "এই সার্ভার ব্যবহার করুন"
 
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
-msgid "Use Touch ID or Windows Hello instead of typing your master password."
-msgstr "মাস্টার পাসওয়ার্ড টাইপ করার বদলে Touch ID বা Windows Hello ব্যবহার করুন।"
+msgid "Use Touch ID or Windows Hello"
+msgstr "Touch ID বা Windows Hello ব্যবহার করুন"
 
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
-msgid "Use Touch ID, Windows Hello or a security key like a YubiKey instead of typing your master password."
-msgstr "মাস্টার পাসওয়ার্ড টাইপ করার বদলে Touch ID, Windows Hello বা YubiKey-এর মতো সিকিউরিটি কি ব্যবহার করুন।"
+#~ msgid "Use Touch ID or Windows Hello instead of typing your master password."
+#~ msgstr "মাস্টার পাসওয়ার্ড টাইপ করার বদলে Touch ID বা Windows Hello ব্যবহার করুন।"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#~ msgid "Use Touch ID, Windows Hello or a security key like a YubiKey instead of typing your master password."
+#~ msgstr "মাস্টার পাসওয়ার্ড টাইপ করার বদলে Touch ID, Windows Hello বা YubiKey-এর মতো সিকিউরিটি কি ব্যবহার করুন।"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Use Touch ID, Windows Hello or a security key, like a YubiKey"
+msgstr "Touch ID, Windows Hello বা YubiKey-এর মতো একটি নিরাপত্তা কী ব্যবহার করুন"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Use with the SSH agent"
@@ -7210,8 +7688,12 @@ msgid "Wipe copied passwords after"
 msgstr "কপি করা পাসওয়ার্ড কতক্ষণ পর মুছবে"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "Word aliases include the site's name, which is easier to recognise but tells anyone who sees the address where you used it. UUID aliases reveal nothing."
-msgstr "শব্দভিত্তিক বিকল্প নামে সাইটের নাম থাকে, যা চেনা সহজ, কিন্তু ঠিকানাটি যে দেখবে সে-ই বুঝে যাবে আপনি এটি কোথায় ব্যবহার করেছেন। UUID বিকল্প নামে কিছুই প্রকাশ পায় না।"
+#~ msgid "Word aliases include the site's name, which is easier to recognise but tells anyone who sees the address where you used it. UUID aliases reveal nothing."
+#~ msgstr "শব্দভিত্তিক বিকল্প নামে সাইটের নাম থাকে, যা চেনা সহজ, কিন্তু ঠিকানাটি যে দেখবে সে-ই বুঝে যাবে আপনি এটি কোথায় ব্যবহার করেছেন। UUID বিকল্প নামে কিছুই প্রকাশ পায় না।"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Word aliases show which site they're for. UUID aliases don't."
+msgstr "ওয়ার্ড অ্যালিয়াস দেখায় কোন সাইটের জন্য। UUID অ্যালিয়াস দেখায় না।"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
@@ -7255,6 +7737,10 @@ msgstr "আপনি সর্বশেষ ভার্সন ({version}) ব্
 msgid "You can close this tab and use the {0} popup."
 msgstr "আপনি এই ট্যাবটি বন্ধ করে {0} পপআপ ব্যবহার করতে পারেন।"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "You can use a credential without delete access."
+msgstr "মুছে ফেলার অনুমতি নেই এমন ক্রেডেনশিয়াল ব্যবহার করতে পারেন।"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "You have two vaults"
 msgstr "আপনার দুটি ভল্ট আছে"
@@ -7280,8 +7766,12 @@ msgstr "আপনি আপনার জরুরি কোড দিয়ে �
 #~ msgstr "আপনি রিকভারি কোড দিয়ে আনলক করেছেন। এখানে একটি মাস্টার পাসওয়ার্ড সেট করতে পারেন।"
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
-msgid "You used your emergency code. You can reset it now so the old one stops working."
-msgstr "আপনি আপনার জরুরি কোড ব্যবহার করেছেন। পুরোনোটি কাজ করা বন্ধ করতে আপনি এখন এটি রিসেট করতে পারেন।"
+#~ msgid "You used your emergency code. You can reset it now so the old one stops working."
+#~ msgstr "আপনি আপনার জরুরি কোড ব্যবহার করেছেন। পুরোনোটি কাজ করা বন্ধ করতে আপনি এখন এটি রিসেট করতে পারেন।"
+
+#: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+msgid "You used your emergency code. You can reset it now."
+msgstr "আপনি আপনার জরুরি কোড ব্যবহার করেছেন। আপনি এখন এটি পুনরায় সেট করতে পারেন।"
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #~ msgid "You used your recovery code. You can reset it now so the old one stops working."
@@ -7296,12 +7786,16 @@ msgid "You'll confirm it's you with one of your keys first."
 msgstr "প্রথমে আপনার একটি সিকিউরিটি কি দিয়ে এটি যে আপনিই তা নিশ্চিত করবেন।"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
-msgid "You'll unlock this vault by tapping a key only. If you lose access to all of them, your emergency code is the only way back in. There's no master password to fall back on."
-msgstr "আপনি কেবল একটি কী ট্যাপ করে এই ভল্ট আনলক করবেন। সেগুলির সবকটিতে অ্যাক্সেস হারিয়ে ফেললে আপনার জরুরি কোডই ভেতরে ফেরার একমাত্র উপায়। নির্ভর করার মতো কোনো মাস্টার পাসওয়ার্ড নেই।"
+#~ msgid "You'll unlock this vault by tapping a key only. If you lose access to all of them, your emergency code is the only way back in. There's no master password to fall back on."
+#~ msgstr "আপনি কেবল একটি কী ট্যাপ করে এই ভল্ট আনলক করবেন। সেগুলির সবকটিতে অ্যাক্সেস হারিয়ে ফেললে আপনার জরুরি কোডই ভেতরে ফেরার একমাত্র উপায়। নির্ভর করার মতো কোনো মাস্টার পাসওয়ার্ড নেই।"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #~ msgid "You'll unlock this vault by tapping a key only. If you lose access to all of them, your recovery code is the only way back in. There's no master password to fall back on."
 #~ msgstr "আপনি শুধু সিকিউরিটি কি ট্যাপ করেই এই ভল্ট আনলক করবেন। সবগুলো সিকিউরিটি কি হারিয়ে ফেললে ভল্টে ঢোকার একমাত্র উপায় আপনার রিকভারি কোড। বিকল্প হিসেবে কোনো মাস্টার পাসওয়ার্ড থাকবে না।"
+
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+msgid "You'll unlock this vault with a key only. If you lose all your keys, your emergency code is the only way back in."
+msgstr "আপনি শুধুমাত্র একটি কী দিয়ে এই ভল্টটি আনলক করবেন। যদি আপনার সব কী হারিয়ে যায়, তাহলে আপনার জরুরি কোডই ফিরে আসার একমাত্র উপায়।"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #~ msgid "You'll unlock this vault with your security key only. If you lose all your security keys, your recovery code is the only way back in. There's no master password to fall back on."
@@ -7325,12 +7819,16 @@ msgid "Your backup is now the vault on this device. You can close this tab and u
 msgstr "আপনার ব্যাকআপটি এখন এই ডিভাইসের ভল্ট। আপনি এই ট্যাবটি বন্ধ করে {0} পপআপ ব্যবহার করতে পারেন।"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Your backup was added as a new vault. Open it from the vault list and unlock it with its master password."
-msgstr "আপনার ব্যাকআপটি নতুন ভল্ট হিসেবে যোগ হয়েছে। ভল্টের তালিকা থেকে এটি খুলে এর মাস্টার পাসওয়ার্ড দিয়ে আনলক করুন।"
+#~ msgid "Your backup was added as a new vault. Open it from the vault list and unlock it with its master password."
+#~ msgstr "আপনার ব্যাকআপটি নতুন ভল্ট হিসেবে যোগ হয়েছে। ভল্টের তালিকা থেকে এটি খুলে এর মাস্টার পাসওয়ার্ড দিয়ে আনলক করুন।"
+
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+msgid "Your backup was added as a new vault. Open it from the vault list."
+msgstr "আপনার ব্যাকআপ একটি নতুন ভল্ট হিসেবে যোগ করা হয়েছে। ভল্ট তালিকা থেকে এটি খুলুন।"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Your biometric enrolment changed, so this device's saved key was discarded. Unlock with your master password to set it up again."
-msgstr "আপনার বায়োমেট্রিক তথ্য বদলেছে, তাই এই ডিভাইসে সেভ করা কি বাতিল করা হয়েছে। আবার সেট আপ করতে মাস্টার পাসওয়ার্ড দিয়ে আনলক করুন।"
+#~ msgid "Your biometric enrolment changed, so this device's saved key was discarded. Unlock with your master password to set it up again."
+#~ msgstr "আপনার বায়োমেট্রিক তথ্য বদলেছে, তাই এই ডিভাইসে সেভ করা কি বাতিল করা হয়েছে। আবার সেট আপ করতে মাস্টার পাসওয়ার্ড দিয়ে আনলক করুন।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Your browser asks for permission first."
@@ -7339,6 +7837,10 @@ msgstr "আপনার ব্রাউজার প্রথমে অনুম
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Your browser may ask for access to your vault file when you unlock."
 msgstr "আনলক করার সময় আপনার ব্রাউজার ভল্ট ফাইল ব্যবহারের অনুমতি চাইতে পারে।"
+
+#: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
+msgid "Your browser will ask for permission to talk to the desktop app."
+msgstr "আপনার ব্রাউজার ডেস্কটপ অ্যাপের সাথে যোগাযোগের অনুমতি চাইবে।"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card couldn't be charged. Bramble tries again before your time ends."
@@ -7357,8 +7859,8 @@ msgid "Your device passcode can also unlock this vault."
 msgstr "আপনার ডিভাইসের পাসকোড দিয়েও এই ভল্ট আনলক করা যাবে।"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
-msgid "Your devices sync directly when they're online at the same time. The mailbox keeps changes in between, so a device that's been off for days still catches up."
-msgstr "আপনার ডিভাইসগুলো সরাসরি সিঙ্ক হয় যখন সেগুলো একই সময়ে অনলাইনে থাকে। মেইলবক্সটি মধ্যবর্তী সময়ের পরিবর্তনগুলো ধরে রাখে, তাই কয়েক দিন বন্ধ থাকা একটি ডিভাইসও পরে সব পরিবর্তন পেয়ে যায়।"
+#~ msgid "Your devices sync directly when they're online at the same time. The mailbox keeps changes in between, so a device that's been off for days still catches up."
+#~ msgstr "আপনার ডিভাইসগুলো সরাসরি সিঙ্ক হয় যখন সেগুলো একই সময়ে অনলাইনে থাকে। মেইলবক্সটি মধ্যবর্তী সময়ের পরিবর্তনগুলো ধরে রাখে, তাই কয়েক দিন বন্ধ থাকা একটি ডিভাইসও পরে সব পরিবর্তন পেয়ে যায়।"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your devices sync only when they're online together."
@@ -7369,8 +7871,16 @@ msgid "Your domain"
 msgstr "আপনার ডোমেইন"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Your emergency code stops working. A new one is shown once, right after, and you will need to save it."
-msgstr "আপনার জরুরি কোড কাজ করা বন্ধ হয়ে যায়। তার ঠিক পরেই একবার একটি নতুন কোড দেখানো হবে, এবং আপনাকে সেটি সংরক্ষণ করতে হবে।"
+#~ msgid "Your emergency code stops working. A new one is shown once, right after, and you will need to save it."
+#~ msgstr "আপনার জরুরি কোড কাজ করা বন্ধ হয়ে যায়। তার ঠিক পরেই একবার একটি নতুন কোড দেখানো হবে, এবং আপনাকে সেটি সংরক্ষণ করতে হবে।"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Your emergency code stops working. You'll get a new one to save."
+msgstr "আপনার জরুরি কোডটি আর কাজ করবে না। আপনি সংরক্ষণের জন্য একটি নতুন কোড পাবেন।"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Your face or fingerprint settings changed. Use your master password."
+msgstr "আপনার ফেস বা ফিঙ্গারপ্রিন্ট সেটিংস পরিবর্তন হয়েছে। আপনার মাস্টার পাসওয়ার্ড ব্যবহার করুন।"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Your home folder's path is too long for the agent's socket."
@@ -7393,8 +7903,8 @@ msgid "Your key is still busy. Try again in a moment."
 msgstr "আপনার সিকিউরিটি কি এখনও ব্যস্ত। কিছুক্ষণ পর আবার চেষ্টা করুন।"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
-msgid "Your key keeps this PIN. Bramble never stores it."
-msgstr "আপনার সিকিউরিটি কি এই PIN ধারণ করে। Bramble কখনো এটি সংরক্ষণ করে না।"
+#~ msgid "Your key keeps this PIN. Bramble never stores it."
+#~ msgstr "আপনার সিকিউরিটি কি এই PIN ধারণ করে। Bramble কখনো এটি সংরক্ষণ করে না।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Your master password was changed on another device. Change it here too."
@@ -7448,6 +7958,10 @@ msgstr "আপনার ভল্টটি খালি"
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "Your vault is empty. Add your first item."
 #~ msgstr "আপনার ভল্ট খালি। প্রথম আইটেম যোগ করুন।"
+
+#: packages/core/src/app/ErrorBoundary.tsx
+msgid "Your vault is safe. Try again, or reopen the app."
+msgstr "আপনার ভল্ট সুরক্ষিত। আবার চেষ্টা করুন, অথবা অ্যাপটি পুনরায় খুলুন।"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and emergency code somewhere safe."

@@ -46,7 +46,7 @@ export function RecoveryCodeDisplay({
 			"",
 			code,
 			"",
-			t`Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you forget your master password and lose access to your keys.`,
+			t`Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you're locked out.`,
 			"",
 		].join("\n");
 		// Hardcoded rather than built from appName: a file name would need slugging, and this
@@ -79,8 +79,7 @@ export function RecoveryCodeDisplay({
 					<Trans>You won't be able to see this code again.</Trans>
 				</span>{" "}
 				<Trans>
-					Save it somewhere safe and offline now. It's the only way back in if you forget your
-					master password and lose your security keys, and we can't recover it for you.
+					Save it somewhere safe and offline now. It's the only way back in if you're locked out.
 				</Trans>
 			</Notice>
 

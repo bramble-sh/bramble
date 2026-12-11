@@ -55,10 +55,7 @@ export function DesktopLinkCard({
 						</p>
 						<SasDisplay digits={link.joinSas.digits} emoji={link.joinSas.emoji} large />
 						<p className="text-xs text-muted-foreground">
-							<Trans>
-								The desktop app is showing the same symbols and waiting for you to approve there.
-								Approve only if they match.
-							</Trans>
+							<Trans>Approve in the desktop app, only if it shows the same symbols.</Trans>
 						</p>
 					</>
 				) : (
@@ -78,10 +75,7 @@ export function DesktopLinkCard({
 		body = (
 			<>
 				<p className="text-sm text-muted-foreground">
-					<Trans>
-						Bramble needs your permission to talk to the desktop app on this computer. Your browser
-						will ask you to confirm.
-					</Trans>
+					<Trans>Your browser will ask for permission to talk to the desktop app.</Trans>
 				</p>
 				<Button fullWidth onClick={() => void allow()}>
 					<Trans>Allow and continue</Trans>
@@ -156,8 +150,8 @@ export function DesktopLinkCard({
 			<>
 				<p className="text-sm text-muted-foreground">
 					<Trans>
-						Open Bramble on this computer, go to Settings → Sync → Browsers and choose Connect a
-						browser, then press Link. Both screens will show the same symbols.
+						In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then
+						press Link here.
 					</Trans>
 				</p>
 				<Button fullWidth disabled={link.busy} onClick={() => void link.start()}>

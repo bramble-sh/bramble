@@ -341,7 +341,7 @@ test.describe("granting the permission at link time", () => {
 		await joinFromSetup(ext.page);
 		await expect
 			.poll(() => desk<string>("return text();"), { timeout: 10_000 })
-			.toMatch(/Connected to .+\. It is syncing this vault/);
+			.toMatch(/Connected to .+\./);
 		const popup = await ext.popup();
 		await expect(popup.getByText(DESKTOP_ENTRY)).toBeVisible();
 	});

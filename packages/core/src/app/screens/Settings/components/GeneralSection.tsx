@@ -136,10 +136,10 @@ export function GeneralSection() {
 						// "Never" still ends with the session: the key is only ever held in memory (#146).
 						prefs.autoLockMinutes === 0
 							? target === "chromium" || target === "firefox"
-								? t`Stays unlocked until you lock it or quit the browser. The key is only kept in memory, so the next start asks once.`
+								? t`Stays unlocked until you lock it or quit the browser.`
 								: target === "desktop"
-									? t`Stays unlocked until you lock it or quit Bramble. The key is only kept in memory, so the next start asks once.`
-									: t`Stays unlocked until you lock it or the app is closed. The key is only kept in memory, so the next start asks once.`
+									? t`Stays unlocked until you lock it or quit Bramble.`
+									: t`Stays unlocked until you lock it or the app is closed.`
 							: autofill.setKeepUnlocked
 								? t`Lock the vault and require autofill auth after inactivity`
 								: t`Lock vault after inactivity`
@@ -181,8 +181,8 @@ export function GeneralSection() {
 						title={t`Lock when the screen locks`}
 						subtitle={
 							target === "desktop"
-								? t`Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout.`
-								: t`Also lock the vault whenever your computer's screen locks, whatever the timeout.`
+								? t`Locks the vault when your computer locks, sleeps or switches user.`
+								: t`Locks the vault regardless of the timeout.`
 						}
 					>
 						<Toggle
@@ -218,7 +218,7 @@ export function GeneralSection() {
 				<Row
 					icon={<ShieldCheck className="w-4 h-4 text-primary" />}
 					title={t`Check passwords for breaches`}
-					subtitle={t`Sends a 5-character SHA-1 prefix of each saved password to haveibeenpwned.com (k-anonymity)`}
+					subtitle={t`Sends the first 5 characters of each password's hash to haveibeenpwned.com`}
 				>
 					<Toggle
 						checked={prefs.breachCheckEnabled}
@@ -245,7 +245,7 @@ export function GeneralSection() {
 						subtitle={
 							target === "desktop"
 								? t`Show your logins below sign-in fields in Safari. macOS keeps their usernames and sites outside your vault.`
-								: t`Show matching logins above the keyboard for one-tap autofill.`
+								: t`Show matching logins above the keyboard`
 						}
 					>
 						<Toggle
@@ -341,7 +341,7 @@ export function GeneralSection() {
 					<Row
 						icon={<KeyRound className="w-4 h-4 text-primary" />}
 						title={t`Copy 2FA codes when filling`}
-						subtitle={t`Filling a login that has an authenticator key copies its code too, ready to paste on the next page. Cleared after your clipboard auto-clear time.`}
+						subtitle={t`Copies a login's 2FA code when you fill it`}
 					>
 						<Toggle
 							checked={prefs.copyTotpOnFill}
@@ -376,8 +376,8 @@ export function GeneralSection() {
 						title={t`Sites you've muted`}
 						subtitle={
 							prefs.neverSaveSites.length === 1
-								? t`No save card on this site. Remove to start prompting again.`
-								: t`No save card on these sites. Remove to start prompting again.`
+								? t`No save card on this site`
+								: t`No save card on these sites`
 						}
 					>
 						<div className="flex flex-wrap gap-1.5 justify-end max-w-[12rem]">
@@ -462,7 +462,7 @@ export function GeneralSection() {
 					<Row
 						icon={<Power className="w-4 h-4 text-primary" />}
 						title={t`Start Bramble at login`}
-						subtitle={t`Runs quietly in the menu bar so scheduled backups happen without you opening the app.`}
+						subtitle={t`Runs in the menu bar`}
 					>
 						<div className="flex flex-col items-end gap-1">
 							<Toggle

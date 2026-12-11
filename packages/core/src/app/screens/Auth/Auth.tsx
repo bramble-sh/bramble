@@ -303,7 +303,7 @@ export function Auth() {
 				if (failure === "retry") return "retry";
 				const message =
 					failure === "invalidated"
-						? t`Your biometric enrolment changed, so this device's saved key was discarded. Unlock with your master password to set it up again.`
+						? t`Your face or fingerprint settings changed. Use your master password.`
 						: failure === "lockout"
 							? t`Too many failed attempts. Unlock your device with its passcode first, or use your master password.`
 							: failure === "message"
@@ -676,10 +676,7 @@ export function Auth() {
 							{recoveryAvailable && showRecovery && (
 								<form onSubmit={handleRecovery} className="mt-5 space-y-3">
 									<p className="text-xs text-muted-foreground">
-										<Trans>
-											Enter your emergency code to unlock. Older copies call it a recovery code.
-											After signing in, generate a new one in Settings.
-										</Trans>
+										<Trans>Enter your emergency code. Older copies call it a recovery code.</Trans>
 									</p>
 									<input
 										type="text"

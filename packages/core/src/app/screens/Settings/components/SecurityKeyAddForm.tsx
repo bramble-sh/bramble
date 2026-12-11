@@ -201,7 +201,7 @@ export function SecurityKeyAddForm({
 								disabled={busy}
 							/>
 							<p className="text-xs text-muted-foreground">
-								<Trans>Only used to add the key. Bramble never stores it.</Trans>
+								<Trans>Bramble never stores this PIN.</Trans>
 							</p>
 						</div>
 					)}
@@ -228,7 +228,7 @@ export function SecurityKeyAddForm({
 									disabled={busy}
 								/>
 								<p className="text-xs text-muted-foreground">
-									<Trans>Your key keeps this PIN. Bramble never stores it.</Trans>
+									<Trans>Bramble never stores this PIN.</Trans>
 								</p>
 							</div>
 						</div>

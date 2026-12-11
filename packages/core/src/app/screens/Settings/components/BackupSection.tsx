@@ -152,7 +152,7 @@ const PROVIDERS: ProviderDef[] = [
 		needsServerUrl: true,
 		// "Server URL" invites the Nextcloud root domain, which is not what the field takes.
 		copy: {
-			hint: msg`Enter your Nextcloud WebDAV address, not the site you sign in to. Files, then Files settings, shows it at the bottom left; it looks like https://cloud.example.com/remote.php/dav/files/USERNAME/. Sign in with an app password, and write the backup folder below as a path, like /path/to/dir.`,
+			hint: msg`Copy the WebDAV URL from Files → Files settings, and sign in with an app password.`,
 			serverUrlLabel: msg`WebDAV URL`,
 		},
 	},
@@ -266,12 +266,7 @@ function SetupHint({ def }: { def: ProviderDef }) {
 	const { i18n } = useLingui();
 	if (def.copy?.hint) return <>{i18n._(def.copy.hint)}</>;
 	if (def.kind === "s3")
-		return (
-			<Trans>
-				Create an access key with read and write access to a bucket, then paste it below. For the
-				bucket you can paste its full URL (https://host/bucket).
-			</Trans>
-		);
+		return <Trans>Create an access key with read and write access to a bucket.</Trans>;
 	return <Trans>Enter your WebDAV address and an app password for your account.</Trans>;
 }
 
@@ -285,21 +280,9 @@ function SetupHint({ def }: { def: ProviderDef }) {
  * than a smaller permission. See docs/cloud-storage-backups.md.
  */
 function ScopeHint({ def }: { def: ProviderDef }) {
-	if (def.kind === "s3")
-		return (
-			<Trans>
-				Bramble only needs to upload and list. Restricting the key to this one bucket, and leaving
-				out delete, limits what it can do if it is ever stolen.
-			</Trans>
-		);
+	if (def.kind === "s3") return <Trans>Limit the key to this bucket and leave out delete.</Trans>;
 	if (def.kind === "webdav")
-		return (
-			<Trans>
-				An app password reaches every file in the account, not just this folder, and cannot be
-				narrowed. For a backup that holds your whole vault history, a separate account used only for
-				backups is worth the two minutes.
-			</Trans>
-		);
+		return <Trans>An app password reaches every file in the account.</Trans>;
 	return null;
 }
 
@@ -355,10 +338,7 @@ function OneClickPanel({
 	return (
 		<>
 			<p className="text-xs text-muted-foreground">
-				<Trans>
-					Sign in and Bramble stores encrypted backups in its own {name} folder. Only ciphertext is
-					uploaded, so {name} can't read anything in your vault.
-				</Trans>
+				<Trans>Sign in and Bramble stores encrypted backups in its own {name} folder.</Trans>
 			</p>
 			{error && (
 				<p className="text-xs text-destructive break-words" title={error}>
@@ -774,10 +754,7 @@ export function BackupSection() {
 		<Section icon={<CloudUpload className="w-4 h-4 text-primary" />} title={t`Cloud backups`}>
 			{backup.multiVault && (
 				<p className="text-xs text-muted-foreground">
-					<Trans>
-						These destinations belong to the vault you're in. Every vault keeps its own targets and
-						its own backup folder.
-					</Trans>
+					<Trans>Each vault has its own backup destinations.</Trans>
 				</p>
 			)}
 			{/* Desktop only, and the thing a first-time backup setup most needs to hear: the schedule
@@ -791,10 +768,7 @@ export function BackupSection() {
 				targets?.some((target) => target.frequency !== "off") && (
 					<div className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
 						<p className="text-xs">
-							<Trans>
-								Scheduled backups only run while Bramble is running. Start it at login and they
-								happen on their own, from the menu bar, without you opening the app.
-							</Trans>
+							<Trans>Scheduled backups only run while Bramble is running.</Trans>
 						</p>
 						<div className="flex flex-wrap items-center gap-2">
 							<Button size="sm" onClick={() => void autostart.setEnabled(true)}>
@@ -816,9 +790,8 @@ export function BackupSection() {
 			{backup.noStore && (
 				<p className="text-xs text-muted-foreground">
 					<Trans>
-						Backups on this computer run when you unlock a vault, because this session has no
-						keyring to keep the connection details in. Starting GNOME Keyring or KWallet, or turning
-						on KeePassXC's Secret Service integration, lets them run on schedule instead.
+						To back up on schedule, start GNOME Keyring or KWallet, or turn on KeePassXC's Secret
+						Service integration.
 					</Trans>
 				</p>
 			)}
@@ -893,13 +866,11 @@ export function BackupSection() {
 						</p>
 					)}
 
-					<p className="text-xs text-muted-foreground">
-						<Trans>
-							Backups are best-effort, not a fixed time. Each target backs up at most as often as
-							you pick, the next time you unlock Bramble after one is due, so real frequency depends
-							on how often you open it on this device. Unchanged vaults are skipped.
-						</Trans>
-					</p>
+					{!backup.unattended && (
+						<p className="text-xs text-muted-foreground">
+							<Trans>Due backups run when you unlock Bramble.</Trans>
+						</p>
+					)}
 				</>
 			)}
 
@@ -1051,10 +1022,7 @@ export function BackupSection() {
 										    give it up. */}
 								{keep === 0 && (
 									<p className="text-xs text-muted-foreground text-pretty">
-										<Trans>
-											Bramble will never delete anything here, so this can use a credential that
-											isn't allowed to. One that's stolen then can't destroy your backup history.
-										</Trans>
+										<Trans>You can use a credential without delete access.</Trans>
 									</p>
 								)}
 							</AdvancedDisclosure>

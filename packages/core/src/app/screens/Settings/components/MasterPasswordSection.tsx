@@ -374,9 +374,8 @@ export function MasterPasswordSection() {
 							</h2>
 							<p className="text-sm text-muted-foreground mt-1">
 								<Trans>
-									You'll unlock this vault by tapping a key only. If you lose access to all of them,
-									your emergency code is the only way back in. There's no master password to fall
-									back on.
+									You'll unlock this vault with a key only. If you lose all your keys, your
+									emergency code is the only way back in.
 								</Trans>
 							</p>
 						</div>

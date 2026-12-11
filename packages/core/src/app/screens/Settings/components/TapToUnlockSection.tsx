@@ -126,10 +126,10 @@ export function TapToUnlockSection() {
 				title={canPlatformKeys ? t`Tap to unlock` : t`Security keys`}
 				subtitle={
 					!canPlatformKeys
-						? t`Use a security key like a YubiKey instead of typing your master password.`
+						? t`Use a security key, like a YubiKey`
 						: canSecurityKeys
-							? t`Use Touch ID, Windows Hello or a security key like a YubiKey instead of typing your master password.`
-							: t`Use Touch ID or Windows Hello instead of typing your master password.`
+							? t`Use Touch ID, Windows Hello or a security key, like a YubiKey`
+							: t`Use Touch ID or Windows Hello`
 				}
 			>
 				<Button
@@ -209,7 +209,7 @@ export function TapToUnlockSection() {
 					<Row
 						icon={<Zap className="w-4 h-4 text-primary" />}
 						title={t`Unlock on open`}
-						subtitle={t`Ask for Touch ID or Windows Hello as soon as Bramble opens, with no tap.`}
+						subtitle={t`Ask for Touch ID or Windows Hello as soon as Bramble opens.`}
 					>
 						<Toggle
 							checked={prefs.biometricAutoPrompt}
@@ -249,16 +249,11 @@ export function TapToUnlockSection() {
 						disabled={busy !== null}
 					/>
 					{asks && <ReauthField reauth={reauth} disabled={busy !== null} />}
-					<p className="text-xs text-muted-foreground">
-						{canSecurityKeys ? (
-							<Trans>
-								Registering with this device takes one tap. A security key takes two: one to create
-								the key, then one to unlock its secret.
-							</Trans>
-						) : (
-							<Trans>Registering with this device takes one tap.</Trans>
-						)}
-					</p>
+					{canSecurityKeys && (
+						<p className="text-xs text-muted-foreground">
+							<Trans>A security key needs two taps.</Trans>
+						</p>
+					)}
 					{error && <p className="text-xs text-destructive">{error}</p>}
 					<div className="flex flex-wrap items-center justify-end gap-2 pt-1">
 						<Button

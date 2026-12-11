@@ -144,25 +144,17 @@ export function BiometricSection() {
 	};
 
 	// "Vault" rather than "passwords", matching the master-password and recovery-code rows above.
-	// The off state names the master password, because skipping it is what the setting buys; the
-	// on state drops it, since by then the only useful thing left to say is what opens the vault.
 	const subtitle = !biometricAvailable
 		? say(
 				t`Set up ${brand} on this device to use this.`,
 				t`Set up a passcode on this device to use this.`,
 				t`Set up Face ID or a fingerprint on this device to use this.`,
 			)
-		: biometricEnabled
-			? say(
-					t`Unlock your vault using ${brand}.`,
-					t`Unlock your vault using your passcode.`,
-					t`Unlock your vault using Face ID or a fingerprint.`,
-				)
-			: say(
-					t`Unlock your vault using ${brand}, instead of your master password.`,
-					t`Unlock your vault using your passcode, instead of your master password.`,
-					t`Unlock your vault using Face ID or a fingerprint, instead of your master password.`,
-				);
+		: say(
+				t`Unlock your vault using ${brand}`,
+				t`Unlock your vault using your passcode`,
+				t`Unlock your vault using Face ID or a fingerprint`,
+			);
 
 	// The passcode form is unreachable here (the row only renders with a biometric enrolled), but
 	// `say` needs all three and an honest sentence beats a placeholder that could one day show.
@@ -171,9 +163,9 @@ export function BiometricSection() {
 		: biometryType === "appleWatch"
 			? t`Only your Apple Watch can unlock.`
 			: say(
-					t`Only ${brand} can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password.`,
-					t`Only your passcode can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password.`,
-					t`Only Face ID or a fingerprint can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password.`,
+					t`Only ${brand} can unlock. Adding or removing a face or fingerprint turns this off.`,
+					t`Only your passcode can unlock. Adding or removing a face or fingerprint turns this off.`,
+					t`Only Face ID or a fingerprint can unlock. Adding or removing one turns this off.`,
 				);
 
 	return (
@@ -242,9 +234,9 @@ export function BiometricSection() {
 					icon={<Zap className="w-4 h-4 text-primary" />}
 					title={t`Unlock on open`}
 					subtitle={say(
-						t`Ask for ${brand} as soon as the unlock screen appears, with no tap.`,
-						t`Ask for your passcode as soon as the unlock screen appears, with no tap.`,
-						t`Ask for Face ID or a fingerprint as soon as the unlock screen appears, with no tap.`,
+						t`Ask for ${brand} as soon as the unlock screen appears.`,
+						t`Ask for your passcode as soon as the unlock screen appears.`,
+						t`Ask for Face ID or a fingerprint as soon as the unlock screen appears.`,
 					)}
 				>
 					<Toggle

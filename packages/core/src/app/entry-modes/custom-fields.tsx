@@ -134,10 +134,7 @@ export function CustomFieldsEditor() {
 				</div>
 			) : (
 				<p className="text-xs text-muted-foreground">
-					<Trans>
-						Add custom fields to store additional information like security questions, billing
-						postal codes, account numbers, etc.
-					</Trans>
+					<Trans>Store extra details, like security questions or account numbers.</Trans>
 				</p>
 			)}
 		</div>

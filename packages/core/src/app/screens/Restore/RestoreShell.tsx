@@ -204,10 +204,7 @@ export function RestoreShell({
 					</h1>
 					<p className="text-sm text-muted-foreground">
 						{addedNew ? (
-							<Trans>
-								Your backup was added as a new vault. Open it from the vault list and unlock it with
-								its master password.
-							</Trans>
+							<Trans>Your backup was added as a new vault. Open it from the vault list.</Trans>
 						) : onClose ? (
 							<Trans>Your backup is now the vault on this device.</Trans>
 						) : (
@@ -230,8 +227,8 @@ export function RestoreShell({
 						<p className="text-sm text-warning">
 							<Plural
 								value={outcome.rejected}
-								one="# attachment in the backup file was damaged and wasn't restored. The vault still lists it."
-								other="# attachments in the backup file were damaged and weren't restored. The vault still lists them."
+								one="# attachment in the backup was damaged and wasn't restored."
+								other="# attachments in the backup were damaged and weren't restored."
 							/>
 						</p>
 					)}
@@ -239,8 +236,8 @@ export function RestoreShell({
 						<p className="text-sm text-warning">
 							<Plural
 								value={outcome.notCarried}
-								one="# attachment the vault lists isn't in this backup, so it wasn't restored. An older backup may have it."
-								other="# attachments the vault lists aren't in this backup, so they weren't restored. An older backup may have them."
+								one="# attachment isn't in this backup. An older one may have it."
+								other="# attachments aren't in this backup. An older one may have them."
 							/>
 						</p>
 					)}
@@ -250,8 +247,8 @@ export function RestoreShell({
 						<p className="text-sm text-warning">
 							<Plural
 								value={outcome.unstorable}
-								one="This backup has # attachment, which Bramble can't store on this device yet. Keep the backup file, which still has it."
-								other="This backup has # attachments, which Bramble can't store on this device yet. Keep the backup file, which still has them."
+								one="# attachment can't be stored on this device yet. Keep the backup file."
+								other="# attachments can't be stored on this device yet. Keep the backup file."
 							/>
 						</p>
 					)}
@@ -312,7 +309,7 @@ export function RestoreShell({
 							<p className="text-xs text-muted-foreground">
 								<Trans>
 									Restore <span className="text-foreground">{picked.name}</span> as a new vault.
-									Your existing vaults are left untouched. Enter its master password.
+									Enter its master password.
 								</Trans>
 							</p>
 							<TextField

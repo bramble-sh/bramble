@@ -210,7 +210,7 @@ test("restoring a backup without the attachments its vault lists says so", async
 	const bare = path.join(mkdtempSync(path.join(tmpdir(), "bramble-bare-")), "bare.bramble");
 	writeFileSync(bare, execFileSync("unzip", ["-p", archive, "vault.bramble"]));
 
-	const note = "1 attachment the vault lists isn't in this backup";
+	const note = "1 attachment isn't in this backup";
 	const restore = await context.newPage();
 	await restore.goto(`${optionsUrl(extensionId)}?screen=restore`);
 	await restore.locator('input[type="file"]').setInputFiles(bare);

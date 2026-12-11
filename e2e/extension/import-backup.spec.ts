@@ -114,7 +114,7 @@ test("Settings' Import a backup brings back what this vault lost, and nothing tw
 	await expect(page.getByText(/1 items ready to import/i)).toBeVisible();
 	await page.getByRole("button", { name: /Import 1 items/i }).click();
 	await expect(page.getByRole("heading", { name: /Imported 1 items/i })).toBeVisible();
-	await expect(page.getByText(/still encrypted, so it's safe to keep/i)).toBeVisible();
+	await expect(page.getByText(/^They're in your vault now\.$/)).toBeVisible();
 	expect(await vaultCount(context)).toBe(1);
 
 	// The popup closed itself once it opened the import tab, as it does for the user.

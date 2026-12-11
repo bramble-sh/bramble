@@ -91,9 +91,7 @@ export function RecoveryCodeSection() {
 		<div ref={highlightRef} className={cn("space-y-4", highlighted && "rounded-xl bg-muted p-3")}>
 			{highlighted && (
 				<p className="text-xs text-primary">
-					<Trans>
-						You used your emergency code. You can reset it now so the old one stops working.
-					</Trans>
+					<Trans>You used your emergency code. You can reset it now.</Trans>
 				</p>
 			)}
 			<div className="space-y-1">
@@ -103,7 +101,7 @@ export function RecoveryCodeSection() {
 					subtitle={
 						hasRecoveryCode
 							? t`A one-time backup code that unlocks your vault if you're locked out.`
-							: t`No emergency code yet. Generate one as a backup way in.`
+							: t`No emergency code yet.`
 					}
 				>
 					{!gating && (

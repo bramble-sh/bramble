@@ -169,10 +169,7 @@ export function SupportSection() {
 	return (
 		<Section icon={<Heart className="w-4 h-4 text-primary" />} title={t`Support`}>
 			<p className="text-xs text-muted-foreground leading-snug">
-				<Trans>
-					Bramble is free and open source. If it's useful to you, a tip helps keep it going. Scan a
-					code with your wallet, or copy the address. Thank you.
-				</Trans>
+				<Trans>Bramble is free and open source. A tip helps keep it going.</Trans>
 			</p>
 			{asks && (
 				<a

@@ -66,10 +66,7 @@ export function DeleteVaultSection() {
 			) : (
 				<div className="space-y-3">
 					<p className="text-xs text-muted-foreground">
-						<Trans>
-							This removes the vault from this device. Synced copies on your other devices aren't
-							affected, and this can't be undone here. Confirm to continue.
-						</Trans>
+						<Trans>Deletes the vault from this device only. This can't be undone.</Trans>
 					</p>
 					{hasPasswordSlot ? (
 						<form onSubmit={withPassword} className="space-y-3">

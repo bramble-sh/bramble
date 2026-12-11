@@ -140,17 +140,14 @@ export function MailboxSection({ connected }: { connected: boolean }) {
 	const shown: Where = tabs ? tab : "custom";
 	const why = !inUse && (
 		<p className="text-sm">
-			<Trans>
-				Your devices sync directly when they're online at the same time. The mailbox keeps changes
-				in between, so a device that's been off for days still catches up.
-			</Trans>
+			<Trans>The mailbox keeps changes for devices that are offline.</Trans>
 		</p>
 	);
 
 	const serverForm = (
 		<div className="space-y-3">
 			<p className="text-xs text-muted-foreground">
-				<Trans>Run the mailbox on a server of your own. All your devices sync through it.</Trans>
+				<Trans>Run the mailbox on a server of your own.</Trans>
 			</p>
 			<TextField
 				label={t`Server address`}

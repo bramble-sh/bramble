@@ -611,13 +611,6 @@ export function SyncConnectSection() {
 					</Button>
 				)}
 			</div>
-			{canPerVaultSync && (
-				<p className="text-xs text-muted-foreground">
-					<Trans>
-						Add a device invites a new device. Join a device accepts an existing invite.
-					</Trans>
-				</p>
-			)}
 		</>
 	);
 
@@ -786,8 +779,8 @@ export function SyncConnectSection() {
 						<p className="text-xs text-warning">
 							<Plural
 								value={unsigned.length}
-								one="# device has not signed its roster entry yet. Each device signs itself the next time Bramble opens on it; until then the others cannot tell it from an impostor."
-								other="# devices have not signed their roster entries yet. Each device signs itself the next time Bramble opens on it; until then the others cannot tell them from an impostor."
+								one="# device hasn't confirmed itself yet. Open Bramble on it."
+								other="# devices haven't confirmed themselves yet. Open Bramble on them."
 							/>
 						</p>
 					)}
@@ -908,10 +901,7 @@ export function SyncConnectSection() {
 						<Trans>Adding a device needs a master password</Trans>
 					</h2>
 					<p className="text-xs text-muted-foreground">
-						<Trans>
-							Pairing gives the new device your vault, so it has to be authorized with your master
-							password. Turn one on in Security, then come back to add the device.
-						</Trans>
+						<Trans>Turn one on in Security first.</Trans>
 					</p>
 					<div className="flex justify-end gap-2">
 						<Button variant="secondary" size="sm" onClick={() => setPwRequiredOpen(false)}>
@@ -955,10 +945,7 @@ export function SyncConnectSection() {
 								Enter your master password so this device can check which devices may sync with it.
 							</Trans>
 						) : (
-							<Trans>
-								Enter your master password to authorize the new device. This proves the request came
-								from you, not just a device that was already unlocked.
-							</Trans>
+							<Trans>Enter your master password to add the new device.</Trans>
 						)}
 					</p>
 					<PasswordField
@@ -1042,12 +1029,7 @@ export function SyncConnectSection() {
 								<p className="text-sm">
 									<Trans>This code has expired.</Trans>
 								</p>
-								<p className="text-xs text-muted-foreground">
-									<Trans>
-										Codes are short-lived on purpose. Generate a new one when your other device is
-										ready to scan it.
-									</Trans>
-								</p>
+
 								<Button
 									variant="secondary"
 									size="sm"
@@ -1064,15 +1046,11 @@ export function SyncConnectSection() {
 								<p className="text-xs text-muted-foreground">
 									{shortCode !== null ? (
 										<Trans>
-											Scan this on your other device, or type the code below. Keep it private:
-											anyone who sees it while this window is open could try to join. You'll confirm
-											matching symbols on both devices before your vault is sent.
+											Scan this on your other device, or type the code below. Keep it private.
 										</Trans>
 									) : (
 										<Trans>
-											Scan this on your other device, or copy the code below. Keep it private:
-											anyone who sees it while this window is open could try to join. You'll confirm
-											matching symbols on both devices before your vault is sent.
+											Scan this on your other device, or copy the code below. Keep it private.
 										</Trans>
 									)}
 								</p>
@@ -1186,8 +1164,7 @@ export function SyncConnectSection() {
 						</h2>
 						<p className="text-xs text-muted-foreground">
 							<Trans>
-								A device has connected with your pairing code. Check that it is showing these exact
-								symbols, then approve. Your vault has not been sent yet.
+								A device used your pairing code. Approve only if it shows these exact symbols.
 							</Trans>
 						</p>
 						<SasDisplay digits={approval.sas} emoji={approval.sasEmoji} />
@@ -1220,9 +1197,7 @@ export function SyncConnectSection() {
 						onChange={(e) => onRelayChange(e.target.value)}
 					/>
 					<p className="text-xs text-muted-foreground">
-						<Trans>
-							The relay that introduces your devices. Bramble's by default; any Nostr relay works.
-						</Trans>
+						<Trans>The relay that introduces your devices. Any Nostr relay works.</Trans>
 					</p>
 				</div>
 				<div className="space-y-1.5">
@@ -1278,12 +1253,7 @@ export function SyncConnectSection() {
 					onArmedChange={setConfirmDisconnect}
 					confirmLabel={<Trans>Stop syncing</Trans>}
 					onConfirm={disconnect}
-					note={
-						<Trans>
-							Stops syncing this device and keeps it offline-only. Your entries stay here; your
-							other devices aren't affected.
-						</Trans>
-					}
+					note={<Trans>Stops syncing this device. Nothing is deleted.</Trans>}
 					trigger={(arm) => (
 						<button
 							type="button"

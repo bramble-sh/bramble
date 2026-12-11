@@ -35,9 +35,7 @@ function CrashScreen({
 				</div>
 				<h1 className="text-lg mb-2">{i18n._(msg`Something went wrong`)}</h1>
 				<p className="text-sm text-muted-foreground mb-5">
-					{i18n._(
-						msg`Bramble hit an unexpected error. Your vault is safe — it stays encrypted on this device. Try reloading; if it keeps happening, reopen the app.`,
-					)}
+					{i18n._(msg`Your vault is safe. Try again, or reopen the app.`)}
 				</p>
 				<Button variant="primary" size="lg" fullWidth onClick={onRetry} className="text-sm mb-2">
 					{i18n._(msg`Try again`)}

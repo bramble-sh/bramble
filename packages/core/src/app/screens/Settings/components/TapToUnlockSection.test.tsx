@@ -172,10 +172,7 @@ describe("TapToUnlockSection, where only security keys can be added", () => {
 		expect(screen.queryByRole("button", { name: "This device" })).toBeNull();
 		// The security-key-only form adds a key directly; there is no kind to choose.
 		expect(screen.getByRole("button", { name: "Add key" })).toBeTruthy();
-		expect(
-			screen.getByText("Use a security key like a YubiKey instead of typing your master password."),
-		).toBeTruthy();
-		expect(screen.queryByText(/Registering with this device/)).toBeNull();
+		expect(screen.getByText("Use a security key, like a YubiKey")).toBeTruthy();
 	});
 
 	it("says a key is already added in its own words where the kind is chosen", async () => {
@@ -294,7 +291,7 @@ describe("TapToUnlockSection on desktop", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Add" }));
 		expect(screen.getByLabelText("Key name (optional)")).toBeTruthy();
 		expect(screen.getByLabelText("Security key PIN")).toBeTruthy();
-		expect(screen.getByText("Only used to add the key. Bramble never stores it.")).toBeTruthy();
+		expect(screen.getByText("Bramble never stores this PIN.")).toBeTruthy();
 	});
 
 	it("says a wrong PIN in place and clears the field", async () => {
@@ -315,7 +312,7 @@ describe("TapToUnlockSection on desktop", () => {
 		await addKey();
 
 		expect(screen.getByText("This key has no PIN yet. Choose one.")).toBeTruthy();
-		expect(screen.getByText("Your key keeps this PIN. Bramble never stores it.")).toBeTruthy();
+		expect(screen.getByText("Bramble never stores this PIN.")).toBeTruthy();
 		type("New PIN", "4321");
 		type("Confirm PIN", "4322");
 		await addKey();

@@ -2227,7 +2227,7 @@ describe("content: the fill shortcut picks the login for the typed username", ()
 		);
 	});
 
-	// "When off, it's never auto-filled": the shortcut chooses for the user, so it passes over a
+	// The shortcut chooses for the user, so it passes over a
 	// login with its own autofill off, typed username or not, and says the fill is its choice.
 	it("passes over a login whose own autofill is off", async () => {
 		const user = document.getElementById("user") as HTMLInputElement;

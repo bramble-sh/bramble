@@ -88,7 +88,7 @@ export function DataSection() {
 					<Row
 						icon={<Download className="w-4 h-4 text-primary" />}
 						title={t`Export a backup`}
-						subtitle={t`Save an encrypted .bramble copy of your vault. It still needs your master password to open.`}
+						subtitle={t`Save an encrypted .bramble copy of your vault.`}
 					>
 						{/* Both groups render a button reading "Export"; the aria-label distinguishes them
 						    for screen readers, which would otherwise announce the pair identically. */}
@@ -155,8 +155,8 @@ export function DataSection() {
 						subtitle={
 							blocked ??
 							(files.length > 0
-								? t`Hand your logins, codes and passkeys straight to another password app on this device. Attachments aren't sent, so keep a backup for those.`
-								: t`Hand your logins, codes and passkeys straight to another password app on this device. Nothing is written to a file.`)
+								? t`Send your logins, codes and passkeys to another password app on this device. Attachments aren't sent.`
+								: t`Send your logins, codes and passkeys to another password app on this device.`)
 						}
 					>
 						{!confirmingSend && (

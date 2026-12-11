@@ -63,7 +63,7 @@ export function QuickAccessShortcutRow() {
 		<Row
 			icon={<Command className="w-4 h-4 text-primary" />}
 			title={t`Quick Access shortcut`}
-			subtitle={t`Opens Quick Access from any app. Choose the button, then press the keys you want.`}
+			subtitle={t`Opens Quick Access from any app`}
 		>
 			<div className="flex flex-col items-end gap-1">
 				<div className="flex items-center gap-2">

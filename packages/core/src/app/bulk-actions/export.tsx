@@ -28,12 +28,7 @@ function ExportDialog({ open, onClose, onDone, ids, entries, hiddenCount }: Bulk
 			onClose={onClose}
 			onDone={onDone}
 			title={<Trans>Export selection (.bramble)</Trans>}
-			description={
-				<Trans>
-					Pick a password for the exported file. It's separate from your master password, and it's
-					the only way to open the file, so we don't keep a copy.
-				</Trans>
-			}
+			description={<Trans>Pick a new password for the file.</Trans>}
 			detail={
 				<>
 					<Plural

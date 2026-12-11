@@ -39,18 +39,15 @@ export function updatePromptCopy(version: string): UpdatePromptCopy {
 	if (!i18n.locale) {
 		return {
 			title: "Update Bramble",
-			body: `Bramble ${version} is available. Updating downloads it and restarts the app. Your vault is not touched.`,
+			body: `Bramble ${version} is available. Updating restarts the app.`,
 			ok: "Update now",
 			cancel: "Later",
 		};
 	}
 	return {
 		title: i18n._(msg`Update Bramble`),
-		// Says what accepting does, because it restarts the app, and says what it does not do,
-		// because "update" over a password vault reads as risk to anyone who has not been told.
-		body: i18n._(
-			msg`Bramble ${version} is available. Updating downloads it and restarts the app. Your vault is not touched.`,
-		),
+		// Says what accepting does, because it restarts the app.
+		body: i18n._(msg`Bramble ${version} is available. Updating restarts the app.`),
 		ok: i18n._(msg`Update now`),
 		cancel: i18n._(msg`Later`),
 	};

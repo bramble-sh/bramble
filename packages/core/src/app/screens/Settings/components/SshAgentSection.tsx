@@ -126,7 +126,7 @@ export function SshAgentSection() {
 						<div className="space-y-2">
 							<p className="text-sm">{t`Use Bramble for every server`}</p>
 							<p className="text-xs text-muted-foreground">
-								{t`Servers not named on a key, and git commit signing, use your usual SSH agent. To use Bramble for them too, add this line to your shell profile, such as ~/.zshrc.`}
+								{t`Add this line to your shell profile, such as ~/.zshrc.`}
 							</p>
 							<CopyLine line={status.shellLine} label={t`Copy shell line`} />
 						</div>

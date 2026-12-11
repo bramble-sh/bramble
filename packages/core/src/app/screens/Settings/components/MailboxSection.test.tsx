@@ -187,7 +187,7 @@ describe("the hosted mailbox's account", () => {
 		expect(
 			screen.getByRole("button", { name: "Hosted by Bramble" }).getAttribute("aria-pressed"),
 		).toBe("true");
-		expect(screen.getByText(/^Your devices sync directly/)).toBeTruthy();
+		expect(screen.getByText(/^The mailbox keeps changes/)).toBeTruthy();
 		expect(screen.getByText("$2 a month. No email or name, just a number.")).toBeTruthy();
 		const link = screen.getByRole("link", { name: "Get one" });
 		expect(link.getAttribute("href")).toBe(accountPageUrl());

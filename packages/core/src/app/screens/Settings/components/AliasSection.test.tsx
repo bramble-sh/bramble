@@ -133,7 +133,7 @@ describe("AliasSection persistence", () => {
 		fireEvent.change(domainBox(), { target: { value: "me@example.com" } });
 
 		await new Promise((r) => setTimeout(r, 20));
-		expect(screen.getByText(/does not look like a domain/i)).toBeTruthy();
+		expect(screen.getByText(/enter just the domain/i)).toBeTruthy();
 		// And it stays out of the vault, so no generate button appears for a provider that could
 		// only fail when pressed.
 		expect(h.set).not.toHaveBeenCalled();

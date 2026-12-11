@@ -175,9 +175,7 @@ export function EntryDetail({
 								<Trans>Archived</Trans>
 							</p>
 							<p className="text-xs mt-0.5">
-								<Trans>
-									Kept in your vault, but hidden from the list and never offered for autofill.
-								</Trans>
+								<Trans>Hidden from the list and autofill.</Trans>
 							</p>
 						</div>
 					</div>

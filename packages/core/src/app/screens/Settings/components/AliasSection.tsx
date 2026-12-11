@@ -87,8 +87,7 @@ export function AliasSection() {
 		if (key === "format") return t`Leave unset to use your provider account's own default.`;
 		// Stated because it is a privacy choice rather than a cosmetic one: a word alias carries
 		// the site's name, so the address itself discloses where it is used.
-		if (key === "mode")
-			return t`Word aliases include the site's name, which is easier to recognise but tells anyone who sees the address where you used it. UUID aliases reveal nothing.`;
+		if (key === "mode") return t`Word aliases show which site they're for. UUID aliases don't.`;
 		return undefined;
 	};
 	const choiceLabel = (key: string, choice: string): string => {
@@ -106,9 +105,9 @@ export function AliasSection() {
 	// Fastmail's token can be limited to Masked Email, and one that is cannot read mail.
 	const keyHint: string | undefined =
 		provider === "duckduckgo"
-			? t`DuckDuckGo has no API key page. Open the Autofill tab, then your browser's developer tools, click Generate Private Duck Address, and copy the token that follows authorization: Bearer in the Network tab.`
+			? t`In the Autofill tab, open your browser's developer tools, click Generate Private Duck Address, and copy the token after authorization: Bearer in the Network tab.`
 			: provider === "fastmail"
-				? t`Under Connected apps & API tokens, create a token with only Masked Email ticked, so it cannot read your mail. Fastmail shows the token's name on every address it makes, so name it Bramble.`
+				? t`Under Connected apps & API tokens, create a token named Bramble with only Masked Email ticked.`
 				: undefined;
 
 	// Adopt the saved provider once it loads. The key is deliberately not restored: it is wrapped
@@ -396,11 +395,7 @@ export function AliasSection() {
 								autoComplete="off"
 								value={value}
 								disabled={busy}
-								error={
-									invalid
-										? t`That does not look like a domain. Enter it on its own, like example.com, with no @ and no https://`
-										: undefined
-								}
+								error={invalid ? t`Enter just the domain, like example.com` : undefined}
 								onChange={(e) => setOption(field.key, e.target.value.trim())}
 							/>
 							{hint && !invalid && <p className="text-xs text-muted-foreground mt-1.5">{hint}</p>}
@@ -444,7 +439,7 @@ export function AliasSection() {
 				missing.length > 0 &&
 				domainList.length === 0 && (
 					<p className="text-xs text-muted-foreground">
-						<Trans>Check the key first, to load the choices this provider needs.</Trans>
+						<Trans>Check the key first.</Trans>
 					</p>
 				)}
 

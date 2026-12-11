@@ -271,13 +271,13 @@ export function TotpSetupFailure({
 	const explain = () => {
 		switch (failure) {
 			case "vendor-app":
-				return t`That link sets up ${vendor ?? "another authenticator app"}, so it holds no key to save. On the site, choose to use a different authenticator app, then use the code it offers.`;
+				return t`That link sets up ${vendor ?? "another authenticator app"}, not Bramble. On the site, choose a different authenticator app, then use the code it offers.`;
 			case "migration":
-				return t`That link is an authenticator export holding several accounts, not a setup code. Add each account from its own site instead.`;
+				return t`That link holds several accounts. Add each one from its own site instead.`;
 			case "not-totp":
-				return t`That link isn't an authenticator setup code Bramble can use. Counter-based (HOTP) codes aren't supported.`;
+				return t`Counter-based (HOTP) codes aren't supported.`;
 			default:
-				return t`Nothing usable was handed over. Open the site's 2FA page and add the code from the login instead.`;
+				return t`That didn't include a setup code. Open the site's 2FA page and add it from the login instead.`;
 		}
 	};
 

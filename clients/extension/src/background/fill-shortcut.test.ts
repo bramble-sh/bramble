@@ -129,7 +129,7 @@ describe("the fill shortcut (#215)", () => {
 		expect((await select(bg)).ok).toBe(false);
 	});
 
-	// "When off, it's never auto-filled": the shortcut chooses for the user, so it passes over a
+	// The shortcut chooses for the user, so it passes over a
 	// login with its own autofill off. A pick from the list still fills it.
 	describe("a login with its own autofill off", () => {
 		const offLogin = async (opts: ChromeMockOptions = {}) => {

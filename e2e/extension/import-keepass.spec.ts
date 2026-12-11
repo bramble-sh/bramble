@@ -515,7 +515,7 @@ test("a lock drops a preview that holds attachments, and says why", async ({
 	await page.locator('input[type="password"]').first().fill(STRONG_PW);
 	await page.getByRole("button", { name: "Unlock", exact: true }).click();
 
-	await expect(page.getByText(/the attachments read from that file were cleared/i)).toBeVisible();
+	await expect(page.getByText(/open the file again to import its attachments/i)).toBeVisible();
 	await expect(page.getByRole("button", { name: /Import 2 items/i })).toHaveCount(0);
 });
 
@@ -550,9 +550,7 @@ test("re-importing brings the attachments an earlier import lacked, and only onc
 
 	// A third time there is nothing left to bring.
 	await openDatabase(page, extensionId, "attachments.kdbx");
-	await expect(page.getByText(/already in your vault, so there is nothing to import/i)).toBeVisible(
-		{
-			timeout: 30_000,
-		},
-	);
+	await expect(page.getByText(/everything in this file is already in your vault/i)).toBeVisible({
+		timeout: 30_000,
+	});
 });

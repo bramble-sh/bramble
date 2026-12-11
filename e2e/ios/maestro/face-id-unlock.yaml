@@ -38,7 +38,7 @@ env:
 
 - tapOn: "Settings"
 - tapOn: "Security"
-- assertVisible: "Unlock your vault using Face ID, instead of your master password."
+- assertVisible: "Unlock your vault using Face ID"
 # The row's title comes first, then its switch.
 - tapOn:
     text: "Face ID"

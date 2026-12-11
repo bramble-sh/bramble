@@ -128,9 +128,7 @@ export function ImportShell({
 		setResult(null);
 		setProvider(null);
 		setAttachments([]);
-		setError(
-			t`The vault locked, so the attachments read from that file were cleared. Open it again to import them.`,
-		);
+		setError(t`The vault locked. Open the file again to import its attachments.`);
 	}, [isLocked, release, t]);
 
 	// The OS-transfer card shows wherever the build has the plugin; when this particular
@@ -233,10 +231,10 @@ export function ImportShell({
 	// been all that was new.
 	const nothingNew = (res: ImportResult) =>
 		!canAddFiles && res.attachments?.length
-			? t`The only new things in this file are attachments, which this browser can add only once it's linked to the Bramble desktop app.`
+			? t`Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them.`
 			: res.attachments?.some((a) => !fitsVault(a))
 				? t`The only new things in this file are attachments over ${ATTACHMENT_LIMIT_MB} MB, which a vault can't hold.`
-				: t`Everything in this file is already in your vault, so there is nothing to import.`;
+				: t`Everything in this file is already in your vault.`;
 	const importHeldBack = async () => {
 		setResult((r) => {
 			if (!r) return r;
@@ -365,21 +363,11 @@ export function ImportShell({
 						</p>
 					)}
 					<p className="text-sm text-muted-foreground">
-						{provider?.viaSystem ? (
-							// Nothing was written to disk: the OS moved the payload app to app.
-							<Trans>
-								They're in your vault now. The transfer happened directly between the two apps, so
-								there's no file to clean up.
-							</Trans>
-						) : provider?.id === "bramble" ? (
-							<Trans>
-								They're in your vault now. The file is still encrypted, so it's safe to keep.
-							</Trans>
+						{provider?.viaSystem || provider?.id === "bramble" ? (
+							// No plain-text file to delete: the OS moved the payload app to app, or the file is encrypted.
+							<Trans>They're in your vault now.</Trans>
 						) : (
-							<Trans>
-								They're in your vault now. For your safety, delete the export file you just
-								imported, as it holds your passwords in plain text.
-							</Trans>
+							<Trans>They're in your vault now. Delete the export file.</Trans>
 						)}
 					</p>
 					{onClose && (
@@ -464,9 +452,7 @@ export function ImportShell({
 				return;
 			}
 			if (showResult(res) === 0) {
-				setError(
-					t`Everything in that transfer is already in your vault, so there is nothing to import.`,
-				);
+				setError(t`Everything in that transfer is already in your vault.`);
 				return;
 			}
 			setProvider(p);
@@ -593,8 +579,7 @@ export function ImportShell({
 							// Apple's transfer has no kind for files (#321).
 							<p className="text-xs text-muted-foreground">
 								<Trans>
-									Attachments don't come with a transfer. To bring them, import an export file from
-									the other app instead.
+									Attachments don't come with a transfer. Import an export file to bring them.
 								</Trans>
 							</p>
 						)}
@@ -602,8 +587,8 @@ export function ImportShell({
 							<p className="text-xs text-muted-foreground">
 								<Plural
 									value={skippedFiles}
-									one="# attachment in this file is left out: this browser can add files only once it's linked to the Bramble desktop app."
-									other="# attachments in this file are left out: this browser can add files only once it's linked to the Bramble desktop app."
+									one="# attachment is left out. Link this browser to the Bramble desktop app to add files."
+									other="# attachments are left out. Link this browser to the Bramble desktop app to add files."
 								/>
 							</p>
 						)}
@@ -636,18 +621,13 @@ export function ImportShell({
 						)}
 						{duplicates > 0 && (
 							<p className="text-xs text-muted-foreground">
-								<Trans>
-									{duplicates} more were already in your vault and will not be added again.
-								</Trans>
+								<Trans>{duplicates} more are already in your vault.</Trans>
 							</p>
 						)}
 						{heldBack.length > 0 && (
 							<div className="space-y-2">
 								<p className="text-xs text-muted-foreground">
-									<Trans>
-										{heldBack.length} more look like entries you already have (the same site,
-										username and password, or the same card number), so they are held back.
-									</Trans>
+									<Trans>{heldBack.length} more look like entries you already have.</Trans>
 								</p>
 								<Button variant="secondary" size="sm" onClick={importHeldBack} disabled={busy}>
 									<Trans>Import them anyway</Trans>
@@ -657,8 +637,8 @@ export function ImportShell({
 						{passwordDiffers > 0 && (
 							<p className="text-xs text-muted-foreground">
 								<Trans>
-									{passwordDiffers} share a site and username with an entry you already have, but
-									with a different password. They will be added as new entries.
+									{passwordDiffers} match an entry you already have, but with a different password.
+									They will be added as new entries.
 								</Trans>
 							</p>
 						)}
@@ -791,10 +771,7 @@ export function ImportShell({
 			)}
 			{error && <p className="text-sm text-destructive text-center mt-4">{error}</p>}
 			<p className="text-xs text-muted-foreground text-center mt-6">
-				<Trans>
-					Files are read on this device only. Nothing is uploaded. Delete the export file once
-					you're done.
-				</Trans>
+				<Trans>Delete the export file once you're done.</Trans>
 			</p>
 		</Shell>
 	);

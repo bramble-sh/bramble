@@ -114,10 +114,7 @@ export function FilePasswordDialog({
 				<div className="px-4.5 pt-4 pb-4.5 space-y-3">
 					<ModalHeader title={title} onClose={done} />
 					<p className="text-sm">
-						<Trans>
-							File saved. Delete it once you're done with it: anyone who gets a copy can keep
-							guessing its password.
-						</Trans>
+						<Trans>File saved. Delete it once you're done with it.</Trans>
 					</p>
 					<div className="flex justify-end pt-1 text-large:*:grow">
 						<Button

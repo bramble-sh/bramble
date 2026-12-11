@@ -292,14 +292,12 @@ export function BrowserPairingSection() {
 		<div className="space-y-4 pt-4">
 			{connected !== null && (
 				<p className="text-xs text-primary">
-					<Trans>Connected to {connected}. It is syncing this vault and can fill from it.</Trans>
+					<Trans>Connected to {connected}.</Trans>
 				</p>
 			)}
 			{!open ? (
 				<>
-					<p className="text-sm">
-						{t`Sync this vault to the Bramble extension and fill from it without unlocking twice.`}
-					</p>
+					<p className="text-sm">{t`Sync this vault to the Bramble extension.`}</p>
 					{/* Every linked browser, as many as Sync's row counts. One that syncs this vault is under
 					    Devices too: removing it there ends its sync and its link, while Disconnect here
 					    ends only the link. */}
@@ -407,7 +405,7 @@ export function BrowserPairingSection() {
 					<p className="text-sm text-muted-foreground">
 						<Trans>
 							In the Bramble extension, press Link on the first screen, or open Settings → Sync →
-							Desktop app. Both screens will then show the same symbols.
+							Desktop app.
 						</Trans>
 					</p>
 					<div>
@@ -438,10 +436,7 @@ export function BrowserPairingSection() {
 						<Trans>Confirm it's you</Trans>
 					</h2>
 					<p className="text-xs text-muted-foreground">
-						<Trans>
-							Enter your master password to connect a browser. This vault is copied to it, so the
-							request has to come from you and not just from a device that was already unlocked.
-						</Trans>
+						<Trans>Enter your master password to connect a browser.</Trans>
 					</p>
 					<PasswordField
 						label={t`Master password`}

@@ -286,7 +286,7 @@ export async function desktopEntryText(name: string): Promise<string> {
 /** From the first-run screen's banner to the symbols. */
 export async function linkFromSetup(page: Page): Promise<string> {
 	await page.getByRole("button", { name: "Link", exact: true }).first().click();
-	await expect(page.getByText("Open Bramble on this computer")).toBeVisible();
+	await expect(page.getByText("In the desktop app, open Settings")).toBeVisible();
 	await page.getByRole("button", { name: "Link", exact: true }).click();
 	await expect(page.getByText("Check these match your desktop app")).toBeVisible({
 		timeout: 20_000,
