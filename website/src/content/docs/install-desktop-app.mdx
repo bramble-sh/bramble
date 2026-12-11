@@ -165,7 +165,7 @@ How Bramble updates depends on how you installed it:
 | Nix | It updates when you upgrade your Nix profile or system. |
 | <Since commit="811557c5" on="desktop">dnf or zypper</Since><Until commit="811557c5" on="desktop">`.rpm`</Until> | <Since commit="811557c5" on="desktop">Your system updates it with everything else, for example with `sudo dnf upgrade` or `sudo zypper update`.</Since><Until commit="811557c5" on="desktop">It doesn't update itself. Install the new `.rpm` from the releases page.</Until> |
 
-When Bramble updates itself, it checks for a new version a few seconds after it opens. If there is one, it asks first: choose **Update now** to download it and restart. Your vault isn't touched. However it updates, Bramble then shows what's new in that version under your vault list. Choose **Read more** for the full notes.
+When Bramble updates itself, it checks for a new version <Since commit="a7da3fdc" on="desktop">at most once a day while it's running</Since><Until commit="a7da3fdc" on="desktop">a few seconds after it opens</Until>. If there is one, it asks first: choose **Update now** to download it and restart. Your vault isn't touched. However it updates, Bramble then shows what's new in that version under your vault list. Choose **Read more** for the full notes.
 
 To check yourself, open **Settings → About** and choose **Check** under **Check for updates**. On a Mac, you can also choose **Bramble → Check for Updates…** in the menu bar.
 
