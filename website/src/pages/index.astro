@@ -1,6 +1,5 @@
 ---
 import BrandGithub from "@tabler/icons/outline/brand-github.svg";
-import ListCheck from "@tabler/icons/outline/list-check.svg";
 import Puzzle from "@tabler/icons/outline/puzzle.svg";
 import Terminal2 from "@tabler/icons/outline/terminal-2.svg";
 import BrandDropbox from "@tabler/icons/outline/brand-dropbox.svg";
@@ -331,77 +330,6 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                                 </div>
                             );
                         })}
-                </div>
-            </div>
-        </section>
-
-        {/* Security */}
-        <section
-            id="security"
-            class="border-t border-border/60 py-20 sm:py-24"
-        >
-            <div class="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:items-center">
-                <div>
-                    <p class="mb-2 text-sm italic text-muted-foreground">
-                        One Rust crypto core
-                    </p>
-                    <h2 class="text-3xl text-balance sm:text-4xl">
-                        Serious cryptography, no backdoor
-                    </h2>
-                    <p class="mt-4 text-muted-foreground text-pretty">
-                        Key derivation, encryption, and decryption all happen
-                        inside a single Rust core, compiled to WebAssembly in
-                        the browser and to a native library on iOS and Android.
-                        Because nobody else holds a copy of your vault, no one
-                        else can be compelled to hand it over.
-                    </p>
-                    <div class="mt-8 flex flex-wrap gap-3">
-                        <Button
-                            href={LINKS.github}
-                            target="_blank"
-                            rel="noopener"
-                            variant="outline"
-                        >
-                            <BrandGithub />
-                            Read the source
-                        </Button>
-                        <Button href="/transparency" variant="outline">
-                            <ListCheck />
-                            See the checks
-                        </Button>
-                    </div>
-                </div>
-
-                <div class="divide-y divide-border border-y border-border">
-                        {[
-                            [
-                                "Argon2id",
-                                "Memory-hard key derivation from your master password.",
-                            ],
-                            [
-                                "AES-256-GCM",
-                                "Authenticated encryption for every entry in the vault.",
-                            ],
-                            [
-                                "Keys wiped after use",
-                                "Derived keys are cleared from memory once the work is done.",
-                            ],
-                            [
-                                "Encrypted at rest",
-                                "On mobile the vault lives on the native filesystem, encrypted, not in a webview database.",
-                            ],
-                            [
-                                "End-to-end sync",
-                                "Devices authenticate each other; a dishonest relay can't read or alter anything.",
-                            ],
-                        ].map(([term, desc]) => (
-                            <div class="py-4">
-                                <p class="font-medium">{term}</p>
-                                <p class="text-sm text-muted-foreground text-pretty">
-                                    {desc}
-                                </p>
-                            </div>
-                        ))}
                 </div>
             </div>
         </section>
