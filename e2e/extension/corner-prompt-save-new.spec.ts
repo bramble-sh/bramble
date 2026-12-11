@@ -19,6 +19,13 @@ import {
 
 const PROMPT = "#bramble-corner-prompt";
 
+const STAY_ON_PAGE = `<script>
+		document.getElementById('login').addEventListener('submit', function (e) {
+			e.preventDefault();
+			setTimeout(function () { document.getElementById('login').remove(); }, 100);
+		});
+	</script>`;
+
 // Signs in without navigating, so the card lands on this document (the SPA path).
 const LOGIN = `<!doctype html><html><head><title>login</title></head><body>
 	<form id="login">
@@ -26,12 +33,7 @@ const LOGIN = `<!doctype html><html><head><title>login</title></head><body>
 		<input id="pass" name="password" type="password" autocomplete="current-password" />
 		<button type="submit">Sign in</button>
 	</form>
-	<script>
-		document.getElementById('login').addEventListener('submit', function (e) {
-			e.preventDefault();
-			setTimeout(function () { document.getElementById('login').remove(); }, 100);
-		});
-	</script>
+	${STAY_ON_PAGE}
 </body></html>`;
 
 async function serve(page: Page, html: string): Promise<void> {
@@ -194,7 +196,7 @@ test("a card on another host than the sign-in holds neither value in the page", 
 		LOGIN.replace(
 			'<form id="login">',
 			'<form id="login" method="post" action="https://www.example.com/home">',
-		).replace(/<script>[\s\S]*<\/script>/, ""),
+		).replace(STAY_ON_PAGE, ""),
 	);
 	await page.goto("https://login.example.com/");
 	await page.locator("#user").fill("alice@example.com");
