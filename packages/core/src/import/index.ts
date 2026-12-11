@@ -38,21 +38,24 @@ export {
 	parseRoboForm,
 };
 
-const PARSERS: Record<ImportProvider, ImportParser> = {
-	bitwarden: parseBitwarden,
-	onepassword: parseOnePassword,
-	protonpass: parseProtonPass,
-	keepass: parseKeePass,
-	lastpass: parseLastPass,
-	dashlane: parseDashlane,
-	enpass: parseEnpass,
-	aliasvault: parseAliasVault,
-	roboform: parseRoboForm,
-	msecure: parseMsecure,
-	apple: parseApplePasswords,
-	google: parseGooglePasswords,
-	firefox: parseFirefox,
-};
+// A Map: a plain object would also answer to names it inherits, like "constructor".
+const PARSERS = new Map<string, ImportParser>(
+	Object.entries({
+		bitwarden: parseBitwarden,
+		onepassword: parseOnePassword,
+		protonpass: parseProtonPass,
+		keepass: parseKeePass,
+		lastpass: parseLastPass,
+		dashlane: parseDashlane,
+		enpass: parseEnpass,
+		aliasvault: parseAliasVault,
+		roboform: parseRoboForm,
+		msecure: parseMsecure,
+		apple: parseApplePasswords,
+		google: parseGooglePasswords,
+		firefox: parseFirefox,
+	} satisfies Record<ImportProvider, ImportParser>),
+);
 
 /**
  * Provider id. `keepass-kdbx` has no synchronous parser (opened in WASM), and
@@ -211,5 +214,7 @@ export function parseImport(
 	raw: string | Uint8Array,
 	context: ImportParserContext,
 ): ImportResult | Promise<ImportResult> {
-	return PARSERS[provider](raw, context);
+	const parser = PARSERS.get(provider);
+	if (typeof parser !== "function") throw new TypeError(`No parser for ${provider}`);
+	return parser(raw, context);
 }

@@ -65,6 +65,11 @@ describe("parse-worker", () => {
 		expect(worker.posted).toEqual([{ crashed: true }]);
 	});
 
+	it("doesn't take an inherited object name for a provider", async () => {
+		await send({ provider: "constructor", raw: CSV });
+		expect(worker.posted).toEqual([{ crashed: true }]);
+	});
+
 	it("asks the page for the passkey key and waits for its answer", async () => {
 		const key = { alg: -7, privateKey: "k", publicKeyCose: "p" };
 		parse.run = async (context) => ({
