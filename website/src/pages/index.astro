@@ -24,11 +24,15 @@ import MailboxLetter from "@/components/MailboxLetter.astro";
 import Newsletter from "@/components/Newsletter.astro";
 import ScreenshotGallery from "@/components/ScreenshotGallery.astro";
 import { LINKS, SITE } from "@/consts";
+import { gateStatus, shows } from "@/doc-gates";
 import Layout from "@/layouts/Layout.astro";
 import { getPosts } from "@/posts";
 
 // Announced once its post is out, which waits for the release on every app.
 const mailboxOut = (await getPosts()).some((post) => post.id === "the-mailbox");
+
+// Only Chromium's releases have security keys so far; the mobile apps were the last to get them.
+const securityKeysOut = shows("Since", gateStatus("da08bdf2", "all").state);
 
 const trust = [
     "No account",
@@ -40,35 +44,37 @@ const trust = [
 const features = [
     {
         title: "Encrypted on your device",
-        body: "Your master password derives the key with Argon2id, and every entry is sealed with AES-256-GCM. Encryption happens locally and derived keys are wiped after use.",
+        body: "Encryption happens locally and nothing ever travels unencrypted.",
     },
     {
-        title: "No account, no server",
-        body: "Nothing to sign up for, and Bramble runs no server that holds your vault. There is no Bramble account to leak and no central database of vaults to breach.",
+        title: "No centralization",
+        body: "No central database of vaults to breach. Optional Mailbox has no PII.",
     },
     {
         title: "Peer-to-peer sync",
-        body: "Share one vault across your devices directly, device-to-device, end-to-end encrypted. A relay helps them connect and only ever sees encrypted data.",
+        body: "Share one vault across your devices directly, device-to-device, end-to-end encrypted.",
     },
     {
         title: "Autofill everywhere",
-        body: "Detects login fields on the page in the browser, and registers as a native credential provider on iOS and Android so your logins show up in the keyboard.",
+        body: "Detects login fields on the page in the browser, and registers as a native credential provider on iOS, macOS and Android.",
     },
     {
         title: "Passkeys built in",
-        body: "Create and sign in with passkeys. They are stored as ordinary vault entries, so they sync between your devices along with everything else.",
+        body: "Create and sign in with passkeys. Integrates with macOS as a passkey provider.",
     },
     {
         title: "Biometric unlock",
-        body: "Unlock with Face ID, Touch ID, or Android biometrics, gated by the OS keystore, or fall back to your master password or an emergency code.",
+        body: `Unlock with Face ID, Touch ID, or Android biometrics.${
+            securityKeysOut ? " Security keys are also supported on all platforms." : ""
+        }`,
     },
     {
         title: "Breach check",
-        body: "Optionally check a password against Have I Been Pwned using k-anonymity, so only a partial hash ever leaves the device. Off by default.",
+        body: "Keep your passwords fresh by checking whether they appear in any data breaches.",
     },
     {
         title: "Encrypted backups",
-        body: "Export an encrypted .bramble file any time, or point Bramble at Dropbox, any S3-compatible bucket, or your own WebDAV server. Only ciphertext ever leaves.",
+        body: "Export an encrypted .bramble file any time, or point Bramble at Dropbox, Google Drive, any S3-compatible bucket, or your own WebDAV server.",
     },
 ];
 
@@ -188,10 +194,6 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
             <div class="mx-auto max-w-6xl px-4 sm:px-6">
                 <div class="max-w-2xl">
                     <h2 class="text-3xl sm:text-4xl">What Bramble does</h2>
-                    <p class="mt-4 text-muted-foreground text-pretty">
-                        The same encrypted vault and the same Rust crypto core
-                        sit behind the browser extension and the mobile apps.
-                    </p>
                 </div>
 
                 <dl class="mt-12 grid gap-x-12 sm:grid-cols-2">
@@ -220,9 +222,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                     <p class="mt-4 text-muted-foreground text-pretty">
                         No account, and no middleman that can read your
                         vault. Pair two devices and they connect directly,
-                        exchanging the vault over an encrypted, mutually
-                        authenticated channel. The infrastructure that helps
-                        them find each other is yours to replace.
+                        exchanging the vault over an encrypted channel.
                     </p>
                 </div>
 

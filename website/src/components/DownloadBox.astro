@@ -91,7 +91,7 @@ const categories: Category[] = [
 				label: "macOS",
 				icon: BrandApple,
 				title: "macOS",
-				body: "A universal build for Apple silicon and Intel, signed and notarized. It checks for updates and installs them itself.",
+				body: "A universal build for Apple silicon and Intel.",
 				// The latest release can skip macOS (`--skip=macos`), leaving no disk image at this
 				// version. The releases list holds the newest one that has one.
 				action: DOWNLOADS.macos
@@ -105,19 +105,16 @@ const categories: Category[] = [
 				label: "Windows",
 				icon: BrandWindows,
 				title: "Windows",
-				body: "A per-user installer for Windows 10 and 11, so it needs no administrator rights. It checks for updates and installs them itself.",
+				body: "Compatible with Windows 10 and 11.",
 				action: windowsInstaller,
 				meta: DOWNLOADS.windows ? `Version ${DESKTOP_VERSION}` : undefined,
-				// Said here because it is the moment someone wonders why the publisher is not
-				// "Bramble". The full policy is linked from the footer.
-				note: "Windows names Webvana Inc., the company behind Bramble, as the publisher.",
 			},
 			{
 				id: "debian",
 				label: "Debian / Ubuntu",
 				icon: BrandDebian,
 				title: "Debian, Ubuntu and friends",
-				body: "Install from our APT repository and apt upgrade keeps Bramble current along with the rest of your system.",
+				body: "Install from our APT repository or use the AppImage.",
 				action: { shell: APT_INSTALL },
 				note: "The key is scoped to this repository alone, so it can never vouch for a package from anywhere else.",
 			},
@@ -128,7 +125,7 @@ const categories: Category[] = [
 				label: "Fedora / openSUSE",
 				icon: Packages,
 				title: "Fedora, openSUSE and friends",
-				body: "Install from our RPM repository and dnf or zypper keeps Bramble current along with the rest of your system.",
+				body: "Install from our RPM repository with dnf or zypper, or use the AppImage.",
 				action: { shell: DNF_INSTALL },
 				alt: { shell: ZYPPER_INSTALL },
 				note: "Fedora takes the first, openSUSE the second. The first time, each asks you to trust Bramble's signing key.",
@@ -138,7 +135,7 @@ const categories: Category[] = [
 				label: "Linux AppImage",
 				icon: Package,
 				title: "AppImage",
-				body: "One file that runs on most distributions, with no package manager involved. This is the build that updates itself in place.",
+				body: "Runs on most Linux distributions.",
 				action: appImage,
 				meta: `Version ${DESKTOP_VERSION}`,
 				note: "Mark it executable first:",
@@ -167,7 +164,7 @@ const categories: Category[] = [
 				label: "Chrome Web Store",
 				icon: BrandChrome,
 				title: "Chromium browsers",
-				body: "Chrome, Brave, Edge, Vivaldi, Opera, Arc and the rest of the family. Autofill on the pages you visit, and one-click copy for passwords and one-time codes.",
+				body: "Also runs in Helium, Brave, Edge, Vivaldi, Opera, Arc and other Blink-based browsers.",
 				action: { href: LINKS.chrome, label: "Add to your browser", external: true },
 			},
 			{
@@ -175,7 +172,7 @@ const categories: Category[] = [
 				label: "Firefox Add-ons",
 				icon: BrandFirefox,
 				title: "Firefox and its forks",
-				body: "Firefox, Zen, LibreWolf and Waterfox. The same extension, reviewed and hosted by Mozilla.",
+				body: "Also runs in Zen, LibreWolf, Waterfox and other Gecko-based browsers.",
 				action: { href: LINKS.firefox, label: "Add to Firefox", external: true },
 			},
 		],
