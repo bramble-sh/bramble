@@ -2391,8 +2391,21 @@ mod tests {
         real.await_registered(true);
         real.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
         await_reported(Some((&real.public_key, "github.com")));
+        let connection = || {
+            link_sync_peers()
+                .iter()
+                .find(|p| p.peer_id == real.public_key)
+                .map(|p| p.link)
+        };
+        let first = connection();
         let mut copy = Linked::connect(&dir, keys);
-        copy.await_registered(true);
+        // Not `await_registered`: the key already is, on the connection being replaced.
+        for _ in 0..200 {
+            if connection() != first {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
 
         assert_eq!(
             spotlight_request_fill("gh".into()),
@@ -2921,6 +2934,8 @@ mod tests {
             .stream
             .write_all(&(body.len() as u32).to_le_bytes())
             .and_then(|_| a.client.stream.write_all(&body));
+        #[cfg(windows)]
+        a.client.stream.assume_flushed();
         std::thread::sleep(std::time::Duration::from_millis(200));
         let pending = link_pair_pending().expect("B still pending");
         assert_eq!(pending.sas_hash_b64, b.material);
