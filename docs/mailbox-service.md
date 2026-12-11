@@ -894,7 +894,7 @@ Worker and hands off to Stripe or BTCPay). No app sells anything in-app.
   Since 2025 the US storefront allows purchase links without an entitlement (3.1.1(a)); this
   design uses none anywhere.
 - **Android** (APKs from GitHub), **the extensions** and **desktop** have no store rule in the
-  way. "Add time" opens the website's checkout in the browser with the account number in the URL
+  way. "Activate" or "Extend" opens the website's checkout in the browser with the account number in the URL
   **fragment**, which browsers never send to a server, so it cannot land in a log. The page reads
   it and posts it in a request body.
 
@@ -921,10 +921,11 @@ Worker and hands off to Stripe or BTCPay). No app sells anything in-app.
     `bramble.paidThrough` from before checkout), never a URL, a cookie or `localStorage`.
   - Billing and the mailbox are `https://billing.bramble.sh` and `https://mailbox.bramble.sh`.
     `PUBLIC_BILLING_URL` and `PUBLIC_MAILBOX_URL` point a local run at local Workers.
-- **The apps.** The price, "Get an account number" and "Add time" sit behind the capability
-  `mailboxPurchase`, which is off on iOS only. "Add time" opens `accountPageUrl(number)`.
+- **The apps.** The price, "Get an account number" and "Activate" or "Extend" sit behind the capability
+  `mailboxPurchase`, which is off on iOS only. "Activate" (before the first payment, or once it has ended) and "Extend" open
+  `accountPageUrl(number)`.
 - **iOS** signs in with a number ("Sign in") and shows the number masked, the paid time, the
-  storage used and, from 14 days out, "Paid time ends {date}". Nothing else.
+  storage used and, from 14 days out, "Mailbox active until {date}". Nothing else.
 
 ## Clients
 
@@ -1042,10 +1043,10 @@ in-process wiring, for the unlocked active vault.
   nothing visibly breaks while the mailbox stops carrying anything. The vault list therefore
   carries a card in its one spot (docs/whats-new.md), after the update notice and What's new.
   There is no email to warn by.
-  - From 14 days out: "Mailbox time ends {date}", with Buy more time and Stop using the mailbox.
+  - From 14 days out: "Mailbox active until {date}", with Extend and Stop using the mailbox.
     Closing it holds on this device until 3 days out, when it comes back once. Buying more time
     moves the date, so an earlier close no longer counts.
-  - Once the time has ended: "Mailbox time ended {date}", and it can't be closed. It goes when
+  - Once the time has ended: "Mailbox ended {date}", with Activate, and it can't be closed. It goes when
     time is bought or the group stops using the mailbox.
   - Stop using the mailbox asks first, then turns the mailbox off for the whole group, as the
     Mailbox card's button does, which ends the card on every device. The account and any time

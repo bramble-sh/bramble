@@ -35,6 +35,10 @@ keywords:
   - The mailbox doesn't recognize this account number
   - Connect a device to enable the mailbox.
   - Mailbox time ends
+  - Mailbox active until
+  - Mailbox ended
+  - activate
+  - extend
   - This device needs an https:// address for the mailbox
   - This device doesn't trust the mailbox's certificate
   - https
@@ -49,7 +53,7 @@ keywords:
   - Your card needs attention
   - "Your card couldn't be charged"
   - "Auto-renew stopped: your card was declined"
-updatedDate: 2026-12-08
+updatedDate: 2026-12-11
 ---
 
 Your devices sync directly with each other, so a change travels only while two of them are unlocked and online together. The mailbox removes that wait: each device leaves its changes in the mailbox, and the others collect them whenever they're next unlocked.
@@ -64,46 +68,46 @@ The mailbox works for a vault that already syncs between devices. On a device th
 
 ## Use Bramble's mailbox
 
-1. Get an account number at [bramble.sh/account](https://bramble.sh/account): choose **Create an account**, then add time.<Since commit="62e3aa81"> In Bramble, **Get one** opens that page.</Since> Save the number somewhere safe. It's the only way into the account, and it can't be recovered.
+1. Get an account number at [bramble.sh/account](https://bramble.sh/account): choose **Create an account**, then buy the months you want under **Activate**.<Since commit="62e3aa81"> In Bramble, **Get one** opens that page.</Since> Save the number somewhere safe. It's the only way into the account, and it can't be recovered.
 2. In Bramble, open **Settings**, then <Since commit="62e3aa81">**Sync** and **Mailbox**.</Since><Until commit="62e3aa81">**Sync**.</Until>
 3. <Since commit="62e3aa81">Enter</Since><Until commit="62e3aa81">Under **Mailbox**, enter</Until> the number in **Account number** and choose **Sign in**.
 
 Your other devices pick up the mailbox and the number on their own the next time they sync with that one. A device that shows the sign-in anyway can choose <Since commit="62e3aa81">**Turn it on here**</Since><Until commit="62e3aa81">**My other devices already use it**</Until>.
 
-An account number is 25 digits. There's no email, name or password: the number is the account. Time is $2 a month, sold 6 to 36 months at a time, and each account can hold 1 GB at once across all your devices. The prices are in US dollars, and tax is added at checkout where it applies.
+An account number is 25 digits. There's no email, name or password: the number is the account. The mailbox is $2 a month, sold 6 to 36 months at a time, and each account can hold 1 GB at once across all your devices. The prices are in US dollars, and tax is added at checkout where it applies.
 
-The iPhone and iPad app doesn't sell time. Buy it at [bramble.sh/account](https://bramble.sh/account) in a browser, then sign in with the number in the app.
+The iPhone and iPad app doesn't sell the mailbox. Buy it at [bramble.sh/account](https://bramble.sh/account) in a browser, then sign in with the number in the app.
 
 ## See how it's doing
 
-<Since commit="62e3aa81">**Settings → Sync → Mailbox**</Since><Until commit="62e3aa81">The Mailbox card in **Settings → Sync**</Until> shows what the last round did, your paid time and how much of your storage is in use. Rounds run when you unlock, shortly after a change, every few minutes while Bramble is unlocked, and when you choose **Sync now**.
+<Since commit="62e3aa81">**Settings → Sync → Mailbox**</Since><Until commit="62e3aa81">The Mailbox card in **Settings → Sync**</Until> shows what the last round did, how long the mailbox is active and how much of your storage is in use. Rounds run when you unlock, shortly after a change, every few minutes while Bramble is unlocked, and when you choose **Sync now**.
 
 | <Since commit="62e3aa81">It says</Since><Until commit="62e3aa81">The card says</Until> | What it means |
 | --- | --- |
 | <Since commit="62e3aa81">Synced, and how long ago</Since><Until commit="62e3aa81">Synced through the mailbox</Until> | The last round worked. |
 | Waiting for another device to add this one | This device hasn't been let into the mailbox yet. Unlock one of your other devices. |
 | Can't reach the mailbox; trying again soon | No connection to the mailbox. It tries again on its own. |
-| The mailbox only delivers right now | The paid time has ended. Your devices still collect what's waiting, but can't leave new changes. |
+| The mailbox only delivers right now | The mailbox has ended. Your devices still collect what's waiting, but can't leave new changes. |
 | The mailbox is full | The account holds 1 GB already. It frees up as your other devices collect what's waiting. |
 | The mailbox doesn't recognize this account number | Check the number under **Change account number**. |
 
 In <Since commit="62e3aa81">**Settings → Sync → Devices**</Since><Until commit="62e3aa81">**Settings → Sync**</Until>, each device in the list also says when it last checked the mailbox.
 
-## When your paid time runs out
+## When the mailbox ends
 
-From 14 days before your time ends, the vault list shows **Mailbox time ends** with the date. Choose **Buy more time**, or close it: it comes back once 3 days before the end. Once the time has ended it stays until you buy time or stop using the mailbox.<Since commit="62e3aa81"> In those 14 days, **Settings → Sync → Mailbox** also shows the date in amber and says what happens after it.</Since>
+From 14 days before the end, the vault list shows <Since commit="3934d6a8">**Mailbox active until** and the date. Choose **Extend**</Since><Until commit="3934d6a8">**Mailbox time ends** with the date. Choose **Buy more time**</Until>, or close it: it comes back once 3 days before the end. Once the mailbox has ended it stays until you activate it again or stop using it.<Since commit="62e3aa81"> In those 14 days, **Settings → Sync → Mailbox** also shows the date in amber and says what happens after it.</Since>
 
 After that, nothing waiting in the mailbox is deleted early, and your devices keep collecting it. They just can't leave new changes there, so they go back to syncing only when they're online together.
 
-To add time, choose **Add time** on the Mailbox card or **Buy more time** on the vault list. On iPhone and iPad, buy it at [bramble.sh/account](https://bramble.sh/account).
+To buy more months, choose <Since commit="3934d6a8">**Extend** on the Mailbox card or the vault list. Once the mailbox has ended, the button says **Activate**</Since><Until commit="3934d6a8">**Add time** on the Mailbox card or **Buy more time** on the vault list</Until>. On iPhone and iPad, buy it at [bramble.sh/account](https://bramble.sh/account).
 
 ## Renew automatically
 
 Auto-renew is off unless you turn it on, and it works with cards only. On [bramble.sh/account](https://bramble.sh/account), pay by card with **Renew automatically** ticked. Stripe saves your card with the purchase.
 
-With more than 7 days of paid time left, you can also turn it on without buying anything: turn on **Auto-renew** on the account page and save a card at Stripe. Nothing is charged until the first renewal.
+With more than 7 days left, you can also turn it on without buying anything: turn on **Auto-renew** on the account page and save a card at Stripe. Nothing is charged until the first renewal.
 
-Each renewal buys the same number of months, 7 days before your paid time ends. Under **Auto-renew** on the account page you can:
+Each renewal buys the same number of months, 7 days before the mailbox ends. Under **Auto-renew** on the account page you can:
 
 - Change how many months each renewal buys, in **Each renewal buys**.
 - Pay with a different card: choose **Use another card**.
@@ -111,29 +115,29 @@ Each renewal buys the same number of months, 7 days before your paid time ends. 
 
 While auto-renew is on, Stripe keeps your card and Bramble keeps a link between it and your account. The [privacy policy](/privacy) has the details.
 
-From 14 days before your paid time ends, the vault list says how auto-renew is doing:
+From 14 days before the mailbox ends, the vault list says how auto-renew is doing:
 
 | The vault list says | What it means |
 | --- | --- |
 | Renews on (date) for (amount) plus tax | Auto-renew is on. **Manage auto-renew** opens the account page. |
-| Your card couldn't be charged. Bramble tries again before your time ends. | The charge failed. Bramble tries up to twice more, 3 days apart. To use another card, choose **Manage auto-renew**. |
+| Your card couldn't be charged. Bramble tries again before <Since commit="3934d6a8">the mailbox</Since><Until commit="3934d6a8">your time</Until> ends. | The charge failed. Bramble tries up to twice more, 3 days apart. To use another card, choose **Manage auto-renew**. |
 | Your card needs attention | Your bank wants to confirm the payment, or the card no longer works. Choose **Save a card** and save it again: the renewal is charged once it's saved. |
-| Auto-renew stopped: your card was declined | Bramble stopped trying and deleted the card at Stripe. Buy time as usual. To renew automatically again, tick **Renew automatically** when you pay by card. |
+| Auto-renew stopped: your card was declined | Bramble stopped trying and deleted the card at Stripe. Buy months as usual. To renew automatically again, tick **Renew automatically** when you pay by card. |
 
-On iPhone and iPad, the vault list shows nothing while auto-renew is on, and otherwise only the date your time ends.
+On iPhone and iPad, the vault list shows nothing while auto-renew is on, and otherwise only the date the mailbox ends.
 
 ## Refunds and deleting your account
 
-Purchases can be refunded for 14 days, less the days since you bought them, on [bramble.sh/account](https://bramble.sh/account). The time refunded comes off the account.
+Purchases can be refunded for 14 days, less the days since you bought them, on [bramble.sh/account](https://bramble.sh/account). The days refunded come off the account.
 
-A renewal counts its days from when the time it buys begins, so one refunded before then comes back in full. Any refund turns auto-renew off, so the card isn't charged again for the time it took back.
+A renewal counts its days from when its months begin, so one refunded before then comes back in full. Any refund turns auto-renew off, so the card isn't charged again for the months it took back.
 
-To delete the account, choose **Delete account** on the same page. Paid time is lost and it can't be undone. Your vault isn't affected.
+To delete the account, choose **Delete account** on the same page. Any active months are lost and it can't be undone. Your vault isn't affected.
 
 ## Turn it off
 
 - **On one device:** turn off **Use the mailbox on this device**. Your other devices keep using it, and this one syncs only when it's online with them. Turn it back on and it catches up with what it missed.
-- **On every device:** choose **Stop using the mailbox**, then **Stop**. Your account and its time stay, and you can sign in again later.
+- **On every device:** choose **Stop using the mailbox**, then **Stop**. Your account and its months stay, and you can sign in again later.
 
 ## Use your own server
 
