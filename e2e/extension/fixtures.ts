@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { type BrowserContext, test as base, chromium } from "@playwright/test";
 import { POPOUT_SIZE } from "./helpers";
 
@@ -13,6 +13,15 @@ const EXTENSION_PATH = path.resolve(
 	"../../clients/extension",
 	process.env.EXTENSION_DIR ?? "dist-chromium",
 );
+
+/** The crypto inside the build under test, for specs that write a file to import. CI's e2e job has
+ * the build and no public/wasm. */
+export async function loadExtensionWasm() {
+	const wasmDir = path.join(EXTENSION_PATH, "wasm");
+	const wasm = await import(pathToFileURL(path.join(wasmDir, "vault_crypto.js")).href);
+	wasm.initSync({ module: readFileSync(path.join(wasmDir, "vault_crypto_bg.wasm")) });
+	return wasm;
+}
 
 /** "1.44.0" before "1.45.0": released versions compared part by part. */
 function versionBefore(a: string, b: string): boolean {

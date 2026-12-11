@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { expect, test } from "./fixtures";
+import { fileURLToPath } from "node:url";
+import { expect, loadExtensionWasm, test } from "./fixtures";
 import {
 	createVault,
 	downloadAttachment,
@@ -148,9 +148,7 @@ test("refuses a database that decompresses past 200 MB, and says so", async ({
 }) => {
 	// Written by the WASM's own KdbxWriter: one attachment of zeros just past the ceiling, which
 	// gzip packs into a file far under the 50 MB import limit.
-	const wasmDir = path.join(dir, "../../clients/extension/public/wasm");
-	const wasm = await import(pathToFileURL(path.join(wasmDir, "vault_crypto.js")).href);
-	wasm.initSync({ module: readFileSync(path.join(wasmDir, "vault_crypto_bg.wasm")) });
+	const wasm = await loadExtensionWasm();
 	const writer = new wasm.KdbxWriter(PASSWORD);
 	const parts: Uint8Array[] = [writer.take()];
 	const mb = new Uint8Array(1024 * 1024);
@@ -431,9 +429,7 @@ test("odd attachment names come in made safe, and one too large is left out, not
 	context,
 	extensionId,
 }) => {
-	const wasmDir = path.join(dir, "../../clients/extension/public/wasm");
-	const wasm = await import(pathToFileURL(path.join(wasmDir, "vault_crypto.js")).href);
-	wasm.initSync({ module: readFileSync(path.join(wasmDir, "vault_crypto_bg.wasm")) });
+	const wasm = await loadExtensionWasm();
 	const writer = new wasm.KdbxWriter(PASSWORD);
 	const parts: Uint8Array[] = [writer.take()];
 	const files: [string, Buffer][] = [

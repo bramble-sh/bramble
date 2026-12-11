@@ -1,18 +1,15 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
 import { sealPortableVaultFile } from "../../packages/core/src/export/portable-vault";
-import { expect, test } from "./fixtures";
+import { expect, loadExtensionWasm, test } from "./fixtures";
 import { createVault, openPopup, openSettings, optionsUrl, STRONG_PW } from "./helpers";
 
 // A .bramble is a file anyone can write. One that names an unlock key (the hidden entry that lets
 // this device's browser unlock with Touch ID) can't plant it here, and a date no Date can hold
 // doesn't stop a KeePass export.
 
-const dir = path.dirname(fileURLToPath(import.meta.url));
-const WASM = path.resolve(dir, "../../clients/extension/public/wasm");
 const FILE_PW = "Pl4nt-Br4mbl3-F1le-Qx8";
 const KEEPASS_PW = "Kd8-bxE-3xp0rt-Qw7-zL2";
 /** One past the largest time a Date holds. */
@@ -29,8 +26,7 @@ const login = (name: string, extra: object = {}) => ({
 
 /** Sealed by the core's own portable writer, entries exactly as given. */
 async function brambleFile(entries: object[]): Promise<string> {
-	const wasm = await import(pathToFileURL(path.join(WASM, "vault_crypto.js")).href);
-	wasm.initSync({ module: readFileSync(path.join(WASM, "vault_crypto_bg.wasm")) });
+	const wasm = await loadExtensionWasm();
 	const bytes = await sealPortableVaultFile(
 		{
 			sealPortableVault: async ({ entriesJson, password, magicVersion }) =>
