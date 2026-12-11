@@ -48,3 +48,38 @@ describe("savePasskeyBody: who is asking", () => {
 		expect(out).not.toContain("passkeyRequestedBy");
 	});
 });
+
+describe("savePasskeyBody: the avatars", () => {
+	const create = {
+		rpId: "example.com",
+		intent: "create" as const,
+		primaryLabel: "Add",
+		candidates: [
+			{ id: "a", name: "Example (work)", username: "jordan@example.com" },
+			{ id: "b", name: "@jdoe", username: "" },
+		],
+	};
+
+	// The dropdown reads these EW and JD; the card used to draw "E(" and "@J".
+	it("skips a word's leading punctuation for its initial", async () => {
+		const out = (await loadSavePasskeyBody())(create);
+		expect(out).toContain('data-tp-text="EW"');
+		expect(out).toContain('data-tp-text="JD"');
+	});
+
+	it("still splits a username into its parts", async () => {
+		const out = (await loadSavePasskeyBody())({
+			...base,
+			passkeyChoices: [{ credentialId: "c", label: "jordan.avery@example.com" }],
+		});
+		expect(out).toContain('data-tp-text="JA"');
+	});
+
+	// An action, not an account: a plus, as the dropdown's New login has, and no initials.
+	it("draws a plus for Create a new login, not initials", async () => {
+		const out = (await loadSavePasskeyBody())(create);
+		const row = out.match(/<button[^>]*data-tp-value="new"[\s\S]*?<\/button>/)?.[0] ?? "";
+		expect(row).toContain("<svg");
+		expect(row).not.toMatch(/tp-avatar"[^>]*data-tp-text/);
+	});
+});

@@ -1,15 +1,20 @@
 import { t } from "../i18n";
 import { html, nest } from "../template";
 
+// The dropdown's New login plus (lucide plus): an action, not an account, so no initials.
+const plus = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>`;
+
 // Right chevron (lucide chevron-right): each row is click-to-act, so it cues "pick me".
 const chevron = `<svg class="tp-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`;
 
 /** Two initials for the avatar: first letters of the first two words, else the first two
- *  characters. Splits on spaces and the usual username separators. */
+ *  characters. Splits on spaces and the usual username separators, and skips a word's leading
+ *  punctuation as the dropdown does: "Example (work)" reads EW, not E(. */
 function initialsOf(label: string): string {
 	const parts = label
 		.trim()
 		.split(/[\s._@+-]+/)
+		.map((part) => part.replace(/^\p{P}+/u, ""))
 		.filter(Boolean);
 	const two =
 		parts.length >= 2
@@ -23,7 +28,7 @@ function initialsOf(label: string): string {
  *  credentialId (get) or the login id / "new" (create); the content script reads it as `choice`. */
 function choiceRow(value: string, primary: string, sub: string | undefined) {
 	return html`<button type="button" class="tp-choice" data-tp-action="passkey-pick" data-tp-value="${value}">
-		<span class="tp-avatar" data-tp-text="${initialsOf(primary)}"></span>
+		${value === "new" ? nest(`<span class="tp-avatar">${plus}</span>`) : nest(html`<span class="tp-avatar" data-tp-text="${initialsOf(primary)}"></span>`)}
 		<span class="tp-choice-text">
 			<span class="tp-choice-primary" data-tp-text="${primary}"></span>
 			${sub ? nest(html`<span class="tp-choice-sub" data-tp-text="${sub}"></span>`) : ""}
