@@ -59,7 +59,7 @@ export function GeneralSection() {
 	const autofillTriggerHint = (trigger: AutofillTrigger): string => {
 		if (trigger === "focus") return t`Saved logins open as soon as you click into a field.`;
 		if (trigger === "shortcut") {
-			return t`Nothing is drawn on the page. Use the keyboard shortcut to fill a login.`;
+			return t`Nothing is shown on the page. Use the keyboard shortcut to fill a login.`;
 		}
 		return t`A small Bramble mark appears in the field. Click it to see saved logins.`;
 	};
@@ -272,7 +272,7 @@ export function GeneralSection() {
 					<Row
 						icon={<TextCursorInput className="w-4 h-4 text-primary" />}
 						title={t`Autofill on web pages`}
-						subtitle={t`Offer saved logins, cards, and generated passwords in a dropdown on the page. When off, copy from the vault instead.`}
+						subtitle={t`Offer saved logins, cards, and generated passwords in a dropdown on the page.`}
 					>
 						<Toggle
 							checked={prefs.autofillEnabled}
@@ -283,39 +283,6 @@ export function GeneralSection() {
 								})()
 							}
 							label={t`Toggle autofill on web pages`}
-						/>
-					</Row>
-				)}
-
-				{defaultManager?.state && (
-					<Row
-						icon={<BadgeCheck className="w-4 h-4 text-primary" />}
-						title={t`Default password manager`}
-						subtitle={
-							defaultManager.state === "locked"
-								? t`Set by a policy or another extension`
-								: t`Turns off the browser's own password manager`
-						}
-					>
-						<Toggle
-							checked={defaultManager.state === "bramble"}
-							disabled={defaultManager.state === "locked"}
-							onChange={defaultManager.set}
-							label={t`Toggle default password manager`}
-						/>
-					</Row>
-				)}
-
-				{canCopyTotpOnFill && (
-					<Row
-						icon={<KeyRound className="w-4 h-4 text-primary" />}
-						title={t`Copy 2FA codes when filling`}
-						subtitle={t`Filling a login that has an authenticator key copies its code too, ready to paste on the next page. Cleared after your clipboard auto-clear time.`}
-					>
-						<Toggle
-							checked={prefs.copyTotpOnFill}
-							onChange={(on) => void update("copyTotpOnFill", on)}
-							label={t`Toggle copy 2FA codes when filling`}
 						/>
 					</Row>
 				)}
@@ -351,6 +318,39 @@ export function GeneralSection() {
 					</Row>
 				)}
 
+				{defaultManager?.state && (
+					<Row
+						icon={<BadgeCheck className="w-4 h-4 text-primary" />}
+						title={t`Default password manager`}
+						subtitle={
+							defaultManager.state === "locked"
+								? t`Set by a policy or another extension`
+								: t`Turns off the browser's built-in password manager`
+						}
+					>
+						<Toggle
+							checked={defaultManager.state === "bramble"}
+							disabled={defaultManager.state === "locked"}
+							onChange={defaultManager.set}
+							label={t`Toggle default password manager`}
+						/>
+					</Row>
+				)}
+
+				{canCopyTotpOnFill && (
+					<Row
+						icon={<KeyRound className="w-4 h-4 text-primary" />}
+						title={t`Copy 2FA codes when filling`}
+						subtitle={t`Filling a login that has an authenticator key copies its code too, ready to paste on the next page. Cleared after your clipboard auto-clear time.`}
+					>
+						<Toggle
+							checked={prefs.copyTotpOnFill}
+							onChange={(on) => void update("copyTotpOnFill", on)}
+							label={t`Toggle copy 2FA codes when filling`}
+						/>
+					</Row>
+				)}
+
 				{/* The extensions' corner card, or Android's own save prompt. */}
 				{canSaveCapture && (
 					<Row
@@ -359,7 +359,7 @@ export function GeneralSection() {
 						subtitle={
 							target === "android"
 								? t`Ask to save a sign-in that Bramble doesn't have yet.`
-								: t`Show a save / update card in the corner of the page when you sign in with credentials Bramble doesn't have.`
+								: t`Show a save/update card in the corner of the page when you sign in with unsaved credentials.`
 						}
 					>
 						<Toggle
@@ -411,7 +411,7 @@ export function GeneralSection() {
 					<Row
 						icon={<KeyRound className="w-4 h-4 text-primary" />}
 						title={t`Use Bramble for passkeys`}
-						subtitle={t`Create and store passkeys for other sites. While on, Bramble handles all passkey prompts in this browser.`}
+						subtitle={t`Create and store passkeys for websites that offer them. Bramble becomes your passkey provider.`}
 					>
 						<div className="flex flex-col items-end gap-1">
 							<Toggle

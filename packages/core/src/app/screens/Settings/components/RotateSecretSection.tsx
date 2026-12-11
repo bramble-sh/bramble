@@ -110,8 +110,8 @@ export function RotateSecretSection() {
 				<div className="space-y-3">
 					<p className="text-xs text-muted-foreground">
 						<Trans>
-							Lost a device? A new key keeps it, and any copy of this vault taken so far, from
-							opening what you save from now on.
+							Use this in case of a lost or stolen device. Rotating your key protects you from
+							leaking your future vault data.
 						</Trans>
 					</p>
 					<Button

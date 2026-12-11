@@ -828,10 +828,7 @@ export function BackupSection() {
 			{targets === undefined ? null : targets.length === 0 ? (
 				<>
 					<p className="text-xs text-muted-foreground leading-snug">
-						<Trans>
-							Choose where to store encrypted backups. Bramble only ever uploads ciphertext, so your
-							provider can't read anything in your vault. Add as many as you like.
-						</Trans>
+						<Trans>Choose where to store encrypted backups.</Trans>
 					</p>
 					<ProviderGrid onPick={pickProvider} />
 				</>

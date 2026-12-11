@@ -77,14 +77,13 @@ export function AliasSection() {
 				// Bramble cannot tell whether a catch-all actually works without sending mail, and a
 				// typo here produces addresses that look right and quietly go nowhere. So it asks
 				// rather than pretends. See docs/email-aliases.md.
-				return t`Double-check this. Bramble cannot test it, and a wrong domain gives you addresses that quietly go nowhere.`;
+				return t`Double-check this. Bramble cannot test it, and a wrong domain creates addresses that cannot receive mail.`;
 			}
 			return provider === "addy"
 				? t`Addy needs a domain before it can create an alias.`
 				: t`Leave unset for your account's default domain, or pick one of your own.`;
 		}
-		if (key === "style")
-			return t`Words are easier to read aloud; characters are shorter. A site name, like github@ for GitHub, shows where you used an address, to anyone who sees it.`;
+		if (key === "style") return t`Examples: quiet-fox-42@, k3fm9wab7q@, github@`;
 		if (key === "format") return t`Leave unset to use your provider account's own default.`;
 		// Stated because it is a privacy choice rather than a cosmetic one: a word alias carries
 		// the site's name, so the address itself discloses where it is used.
@@ -235,8 +234,7 @@ export function AliasSection() {
 		<Section icon={<AtSign className="w-4 h-4 text-primary" />} title={t`Alias provider`}>
 			<p className="text-xs text-muted-foreground">
 				<Trans>
-					Generate a different email address for every site, from an account you already have.
-					Bramble only asks your provider for an address; it never handles the mail.
+					Generate a different email address for every website using one of our supported providers.
 				</Trans>
 			</p>
 

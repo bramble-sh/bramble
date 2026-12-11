@@ -745,7 +745,7 @@ export function ImportShell({
 			<Header
 				subtitle={
 					backupOnly
-						? t`Add an encrypted .bramble backup or export to this vault. Entries you already have aren't added twice.`
+						? t`Add an encrypted .bramble backup or export to this vault. Does not replace on conflict.`
 						: t`Bring your logins, cards and notes over from another manager`
 				}
 			/>

@@ -73,7 +73,7 @@ export function DataSection() {
 				<Row
 					icon={<ArchiveRestore className="w-4 h-4 text-primary" />}
 					title={t`Import a backup`}
-					subtitle={t`Add an encrypted .bramble backup or export to this vault. Entries you already have aren't added twice.`}
+					subtitle={t`Add an encrypted .bramble backup or export to this vault. Does not replace on conflict.`}
 				>
 					<Button
 						variant="secondary"
@@ -120,7 +120,7 @@ export function DataSection() {
 				<Row
 					icon={<Upload className="w-4 h-4 text-primary" />}
 					title={t`Import from another manager`}
-					subtitle={t`Bring entries in from 1Password, Bitwarden, KeePass, Proton Pass, Apple or Google`}
+					subtitle={t`Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google`}
 				>
 					{/* Both groups render a button reading "Import", told apart by their aria-labels. */}
 					<Button
@@ -136,7 +136,7 @@ export function DataSection() {
 					<Row
 						icon={<KeyRound className="w-4 h-4 text-primary" />}
 						title={t`Export as KeePass`}
-						subtitle={t`Save a .kdbx you can open in KeePassXC or any KeePass app, under a password you pick.`}
+						subtitle={t`Save a .kdbx you can open in KeePassXC or any KeePass app.`}
 					>
 						<Button
 							variant="secondary"

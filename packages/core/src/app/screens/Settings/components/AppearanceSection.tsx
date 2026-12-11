@@ -49,7 +49,7 @@ export function AppearanceSection() {
 			<Row
 				icon={<Palette className="w-4 h-4 text-primary" />}
 				title={t`Theme`}
-				subtitle={t`This vault's colors, and light or dark mode`}
+				subtitle={t`Manage the look and feel of this vault`}
 			>
 				<div className="w-40 space-y-4">
 					<SelectField
@@ -86,7 +86,7 @@ export function AppearanceSection() {
 			<Row
 				icon={<ALargeSmall className="w-4 h-4 text-primary" />}
 				title={t`Text size`}
-				subtitle={t`Make text larger or smaller than your system's`}
+				subtitle={t`Manually control the text size shown in the app`}
 			>
 				<div className="w-40">
 					<SelectField

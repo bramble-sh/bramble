@@ -648,8 +648,13 @@ msgstr "Ajouter un numéro de compte pour activer la boîte aux lettres"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
-msgid "Add an encrypted .bramble backup or export to this vault. Entries you already have aren't added twice."
-msgstr "Ajoutez à ce coffre-fort une sauvegarde ou un export .bramble chiffré. Les entrées que vous avez déjà ne sont pas ajoutées deux fois."
+msgid "Add an encrypted .bramble backup or export to this vault. Does not replace on conflict."
+msgstr "Ajouter une sauvegarde ou un export .bramble chiffré à ce coffre. Ne remplace pas en cas de conflit."
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
+#~ msgid "Add an encrypted .bramble backup or export to this vault. Entries you already have aren't added twice."
+#~ msgstr "Ajoutez à ce coffre-fort une sauvegarde ou un export .bramble chiffré. Les entrées que vous avez déjà ne sont pas ajoutées deux fois."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Add another device"
@@ -1326,8 +1331,8 @@ msgid "Breached"
 msgstr "Compromis"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
-msgid "Bring entries in from 1Password, Bitwarden, KeePass, Proton Pass, Apple or Google"
-msgstr "Importer des entrées depuis 1Password, Bitwarden, KeePass, Proton Pass, Apple ou Google"
+#~ msgid "Bring entries in from 1Password, Bitwarden, KeePass, Proton Pass, Apple or Google"
+#~ msgstr "Importer des entrées depuis 1Password, Bitwarden, KeePass, Proton Pass, Apple ou Google"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Bring your logins, cards and notes over from another manager"
@@ -1573,8 +1578,12 @@ msgstr "Choisir le coffre où placer ces éléments"
 #~ msgstr "Choisissez où enregistrer ce code 2FA."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Choose where to store encrypted backups. Bramble only ever uploads ciphertext, so your provider can't read anything in your vault. Add as many as you like."
-msgstr "Choisissez où stocker les sauvegardes chiffrées. Bramble ne télécharge jamais que du texte chiffré, votre fournisseur ne peut donc rien lire dans votre coffre. Ajoutez-en autant que vous le souhaitez."
+msgid "Choose where to store encrypted backups."
+msgstr "Choisir où stocker les sauvegardes chiffrées."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "Choose where to store encrypted backups. Bramble only ever uploads ciphertext, so your provider can't read anything in your vault. Add as many as you like."
+#~ msgstr "Choisissez où stocker les sauvegardes chiffrées. Bramble ne télécharge jamais que du texte chiffré, votre fournisseur ne peut donc rien lire dans votre coffre. Ajoutez-en autant que vous le souhaitez."
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 #~ msgid "Choose where to store your encrypted vault and pick a master password."
@@ -2105,8 +2114,12 @@ msgid "Create an API key at {0}"
 msgstr "Créer une clé API sur {0}"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Create and store passkeys for other sites. While on, Bramble handles all passkey prompts in this browser."
-msgstr "Créez et stockez des clés de passe pour d'autres sites. Lorsque cette fonction est active, Bramble gère toutes les invites de clés de passe dans ce navigateur."
+#~ msgid "Create and store passkeys for other sites. While on, Bramble handles all passkey prompts in this browser."
+#~ msgstr "Créez et stockez des clés de passe pour d'autres sites. Lorsque cette fonction est active, Bramble gère toutes les invites de clés de passe dans ce navigateur."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Create and store passkeys for websites that offer them. Bramble becomes your passkey provider."
+msgstr "Créer et stocker des clés d’accès pour les sites web qui en proposent. Bramble devient votre fournisseur de clés d’accès."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Create another vault"
@@ -2363,8 +2376,12 @@ msgstr "Terminé. Votre ancien code d'urgence ne fonctionne plus. Enregistrez-le
 #~ msgstr "Terminé. Votre ancien code de récupération ne fonctionne plus. Enregistrez-le maintenant : il ne s’affiche qu’ici, et c’est le seul moyen de récupérer l’accès si vous oubliez votre mot de passe principal."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "Double-check this. Bramble cannot test it, and a wrong domain gives you addresses that quietly go nowhere."
-msgstr "Vérifiez ceci attentivement. Bramble ne peut pas le tester et un domaine erroné produit des adresses qui n’aboutissent nulle part en silence."
+msgid "Double-check this. Bramble cannot test it, and a wrong domain creates addresses that cannot receive mail."
+msgstr "Vérifiez ceci. Bramble ne peut pas le tester, et un domaine incorrect crée des adresses qui ne peuvent pas recevoir de courrier."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+#~ msgid "Double-check this. Bramble cannot test it, and a wrong domain gives you addresses that quietly go nowhere."
+#~ msgstr "Vérifiez ceci attentivement. Bramble ne peut pas le tester et un domaine erroné produit des adresses qui n’aboutissent nulle part en silence."
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Download"
@@ -2632,6 +2649,10 @@ msgstr "Nom d’hôte exact (et port, si l’URL en contient un)"
 #~ msgid "Exact hostname only"
 #~ msgstr "Nom d'hôte exact uniquement"
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Examples: quiet-fox-42@, k3fm9wab7q@, github@"
+msgstr "Exemples : quiet-fox-42@, k3fm9wab7q@, github@"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Existing login"
 msgstr "Identifiant existant"
@@ -2793,8 +2814,12 @@ msgid "Generate"
 msgstr "Générer"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "Generate a different email address for every site, from an account you already have. Bramble only asks your provider for an address; it never handles the mail."
-msgstr "Générez une adresse e-mail différente pour chaque site, à partir d’un compte existant. Bramble demande uniquement une adresse à votre fournisseur ; il ne gère jamais les e-mails."
+#~ msgid "Generate a different email address for every site, from an account you already have. Bramble only asks your provider for an address; it never handles the mail."
+#~ msgstr "Générez une adresse e-mail différente pour chaque site, à partir d’un compte existant. Bramble demande uniquement une adresse à votre fournisseur ; il ne gère jamais les e-mails."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Generate a different email address for every website using one of our supported providers."
+msgstr "Générer une adresse e-mail différente pour chaque site web en utilisant l’un de nos fournisseurs pris en charge."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Generate a new code"
@@ -3568,8 +3593,8 @@ msgstr "Identifiant enregistré pour {0}"
 #~ msgstr "Rechercher un site"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Lost a device? A new key keeps it, and any copy of this vault taken so far, from opening what you save from now on."
-msgstr "Vous avez perdu un appareil ? Une nouvelle clé empêche l’appareil perdu et toute copie de ce coffre réalisée jusqu’à présent d’ouvrir ce que vous enregistrez désormais."
+#~ msgid "Lost a device? A new key keeps it, and any copy of this vault taken so far, from opening what you save from now on."
+#~ msgstr "Vous avez perdu un appareil ? Une nouvelle clé empêche l’appareil perdu et toute copie de ce coffre réalisée jusqu’à présent d’ouvrir ce que vous enregistrez désormais."
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Mailbox"
@@ -3596,20 +3621,32 @@ msgid "Mailbox time ends {date}"
 msgstr "Le temps de la boîte aux lettres se termine le {date}"
 
 #: packages/core/src/app/components/DefaultManagerCard.tsx
-msgid "Make Bramble your default password manager?"
-msgstr "Définir Bramble comme gestionnaire de mots de passe par défaut ?"
+msgid "Make Bramble your default password manager"
+msgstr "Faire de Bramble votre gestionnaire de mots de passe par défaut"
+
+#: packages/core/src/app/components/DefaultManagerCard.tsx
+#~ msgid "Make Bramble your default password manager?"
+#~ msgstr "Définir Bramble comme gestionnaire de mots de passe par défaut ?"
 
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 msgid "Make default"
 msgstr "Définir par défaut"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
-msgid "Make text larger or smaller than your system's"
-msgstr "Agrandir ou réduire le texte par rapport à votre système"
+#~ msgid "Make text larger or smaller than your system's"
+#~ msgstr "Agrandir ou réduire le texte par rapport à votre système"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Manage auto-renew"
 msgstr "Gérer le renouvellement automatique"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Manage the look and feel of this vault"
+msgstr "Gérer l’apparence de ce coffre"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Manually control the text size shown in the app"
+msgstr "Régler manuellement la taille du texte affiché dans l’application"
 
 #: packages/core/src/app/components/ReauthField.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
@@ -3975,12 +4012,16 @@ msgid "Nothing is archived. Archived items are kept here, out of autofill."
 msgstr "Aucune entrée n’est archivée. Les entrées archivées sont conservées ici, à l’écart du remplissage automatique."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
-msgstr "Rien n'est affiché sur la page. Utilisez le raccourci clavier pour remplir une connexion."
+#~ msgid "Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
+#~ msgstr "Rien n'est affiché sur la page. Utilisez le raccourci clavier pour remplir une connexion."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Nothing is enrolled in Face ID or Touch ID, so the device passcode is the only gate."
 #~ msgstr "Aucune donnée biométrique n’est enregistrée avec Face ID ou Touch ID ; le code d’accès de l’appareil est donc le seul moyen de déverrouillage."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Nothing is shown on the page. Use the keyboard shortcut to fill a login."
+msgstr "Rien n’est affiché sur la page. Utilisez le raccourci clavier pour remplir un identifiant."
 
 #: packages/core/src/app/screens/Import/util/count-line.tsx
 msgid "Nothing to import"
@@ -4033,8 +4074,12 @@ msgstr "Désactivé. Le déverrouillage se fait en touchant une clé."
 #~ msgstr "Proposer les clés uniquement à leurs hôtes"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page. When off, copy from the vault instead."
-msgstr "Proposez les identifiants, les cartes et les mots de passe générés enregistrés dans un menu déroulant sur la page. Lorsque cette option est désactivée, copiez-les depuis le coffre-fort."
+msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page."
+msgstr "Proposer les identifiants enregistrés, les cartes et les mots de passe générés dans un menu déroulant sur la page."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#~ msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page. When off, copy from the vault instead."
+#~ msgstr "Proposez les identifiants, les cartes et les mots de passe générés enregistrés dans un menu déroulant sur la page. Lorsque cette option est désactivée, copiez-les depuis le coffre-fort."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
@@ -4952,8 +4997,12 @@ msgid "Save {modeLabel}"
 msgstr "Sauvegarder {modeLabel}"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
-msgid "Save a .kdbx you can open in KeePassXC or any KeePass app, under a password you pick."
-msgstr "Enregistrez un fichier .kdbx que vous pourrez ouvrir dans KeePassXC ou toute application KeePass, avec un mot de passe de votre choix."
+#~ msgid "Save a .kdbx you can open in KeePassXC or any KeePass app, under a password you pick."
+#~ msgstr "Enregistrez un fichier .kdbx que vous pourrez ouvrir dans KeePassXC ou toute application KeePass, avec un mot de passe de votre choix."
+
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
+msgid "Save a .kdbx you can open in KeePassXC or any KeePass app."
+msgstr "Enregistrer un fichier .kdbx que vous pouvez ouvrir dans KeePassXC ou toute application KeePass."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Save a card"
@@ -5292,12 +5341,16 @@ msgid "Show {0} in large type"
 msgstr "Afficher {0} en grands caractères"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Show a save / update card in the corner of the page when you sign in with credentials Bramble doesn't have."
-msgstr "Afficher une carte d'enregistrement / de mise à jour dans le coin de la page lorsque vous vous connectez avec des identifiants que Bramble n'a pas."
+#~ msgid "Show a save / update card in the corner of the page when you sign in with credentials Bramble doesn't have."
+#~ msgstr "Afficher une carte d'enregistrement / de mise à jour dans le coin de la page lorsque vous vous connectez avec des identifiants que Bramble n'a pas."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Show a save / update card in the corner of the page when you sign in with credentials Vault doesn't have."
 #~ msgstr "Afficher une carte de sauvegarde ou de mise à jour dans le coin de la page lors de la connexion si les identifiants du coffre-fort n'incluent pas cette information."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Show a save/update card in the corner of the page when you sign in with unsaved credentials."
+msgstr "Afficher une carte Enregistrer/Mettre à jour dans le coin de la page lorsque vous vous connectez avec des identifiants non enregistrés."
 
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
@@ -5581,6 +5634,10 @@ msgstr "Soutien"
 #: packages/core/src/app/components/SupportCard.tsx
 msgid "Support Bramble"
 msgstr "Soutenir Bramble"
+
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
+msgid "Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
+msgstr "Pris en charge : 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Symbols to use"
@@ -6326,8 +6383,8 @@ msgid "This vault syncs with the desktop app."
 msgstr "Ce coffre-fort se synchronise avec l’application de bureau."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
-msgid "This vault's colors, and light or dark mode"
-msgstr "Couleurs de ce coffre, et mode clair ou sombre"
+#~ msgid "This vault's colors, and light or dark mode"
+#~ msgstr "Couleurs de ce coffre, et mode clair ou sombre"
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "This vault's entries didn't copy into the desktop's vault. They are still in the old vault."
@@ -6574,8 +6631,13 @@ msgstr "Activer le mot de passe principal"
 
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Turns off the browser's own password manager"
-msgstr "Désactive le gestionnaire de mots de passe du navigateur"
+msgid "Turns off the browser's built-in password manager"
+msgstr "Désactive le gestionnaire de mots de passe intégré du navigateur"
+
+#: packages/core/src/app/components/DefaultManagerCard.tsx
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#~ msgid "Turns off the browser's own password manager"
+#~ msgstr "Désactive le gestionnaire de mots de passe du navigateur"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Turtle"
@@ -6923,6 +6985,10 @@ msgstr "Utiliser le coffre-fort de l'application de bureau Bramble sur cet ordin
 msgid "Use this account"
 msgstr "Utiliser ce compte"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Use this in case of a lost or stolen device. Rotating your key protects you from leaking your future vault data."
+msgstr "Utilisez cette option en cas de perte ou de vol d’un appareil. La rotation de votre clé vous protège contre la fuite des données futures de votre coffre."
+
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Use this one"
 msgstr "Utiliser cette version"
@@ -7165,8 +7231,8 @@ msgstr "Mots"
 #~ msgstr "Les mots sont plus faciles à lire à voix haute ; les caractères sont plus courts."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "Words are easier to read aloud; characters are shorter. A site name, like github@ for GitHub, shows where you used an address, to anyone who sees it."
-msgstr "Les mots sont plus faciles à lire à voix haute ; les caractères sont plus courts. Un nom de site, comme github@ pour GitHub, indique à toute personne qui le voit où vous avez utilisé une adresse."
+#~ msgid "Words are easier to read aloud; characters are shorter. A site name, like github@ for GitHub, shows where you used an address, to anyone who sees it."
+#~ msgstr "Les mots sont plus faciles à lire à voix haute ; les caractères sont plus courts. Un nom de site, comme github@ pour GitHub, indique à toute personne qui le voit où vous avez utilisé une adresse."
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Working…"

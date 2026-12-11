@@ -25,10 +25,10 @@ export function DefaultManagerCard({
 			</Button>
 			<p className="flex items-center gap-1.5 pr-6 text-sm">
 				<BadgeCheck className="w-4 h-4 shrink-0 text-primary" />
-				<Trans>Make Bramble your default password manager?</Trans>
+				<Trans>Make Bramble your default password manager</Trans>
 			</p>
 			<p className="pr-6 text-xs text-muted-foreground">
-				<Trans>Turns off the browser's own password manager</Trans>
+				<Trans>Turns off the browser's built-in password manager</Trans>
 			</p>
 			<Button variant="primary" size="sm" onClick={onAccept}>
 				<Trans>Make default</Trans>

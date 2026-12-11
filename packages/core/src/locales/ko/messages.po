@@ -569,8 +569,13 @@ msgstr "메일함을 시작하려면 계정 번호를 추가하십시오"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
-msgid "Add an encrypted .bramble backup or export to this vault. Entries you already have aren't added twice."
-msgstr "이 보관함에 암호화된 .bramble 백업 또는 내보내기 파일을 추가합니다. 이미 보유한 항목은 중복 추가되지 않습니다."
+msgid "Add an encrypted .bramble backup or export to this vault. Does not replace on conflict."
+msgstr "암호화된 .bramble 백업 또는 내보내기를 이 보관함에 추가합니다. 충돌 시 대체하지 않습니다."
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
+#~ msgid "Add an encrypted .bramble backup or export to this vault. Entries you already have aren't added twice."
+#~ msgstr "이 보관함에 암호화된 .bramble 백업 또는 내보내기 파일을 추가합니다. 이미 보유한 항목은 중복 추가되지 않습니다."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Add another device"
@@ -1226,8 +1231,8 @@ msgid "Breached"
 msgstr "유출됨"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
-msgid "Bring entries in from 1Password, Bitwarden, KeePass, Proton Pass, Apple or Google"
-msgstr "1Password, Bitwarden, KeePass, Proton Pass, Apple 또는 Google에서 항목 가져오기"
+#~ msgid "Bring entries in from 1Password, Bitwarden, KeePass, Proton Pass, Apple or Google"
+#~ msgstr "1Password, Bitwarden, KeePass, Proton Pass, Apple 또는 Google에서 항목 가져오기"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Bring your logins, cards and notes over from another manager"
@@ -1469,8 +1474,12 @@ msgstr "이 항목들을 넣을 보관함 선택"
 #~ msgstr "이 2FA 코드를 저장할 위치를 선택하십시오."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Choose where to store encrypted backups. Bramble only ever uploads ciphertext, so your provider can't read anything in your vault. Add as many as you like."
-msgstr "암호화된 백업을 저장할 위치를 선택하십시오. Bramble은 항상 암호문만 업로드하므로 제공업체는 보관함의 어떤 내용도 읽을 수 없습니다. 원하는 만큼 추가하십시오."
+msgid "Choose where to store encrypted backups."
+msgstr "암호화된 백업을 저장할 위치를 선택합니다."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "Choose where to store encrypted backups. Bramble only ever uploads ciphertext, so your provider can't read anything in your vault. Add as many as you like."
+#~ msgstr "암호화된 백업을 저장할 위치를 선택하십시오. Bramble은 항상 암호문만 업로드하므로 제공업체는 보관함의 어떤 내용도 읽을 수 없습니다. 원하는 만큼 추가하십시오."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Choose..."
@@ -1977,8 +1986,12 @@ msgid "Create an API key at {0}"
 msgstr "{0}에서 API 키 생성"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Create and store passkeys for other sites. While on, Bramble handles all passkey prompts in this browser."
-msgstr "다른 사이트의 패스키를 생성하고 저장합니다. 켜져 있으면 이 브라우저의 모든 패스키 요청을 Bramble이 처리합니다."
+#~ msgid "Create and store passkeys for other sites. While on, Bramble handles all passkey prompts in this browser."
+#~ msgstr "다른 사이트의 패스키를 생성하고 저장합니다. 켜져 있으면 이 브라우저의 모든 패스키 요청을 Bramble이 처리합니다."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Create and store passkeys for websites that offer them. Bramble becomes your passkey provider."
+msgstr "패스키를 지원하는 웹사이트의 패스키를 생성하고 저장합니다. Bramble이 패스키 공급자가 됩니다."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Create another vault"
@@ -2223,8 +2236,12 @@ msgstr "완료되었습니다. 기존 비상 코드는 더 이상 작동하지 �
 #~ msgstr "완료. 이전 복구 코드는 더 이상 작동하지 않습니다. 지금 이 코드를 저장하세요: 이 화면에서만 표시되며, 마스터 비밀번호를 잊었을 때 다시 들어올 수 있는 유일한 방법입니다."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "Double-check this. Bramble cannot test it, and a wrong domain gives you addresses that quietly go nowhere."
-msgstr "이 내용을 다시 확인하세요. Bramble은 이를 테스트할 수 없으며, 잘못된 도메인을 사용하면 조용히 어디로도 전달되지 않는 주소가 생성됩니다."
+msgid "Double-check this. Bramble cannot test it, and a wrong domain creates addresses that cannot receive mail."
+msgstr "다시 확인하십시오. Bramble은 이를 테스트할 수 없으며 도메인이 잘못되면 메일을 받을 수 없는 주소가 생성됩니다."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+#~ msgid "Double-check this. Bramble cannot test it, and a wrong domain gives you addresses that quietly go nowhere."
+#~ msgstr "이 내용을 다시 확인하세요. Bramble은 이를 테스트할 수 없으며, 잘못된 도메인을 사용하면 조용히 어디로도 전달되지 않는 주소가 생성됩니다."
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Download"
@@ -2480,6 +2497,10 @@ msgstr "이 파일의 모든 내용은 이미 보관함에 있으므로 가져�
 msgid "Exact hostname (and port, if the URL has one)"
 msgstr "정확한 호스트 이름(URL에 포트가 있으면 포트 포함)"
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Examples: quiet-fox-42@, k3fm9wab7q@, github@"
+msgstr "예: quiet-fox-42@, k3fm9wab7q@, github@"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Existing login"
 msgstr "기존 로그인"
@@ -2629,8 +2650,12 @@ msgid "Generate"
 msgstr "생성"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "Generate a different email address for every site, from an account you already have. Bramble only asks your provider for an address; it never handles the mail."
-msgstr "이미 보유한 계정을 사용하여 사이트마다 다른 이메일 주소를 생성합니다. Bramble은 제공업체에 주소만 요청할 뿐 메일을 처리하지 않습니다."
+#~ msgid "Generate a different email address for every site, from an account you already have. Bramble only asks your provider for an address; it never handles the mail."
+#~ msgstr "이미 보유한 계정을 사용하여 사이트마다 다른 이메일 주소를 생성합니다. Bramble은 제공업체에 주소만 요청할 뿐 메일을 처리하지 않습니다."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Generate a different email address for every website using one of our supported providers."
+msgstr "지원되는 제공자 중 하나를 사용하여 웹사이트마다 서로 다른 이메일 주소를 생성합니다."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Generate a new code"
@@ -3339,8 +3364,8 @@ msgid "Login saved for {0}"
 msgstr "{0} 로그인 저장됨"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Lost a device? A new key keeps it, and any copy of this vault taken so far, from opening what you save from now on."
-msgstr "기기를 분실하셨나요? 새 키를 사용하면 분실한 기기와 지금까지 이 보관함의 모든 복사본이 앞으로 저장하는 내용을 열 수 없게 됩니다."
+#~ msgid "Lost a device? A new key keeps it, and any copy of this vault taken so far, from opening what you save from now on."
+#~ msgstr "기기를 분실하셨나요? 새 키를 사용하면 분실한 기기와 지금까지 이 보관함의 모든 복사본이 앞으로 저장하는 내용을 열 수 없게 됩니다."
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Mailbox"
@@ -3367,20 +3392,32 @@ msgid "Mailbox time ends {date}"
 msgstr "메일함 시간 종료: {date}"
 
 #: packages/core/src/app/components/DefaultManagerCard.tsx
-msgid "Make Bramble your default password manager?"
-msgstr "Bramble을 기본 비밀번호 관리자로 설정하시겠습니까?"
+msgid "Make Bramble your default password manager"
+msgstr "Bramble을 기본 비밀번호 관리자로 설정"
+
+#: packages/core/src/app/components/DefaultManagerCard.tsx
+#~ msgid "Make Bramble your default password manager?"
+#~ msgstr "Bramble을 기본 비밀번호 관리자로 설정하시겠습니까?"
 
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 msgid "Make default"
 msgstr "기본으로 설정"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
-msgid "Make text larger or smaller than your system's"
-msgstr "시스템보다 텍스트를 크거나 작게 조절"
+#~ msgid "Make text larger or smaller than your system's"
+#~ msgstr "시스템보다 텍스트를 크거나 작게 조절"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Manage auto-renew"
 msgstr "자동 갱신 관리"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Manage the look and feel of this vault"
+msgstr "이 보관함의 모양과 느낌 관리"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Manually control the text size shown in the app"
+msgstr "앱에 표시되는 텍스트 크기 수동 조정"
 
 #: packages/core/src/app/components/ReauthField.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
@@ -3726,8 +3763,12 @@ msgid "Nothing is archived. Archived items are kept here, out of autofill."
 msgstr "보관된 항목이 없습니다. 보관된 항목은 자동 완성에서 제외되어 여기에 보관됩니다."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
-msgstr "Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
+#~ msgid "Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
+#~ msgstr "Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Nothing is shown on the page. Use the keyboard shortcut to fill a login."
+msgstr "페이지에 아무것도 표시되지 않습니다. 키보드 단축키를 사용하여 로그인 정보를 채우십시오."
 
 #: packages/core/src/app/screens/Import/util/count-line.tsx
 msgid "Nothing to import"
@@ -3772,8 +3813,12 @@ msgstr "끔. 키를 탭하여 잠금 해제합니다."
 #~ msgstr "해당 호스트에만 키 제공"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page. When off, copy from the vault instead."
-msgstr "저장된 로그인, 카드, 생성된 비밀번호를 페이지의 드롭다운에 제공합니다. 꺼져 있으면 보관함에서 복사합니다."
+msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page."
+msgstr "저장된 로그인, 카드, 생성된 비밀번호를 페이지의 드롭다운에서 제공합니다."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#~ msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page. When off, copy from the vault instead."
+#~ msgstr "저장된 로그인, 카드, 생성된 비밀번호를 페이지의 드롭다운에 제공합니다. 꺼져 있으면 보관함에서 복사합니다."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
@@ -4647,8 +4692,12 @@ msgid "Save {modeLabel}"
 msgstr "{modeLabel} 저장"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
-msgid "Save a .kdbx you can open in KeePassXC or any KeePass app, under a password you pick."
-msgstr "KeePassXC 또는 모든 KeePass 앱에서 열 수 있는 .kdbx 파일을 선택한 비밀번호로 저장합니다."
+#~ msgid "Save a .kdbx you can open in KeePassXC or any KeePass app, under a password you pick."
+#~ msgstr "KeePassXC 또는 모든 KeePass 앱에서 열 수 있는 .kdbx 파일을 선택한 비밀번호로 저장합니다."
+
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
+msgid "Save a .kdbx you can open in KeePassXC or any KeePass app."
+msgstr "KeePassXC 또는 모든 KeePass 앱에서 열 수 있는 .kdbx 파일을 저장합니다."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Save a card"
@@ -4975,12 +5024,16 @@ msgid "Show {0} in large type"
 msgstr "{0} 크게 보기"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Show a save / update card in the corner of the page when you sign in with credentials Bramble doesn't have."
-msgstr "Bramble에 없는 자격 증명으로 로그인할 때 페이지 모서리에 저장/업데이트 카드를 표시합니다."
+#~ msgid "Show a save / update card in the corner of the page when you sign in with credentials Bramble doesn't have."
+#~ msgstr "Bramble에 없는 자격 증명으로 로그인할 때 페이지 모서리에 저장/업데이트 카드를 표시합니다."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Show a save / update card in the corner of the page when you sign in with credentials Vault doesn't have."
 #~ msgstr "보관함에 없는 자격 증명으로 로그인할 때 페이지 모서리에 저장/업데이트 카드를 표시합니다."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Show a save/update card in the corner of the page when you sign in with unsaved credentials."
+msgstr "저장되지 않은 로그인 정보로 로그인하면 페이지 모서리에 저장/업데이트 카드를 표시합니다."
 
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
@@ -5260,6 +5313,10 @@ msgstr "지원"
 #: packages/core/src/app/components/SupportCard.tsx
 msgid "Support Bramble"
 msgstr "Bramble 후원하기"
+
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
+msgid "Supported: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
+msgstr "지원 대상: 1Password, Bitwarden, KeePass, Proton Pass, Apple, Google"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Symbols to use"
@@ -5941,8 +5998,8 @@ msgid "This vault syncs with the desktop app."
 msgstr "이 보관함은 데스크톱 앱과 동기화됩니다."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
-msgid "This vault's colors, and light or dark mode"
-msgstr "이 보관함의 색상 및 라이트/다크 모드"
+#~ msgid "This vault's colors, and light or dark mode"
+#~ msgstr "이 보관함의 색상 및 라이트/다크 모드"
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "This vault's entries didn't copy into the desktop's vault. They are still in the old vault."
@@ -6172,8 +6229,13 @@ msgstr "마스터 비밀번호 켜기"
 
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid "Turns off the browser's own password manager"
-msgstr "브라우저의 자체 비밀번호 관리자를 끕니다."
+msgid "Turns off the browser's built-in password manager"
+msgstr "브라우저 내장 비밀번호 관리자를 끕니다"
+
+#: packages/core/src/app/components/DefaultManagerCard.tsx
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#~ msgid "Turns off the browser's own password manager"
+#~ msgstr "브라우저의 자체 비밀번호 관리자를 끕니다."
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Turtle"
@@ -6501,6 +6563,10 @@ msgstr "이 컴퓨터의 Bramble 데스크톱 앱에서 보관함을 사용하�
 msgid "Use this account"
 msgstr "이 계정 사용"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Use this in case of a lost or stolen device. Rotating your key protects you from leaking your future vault data."
+msgstr "기기를 분실하거나 도난당했을 때 사용하십시오. 키를 교체하면 향후 보관함 데이터가 유출되는 것을 방지할 수 있습니다."
+
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Use this one"
 msgstr "이 항목 사용"
@@ -6739,8 +6805,8 @@ msgstr "단어"
 #~ msgstr "단어는 소리 내어 읽기 쉽고 문자는 더 짧습니다."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "Words are easier to read aloud; characters are shorter. A site name, like github@ for GitHub, shows where you used an address, to anyone who sees it."
-msgstr "단어는 소리 내어 읽기가 더 쉽고 문자는 더 짧습니다. GitHub의 경우 github@과 같은 사이트 이름은 이를 확인하는 모든 사람에게 주소를 사용한 곳을 보여 줍니다."
+#~ msgid "Words are easier to read aloud; characters are shorter. A site name, like github@ for GitHub, shows where you used an address, to anyone who sees it."
+#~ msgstr "단어는 소리 내어 읽기가 더 쉽고 문자는 더 짧습니다. GitHub의 경우 github@과 같은 사이트 이름은 이를 확인하는 모든 사람에게 주소를 사용한 곳을 보여 줍니다."
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Working…"
