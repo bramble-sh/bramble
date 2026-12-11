@@ -1386,9 +1386,9 @@ therefore selectable, not clickable.
 The menu item emits an event and the webview does the work, because the webview already owns the
 updater adapter, the dialog copy and the progress UI; a second implementation in Rust would be a
 second answer to "is there an update" that could disagree. A check from the menu differs from the
-launch prompt in two ways: it ignores the dismissed version, since asking again is the point, and
+unasked one in two ways: it ignores the dismissed version, since asking again is the point, and
 it always answers — "Bramble is up to date" when there is nothing, and the error when the check
-fails. On launch those are silent, because nobody asked.
+fails. Unasked, those are silent.
 
 **Being told an update exists.** Settings has a Check button, but a manual check is only found by
 someone who already suspects there is something to find, which is the wrong assumption for a
@@ -1396,6 +1396,13 @@ security fix. So `updates-prompt.ts` asks once, five seconds after launch, in a 
 enough to stay out of the way of unlocking, still plainly part of opening the app. Declining
 records the version, so the same one is never offered twice and the prompt does not train people to
 dismiss it unread.
+
+Launch alone is not enough, because closing the window leaves the app running for weeks. The check
+also runs on the shell's five-minute tick (the one backups use, since a hidden webview's timers are
+throttled), and goes to the network only when the saved time of the last one is a day old, or an hour
+after a failure. Launch follows the same limit: on Wayland every reopen is a fresh page. An update
+found while the window is not in front is held until it is, and focusing the window only ever offers
+what is already found.
 
 Accepting routes to Settings before starting the download, because a system dialog cannot show
 progress and a password manager that goes quiet and then restarts by itself is alarming. That is

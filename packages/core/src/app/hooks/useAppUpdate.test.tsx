@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { type Platform, PlatformProvider } from "../../context/PlatformContext";
 import type { Target } from "../../flags";
 import { PrefsProvider } from "../../hooks/usePrefs";
-import { APP_STORE_URL, UPDATE_CHECK_INTERVAL_MS } from "../app-update";
+import { APP_STORE_URL, UPDATE_CHECK_INTERVAL_MS, UPDATE_RETRY_MS } from "../app-update";
 import { UpdateCard } from "../components/UpdateCard";
 import { resetAppUpdateSession, useAppUpdate } from "./useAppUpdate";
 
@@ -32,6 +32,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 	cleanup();
 });
@@ -97,10 +98,10 @@ describe("useAppUpdate", () => {
 		expect(updateLink()).toBeNull();
 	});
 
+	// No session reset between visits: the app is rarely restarted, so one session spans days.
 	it("asks at most once a day, and shows the stored result meanwhile", async () => {
 		const store = await mount("android", "0.29.0");
 		cleanup();
-		resetAppUpdateSession();
 		await mount("android", "0.29.0", store);
 		expect(fetchMock).toHaveBeenCalledOnce();
 		expect(updateLink()).not.toBeNull();
@@ -108,7 +109,6 @@ describe("useAppUpdate", () => {
 		const state = store.get("pref.appUpdate") as { checkedAt: number };
 		store.set("pref.appUpdate", { ...state, checkedAt: Date.now() - UPDATE_CHECK_INTERVAL_MS });
 		cleanup();
-		resetAppUpdateSession();
 		await mount("android", "0.29.0", store);
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
@@ -125,13 +125,17 @@ describe("useAppUpdate", () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
-	it("stays quiet offline and tries again next launch", async () => {
+	it("stays quiet offline and tries again an hour later", async () => {
 		fetchMock.mockRejectedValueOnce(new TypeError("offline"));
 		const store = await mount("android", "0.29.0");
 		expect(updateLink()).toBeNull();
 		expect(store.has("pref.appUpdate")).toBe(false);
 		cleanup();
-		resetAppUpdateSession();
+		await mount("android", "0.29.0", store);
+		expect(fetchMock).toHaveBeenCalledOnce();
+		cleanup();
+		const later = Date.now() + UPDATE_RETRY_MS;
+		vi.spyOn(Date, "now").mockReturnValue(later);
 		await mount("android", "0.29.0", store);
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 		expect(updateLink()).not.toBeNull();

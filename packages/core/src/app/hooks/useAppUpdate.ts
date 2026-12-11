@@ -14,13 +14,15 @@ export interface AppUpdateNotice extends AvailableUpdate {
 	onDismiss(): void;
 }
 
-/** One attempt per app session: the vault list remounts on every visit, and a failed check
- * (offline) waits for the next launch rather than retrying on each one. */
-let attempted = false;
+/** Outside the hook because the vault list remounts on every visit, and an app that stays in memory
+ * for weeks still has to check each day. */
+let checking = false;
+let failedAt: number | undefined;
 
 /** Test-only. */
 export function resetAppUpdateSession(): void {
-	attempted = false;
+	checking = false;
+	failedAt = undefined;
 }
 
 /**
@@ -39,12 +41,18 @@ export function useAppUpdate(): AppUpdateNotice | null {
 	state.current = prefs.appUpdate;
 
 	useEffect(() => {
-		if (!enabled || attempted || !isCheckDue(state.current, Date.now())) return;
-		attempted = true;
-		void fetchLatest(target).then(
-			(latest) => update("appUpdate", { ...state.current, checkedAt: Date.now(), latest }),
-			() => {},
-		);
+		if (!enabled || checking || !isCheckDue(state.current, Date.now(), failedAt)) return;
+		checking = true;
+		void fetchLatest(target)
+			.then(
+				(latest) => update("appUpdate", { ...state.current, checkedAt: Date.now(), latest }),
+				() => {
+					failedAt = Date.now();
+				},
+			)
+			.finally(() => {
+				checking = false;
+			});
 	}, [enabled, target, update]);
 
 	const found = enabled && current ? pendingUpdate(prefs.appUpdate, current) : null;

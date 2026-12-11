@@ -8,8 +8,11 @@ import { REPO_URL } from "./repo";
 
 const HOUR_MS = 3_600_000;
 
-/** At most one request a day, however often the app is opened. */
+/** At most one answered check a day, however often the app is opened. */
 export const UPDATE_CHECK_INTERVAL_MS = 24 * HOUR_MS;
+
+/** After a failed check, so being offline does not cost a request on every visit. */
+export const UPDATE_RETRY_MS = HOUR_MS;
 
 /** A slow network must not leave a request hanging for the life of the session. */
 const FETCH_TIMEOUT_MS = 10_000;
@@ -60,10 +63,18 @@ export function isNewer(candidate: string, current: string): boolean {
 	return false;
 }
 
-/** A `checkedAt` in the future (the clock was wrong) is due, or it would never check again. */
-export function isCheckDue(state: AppUpdateState, now: number): boolean {
-	if (state.checkedAt === undefined || state.checkedAt > now) return true;
-	return now - state.checkedAt >= UPDATE_CHECK_INTERVAL_MS;
+/** A time in the future (the clock was wrong) has passed, or it would never check again. */
+function passed(since: number | undefined, interval: number, now: number): boolean {
+	return since === undefined || since > now || now - since >= interval;
+}
+
+/** `failedAt` is this session's last failed check. Shared with the desktop's updates-prompt.ts. */
+export function isCheckDue(
+	{ checkedAt }: Pick<AppUpdateState, "checkedAt">,
+	now: number,
+	failedAt?: number,
+): boolean {
+	return passed(checkedAt, UPDATE_CHECK_INTERVAL_MS, now) && passed(failedAt, UPDATE_RETRY_MS, now);
 }
 
 /** Field by field, like normalizeReviewNudgeState: stored values may come from another build. */

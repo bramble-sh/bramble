@@ -1,6 +1,7 @@
+import { UPDATE_CHECK_INTERVAL_MS, UPDATE_RETRY_MS } from "@core/app/app-update";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// The launch-time update nudge. The download and the signature check belong to Tauri; what is
+// The unasked update nudge. The download and the signature check belong to Tauri; what is
 // under test is the decision around them, because that is where a prompt turns into a nuisance:
 // asking when there is nothing to install, asking again about a version already declined, or
 // downloading something the user did not agree to.
@@ -23,6 +24,9 @@ const h = vi.hoisted(() => ({
 	checkOnLaunch: true,
 	/** Requests to bramble.sh, which is what the toggle promises to stop. */
 	checks: 0,
+	focused: true,
+	onFocus: undefined as ((event: { payload: boolean }) => void) | undefined,
+	onProgress: undefined as ((fraction: number | null | undefined) => void) | undefined,
 }));
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({
@@ -47,6 +51,18 @@ vi.mock("@tauri-apps/api/event", () => ({
 	},
 }));
 
+vi.mock("@tauri-apps/api/window", () => ({
+	getCurrentWindow: () => ({
+		isFocused: async () => h.focused,
+		onFocusChanged: async (cb: (event: { payload: boolean }) => void) => {
+			h.onFocus = cb;
+			return () => {};
+		},
+	}),
+}));
+
+vi.mock("./backup", () => ({ TICK_EVENT: "backup://tick" }));
+
 vi.mock("./adapters/updates", () => ({
 	canSelfUpdate: () => h.selfUpdatable,
 	desktopUpdates: {
@@ -56,6 +72,10 @@ vi.mock("./adapters/updates", () => ({
 			return h.available;
 		},
 		checkOnLaunch: async () => h.checkOnLaunch,
+		onProgress: (cb: (fraction: number | null | undefined) => void) => {
+			h.onProgress = cb;
+			return () => {};
+		},
 		install: async () => {
 			h.installs++;
 		},
@@ -71,11 +91,25 @@ vi.mock("./adapters/storage", () => ({
 	},
 }));
 
-import { listenForMenuUpdateCheck, promptForUpdateOnLaunch } from "./updates-prompt";
+import { listenForMenuUpdateCheck, startUpdateChecks } from "./updates-prompt";
 
 /** Runs the scheduled offer and lets its promise chain settle. */
 async function launch(): Promise<void> {
-	promptForUpdateOnLaunch();
+	startUpdateChecks();
+	await vi.runAllTimersAsync();
+}
+
+const pass = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+/** The shell's five-minute tick. */
+async function tick(): Promise<void> {
+	h.listeners.get("backup://tick")?.();
+	await vi.runAllTimersAsync();
+}
+
+async function focus(): Promise<void> {
+	h.focused = true;
+	h.onFocus?.({ payload: true });
 	await vi.runAllTimersAsync();
 }
 
@@ -93,6 +127,7 @@ beforeEach(() => {
 	h.meta = new Map();
 	h.messages = [];
 	h.listeners = new Map();
+	h.focused = true;
 });
 
 /** Fire the menu item and let its promise chain settle. */
@@ -103,7 +138,7 @@ async function menuCheck(): Promise<void> {
 	await vi.runAllTimersAsync();
 }
 
-describe("promptForUpdateOnLaunch", () => {
+describe("startUpdateChecks", () => {
 	it("says nothing when there is no update", async () => {
 		h.available = null;
 		await launch();
@@ -144,7 +179,9 @@ describe("promptForUpdateOnLaunch", () => {
 		await launch();
 		expect(h.asked).toHaveLength(1);
 
+		pass(UPDATE_CHECK_INTERVAL_MS);
 		await launch();
+		expect(h.checks).toBe(2);
 		expect(h.asked).toHaveLength(1);
 	});
 
@@ -154,6 +191,7 @@ describe("promptForUpdateOnLaunch", () => {
 
 		h.available = { version: "1.3.0" };
 		h.accept = true;
+		pass(UPDATE_CHECK_INTERVAL_MS);
 		await launch();
 
 		expect(h.asked).toHaveLength(2);
@@ -200,7 +238,7 @@ describe("promptForUpdateOnLaunch", () => {
 	});
 
 	it("does not ask if the window closed first", async () => {
-		const cancel = promptForUpdateOnLaunch();
+		const cancel = startUpdateChecks();
 		cancel();
 		await vi.runAllTimersAsync();
 
@@ -226,6 +264,78 @@ describe("promptForUpdateOnLaunch", () => {
 
 		expect(h.checks).toBe(0);
 		expect(h.asked).toHaveLength(0);
+	});
+
+	it("checks once a day while it keeps running", async () => {
+		h.available = null;
+		await launch();
+		await tick();
+		expect(h.checks).toBe(1);
+
+		pass(UPDATE_CHECK_INTERVAL_MS);
+		await tick();
+		await tick();
+		expect(h.checks).toBe(2);
+	});
+
+	it("does not check again when reopened the same day", async () => {
+		h.available = null;
+		await launch();
+		await launch();
+		expect(h.checks).toBe(1);
+	});
+
+	it("waits an hour after a failed check", async () => {
+		h.checkFails = true;
+		await launch();
+		await tick();
+		expect(h.checks).toBe(1);
+
+		h.checkFails = false;
+		pass(UPDATE_RETRY_MS);
+		await tick();
+		expect(h.checks).toBe(2);
+		expect(h.asked).toHaveLength(1);
+	});
+
+	it("holds what it finds until the window is in front", async () => {
+		h.focused = false;
+		await launch();
+		await tick();
+		expect(h.checks).toBe(1);
+		expect(h.asked).toHaveLength(0);
+
+		await focus();
+		expect(h.asked).toHaveLength(1);
+		expect(h.checks).toBe(1);
+	});
+
+	it("checks again on the next launch if it quit before offering", async () => {
+		h.focused = false;
+		await launch();
+		h.focused = true;
+		await launch();
+		expect(h.checks).toBe(2);
+		expect(h.asked).toHaveLength(1);
+	});
+
+	it("makes no request when the window comes to the front", async () => {
+		h.available = null;
+		await launch();
+		pass(UPDATE_CHECK_INTERVAL_MS);
+		await focus();
+		expect(h.checks).toBe(1);
+	});
+
+	it("does not ask over a download already running", async () => {
+		startUpdateChecks();
+		h.onProgress?.(0.5);
+		await vi.runAllTimersAsync();
+		expect(h.asked).toHaveLength(0);
+
+		h.onProgress?.(undefined);
+		await tick();
+		expect(h.asked).toHaveLength(1);
 	});
 
 	it("still checks from the menu with the launch check off", async () => {

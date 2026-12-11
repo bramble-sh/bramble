@@ -6,9 +6,12 @@ apps cannot, so they only say a newer version exists and point at it. Code:
 
 ## What it does
 
-- Once a day at most, while the vault list is open, the app fetches
+- When the vault list appears and the last answered check is a day old, the app fetches
   `https://bramble.sh/ios/latest.json` or `https://bramble.sh/android/latest.json` (Pages Functions,
   see `website/README.md`). The request has no cookies and carries nothing from the vault or device.
+- The saved time of that check is the only timer: both systems suspend the app in the background, and
+  it can stay in memory for weeks without a fresh start. Coming to the foreground is not a trigger. A
+  failed check waits an hour, so being offline does not cost a request on every visit to the list.
 - If that version is newer than the installed one, the vault list shows a card, ahead of the
   What's new, review and default-manager cards, since an update may carry a security fix. One card
   shows at a time, and none for the rest of an open once one is closed (docs/whats-new.md).

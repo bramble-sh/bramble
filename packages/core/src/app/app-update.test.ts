@@ -8,6 +8,7 @@ import {
 	parseManifest,
 	pendingUpdate,
 	UPDATE_CHECK_INTERVAL_MS,
+	UPDATE_RETRY_MS,
 } from "./app-update";
 
 const APK = "https://github.com/bramble-sh/bramble/releases/download/0.30.0-android/b.apk";
@@ -101,6 +102,13 @@ describe("isCheckDue", () => {
 
 	it("checks when the last check is in the future", () => {
 		expect(isCheckDue({ checkedAt: 2_000 }, 1_000)).toBe(true);
+	});
+
+	it("waits an hour after a failed check", () => {
+		const now = 10 * UPDATE_CHECK_INTERVAL_MS;
+		expect(isCheckDue({}, now, now - UPDATE_RETRY_MS + 1)).toBe(false);
+		expect(isCheckDue({}, now, now - UPDATE_RETRY_MS)).toBe(true);
+		expect(isCheckDue({}, now, now + 1)).toBe(true);
 	});
 });
 

@@ -35,7 +35,7 @@ import { initMailbox } from "./sync/mailbox";
 import { initRosterSync } from "./sync/roster";
 import { endInviteOnLock } from "./sync/transport";
 import { onTotpHandoff } from "./totp-handoff";
-import { listenForMenuUpdateCheck, promptForUpdateOnLaunch } from "./updates-prompt";
+import { listenForMenuUpdateCheck, startUpdateChecks } from "./updates-prompt";
 import { installWindowShortcuts, syncTrayTheme } from "./window-chrome";
 
 // The e2e harness's bridge: dev server only, opt-in. See scripts/vite-e2e-bridge.mjs.
@@ -90,7 +90,7 @@ function Root() {
 
 	// The one nudge about a new version. Nothing else tells anyone: this app is distributed as a
 	// GitHub release, so without it a fix reaches only the people who open Settings and look.
-	useEffect(() => promptForUpdateOnLaunch(), []);
+	useEffect(() => startUpdateChecks(), []);
 
 	// The menu's "Check for Updates…", which is where people look for it rather than in Settings.
 	useEffect(() => listenForMenuUpdateCheck(), []);
