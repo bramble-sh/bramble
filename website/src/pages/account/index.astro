@@ -19,7 +19,7 @@ const MONTHS = [6, 12, 24, 36];
 
 <Layout
 	title="Your Bramble account"
-	description="Open a Bramble account and add time to the mailbox."
+	description="Open a Bramble account and activate the mailbox."
 	path="/account"
 >
 	<Header />
@@ -120,7 +120,7 @@ const MONTHS = [6, 12, 24, 36];
 							class="space-y-3 rounded-2xl border border-error bg-error/7 px-4 py-3 text-sm"
 						>
 							<p>
-								Delete this account? Paid time is lost and this can't be undone. Your vault isn't
+								Delete this account? Any active months are lost and this can't be undone. Your vault isn't
 								affected, but your devices stop syncing through the mailbox.
 							</p>
 							<p data-account="delete-refund-note" hidden>
@@ -179,7 +179,7 @@ const MONTHS = [6, 12, 24, 36];
 
 					<div class="mt-12 space-y-12">
 						<div class="space-y-4">
-							<h2 class="text-2xl">Add time</h2>
+							<h2 data-account="buy-heading" class="text-2xl">Activate</h2>
 							<fieldset class="grid grid-cols-2 gap-2 sm:grid-cols-5">
 								<legend class="sr-only">How many months</legend>
 								{

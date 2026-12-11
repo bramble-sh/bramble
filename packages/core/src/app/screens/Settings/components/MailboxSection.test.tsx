@@ -237,7 +237,7 @@ describe("the hosted mailbox's account", () => {
 			expect(document.body.textContent).not.toContain("$");
 			for (const a of document.querySelectorAll("a"))
 				expect(a.getAttribute("href") ?? "").not.toContain("bramble.sh");
-			expect(screen.queryByText("Add time")).toBeNull();
+			expect(screen.queryByText(/^(Activate|Extend)$/)).toBeNull();
 			expect(screen.queryByText("Get an account number")).toBeNull();
 			expect(screen.queryByText("Get one")).toBeNull();
 			cleanup();
@@ -308,29 +308,31 @@ describe("the hosted mailbox's account", () => {
 		expect(set).not.toHaveBeenCalled();
 	});
 
-	it("shows paid time and storage", async () => {
+	it("shows how long it's active and storage", async () => {
 		mount({ config: HOSTED, account: A, meta: paid(100) });
-		expect((await screen.findByText(/^Paid until /)).closest(".text-warning")).toBeNull();
+		expect((await screen.findByText(/^Active until /)).closest(".text-warning")).toBeNull();
 		expect(screen.getByText("12 MB of 1 GB used")).toBeTruthy();
 		expect(screen.getByText("••••• ••••• ••••• ••••• 12345")).toBeTruthy();
 	});
 
 	it("warns from 14 days out", async () => {
 		mount({ config: HOSTED, account: A, meta: paid(10) });
-		expect((await screen.findByText(/^Paid until /)).closest(".text-warning")).toBeTruthy();
-		expect(screen.getByRole("link", { name: "Add time" })).toBeTruthy();
+		expect((await screen.findByText(/^Active until /)).closest(".text-warning")).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Extend" })).toBeTruthy();
 		cleanup();
 		mount({ config: HOSTED, account: A, meta: paid(10), target: "ios" });
-		expect(await screen.findByText(/^Paid until /)).toBeTruthy();
+		expect(await screen.findByText(/^Active until /)).toBeTruthy();
 		expect(screen.queryByRole("link")).toBeNull();
 	});
 
 	it("never-paid, ended and frozen accounts say so", async () => {
 		mount({ config: HOSTED, account: A, meta: paid(0, { paidThrough: 0 }) });
-		expect(await screen.findByText("No paid time yet")).toBeTruthy();
+		expect(await screen.findByText("Not active yet")).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Activate" })).toBeTruthy();
 		cleanup();
 		mount({ config: HOSTED, account: A, meta: paid(-3) });
 		expect(await screen.findByText(/^Ended /)).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Activate" })).toBeTruthy();
 		cleanup();
 		mount({ config: HOSTED, account: A, meta: paid(100, { frozen: true }) });
 		expect(await screen.findByText("Posting is paused for this account")).toBeTruthy();
@@ -342,13 +344,13 @@ describe("the hosted mailbox's account", () => {
 		await screen.findByText("••••• ••••• ••••• ••••• 12345");
 		// Past the card's own hashing of the number, so a match would have been drawn by now.
 		await new Promise((resolve) => setTimeout(resolve, 50));
-		expect(screen.queryByText(/^Paid until /)).toBeNull();
+		expect(screen.queryByText(/^Active until /)).toBeNull();
 		expect(screen.queryByText(/ used$/)).toBeNull();
 	});
 
-	it("Add time carries the number in the fragment", async () => {
+	it("Extend carries the number in the fragment", async () => {
 		mount({ config: HOSTED, account: A, meta: paid(100) });
-		const link = await screen.findByRole("link", { name: "Add time" });
+		const link = await screen.findByRole("link", { name: "Extend" });
 		expect(link.getAttribute("href")).toBe(accountPageUrl(A));
 	});
 

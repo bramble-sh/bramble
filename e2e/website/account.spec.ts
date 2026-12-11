@@ -28,7 +28,7 @@ test.afterEach(() => {
 const callsTo = (path: string) => services.calls.filter((c) => new URL(c.url).pathname === path);
 const remembered = (page: Page) => page.evaluate(() => sessionStorage.getItem("bramble.account"));
 
-/** Open the page as an app's "Add time" does, and say the number is yours. */
+/** Open the page as an app's "Activate" or "Extend" does, and say the number is yours. */
 async function fromApp(page: Page) {
 	await page.goto(`/account/#n=${DIGITS}`);
 	await page.getByRole("button", { name: "Yes, it's mine" }).click();
@@ -71,7 +71,8 @@ test("the account and mailbox boxes are one height, with the number hidden or sh
 }) => {
 	services.status = () => ({ code: 200, body: { ...PAID, paidThrough: 0, usedBytes: 0 } });
 	await fromApp(page);
-	await expect(page.getByText("No paid time yet")).toBeVisible();
+	await expect(page.getByText("Not active yet")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Activate", exact: true })).toBeVisible();
 	const height = async (box: string) => (await page.locator(box).boundingBox())?.height;
 	const account = '.tint-card:has([data-account="number"])';
 	const mailbox = '.rounded-3xl:has([data-account="paid"])';
@@ -85,7 +86,8 @@ test("from an app, the number arrives in the fragment and leaves the address bar
 	page,
 }) => {
 	await fromApp(page);
-	await expect(page.getByText(/^Paid through /)).toBeVisible();
+	await expect(page.getByText(/^Active until /)).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Extend", exact: true })).toBeVisible();
 	expect(page.url()).not.toContain("#");
 	const [status] = callsTo("/v1/accounts/status");
 	expect(status?.headers["x-bramble-account"]?.replace(/\D/g, "")).toBe(DIGITS);
@@ -93,7 +95,7 @@ test("from an app, the number arrives in the fragment and leaves the address bar
 
 test("a double click starts one checkout", async ({ page }) => {
 	await fromApp(page);
-	await expect(page.getByText(/^Paid through /)).toBeVisible();
+	await expect(page.getByText(/^Active until /)).toBeVisible();
 	await months(page, 12).check();
 	await expect(pay(page)).toHaveText("Pay $24");
 	await pay(page).dblclick();
@@ -204,7 +206,7 @@ test("after paying, the page waits for the time to land", async ({ page }) => {
 		body: { ...PAID, paidThrough: asked++ === 0 ? before : before + 184 * DAY },
 	});
 	await page.goto("/account/paid");
-	await expect(page.getByText(/^Payment received\. Paid through /)).toBeVisible({
+	await expect(page.getByText(/^Payment received\. Active until /)).toBeVisible({
 		timeout: 15_000,
 	});
 	expect(asked).toBeGreaterThan(1);
@@ -222,7 +224,7 @@ test("after a first payment, the page shows the number again and how to add it",
 		sessionStorage.setItem("bramble.paidThrough", "0");
 	}, NUMBER);
 	await page.goto("/account/paid");
-	await expect(page.getByText(/^Payment received\. Paid through /)).toBeVisible({
+	await expect(page.getByText(/^Payment received\. Active until /)).toBeVisible({
 		timeout: 15_000,
 	});
 	await expect(page.getByText(NUMBER, { exact: true })).toBeVisible();
@@ -236,7 +238,7 @@ test("after a first payment, the page shows the number again and how to add it",
 test("cancelling at Stripe comes back to the account", async ({ page }) => {
 	await page.addInitScript((number) => sessionStorage.setItem("bramble.account", number), NUMBER);
 	await page.goto("/account/");
-	await expect(page.getByText(/^Paid through /)).toBeVisible();
+	await expect(page.getByText(/^Active until /)).toBeVisible();
 	expect(callsTo("/v1/checkout")).toHaveLength(0);
 });
 
@@ -250,7 +252,7 @@ test("Back from Stripe brings the page back with its buttons working", async ({ 
 		return { code: 502, body: { error: "payment_provider" } };
 	};
 	await fromApp(page);
-	await expect(page.getByText(/^Paid through /)).toBeVisible();
+	await expect(page.getByText(/^Active until /)).toBeVisible();
 	await payByCard(page);
 	await expect(pay(page)).toBeDisabled();
 	await expect(pay(page)).toHaveAttribute("aria-busy", "true");
@@ -310,7 +312,7 @@ test("a number from a link is shown in full and used only once confirmed", async
 	expect(await remembered(page)).toBeNull();
 	expect(callsTo("/v1/accounts/status")).toHaveLength(0);
 	await page.getByRole("button", { name: "Yes, it's mine" }).click();
-	await expect(page.getByText(/^Paid through /)).toBeVisible();
+	await expect(page.getByText(/^Active until /)).toBeVisible();
 	expect(await remembered(page)).not.toBeNull();
 });
 
@@ -323,9 +325,9 @@ test("No returns to the start, with nothing remembered", async ({ page }) => {
 
 test("the remembered number opens straight to the account", async ({ page }) => {
 	await fromApp(page);
-	await expect(page.getByText(/^Paid through /)).toBeVisible();
+	await expect(page.getByText(/^Active until /)).toBeVisible();
 	await page.goto(`/account/#n=${DIGITS}`);
-	await expect(page.getByText(/^Paid through /)).toBeVisible();
+	await expect(page.getByText(/^Active until /)).toBeVisible();
 	await expect(page.getByText("Is this your account number?")).toBeHidden();
 });
 
@@ -340,7 +342,7 @@ test("Sign out forgets the number here and deletes nothing", async ({ page }) =>
 test("Delete account asks first, and Keep it changes nothing", async ({ page }) => {
 	await fromApp(page);
 	await page.getByRole("button", { name: "Delete account" }).click();
-	await expect(page.getByText(/Delete this account\? Paid time is lost/)).toBeVisible();
+	await expect(page.getByText(/Delete this account\? Any active months are lost/)).toBeVisible();
 	await expect(page.getByText(/Your vault isn't\s+affected/)).toBeVisible();
 	expect(callsTo("/v1/accounts/delete")).toHaveLength(0);
 	await page.getByRole("button", { name: "Keep it" }).click();

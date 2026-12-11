@@ -635,6 +635,15 @@ msgstr "Número de cuenta"
 msgid "Actions"
 msgstr "Acciones"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Activate"
+msgstr "Activar"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Active until {date}"
+msgstr "Activo hasta el {date}"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Add"
@@ -771,8 +780,8 @@ msgid "Add this line to your shell profile, such as ~/.zshrc."
 msgstr "Añada esta línea al perfil de su shell, como ~/.zshrc."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-msgid "Add time"
-msgstr "Agregar tiempo"
+#~ msgid "Add time"
+#~ msgstr "Agregar tiempo"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Add URL"
@@ -1457,8 +1466,8 @@ msgid "Butterfly"
 msgstr "Mariposa"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Buy more time"
-msgstr "Comprar más tiempo"
+#~ msgid "Buy more time"
+#~ msgstr "Comprar más tiempo"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Cactus"
@@ -2895,6 +2904,11 @@ msgstr "Exportar selección (.bramble)"
 msgid "Exporting…"
 msgstr "Exportando…"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Extend"
+msgstr "Extender"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Face ID"
 msgstr "Face ID"
@@ -3823,6 +3837,10 @@ msgstr "Se ha guardado el inicio de sesión para {0}"
 msgid "Mailbox"
 msgstr "Buzón"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Mailbox active until {date}"
+msgstr "Buzón activo hasta el {date}"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Mailbox check-in: {date}"
 msgstr "Registro del buzón: {date}"
@@ -3831,17 +3849,21 @@ msgstr "Registro del buzón: {date}"
 msgid "Mailbox check-in: today"
 msgstr "Registro del buzón: hoy"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Mailbox ended {date}"
+msgstr "Buzón finalizado el {date}"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #~ msgid "Mailbox server"
 #~ msgstr "Servidor del buzón"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Mailbox time ended {date}"
-msgstr "El tiempo del buzón finalizó el {date}"
+#~ msgid "Mailbox time ended {date}"
+#~ msgstr "El tiempo del buzón finalizó el {date}"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Mailbox time ends {date}"
-msgstr "El tiempo del buzón finaliza el {date}"
+#~ msgid "Mailbox time ends {date}"
+#~ msgstr "El tiempo del buzón finaliza el {date}"
 
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 msgid "Make Bramble your default password manager"
@@ -4092,8 +4114,8 @@ msgstr "No hay inicios de sesión que coincidan."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
-msgid "No paid time yet"
-msgstr "Aún no hay tiempo pagado"
+#~ msgid "No paid time yet"
+#~ msgstr "Aún no hay tiempo pagado"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "No QR code detected. Try again, or paste the code."
@@ -4156,6 +4178,11 @@ msgstr "Ninguna de sus llaves respondió. Inténtelo de nuevo o utilice su contr
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Nostr relay URL"
 msgstr "URL del relé Nostr"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "Not active yet"
+msgstr "Aún no activo"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Not backed up yet"
@@ -4560,8 +4587,8 @@ msgstr "Otros proveedores"
 #~ msgstr "El tiempo pagado finaliza el {date}"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-msgid "Paid until {date}"
-msgstr "Pagado hasta el {date}"
+#~ msgid "Paid until {date}"
+#~ msgstr "Pagado hasta el {date}"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/Settings/components/PairAgain.tsx
@@ -7855,8 +7882,12 @@ msgid "Your browser will ask for permission to talk to the desktop app."
 msgstr "Su navegador le pedirá permiso para comunicarse con la aplicación de escritorio."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Your card couldn't be charged. Bramble tries again before your time ends."
-msgstr "No se pudo realizar el cargo a su tarjeta. Bramble lo intentará de nuevo antes de que finalice su período."
+msgid "Your card couldn't be charged. Bramble tries again before the mailbox ends."
+msgstr "No se pudo efectuar el cargo en su tarjeta. Bramble volverá a intentarlo antes de que termine el buzón."
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#~ msgid "Your card couldn't be charged. Bramble tries again before your time ends."
+#~ msgstr "No se pudo realizar el cargo a su tarjeta. Bramble lo intentará de nuevo antes de que finalice su período."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card needs attention"

@@ -635,6 +635,15 @@ msgstr "অ্যাকাউন্ট নম্বর"
 msgid "Actions"
 msgstr "অ্যাকশন"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Activate"
+msgstr "সক্রিয় করুন"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Active until {date}"
+msgstr "{date} পর্যন্ত সক্রিয়"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Add"
@@ -771,8 +780,8 @@ msgid "Add this line to your shell profile, such as ~/.zshrc."
 msgstr "আপনার শেল প্রোফাইলে এই লাইনটি যোগ করুন, যেমন ~/.zshrc।"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-msgid "Add time"
-msgstr "সময় যোগ করুন"
+#~ msgid "Add time"
+#~ msgstr "সময় যোগ করুন"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Add URL"
@@ -1453,8 +1462,8 @@ msgid "Butterfly"
 msgstr "প্রজাপতি"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Buy more time"
-msgstr "আরও সময় কিনুন"
+#~ msgid "Buy more time"
+#~ msgstr "আরও সময় কিনুন"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Cactus"
@@ -2895,6 +2904,11 @@ msgstr "সিলেক্ট করাগুলো এক্সপোর্ট 
 msgid "Exporting…"
 msgstr "এক্সপোর্ট হচ্ছে…"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Extend"
+msgstr "মেয়াদ বাড়ান"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Face ID"
 msgstr "Face ID"
@@ -3819,6 +3833,10 @@ msgstr "{0}-এর লগইন সেভ হয়েছে"
 msgid "Mailbox"
 msgstr "মেইলবক্স"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Mailbox active until {date}"
+msgstr "মেইলবক্স {date} পর্যন্ত সক্রিয়"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Mailbox check-in: {date}"
 msgstr "মেইলবক্স চেক-ইন: {date}"
@@ -3827,17 +3845,21 @@ msgstr "মেইলবক্স চেক-ইন: {date}"
 msgid "Mailbox check-in: today"
 msgstr "মেইলবক্স চেক-ইন: আজ"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Mailbox ended {date}"
+msgstr "মেইলবক্সের মেয়াদ {date} শেষ হয়েছে"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #~ msgid "Mailbox server"
 #~ msgstr "মেইলবক্স সার্ভার"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Mailbox time ended {date}"
-msgstr "মেইলবক্সের সময় শেষ হয়েছে {date}"
+#~ msgid "Mailbox time ended {date}"
+#~ msgstr "মেইলবক্সের সময় শেষ হয়েছে {date}"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Mailbox time ends {date}"
-msgstr "মেইলবক্সের সময় শেষ হবে {date}"
+#~ msgid "Mailbox time ends {date}"
+#~ msgstr "মেইলবক্সের সময় শেষ হবে {date}"
 
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 msgid "Make Bramble your default password manager"
@@ -4092,8 +4114,8 @@ msgstr "কোনো লগইন মেলেনি।"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
-msgid "No paid time yet"
-msgstr "এখনও কোনো কেনা সময় নেই"
+#~ msgid "No paid time yet"
+#~ msgstr "এখনও কোনো কেনা সময় নেই"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "No QR code detected. Try again, or paste the code."
@@ -4156,6 +4178,11 @@ msgstr "আপনার সিকিউরিটি কিগুলোর কো
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Nostr relay URL"
 msgstr "Nostr রিলে URL"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "Not active yet"
+msgstr "এখনও সক্রিয় নয়"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Not backed up yet"
@@ -4560,8 +4587,8 @@ msgstr "অন্যান্য প্রতিষ্ঠান"
 #~ msgstr "কেনা সময় শেষ হবে {date}"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-msgid "Paid until {date}"
-msgstr "{date} পর্যন্ত পরিশোধিত"
+#~ msgid "Paid until {date}"
+#~ msgstr "{date} পর্যন্ত পরিশোধিত"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/Settings/components/PairAgain.tsx
@@ -7843,8 +7870,12 @@ msgid "Your browser will ask for permission to talk to the desktop app."
 msgstr "আপনার ব্রাউজার ডেস্কটপ অ্যাপের সাথে যোগাযোগের অনুমতি চাইবে।"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Your card couldn't be charged. Bramble tries again before your time ends."
-msgstr "আপনার কার্ড থেকে চার্জ করা যায়নি। আপনার মেয়াদ শেষ হওয়ার আগে Bramble আবার চেষ্টা করবে।"
+msgid "Your card couldn't be charged. Bramble tries again before the mailbox ends."
+msgstr "আপনার কার্ডে চার্জ করা যায়নি। মেইলবক্সের মেয়াদ শেষ হওয়ার আগে Bramble আবার চেষ্টা করবে।"
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#~ msgid "Your card couldn't be charged. Bramble tries again before your time ends."
+#~ msgstr "আপনার কার্ড থেকে চার্জ করা যায়নি। আপনার মেয়াদ শেষ হওয়ার আগে Bramble আবার চেষ্টা করবে।"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card needs attention"

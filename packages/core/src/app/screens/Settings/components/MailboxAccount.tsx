@@ -164,15 +164,15 @@ function PaidLines({
 	const ending = !record.frozen && left > 0 && left <= EXPIRY_NOTICE_DAYS * DAY_MS;
 	let paid: ReactNode;
 	if (record.frozen) paid = <Trans>Posting is paused for this account</Trans>;
-	else if (record.paidThrough === 0) paid = <Trans>No paid time yet</Trans>;
+	else if (record.paidThrough === 0) paid = <Trans>Not active yet</Trans>;
 	else if (left <= 0) paid = <Trans>Ended {date}</Trans>;
 	else if (ending)
 		paid = (
 			<span className="text-warning">
-				<Trans>Paid until {date}</Trans>
+				<Trans>Active until {date}</Trans>
 			</span>
 		);
-	else paid = <Trans>Paid until {date}</Trans>;
+	else paid = <Trans>Active until {date}</Trans>;
 	const share = record.quotaBytes > 0 ? Math.min(1, record.usedBytes / record.quotaBytes) : 0;
 	return (
 		<div className="py-2.5">
@@ -216,13 +216,14 @@ export function HostedAccount({ record }: { record: AccountRecord | undefined })
 		void update("mailboxAccount", next);
 	};
 	if (!number || changing) return <NumberForm submitLabel={<Trans>Save</Trans>} onSave={save} />;
-	const addTime = purchase && (
+	const active = current && !("unknown" in current) && current.paidThrough > Date.now();
+	const buy = purchase && (
 		<a
 			href={accountPageUrl(number)}
 			{...external}
 			className={buttonClasses({ variant: "secondary", size: "sm" })}
 		>
-			<Trans>Add time</Trans>
+			{active ? <Trans>Extend</Trans> : <Trans>Activate</Trans>}
 			<ExternalLink aria-hidden className="size-3.5" />
 		</a>
 	);
@@ -236,7 +237,7 @@ export function HostedAccount({ record }: { record: AccountRecord | undefined })
 							<Trans>The mailbox doesn't recognize this account number</Trans>
 						</p>
 					) : (
-						<PaidLines record={current} action={addTime} />
+						<PaidLines record={current} action={buy} />
 					))}
 				<div className="flex items-center gap-3 py-2.5">
 					<div className="min-w-0 flex-1">

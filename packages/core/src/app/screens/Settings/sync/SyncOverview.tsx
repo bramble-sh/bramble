@@ -149,7 +149,7 @@ function useMailboxRowStatus(shown: boolean): Status | null {
 			return { tone: "attention", text: <Trans>Posting is paused for this account</Trans> };
 		}
 		if (account.paidThrough === 0) {
-			return { tone: "attention", text: <Trans>No paid time yet</Trans> };
+			return { tone: "attention", text: <Trans>Not active yet</Trans> };
 		}
 		if (left <= 0) {
 			const date = paidDate(account.paidThrough, locale);

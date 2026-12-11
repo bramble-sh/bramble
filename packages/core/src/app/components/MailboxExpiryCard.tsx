@@ -18,7 +18,7 @@ export function MailboxExpiryCard({
 	onBuy,
 }: {
 	expiry: MailboxExpiry;
-	/** Buy more time was followed. */
+	/** The link to the account page was followed. */
 	onBuy(): void;
 }) {
 	const { t } = useLingui();
@@ -82,7 +82,7 @@ export function MailboxExpiryCard({
 			)}
 			{renewal?.state === "retrying" && (
 				<p className="pr-6 text-sm">
-					<Trans>Your card couldn't be charged. Bramble tries again before your time ends.</Trans>
+					<Trans>Your card couldn't be charged. Bramble tries again before the mailbox ends.</Trans>
 				</p>
 			)}
 			{renewal?.state === "stopped" && (
@@ -92,7 +92,7 @@ export function MailboxExpiryCard({
 			)}
 			<p className="flex items-center gap-1.5 pr-6 text-sm">
 				<CalendarClock className="w-4 h-4 shrink-0 text-primary" />
-				{ended ? <Trans>Mailbox time ended {date}</Trans> : <Trans>Mailbox time ends {date}</Trans>}
+				{ended ? <Trans>Mailbox ended {date}</Trans> : <Trans>Mailbox active until {date}</Trans>}
 			</p>
 			<p className="pr-6 text-xs text-muted-foreground">
 				{ended ? (
@@ -115,8 +115,10 @@ export function MailboxExpiryCard({
 							<Trans>Save a card</Trans>
 						) : failing ? (
 							<Trans>Manage auto-renew</Trans>
+						) : ended ? (
+							<Trans>Activate</Trans>
 						) : (
-							<Trans>Buy more time</Trans>
+							<Trans>Extend</Trans>
 						)}
 						<ExternalLink className="w-3.5 h-3.5" />
 					</a>

@@ -43,7 +43,7 @@ test("off, with time to spare, its section offers it, and so does paying by card
 	page,
 }) => {
 	await open(page);
-	await expect(page.getByText("Paid through")).toBeVisible();
+	await expect(page.getByText("Active until")).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Auto-renew" })).toBeVisible();
 	await expect(autoRenew(page)).not.toBeChecked();
 	await expect(page.getByText("Auto-renew is off.", { exact: true })).toBeVisible();
@@ -68,7 +68,7 @@ test("off, its switch saves a card at Stripe without buying anything", async ({ 
 test("with 7 days or less left, it's offered only on buying by card", async ({ page }) => {
 	services.status = () => ({ code: 200, body: { ...PAID, paidThrough: Date.now() + 5 * DAY } });
 	await open(page);
-	await expect(page.getByText("Paid through")).toBeVisible();
+	await expect(page.getByText("Active until")).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Auto-renew" })).toBeHidden();
 	await expect(renewWithCard(page)).toBeVisible();
 });
@@ -136,7 +136,7 @@ test("flipping it off deletes the card, and says so", async ({ page }) => {
 for (const [state, line, button] of [
 	[
 		"retrying",
-		"Your card couldn't be charged. Bramble tries again before your paid time ends.",
+		"Your card couldn't be charged. Bramble tries again before the mailbox ends.",
 		"Use another card",
 	],
 	[

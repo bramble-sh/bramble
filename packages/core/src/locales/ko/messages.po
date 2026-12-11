@@ -556,6 +556,15 @@ msgstr "계정 번호"
 msgid "Actions"
 msgstr "작업"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Activate"
+msgstr "활성화"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Active until {date}"
+msgstr "{date}까지 활성"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Add"
@@ -692,8 +701,8 @@ msgid "Add this line to your shell profile, such as ~/.zshrc."
 msgstr "이 줄을 셸 프로필에 추가하세요(예: ~/.zshrc)."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-msgid "Add time"
-msgstr "시간 추가"
+#~ msgid "Add time"
+#~ msgstr "시간 추가"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Add URL"
@@ -1357,8 +1366,8 @@ msgid "Butterfly"
 msgstr "나비"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Buy more time"
-msgstr "시간 더 구매"
+#~ msgid "Buy more time"
+#~ msgstr "시간 더 구매"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Cactus"
@@ -2739,6 +2748,11 @@ msgstr "선택 항목 내보내기(.bramble)"
 msgid "Exporting…"
 msgstr "내보내는 중…"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Extend"
+msgstr "연장"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Face ID"
 msgstr "Face ID"
@@ -3594,6 +3608,10 @@ msgstr "{0} 로그인 저장됨"
 msgid "Mailbox"
 msgstr "메일함"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Mailbox active until {date}"
+msgstr "메일함 사용 기간: {date}까지"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Mailbox check-in: {date}"
 msgstr "메일함 체크인: {date}"
@@ -3602,17 +3620,21 @@ msgstr "메일함 체크인: {date}"
 msgid "Mailbox check-in: today"
 msgstr "메일함 체크인: 오늘"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Mailbox ended {date}"
+msgstr "메일함 사용 기간이 {date}에 종료됨"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #~ msgid "Mailbox server"
 #~ msgstr "메일함 서버"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Mailbox time ended {date}"
-msgstr "메일함 시간 종료됨 {date}"
+#~ msgid "Mailbox time ended {date}"
+#~ msgstr "메일함 시간 종료됨 {date}"
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Mailbox time ends {date}"
-msgstr "메일함 시간 종료: {date}"
+#~ msgid "Mailbox time ends {date}"
+#~ msgstr "메일함 시간 종료: {date}"
 
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 msgid "Make Bramble your default password manager"
@@ -3847,8 +3869,8 @@ msgstr "일치하는 로그인이 없습니다."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
-msgid "No paid time yet"
-msgstr "아직 유료 시간 없음"
+#~ msgid "No paid time yet"
+#~ msgstr "아직 유료 시간 없음"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "No QR code detected. Try again, or paste the code."
@@ -3911,6 +3933,11 @@ msgstr "보안 키 중 어느 것도 응답하지 않았습니다. 다시 시도
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Nostr relay URL"
 msgstr "Nostr 릴레이 URL"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+#: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+msgid "Not active yet"
+msgstr "아직 활성화되지 않음"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Not backed up yet"
@@ -4291,8 +4318,8 @@ msgstr "기타 제공업체"
 #~ msgstr "유료 시간 종료: {date}"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
-msgid "Paid until {date}"
-msgstr "{date}까지 유료"
+#~ msgid "Paid until {date}"
+#~ msgstr "{date}까지 유료"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/Settings/components/PairAgain.tsx
@@ -7425,8 +7452,12 @@ msgid "Your browser will ask for permission to talk to the desktop app."
 msgstr "브라우저가 데스크톱 앱과 통신하기 위한 권한을 요청합니다."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
-msgid "Your card couldn't be charged. Bramble tries again before your time ends."
-msgstr "카드를 청구할 수 없었습니다. Bramble이 이용 기간이 끝나기 전에 다시 시도합니다."
+msgid "Your card couldn't be charged. Bramble tries again before the mailbox ends."
+msgstr "카드 결제에 실패했습니다. Bramble이 메일함 종료 전에 다시 시도합니다."
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#~ msgid "Your card couldn't be charged. Bramble tries again before your time ends."
+#~ msgstr "카드를 청구할 수 없었습니다. Bramble이 이용 기간이 끝나기 전에 다시 시도합니다."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your card needs attention"

@@ -113,13 +113,13 @@ const faqs: {
 	},
 	{
 		id: "time-runs-out",
-		q: "What happens when my time runs out?",
-		a: "Nothing is lost. From 14 days before the end, Bramble tells you on the vault list. Once the time ends, your devices still collect whatever is waiting for them. They just stop leaving new changes there, and go back to syncing when they're online together.",
+		q: "What happens when my mailbox ends?",
+		a: "Nothing is lost. From 14 days before the end, Bramble tells you on the vault list. Once it ends, your devices still collect whatever is waiting for them. They just stop leaving new changes there, and go back to syncing when they're online together.",
 	},
 	{
 		id: "auto-renew",
 		q: "Does it renew on its own?",
-		a: "Only if you turn auto-renew on. It's a switch on the account page, off by default, and for cards only. With it on, Stripe keeps your card and we keep a link between it and your account until you turn it off. Each renewal buys the months you chose, 7 days before your time ends. Refunded before the time it buys begins, it comes back in full, and a refund turns auto-renew off.",
+		a: "Only if you turn auto-renew on. It's a switch on the account page, off by default, and for cards only. With it on, Stripe keeps your card and we keep a link between it and your account until you turn it off. Each renewal buys the months you chose, 7 days before the mailbox ends. Refunded before those months begin, it comes back in full, and a refund turns auto-renew off.",
 	},
 	{
 		id: "refund",
@@ -129,12 +129,12 @@ const faqs: {
 	{
 		id: "iphone",
 		q: "Does it work on iPhone and iPad?",
-		a: "Yes. The iPhone and iPad app doesn't sell time, so buy it here on the website, then enter your account number in the app.",
+		a: "Yes. The iPhone and iPad app doesn't sell the mailbox, so buy it here on the website, then enter your account number in the app.",
 	},
 	{
 		id: "set-up",
 		q: "How do I set it up?",
-		a: "Your vault needs to sync between two or more devices first. Then create an account, add time, and enter the number in Bramble under Settings, Sync, Mailbox. Your other devices pick it up on their own.",
+		a: "Your vault needs to sync between two or more devices first. Then create an account, activate the mailbox, and enter the number in Bramble under Settings, Sync, Mailbox. Your other devices pick it up on their own.",
 		link: { href: GUIDE, label: "The setup guide has every step." },
 	},
 ];
@@ -274,7 +274,7 @@ const faqs: {
 					</h2>
 					<p class="mt-5 max-w-xl text-muted-foreground text-pretty">
 						One stamp a month, bought {MIN_MONTHS} to {MAX_MONTHS} months at a time. You pay up
-						front, and when the time runs out nothing is lost: your devices collect what's waiting,
+						front, and when the months run out nothing is lost: your devices collect what's waiting,
 						then go back to syncing when they're on together.
 					</p>
 					<Fragment slot="after">
@@ -387,8 +387,8 @@ const faqs: {
 			<div class="mx-auto max-w-3xl px-4 text-center sm:px-6">
 				<h2 class="mbx-h2">Put a mailbox between your devices.</h2>
 				<p class="mx-auto mt-4 max-w-xl text-muted-foreground text-pretty">
-					Create an account, add time, and enter the number in Bramble. Your other devices pick it
-					up on their own.
+					Create an account, activate the mailbox, and enter the number in Bramble. Your other
+					devices pick it up on their own.
 				</p>
 				<div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
 					<Button href="/account" size="lg">Get a mailbox</Button>

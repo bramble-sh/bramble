@@ -60,9 +60,9 @@ export const dateOf = (ms: number): string =>
 /** The paid-time line, worded as the app words it. */
 export function paidLine(status: AccountStatusResponse, now = Date.now()): string {
 	if (status.frozen) return "Posting is paused for this account";
-	if (status.paidThrough === 0) return "No paid time yet";
-	if (status.paidThrough <= now) return `Paid time ended ${dateOf(status.paidThrough)}`;
-	return `Paid through ${dateOf(status.paidThrough)}`;
+	if (status.paidThrough === 0) return "Not active yet";
+	if (status.paidThrough <= now) return `Ended ${dateOf(status.paidThrough)}`;
+	return `Active until ${dateOf(status.paidThrough)}`;
 }
 
 const DAY_MS = 86_400_000;
@@ -77,7 +77,7 @@ export function renewalLine(renewal: RenewalStatus, paidThrough: number, now = D
 		case "pending":
 			return "Waiting for your card. Finish saving it at Stripe, or turn auto-renew off.";
 		case "retrying":
-			return "Your card couldn't be charged. Bramble tries again before your paid time ends.";
+			return "Your card couldn't be charged. Bramble tries again before the mailbox ends.";
 		case "needs_card":
 			return "Your card needs attention: your bank wants to confirm it, or it no longer works. Save a card to renew.";
 		case "on": {
@@ -174,6 +174,7 @@ export function start(
 			paidThrough = status.paidThrough;
 			paintRenewal();
 			part("paid").textContent = paidLine(status);
+			part("buy-heading").textContent = status.paidThrough > Date.now() ? "Extend" : "Activate";
 			part("used").textContent = usedLine(status);
 			part("used-bar").style.width = `${usedShare(status) * 100}%`;
 			// Nothing to show before any time is bought.
@@ -182,6 +183,7 @@ export function start(
 		} catch (err) {
 			part("paid").textContent = "";
 			part("storage").hidden = true;
+			part("buy-heading").textContent = "Activate or extend";
 			showError(messageFor(err));
 		}
 	}

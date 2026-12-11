@@ -30,7 +30,7 @@ export async function waitForTime(
 			const status = await api.status(number);
 			if (status.paidThrough > before) {
 				sessionStorage.removeItem(PAID_THROUGH_KEY);
-				message.textContent = `Payment received. Paid through ${dateOf(status.paidThrough)}.`;
+				message.textContent = `Payment received. Active until ${dateOf(status.paidThrough)}.`;
 				return;
 			}
 		} catch {
@@ -42,8 +42,8 @@ export async function waitForTime(
 	// A crypto payment returns here once it's seen, and its time lands when it confirms.
 	message.textContent =
 		new URLSearchParams(location.search).get("via") === "crypto"
-			? "Payment received. Your time shows up once the payment confirms, which can take up to an hour."
-			: "Payment received. Your time will show up in a few minutes.";
+			? "Payment received. Your account updates once the payment confirms, which can take up to an hour."
+			: "Payment received. Your account will update in a few minutes.";
 }
 
 /** The number and what to do with it: on a first payment, how to add it in Bramble. */
