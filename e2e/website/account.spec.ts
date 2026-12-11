@@ -66,6 +66,21 @@ test("a new account is created behind the check, shown once, and bought", async 
 	expect(typeof body.altcha).toBe("string");
 });
 
+test("the account and mailbox boxes are one height, with the number hidden or shown", async ({
+	page,
+}) => {
+	services.status = () => ({ code: 200, body: { ...PAID, paidThrough: 0, usedBytes: 0 } });
+	await fromApp(page);
+	await expect(page.getByText("No paid time yet")).toBeVisible();
+	const height = async (box: string) => (await page.locator(box).boundingBox())?.height;
+	const account = '.tint-card:has([data-account="number"])';
+	const mailbox = '.rounded-3xl:has([data-account="paid"])';
+	expect(await height(mailbox)).toBe(await height(account));
+	await page.getByRole("button", { name: "Show", exact: true }).click();
+	await expect(page.locator('[data-account="number"]')).toHaveText(NUMBER);
+	expect(await height(mailbox)).toBe(await height(account));
+});
+
 test("from an app, the number arrives in the fragment and leaves the address bar", async ({
 	page,
 }) => {

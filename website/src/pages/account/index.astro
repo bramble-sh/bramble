@@ -92,9 +92,9 @@ const MONTHS = [6, 12, 24, 36];
 			<section
 				data-account="account"
 				hidden
-				class="mt-11 grid items-start gap-10 lg:grid-cols-[22rem_1fr]"
+				class="columns mt-11 grid items-start gap-10 lg:grid-cols-[22rem_1fr]"
 			>
-				<div class="space-y-4">
+				<div>
 					<div class="tint-card space-y-4 p-7">
 						<div class="flex items-center justify-between gap-2">
 							<span class={label}>Account number</span>
@@ -109,32 +109,34 @@ const MONTHS = [6, 12, 24, 36];
 							it can't be recovered. Then add it in Bramble: Settings, Sync, Mailbox.
 						</p>
 					</div>
-					<div class="flex flex-wrap items-center gap-1 px-1">
-						<Button data-account="sign-out" type="button" variant="ghost" size="sm">Sign out</Button>
-						<Button data-account="delete" type="button" variant="ghost" size="sm">Delete account</Button>
-					</div>
-					<div
-						data-account="delete-confirm"
-						hidden
-						class="space-y-3 rounded-2xl border border-error bg-error/7 px-4 py-3 text-sm"
-					>
-						<p>
-							Delete this account? Paid time is lost and this can't be undone. Your vault isn't
-							affected, but your devices stop syncing through the mailbox.
-						</p>
-						<p data-account="delete-refund-note" hidden>
-							Deleting doesn't refund anything. Refund your purchases first if you want the money back.
-						</p>
-						<div class="flex flex-wrap items-center gap-2">
-							<Button data-account="delete-yes" type="button" size="sm" variant="error">
-								Yes, delete
-							</Button>
-							<Button data-account="delete-keep" type="button" size="sm" variant="ghost">Keep it</Button>
+					<div class="mt-4 space-y-4">
+						<div class="flex flex-wrap items-center gap-1 px-1">
+							<Button data-account="sign-out" type="button" variant="ghost" size="sm">Sign out</Button>
+							<Button data-account="delete" type="button" variant="ghost" size="sm">Delete account</Button>
+						</div>
+						<div
+							data-account="delete-confirm"
+							hidden
+							class="space-y-3 rounded-2xl border border-error bg-error/7 px-4 py-3 text-sm"
+						>
+							<p>
+								Delete this account? Paid time is lost and this can't be undone. Your vault isn't
+								affected, but your devices stop syncing through the mailbox.
+							</p>
+							<p data-account="delete-refund-note" hidden>
+								Deleting doesn't refund anything. Refund your purchases first if you want the money back.
+							</p>
+							<div class="flex flex-wrap items-center gap-2">
+								<Button data-account="delete-yes" type="button" size="sm" variant="error">
+									Yes, delete
+								</Button>
+								<Button data-account="delete-keep" type="button" size="sm" variant="ghost">Keep it</Button>
+							</div>
 						</div>
 					</div>
 				</div>
 
-				<div class="space-y-12">
+				<div>
 					<div class="space-y-5 rounded-3xl border bg-background p-7">
 						<span class={label}>Mailbox</span>
 						<div class="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
@@ -175,124 +177,126 @@ const MONTHS = [6, 12, 24, 36];
 						</div>
 					</div>
 
-					<div class="space-y-4">
-						<h2 class="text-2xl">Add time</h2>
-						<fieldset class="grid grid-cols-2 gap-2 sm:grid-cols-5">
-							<legend class="sr-only">How many months</legend>
-							{
-								MONTHS.map((m) => (
-									<label class="choice relative flex-col py-3.5">
-										<input type="radio" name="months" value={m} checked={m === MIN_MONTHS} class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
-										<span class="font-semibold">{m} months</span>
-										<span class="text-sm text-muted-foreground">${m * PRICE_PER_MONTH}</span>
-									</label>
-								))
-							}
-							<label class="choice relative flex-col py-3.5">
-								<input type="radio" name="months" value="other" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
-								<span class="font-semibold">Other</span>
-								<span class="text-sm text-muted-foreground">{MIN_MONTHS} to {MAX_MONTHS}</span>
+					<div class="mt-12 space-y-12">
+						<div class="space-y-4">
+							<h2 class="text-2xl">Add time</h2>
+							<fieldset class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+								<legend class="sr-only">How many months</legend>
+								{
+									MONTHS.map((m) => (
+										<label class="choice relative flex-col py-3.5">
+											<input type="radio" name="months" value={m} checked={m === MIN_MONTHS} class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
+											<span class="font-semibold">{m} months</span>
+											<span class="text-sm text-muted-foreground">${m * PRICE_PER_MONTH}</span>
+										</label>
+									))
+								}
+								<label class="choice relative flex-col py-3.5">
+									<input type="radio" name="months" value="other" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
+									<span class="font-semibold">Other</span>
+									<span class="text-sm text-muted-foreground">{MIN_MONTHS} to {MAX_MONTHS}</span>
+								</label>
+							</fieldset>
+							<div data-account="other-months" hidden class="space-y-1">
+								<label for="months" class="block text-sm font-medium">Months</label>
+								<input
+									id="months"
+									data-account="months"
+									type="number"
+									inputmode="numeric"
+									min={MIN_MONTHS}
+									max={MAX_MONTHS}
+									step="1"
+									value="9"
+									class:list={[box, "w-28"]}
+								/>
+								<p data-account="months-error" hidden class="text-sm text-error">
+									Choose {MIN_MONTHS} to {MAX_MONTHS} months.
+								</p>
+							</div>
+
+							<!-- Three ways to pay, each the same weight. Bitcoin and Monero are behind a flag: until
+							     they launch, a card is the only way and the choice isn't shown. -->
+							<fieldset data-ff="crypto" class="grid grid-cols-3 gap-2">
+								<legend class="sr-only">Pay with</legend>
+								<label class="choice relative gap-2 py-3">
+									<input type="radio" name="method" value="card" checked class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
+									<CreditCard aria-hidden="true" class="size-5" /><span class="font-semibold">Card</span>
+								</label>
+								<label class="choice relative gap-2 py-3">
+									<input type="radio" name="method" value="bitcoin" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
+									<CurrencyBitcoin aria-hidden="true" class="size-5" /><span class="font-semibold"
+										>Bitcoin</span
+									>
+								</label>
+								<label class="choice relative gap-2 py-3">
+									<input type="radio" name="method" value="monero" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
+									<CurrencyMonero aria-hidden="true" class="size-5" /><span class="font-semibold"
+										>Monero</span
+									>
+								</label>
+							</fieldset>
+
+							<!-- Cards only, and only while auto-renew is off: it's managed above once it's on. -->
+							<label data-account="renew-row" class="flex w-fit items-center gap-2.5 text-sm">
+								<input
+									type="checkbox"
+									data-account="renew"
+									class="size-4.5 rounded-md border-input-border text-tint-ink focus:ring-tint-ink"
+								/>
+								Renew automatically
 							</label>
-						</fieldset>
-						<div data-account="other-months" hidden class="space-y-1">
-							<label for="months" class="block text-sm font-medium">Months</label>
-							<input
-								id="months"
-								data-account="months"
-								type="number"
-								inputmode="numeric"
-								min={MIN_MONTHS}
-								max={MAX_MONTHS}
-								step="1"
-								value="9"
-								class:list={[box, "w-28"]}
-							/>
-							<p data-account="months-error" hidden class="text-sm text-error">
-								Choose {MIN_MONTHS} to {MAX_MONTHS} months.
+
+							<!-- A coin's checkout can't ask for an address, so the tax comes from where the buyer
+							     says they live. -->
+							<div data-account="where" hidden class="grid gap-2 sm:grid-cols-2">
+								<div class="space-y-1">
+									<label for="country" class="block text-sm font-medium">Country</label>
+									<select id="country" data-account="country" class={field}>
+										<option value="">Choose your country</option>
+									</select>
+								</div>
+								<div data-account="province-field" hidden class="space-y-1">
+									<label for="province" class="block text-sm font-medium">Province or territory</label>
+									<select id="province" data-account="province" class={field}>
+										<option value="">Choose your province or territory</option>
+									</select>
+								</div>
+							</div>
+
+							<Button data-account="pay" type="button" class:list={[tint, "w-full"]}>Pay $12</Button>
+							<p data-account="card-note" class="text-sm text-muted-foreground">
+								Plus tax where it applies. A card purchase can be refunded within 14 days, less the days
+								since you bought it.
+							</p>
+							<p data-account="coin-note" hidden class="text-sm text-muted-foreground">
+								Your country decides the tax. A Bitcoin or Monero payment can't be refunded.
 							</p>
 						</div>
 
-						<!-- Three ways to pay, each the same weight. Bitcoin and Monero are behind a flag: until
-						     they launch, a card is the only way and the choice isn't shown. -->
-						<fieldset data-ff="crypto" class="grid grid-cols-3 gap-2">
-							<legend class="sr-only">Pay with</legend>
-							<label class="choice relative gap-2 py-3">
-								<input type="radio" name="method" value="card" checked class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
-								<CreditCard aria-hidden="true" class="size-5" /><span class="font-semibold">Card</span>
-							</label>
-							<label class="choice relative gap-2 py-3">
-								<input type="radio" name="method" value="bitcoin" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
-								<CurrencyBitcoin aria-hidden="true" class="size-5" /><span class="font-semibold"
-									>Bitcoin</span
-								>
-							</label>
-							<label class="choice relative gap-2 py-3">
-								<input type="radio" name="method" value="monero" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
-								<CurrencyMonero aria-hidden="true" class="size-5" /><span class="font-semibold"
-									>Monero</span
-								>
-							</label>
-						</fieldset>
-
-						<!-- Cards only, and only while auto-renew is off: it's managed above once it's on. -->
-						<label data-account="renew-row" class="flex w-fit items-center gap-2.5 text-sm">
-							<input
-								type="checkbox"
-								data-account="renew"
-								class="size-4.5 rounded-md border-input-border text-tint-ink focus:ring-tint-ink"
-							/>
-							Renew automatically
-						</label>
-
-						<!-- A coin's checkout can't ask for an address, so the tax comes from where the buyer
-						     says they live. -->
-						<div data-account="where" hidden class="grid gap-2 sm:grid-cols-2">
-							<div class="space-y-1">
-								<label for="country" class="block text-sm font-medium">Country</label>
-								<select id="country" data-account="country" class={field}>
-									<option value="">Choose your country</option>
-								</select>
-							</div>
-							<div data-account="province-field" hidden class="space-y-1">
-								<label for="province" class="block text-sm font-medium">Province or territory</label>
-								<select id="province" data-account="province" class={field}>
-									<option value="">Choose your province or territory</option>
-								</select>
-							</div>
-						</div>
-
-						<Button data-account="pay" type="button" class:list={[tint, "w-full"]}>Pay $12</Button>
-						<p data-account="card-note" class="text-sm text-muted-foreground">
-							Plus tax where it applies. A card purchase can be refunded within 14 days, less the days
-							since you bought it.
-						</p>
-						<p data-account="coin-note" hidden class="text-sm text-muted-foreground">
-							Your country decides the tax. A Bitcoin or Monero payment can't be refunded.
-						</p>
-					</div>
-
-					<div class="space-y-4">
-						<h2 class="text-2xl">Purchases</h2>
-						<p data-account="refund-message" hidden class="text-sm"></p>
-						<p data-account="no-purchases" hidden class="text-sm text-muted-foreground">
-							Nothing to refund. Purchases can be refunded for 14 days.
-						</p>
-						<ul data-account="purchases" class="divide-y border-y empty:hidden"></ul>
-						<template data-account="purchase-row">
-							<li class="py-3">
-								<div class="flex flex-wrap items-center gap-3">
-									<span data-row="label" class="grow"></span>
-									<Button data-row="refund" type="button" size="sm" variant="outline">Refund</Button>
-									<span data-row="confirm" hidden class="basis-full">
-										<span class="flex flex-wrap items-center gap-2">
-											<span data-row="question" class="text-sm"></span>
-											<Button data-row="yes" type="button" size="sm" variant="error">Yes, refund</Button>
-											<Button data-row="keep" type="button" size="sm" variant="ghost">Keep it</Button>
+						<div class="space-y-4">
+							<h2 class="text-2xl">Purchases</h2>
+							<p data-account="refund-message" hidden class="text-sm"></p>
+							<p data-account="no-purchases" hidden class="text-sm text-muted-foreground">
+								Nothing to refund. Purchases can be refunded for 14 days.
+							</p>
+							<ul data-account="purchases" class="divide-y border-y empty:hidden"></ul>
+							<template data-account="purchase-row">
+								<li class="py-3">
+									<div class="flex flex-wrap items-center gap-3">
+										<span data-row="label" class="grow"></span>
+										<Button data-row="refund" type="button" size="sm" variant="outline">Refund</Button>
+										<span data-row="confirm" hidden class="basis-full">
+											<span class="flex flex-wrap items-center gap-2">
+												<span data-row="question" class="text-sm"></span>
+												<Button data-row="yes" type="button" size="sm" variant="error">Yes, refund</Button>
+												<Button data-row="keep" type="button" size="sm" variant="ghost">Keep it</Button>
+											</span>
 										</span>
-									</span>
-								</div>
-							</li>
-						</template>
+									</div>
+								</li>
+							</template>
+						</div>
 					</div>
 				</div>
 			</section>
@@ -323,6 +327,22 @@ const MONTHS = [6, 12, 24, 36];
 	:global(.dark) .tint-card {
 		background: color-mix(in oklab, var(--tint) 16%, var(--background));
 		border-color: color-mix(in oklab, var(--tint) 22%, transparent);
+	}
+	/* Side by side, the account and mailbox boxes are one height, unless the note on a new number or
+	   auto-renew makes one much taller: the other would be mostly empty. */
+	@media (min-width: 64rem) {
+		.columns:not(
+				:has([data-account="created"]:not([hidden]), [data-account="renewal-body"]:not([hidden]))
+			) {
+			grid-template-rows: auto 1fr;
+			align-items: stretch;
+			row-gap: 0;
+			& > div {
+				display: grid;
+				grid-row: span 2;
+				grid-template-rows: subgrid;
+			}
+		}
 	}
 	/* A radio drawn as a tile; the chosen one takes the tint. */
 	.choice {
