@@ -684,7 +684,8 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 					{
 						id,
 						...data,
-						createdAt: data.createdAt ?? hlc.wall,
+						createdAt:
+							data.createdAt ?? (opts.ownVault ? undefined : (data.lastUsedAt ?? hlc.wall)),
 						updatedAt: data.updatedAt ?? hlc.wall,
 					},
 					undefined,
@@ -761,8 +762,8 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 								{
 									id,
 									...valid,
-									// Preserve create time (backfill legacy) and last-used across the edit.
-									createdAt: prev?.createdAt ?? valid.createdAt ?? hlc.wall,
+									// Unknown stays unknown: an old entry's first edit isn't the day it was added.
+									createdAt: prev?.createdAt ?? valid.createdAt,
 									updatedAt: hlc.wall,
 									lastUsedAt: valid.lastUsedAt ?? prev?.lastUsedAt,
 								},
@@ -816,7 +817,7 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 					{
 						id,
 						...valid,
-						createdAt: prev.createdAt ?? valid.createdAt ?? hlc.wall,
+						createdAt: prev.createdAt ?? valid.createdAt,
 						updatedAt: hlc.wall,
 						lastUsedAt: valid.lastUsedAt ?? prev.lastUsedAt,
 					},

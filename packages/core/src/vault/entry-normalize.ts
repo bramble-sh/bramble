@@ -168,6 +168,11 @@ export function normalizeEntryData(raw: Record<string, unknown>): EntryData {
 		const at = candidate[key];
 		if (typeof at === "number") candidate[key] = undoEpochShift(at);
 	}
+	// Earlier builds dated an undated entry from its first edit, or its move to another vault.
+	const { createdAt, lastUsedAt } = candidate;
+	if (typeof createdAt === "number" && typeof lastUsedAt === "number" && lastUsedAt < createdAt) {
+		candidate.createdAt = lastUsedAt;
+	}
 	if (Array.isArray(candidate.passkeys)) {
 		candidate.passkeys = candidate.passkeys.map((p: unknown) =>
 			p && typeof p === "object" && "createdAt" in p && typeof p.createdAt === "number"

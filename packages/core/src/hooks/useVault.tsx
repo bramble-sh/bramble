@@ -126,7 +126,7 @@ interface BaseEntryData {
 	name: string;
 	notes?: string;
 	customFields?: CustomField[];
-	/** Epoch ms the entry was created; backfilled on next edit for legacy entries. */
+	/** Epoch ms the entry was created; absent on entries older than this field. */
 	createdAt?: number;
 	/** Epoch ms of the last edit (not bumped by a use). */
 	updatedAt?: number;

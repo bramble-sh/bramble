@@ -244,6 +244,16 @@ describe("createEntryMutations", () => {
 		expect(e.lastUsedAt).toBe(1000);
 	});
 
+	it("update leaves an entry from before dates were kept without a createdAt, not as just added", async () => {
+		const h = harness(() => 5000);
+		const added = await h.mutations.add(empty(), login("a"));
+		const { createdAt: _createdAt, ...undated } = added.entries[0]!;
+		const legacy = { ...added, entries: [undated] };
+		const next = await h.mutations.update(legacy, undated.id, login("a2"));
+		expect(next.entries[0]?.name).toBe("a2");
+		expect(next.entries[0]?.createdAt).toBeUndefined();
+	});
+
 	it("touch bumps lastUsedAt without changing updatedAt", async () => {
 		let t = 1000;
 		const h = harness(() => t);
@@ -504,6 +514,14 @@ describe("createEntryMutations", () => {
 				ownVault: true,
 			});
 			expect(historyOf(next.entries[0])).toEqual(["old-0", "old-1"]);
+		});
+
+		it("dates an undated entry from a file, but not one moving between the user's own vaults", async () => {
+			const { mutations } = harness(() => 5000);
+			const fromFile = await mutations.importMany(empty(), [login("a")]);
+			expect(fromFile.entries[0]?.createdAt).toBe(5000);
+			const moved = await mutations.importMany(empty(), [login("a")], [], { ownVault: true });
+			expect(moved.entries[0]?.createdAt).toBeUndefined();
 		});
 
 		it("still holds it to the cap", async () => {

@@ -121,6 +121,30 @@ describe("normalizeEntryData: dates counted from 2001", () => {
 	});
 });
 
+// Builds before this stamped an undated entry's first edit, or its move to another vault, as the
+// day it was created.
+describe("normalizeEntryData: created after it was used", () => {
+	const note = (dates: { createdAt?: number; lastUsedAt?: number }) => ({
+		type: "note",
+		name: "Wifi",
+		content: "x",
+		...dates,
+	});
+
+	it("takes the last use as the latest it can have been created", () => {
+		expect(normalizeEntryData(note({ createdAt: 900, lastUsedAt: 200 })).createdAt).toBe(200);
+	});
+
+	it("leaves a date the last use doesn't rule out", () => {
+		expect(normalizeEntryData(note({ createdAt: 200, lastUsedAt: 900 })).createdAt).toBe(200);
+		expect(normalizeEntryData(note({ createdAt: 900 })).createdAt).toBe(900);
+	});
+
+	it("doesn't date an entry that has no created date", () => {
+		expect(normalizeEntryData(note({ lastUsedAt: 200 })).createdAt).toBeUndefined();
+	});
+});
+
 describe("normalizeEntryData — Zod tripwire", () => {
 	let consoleError: ReturnType<typeof vi.spyOn>;
 	beforeEach(() => {
