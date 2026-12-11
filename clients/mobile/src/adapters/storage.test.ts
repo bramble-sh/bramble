@@ -9,7 +9,21 @@ const { files, prefs, tear } = vi.hoisted(() => ({
 	files: new Map<string, string>(),
 	prefs: new Map<string, string>(),
 	// When on, every write leaves a truncated file and throws: the app killed mid-write.
-	tear: { on: false, rename: false },
+	tear: { on: false, rename: false, replace: false },
+}));
+
+vi.mock("@capacitor/core", () => ({ Capacitor: { isNativePlatform: () => true } }));
+vi.mock("../native-crypto", () => ({
+	nativeFileCrypto: {
+		replaceFile: async ({ from, to }: { from: string; to: string }) => {
+			if (tear.replace) throw new Error("killed before the replace");
+			const name = (path: string) => path.replace("/data/", "");
+			const data = files.get(name(from));
+			if (data === undefined) throw new Error("not found");
+			files.set(name(to), data);
+			files.delete(name(from));
+		},
+	},
 }));
 
 vi.mock("@capacitor/filesystem", () => ({
@@ -20,18 +34,28 @@ vi.mock("@capacitor/filesystem", () => ({
 			if (!files.has(path)) throw new Error("not found");
 			return { type: "file" };
 		},
-		readFile: async ({ path }: { path: string }) => ({ data: files.get(path) }),
+		getUri: async ({ path }: { path: string }) => ({ uri: `file:///data/${path}` }),
+		readFile: async ({ path }: { path: string }) => {
+			if (!files.has(path)) throw new Error("not found");
+			return { data: files.get(path) };
+		},
 		writeFile: async ({ path, data }: { path: string; data: string }) => {
 			if (tear.on) {
 				files.set(path, data.slice(0, 3));
 				throw new Error("killed mid-write");
 			}
+			// The plugin writes in place: emptied, then filled.
+			files.set(path, "");
+			await Promise.resolve();
 			files.set(path, data);
 		},
 		rename: async ({ from, to }: { from: string; to: string }) => {
 			if (tear.rename) throw new Error("killed before the rename");
 			const data = files.get(from);
 			if (data === undefined) throw new Error("not found");
+			// On Android the plugin deletes the destination before it renames.
+			files.delete(to);
+			await Promise.resolve();
 			files.set(to, data);
 			files.delete(from);
 		},
@@ -280,6 +304,65 @@ describe("onVaultWritten", () => {
 			tear.on = false;
 		}
 		expect(seen).toEqual([]);
+	});
+});
+
+describe("replacing a stored vault", () => {
+	const before = new Uint8Array([1, 1, 1, 1]);
+	const after = new Uint8Array([2, 2, 2, 2, 2, 2]);
+
+	async function stored() {
+		prefs.set(
+			REG_KEY,
+			JSON.stringify({ vaults: [{ id: "a", label: "", createdAt: 1 }] } satisfies VaultRegistry),
+		);
+		files.set(nf("a"), bytesToBase64(before));
+		const storage = await loadStorage();
+		await storage.hasVaultHandle();
+		return storage;
+	}
+
+	/** Everything another reader finds at the vault's path while `write` runs. */
+	async function seenDuring(write: Promise<unknown>) {
+		const seen = new Set<string | undefined>();
+		let running = true;
+		const done = write.finally(() => {
+			running = false;
+		});
+		while (running) {
+			seen.add(files.get(nf("a")));
+			await Promise.resolve();
+		}
+		await done;
+		seen.add(files.get(nf("a")));
+		return seen;
+	}
+
+	it("shows a reader the old vault or the new one, never part of one or none", async () => {
+		const storage = await stored();
+		const seen = await seenDuring(storage.writeVaultBlob(after, "a"));
+		expect(seen).toEqual(new Set([bytesToBase64(before), bytesToBase64(after)]));
+	});
+
+	it("does the same when it puts the snapshot back", async () => {
+		const storage = await stored();
+		await storage.writeVaultBlob(after, "a");
+		const seen = await seenDuring(storage.restoreVaultFromBackup("a"));
+		expect(seen).toEqual(new Set([bytesToBase64(after), bytesToBase64(before)]));
+	});
+
+	it("leaves the old vault when the app is killed before the swap, and nothing once deleted", async () => {
+		const storage = await stored();
+		tear.replace = true;
+		try {
+			await expect(storage.writeVaultBlob(after, "a")).rejects.toThrow();
+		} finally {
+			tear.replace = false;
+		}
+		expect(await storage.readVaultBlob("a")).toEqual(before);
+
+		await storage.deleteVaultBlob("a");
+		expect([...files.keys()]).toEqual([]);
 	});
 });
 

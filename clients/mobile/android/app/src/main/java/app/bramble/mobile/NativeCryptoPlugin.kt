@@ -7,6 +7,8 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 import org.json.JSONObject
 import uniffi.vault_crypto.CryptoException
@@ -833,6 +835,19 @@ class NativeCryptoPlugin : Plugin() {
                 file.readFully(bytes)
                 call.resolve(JSObject().put("value", Base64.encodeToString(bytes, Base64.NO_WRAP)))
             }
+        }
+    }
+
+    /** Put a finished file in another's place in one step: a reader gets the old one or the new one. */
+    @PluginMethod
+    fun replaceFile(call: PluginCall) {
+        val from = File(str(call, "from") ?: return)
+        val to = File(str(call, "to") ?: return)
+        call.runCrypto {
+            // On disk first, or a power cut could leave the name on an empty file.
+            RandomAccessFile(from, "rw").use { it.fd.sync() }
+            if (!from.renameTo(to)) throw IOException("couldn't replace ${to.name}")
+            call.resolve()
         }
     }
 

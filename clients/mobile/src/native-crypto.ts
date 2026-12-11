@@ -88,6 +88,7 @@ interface NativeCryptoPlugin {
 	}): Promise<{ value: string }>;
 	/** A byte range of a file, base64: Capacitor's Filesystem only reads whole files. */
 	readFileRange(o: { path: string; offset: number; length: number }): Promise<{ value: string }>;
+	replaceFile(o: { from: string; to: string }): Promise<void>;
 	isLocked(): Promise<{ value: boolean }>;
 	lock(): Promise<void>;
 	generateVek(): Promise<void>;
@@ -455,6 +456,7 @@ export const nativeFileCrypto = {
 		index: number;
 	}) => Native.openFileChunk(o),
 	readFileRange: (o: { path: string; offset: number; length: number }) => Native.readFileRange(o),
+	replaceFile: (o: { from: string; to: string }) => Native.replaceFile(o),
 	saveKdbx4: (o: { entriesJson: string; password: string; filesJson: string; outPath: string }) =>
 		Native.saveKdbx4(o),
 };

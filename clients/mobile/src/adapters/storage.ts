@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Preferences } from "@capacitor/preferences";
 import type { StorageAdapter } from "@core/index";
@@ -10,6 +11,8 @@ import {
 	type VaultRecord,
 	type VaultRegistry,
 } from "@core/vault/vault-registry";
+import { nativeFileCrypto } from "../native-crypto";
+import { pathFromUri } from "./paths";
 
 // POC storage: the encrypted VLT1 blob lives on the app-private native filesystem
 // (Directory.Data, not webview IndexedDB which iOS evicts). Metadata rides in
@@ -26,6 +29,10 @@ function blobFileFor(id: string): string {
 }
 function backupFileFor(id: string): string {
 	return `vault-${id}.vlt1.bak`;
+}
+/** Where a vault's new bytes land before they take its file's place. */
+function blobTempFor(id: string): string {
+	return `vault-${id}.vlt1.tmp`;
 }
 /** Entries a vault couldn't decrypt, kept sealed beside it. */
 function quarantineFileFor(id: string): string {
@@ -53,6 +60,24 @@ async function fileExists(path: string): Promise<boolean> {
 	} catch {
 		return false;
 	}
+}
+
+/**
+ * Put new bytes in a vault's place in one step, so a reader (Android's autofill reads the file
+ * itself) gets the old vault or the new one. Not Filesystem.rename: on Android it deletes the
+ * destination first, and on iOS it refuses an existing one.
+ */
+async function replaceVaultFile(id: string, data: string): Promise<void> {
+	const from = blobTempFor(id);
+	const to = blobFileFor(id);
+	await Filesystem.writeFile({ path: from, directory: DIR, data });
+	if (!Capacitor.isNativePlatform()) {
+		await Filesystem.rename({ from, to, directory: DIR, toDirectory: DIR });
+		return;
+	}
+	const plain = async (path: string) =>
+		pathFromUri((await Filesystem.getUri({ path, directory: DIR })).uri);
+	await nativeFileCrypto.replaceFile({ from: await plain(from), to: await plain(to) });
 }
 
 async function readRegistry(): Promise<VaultRegistry> {
@@ -200,8 +225,7 @@ export const mobileStorage: StorageAdapter = {
 		// lost its vault id, and registering one strands a vault the UI can't open or delete.
 		if (targetId == null) throw new Error("writeVaultBlob: no vault id, and no vault registered");
 		const path = blobFileFor(targetId);
-		// Snapshot the previous good bytes before truncating, so a crash mid-write
-		// is recoverable via restoreVaultFromBackup.
+		// Snapshot the previous good bytes, for restoreVaultFromBackup.
 		if (await fileExists(path)) {
 			const cur = await Filesystem.readFile({ path, directory: DIR });
 			await Filesystem.writeFile({
@@ -210,7 +234,7 @@ export const mobileStorage: StorageAdapter = {
 				data: cur.data as string,
 			});
 		}
-		await Filesystem.writeFile({ path, directory: DIR, data: bytesToBase64(blob) });
+		await replaceVaultFile(targetId, bytesToBase64(blob));
 		for (const cb of vaultWritten) cb(targetId);
 	},
 	/** The recovery snapshot's bytes, without touching the live file. See StorageAdapter. */
@@ -232,11 +256,7 @@ export const mobileStorage: StorageAdapter = {
 		const bakPath = backupFileFor(targetId);
 		if (!(await fileExists(bakPath))) return false;
 		const bak = await Filesystem.readFile({ path: bakPath, directory: DIR });
-		await Filesystem.writeFile({
-			path: blobFileFor(targetId),
-			directory: DIR,
-			data: bak.data as string,
-		});
+		await replaceVaultFile(targetId, bak.data as string);
 		return true;
 	},
 	async readQuarantine(vaultId) {
@@ -267,8 +287,12 @@ export const mobileStorage: StorageAdapter = {
 		const bak = backupFileFor(vaultId);
 		if (await fileExists(path)) await Filesystem.deleteFile({ path, directory: DIR });
 		if (await fileExists(bak)) await Filesystem.deleteFile({ path: bak, directory: DIR });
-		for (const q of [quarantineFileFor(vaultId), quarantineTempFor(vaultId)]) {
-			if (await fileExists(q)) await Filesystem.deleteFile({ path: q, directory: DIR });
+		for (const other of [
+			blobTempFor(vaultId),
+			quarantineFileFor(vaultId),
+			quarantineTempFor(vaultId),
+		]) {
+			if (await fileExists(other)) await Filesystem.deleteFile({ path: other, directory: DIR });
 		}
 	},
 

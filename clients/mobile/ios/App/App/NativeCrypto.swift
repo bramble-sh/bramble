@@ -76,6 +76,7 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		CAPPluginMethod(name: "openFileToPath", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "openFileChunk", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "readFileRange", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "replaceFile", returnType: CAPPluginReturnPromise),
 	]
 
 	// --- helpers ---
@@ -735,6 +736,21 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 			try handle.seek(toOffset: UInt64(offset))
 			let data = try handle.read(upToCount: length) ?? Data()
 			call.resolve(["value": data.base64EncodedString()])
+		} catch { fail(call, error) }
+	}
+
+	/// Put a finished file in another's place in one step: a reader gets the old one or the new one.
+	@objc func replaceFile(_ call: CAPPluginCall) {
+		guard let from = str(call, "from"), let to = str(call, "to") else { return }
+		do {
+			// On disk first, or a power cut could leave the name on an empty file.
+			let handle = try FileHandle(forUpdating: URL(fileURLWithPath: from))
+			defer { try? handle.close() }
+			try handle.synchronize()
+			guard Darwin.rename(from, to) == 0 else {
+				throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+			}
+			call.resolve()
 		} catch { fail(call, error) }
 	}
 
