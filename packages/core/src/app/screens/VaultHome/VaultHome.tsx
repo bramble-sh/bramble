@@ -36,6 +36,7 @@ import {
 	type HealthFilter,
 	isAtRisk,
 	type LoginHealth,
+	rowTime,
 	type VaultSearch,
 } from "./vault-search";
 
@@ -410,7 +411,7 @@ export function VaultHome({
 										conflict={item.conflict}
 										copyItems={item.copyItems}
 										launchUrl={item.launchUrl}
-										lastUsedAt={item.lastUsedAt}
+										at={rowTime(item, search.sort)}
 										onSelect={onSelectEntry}
 										onEdit={item.readOnly ? undefined : onEditEntry}
 										onDelete={onDeleteEntry}

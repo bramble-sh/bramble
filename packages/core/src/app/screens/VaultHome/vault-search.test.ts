@@ -5,6 +5,7 @@ import {
 	filterAndSortEntries,
 	parseQuery,
 	queryTokens,
+	rowTime,
 	type SearchableEntry,
 	trailingTagFragment,
 	type VaultSearch,
@@ -281,6 +282,27 @@ describe("filterAndSortEntries", () => {
 		expect(
 			filterAndSortEntries(items, search({ sort: "name-asc" }), new Set()).map((i) => i.name),
 		).toEqual(["A", "B"]);
+	});
+});
+
+describe("rowTime", () => {
+	const dated = item({ name: "A", createdAt: 300, updatedAt: 500, lastUsedAt: 400 });
+
+	it("is the date the list is sorted by", () => {
+		expect(rowTime(dated, "recent-added")).toBe(300);
+		expect(rowTime(dated, "recent-updated")).toBe(500);
+		expect(rowTime(dated, "recent-used")).toBe(400);
+		expect(rowTime(dated, "recent-activity")).toBe(500);
+	});
+
+	it("is the last use in a list sorted by name", () => {
+		expect(rowTime(dated, "name-asc")).toBe(400);
+		expect(rowTime(dated, "name-desc")).toBe(400);
+	});
+
+	it("is nothing without that date", () => {
+		expect(rowTime(item({ name: "A", lastUsedAt: 400 }), "recent-added")).toBeUndefined();
+		expect(rowTime(item({ name: "A" }), "recent-activity")).toBeUndefined();
 	});
 });
 

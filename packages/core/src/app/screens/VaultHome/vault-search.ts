@@ -134,26 +134,36 @@ function byName(a: SearchableEntry, b: SearchableEntry): number {
 
 type Stamp = "lastUsedAt" | "createdAt" | "updatedAt";
 
-// Missing timestamps sort last; ties fall back to name A->Z for a stable order.
-function byRecent(...keys: Stamp[]) {
-	const latest = (e: SearchableEntry): number =>
-		Math.max(...keys.map((k) => e[k] ?? Number.NEGATIVE_INFINITY));
-	return (a: SearchableEntry, b: SearchableEntry): number => {
-		const av = latest(a);
-		const bv = latest(b);
-		if (av !== bv) return bv - av;
-		return byName(a, b);
-	};
+type Dated = Pick<SearchableEntry, Stamp>;
+
+/** The dates each sort goes by, latest first. A name sort has none: its rows show the last use. */
+const SORT_STAMPS: Record<SortKey, readonly Stamp[]> = {
+	"name-asc": ["lastUsedAt"],
+	"name-desc": ["lastUsedAt"],
+	"recent-activity": ["lastUsedAt", "createdAt", "updatedAt"],
+	"recent-used": ["lastUsedAt"],
+	"recent-added": ["createdAt"],
+	"recent-updated": ["updatedAt"],
+};
+
+function latest(entry: Dated, sort: SortKey): number {
+	return Math.max(...SORT_STAMPS[sort].map((k) => entry[k] ?? Number.NEGATIVE_INFINITY));
 }
 
-const COMPARATORS: Record<SortKey, (a: SearchableEntry, b: SearchableEntry) => number> = {
-	"name-asc": byName,
-	"name-desc": (a, b) => byName(b, a),
-	"recent-activity": byRecent("lastUsedAt", "createdAt", "updatedAt"),
-	"recent-used": byRecent("lastUsedAt"),
-	"recent-added": byRecent("createdAt"),
-	"recent-updated": byRecent("updatedAt"),
-};
+/** The time a row shows: the one its place in the list comes from. */
+export function rowTime(entry: Dated, sort: SortKey): number | undefined {
+	const at = latest(entry, sort);
+	return Number.isFinite(at) ? at : undefined;
+}
+
+// Missing timestamps sort last; ties fall back to name A->Z for a stable order.
+function compare(sort: SortKey, a: SearchableEntry, b: SearchableEntry): number {
+	if (sort === "name-asc") return byName(a, b);
+	if (sort === "name-desc") return byName(b, a);
+	const av = latest(a, sort);
+	const bv = latest(b, sort);
+	return av !== bv ? bv - av : byName(a, b);
+}
 
 /**
  * The `#`-prefixed token the caret is sitting in, lowercased and without its `#`, or null
@@ -227,11 +237,12 @@ export function filterAndSortEntries<T extends SearchableEntry>(
 		if (tags.length > 0 && !tags.every((t) => keys?.some((k) => k.startsWith(t)))) return false;
 		return text.every((tok) => item.searchText.includes(tok));
 	});
-	const cmp = COMPARATORS[search.sort];
 	const tiers = new Map(filtered.map((item) => [item.id, matchTier(item, text)]));
 	const tier = (i: SearchableEntry) => tiers.get(i.id) ?? 0;
 	const matched = (i: SearchableEntry) => (matchedIds?.has(i.id) ? 0 : 1);
-	return filtered.sort((a, b) => tier(a) - tier(b) || matched(a) - matched(b) || cmp(a, b));
+	return filtered.sort(
+		(a, b) => tier(a) - tier(b) || matched(a) - matched(b) || compare(search.sort, a, b),
+	);
 }
 
 /** How well an item matches, 0 best: the weakest tier any word is found in. 0 with no words. */

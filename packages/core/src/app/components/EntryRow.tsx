@@ -50,8 +50,8 @@ interface EntryRowProps {
 	copyItems: CopyItem[];
 	/** Login-only: an http(s) URL from `launchableUrl`, shown as an open-website button. */
 	launchUrl?: string;
-	/** When it was last copied or filled from, shown at the row's end until hover swaps in the actions. */
-	lastUsedAt?: number;
+	/** The time at the row's end (rowTime, vault-search.ts), until hover swaps in the actions. */
+	at?: number;
 	onSelect: (id: string) => void;
 	// Absent for an entry this build can only show (a type a newer build made).
 	onEdit?: (id: string) => void;
@@ -95,7 +95,7 @@ export const EntryRow = memo(function EntryRow({
 	conflict = false,
 	copyItems,
 	launchUrl,
-	lastUsedAt,
+	at,
 	onSelect,
 	onEdit,
 	onDelete,
@@ -234,7 +234,7 @@ export const EntryRow = memo(function EntryRow({
 			)}
 		</span>
 	);
-	const used = lastUsedAt !== undefined ? formatAgo(lastUsedAt, Date.now(), "narrow") : "";
+	const ago = at !== undefined ? formatAgo(at, Date.now(), "narrow") : "";
 	// Break points only where the line may wrap: WebKit and Blink break at <wbr> even inside
 	// nowrap, so at the default size an email split over three lines instead of ending in "…".
 	const addressLine = textLarge ? breakable(secondary) : secondary;
@@ -314,7 +314,8 @@ export const EntryRow = memo(function EntryRow({
 						</div>
 					)}
 
-					<div className="flex-1 min-w-0">
+					{/* As tall as a name and a line under it, so a row with no username lines up. */}
+					<div className="flex-1 min-w-0 min-h-[calc(2.25rem+var(--spacing)*0.5)] flex flex-col justify-center">
 						<div className="flex items-baseline gap-2">
 							<h4 className="text-sm font-semibold truncate min-w-0">{name}</h4>
 							{passkeys > 0 && (
@@ -342,7 +343,9 @@ export const EntryRow = memo(function EntryRow({
 								<p className="text-xs text-muted-foreground truncate min-w-0">{addressLine}</p>
 							</div>
 						) : (
-							<p className="text-xs text-muted-foreground truncate mt-0.5">{addressLine}</p>
+							secondary && (
+								<p className="text-xs text-muted-foreground truncate mt-0.5">{addressLine}</p>
+							)
 						)}
 					</div>
 				</button>
@@ -354,12 +357,12 @@ export const EntryRow = memo(function EntryRow({
 				<div
 					className={`${badgeUnder ? "shrink-0 flex items-center gap-1.5" : "relative shrink-0 grid"} @max-[15rem]:ml-auto`}
 				>
-					{!badgeUnder && (badge || used) && (
+					{!badgeUnder && (badge || ago) && (
 						<div className="row-start-1 col-start-1 justify-self-end self-center flex items-center gap-2 opacity-100 group-hover:opacity-0 group-focus-within:opacity-0 transition-opacity">
 							{badge}
-							{used && (
+							{ago && (
 								<time className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
-									{used}
+									{ago}
 								</time>
 							)}
 						</div>
