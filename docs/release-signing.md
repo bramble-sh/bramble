@@ -493,7 +493,10 @@ environment secret. The signing identity is not: it lives in a private *certific
 managed by fastlane match, and CI is `readonly`, so a runner may use the certificate and profiles
 but never create or renew them. Renewal is a local `fastlane certs`, so an expiring profile shows
 up as a failed release rather than as a runner minting identities against the team's limited
-certificate slots.
+certificate slots. When the app gains a capability (an entitlement such as associated domains),
+the stored profiles lack it and the build fails with "Provisioning profile ... doesn't include
+the ... entitlement". Turn the capability on for the App ID, then remake the profiles with
+`fastlane certs force:true`.
 
 **Give CI the weaker key.** The lanes pass `skip_waiting_for_build_processing: true`, which is
 exactly the case where a **Developer**-role key can upload a build. Updating build information,

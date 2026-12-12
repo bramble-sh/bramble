@@ -184,13 +184,16 @@ platform :ios do
   end
 
   desc "Create or renew the signing identities in the private certificates repo"
-  lane :certs do
+  lane :certs do |options|
     # The writing half of what beta_ci consumes readonly, and deliberately a local command: this is
     # what mints a distribution certificate against the team's limited slots, and it needs the App
     # Manager key rather than the Developer-role one a runner should hold.
+    # `fastlane certs force:true` remakes the profiles, for when the app gains a capability (the
+    # build then fails with "Provisioning profile ... doesn't include the ... entitlement").
     sync_code_signing(
       type: "appstore",
       readonly: false,
+      force: options[:force].to_s == "true",
       api_key: asc_api_key,
       storage_mode: "git",
       git_url: ENV.fetch("MATCH_GIT_URL"),
