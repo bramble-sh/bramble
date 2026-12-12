@@ -355,7 +355,9 @@ async function recentEmails(now: number): Promise<Email[]> {
 
 // Locally, gh fills {owner}/{repo} from the checkout's remote.
 const repo = () => process.env.GITHUB_REPOSITORY ?? "{owner}/{repo}";
-const gh = (args: string[]) => execFileSync("gh", args, { encoding: "utf8" });
+// A page of 100 releases with their notes is well past the default 1 MB of output.
+const gh = (args: string[]) =>
+	execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 
 const api = <T>(path: string) => JSON.parse(gh(["api", `repos/${repo()}/${path}`])) as T;
 
