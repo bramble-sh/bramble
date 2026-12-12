@@ -159,8 +159,16 @@ jobs:
       - name: Install fastlane
         run: |
           set -euo pipefail
-          command -v fastlane >/dev/null || brew install fastlane
-          fastlane --version | tail -1
+          # 2.242.0 is the first that knows the iPhone Duo screenshot sizes; older ones reject them.
+          need=2.242.0
+          have=$(fastlane --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | tail -1 || true)
+          if [ -z "$have" ] || [ "$(printf '%s\n' "$need" "$have" | sort -V | head -1)" != "$need" ]; then
+            brew upgrade fastlane 2>/dev/null || brew install fastlane
+            echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+            "$(brew --prefix)/bin/fastlane" --version | tail -1
+          else
+            fastlane --version | tail -1
+          fi
 
       # Everything the job needs that is not this repository: the upload key, and the identities in
       # the private certificates repo. Shared by the two lanes below, which differ only in whether
