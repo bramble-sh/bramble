@@ -1,11 +1,10 @@
 What's new in this release:
 
-- Archive an entry from its ⋮ menu in the list, with Undo. Restore it the same way from your archived items.
-- Show a password in large type, to read it from one screen while you type it on another.
-- Copying or sharing a pairing code no longer locks Bramble and cancels the invite, and a device that joins again replaces its old entry instead of showing twice.
-- Devices that can't reach each other directly now sync through the relay instead of retrying forever.
-- Imports from 1Password 7 and earlier no longer stop at a date they can't read.
-- Custom-domain email aliases can be named after the site, and SimpleLogin keeps your alias style once you choose a domain.
-- Various UI improvements.
+- Bramble has a new look, with new colors, type and roomier screens. To keep the old one, choose Legacy under Colors in Settings → Appearance.
+- Unlock with a security key, like a YubiKey, in every Bramble app: the browser extensions, the desktop app, iPhone (iOS 26.4 or later) and Android.
+- Pairing and sync are protected against future quantum computers: ML-KEM-768 seals the full pairing code, and sync between devices on this version runs Noise KKpsk2 with a key from your vault's group key.
+- Exporting your vault, sending items or adding a new way to unlock now asks for your master password first.
+- After five wrong master passwords, Bramble makes you wait before trying again.
+- Security fixes throughout, and updates to the libraries the app is built on.
 
 No account needed, and anything that leaves your device is end-to-end encrypted.
