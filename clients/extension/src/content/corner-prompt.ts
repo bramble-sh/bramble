@@ -26,32 +26,52 @@ let cornerPromptEl: HTMLElement | null = null;
 // Closed shadow root of the corner prompt; in-card DOM queries go through this.
 let cornerShadow: ShadowRoot | null = null;
 let currentPrompt: CornerPromptPayload | null = null;
-let cornerShownAt = 0;
-// The card's box as last seen. A page can move, hide or cover the card, or grow what sits above its
-// buttons, under a click it already expects, so the consent clock restarts whenever the box changes
-// or a frame finds the card hidden, and when it is put back after the page replaces its body.
-let cornerBox = "";
-let cornerBoxWatch: number | null = null;
+// When a frame first found the card on screen and laid out as the frame before it did (a
+// performance.now() time), or null while the last frame found it hidden, covered or moved, or none
+// has looked since it appeared or was put back. A click counts only EARLY_CLICK_MS after it, so a
+// page can't move, fade or relayout the card under a click already on its way. It counts from a
+// frame, not from the change: a page that keeps its main thread busy holds a change off screen
+// while time runs.
+let cornerSteadySince: number | null = null;
+// The card's box and its gated buttons' places as the last frame saw them. The buttons are measured
+// too: page CSS inherited through the shadow boundary (`direction`, for one) can move them inside a
+// box that stays put. Their layout, not their drawn box, which a press scales.
+let cornerLayout = "";
+let cornerWatch: number | null = null;
 
-function watchCornerBox(): void {
-	stopCornerBoxWatch();
-	cornerBox = "";
-	const tick = (): void => {
-		cornerBoxWatch = null;
-		if (!cornerPromptEl) return;
-		const r = cornerPromptEl.getBoundingClientRect();
-		const box = `${r.x},${r.y},${r.width},${r.height}`;
-		if ((cornerBox && box !== cornerBox) || !hostIsTrustworthy(cornerPromptEl))
-			cornerShownAt = Date.now();
-		cornerBox = box;
-		cornerBoxWatch = requestAnimationFrame(tick);
-	};
-	cornerBoxWatch = requestAnimationFrame(tick);
+function cornerLayoutNow(): string {
+	if (!cornerPromptEl || !cornerShadow) return "";
+	const r = cornerPromptEl.getBoundingClientRect();
+	const buttons = [...cornerShadow.querySelectorAll<HTMLElement>(CONSENT_BUTTONS)].map(
+		(b) => `${b.offsetLeft},${b.offsetTop},${b.offsetWidth},${b.offsetHeight}`,
+	);
+	return [`${r.x},${r.y},${r.width},${r.height}`, ...buttons].join(";");
 }
 
-function stopCornerBoxWatch(): void {
-	if (cornerBoxWatch !== null) cancelAnimationFrame(cornerBoxWatch);
-	cornerBoxWatch = null;
+/** Watches the card every frame while it is in the page. It has to be seen steady afresh. */
+function watchCorner(): void {
+	stopCornerWatch();
+	cornerSteadySince = null;
+	cornerLayout = "";
+	const tick = (): void => {
+		cornerWatch = null;
+		// Gone, for good or until it is put back and watched again.
+		if (!cornerPromptEl?.isConnected) {
+			cornerSteadySince = null;
+			return;
+		}
+		const layout = cornerLayoutNow();
+		if (layout !== cornerLayout || !hostIsTrustworthy(cornerPromptEl)) cornerSteadySince = null;
+		else cornerSteadySince ??= performance.now();
+		cornerLayout = layout;
+		cornerWatch = requestAnimationFrame(tick);
+	};
+	cornerWatch = requestAnimationFrame(tick);
+}
+
+function stopCornerWatch(): void {
+	if (cornerWatch !== null) cancelAnimationFrame(cornerWatch);
+	cornerWatch = null;
 }
 
 // The save card's Username is typed in an extension-origin frame: a box in the page's own
@@ -85,7 +105,7 @@ const remounter = new MutationObserver(() => {
 		return;
 	}
 	document.body.appendChild(cornerPromptEl);
-	cornerShownAt = Date.now();
+	watchCorner();
 });
 
 // Consent counts only on a card the user can see, and not in its first moments or just after it
@@ -101,11 +121,21 @@ const CONSENT = new Set([
 	"save-unlock-first",
 	"toggle-password",
 ]);
+const CONSENT_BUTTONS = [...CONSENT].map((a) => `[data-tp-action="${a}"]`).join();
 let cornerVouch: VisibilityVouch | null = null;
 
 function consentCounts(e: Event): boolean {
 	if (!cornerPromptEl || !hostIsTrustworthy(cornerPromptEl)) return false;
-	if (Date.now() - cornerShownAt < EARLY_CLICK_MS) return false;
+	// The page took the card out and put it back itself.
+	if (cornerWatch === null) {
+		watchCorner();
+		return false;
+	}
+	// Moved since the last frame: the click may be aimed at what was there.
+	if (cornerLayoutNow() !== cornerLayout) return false;
+	if (cornerSteadySince === null || performance.now() - cornerSteadySince < EARLY_CLICK_MS) {
+		return false;
+	}
 	const pointer = (e as MouseEvent).detail > 0;
 	if (pointer && cornerVouch) {
 		if (cornerVouch.justVisible()) return false;
@@ -132,7 +162,7 @@ function showKeyboardHint(): void {
 
 function removeCornerPrompt(): void {
 	remounter.disconnect();
-	stopCornerBoxWatch();
+	stopCornerWatch();
 	if (cornerPromptEl) {
 		cornerPromptEl.remove();
 		cornerPromptEl = null;
@@ -497,10 +527,9 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 
 	cornerPromptEl = root;
 	cornerShadow = shadow;
-	cornerShownAt = Date.now();
 	document.body.appendChild(root);
 	cornerVouch = vouchVisibility(root);
-	watchCornerBox();
+	watchCorner();
 	// Passkey cards are left alone: their consent rules assume the card was never moved.
 	if (payload.kind === "save-login" || payload.kind === "update-login") {
 		remounts = 0;

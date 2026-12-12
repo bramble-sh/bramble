@@ -197,6 +197,60 @@ describe("save and update consent", () => {
 		expect(h.sent).toEqual([updated]);
 	});
 
+	it("refuses a click on a card moved since the last frame", () => {
+		const root = mount(update);
+		const host = document.getElementById("bramble-corner-prompt");
+		if (!host) throw new Error("no card");
+		let y = 16;
+		vi.spyOn(host, "getBoundingClientRect").mockImplementation(
+			() => ({ x: 900, y, width: 360, height: 200 }) as DOMRect,
+		);
+		vi.advanceTimersByTime(1000);
+		// Moved on the way to the click, which lands before the next frame.
+		y = 400;
+		press(root, "update", 1);
+		expect(h.sent).toEqual([]);
+		vi.advanceTimersByTime(600);
+		press(root, "update", 1);
+		expect(h.sent).toEqual([updated]);
+	});
+
+	it("restarts the clock when a button moves inside a card that stays put", () => {
+		const root = mount(update);
+		const button = root.querySelector('[data-tp-action="update"]');
+		if (!button) throw new Error("no Update");
+		let x = 200;
+		Object.defineProperty(button, "offsetLeft", { get: () => x });
+		vi.advanceTimersByTime(1000);
+		// The page's `direction: rtl` on the host, inherited inside, swaps the buttons' places.
+		x = 20;
+		vi.advanceTimersByTime(50);
+		press(root, "update", 1);
+		expect(h.sent).toEqual([]);
+		vi.advanceTimersByTime(600);
+		press(root, "update", 1);
+		expect(h.sent).toEqual([updated]);
+	});
+
+	it("counts from a frame that saw the card, however long the page kept it from being drawn", () => {
+		const root = mount(update);
+		vi.advanceTimersByTime(1000);
+		h.legible = false;
+		vi.advanceTimersToNextFrame();
+		// Shown, then the page holds the main thread: the click waits in the queue while no frame
+		// draws the card.
+		h.legible = true;
+		const later = performance.now() + 800;
+		vi.setSystemTime(Date.now() + 800);
+		const now = vi.spyOn(performance, "now").mockReturnValue(later);
+		press(root, "update", 1);
+		expect(h.sent).toEqual([]);
+		now.mockRestore();
+		vi.advanceTimersByTime(600);
+		press(root, "update", 1);
+		expect(h.sent).toEqual([updated]);
+	});
+
 	it("holds Show to the same rules, as it puts the password on screen", () => {
 		const root = mount({
 			kind: "save-login",
@@ -615,6 +669,31 @@ describe("save card survives the page replacing its body", () => {
 		expect(h.sent).toEqual([]);
 		vi.advanceTimersByTime(600);
 		await click();
+		expect(h.sent).toHaveLength(1);
+	});
+
+	it("stops watching a card the page has taken away for good", async () => {
+		const raf = vi.spyOn(globalThis, "requestAnimationFrame");
+		mount(save);
+		for (let i = 0; i < 6; i++) await swapBody();
+		vi.advanceTimersByTime(100);
+		raf.mockClear();
+		vi.advanceTimersByTime(100);
+		expect(raf).not.toHaveBeenCalled();
+	});
+
+	it("waits again on a passkey card the page took out and put back itself", () => {
+		const root = mount();
+		const host = document.getElementById("bramble-corner-prompt");
+		if (!host) throw new Error("no card");
+		vi.advanceTimersByTime(1000);
+		host.remove();
+		vi.advanceTimersByTime(100);
+		document.body.append(host);
+		approve(root);
+		expect(h.sent).toEqual([]);
+		vi.advanceTimersByTime(600);
+		approve(root);
 		expect(h.sent).toHaveLength(1);
 	});
 
