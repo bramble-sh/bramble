@@ -226,9 +226,12 @@
 }
 
 /* Inter for everything, Nunito (rounded) for screen titles, both bundled (fonts.css), so every
-   platform draws the same letters. */
+   platform draws the same letters. Inter's contextual alternates turn an x between digits into ×,
+   so a password Rk3x9 would read Rk3×9: they are off. */
 @theme {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-sans--font-feature-settings: "calt" 0;
+  --default-font-feature-settings: "calt" 0;
   --font-heading: "Nunito", "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 @utility font-heading {
