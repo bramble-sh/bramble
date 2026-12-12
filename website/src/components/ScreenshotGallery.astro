@@ -12,18 +12,20 @@ const modules = import.meta.glob<{ default: ImageMetadata }>(
 );
 
 const LABELS: Record<string, string> = {
-	main: "Your vault",
-	"multi-vault": "Pick a vault",
-	autofill: "Autofill on a page",
+	"main": "Your vault",
+	"login-view": "A login and its 2FA code",
+	"generator": "Password generator",
+	"autofill": "Autofill on a page",
+	"email-alias": "An email alias at sign-up",
+	"strong-password": "A strong password at sign-up",
+	"fill-2fa": "Fill a 2FA code",
+	"fill-card": "Fill a payment card",
 	"login-new": "Save a new login",
 	"login-update": "Update an existing login",
-	"login-edit": "Editing an entry",
-	"passkey-save": "Create a passkey",
+	"passkey-save": "Add a passkey",
 	"passkey-use": "Sign in with a passkey",
-	"settings-general": "Settings",
+	"multi-vault": "Pick a vault",
 	"settings-security": "Unlock methods",
-	"settings-backup-pre": "Backups and import",
-	"settings-backup-setup": "Scheduled cloud backups",
 	"settings-sync": "Device sync",
 };
 const ORDER = Object.keys(LABELS);

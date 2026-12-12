@@ -29,12 +29,12 @@ Bramble runs in:
 
 ## Screenshots
 
-| <img src="docs/screenshots/main.png" width="260" alt="Your vault"><br>**Your vault** | <img src="docs/screenshots/multi-vault.png" width="260" alt="Pick a vault"><br>**Pick a vault** | <img src="docs/screenshots/autofill.png" width="260" alt="Autofill on a page"><br>**Autofill on a page** |
+| <img src="docs/screenshots/main.png" width="260" alt="Your vault"><br>**Your vault** | <img src="docs/screenshots/login-view.png" width="260" alt="A login and its 2FA code"><br>**A login and its 2FA code** | <img src="docs/screenshots/generator.png" width="260" alt="Password generator"><br>**Password generator** |
 |:--:|:--:|:--:|
-| <img src="docs/screenshots/login-new.png" width="260" alt="Save a new login"><br>**Save a new login** | <img src="docs/screenshots/login-update.png" width="260" alt="Update an existing login"><br>**Update an existing login** | <img src="docs/screenshots/login-edit.png" width="260" alt="Editing an entry"><br>**Editing an entry** |
-| <img src="docs/screenshots/passkey-save.png" width="260" alt="Create a passkey"><br>**Create a passkey** | <img src="docs/screenshots/passkey-use.png" width="260" alt="Sign in with a passkey"><br>**Sign in with a passkey** | <img src="docs/screenshots/settings-general.png" width="260" alt="Settings"><br>**Settings** |
-| <img src="docs/screenshots/settings-security.png" width="260" alt="Unlock methods"><br>**Unlock methods** | <img src="docs/screenshots/settings-backup-pre.png" width="260" alt="Backups and import"><br>**Backups and import** | <img src="docs/screenshots/settings-backup-setup.png" width="260" alt="Scheduled cloud backups"><br>**Scheduled cloud backups** |
-| <img src="docs/screenshots/settings-sync.png" width="260" alt="Device sync"><br>**Device sync** |
+| <img src="docs/screenshots/autofill.png" width="260" alt="Autofill on a page"><br>**Autofill on a page** | <img src="docs/screenshots/email-alias.png" width="260" alt="An email alias at sign-up"><br>**An email alias at sign-up** | <img src="docs/screenshots/strong-password.png" width="260" alt="A strong password at sign-up"><br>**A strong password at sign-up** |
+| <img src="docs/screenshots/fill-2fa.png" width="260" alt="Fill a 2FA code"><br>**Fill a 2FA code** | <img src="docs/screenshots/fill-card.png" width="260" alt="Fill a payment card"><br>**Fill a payment card** | <img src="docs/screenshots/login-new.png" width="260" alt="Save a new login"><br>**Save a new login** |
+| <img src="docs/screenshots/login-update.png" width="260" alt="Update an existing login"><br>**Update an existing login** | <img src="docs/screenshots/passkey-save.png" width="260" alt="Add a passkey"><br>**Add a passkey** | <img src="docs/screenshots/passkey-use.png" width="260" alt="Sign in with a passkey"><br>**Sign in with a passkey** |
+| <img src="docs/screenshots/multi-vault.png" width="260" alt="Pick a vault"><br>**Pick a vault** | <img src="docs/screenshots/settings-security.png" width="260" alt="Unlock methods"><br>**Unlock methods** | <img src="docs/screenshots/settings-sync.png" width="260" alt="Device sync"><br>**Device sync** |
 
 ## What it does
 
