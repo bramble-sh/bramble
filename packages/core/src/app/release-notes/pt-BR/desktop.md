@@ -1,11 +1,15 @@
 ---
-version: 0.25.0
+version: 0.26.0
 ---
 
-Cada cofre agora pode ter suas próprias cores, incluindo as paletas do Catppuccin.
+O Bramble tem uma nova aparência, e todos os aplicativos do Bramble agora podem ser desbloqueados com uma chave de segurança.
 
-- Agora é possível dar a cada cofre suas próprias cores em Configurações → Aparência: as cores do Bramble ou as paletas Frappé, Macchiato ou Mocha do Catppuccin. As cores acompanham o cofre em seus outros dispositivos.
-- Agora é possível importar do mSecure usando o CSV exportado pelo aplicativo para Mac ou Windows.
-- As importações do 1Password mantêm as opções em campos suspensos, exibem datas como datas e mantêm sites em itens que não são logins.
-- Se outro dispositivo salvar algo que esta versão ainda não reconhece, o item aparece com uma nota para atualizar o Bramble em vez de impedir o carregamento da sua lista.
-- Se um servidor de sincronização perder os dados, os seus dispositivos enviam uns aos outros uma cópia completa quando se reconectam, para que nenhuma alteração se perca.
+- O Bramble tem uma nova aparência, com novas cores, tipografia e telas mais espaçosas. Para manter a antiga, escolha Legado em Cores, em Configurações → Aparência.
+- Desbloquear com uma chave de segurança, como uma YubiKey, em todos os aplicativos do Bramble: nas extensões de navegador, no aplicativo para desktop, no iPhone (iOS 26.4 ou posterior) e no Android.
+- Com a opção Bloquear quando a tela bloquear ativada, o Bramble também bloqueia quando o computador entra em suspensão ou alterna para outro usuário.
+- Adicionar um computador digitando o código de 16 dígitos exibido abaixo do código QR.
+- O emparelhamento e a sincronização estão protegidos contra futuros computadores quânticos: o ML-KEM-768 sela o código de emparelhamento completo, e a sincronização entre dispositivos nesta versão usa Noise KKpsk2 com uma chave derivada da chave de grupo do seu cofre.
+- Exportar o seu cofre, enviar itens ou adicionar uma nova forma de desbloqueio agora solicita a sua senha mestra primeiro.
+- Links abertos a partir do AppImage não travam mais o navegador, e o ícone da bandeja do sistema inicia com a cor correta.
+- O Bramble verifica se há atualizações uma vez por dia enquanto está em execução, não apenas ao abrir.
+- Correções de segurança em todo o aplicativo, como manter a chave do cofre longe das telas do aplicativo e removê-la da memória ao bloquear.

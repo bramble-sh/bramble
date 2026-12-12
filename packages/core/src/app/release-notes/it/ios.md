@@ -1,12 +1,13 @@
 ---
-version: 1.33.0
+version: 1.34.0
 ---
 
-Ogni cassaforte può ora avere i propri colori, incluse le palette di Catppuccin.
+Bramble ha un nuovo aspetto e tutte le app Bramble ora possono essere sbloccate con una chiave di sicurezza.
 
-- Assegni a ogni cassaforte i propri colori in Impostazioni → Aspetto: i colori di Bramble oppure le palette Frappé, Macchiato o Mocha di Catppuccin. I colori seguono la cassaforte sugli altri dispositivi.
-- Ora è possibile importare da mSecure utilizzando il CSV esportato dall'app per Mac o Windows.
-- Le importazioni da 1Password mantengono le scelte nei menu a tendina, mostrano le date come date e conservano i siti web sugli elementi che non sono accessi.
-- Passaporti, patenti di guida e documenti d'identità importati da un'altra app arrivano con nomi dei campi chiari e numeri nascosti.
-- Se un altro dispositivo salva qualcosa che questa versione non riconosce ancora, l'elemento viene mostrato con una nota che invita ad aggiornare Bramble invece di impedire il caricamento dell'elenco.
-- Se un server di sincronizzazione perde i propri dati, i dispositivi si inviano reciprocamente una copia completa quando si riconnettono, così nessuna modifica va persa.
+- Bramble ha un nuovo aspetto, con nuovi colori, un nuovo carattere e schermate più ampie. Per mantenere quello precedente, scelga Legacy alla voce Colori in Impostazioni → Aspetto.
+- Anche i pannelli di riempimento automatico e il layout per iPad hanno il nuovo aspetto.
+- Sbloccare con una chiave di sicurezza, come una YubiKey, in ogni app Bramble: le estensioni per browser, l'app desktop, iPhone (iOS 26.4 o versioni successive) e Android.
+- L'abbinamento e la sincronizzazione sono protetti contro i futuri computer quantistici: ML-KEM-768 sigilla l'intero codice di abbinamento e la sincronizzazione tra i dispositivi con questa versione usa Noise KKpsk2 con una chiave derivata dalla chiave di gruppo della cassaforte.
+- Esportare la cassaforte, inviare elementi o aggiungere un nuovo metodo di sblocco ora richiede prima la password principale.
+- Bramble controlla la disponibilità di aggiornamenti una volta al giorno, non solo all'apertura.
+- Correzioni di sicurezza in tutta l'app, come mantenere la chiave della cassaforte lontana dalle schermate dell'app e cancellarla dalla memoria quando viene bloccata.

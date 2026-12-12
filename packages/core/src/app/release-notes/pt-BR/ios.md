@@ -1,12 +1,13 @@
 ---
-version: 1.33.0
+version: 1.34.0
 ---
 
-Cada cofre agora pode ter suas próprias cores, incluindo as paletas do Catppuccin.
+O Bramble tem uma nova aparência, e todos os aplicativos do Bramble agora podem ser desbloqueados com uma chave de segurança.
 
-- Agora é possível dar a cada cofre suas próprias cores em Configurações → Aparência: as cores do Bramble ou as paletas Frappé, Macchiato ou Mocha do Catppuccin. As cores acompanham o cofre em seus outros dispositivos.
-- Agora é possível importar do mSecure usando o CSV exportado pelo aplicativo para Mac ou Windows.
-- As importações do 1Password mantêm as opções em campos suspensos, exibem datas como datas e mantêm sites em itens que não são logins.
-- Passaportes, carteiras de motorista e documentos de identidade trazidos de outro aplicativo chegam com nomes de campos claros e com os números ocultos.
-- Se outro dispositivo salvar algo que esta versão ainda não reconhece, o item aparece com uma nota para atualizar o Bramble em vez de impedir o carregamento da sua lista.
-- Se um servidor de sincronização perder os dados, os seus dispositivos enviam uns aos outros uma cópia completa quando se reconectam, para que nenhuma alteração se perca.
+- O Bramble tem uma nova aparência, com novas cores, tipografia e telas mais espaçosas. Para manter a antiga, escolha Legado em Cores, em Configurações → Aparência.
+- As telas do Preenchimento Automático e o layout no iPad também estão com a nova aparência.
+- Desbloquear com uma chave de segurança, como uma YubiKey, em todos os aplicativos do Bramble: nas extensões de navegador, no aplicativo para desktop, no iPhone (iOS 26.4 ou posterior) e no Android.
+- O emparelhamento e a sincronização estão protegidos contra futuros computadores quânticos: o ML-KEM-768 sela o código de emparelhamento completo, e a sincronização entre dispositivos nesta versão usa Noise KKpsk2 com uma chave derivada da chave de grupo do seu cofre.
+- Exportar o seu cofre, enviar itens ou adicionar uma nova forma de desbloqueio agora solicita a sua senha mestra primeiro.
+- O Bramble verifica se há atualizações uma vez por dia, não apenas ao abrir.
+- Correções de segurança em todo o aplicativo, como manter a chave do cofre longe das telas do aplicativo e removê-la da memória ao bloquear.

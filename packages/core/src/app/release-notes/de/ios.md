@@ -1,12 +1,13 @@
 ---
-version: 1.33.0
+version: 1.34.0
 ---
 
-Jeder Tresor kann jetzt eigene Farben haben, einschließlich der Catppuccin-Paletten.
+Bramble hat ein neues Design, und jede Bramble-App kann jetzt mit einem Sicherheitsschlüssel entsperrt werden.
 
-- Weisen Sie jedem Tresor unter Einstellungen → Erscheinungsbild eigene Farben zu: die Farben von Bramble oder die Catppuccin-Paletten Frappé, Macchiato oder Mocha. Die Farben folgen dem Tresor auf Ihre anderen Geräte.
-- Sie können jetzt mithilfe der CSV-Datei, die von der Mac- oder Windows-App von mSecure exportiert wird, aus mSecure importieren.
-- Importe aus 1Password behalten die Auswahl in Dropdown-Feldern bei, zeigen Datumsangaben als Datumswerte an und behalten Websites auf Einträgen bei, die keine Logins sind.
-- Reisepässe, Führerscheine und Ausweisdokumente, die aus einer anderen App übernommen wurden, erscheinen mit klaren Feldnamen und ausgeblendeten Nummern.
-- Wenn ein anderes Gerät etwas speichert, das diese Version noch nicht kennt, wird es mit einem Hinweis zum Aktualisieren von Bramble angezeigt, statt das Laden Ihrer Liste zu blockieren.
-- Wenn ein Sync-Server seine Daten verliert, senden sich Ihre Geräte bei der erneuten Verbindung gegenseitig eine vollständige Kopie, damit keine Änderung verloren geht.
+- Bramble hat ein neues Design mit neuen Farben, neuer Schrift und großzügigeren Bildschirmen. Um das alte Design zu behalten, wählen Sie unter „Farben“ in „Einstellungen → Darstellung“ die Option „Legacy“.
+- Die AutoFill-Ansichten und das iPad-Layout haben ebenfalls das neue Design.
+- Mit einem Sicherheitsschlüssel wie einem YubiKey entsperren Sie in jeder Bramble-App: in den Browser-Erweiterungen, in der Desktop-App, auf dem iPhone (iOS 26.4 oder neuer) und auf Android.
+- Kopplung und Synchronisierung sind gegen zukünftige Quantencomputer geschützt: ML-KEM-768 versiegelt den vollständigen Kopplungscode, und die Synchronisierung zwischen Geräten mit dieser Version läuft über Noise KKpsk2 mit einem Schlüssel aus dem Gruppenschlüssel Ihres Tresors.
+- Beim Exportieren Ihres Tresors, beim Senden von Einträgen oder beim Hinzufügen einer neuen Entsperrmethode wird jetzt zuerst Ihr Master-Passwort verlangt.
+- Bramble sucht einmal täglich nach Updates, nicht nur beim Öffnen.
+- Sicherheitskorrekturen in der gesamten App – etwa wird der Tresorschlüssel nicht auf den App-Bildschirmen angezeigt und beim Sperren aus dem Speicher entfernt.

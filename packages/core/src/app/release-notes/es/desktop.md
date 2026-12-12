@@ -1,11 +1,15 @@
 ---
-version: 0.25.0
+version: 0.26.0
 ---
 
-Cada caja fuerte ahora puede tener sus propios colores, incluidas las paletas de Catppuccin.
+Bramble tiene un nuevo aspecto y todas las aplicaciones de Bramble ahora pueden desbloquearse con una llave de seguridad.
 
-- Puede asignar a cada caja fuerte sus propios colores en Configuración → Apariencia: los de Bramble o los de Catppuccin (Frappé, Macchiato o Mocha). Los colores acompañan a la caja fuerte en sus otros dispositivos.
-- Ahora puede importar desde mSecure mediante el CSV que exporta su aplicación para Mac o Windows.
-- Las importaciones desde 1Password conservan las opciones de los campos desplegables, muestran las fechas como fechas y mantienen los sitios web en elementos que no son inicios de sesión.
-- Si otro dispositivo guarda algo que esta versión aún no conoce, aparece con una nota para actualizar Bramble en lugar de impedir que su lista se cargue.
-- Si un servidor de sincronización pierde sus datos, sus dispositivos se envían una copia completa entre sí cuando se vuelven a conectar, para que no se pierda ningún cambio.
+- Bramble tiene un nuevo aspecto, con nuevos colores, una nueva tipografía y pantallas más amplias. Para conservar el anterior, elija Legacy en Colores, dentro de Ajustes → Apariencia.
+- Desbloquear con una llave de seguridad, como una YubiKey, en todas las aplicaciones de Bramble: las extensiones del navegador, la aplicación de escritorio, iPhone (iOS 26.4 o posterior) y Android.
+- Con «Bloquear al bloquearse la pantalla» activado, Bramble también se bloquea cuando el equipo entra en suspensión o cambia de usuario.
+- Añadir un equipo escribiendo el código de 16 dígitos que aparece debajo del código QR.
+- El emparejamiento y la sincronización están protegidos contra futuros ordenadores cuánticos: ML-KEM-768 sella el código de emparejamiento completo y la sincronización entre dispositivos en esta versión utiliza Noise KKpsk2 con una clave de la clave de grupo de su caja fuerte.
+- Para exportar su caja fuerte, enviar elementos o añadir una nueva forma de desbloqueo, ahora se solicita primero su contraseña maestra.
+- Los enlaces abiertos desde AppImage ya no hacen que el navegador se bloquee y el icono de la bandeja aparece con el color correcto.
+- Bramble busca actualizaciones una vez al día mientras se ejecuta, no solo al abrirse.
+- Correcciones de seguridad en toda la aplicación, como mantener la clave de la caja fuerte lejos de las pantallas de la aplicación y eliminarla de la memoria al bloquear.
