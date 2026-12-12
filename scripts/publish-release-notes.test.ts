@@ -20,6 +20,7 @@ import {
 	render,
 	WEEK_MS,
 } from "./publish-release-notes.ts";
+import { SUPPORT_BANNER } from "./support-banner.ts";
 
 const NOW = Date.parse("2026-11-11T12:00:00Z");
 const at = (ms: number) => new Date(ms).toISOString();
@@ -177,6 +178,14 @@ describe("points", () => {
 
 	it("stops at the security and checks sections when there is no commit list", () => {
 		assert.deepEqual(points("Lead.\n\n## Security-relevant changes\n\nNone.\n"), ["Lead."]);
+	});
+
+	it("leaves out the support banner", () => {
+		assert.deepEqual(points(`${SUPPORT_BANNER}\n\nLead.\n\n- One.\n`), ["Lead.", "One."]);
+	});
+
+	it("keeps a body with a rule but no banner", () => {
+		assert.deepEqual(points("Lead.\n\n---\n\nMore.\n"), ["Lead.", "---", "More."]);
 	});
 });
 

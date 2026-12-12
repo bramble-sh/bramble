@@ -32,6 +32,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { commitFiles } from "./github-commit.ts";
 import { chat } from "./i18n/ollama.mjs";
+import { stripSupportBanner } from "./support-banner.ts";
 
 const API = "https://api.buttondown.com/v1";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -171,7 +172,7 @@ export function blockingEmail(emails: Email[], now: number): Email | undefined {
 
 /** A release's points: the lead paragraph and each bullet above its first heading ("All changes"). */
 export function points(body: string): string[] {
-	const summary = body.split(/^## /m)[0] ?? "";
+	const summary = stripSupportBanner(body).split(/^## /m)[0] ?? "";
 	return summary
 		.split(/\n\s*\n|\n(?=- )/)
 		.map((p) => p.replace(/^- /, "").replace(/\s+/g, " ").trim())

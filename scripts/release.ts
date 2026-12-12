@@ -88,6 +88,7 @@ import {
 import { PLATFORM_PATHS, SHARED_PATHS } from "./release-paths.ts";
 import { watchDesktopRelease } from "./release-watch.ts";
 import { isUpdaterArtifact, logToSigsum } from "./sigsum-log.ts";
+import { SUPPORT_BANNER } from "./support-banner.ts";
 import { notifyYubiKeyTouch } from "./yubikey-notify.ts";
 
 const HOME = process.env.HOME ?? "";
@@ -2780,7 +2781,7 @@ async function publish(
 	// Runs against the draft, after upload and before it goes public. Failing it leaves a draft.
 	beforePublish?: () => void,
 ) {
-	const body = `${await releaseNotes(tag, platform)}\n\n${pageEvidence ?? releaseEvidence(tag)}`;
+	const body = `${SUPPORT_BANNER}\n\n${await releaseNotes(tag, platform)}\n\n${pageEvidence ?? releaseEvidence(tag)}`;
 	const notesDir = mkdtempSync(join(tmpdir(), "bramble-notes-"));
 	const notesFile = join(notesDir, "NOTES.md");
 	writeFileSync(notesFile, body);
