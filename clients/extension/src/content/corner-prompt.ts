@@ -27,8 +27,9 @@ let cornerPromptEl: HTMLElement | null = null;
 let cornerShadow: ShadowRoot | null = null;
 let currentPrompt: CornerPromptPayload | null = null;
 let cornerShownAt = 0;
-// The card's box as last seen. A page can move the card, or grow what sits above its buttons, under
-// a click it already expects, so the consent clock restarts whenever the box changes.
+// The card's box as last seen. A page can move, hide or cover the card, or grow what sits above its
+// buttons, under a click it already expects, so the consent clock restarts whenever the box changes
+// or a frame finds the card hidden, and when it is put back after the page replaces its body.
 let cornerBox = "";
 let cornerBoxWatch: number | null = null;
 
@@ -40,7 +41,8 @@ function watchCornerBox(): void {
 		if (!cornerPromptEl) return;
 		const r = cornerPromptEl.getBoundingClientRect();
 		const box = `${r.x},${r.y},${r.width},${r.height}`;
-		if (cornerBox && box !== cornerBox) cornerShownAt = Date.now();
+		if ((cornerBox && box !== cornerBox) || !hostIsTrustworthy(cornerPromptEl))
+			cornerShownAt = Date.now();
 		cornerBox = box;
 		cornerBoxWatch = requestAnimationFrame(tick);
 	};
@@ -83,6 +85,7 @@ const remounter = new MutationObserver(() => {
 		return;
 	}
 	document.body.appendChild(cornerPromptEl);
+	cornerShownAt = Date.now();
 });
 
 // Consent counts only on a card the user can see, and not in its first moments or just after it

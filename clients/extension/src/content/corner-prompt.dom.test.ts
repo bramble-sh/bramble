@@ -184,6 +184,19 @@ describe("save and update consent", () => {
 		expect(h.sent).toEqual([updated]);
 	});
 
+	it("restarts the clock when a hidden card is shown again", () => {
+		const root = mount(update);
+		vi.advanceTimersByTime(1000);
+		h.legible = false;
+		vi.advanceTimersToNextFrame();
+		h.legible = true;
+		press(root, "update", 1);
+		expect(h.sent).toEqual([]);
+		vi.advanceTimersByTime(600);
+		press(root, "update", 1);
+		expect(h.sent).toEqual([updated]);
+	});
+
 	it("holds Show to the same rules, as it puts the password on screen", () => {
 		const root = mount({
 			kind: "save-login",
@@ -588,6 +601,21 @@ describe("save card survives the page replacing its body", () => {
 		document.body.innerHTML = "<h1>Welcome</h1>";
 		await flush();
 		expect(document.querySelector(CARD)).not.toBeNull();
+	});
+
+	it("waits again before taking a save once it is put back", async () => {
+		const root = mount(save);
+		const click = async () => {
+			root.querySelector<HTMLElement>('[data-tp-action="save"]')?.click();
+			await flush();
+		};
+		vi.advanceTimersByTime(1000);
+		await swapBody();
+		await click();
+		expect(h.sent).toEqual([]);
+		vi.advanceTimersByTime(600);
+		await click();
+		expect(h.sent).toHaveLength(1);
 	});
 
 	it("stays gone once the user has answered", async () => {
