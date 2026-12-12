@@ -499,6 +499,11 @@ after fetching them, so the run (or a `check_only` dispatch) fails in its first 
 missing entitlement. Turn the capability on for the App ID, then remake the profiles with
 `fastlane certs force:true`.
 
+match commits as your global git email, and GitHub refuses a push that would publish an email
+kept private (GH007). match only prints that refusal, so pass your GitHub noreply address:
+`MATCH_GIT_USER_EMAIL=<id>+<user>@users.noreply.github.com fastlane certs`. `certs` then reads
+the profiles back from a fresh clone and fails if the push did not land.
+
 **Give CI the weaker key.** The lanes pass `skip_waiting_for_build_processing: true`, which is
 exactly the case where a **Developer**-role key can upload a build. Updating build information,
 managing testers and pushing metadata need **App Manager**, and those stay here. So generate a
