@@ -1,12 +1,9 @@
-Novità in questa versione:
+Novità di questa versione:
 
-- Archiviare una voce dal menu ⋮ nell'elenco, con annullamento. Ripristinarla allo stesso modo dagli elementi archiviati.
-- Mostrare una password a caratteri grandi, per leggerla da uno schermo mentre la si digita su un altro.
-- Copiare o condividere un codice di accoppiamento non blocca più Bramble né annulla l'invito; un dispositivo che si associa di nuovo sostituisce la voce precedente invece di comparire due volte.
-- I dispositivi che non riescono a raggiungersi direttamente ora si sincronizzano tramite il relay invece di riprovare all'infinito.
-- Le importazioni da 1Password 7 e versioni precedenti non si bloccano più su una data illeggibile.
-- Gli alias email con dominio personalizzato possono avere il nome del sito e SimpleLogin mantiene lo stile dell'alias una volta scelto un dominio.
-- Quando si compila una password, gli accessi del sottodominio della pagina vengono elencati per primi.
-- Vari miglioramenti all'interfaccia.
+- Bramble ha un nuovo aspetto, con nuovi colori, nuova tipografia e schermate più ampie. Per mantenere quello precedente, scegliere Legacy alla voce Colori in Impostazioni → Aspetto.
+- Sbloccare con una chiave di sicurezza, come una YubiKey, in tutte le app Bramble: le estensioni per browser, l'app desktop, iPhone (iOS 26.4 o versioni successive) e Android.
+- L'associazione e la sincronizzazione sono protette contro i futuri computer quantistici: ML-KEM-768 sigilla l'intero codice di associazione e la sincronizzazione tra dispositivi su questa versione usa Noise KKpsk2 con una chiave ricavata dalla chiave di gruppo della cassaforte.
+- Esportare la cassaforte, inviare elementi o aggiungere un nuovo metodo di sblocco: ora viene richiesta prima la password principale.
+- Correzioni di sicurezza generali e aggiornamenti alle librerie su cui si basa l'app.
 
-Nessun account necessario e tutto ciò che lascia il dispositivo è crittografato end-to-end.
+Non è necessario alcun account e tutto ciò che lascia il dispositivo è crittografato end-to-end.

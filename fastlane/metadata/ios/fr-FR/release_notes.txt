@@ -1,12 +1,9 @@
-Quoi de neuf dans cette version :
+Nouveautés de cette version :
 
-- Archiver une entrée depuis son menu ⋮ dans la liste, avec annulation. La restaurer de la même manière depuis vos éléments archivés.
-- Afficher un mot de passe en grands caractères, pour le lire sur un écran pendant que vous le saisissez sur un autre.
-- Copier ou partager un code de jumelage ne verrouille plus Bramble et n'annule plus l'invitation, et un appareil qui rejoint à nouveau remplace son ancienne entrée au lieu de s'afficher en double.
-- Les appareils qui ne peuvent pas se connecter directement entre eux synchronisent désormais via le relais au lieu de réessayer indéfiniment.
-- Les importations depuis 1Password 7 et versions antérieures ne s'arrêtent plus à une date illisible.
-- Les alias e-mail de domaine personnalisé peuvent porter le nom du site, et SimpleLogin conserve votre style d'alias une fois le domaine choisi.
-- Lors du remplissage d'un mot de passe, les identifiants correspondant au sous-domaine de la page sont affichés en premier.
-- Diverses améliorations de l'interface.
+- Bramble a une nouvelle apparence, avec de nouvelles couleurs, une nouvelle typographie et des écrans plus spacieux. Pour conserver l’ancienne apparence, choisissez Legacy sous Couleurs dans Réglages → Apparence.
+- Déverrouiller avec une clé de sécurité, comme une YubiKey, dans toutes les applications Bramble : les extensions de navigateur, l’application de bureau, iPhone (iOS 26.4 ou version ultérieure) et Android.
+- L’appairage et la synchronisation sont protégés contre les futurs ordinateurs quantiques : ML-KEM-768 scelle l’intégralité du code d’appairage, et la synchronisation entre les appareils exécutant cette version utilise Noise KKpsk2 avec une clé issue de la clé de groupe de votre coffre-fort.
+- Pour exporter votre coffre-fort, envoyer des éléments ou ajouter un nouveau moyen de déverrouillage, vous devez désormais saisir d’abord votre mot de passe principal.
+- Correctifs de sécurité dans toute l’application, ainsi que des mises à jour des bibliothèques sur lesquelles elle repose.
 
-Aucun compte n'est nécessaire, et tout ce qui quitte votre appareil est chiffré de bout en bout.
+Aucun compte n’est nécessaire, et tout ce qui quitte votre appareil est chiffré de bout en bout.

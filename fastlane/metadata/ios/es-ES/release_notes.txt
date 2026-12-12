@@ -1,12 +1,9 @@
 Novedades de esta versión:
 
-- Archivar un elemento desde su menú ⋮ en la lista, con opción de deshacer. Restaurarlo de la misma forma desde sus elementos archivados.
-- Mostrar una contraseña en tamaño grande para leerla en una pantalla mientras se escribe en otra.
-- Copiar o compartir un código de emparejamiento ya no bloquea Bramble ni cancela la invitación, y un dispositivo que se une de nuevo reemplaza su entrada anterior en lugar de aparecer dos veces.
-- Los dispositivos que no pueden conectarse directamente entre sí ahora se sincronizan a través del servidor de retransmisión en lugar de reintentar indefinidamente.
-- Las importaciones desde 1Password 7 y versiones anteriores ya no se detienen ante una fecha que no pueden interpretar.
-- Los alias de correo electrónico con dominio personalizado pueden llevar el nombre del sitio, y SimpleLogin mantiene el estilo de sus alias una vez que elija un dominio.
-- Al rellenar una contraseña, los inicios de sesión del subdominio propio de la página se muestran primero.
-- Varias mejoras de la interfaz.
+- Bramble tiene un nuevo aspecto, con nuevos colores, tipografía y pantallas más amplias. Para conservar el aspecto anterior, elija Legacy en Colores, en Ajustes → Apariencia.
+- Desbloquear con una llave de seguridad, como una YubiKey, en todas las aplicaciones de Bramble: las extensiones de navegador, la aplicación de escritorio, iPhone (iOS 26.4 o posterior) y Android.
+- El emparejamiento y la sincronización están protegidos contra las futuras computadoras cuánticas: ML-KEM-768 sella el código de emparejamiento completo y la sincronización entre dispositivos en esta versión se ejecuta con Noise KKpsk2 y una clave de la clave de grupo de su caja fuerte.
+- Ahora, para exportar su caja fuerte, enviar elementos o añadir una nueva forma de desbloqueo, se solicita primero su contraseña maestra.
+- Correcciones de seguridad en toda la aplicación y actualizaciones de las bibliotecas en las que se basa la aplicación.
 
-No necesita cuenta y todo lo que sale de su dispositivo está cifrado de extremo a extremo.
+No se necesita ninguna cuenta y todo lo que sale de su dispositivo está cifrado de extremo a extremo.

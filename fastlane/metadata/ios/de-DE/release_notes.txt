@@ -1,12 +1,9 @@
-Was ist neu in dieser Version:
+Neu in dieser Version:
 
-- Eintrag über das ⋮-Menü in der Liste archivieren, mit Rückgängig-Funktion. Auf dieselbe Weise aus Ihren archivierten Einträgen wiederherstellen.
-- Passwort in großer Schrift anzeigen, um es auf einem Bildschirm abzulesen, während Sie es auf einem anderen eingeben.
-- Das Kopieren oder Teilen eines Kopplungscodes sperrt Bramble nicht mehr und bricht die Einladung nicht mehr ab. Ein Gerät, das erneut beitritt, ersetzt seinen alten Eintrag, statt doppelt angezeigt zu werden.
-- Geräte, die einander nicht direkt erreichen können, synchronisieren jetzt über das Relay, statt es endlos zu versuchen.
-- Importe aus 1Password 7 und älter brechen nicht mehr bei einem Datum ab, das sie nicht lesen können.
-- E-Mail-Aliasse mit benutzerdefinierter Domain können nach der Website benannt werden, und SimpleLogin behält Ihren Alias-Stil bei, sobald Sie eine Domain gewählt haben.
-- Beim Ausfüllen eines Passworts werden Logins für die eigene Subdomain der jeweiligen Seite zuerst aufgeführt.
-- Verschiedene Verbesserungen der Benutzeroberfläche.
+- Bramble erstrahlt in neuem Look – mit neuen Farben, neuer Schrift und großzügigeren Bildschirmen. Um das alte Design beizubehalten, wählen Sie unter „Farben“ in „Einstellungen → Darstellung“ die Option „Legacy“.
+- Entsperren mit einem Sicherheitsschlüssel wie z. B. einem YubiKey – in jeder Bramble-App: in den Browser-Erweiterungen, der Desktop-App, auf dem iPhone (iOS 26.4 oder neuer) und unter Android.
+- Kopplung und Synchronisierung sind vor zukünftigen Quantencomputern geschützt: ML-KEM-768 versiegelt den vollständigen Kopplungscode, und die Synchronisierung zwischen Geräten mit dieser Version läuft über Noise KKpsk2 mit einem Schlüssel aus dem Gruppenschlüssel Ihres Tresors.
+- Beim Exportieren Ihres Tresors, beim Senden von Elementen oder beim Hinzufügen einer neuen Entsperrmethode werden Sie jetzt zuerst nach Ihrem Master-Passwort gefragt.
+- Sicherheitskorrekturen in der gesamten App sowie Aktualisierungen der Bibliotheken, auf denen die App basiert.
 
-Kein Konto erforderlich, und alles, was Ihr Gerät verlässt, ist Ende-zu-Ende-verschlüsselt.
+Kein Konto erforderlich – und alles, was Ihr Gerät verlässt, ist Ende-zu-Ende-verschlüsselt.

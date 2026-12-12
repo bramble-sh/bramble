@@ -1,12 +1,9 @@
 Novidades desta versão:
 
-- Arquivar um item a partir do menu ⋮ na lista, com Desfazer. Restaurá-lo da mesma forma a partir dos itens arquivados.
-- Exibir uma senha em tamanho grande, para lê-la em uma tela enquanto é digitada em outra.
-- Copiar ou compartilhar um código de emparelhamento não bloqueia mais o Bramble nem cancela o convite, e um dispositivo que entrar novamente substitui o item antigo em vez de aparecer duas vezes.
-- Dispositivos que não conseguem se conectar diretamente agora sincronizam por meio do relay em vez de tentar novamente sem parar.
-- Importações do 1Password 7 e versões anteriores não param mais em uma data que não conseguem ler.
-- Aliases de e-mail com domínio personalizado podem receber o nome do site, e o SimpleLogin mantém o estilo do alias depois de escolher um domínio.
-- Ao preencher uma senha, os logins do próprio subdomínio da página são listados primeiro.
-- Diversas melhorias na interface.
+- O Bramble está com um novo visual, com novas cores, nova tipografia e telas mais espaçosas. Para manter o visual antigo, escolha Legacy em Cores em Configurações → Aparência.
+- Desbloquear com uma chave de segurança, como uma YubiKey, em todos os aplicativos do Bramble: as extensões de navegador, o aplicativo para desktop, o iPhone (iOS 26.4 ou posterior) e o Android.
+- O pareamento e a sincronização estão protegidos contra futuros computadores quânticos: o ML-KEM-768 sela o código de pareamento completo, e a sincronização entre dispositivos nesta versão executa o Noise KKpsk2 com uma chave proveniente da chave de grupo do seu cofre.
+- Exportar o seu cofre, enviar itens ou adicionar uma nova forma de desbloquear agora solicita a sua senha mestre primeiro.
+- Correções de segurança em todo o aplicativo e atualizações das bibliotecas nas quais o aplicativo é criado.
 
-Nenhuma conta é necessária, e tudo o que sai do seu dispositivo é criptografado de ponta a ponta.
+Sem necessidade de conta, e tudo o que sai do seu dispositivo é criptografado de ponta a ponta.
