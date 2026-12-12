@@ -35,7 +35,7 @@ const GUIDANCE =
 	`Where a string IS a full sentence, use a FORMAL register ("Sie", "usted", "vous", "Lei"); ` +
 	`never use informal address. Preserve placeholders verbatim and in place ({appName}, %s, ` +
 	`%d, %@, %lld, %1$s and similar). Never translate brand or standard terms (Bramble, ` +
-	`Face ID, Touch ID, Optic ID, AES-256-GCM, KeePass, TOTP).`;
+	`Face ID, Touch ID, Optic ID, AES-256-GCM, KeePass, TOTP). In Spanish, "vault" is "caja fuerte", never "bóveda".`;
 
 // Appended to the translation prompts: a cheap self-review pass catches the failures we
 // otherwise only detect after the fact (count/placeholder drift) or not at all (stilted
