@@ -1,4 +1,4 @@
-Bramble es un gestor de contraseñas local-first. Sus contraseñas viven en una bóveda cifrada en su dispositivo y no necesita una cuenta para usarlo. Todo lo que sale del dispositivo, para sincronización o copia de seguridad, se cifra primero de extremo a extremo, de modo que ningún servidor puede leerlo.
+Bramble es un gestor de contraseñas local-first. Sus contraseñas viven en una caja fuerte cifrada en su dispositivo y no necesita una cuenta para usarlo. Todo lo que sale del dispositivo, para sincronización o copia de seguridad, se cifra primero de extremo a extremo, de modo que ningún servidor puede leerlo.
 
 Todo lo criptográfico se ejecuta en un núcleo Rust: Argon2id deriva su clave, AES-256-GCM cifra sus datos y el cifrado de sobre proporciona a cada entrada su propia clave. Los nombres de sitios, los nombres de usuario y las notas están cifrados, y los secretos se eliminan de la memoria después de su uso.
 
@@ -10,11 +10,11 @@ FUNCIONES
 - Generador de contraseñas seguras integrado.
 - TOTP / 2FA: añadir un URI otpauth o un secreto y Bramble genera los códigos de seis dígitos.
 - Importar desde KeePass (KDBX4), incluidos los archivos de clave.
-- Código de emergencia: una copia de seguridad imprimible y de alta entropía que desbloquea su bóveda independientemente de su contraseña maestra.
+- Código de emergencia: una copia de seguridad imprimible y de alta entropía que desbloquea su caja fuerte independientemente de su contraseña maestra.
 - Verificación opcional de filtraciones mediante k-anonimato: solo se envía un prefijo corto del hash de la contraseña, nunca la contraseña.
 - Bloqueo automático tras inactividad.
 - Sincronizar entre sus propios dispositivos, con cifrado de extremo a extremo: directamente entre pares o mediante un servidor de buzón opcional que solo guarda datos sellados.
 - Copias de seguridad cifradas opcionales en el almacenamiento que elija, como un bucket compatible con S3 o un servidor WebDAV.
 
 PRIVACIDAD
-Bramble es gratuito y de código abierto (GPLv3) y no tiene telemetría. No necesita una cuenta, todo el cifrado ocurre en su dispositivo y solo sus dispositivos pueden leer su bóveda. La única solicitud que Bramble hace por sí mismo es una comprobación diaria de actualizaciones, que puede desactivar en Ajustes.
+Bramble es gratuito y de código abierto (GPLv3) y no tiene telemetría. No necesita una cuenta, todo el cifrado ocurre en su dispositivo y solo sus dispositivos pueden leer su caja fuerte. La única solicitud que Bramble hace por sí mismo es una comprobación diaria de actualizaciones, que puede desactivar en Ajustes.

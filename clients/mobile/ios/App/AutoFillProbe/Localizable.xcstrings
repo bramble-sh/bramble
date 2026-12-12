@@ -517,7 +517,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Introduzca su contraseña maestra para desbloquear la bóveda"
+            "value": "Introduzca su contraseña maestra para desbloquear la caja fuerte"
           }
         },
         "fr": {
@@ -1866,7 +1866,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta bóveda no tiene contraseña maestra o aún no se ha sincronizado. Abra Bramble, desbloquéela una vez y luego inténtelo de nuevo."
+            "value": "Esta caja fuerte no tiene contraseña maestra o aún no se ha sincronizado. Abra Bramble, desbloquéela una vez y luego inténtelo de nuevo."
           }
         },
         "fr": {
@@ -2074,7 +2074,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desbloquear Bóveda"
+            "value": "Desbloquear caja fuerte"
           }
         },
         "fr": {

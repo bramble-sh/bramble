@@ -1,1 +1,1 @@
-Passkeys, 2FA y bóveda offline
+Passkeys, 2FA y caja fuerte

@@ -51,7 +51,7 @@ msgstr "{0, plural, one {# archivo adjunto restaurado con él.} other {# archivo
 #. placeholder {0}: outcome.notCarried
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #~ msgid "{0, plural, one {# attachment the vault lists isn't in this backup, so it wasn't restored. An older backup may have it.} other {# attachments the vault lists aren't in this backup, so they weren't restored. An older backup may have them.}}"
-#~ msgstr "{0, plural, one {# archivo adjunto que la bóveda enumera no está en esta copia de seguridad, por lo que no se restauró. Es posible que una copia de seguridad anterior lo contenga.} other {# archivos adjuntos que la bóveda enumera no están en esta copia de seguridad, por lo que no se restauraron. Es posible que una copia de seguridad anterior los contenga.}}"
+#~ msgstr "{0, plural, one {# archivo adjunto que la caja fuerte enumera no está en esta copia de seguridad, por lo que no se restauró. Es posible que una copia de seguridad anterior lo contenga.} other {# archivos adjuntos que la caja fuerte enumera no están en esta copia de seguridad, por lo que no se restauraron. Es posible que una copia de seguridad anterior los contenga.}}"
 
 #. placeholder {0}: leftBehind.unreadableTargets
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
@@ -132,7 +132,7 @@ msgstr "{0} (su dominio)"
 #. placeholder {0}: combined.quarantined
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "{0} damaged entries stayed in the old vault."
-#~ msgstr "{0} entradas dañadas permanecieron en la bóveda antigua."
+#~ msgstr "{0} entradas dañadas permanecieron en la caja fuerte antigua."
 
 #. placeholder {0}: heldBack.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
@@ -254,7 +254,7 @@ msgstr "{count, plural, one {# seleccionado} other {# seleccionados}}"
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "{count, plural, one {# vault on this device} other {# vaults on this device}}"
-msgstr "{count, plural, one {# bóveda en este dispositivo} other {# bóvedas en este dispositivo}}"
+msgstr "{count, plural, one {# caja fuerte en este dispositivo} other {# cajas fuertes en este dispositivo}}"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "{count, plural, one {Copy # entry to} other {Copy # entries to}}"
@@ -286,7 +286,7 @@ msgstr "{days, plural, one {Termina en # día} other {Termina en # días}}"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{duplicates} more are already in your vault."
-msgstr "{duplicates} más ya están en su bóveda."
+msgstr "{duplicates} más ya están en su caja fuerte."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #~ msgid "{duplicates} more were already in your vault and will not be added again."
@@ -302,15 +302,15 @@ msgstr "{from} lo tiene. Se reintentará en breve."
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "{held, plural, one {# entry looked like one the desktop's vault already has, so it stayed in the old vault.} other {# entries looked like ones the desktop's vault already has, so they stayed in the old vault.}}"
-msgstr "{held, plural, one {# entrada se parecía a una que ya estaba en la bóveda del escritorio, por lo que permaneció en la bóveda antigua.} other {# entradas se parecían a otras que ya estaban en la bóveda del escritorio, por lo que permanecieron en la bóveda antigua.}}"
+msgstr "{held, plural, one {# entrada se parecía a una que ya estaba en la caja fuerte del escritorio, por lo que permaneció en la caja fuerte antigua.} other {# entradas se parecían a otras que ya estaban en la caja fuerte del escritorio, por lo que permanecieron en la caja fuerte antigua.}}"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "{held, plural, one {# entry looks like one the desktop's vault already has, so it wasn't copied. It goes if you delete the old vault.} other {# entries look like ones the desktop's vault already has, so they weren't copied. They go if you delete the old vault.}}"
-#~ msgstr "{held, plural, one {# entrada se parece a una que ya está en la bóveda del escritorio, por lo que no se copió. Se eliminará si se borra la bóveda antigua.} other {# entradas se parecen a otras que ya están en la bóveda del escritorio, por lo que no se copiaron. Se eliminarán si se borra la bóveda antigua.}}"
+#~ msgstr "{held, plural, one {# entrada se parece a una que ya está en la caja fuerte del escritorio, por lo que no se copió. Se eliminará si se borra la caja fuerte antigua.} other {# entradas se parecen a otras que ya están en la caja fuerte del escritorio, por lo que no se copiaron. Se eliminarán si se borra la caja fuerte antigua.}}"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "{held, plural, one {# entry looks like one the desktop's vault already has, so it wasn't copied.} other {# entries look like ones the desktop's vault already has, so they weren't copied.}}"
-msgstr "{held, plural, one {# entrada parece estar ya en la bóveda de la aplicación de escritorio, por lo que no se copió.} other {# entradas parecen estar ya en la bóveda de la aplicación de escritorio, por lo que no se copiaron.}}"
+msgstr "{held, plural, one {# entrada parece estar ya en la caja fuerte de la aplicación de escritorio, por lo que no se copió.} other {# entradas parecen estar ya en la caja fuerte de la aplicación de escritorio, por lo que no se copiaron.}}"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "{held} entries look like ones the desktop's vault already has, so they weren't copied. They go if you delete the old vault."
@@ -318,11 +318,11 @@ msgstr "{held, plural, one {# entrada parece estar ya en la bóveda de la aplica
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "{held} entries look like ones the desktop's vault already has. Copy them before the old vault goes?"
-#~ msgstr "Las {held} entradas se parecen a las que ya tiene la bóveda del escritorio. ¿Desea copiarlas antes de que se elimine la bóveda antigua?"
+#~ msgstr "Las {held} entradas se parecen a las que ya tiene la caja fuerte del escritorio. ¿Desea copiarlas antes de que se elimine la caja fuerte antigua?"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "{held} entries looked like ones the desktop's vault already has, so they stayed in the old vault."
-#~ msgstr "{held} entradas eran similares a las que ya tiene la bóveda de la aplicación de escritorio, por lo que permanecieron en la bóveda anterior."
+#~ msgstr "{held} entradas eran similares a las que ya tiene la caja fuerte de la aplicación de escritorio, por lo que permanecieron en la caja fuerte anterior."
 
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "{hiddenCount, plural, one {# hidden by the current filter} other {# hidden by the current filter}}"
@@ -352,7 +352,7 @@ msgstr "{label} quiere sincronizar"
 
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "{label}, switch vault"
-msgstr "{label}, cambiar de bóveda"
+msgstr "{label}, cambiar de caja fuerte"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 msgid "{moving, plural, one {Archive # entry?} other {Archive # entries?}}"
@@ -400,7 +400,7 @@ msgstr "{passwordDiffers} coinciden con una entrada que ya tiene, pero con una c
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "{quarantined, plural, one {# damaged entry stayed in the old vault.} other {# damaged entries stayed in the old vault.}}"
-msgstr "{quarantined, plural, one {# entrada dañada permaneció en la bóveda antigua.} other {# entradas dañadas permanecieron en la bóveda antigua.}}"
+msgstr "{quarantined, plural, one {# entrada dañada permaneció en la caja fuerte antigua.} other {# entradas dañadas permanecieron en la caja fuerte antigua.}}"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "{quarantined} damaged entries stayed in the old vault."
@@ -432,7 +432,7 @@ msgstr "{skippedFiles, plural, one {# adjunto se omite. Vincule este navegador c
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "{titleText}, choose a different vault"
-msgstr "{titleText}, elegir una bóveda diferente"
+msgstr "{titleText}, elegir una caja fuerte diferente"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{toExisting, plural, one {# attachment will be added to an entry you already have.} other {# attachments will be added to entries you already have.}}"
@@ -440,15 +440,15 @@ msgstr "{toExisting, plural, one {# archivo adjunto se añadirá a una entrada q
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "{uncarried, plural, one {# file didn't copy. It is still in the old vault, which is kept until you delete it.} other {# files didn't copy. They are still in the old vault, which is kept until you delete it.}}"
-#~ msgstr "{uncarried, plural, one {# archivo no se copió. Sigue en la bóveda antigua, que se conserva hasta que se elimine.} other {# archivos no se copiaron. Siguen en la bóveda antigua, que se conserva hasta que se elimine.}}"
+#~ msgstr "{uncarried, plural, one {# archivo no se copió. Sigue en la caja fuerte antigua, que se conserva hasta que se elimine.} other {# archivos no se copiaron. Siguen en la caja fuerte antigua, que se conserva hasta que se elimine.}}"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "{uncarried, plural, one {# file didn't copy. It is still in the old vault.} other {# files didn't copy. They are still in the old vault.}}"
-msgstr "{uncarried, plural, one {# archivo no se copió. Sigue en la bóveda anterior.} other {# archivos no se copiaron. Siguen en la bóveda anterior.}}"
+msgstr "{uncarried, plural, one {# archivo no se copió. Sigue en la caja fuerte anterior.} other {# archivos no se copiaron. Siguen en la caja fuerte anterior.}}"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "{uncarried} files didn't copy. They are still in the old vault, which is kept until you delete it."
-#~ msgstr "{uncarried} archivos no se copiaron. Aún están en la bóveda anterior, que se conserva hasta que usted la elimine."
+#~ msgstr "{uncarried} archivos no se copiaron. Aún están en la caja fuerte anterior, que se conserva hasta que usted la elimine."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "{used} of {quota} used"
@@ -532,7 +532,7 @@ msgstr "Un dispositivo"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "A device has connected with your pairing code. Check that it is showing these exact symbols, then approve. Your vault has not been sent yet."
-#~ msgstr "Un dispositivo se ha conectado con su código de emparejamiento. Verifique que muestra estos símbolos exactos y, luego, apruebe. Su bóveda aún no se ha enviado."
+#~ msgstr "Un dispositivo se ha conectado con su código de emparejamiento. Verifique que muestra estos símbolos exactos y, luego, apruebe. Su caja fuerte aún no se ha enviado."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "A device has connected with your pairing code. Check that it is showing this exact number, then approve. Your vault has not been sent yet."
@@ -564,11 +564,11 @@ msgstr "Una nueva dirección necesita que se vuelvan a introducir sus credencial
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "A new vault alongside your others, with its own master password."
-msgstr "Una bóveda nueva junto a las demás, con su propia contraseña maestra."
+msgstr "Una caja fuerte nueva junto a las demás, con su propia contraseña maestra."
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "A one-time backup code that unlocks your vault if you're locked out."
-msgstr "Código de respaldo único que desbloquea su bóveda si queda bloqueado"
+msgstr "Código de respaldo único que desbloquea su caja fuerte si queda bloqueado"
 
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 msgid "A passkey on \"{name}\" is damaged, so it can't be exported. Remove it, then try again."
@@ -703,7 +703,7 @@ msgstr "Agregar un número de cuenta para iniciar el buzón"
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Add an encrypted .bramble backup or export to this vault. Does not replace on conflict."
-msgstr "Añadir una copia de seguridad o exportación .bramble cifrada a esta bóveda. No reemplaza en caso de conflicto."
+msgstr "Añadir una copia de seguridad o exportación .bramble cifrada a esta caja fuerte. No reemplaza en caso de conflicto."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
@@ -753,7 +753,7 @@ msgstr "Agregar el código 2FA a {0}"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Add the desktop's vault"
-msgstr "Añadir la bóveda del escritorio"
+msgstr "Añadir la caja fuerte del escritorio"
 
 #: packages/core/src/app/screens/VaultHome/EmptyVault.tsx
 msgid "Add the first thing you want to keep safe: a login, card, note, or key."
@@ -851,7 +851,7 @@ msgstr "Dirección"
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Adds {desktopName} next to {browserName}. Switch between them from the vault menu."
-msgstr "Añade {desktopName} junto a {browserName}. Alterne entre ambas desde el menú de la bóveda."
+msgstr "Añade {desktopName} junto a {browserName}. Alterne entre ambas desde el menú de la caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Addy needs a domain before it can create an alias."
@@ -937,11 +937,11 @@ msgstr "¿Ya lo está usando en sus otros dispositivos?"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Also lock the vault when your computer locks, sleeps or switches user, whatever the timeout."
-#~ msgstr "Bloquee también la bóveda cuando su computadora se bloquee, entre en suspensión o cambie de usuario, independientemente del tiempo de espera."
+#~ msgstr "Bloquee también la caja fuerte cuando su computadora se bloquee, entre en suspensión o cambie de usuario, independientemente del tiempo de espera."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Also lock the vault whenever your computer's screen locks, whatever the timeout."
-#~ msgstr "Bloquee también la bóveda cada vez que se bloquee la pantalla de su computadora, independientemente del tiempo de espera."
+#~ msgstr "Bloquee también la caja fuerte cada vez que se bloquee la pantalla de su computadora, independientemente del tiempo de espera."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "An account number is 25 digits"
@@ -949,7 +949,7 @@ msgstr "Un número de cuenta tiene 25 dígitos"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "An app password reaches every file in the account, not just this folder, and cannot be narrowed. For a backup that holds your whole vault history, a separate account used only for backups is worth the two minutes."
-#~ msgstr "Una contraseña de aplicación accede a todos los archivos de la cuenta, no solo a esta carpeta, y no se puede restringir. Para una copia de seguridad que conserve todo el historial de su bóveda, merece la pena dedicar dos minutos a crear una cuenta independiente que se use solo para copias de seguridad."
+#~ msgstr "Una contraseña de aplicación accede a todos los archivos de la cuenta, no solo a esta carpeta, y no se puede restringir. Para una copia de seguridad que conserve todo el historial de su caja fuerte, merece la pena dedicar dos minutos a crear una cuenta independiente que se use solo para copias de seguridad."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "An app password reaches every file in the account."
@@ -1094,7 +1094,7 @@ msgstr "Solicita a macOS que mantenga Bramble fuera de las capturas de pantalla 
 
 #: packages/core/src/app/screens/Settings/components/SupportSection.tsx
 msgid "Asks once on the vault list."
-msgstr "Pregunta una vez en la lista de bóvedas."
+msgstr "Pregunta una vez en la lista de cajas fuertes."
 
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "At Risk"
@@ -1190,7 +1190,7 @@ msgstr "Atrás"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
-msgstr "Volver a la bóveda"
+msgstr "Volver a la caja fuerte"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"
@@ -1227,7 +1227,7 @@ msgstr "Copias de seguridad"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "Backups are best-effort, not a fixed time. Each target backs up at most as often as you pick, the next time you unlock Bramble after one is due, so real frequency depends on how often you open it on this device. Unchanged vaults are skipped."
-#~ msgstr "Las copias de seguridad se realizan según el esfuerzo disponible, no en un horario fijo. Cada destino realiza una copia de seguridad como máximo con la frecuencia que usted elija, la próxima vez que desbloquee Bramble después de que una esté vencida, por lo que la frecuencia real depende de la frecuencia con la que abra la aplicación en este dispositivo. Las bóvedas sin cambios se omiten."
+#~ msgstr "Las copias de seguridad se realizan según el esfuerzo disponible, no en un horario fijo. Cada destino realiza una copia de seguridad como máximo con la frecuencia que usted elija, la próxima vez que desbloquee Bramble después de que una esté vencida, por lo que la frecuencia real depende de la frecuencia con la que abra la aplicación en este dispositivo. Las cajas fuertes sin cambios se omiten."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "Backups on this computer run when you unlock a vault, because this session has no keyring to keep the connection details in. Starting GNOME Keyring or KWallet, or turning on KeePassXC's Secret Service integration, lets them run on schedule instead."
@@ -1320,15 +1320,15 @@ msgstr "Bramble no pudo cambiar ~/.ssh/config. Añada la línea manualmente."
 
 #: packages/core/src/hooks/useCryptoErrorMessage.tsx
 #~ msgid "Bramble couldn't open this vault right now. Nothing in it was changed. Please try again."
-#~ msgstr "Bramble no pudo abrir esta bóveda en este momento. No se modificó nada en ella. Inténtelo de nuevo."
+#~ msgstr "Bramble no pudo abrir esta caja fuerte en este momento. No se modificó nada en ella. Inténtelo de nuevo."
 
 #: packages/core/src/app/components/CryptoErrorText.tsx
 msgid "Bramble couldn't open this vault right now. Please report this error in <0>our issue tracker</0>."
-msgstr "Bramble no ha podido abrir esta bóveda ahora mismo. Informe este error en <0>nuestro gestor de incidencias</0>."
+msgstr "Bramble no ha podido abrir esta caja fuerte ahora mismo. Informe este error en <0>nuestro gestor de incidencias</0>."
 
 #: packages/core/src/hooks/useCryptoErrorMessage.tsx
 msgid "Bramble couldn't open this vault right now. Please report this error in our issue tracker."
-msgstr "Bramble no ha podido abrir esta bóveda ahora mismo. Informe este error en nuestro gestor de incidencias."
+msgstr "Bramble no ha podido abrir esta caja fuerte ahora mismo. Informe este error en nuestro gestor de incidencias."
 
 #: packages/core/src/hooks/useCryptoErrorMessage.tsx
 msgid "Bramble couldn't safely update this device's key storage, so the vault stayed locked. Try again."
@@ -1356,7 +1356,7 @@ msgstr "Bramble no admite su tamaño ni su configuración."
 
 #: packages/core/src/app/ErrorBoundary.tsx
 #~ msgid "Bramble hit an unexpected error. Your vault is safe — it stays encrypted on this device. Try reloading; if it keeps happening, reopen the app."
-#~ msgstr "Bramble ha encontrado un error inesperado. Su bóveda está segura: permanece cifrada en este dispositivo. Intente recargar; si el problema persiste, vuelva a abrir la aplicación."
+#~ msgstr "Bramble ha encontrado un error inesperado. Su caja fuerte está segura: permanece cifrada en este dispositivo. Intente recargar; si el problema persiste, vuelva a abrir la aplicación."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Bramble icon"
@@ -1576,7 +1576,7 @@ msgstr "Modificada en dos dispositivos antes de sincronizarse."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Changing the key isn't available here for a vault with attachments."
-msgstr "Cambiar la clave no está disponible aquí para una bóveda con archivos adjuntos."
+msgstr "Cambiar la clave no está disponible aquí para una caja fuerte con archivos adjuntos."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Characters"
@@ -1664,7 +1664,7 @@ msgstr "Elija un archivo .bramble"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Choose a different vault"
-msgstr "Elija una bóveda diferente"
+msgstr "Elija una caja fuerte diferente"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Choose a master password"
@@ -1681,7 +1681,7 @@ msgstr "Elegir una caja fuerte para eliminar"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose a vault to unlock"
-msgstr "Elija una bóveda para desbloquear"
+msgstr "Elija una caja fuerte para desbloquear"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -1702,11 +1702,11 @@ msgstr "Elegir dónde almacenar las copias de seguridad cifradas."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "Choose where to store encrypted backups. Bramble only ever uploads ciphertext, so your provider can't read anything in your vault. Add as many as you like."
-#~ msgstr "Elija dónde almacenar las copias de seguridad cifradas. Bramble solo carga texto cifrado, por lo que su proveedor no puede leer nada en su bóveda. Añada tantos destinos como desee."
+#~ msgstr "Elija dónde almacenar las copias de seguridad cifradas. Bramble solo carga texto cifrado, por lo que su proveedor no puede leer nada en su caja fuerte. Añada tantos destinos como desee."
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 #~ msgid "Choose where to store your encrypted vault and pick a master password."
-#~ msgstr "Seleccione dónde almacenar su bóveda cifrada y elija una contraseña maestra."
+#~ msgstr "Seleccione dónde almacenar su caja fuerte cifrada y elija una contraseña maestra."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Choose..."
@@ -2093,7 +2093,7 @@ msgstr "Copiando en la caja fuerte del escritorio…"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Copying your desktop app's vault…"
-msgstr "Copiando la bóveda de su aplicación de escritorio…"
+msgstr "Copiando la caja fuerte de su aplicación de escritorio…"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Corn"
@@ -2134,7 +2134,7 @@ msgstr "No se pudo abrir esta base de datos."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Couldn't open this vault. The file may be missing or unreadable."
-msgstr "No se pudo abrir esta bóveda. Puede que el archivo falte o no se pueda leer."
+msgstr "No se pudo abrir esta caja fuerte. Puede que el archivo falte o no se pueda leer."
 
 #: packages/core/src/hooks/useExchangeAvailability.tsx
 msgid "Couldn't reach the transfer service on this device."
@@ -2155,7 +2155,7 @@ msgstr "No se pudo leer este archivo."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Couldn't read this vault's sync settings. Lock and unlock to try again."
-msgstr "No se pudieron leer los ajustes de sincronización de esta bóveda. Bloquee y desbloquee para intentarlo de nuevo."
+msgstr "No se pudieron leer los ajustes de sincronización de esta caja fuerte. Bloquee y desbloquee para intentarlo de nuevo."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Couldn't remove it. It changed: look again."
@@ -2179,11 +2179,11 @@ msgstr "No se pudo guardar la contraseña maestra. Vuelva a intentarlo."
 
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "Couldn't switch vaults."
-msgstr "No se pudo cambiar de bóveda."
+msgstr "No se pudo cambiar de caja fuerte."
 
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Couldn't unlock the vault."
-msgstr "No se pudo desbloquear la bóveda."
+msgstr "No se pudo desbloquear la caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "Couldn't verify your key."
@@ -2213,7 +2213,7 @@ msgstr "No se pudo escribir el archivo."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Couldn't write to the vault."
-msgstr "No se pudo escribir en la bóveda."
+msgstr "No se pudo escribir en la caja fuerte."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Counter-based (HOTP) codes aren't supported."
@@ -2262,20 +2262,20 @@ msgstr "Crear y almacenar llaves de acceso para sitios web que las ofrecen. Bram
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Create another vault"
-msgstr "Crear otra bóveda"
+msgstr "Crear otra caja fuerte"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 #: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
 msgid "Create new vault"
-msgstr "Crear bóveda nueva"
+msgstr "Crear caja fuerte nueva"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Create vault"
-msgstr "Crear bóveda"
+msgstr "Crear caja fuerte"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Create your vault"
-msgstr "Cree su bóveda"
+msgstr "Cree su caja fuerte"
 
 #. placeholder {0}: formatDateTime(entry.createdAt)
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -2401,7 +2401,7 @@ msgstr "Elimina todo su contenido solo de este dispositivo. Esta acción no se p
 
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "Deletes the vault from this device only. This can't be undone."
-msgstr "Elimina la bóveda solo de este dispositivo. Esta acción no se puede deshacer."
+msgstr "Elimina la caja fuerte solo de este dispositivo. Esta acción no se puede deshacer."
 
 #: packages/core/src/app/bulk-actions/delete.tsx
 #: packages/core/src/app/components/EntryRow.tsx
@@ -2425,7 +2425,7 @@ msgstr "Aplicación de escritorio"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Desktop vault"
-#~ msgstr "Bóveda del escritorio"
+#~ msgstr "Caja fuerte del escritorio"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Details"
@@ -2565,7 +2565,7 @@ msgstr "Descarga la actualización y reinicia Bramble."
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 #~ msgid "Downloads and restarts Bramble. Your vault is untouched."
-#~ msgstr "Descarga y reinicia Bramble. Su bóveda no se modifica."
+#~ msgstr "Descarga y reinicia Bramble. Su caja fuerte no se modifica."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "DSA keys aren't supported"
@@ -2598,7 +2598,7 @@ msgstr "Cada una tiene su propia contraseña maestra."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Each vault has its own backup destinations."
-msgstr "Cada bóveda tiene sus propios destinos de copia de seguridad."
+msgstr "Cada caja fuerte tiene sus propios destinos de copia de seguridad."
 
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Easy to guess"
@@ -2695,11 +2695,11 @@ msgstr "Introducir contraseña maestra"
 #. placeholder {0}: link.summary.name
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Enter the master password of {0}, the vault in your desktop app. This browser will use it too."
-msgstr "Introduzca la contraseña maestra de {0}, la bóveda de su aplicación de escritorio. Este navegador también la usará."
+msgstr "Introduzca la contraseña maestra de {0}, la caja fuerte de su aplicación de escritorio. Este navegador también la usará."
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Enter the master password of the vault in your desktop app. This browser will use it too."
-msgstr "Introduzca la contraseña maestra de la bóveda de su aplicación de escritorio. Este navegador también la usará."
+msgstr "Introduzca la contraseña maestra de la caja fuerte de su aplicación de escritorio. Este navegador también la usará."
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter the master password shared with your other device."
@@ -2707,7 +2707,7 @@ msgstr "Ingrese la contraseña maestra compartida con su otro dispositivo."
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Enter the pairing code from your other device to sync its vault onto this one."
-msgstr "Ingrese el código de emparejamiento de su otro dispositivo para sincronizar su bóveda en este."
+msgstr "Ingrese el código de emparejamiento de su otro dispositivo para sincronizar su caja fuerte en este."
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter the pairing code from your other device."
@@ -2763,7 +2763,7 @@ msgstr "Introduzca su contraseña maestra para conectar un navegador."
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Enter your master password to connect a browser. This vault is copied to it, so the request has to come from you and not just from a device that was already unlocked."
-#~ msgstr "Introduzca su contraseña maestra para conectar un navegador. Esta bóveda se copia en él, por lo que la solicitud debe proceder de usted y no simplemente de un dispositivo que ya estaba desbloqueado."
+#~ msgstr "Introduzca su contraseña maestra para conectar un navegador. Esta caja fuerte se copia en él, por lo que la solicitud debe proceder de usted y no simplemente de un dispositivo que ya estaba desbloqueado."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password to finish securing sync"
@@ -2771,7 +2771,7 @@ msgstr "Introduzca su contraseña maestra para terminar de proteger la sincroniz
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Enter your master password to unlock your vault"
-#~ msgstr "Introduzca la contraseña maestra para desbloquear su bóveda"
+#~ msgstr "Introduzca la contraseña maestra para desbloquear su caja fuerte"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "Enter your Nextcloud WebDAV address, not the site you sign in to. Files, then Files settings, shows it at the bottom left; it looks like https://cloud.example.com/remote.php/dav/files/USERNAME/. Sign in with an app password, and write the backup folder below as a path, like /path/to/dir."
@@ -2818,7 +2818,7 @@ msgstr "Cada entrada seleccionada ya tiene esta etiqueta."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in that transfer is already in your vault."
-msgstr "Todo lo que contiene esa transferencia ya está en su bóveda."
+msgstr "Todo lo que contiene esa transferencia ya está en su caja fuerte."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #~ msgid "Everything in this file is already in your vault, so there is nothing to import."
@@ -2826,7 +2826,7 @@ msgstr "Todo lo que contiene esa transferencia ya está en su bóveda."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
-msgstr "Todo lo que contiene este archivo ya está en su bóveda."
+msgstr "Todo lo que contiene este archivo ya está en su caja fuerte."
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -3027,7 +3027,7 @@ msgstr "Generar un nuevo código"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Generate a one-time pairing code and listen for a device to join. No vault secrets in the code."
-#~ msgstr "Genere un código de emparejamiento único y escuche la conexión de un dispositivo. El código no contiene secretos del bóveda."
+#~ msgstr "Genere un código de emparejamiento único y escuche la conexión de un dispositivo. El código no contiene secretos del caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Generate a one-time pairing code for a new device. Keep it private while it's on screen."
@@ -3085,7 +3085,7 @@ msgstr "Regresar"
 
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Go to vault"
-msgstr "Ir al bóveda"
+msgstr "Ir al caja fuerte"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Guitar"
@@ -3109,7 +3109,7 @@ msgstr "Sombrero"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Have a pairing code from another device? Add a vault and choose \"Join a device\" to sync its vault onto this one. Once enrolled, devices sync automatically in the background while unlocked, no button or window needed."
-#~ msgstr "¿Tiene un código de emparejamiento de otro dispositivo? Agregue una bóveda y seleccione \""
+#~ msgstr "¿Tiene un código de emparejamiento de otro dispositivo? Agregue una caja fuerte y seleccione \""
 
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Heading"
@@ -3489,7 +3489,7 @@ msgstr "Unirse desde otro dispositivo"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Join vault"
-msgstr "Unirse a la bóveda"
+msgstr "Unirse a la caja fuerte"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "KDBX export isn't available here."
@@ -3501,7 +3501,7 @@ msgstr "Conservar una copia en {here}"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Keep a copy of this vault"
-#~ msgstr "Conservar una copia de esta bóveda"
+#~ msgstr "Conservar una copia de esta caja fuerte"
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Keep both"
@@ -3521,7 +3521,7 @@ msgstr "Mantenga abierta la aplicación de escritorio hasta que esto termine."
 
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Keep the invite open on your other device while the vault transfers."
-msgstr "Mantenga la invitación abierta en su otro dispositivo mientras se transfiere la bóveda."
+msgstr "Mantenga la invitación abierta en su otro dispositivo mientras se transfiere la caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Keep them separate"
@@ -3537,15 +3537,15 @@ msgstr "Mantenga esta pantalla abierta hasta que finalice el emparejamiento."
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #~ msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you forget your master password and lose access to your keys."
-#~ msgstr "Guarde esto en un lugar seguro y sin conexión. Cualquiera que tenga este código puede desbloquear su bóveda y es la única forma de volver a entrar si olvida su contraseña maestra y pierde el acceso a sus llaves."
+#~ msgstr "Guarde esto en un lugar seguro y sin conexión. Cualquiera que tenga este código puede desbloquear su caja fuerte y es la única forma de volver a entrar si olvida su contraseña maestra y pierde el acceso a sus llaves."
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #~ msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you forget your master password and lose your security keys."
-#~ msgstr "Guarde esto en un lugar seguro y sin conexión. Cualquiera que tenga este código puede desbloquear su bóveda, y es la única forma de volver a acceder si olvida su contraseña maestra y pierde sus claves de seguridad."
+#~ msgstr "Guarde esto en un lugar seguro y sin conexión. Cualquiera que tenga este código puede desbloquear su caja fuerte, y es la única forma de volver a acceder si olvida su contraseña maestra y pierde sus claves de seguridad."
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you're locked out."
-msgstr "Guarde esto en un lugar seguro y sin conexión. Cualquiera que tenga este código puede desbloquear su bóveda, y es la única forma de volver a entrar si se queda bloqueado."
+msgstr "Guarde esto en un lugar seguro y sin conexión. Cualquiera que tenga este código puede desbloquear su caja fuerte, y es la única forma de volver a entrar si se queda bloqueado."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "KeePass master password"
@@ -3561,7 +3561,7 @@ msgstr "Mantiene Bramble fuera de las capturas de pantalla, la compartición de 
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 #~ msgid "Kept in your vault, but hidden from the list and never offered for autofill."
-#~ msgstr "Se conserva en su bóveda, pero no se muestra en la lista y nunca se ofrece para autocompletar."
+#~ msgstr "Se conserva en su caja fuerte, pero no se muestra en la lista y nunca se ofrece para autocompletar."
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Key"
@@ -3720,7 +3720,7 @@ msgstr "Vincular"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 msgid "Link it instead of making a new vault."
-msgstr "Vincúlela en lugar de crear una bóveda nueva."
+msgstr "Vincúlela en lugar de crear una caja fuerte nueva."
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Link the desktop app to attach files"
@@ -3746,7 +3746,7 @@ msgstr "Vinculado {0}"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Linked to this browser, but the app shares a different vault, not this one."
-#~ msgstr "Vinculado a este navegador, pero la aplicación comparte una bóveda diferente, no esta."
+#~ msgstr "Vinculado a este navegador, pero la aplicación comparte una caja fuerte diferente, no esta."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Linking continues in a window, which stays open while you switch apps."
@@ -3775,7 +3775,7 @@ msgstr "Bloquear"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Lock the vault and require autofill auth after inactivity"
-msgstr "Bloquear la bóveda y requerir autenticación de autocompletado después de la inactividad"
+msgstr "Bloquear la caja fuerte y requerir autenticación de autocompletado después de la inactividad"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Lock this vault first, or delete it from Settings."
@@ -3783,11 +3783,11 @@ msgstr "Bloquee primero esta caja fuerte o elimínela desde Ajustes."
 
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Lock vault"
-msgstr "Bloquear bóveda"
+msgstr "Bloquear caja fuerte"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Lock vault after inactivity"
-msgstr "Bloquear la bóveda después de la inactividad"
+msgstr "Bloquear la caja fuerte después de la inactividad"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Lock when the screen locks"
@@ -3804,11 +3804,11 @@ msgstr "Bloqueo"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Locks the vault regardless of the timeout."
-msgstr "Bloquea la bóveda independientemente del tiempo de espera."
+msgstr "Bloquea la caja fuerte independientemente del tiempo de espera."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Locks the vault when your computer locks, sleeps or switches user."
-msgstr "Bloquea la bóveda cuando el equipo se bloquea, entra en reposo o cambia de usuario."
+msgstr "Bloquea la caja fuerte cuando el equipo se bloquea, entra en reposo o cambia de usuario."
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Login"
@@ -3831,7 +3831,7 @@ msgstr "Se ha guardado el inicio de sesión para {0}"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Lost a device? A new key keeps it, and any copy of this vault taken so far, from opening what you save from now on."
-#~ msgstr "¿Ha perdido un dispositivo? Una clave nueva impide que ese dispositivo y cualquier copia de esta bóveda realizada hasta ahora abran lo que guarde a partir de ahora."
+#~ msgstr "¿Ha perdido un dispositivo? Una clave nueva impide que ese dispositivo y cualquier copia de esta caja fuerte realizada hasta ahora abran lo que guarde a partir de ahora."
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Mailbox"
@@ -3887,7 +3887,7 @@ msgstr "Gestionar la renovación automática"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Manage the look and feel of this vault"
-msgstr "Gestionar el aspecto de esta bóveda"
+msgstr "Gestionar el aspecto de esta caja fuerte"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Manually control the text size shown in the app"
@@ -3981,11 +3981,11 @@ msgstr "Mover esta línea al principio de ~/.ssh/config"
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Move to another vault"
-msgstr "Mover a otra bóveda"
+msgstr "Mover a otra caja fuerte"
 
 #: packages/core/src/app/bulk-actions/move.tsx
 msgid "Move to vault"
-msgstr "Mover a la bóveda"
+msgstr "Mover a la caja fuerte"
 
 #: packages/core/src/app/hooks/useVaultTransfer.tsx
 msgid "Moved to {into}"
@@ -4147,7 +4147,7 @@ msgstr "No se ofrece guardar en este sitio"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "No security key registered on this vault."
-msgstr "No hay ninguna llave de seguridad registrada en esta bóveda."
+msgstr "No hay ninguna llave de seguridad registrada en esta caja fuerte."
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/screens/Import/ImportShell.tsx
@@ -4156,7 +4156,7 @@ msgstr "No hay ninguna transferencia en espera. Inicie una desde la otra aplicac
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "No vault is selected."
-msgstr "No hay ninguna bóveda seleccionada."
+msgstr "No hay ninguna caja fuerte seleccionada."
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 #: packages/core/src/app/entry-modes/identity.tsx
@@ -4345,7 +4345,7 @@ msgstr "Ofrecer inicios de sesión guardados, tarjetas y contraseñas generadas 
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page. When off, copy from the vault instead."
-#~ msgstr "Ofrece inicios de sesión guardados, tarjetas y contraseñas generadas en un menú desplegable en la página. Si está desactivado, copie desde la bóveda en su lugar."
+#~ msgstr "Ofrece inicios de sesión guardados, tarjetas y contraseñas generadas en un menú desplegable en la página. Si está desactivado, copie desde la caja fuerte en su lugar."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
@@ -4442,12 +4442,12 @@ msgstr "¿Desea abrir {vaultName}?"
 #. placeholder {0}: picked.name
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Open <0>{0}</0> as the vault on this device. Enter its master password."
-msgstr "Abra <0>{0}</0> como la bóveda en este dispositivo. Ingrese su contraseña maestra."
+msgstr "Abra <0>{0}</0> como la caja fuerte en este dispositivo. Ingrese su contraseña maestra."
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Open an encrypted .bramble backup and make it the vault on this device."
-msgstr "Abra una copia de seguridad .bramble cifrada y conviértala en la bóveda de este dispositivo."
+msgstr "Abra una copia de seguridad .bramble cifrada y conviértala en la caja fuerte de este dispositivo."
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Open attachment"
@@ -4514,7 +4514,7 @@ msgstr "Abrir al enfocar"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Open that vault"
-msgstr "Abrir esa bóveda"
+msgstr "Abrir esa caja fuerte"
 
 #: packages/core/src/app/components/OpenWebsiteLink.tsx
 msgid "Open website"
@@ -4602,7 +4602,7 @@ msgstr "Volver a emparejar"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Pairing again failed and nothing was changed. Unlock and try again."
-msgstr "No se pudo volver a emparejar y no se cambió nada. Desbloquee la bóveda e inténtelo de nuevo."
+msgstr "No se pudo volver a emparejar y no se cambió nada. Desbloquee la caja fuerte e inténtelo de nuevo."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
@@ -4615,11 +4615,11 @@ msgstr "Vincular dispositivos requiere una contraseña maestra"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #~ msgid "Pairing devices needs a master password, so a synced vault keeps it."
-#~ msgstr "Vincular dispositivos requiere una contraseña maestra, por lo que una bóveda sincronizada la conserva."
+#~ msgstr "Vincular dispositivos requiere una contraseña maestra, por lo que una caja fuerte sincronizada la conserva."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #~ msgid "Pairing devices needs a master password, so a synced vault keeps it. Disconnect this device from sync to turn it off."
-#~ msgstr "Vincular dispositivos requiere una contraseña maestra, por lo que una bóveda sincronizada la conserva. Desconecte este dispositivo de la sincronización para desactivarla."
+#~ msgstr "Vincular dispositivos requiere una contraseña maestra, por lo que una caja fuerte sincronizada la conserva. Desconecte este dispositivo de la sincronización para desactivarla."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Pairing didn't complete."
@@ -4627,7 +4627,7 @@ msgstr "No se completó el emparejamiento."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Pairing gives the new device your vault, so it has to be authorized with your master password. Turn one on in Security, then come back to add the device."
-#~ msgstr "La vinculación da al nuevo dispositivo su bóveda, por lo que debe autorizarse con su contraseña maestra. Active una en Seguridad y, después, vuelva para añadir el dispositivo."
+#~ msgstr "La vinculación da al nuevo dispositivo su caja fuerte, por lo que debe autorizarse con su contraseña maestra. Active una en Seguridad y, después, vuelva para añadir el dispositivo."
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Panda"
@@ -4777,11 +4777,11 @@ msgstr "Teléfono"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Pick a color for your first vault"
-msgstr "Elegir un color para su primera bóveda"
+msgstr "Elegir un color para su primera caja fuerte"
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Pick a master password to protect your vault."
-msgstr "Seleccione una contraseña maestra para proteger su bóveda."
+msgstr "Seleccione una contraseña maestra para proteger su caja fuerte."
 
 #: packages/core/src/app/bulk-actions/export.tsx
 msgid "Pick a new password for the file."
@@ -4998,7 +4998,7 @@ msgstr "Recargar"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Remember this password, then save the emergency code on the next screen. They're the only ways into your vault."
-msgstr "Recuerde esta contraseña y guarde el código de emergencia en la siguiente pantalla. Son las únicas formas de acceder a su bóveda."
+msgstr "Recuerde esta contraseña y guarde el código de emergencia en la siguiente pantalla. Son las únicas formas de acceder a su caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/SupportSection.tsx
 msgid "Remind me every two weeks"
@@ -5061,7 +5061,7 @@ msgstr "Eliminar la clave añadida {added}"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "Remove the old vault"
-#~ msgstr "Eliminar la bóveda antigua"
+#~ msgstr "Eliminar la caja fuerte antigua"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Remove URL"
@@ -5125,7 +5125,7 @@ msgstr "Reemplazada {0}"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Replaces the key everything in this vault is encrypted with. Worth doing if you believe a copy of the vault file has been exposed, since anything taken before cannot be opened with the new key."
-#~ msgstr "Reemplaza la clave con la que se cifra todo en esta bóveda. Vale la pena hacerlo si cree que una copia del archivo de la bóveda ha quedado expuesta, ya que cualquier dato obtenido anteriormente no puede abrirse con la nueva clave."
+#~ msgstr "Reemplaza la clave con la que se cifra todo en esta caja fuerte. Vale la pena hacerlo si cree que una copia del archivo de la caja fuerte ha quedado expuesta, ya que cualquier dato obtenido anteriormente no puede abrirse con la nueva clave."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Replacing…"
@@ -5145,7 +5145,7 @@ msgstr "Requerir contraseña maestra para desbloquear"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Required to unlock your vault."
-msgstr "Es necesario para desbloquear su bóveda."
+msgstr "Es necesario para desbloquear su caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Reset"
@@ -5168,12 +5168,12 @@ msgstr "Restaurar"
 #. placeholder {0}: picked.name
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Restore <0>{0}</0> as a new vault. Enter its master password."
-msgstr "Restaure <0>{0}</0> como una bóveda nueva. Introduzca su contraseña maestra."
+msgstr "Restaure <0>{0}</0> como una caja fuerte nueva. Introduzca su contraseña maestra."
 
 #. placeholder {0}: picked.name
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #~ msgid "Restore <0>{0}</0> as a new vault. Your existing vaults are left untouched. Enter its master password."
-#~ msgstr "Restaurar <0>{0}</0> como una nueva bóveda. Sus bóvedas existentes no se modifican. Ingrese su contraseña maestra."
+#~ msgstr "Restaurar <0>{0}</0> como una nueva caja fuerte. Sus cajas fuertes existentes no se modifican. Ingrese su contraseña maestra."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -5187,7 +5187,7 @@ msgstr "Restaurar una copia de seguridad"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #~ msgid "Restore an encrypted .bramble backup. This replaces the vault on this device."
-#~ msgstr "Restaure una copia de seguridad .bramble cifrada. Esto reemplaza la bóveda de este dispositivo."
+#~ msgstr "Restaure una copia de seguridad .bramble cifrada. Esto reemplaza la caja fuerte de este dispositivo."
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore entry"
@@ -5199,7 +5199,7 @@ msgstr "Restaurar desde la copia de seguridad"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Restore vault"
-msgstr "Restaurar bóveda"
+msgstr "Restaurar caja fuerte"
 
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 msgid "Restored"
@@ -5249,7 +5249,7 @@ msgstr "Rotar secreto"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Rotate this vault's secret"
-msgstr "Rotar el secreto de esta bóveda"
+msgstr "Rotar el secreto de esta caja fuerte"
 
 #: packages/core/src/hooks/useVault.tsx
 #~ msgid "Rotating the key isn't available yet for a vault with attachments."
@@ -5325,11 +5325,11 @@ msgstr "Guardar una tarjeta"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Save an encrypted .bramble copy of your vault."
-msgstr "Guarde una copia .bramble cifrada de su bóveda."
+msgstr "Guarde una copia .bramble cifrada de su caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #~ msgid "Save an encrypted .bramble copy of your vault. It still needs your master password to open."
-#~ msgstr "Guarde una copia cifrada .bramble de su bóveda. Aún necesita su contraseña maestra para abrirla."
+#~ msgstr "Guarde una copia cifrada .bramble de su caja fuerte. Aún necesita su contraseña maestra para abrirla."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Save as a new login"
@@ -5431,7 +5431,7 @@ msgstr "Escanee el código QR en la página de 2FA de un sitio o pegue una URI o
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
-#~ msgstr "Escanee esto en su otro dispositivo o copie el código que aparece a continuación. Manténgalo privado: cualquier persona que lo vea mientras esta ventana esté abierta podría intentar unirse. Confirmará que los símbolos coinciden en ambos dispositivos antes de que se envíe su bóveda."
+#~ msgstr "Escanee esto en su otro dispositivo o copie el código que aparece a continuación. Manténgalo privado: cualquier persona que lo vea mientras esta ventana esté abierta podría intentar unirse. Confirmará que los símbolos coinciden en ambos dispositivos antes de que se envíe su caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Scan this on your other device, or copy the code below. Keep it private."
@@ -5439,7 +5439,7 @@ msgstr "Escanee esto en su otro dispositivo o copie el código siguiente. Manté
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Scan this on your other device, or type the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
-#~ msgstr "Escanee esto en su otro dispositivo o escriba el código que aparece abajo. Manténgalo en privado: cualquiera que lo vea mientras esta ventana esté abierta podría intentar unirse. Tendrá que confirmar que los símbolos coinciden en ambos dispositivos antes de que se envíe su bóveda."
+#~ msgstr "Escanee esto en su otro dispositivo o escriba el código que aparece abajo. Manténgalo en privado: cualquiera que lo vea mientras esta ventana esté abierta podría intentar unirse. Tendrá que confirmar que los símbolos coinciden en ambos dispositivos antes de que se envíe su caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Scan this on your other device, or type the code below. Keep it private."
@@ -5495,7 +5495,7 @@ msgstr "Busque el inicio de sesión al que añadir el código."
 
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Search vault"
-msgstr "Buscar en la bóveda"
+msgstr "Buscar en la caja fuerte"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Search your logins"
@@ -5537,7 +5537,7 @@ msgstr "Las llaves de seguridad y el desbloqueo biométrico se desactivan."
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Security keys are removed from this vault and have to be added again. Your master password keeps working."
-#~ msgstr "Las claves de seguridad se eliminan de esta bóveda y deberán añadirse de nuevo. Su contraseña maestra seguirá funcionando."
+#~ msgstr "Las claves de seguridad se eliminan de esta caja fuerte y deberán añadirse de nuevo. Su contraseña maestra seguirá funcionando."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Security-key unlock failed (verifier mismatch)."
@@ -5642,11 +5642,11 @@ msgstr "Configurar un código de acceso en este dispositivo para usar esta funci
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Set up a vault"
-msgstr "Configurar una bóveda"
+msgstr "Configurar una caja fuerte"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Set up a vault to start saving your passwords, cards, and notes."
-msgstr "Configure una bóveda para empezar a guardar sus contraseñas, tarjetas y notas."
+msgstr "Configure una caja fuerte para empezar a guardar sus contraseñas, tarjetas y notas."
 
 #: packages/core/src/app/components/AliasGenerator.tsx
 msgid "Set up aliases"
@@ -5659,11 +5659,11 @@ msgstr "Configurar Face ID o una huella dactilar en este dispositivo para usar e
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Set up your {0} vault first, then come back to import."
-msgstr "Configure primero su bóveda {0}, luego regrese para importar."
+msgstr "Configure primero su caja fuerte {0}, luego regrese para importar."
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Set up your vault"
-msgstr "Configurar su bóveda"
+msgstr "Configurar su caja fuerte"
 
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Settings"
@@ -5701,7 +5701,7 @@ msgstr "Mostrar {0} en tipo grande"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Show a save / update card in the corner of the page when you sign in with credentials Vault doesn't have."
-#~ msgstr "Mostrar una tarjeta para guardar/actualizar en la esquina de la página cuando se inicia sesión con credenciales que la Bóveda no posee."
+#~ msgstr "Mostrar una tarjeta para guardar/actualizar en la esquina de la página cuando se inicia sesión con credenciales que la caja fuerte no posee."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Show a save/update card in the corner of the page when you sign in with unsaved credentials."
@@ -5783,7 +5783,7 @@ msgstr "Mostrar esta entrada en el menú desplegable de autorrelleno."
 
 #: packages/core/src/app/entry-modes/login.tsx
 #~ msgid "Show this entry in the autofill dropdown. When off, it's never auto-filled but stays in your vault."
-#~ msgstr "Mostrar esta entrada en el menú desplegable de autocompletado. Cuando está desactivada, nunca se rellena automáticamente, pero permanece en su bóveda."
+#~ msgstr "Mostrar esta entrada en el menú desplegable de autocompletado. Cuando está desactivada, nunca se rellena automáticamente, pero permanece en su caja fuerte."
 
 #: packages/core/src/app/components/ui/secret-area.tsx
 #: packages/core/src/app/entry-modes/custom-fields.tsx
@@ -5792,7 +5792,7 @@ msgstr "Mostrar valor"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Show your logins below sign-in fields in Safari. macOS keeps their usernames and sites outside your vault."
-msgstr "Mostrar sus inicios de sesión debajo de los campos de acceso en Safari. macOS guarda sus nombres de usuario y sitios fuera de su bóveda."
+msgstr "Mostrar sus inicios de sesión debajo de los campos de acceso en Safari. macOS guarda sus nombres de usuario y sitios fuera de su caja fuerte."
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Shown in its folder"
@@ -5804,7 +5804,7 @@ msgstr "Iniciar sesión"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "Sign in and Bramble stores encrypted backups in its own {name} app folder. Only ciphertext is uploaded, so {name} can't read anything in your vault."
-#~ msgstr "Inicie sesión y Bramble almacena copias de seguridad cifradas en su propia carpeta de la aplicación {name}. Solo se carga texto cifrado, por lo que {name} no puede leer nada en su bóveda."
+#~ msgstr "Inicie sesión y Bramble almacena copias de seguridad cifradas en su propia carpeta de la aplicación {name}. Solo se carga texto cifrado, por lo que {name} no puede leer nada en su caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Sign in and Bramble stores encrypted backups in its own {name} folder."
@@ -5812,7 +5812,7 @@ msgstr "Inicie sesión y Bramble guardará copias de seguridad cifradas en su pr
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "Sign in and Bramble stores encrypted backups in its own {name} folder. Only ciphertext is uploaded, so {name} can't read anything in your vault."
-#~ msgstr "Inicie sesión y Bramble guardará copias de seguridad cifradas en su propia carpeta {name}. Solo se sube texto cifrado, por lo que {name} no puede leer nada de su bóveda."
+#~ msgstr "Inicie sesión y Bramble guardará copias de seguridad cifradas en su propia carpeta {name}. Solo se sube texto cifrado, por lo que {name} no puede leer nada de su caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Sign in with it"
@@ -5852,7 +5852,7 @@ msgstr "Carita sonriente"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "Some of it didn't copy, so the old vault is kept."
-msgstr "Parte del contenido no se copió, por lo que se conserva la bóveda antigua."
+msgstr "Parte del contenido no se copió, por lo que se conserva la caja fuerte antigua."
 
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Something went wrong"
@@ -5889,7 +5889,7 @@ msgstr "Agente SSH"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "ssh and git sign with the keys in your vaults. Their public keys, names and hosts are stored outside your vaults while this is on."
-msgstr "ssh y git firman con las claves de sus bóvedas. Sus claves públicas, nombres y hosts se almacenan fuera de sus bóvedas mientras esta opción está activada."
+msgstr "ssh y git firman con las claves de sus cajas fuertes. Sus claves públicas, nombres y hosts se almacenan fuera de sus cajas fuertes mientras esta opción está activada."
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "SSH key"
@@ -5918,7 +5918,7 @@ msgstr "Se mantiene desbloqueada hasta que la bloquee o cierre Bramble."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Stays unlocked until you lock it or quit Bramble. The key is only kept in memory, so the next start asks once."
-#~ msgstr "La bóveda permanece desbloqueada hasta que la bloquee o cierre Bramble. La clave solo se guarda en memoria, así que tendrá que desbloquearla una vez al volver a iniciar."
+#~ msgstr "La caja fuerte permanece desbloqueada hasta que la bloquee o cierre Bramble. La clave solo se guarda en memoria, así que tendrá que desbloquearla una vez al volver a iniciar."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Stays unlocked until you lock it or quit the browser."
@@ -5926,7 +5926,7 @@ msgstr "Se mantiene desbloqueada hasta que la bloquee o cierre el navegador."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Stays unlocked until you lock it or quit the browser. The key is only kept in memory, so the next start asks once."
-#~ msgstr "La bóveda permanece desbloqueada hasta que la bloquee o cierre el navegador. La clave solo se guarda en memoria, así que tendrá que desbloquearla una vez al volver a iniciar."
+#~ msgstr "La caja fuerte permanece desbloqueada hasta que la bloquee o cierre el navegador. La clave solo se guarda en memoria, así que tendrá que desbloquearla una vez al volver a iniciar."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Stays unlocked until you lock it or the app is closed."
@@ -5934,7 +5934,7 @@ msgstr "Se mantiene desbloqueada hasta que la bloquee o se cierre la aplicación
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Stays unlocked until you lock it or the app is closed. The key is only kept in memory, so the next start asks once."
-#~ msgstr "La bóveda permanece desbloqueada hasta que la bloquee o se cierre la aplicación. La clave solo se guarda en memoria, así que tendrá que desbloquearla una vez al volver a iniciar."
+#~ msgstr "La caja fuerte permanece desbloqueada hasta que la bloquee o se cierre la aplicación. La clave solo se guarda en memoria, así que tendrá que desbloquearla una vez al volver a iniciar."
 
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 msgid "Still saving. This is taking longer than it should."
@@ -5964,11 +5964,11 @@ msgstr "Dejar de usar el buzón"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Stops filling and unlocking through the desktop app on this browser. This vault keeps syncing with it, and nothing is deleted anywhere. To take this browser out of the vault entirely, remove it from the device list under Device sync."
-#~ msgstr "Detiene el autocompletado y el desbloqueo mediante la aplicación de escritorio en este navegador. Esta bóveda sigue sincronizándose con ella y no se elimina nada en ningún lugar. Para eliminar este navegador de la bóveda por completo, retírelo de la lista de dispositivos en Sincronización de dispositivos."
+#~ msgstr "Detiene el autocompletado y el desbloqueo mediante la aplicación de escritorio en este navegador. Esta caja fuerte sigue sincronizándose con ella y no se elimina nada en ningún lugar. Para eliminar este navegador de la caja fuerte por completo, retírelo de la lista de dispositivos en Sincronización de dispositivos."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Stops filling and unlocking through the desktop app on this browser. This vault keeps syncing with it, and nothing is deleted anywhere. To take this browser out of the vault entirely, remove it under Devices."
-#~ msgstr "Deja de rellenar y desbloquear a través de la aplicación de escritorio en este navegador. Esta bóveda sigue sincronizándose con ella y no se elimina nada en ningún sitio. Para sacar este navegador de la bóveda por completo, elimínelo en Dispositivos."
+#~ msgstr "Deja de rellenar y desbloquear a través de la aplicación de escritorio en este navegador. Esta caja fuerte sigue sincronizándose con ella y no se elimina nada en ningún sitio. Para sacar este navegador de la caja fuerte por completo, elimínelo en Dispositivos."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Stops syncing this device and keeps it offline-only. Your entries stay here; your other devices aren't affected."
@@ -6054,19 +6054,19 @@ msgstr "Sincronizar ahora"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Sync this vault to the Bramble extension and fill from it without unlocking twice."
-#~ msgstr "Sincronice esta bóveda con la extensión Bramble para rellenar desde ella sin desbloquear dos veces."
+#~ msgstr "Sincronice esta caja fuerte con la extensión Bramble para rellenar desde ella sin desbloquear dos veces."
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "Sync this vault to the Bramble extension."
-msgstr "Sincronizar esta bóveda con la extensión de Bramble."
+msgstr "Sincronizar esta caja fuerte con la extensión de Bramble."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync this vault with the Bramble app on this computer."
-msgstr "Sincronizar esta bóveda con la aplicación Bramble de este ordenador."
+msgstr "Sincronizar esta caja fuerte con la aplicación Bramble de este ordenador."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Sync this vault with your phone, computer or another browser."
-msgstr "Sincronizar esta bóveda con su teléfono, ordenador u otro navegador."
+msgstr "Sincronizar esta caja fuerte con su teléfono, ordenador u otro navegador."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
@@ -6110,7 +6110,7 @@ msgstr "Sincronizando…"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "Syncs this vault"
-msgstr "Sincroniza esta bóveda"
+msgstr "Sincroniza esta caja fuerte"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "System"
@@ -6177,7 +6177,7 @@ msgstr "Tocar para desbloquear"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Tap your key to unlock your vault"
-#~ msgstr "Toque su llave para desbloquear su bóveda"
+#~ msgstr "Toque su llave para desbloquear su caja fuerte"
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
@@ -6186,7 +6186,7 @@ msgstr "Toque su llave..."
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Tap-to-unlock keys are removed from this vault and have to be added again. Your master password keeps working."
-#~ msgstr "Las llaves de Tocar para desbloquear se eliminan de esta bóveda y deberán añadirse de nuevo. Su contraseña maestra seguirá funcionando."
+#~ msgstr "Las llaves de Tocar para desbloquear se eliminan de esta caja fuerte y deberán añadirse de nuevo. Su contraseña maestra seguirá funcionando."
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
 msgid "Teal"
@@ -6230,7 +6230,7 @@ msgstr "Ese código es para {name}, cuya clave se cambió en otro dispositivo. A
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "That code is for a different vault. To add that vault here, add a vault and choose Join a device."
-msgstr "Ese código corresponde a una bóveda diferente. Para añadir esa bóveda aquí, añada una bóveda y elija Unirse a un dispositivo."
+msgstr "Ese código corresponde a una caja fuerte diferente. Para añadir esa caja fuerte aquí, añada una caja fuerte y elija Unirse a un dispositivo."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "That didn't include a setup code. Open the site's 2FA page and add it from the login instead."
@@ -6343,7 +6343,7 @@ msgstr "El navegador no se vinculó."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "The desktop app didn't send its vault."
-msgstr "La aplicación de escritorio no envió su bóveda."
+msgstr "La aplicación de escritorio no envió su caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -6365,19 +6365,19 @@ msgstr "La aplicación de escritorio muestra este navegador como <0>{0}</0>."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "The desktop app offered to share its vault with this browser. Enter the master password you use there, then confirm the symbols it shows."
-#~ msgstr "La aplicación de escritorio ha ofrecido compartir su bóveda con este navegador. Introduzca la contraseña maestra que usa allí, luego confirme los símbolos que muestra."
+#~ msgstr "La aplicación de escritorio ha ofrecido compartir su caja fuerte con este navegador. Introduzca la contraseña maestra que usa allí, luego confirme los símbolos que muestra."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "The desktop app offered to share its vault with this browser. Enter the master password you use there."
-msgstr "La aplicación de escritorio ofreció compartir su bóveda con este navegador. Introduzca la contraseña maestra que utiliza allí."
+msgstr "La aplicación de escritorio ofreció compartir su caja fuerte con este navegador. Introduzca la contraseña maestra que utiliza allí."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "the desktop app's vault"
-msgstr "la bóveda de la aplicación de escritorio"
+msgstr "la caja fuerte de la aplicación de escritorio"
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "The desktop app's vault did not open."
-msgstr "La bóveda de la aplicación de escritorio no se abrió."
+msgstr "La caja fuerte de la aplicación de escritorio no se abrió."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "The desktop vault has {found} matching logins."
@@ -6385,11 +6385,11 @@ msgstr "La bóveda de la aplicación de escritorio no se abrió."
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "The desktop's vault already has a backup target, so this vault's weren't brought over."
-msgstr "La bóveda de la aplicación de escritorio ya tiene un destino de copia de seguridad, por lo que no se han transferido los de esta bóveda."
+msgstr "La caja fuerte de la aplicación de escritorio ya tiene un destino de copia de seguridad, por lo que no se han transferido los de esta caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "The desktop's vault has its own email alias provider, so this vault's wasn't brought over."
-msgstr "La bóveda de la aplicación de escritorio tiene su propio proveedor de alias de correo electrónico, por lo que no se ha transferido el de esta bóveda."
+msgstr "La caja fuerte de la aplicación de escritorio tiene su propio proveedor de alias de correo electrónico, por lo que no se ha transferido el de esta caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
@@ -6470,7 +6470,7 @@ msgstr "El agente SSH no pudo iniciarse. Reinicie Bramble para volver a intentar
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "The vault locked. Open the file again to import its attachments."
-msgstr "La bóveda se bloqueó. Abra el archivo de nuevo para importar sus archivos adjuntos."
+msgstr "La caja fuerte se bloqueó. Abra el archivo de nuevo para importar sus archivos adjuntos."
 
 #: packages/core/src/hooks/useCryptoErrorMessage.tsx
 msgid "The vault was locked or switched while that was in progress. Try again."
@@ -6486,11 +6486,11 @@ msgstr "Tema"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 #~ msgid "There's no vendor reset. Memorize this password and keep the emergency code you'll get next somewhere safe. If you lose both, your vault can't be recovered."
-#~ msgstr "No hay restablecimiento por parte del proveedor. Memorice esta contraseña y guarde en un lugar seguro el código de emergencia que recibirá a continuación. Si pierde ambos, no se podrá recuperar su bóveda."
+#~ msgstr "No hay restablecimiento por parte del proveedor. Memorice esta contraseña y guarde en un lugar seguro el código de emergencia que recibirá a continuación. Si pierde ambos, no se podrá recuperar su caja fuerte."
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 #~ msgid "There's no vendor reset. Memorize this password and keep the recovery code you'll get next somewhere safe. If you lose both, your vault can't be recovered."
-#~ msgstr "No hay restablecimiento del proveedor. Memorice esta contraseña y guarde el código de recuperación que recibirá a continuación en un lugar seguro. Si pierde ambos, su bóveda no podrá ser recuperada."
+#~ msgstr "No hay restablecimiento del proveedor. Memorice esta contraseña y guarde el código de recuperación que recibirá a continuación en un lugar seguro. Si pierde ambos, su caja fuerte no podrá ser recuperada."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "These destinations belong to the vault you're in. Every vault keeps its own targets and its own backup folder."
@@ -6543,19 +6543,19 @@ msgstr "Coinciden, aprobar"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #~ msgid "They stay in your vault and in exports, but leave the list and are never offered for autofill. You can restore them at any time."
-#~ msgstr "Permanecen en su bóveda y en las exportaciones, pero se quitan de la lista y nunca se ofrecen para autocompletar. Puede restaurarlos en cualquier momento."
+#~ msgstr "Permanecen en su caja fuerte y en las exportaciones, pero se quitan de la lista y nunca se ofrecen para autocompletar. Puede restaurarlos en cualquier momento."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "They're in your vault now."
-msgstr "Ya están en su bóveda."
+msgstr "Ya están en su caja fuerte."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "They're in your vault now. Delete the export file."
-msgstr "Ya están en su bóveda. Elimine el archivo de exportación."
+msgstr "Ya están en su caja fuerte. Elimine el archivo de exportación."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #~ msgid "They're in your vault now. For your safety, delete the export file you just imported, as it holds your passwords in plain text."
-#~ msgstr "Ya están en su bóveda. Por su seguridad, elimine el archivo de exportación que acaba de importar, ya que contiene sus contraseñas en texto plano."
+#~ msgstr "Ya están en su caja fuerte. Por su seguridad, elimine el archivo de exportación que acaba de importar, ya que contiene sus contraseñas en texto plano."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #~ msgid "They're in your vault now. The file is still encrypted, so it's safe to keep."
@@ -6567,7 +6567,7 @@ msgstr "Ya están en su bóveda. Elimine el archivo de exportación."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This adds the desktop's vault to this browser as a separate one."
-msgstr "Esto añade la bóveda de la aplicación de escritorio a este navegador como una bóveda independiente."
+msgstr "Esto añade la caja fuerte de la aplicación de escritorio a este navegador como una caja fuerte independiente."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "This adds the desktop's vault to this browser as a separate one. Your existing vaults stay as they are: two vaults cannot be combined automatically, because each is encrypted with its own key."
@@ -6575,7 +6575,7 @@ msgstr "Esto añade la bóveda de la aplicación de escritorio a este navegador 
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "This adds the desktop's vault to this browser as a separate one. Your existing vaults stay as they are."
-#~ msgstr "Esto añade la bóveda de la aplicación de escritorio a este navegador como una bóveda independiente. Sus bóvedas existentes permanecen tal como están."
+#~ msgstr "Esto añade la caja fuerte de la aplicación de escritorio a este navegador como una caja fuerte independiente. Sus cajas fuertes existentes permanecen tal como están."
 
 #. placeholder {0}: goesWith.get(d.id)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -6601,7 +6601,7 @@ msgstr "Esta copia de seguridad no tiene contraseña maestra, por lo que no se p
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This browser already has that vault. Opening it switches you to it."
-msgstr "Este navegador ya tiene esa bóveda. Al abrirla, se cambia a ella."
+msgstr "Este navegador ya tiene esa caja fuerte. Al abrirla, se cambia a ella."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "This browser already shares that vault with the desktop app. Opening it just switches you to it; the vault you are in now stays exactly as it is."
@@ -6621,7 +6621,7 @@ msgstr "Este navegador tiene {browserName} ({browserEntries} entradas). La aplic
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This browser stops filling and unlocking through the desktop app. The vault keeps syncing."
-msgstr "Este navegador deja de rellenar y desbloquear a través de la aplicación de escritorio. La bóveda sigue sincronizándose."
+msgstr "Este navegador deja de rellenar y desbloquear a través de la aplicación de escritorio. La caja fuerte sigue sincronizándose."
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "This browser will unlock with the desktop app's master password."
@@ -6665,15 +6665,15 @@ msgstr "Este código ha caducado."
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 #~ msgid "This creates a new vault on this device and syncs it from your other device. Use the same master password as that device."
-#~ msgstr "Esto crea una nueva bóveda en este dispositivo y la sincroniza desde su otro dispositivo. Use la misma contraseña maestra que en ese dispositivo."
+#~ msgstr "Esto crea una nueva caja fuerte en este dispositivo y la sincroniza desde su otro dispositivo. Use la misma contraseña maestra que en ese dispositivo."
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 #~ msgid "This creates a new vault on this device and syncs it from your other device. You'll register a key here that unlocks only on this device, so the other device keeps its own."
-#~ msgstr "Esto crea una nueva bóveda en este dispositivo y la sincroniza desde su otro dispositivo. Aquí registrará una llave que solo desbloquea en este dispositivo, de modo que el otro dispositivo conserva la suya."
+#~ msgstr "Esto crea una nueva caja fuerte en este dispositivo y la sincroniza desde su otro dispositivo. Aquí registrará una llave que solo desbloquea en este dispositivo, de modo que el otro dispositivo conserva la suya."
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 #~ msgid "This creates a new vault on this device and syncs it from your other device. You'll register a new key here, on this device, so you never type the master password. Your other device keeps its own key."
-#~ msgstr "Esto crea una nueva bóveda en este dispositivo y la sincroniza desde su otro dispositivo. Registrará una nueva clave aquí, en este dispositivo, para que nunca tenga que escribir la contraseña maestra. Su otro dispositivo conserva su propia clave."
+#~ msgstr "Esto crea una nueva caja fuerte en este dispositivo y la sincroniza desde su otro dispositivo. Registrará una nueva clave aquí, en este dispositivo, para que nunca tenga que escribir la contraseña maestra. Su otro dispositivo conserva su propia clave."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -6813,67 +6813,67 @@ msgstr "Esta contraseña es débil. Cualquiera que obtenga este archivo podría 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "This password is weak. Anyone who gets your vault file could crack it offline."
-msgstr "Esta contraseña es débil. Cualquiera que obtenga su archivo de bóveda podría descifrarla sin conexión."
+msgstr "Esta contraseña es débil. Cualquiera que obtenga su archivo de caja fuerte podría descifrarla sin conexión."
 
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 #~ msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
-#~ msgstr "Esto elimina la bóveda de este dispositivo. Las copias sincronizadas en sus otros dispositivos no se ven afectadas, y esto no se puede deshacer aquí. Confirme para continuar."
+#~ msgstr "Esto elimina la caja fuerte de este dispositivo. Las copias sincronizadas en sus otros dispositivos no se ven afectadas, y esto no se puede deshacer aquí. Confirme para continuar."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "This vault"
-msgstr "Esta bóveda"
+msgstr "Esta caja fuerte"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault already syncs with the desktop app."
-msgstr "Esta bóveda ya se sincroniza con la aplicación de escritorio."
+msgstr "Esta caja fuerte ya se sincroniza con la aplicación de escritorio."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "This vault has no emergency code."
-msgstr "Esta bóveda no tiene código de emergencia."
+msgstr "Esta caja fuerte no tiene código de emergencia."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "This vault has no master password to change."
-msgstr "Esta bóveda no tiene una contraseña maestra que cambiar."
+msgstr "Esta caja fuerte no tiene una contraseña maestra que cambiar."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "This vault has no master password. Turn one on to let new devices sync here."
-msgstr "Esta bóveda no tiene contraseña maestra. Active una para permitir que nuevos dispositivos se sincronicen aquí."
+msgstr "Esta caja fuerte no tiene contraseña maestra. Active una para permitir que nuevos dispositivos se sincronicen aquí."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "This vault has no password set."
-msgstr "Esta bóveda no tiene una contraseña establecida."
+msgstr "Esta caja fuerte no tiene una contraseña establecida."
 
 #: packages/core/src/hooks/useVault.tsx
 #~ msgid "This vault has no recovery code."
-#~ msgstr "Esta bóveda no tiene un código de recuperación."
+#~ msgstr "Esta caja fuerte no tiene un código de recuperación."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault syncs with the desktop app."
-msgstr "Esta bóveda se sincroniza con la aplicación de escritorio."
+msgstr "Esta caja fuerte se sincroniza con la aplicación de escritorio."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 #~ msgid "This vault's colors, and light or dark mode"
-#~ msgstr "Colores de esta bóveda y modo claro u oscuro"
+#~ msgstr "Colores de esta caja fuerte y modo claro u oscuro"
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "This vault's entries didn't copy into the desktop's vault. They are still in the old vault."
-msgstr "Las entradas de esta bóveda no se copiaron en la bóveda de la aplicación de escritorio. Siguen en la bóveda antigua."
+msgstr "Las entradas de esta caja fuerte no se copiaron en la caja fuerte de la aplicación de escritorio. Siguen en la caja fuerte antigua."
 
 #: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
 msgid "This vault's file is older than expected"
-msgstr "El archivo de esta bóveda es más antiguo de lo esperado"
+msgstr "El archivo de esta caja fuerte es más antiguo de lo esperado"
 
 #: packages/core/src/app/components/VaultFileCards.tsx
 msgid "This vault's file is older than the last one saved on this device, so nothing is being saved."
-msgstr "El archivo de esta bóveda es más antiguo que el último guardado en este dispositivo, por lo que no se está guardando nada."
+msgstr "El archivo de esta caja fuerte es más antiguo que el último guardado en este dispositivo, por lo que no se está guardando nada."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "This vault's file is older than the last one saved on this device. Nothing was saved."
-msgstr "El archivo de esta bóveda es más antiguo que el último guardado en este dispositivo. No se guardó nada."
+msgstr "El archivo de esta caja fuerte es más antiguo que el último guardado en este dispositivo. No se guardó nada."
 
 #: packages/core/src/app/components/VaultFileCards.tsx
 msgid "This vault's file was damaged, so its previous copy was opened. Your last change may be missing."
-msgstr "El archivo de esta bóveda estaba dañado, por lo que se abrió la copia anterior. Es posible que falte el último cambio."
+msgstr "El archivo de esta caja fuerte estaba dañado, por lo que se abrió la copia anterior. Es posible que falte el último cambio."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "This vault's folder: {folder}"
@@ -6881,7 +6881,7 @@ msgstr "Carpeta de esta caja fuerte: {folder}"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault's key was changed in the desktop app. What changed here comes along."
-msgstr "La clave de esta bóveda se cambió en la aplicación de escritorio. Los cambios realizados aquí se incorporarán."
+msgstr "La clave de esta caja fuerte se cambió en la aplicación de escritorio. Los cambios realizados aquí se incorporarán."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -7169,43 +7169,43 @@ msgstr "Desbloquear al abrir"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before adding a key."
-msgstr "Desbloquee la bóveda antes de añadir una llave."
+msgstr "Desbloquee la caja fuerte antes de añadir una llave."
 
 #: packages/core/src/hooks/useVault.tsx
 #~ msgid "Unlock the vault before adding a security key."
-#~ msgstr "Desbloquee la bóveda antes de añadir una llave de seguridad."
+#~ msgstr "Desbloquee la caja fuerte antes de añadir una llave de seguridad."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before changing the master password."
-msgstr "Desbloquee la bóveda antes de cambiar la contraseña maestra."
+msgstr "Desbloquee la caja fuerte antes de cambiar la contraseña maestra."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before disabling the master password."
-msgstr "Desbloquee la bóveda antes de desactivar la contraseña maestra."
+msgstr "Desbloquee la caja fuerte antes de desactivar la contraseña maestra."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before enabling biometric unlock."
-msgstr "Desbloquee la bóveda antes de activar el desbloqueo biométrico."
+msgstr "Desbloquee la caja fuerte antes de activar el desbloqueo biométrico."
 
 #: packages/core/src/hooks/useVault.tsx
 #~ msgid "Unlock the vault before generating a recovery code."
-#~ msgstr "Desbloquee la bóveda antes de generar un código de recuperación."
+#~ msgstr "Desbloquee la caja fuerte antes de generar un código de recuperación."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before generating an emergency code."
-msgstr "Desbloquee la bóveda antes de generar un código de emergencia."
+msgstr "Desbloquee la caja fuerte antes de generar un código de emergencia."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before pairing it again."
-msgstr "Desbloquee la bóveda antes de volver a emparejarla."
+msgstr "Desbloquee la caja fuerte antes de volver a emparejarla."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before rotating."
-msgstr "Desbloquee la bóveda antes de rotar."
+msgstr "Desbloquee la caja fuerte antes de rotar."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before setting a master password."
-msgstr "Desbloquee la bóveda antes de establecer una contraseña maestra."
+msgstr "Desbloquee la caja fuerte antes de establecer una contraseña maestra."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock to finish copying."
@@ -7217,7 +7217,7 @@ msgstr "Desbloquee para terminar de mover."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock Vault"
-msgstr "Desbloquear Bóveda"
+msgstr "Desbloquear caja fuerte"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock with Apple Watch"
@@ -7269,11 +7269,11 @@ msgstr "Desbloquear con Windows Hello"
 
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Unlock your vault to import into it"
-msgstr "Desbloquee su bóveda para importar"
+msgstr "Desbloquee su caja fuerte para importar"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Unlock your vault using {brand}"
-msgstr "Desbloquee su bóveda con {brand}"
+msgstr "Desbloquee su caja fuerte con {brand}"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Unlock your vault using {brand}, instead of your master password."
@@ -7285,15 +7285,15 @@ msgstr "Desbloquee su bóveda con {brand}"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Unlock your vault using {name}, instead of your master password."
-#~ msgstr "Desbloquee su bóveda con {name} en lugar de su contraseña maestra."
+#~ msgstr "Desbloquee su caja fuerte con {name} en lugar de su contraseña maestra."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Unlock your vault using {name}."
-#~ msgstr "Desbloquee su bóveda con {name}."
+#~ msgstr "Desbloquee su caja fuerte con {name}."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Unlock your vault using Face ID or a fingerprint"
-msgstr "Desbloquee su bóveda con Face ID o una huella dactilar"
+msgstr "Desbloquee su caja fuerte con Face ID o una huella dactilar"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Unlock your vault using Face ID or a fingerprint, instead of your master password."
@@ -7305,7 +7305,7 @@ msgstr "Desbloquee su bóveda con Face ID o una huella dactilar"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Unlock your vault using your passcode"
-msgstr "Desbloquee su bóveda con su código de acceso"
+msgstr "Desbloquee su caja fuerte con su código de acceso"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Unlock your vault using your passcode, instead of your master password."
@@ -7317,11 +7317,11 @@ msgstr "Desbloquee su bóveda con su código de acceso"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Unlock your vault with your security key"
-#~ msgstr "Desbloquee su bóveda con su llave de seguridad"
+#~ msgstr "Desbloquee su caja fuerte con su llave de seguridad"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Unlocking counts as confirming it's you until the vault locks."
-msgstr "El desbloqueo cuenta como confirmar su identidad hasta que la bóveda se bloquee."
+msgstr "El desbloqueo cuenta como confirmar su identidad hasta que la caja fuerte se bloquee."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
@@ -7400,7 +7400,7 @@ msgstr "Use un código de un dispositivo que tenga la nueva clave de esta caja f
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 #~ msgid "Use a code from the device where this vault's key was changed. What changed here comes along."
-#~ msgstr "Utilice un código del dispositivo donde se cambió la clave de esta bóveda. Los cambios realizados aquí se incorporarán."
+#~ msgstr "Utilice un código del dispositivo donde se cambió la clave de esta caja fuerte. Los cambios realizados aquí se incorporarán."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Use a different language from your system"
@@ -7488,7 +7488,7 @@ msgstr "Usar esta cuenta"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Use this in case of a lost or stolen device. Rotating your key protects you from leaking your future vault data."
-msgstr "Úselo en caso de pérdida o robo del dispositivo. Rotar su clave le protege de la filtración de los datos futuros de su bóveda."
+msgstr "Úselo en caso de pérdida o robo del dispositivo. Rotar su clave le protege de la filtración de los datos futuros de su caja fuerte."
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Use this one"
@@ -7568,11 +7568,11 @@ msgstr "Valor"
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Vault added"
-msgstr "Bóveda añadida"
+msgstr "Caja fuerte añadida"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
 msgid "Vault color"
-msgstr "Color de la bóveda"
+msgstr "Color de la caja fuerte"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Vault name"
@@ -7584,23 +7584,23 @@ msgstr "Nombre del almacén (opcional)"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Vault name, such as Work"
-msgstr "Nombre de la bóveda, por ejemplo, Trabajo"
+msgstr "Nombre de la caja fuerte, por ejemplo, Trabajo"
 
 #: packages/core/src/app/OptionsApp.tsx
 msgid "Vault ready"
-msgstr "Bóveda lista"
+msgstr "Caja fuerte lista"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Vault restored"
-msgstr "Bóveda restaurada"
+msgstr "Caja fuerte restaurada"
 
 #: packages/core/src/app/OptionsApp.tsx
 msgid "Vault unlocked"
-msgstr "Bóveda desbloqueada"
+msgstr "Caja fuerte desbloqueada"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "Vaults combined"
-msgstr "Bóvedas combinadas"
+msgstr "Cajas fuertes combinadas"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "verification code"
@@ -7765,7 +7765,7 @@ msgstr "Año (YY)"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "You already share this vault"
-msgstr "Usted ya comparte esta bóveda"
+msgstr "Usted ya comparte esta caja fuerte"
 
 #: packages/core/src/app/update-prompt-copy.tsx
 msgid "You are running the latest version ({version})."
@@ -7786,7 +7786,7 @@ msgstr "Tiene dos cajas fuertes"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "You need a vault before you can import into it"
-msgstr "Necesita una bóveda antes de poder importar en ella."
+msgstr "Necesita una caja fuerte antes de poder importar en ella."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "You unlocked with your emergency code. If you've forgotten your master password, change it here."
@@ -7826,19 +7826,19 @@ msgstr "Primero confirmará que es usted con una de sus llaves."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #~ msgid "You'll unlock this vault by tapping a key only. If you lose access to all of them, your emergency code is the only way back in. There's no master password to fall back on."
-#~ msgstr "Desbloqueará esta bóveda con solo tocar una llave. Si pierde el acceso a todas ellas, su código de emergencia es la única forma de volver a entrar. No hay una contraseña maestra a la que recurrir."
+#~ msgstr "Desbloqueará esta caja fuerte con solo tocar una llave. Si pierde el acceso a todas ellas, su código de emergencia es la única forma de volver a entrar. No hay una contraseña maestra a la que recurrir."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #~ msgid "You'll unlock this vault by tapping a key only. If you lose access to all of them, your recovery code is the only way back in. There's no master password to fall back on."
-#~ msgstr "Desbloqueará esta bóveda solo tocando una llave. Si pierde el acceso a todas ellas, su código de recuperación es la única forma de volver a entrar. No hay una contraseña maestra a la que recurrir."
+#~ msgstr "Desbloqueará esta caja fuerte solo tocando una llave. Si pierde el acceso a todas ellas, su código de recuperación es la única forma de volver a entrar. No hay una contraseña maestra a la que recurrir."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "You'll unlock this vault with a key only. If you lose all your keys, your emergency code is the only way back in."
-msgstr "Solo podrá desbloquear esta bóveda con una llave. Si pierde todas sus llaves, su código de emergencia es la única forma de volver a entrar."
+msgstr "Solo podrá desbloquear esta caja fuerte con una llave. Si pierde todas sus llaves, su código de emergencia es la única forma de volver a entrar."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #~ msgid "You'll unlock this vault with your security key only. If you lose all your security keys, your recovery code is the only way back in. There's no master password to fall back on."
-#~ msgstr "Desbloqueará esta bóveda únicamente con su llave de seguridad. Si pierde todas sus llaves de seguridad, el código de recuperación es la única forma de volver a acceder. No hay una contraseña maestra de respaldo."
+#~ msgstr "Desbloqueará esta caja fuerte únicamente con su llave de seguridad. Si pierde todas sus llaves de seguridad, el código de recuperación es la única forma de volver a acceder. No hay una contraseña maestra de respaldo."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Your account stays. To delete it, use the account page."
@@ -7850,20 +7850,20 @@ msgstr "Sus archivos adjuntos no se enviaron. Siguen aquí y en sus copias de se
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Your backup is now the vault on this device."
-msgstr "Su copia de seguridad es ahora la bóveda de este dispositivo."
+msgstr "Su copia de seguridad es ahora la caja fuerte de este dispositivo."
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Your backup is now the vault on this device. You can close this tab and use the {0} popup."
-msgstr "Su copia de seguridad es ahora la bóveda de este dispositivo. Puede cerrar esta pestaña y usar la ventana emergente de {0}."
+msgstr "Su copia de seguridad es ahora la caja fuerte de este dispositivo. Puede cerrar esta pestaña y usar la ventana emergente de {0}."
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #~ msgid "Your backup was added as a new vault. Open it from the vault list and unlock it with its master password."
-#~ msgstr "Su copia de seguridad se añadió como una nueva bóveda. Ábrala desde la lista de bóvedas y desbloquéela con su contraseña maestra."
+#~ msgstr "Su copia de seguridad se añadió como una nueva caja fuerte. Ábrala desde la lista de cajas fuertes y desbloquéela con su contraseña maestra."
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Your backup was added as a new vault. Open it from the vault list."
-msgstr "Su copia de seguridad se añadió como una bóveda nueva. Ábrala desde la lista de bóvedas."
+msgstr "Su copia de seguridad se añadió como una caja fuerte nueva. Ábrala desde la lista de cajas fuertes."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Your biometric enrolment changed, so this device's saved key was discarded. Unlock with your master password to set it up again."
@@ -7875,7 +7875,7 @@ msgstr "Su navegador solicita permiso primero."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Your browser may ask for access to your vault file when you unlock."
-msgstr "Su navegador puede solicitar acceso al archivo de la bóveda cuando usted desbloquee."
+msgstr "Su navegador puede solicitar acceso al archivo de la caja fuerte cuando usted desbloquee."
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Your browser will ask for permission to talk to the desktop app."
@@ -7907,7 +7907,7 @@ msgstr "Su tarjeta requiere atención"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Your device passcode can also unlock this vault."
-msgstr "El código de acceso de su dispositivo también puede desbloquear esta bóveda."
+msgstr "El código de acceso de su dispositivo también puede desbloquear esta caja fuerte."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #~ msgid "Your devices sync directly when they're online at the same time. The mailbox keeps changes in between, so a device that's been off for days still catches up."
@@ -7980,7 +7980,7 @@ msgstr "Su otro dispositivo está mostrando los mismos símbolos. Confírmelo al
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Your other devices can no longer read this vault. Pair each of them again from Device sync."
-#~ msgstr "Sus otros dispositivos ya no pueden leer esta bóveda. Vincule cada uno de nuevo desde Device sync."
+#~ msgstr "Sus otros dispositivos ya no pueden leer esta caja fuerte. Vincule cada uno de nuevo desde Device sync."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #~ msgid "Your other devices keep using it. Off here, this device syncs only when it's online with them."
@@ -7992,7 +7992,7 @@ msgstr "Sus otros dispositivos todavía usan la antigua contraseña maestra. Cá
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Your other devices stop being able to read this vault. They all share the key being replaced, so each one has to be paired again from Device sync."
-#~ msgstr "Sus otros dispositivos dejan de poder leer esta bóveda. Todos comparten la clave que se está reemplazando, por lo que cada uno debe vincularse de nuevo desde Device sync."
+#~ msgstr "Sus otros dispositivos dejan de poder leer esta caja fuerte. Todos comparten la clave que se está reemplazando, por lo que cada uno debe vincularse de nuevo desde Device sync."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "your passcode"
@@ -8004,23 +8004,23 @@ msgstr "Sus otros dispositivos todavía usan la antigua contraseña maestra. Cá
 
 #: packages/core/src/app/screens/VaultHome/EmptyVault.tsx
 msgid "Your vault is empty"
-msgstr "Su bóveda está vacía"
+msgstr "Su caja fuerte está vacía"
 
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "Your vault is empty. Add your first item."
-#~ msgstr "Su bóveda está vacía. Agregue su primer elemento."
+#~ msgstr "Su caja fuerte está vacía. Agregue su primer elemento."
 
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Your vault is safe. Try again, or reopen the app."
-msgstr "Su bóveda está a salvo. Inténtelo de nuevo o vuelva a abrir la aplicación."
+msgstr "Su caja fuerte está a salvo. Inténtelo de nuevo o vuelva a abrir la aplicación."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and emergency code somewhere safe."
-#~ msgstr "Su bóveda permanece en este dispositivo, cifrada con AES-256-GCM. Guarde su contraseña maestra y su código de emergencia en un lugar seguro."
+#~ msgstr "Su caja fuerte permanece en este dispositivo, cifrada con AES-256-GCM. Guarde su contraseña maestra y su código de emergencia en un lugar seguro."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and recovery code somewhere safe."
-#~ msgstr "Su bóveda permanece en este dispositivo, cifrada con AES-256-GCM. Guarde su contraseña maestra y el código de recuperación en un lugar seguro."
+#~ msgstr "Su caja fuerte permanece en este dispositivo, cifrada con AES-256-GCM. Guarde su contraseña maestra y el código de recuperación en un lugar seguro."
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "ZIP code"

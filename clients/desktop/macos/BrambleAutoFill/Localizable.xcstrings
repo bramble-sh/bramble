@@ -66,7 +66,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El Apple Watch no está configurado para esta bóveda. Use su contraseña maestra."
+            "value": "El Apple Watch no está configurado para esta caja fuerte. Use su contraseña maestra."
           }
         },
         "fr": {
@@ -278,7 +278,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seleccionar una bóveda"
+            "value": "Seleccionar una caja fuerte"
           }
         },
         "fr": {
@@ -1219,7 +1219,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta bóveda no tiene contraseña maestra. Use el Apple Watch."
+            "value": "Esta caja fuerte no tiene contraseña maestra. Use el Apple Watch."
           }
         },
         "fr": {
@@ -1266,7 +1266,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta bóveda no tiene contraseña maestra. Use Touch ID."
+            "value": "Esta caja fuerte no tiene contraseña maestra. Use Touch ID."
           }
         },
         "fr": {
@@ -1313,7 +1313,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touch ID no está configurado para esta bóveda. Use su contraseña maestra."
+            "value": "Touch ID no está configurado para esta caja fuerte. Use su contraseña maestra."
           }
         },
         "fr": {
@@ -1501,7 +1501,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desbloquee Bramble Desktop una vez para que AutoFill pueda acceder a su bóveda."
+            "value": "Desbloquee Bramble Desktop una vez para que AutoFill pueda acceder a su caja fuerte."
           }
         },
         "fr": {
@@ -1554,7 +1554,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desbloquee una vez en Bramble la bóveda que contiene esto para que AutoFill pueda acceder a ella."
+            "value": "Desbloquee una vez en Bramble la caja fuerte que contiene esto para que AutoFill pueda acceder a ella."
           }
         },
         "fr": {
@@ -1695,7 +1695,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bóveda sin nombre"
+            "value": "Caja fuerte sin nombre"
           }
         },
         "fr": {

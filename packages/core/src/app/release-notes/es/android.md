@@ -2,9 +2,9 @@
 version: 0.38.0
 ---
 
-Cada bóveda ahora puede tener sus propios colores, incluidas las paletas de Catppuccin.
+Cada caja fuerte ahora puede tener sus propios colores, incluidas las paletas de Catppuccin.
 
-- Puede asignar a cada bóveda sus propios colores en Configuración → Apariencia: los de Bramble o los de Catppuccin (Frappé, Macchiato o Mocha). Los colores acompañan a la bóveda en sus otros dispositivos.
+- Puede asignar a cada caja fuerte sus propios colores en Configuración → Apariencia: los de Bramble o los de Catppuccin (Frappé, Macchiato o Mocha). Los colores acompañan a la caja fuerte en sus otros dispositivos.
 - Ahora puede importar desde mSecure mediante el CSV que exporta su aplicación para Mac o Windows.
 - Las importaciones desde 1Password conservan las opciones de los campos desplegables, muestran las fechas como fechas y mantienen los sitios web en elementos que no son inicios de sesión.
 - Si otro dispositivo guarda algo que esta versión aún no conoce, aparece con una nota para actualizar Bramble en lugar de impedir que su lista se cargue.

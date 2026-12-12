@@ -1,13 +1,13 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="af_unlock_title">Introduzca su contraseña maestra para desbloquear su bóveda</string>
+    <string name="af_unlock_title">Introduzca su contraseña maestra para desbloquear su caja fuerte</string>
     <string name="af_unlock_biometrics">Desbloquear con biometría</string>
     <string name="af_master_password">Contraseña maestra</string>
-    <string name="af_unlock_vault">Desbloquear Bóveda</string>
+    <string name="af_unlock_vault">Desbloquear caja fuerte</string>
     <string name="af_biometric_prompt_title">Desbloquear Bramble</string>
     <string name="af_err_enter_password">Introduzca su contraseña maestra.</string>
     <string name="af_err_biometrics_changed">Se han cambiado las biometrías. Utilice su contraseña maestra.</string>
-    <string name="af_err_no_password">Esta bóveda no tiene contraseña maestra.</string>
+    <string name="af_err_no_password">Esta caja fuerte no tiene contraseña maestra.</string>
     <string name="af_err_incorrect_password">Contraseña maestra incorrecta</string>
     <string name="af_err_unlock_failed">Fallo al desbloquear</string>
     <string name="af_err_wait">Demasiados intentos. Inténtelo de nuevo en %s.</string>
@@ -27,7 +27,7 @@
     <string name="af_err_biometric_crypto">Fallo en la criptografía biométrica</string>
     <string name="af_ds_unlock">Desbloquear para autocompletar</string>
     <string name="af_ds_show_all_logins">Mostrar todos los inicios de sesión</string>
-    <string name="af_ds_search_vault">Buscar en su bóveda</string>
+    <string name="af_ds_search_vault">Buscar en su caja fuerte</string>
     <string name="af_ds_show_all">Mostrar todo</string>
     <string name="af_assoc_title">¿Guardar en Bramble?</string>
     <string name="af_assoc_message_app">¿Añadir la app %1$s a “%2$s” para que Bramble lo ofrezca aquí automáticamente?</string>

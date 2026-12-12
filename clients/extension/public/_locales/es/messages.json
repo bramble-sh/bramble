@@ -140,7 +140,7 @@
 		"description": "Primary button when locked: unlock, then attach the passkey."
 	},
 	"vaultLocked": {
-		"message": "Bóveda bloqueada",
+		"message": "Caja fuerte bloqueada",
 		"description": "Autofill dropdown row shown when the vault is locked."
 	},
 	"vaultLockedUnlockHint": {
@@ -192,7 +192,7 @@
 		"description": "Badge on the autofill dropdown row for the card already filled elsewhere on this page (a hosted-fields checkout asks once per frame)."
 	},
 	"autofillOpenMenu": {
-		"message": "Bramble: rellenar desde la bóveda",
+		"message": "Bramble: rellenar desde la caja fuerte",
 		"description": "Accessible name for Bramble's autofill list on a page."
 	},
 	"autofillShowMenu": {

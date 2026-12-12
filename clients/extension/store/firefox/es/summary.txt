@@ -1,1 +1,1 @@
-Gestor de contraseñas gratuito y de código abierto. Su bóveda permanece cifrada en sus propios dispositivos y se sincroniza entre ellos, sin cuenta y sin que nada sea legible en ningún servidor.
+Gestor de contraseñas gratuito y de código abierto. Su caja fuerte permanece cifrada en sus propios dispositivos y se sincroniza entre ellos, sin cuenta y sin que nada sea legible en ningún servidor.
