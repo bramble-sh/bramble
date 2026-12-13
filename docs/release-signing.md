@@ -493,7 +493,16 @@ environment secret. The signing identity is not: it lives in a private *certific
 managed by fastlane match, and CI is `readonly`, so a runner may use the certificate and profiles
 but never create or renew them. Renewal is a local `fastlane certs`, so an expiring profile shows
 up as a failed release rather than as a runner minting identities against the team's limited
-certificate slots.
+certificate slots. When the app gains a capability (an entitlement such as associated domains),
+the stored profiles lack it. The runner compares each target's entitlements with its profile right
+after fetching them, so the run (or a `check_only` dispatch) fails in its first minute, naming the
+missing entitlement. Turn the capability on for the App ID, then remake the profiles with
+`fastlane certs force:true`.
+
+match commits as your global git email, and GitHub refuses a push that would publish an email
+kept private (GH007). match only prints that refusal, so pass your GitHub noreply address:
+`MATCH_GIT_USER_EMAIL=<id>+<user>@users.noreply.github.com fastlane certs`. `certs` then reads
+the profiles back from a fresh clone and fails if the push did not land.
 
 **Give CI the weaker key.** The lanes pass `skip_waiting_for_build_processing: true`, which is
 exactly the case where a **Developer**-role key can upload a build. Updating build information,
@@ -561,13 +570,14 @@ Paste that, then run `check_only` (step 5). A 401 or 403 in "Check the credentia
 means the value was pasted unencoded, or the renewed token lost *Contents: Read* on the
 certificates repository.
 
-**The Xcode version is pinned in the workflow, and has to be.** The app calls
-AuthenticationServices APIs that exist only in the 26.4 SDK, so an image whose default is older
-cannot compile it: the first run of this workflow died on
+**The Xcode version is pinned in the workflow, and has to be.** An image's default moves without
+us, and an older SDK either fails or ships a lesser app. The first run of this workflow died on
 `ASCredentialExportManager has no member requestExport` twenty minutes in, on macos-15's default
-Xcode 16.4. Bump the `xcode` input's default together with the Xcode releases are cut with here,
-and keep the runner image new enough to carry it (`macos-26` has 26.0 through 26.6; `macos-15`
-stops at 26.3).
+Xcode 16.4 (the app needs the 26.4 SDK). And iOS 1.34.1, built with Xcode 26.4, ran on the iPhone
+Duo in compatibility mode, since the Duo layout needs the iOS 27.1 SDK (docs/mobile-port.md,
+"iPhone Duo"). Bump the `xcode` input's default together with the Xcode releases are cut with
+here, and keep the runner image new enough to carry it (`xcode-27` has 27.0 through 27.2;
+`macos-26` stops at 26.6).
 
 ### A build that is not a release
 

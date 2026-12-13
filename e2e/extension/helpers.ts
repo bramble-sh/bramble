@@ -93,6 +93,13 @@ export async function toVaultList(page: Page) {
 	await expect(page.getByRole("button", { name: /Add New/i })).toBeVisible();
 }
 
+/** An entry's row in the list, by the entry's exact name: the button that opens it. The button is
+ * named by all it shows (name, badge, username), so it is found by the name's own heading. */
+export function entryRow(page: Page, name: string): Locator {
+	const exact = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
+	return page.locator("[data-row-open]").filter({ has: page.locator("h4", { hasText: exact }) });
+}
+
 /** One attachment's own row (its name, size, arrival line and buttons), by the file's name. */
 export const attachmentRow = (page: Page, name: string) =>
 	page.locator("[data-attachment-row]").filter({ has: page.getByText(name, { exact: true }) });

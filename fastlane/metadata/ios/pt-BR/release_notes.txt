@@ -1,9 +1,13 @@
-Novidades desta versão:
+O que há de novo nesta versão:
 
-- O Bramble está com um novo visual, com novas cores, nova tipografia e telas mais espaçosas. Para manter o visual antigo, escolha Legacy em Cores em Configurações → Aparência.
-- Desbloquear com uma chave de segurança, como uma YubiKey, em todos os aplicativos do Bramble: as extensões de navegador, o aplicativo para desktop, o iPhone (iOS 26.4 ou posterior) e o Android.
-- O pareamento e a sincronização estão protegidos contra futuros computadores quânticos: o ML-KEM-768 sela o código de pareamento completo, e a sincronização entre dispositivos nesta versão executa o Noise KKpsk2 com uma chave proveniente da chave de grupo do seu cofre.
-- Exportar o seu cofre, enviar itens ou adicionar uma nova forma de desbloquear agora solicita a sua senha mestre primeiro.
-- Correções de segurança em todo o aplicativo e atualizações das bibliotecas nas quais o aplicativo é criado.
+- O Bramble tem um novo visual, com novas cores, tipografia e telas mais espaçosas. Para manter o antigo, escolha Legado em Cores, em Configurações → Aparência.
+- Desbloqueie com uma chave de segurança, como uma YubiKey, em todos os apps da Bramble: nas extensões de navegador, no app para desktop, no iPhone (iOS 26.4 ou posterior) e no Android.
+- O pareamento e a sincronização estão protegidos contra futuros computadores quânticos: o ML-KEM-768 sela o código de pareamento completo, e a sincronização entre dispositivos nesta versão usa Noise KKpsk2 com uma chave obtida da chave de grupo do seu cofre.
+- Exportar o seu cofre, enviar itens ou adicionar uma nova forma de desbloqueio agora solicita primeiro a sua senha mestra.
+- No iPad, arraste a linha entre a sua lista e o item aberto para deixar a lista mais larga.
+- Os leitores de tela leem cada item da sua lista pelo nome e pelo nome de usuário, e o campo de busca e os códigos QR têm rótulos.
+- Na tela de desbloqueio, o nome do cofre aparece como o botão que ele é. Com vários cofres, tocar no logotipo também permite escolher outro.
+- Os painéis e as caixas de diálogo não se sobrepõem ao notch nem à barra de status quando o telefone está na horizontal.
+- Correções de segurança em todo o app e atualizações das bibliotecas nas quais o app se baseia.
 
-Sem necessidade de conta, e tudo o que sai do seu dispositivo é criptografado de ponta a ponta.
+Nenhuma conta é necessária, e tudo o que sai do seu dispositivo é criptografado de ponta a ponta.

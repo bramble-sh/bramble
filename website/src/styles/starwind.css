@@ -175,6 +175,38 @@ h2 {
   text-decoration-color: currentColor;
 }
 
+/* A page that takes the tint at the top and fades into the background (/account, /audit). */
+.wash {
+  background: linear-gradient(
+    color-mix(in oklab, var(--tint) 30%, var(--background)),
+    var(--background) 28rem
+  );
+}
+.dark .wash {
+  background: linear-gradient(
+    color-mix(in oklab, var(--tint) 14%, var(--background)),
+    var(--background) 28rem
+  );
+}
+.tint-card {
+  border-radius: 1.5rem;
+  background: color-mix(in oklab, var(--tint) 32%, var(--background));
+  border: 1px solid color-mix(in oklab, var(--tint) 55%, transparent);
+}
+.dark .tint-card {
+  background: color-mix(in oklab, var(--tint) 16%, var(--background));
+  border-color: color-mix(in oklab, var(--tint) 22%, transparent);
+}
+
+/* /audit: donations, beside Bramble's own share in --tint-ink. Dark mode's tint-ink is the tint
+   itself, so donations take a softer shade there. */
+:root {
+  --audit-raised: var(--tint);
+}
+.dark {
+  --audit-raised: color-mix(in oklab, var(--tint) 45%, var(--background));
+}
+
 /* Keeps focused items and anchor targets clear of the sticky header. */
 html {
   scroll-padding-top: 5rem;

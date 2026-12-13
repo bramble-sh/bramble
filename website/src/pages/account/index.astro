@@ -306,28 +306,6 @@ const MONTHS = [6, 12, 24, 36];
 </Layout>
 
 <style>
-	/* The page takes the tint at the top and fades into the background. */
-	.wash {
-		background: linear-gradient(
-			color-mix(in oklab, var(--tint) 30%, var(--background)),
-			var(--background) 28rem
-		);
-	}
-	:global(.dark) .wash {
-		background: linear-gradient(
-			color-mix(in oklab, var(--tint) 14%, var(--background)),
-			var(--background) 28rem
-		);
-	}
-	.tint-card {
-		border-radius: 1.5rem;
-		background: color-mix(in oklab, var(--tint) 32%, var(--background));
-		border: 1px solid color-mix(in oklab, var(--tint) 55%, transparent);
-	}
-	:global(.dark) .tint-card {
-		background: color-mix(in oklab, var(--tint) 16%, var(--background));
-		border-color: color-mix(in oklab, var(--tint) 22%, transparent);
-	}
 	/* Side by side, the account and mailbox boxes are one height, unless the note on a new number or
 	   auto-renew makes one much taller: the other would be mostly empty. */
 	@media (min-width: 64rem) {

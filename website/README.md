@@ -16,11 +16,13 @@ until it closes, which is what carries a tester through Stripe and back.
 The names are in `src/flags.ts`, separate from `packages/core/src/flags.ts`, which is baked into the
 apps. `flag="name"` on a page's `Layout` hides that page: without the flag a visitor lands on the home
 page, as they do for any unknown URL, and it asks not to be indexed. `data-ff="name"` on an element
-hides just that part of a page (the account page's Bitcoin and Monero buttons, behind `crypto`). To
-launch, remove the prop or attribute, and the name.
+hides just that part of a page (the account page's Bitcoin and Monero buttons, behind `crypto`), and
+`data-ff-not="name"` on the part it replaces hides that one while the flag is on. To launch, remove
+the prop or attribute, the part marked `data-ff-not`, and the name.
 
 The sandbox build (`pnpm deploy:sandbox`, against the sandbox billing and mailbox Workers) shows
-flagged pages and parts without the flag, since the sandbox apps link straight to them.
+flagged pages and parts without the flag, and hides the parts they replace, since the sandbox apps
+link straight to them.
 
 This keeps a page out of sight, not out of reach: the markup is public and the name can be guessed.
 Nothing secret goes behind a flag.
@@ -30,6 +32,8 @@ Nothing secret goes behind a flag.
 - `/`: landing page (`src/pages/index.astro`)
 - `/privacy`: privacy policy (`src/pages/privacy.astro`)
 - `/support`: support / FAQ (`src/pages/support.astro`)
+- `/audit`: the security audit fundraiser (`src/pages/audit.astro`); the
+  amounts at the top of the file are updated by hand
 - `/mailbox`: the mailbox's pitch and price (`src/pages/mailbox.astro`, its drawings in
   `src/components/mailbox/`); the months and price come from `src/scripts/account/pricing.ts`,
   which the account page uses too
@@ -101,6 +105,7 @@ next to the old, and name the commit the change landed in:
   each app's part on its own target.
 - A whole new article: `since: "<commit>"` in the frontmatter (and `sinceOn` for `on`) instead of
   `draft: true`. Quote the hash: YAML reads some as numbers.
+- A blog post with `draft: true` shows in `pnpm dev` only.
 - A blog post about a change takes the same `since` and `sinceOn`. It shows in `astro dev` only
   until the release, then publishes dated by that release.
 - A component in `src/components/` can wrap markup in `<Since>` and `<Until>` too, as the download

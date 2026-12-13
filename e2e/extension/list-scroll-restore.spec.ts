@@ -3,6 +3,7 @@ import { expect, test } from "./fixtures";
 import {
 	autoLock,
 	createVault,
+	entryRow,
 	expectUnlocked,
 	lock,
 	openPopup,
@@ -72,7 +73,7 @@ async function popupWithLongList(
 /** The list's scroller: its own box, or the whole screen at a large text size. */
 const list = (page: Page) => page.locator('[data-scroll-restoration-id="vault-list"]');
 
-/** Names of the rows on screen, top first, as their "Open …" button labels. */
+/** Names of the rows on screen, top first. */
 const visibleRows = (page: Page): Promise<string[]> =>
 	list(page).evaluate((el) => {
 		const box = el.getBoundingClientRect();
@@ -81,7 +82,7 @@ const visibleRows = (page: Page): Promise<string[]> =>
 				const r = row.getBoundingClientRect();
 				return r.top >= box.top && r.bottom <= box.bottom;
 			})
-			.map((row) => row.getAttribute("aria-label") ?? "");
+			.map((row) => row.querySelector("h4")?.textContent ?? "");
 	});
 
 const topRow = async (page: Page) => (await visibleRows(page))[0];
@@ -98,12 +99,12 @@ async function scrollDeep(page: Page): Promise<string[]> {
 	// The tests open the second row and expect the first back on top: three in view is enough, and
 	// at double text size the popup fits only three.
 	expect(rows.length).toBeGreaterThan(2);
-	expect(rows[0]).not.toBe("Open Entry 000");
+	expect(rows[0]).not.toBe("Entry 000");
 	return rows;
 }
 
-async function openRecord(page: Page, label: string) {
-	await page.getByRole("button", { name: label, exact: true }).click();
+async function openRecord(page: Page, name: string) {
+	await entryRow(page, name).click();
 	await expect(page.getByRole("button", { name: "Go back" })).toBeVisible();
 }
 
@@ -211,7 +212,7 @@ test("Settings opened after a scrolled record starts at the top", async ({
 }) => {
 	test.setTimeout(120_000);
 	const popup = await popupWithLongList(context, extensionId);
-	await openRecord(popup, "Open Entry 000");
+	await openRecord(popup, "Entry 000");
 
 	await popup.setViewportSize({ width: 500, height: 300 });
 	const record = popup.locator("div.flex-1.overflow-y-auto").first();
@@ -243,9 +244,9 @@ test("unlocking after the Lock button opens the list at the top", async ({
 	await lock(popup);
 	await unlock(popup);
 
-	await expect.poll(() => topRow(popup)).toBe("Open Entry 000");
+	await expect.poll(() => topRow(popup)).toBe("Entry 000");
 	await popup.waitForTimeout(1000);
-	expect(await topRow(popup)).toBe("Open Entry 000");
+	expect(await topRow(popup)).toBe("Entry 000");
 });
 
 test("an auto-lock opens the list at the top, without the search", async ({
@@ -256,7 +257,7 @@ test("an auto-lock opens the list at the top, without the search", async ({
 	const popup = await popupWithLongList(context, extensionId);
 	const search = popup.getByLabel(/Search vault/i);
 	await search.fill("Entry 1");
-	await expect(popup.getByRole("button", { name: "Open Entry 000", exact: true })).toHaveCount(0);
+	await expect(entryRow(popup, "Entry 000")).toHaveCount(0);
 	await list(popup).hover();
 	while ((await list(popup).evaluate((el) => el.scrollTop)) < 1200) {
 		await popup.mouse.wheel(0, 300);
@@ -267,7 +268,7 @@ test("an auto-lock opens the list at the top, without the search", async ({
 	await unlock(popup);
 
 	await expect(search).toHaveValue("");
-	await expect.poll(() => topRow(popup)).toBe("Open Entry 000");
+	await expect.poll(() => topRow(popup)).toBe("Entry 000");
 });
 
 test("an auto-lock opens the list, not the Settings tab", async ({ context, extensionId }) => {
@@ -303,11 +304,11 @@ test("the sort order sticks after reopening and going home", async ({ context, e
 	test.setTimeout(120_000);
 	const popup = await popupWithLongList(context, extensionId);
 	await popup.getByLabel("Sort").selectOption("name-desc");
-	await expect.poll(() => topRow(popup)).toBe("Open Entry 149");
+	await expect.poll(() => topRow(popup)).toBe("Entry 149");
 
 	await popup.getByRole("button", { name: "Settings", exact: true }).click();
 	await popup.getByRole("button", { name: "Go to vault" }).click();
-	await expect.poll(() => topRow(popup)).toBe("Open Entry 149");
+	await expect.poll(() => topRow(popup)).toBe("Entry 149");
 
 	await popup.close();
 	const reopened = await context.newPage();
@@ -315,5 +316,5 @@ test("the sort order sticks after reopening and going home", async ({ context, e
 	await openPopup(reopened, extensionId);
 	await expectUnlocked(reopened);
 	await expect(reopened.getByLabel("Sort")).toHaveValue("name-desc");
-	await expect.poll(() => topRow(reopened)).toBe("Open Entry 149");
+	await expect.poll(() => topRow(reopened)).toBe("Entry 149");
 });

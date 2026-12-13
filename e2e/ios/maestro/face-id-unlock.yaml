@@ -34,7 +34,7 @@ env:
 - inputText: "hunter2-c0rrect-h0rse"
 # The keyboard pushes Save off the top of the screen.
 - pressKey: Enter
-- assertVisible: "Open Behind Face ID"
+- assertVisible: "Behind Face ID.*"
 
 - tapOn: "Settings"
 - tapOn: "Security"
@@ -56,7 +56,7 @@ env:
           visible: "Go to vault"
           timeout: 30000
       - tapOn: "Go to vault"
-      - tapOn: "Open Behind Face ID"
+      - tapOn: "Behind Face ID.*"
       - assertVisible: "octocat@example.com"
       - tapOn: "Go back"
 

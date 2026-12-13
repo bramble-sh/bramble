@@ -477,9 +477,24 @@ export function Auth() {
 					<div className="w-full max-w-[18.75rem] mx-auto short:grid short:max-w-[38rem] short:grid-cols-2 short:items-center short:gap-10">
 						<div className="mb-6 text-center short:mb-0">
 							<div className="flex justify-center mb-3">
-								<BrambleGlyph
-									className={`${firstRun ? "size-[88px]" : "size-[60px]"} text-foreground`}
-								/>
+								{showDifferentVault ? (
+									// Same action as the name below; a mouse shortcut, so kept out of the tab order.
+									<button
+										type="button"
+										onClick={() => clearSelection()}
+										disabled={busy}
+										tabIndex={-1}
+										aria-hidden="true"
+										title={t`Choose a different vault`}
+										className="rounded-full"
+									>
+										<BrambleGlyph className="size-[60px] text-foreground" />
+									</button>
+								) : (
+									<BrambleGlyph
+										className={`${firstRun ? "size-[88px]" : "size-[60px]"} text-foreground`}
+									/>
+								)}
 							</div>
 							{showDifferentVault ? (
 								<h1 className="font-heading text-[1.7rem] leading-tight">
@@ -489,7 +504,7 @@ export function Auth() {
 										disabled={busy}
 										aria-label={t`${titleText}, choose a different vault`}
 										title={t`Choose a different vault`}
-										className="inline-flex max-w-full items-center gap-1 rounded-lg px-1.5 hover:bg-muted"
+										className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted/60 py-0.5 pl-3.5 pr-2.5 transition-colors hover:bg-muted"
 									>
 										<span data-testid="active-vault-label" className="truncate">
 											{titleText}

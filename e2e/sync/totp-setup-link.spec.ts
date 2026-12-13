@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { toAppHeader } from "../extension/helpers";
+import { entryRow, toAppHeader } from "../extension/helpers";
 import { createVault, expect, PW, test } from "./fixtures";
 
 // A 2FA setup link handed to Bramble (Set Up Codes In on iOS and macOS, Android's chooser).
@@ -56,7 +56,7 @@ test("a setup link saves on one tap, and the same link opens again after a lock"
 	await expect(page.getByLabel("Name", { exact: true })).toHaveValue("GitHub");
 	await page.getByRole("button", { name: "Save new login" }).click();
 	await expect(page.getByText("Saved GitHub with its 2FA code")).toBeVisible();
-	await expect(page.getByRole("button", { name: "Open GitHub", exact: true })).toBeVisible();
+	await expect(entryRow(page, "GitHub")).toBeVisible();
 
 	// The field report: lock, open the same link, unlock, and nothing was offered.
 	await lock(page);

@@ -1,0 +1,7 @@
+What's new in this release:
+
+- On a tablet or an unfolded phone, drag the line between your list and the open item to make the list wider.
+- Screen readers read each item in your list by its name and username, and the search box and QR codes are labelled.
+- On the unlock screen, the vault's name looks like the button it is. With several vaults, tapping the logo also lets you pick another.
+
+No account needed, and anything that leaves your device is end-to-end encrypted.

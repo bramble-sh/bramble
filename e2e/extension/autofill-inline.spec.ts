@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 import {
 	createVault,
 	drawnMarks,
+	entryRow,
 	markCenter,
 	markOn,
 	openPopup,
@@ -208,7 +209,7 @@ async function seedLogin(
 	await popup.getByLabel("Username or email", { exact: true }).fill(username);
 	await popup.getByLabel("Password", { exact: true }).fill(password);
 	await popup.getByRole("button", { name: /Save Login/i }).click();
-	await expect(popup.getByRole("button", { name: new RegExp(`Open ${name}`) })).toBeVisible();
+	await expect(entryRow(popup, name)).toBeVisible();
 }
 
 async function fillShortcut(context: import("@playwright/test").BrowserContext) {

@@ -5,6 +5,7 @@ import path from "node:path";
 import { expect, test } from "./fixtures";
 import {
 	createVault,
+	entryRow,
 	gotoBackups,
 	lock,
 	openExampleLogin,
@@ -104,7 +105,7 @@ test("attaches a file from the list's menu (#260)", async ({ context, extensionI
 	});
 	await expect(popup.getByText("Attached receipt.pdf")).toBeVisible();
 
-	await popup.getByRole("button", { name: "Open Example Login" }).click();
+	await entryRow(popup, "Example Login").click();
 	await expect(popup.getByText("receipt.pdf", { exact: true })).toBeVisible();
 });
 
@@ -134,10 +135,8 @@ test("duplicates a login from the list's menu (#259)", async ({ context, extensi
 	await popup.getByRole("button", { name: "Duplicate" }).click();
 	await expect(popup.getByLabel("Name", { exact: true })).toHaveValue("Example Login (copy)");
 	await popup.getByRole("button", { name: /Save Login/i }).click();
-	await expect(popup.getByRole("button", { name: "Open Example Login (copy)" })).toBeVisible();
-	await expect(
-		popup.getByRole("button", { name: "Open Example Login", exact: true }),
-	).toBeVisible();
+	await expect(entryRow(popup, "Example Login (copy)")).toBeVisible();
+	await expect(entryRow(popup, "Example Login")).toBeVisible();
 });
 
 // A backup of a vault with attachments is one ZIP carrying the files. Export it from one vault,

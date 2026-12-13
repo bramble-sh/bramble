@@ -913,6 +913,10 @@ folds. The layout follows the window's size and safe area, plus where the fold i
   (Xcode 27), so a build with Xcode 26.4 compiles without it and reports no fold.
 - The route is the same in every layout: an entry open when the phone unfolds stays open in the
   right pane, and folding goes back to it alone.
+- **Ship it with Xcode 27.1 or later.** The Duo runs an app built with an older SDK in
+  compatibility mode: a phone-sized window in the middle of the inner screen, with none of the
+  above. iOS 1.34.1 went out that way, built with Xcode 26.4. `ios-testflight.yml` builds with
+  27.2 on the `xcode-27` runner since.
 - **Simulator:** DeviceHub (Xcode 27.2) folds and unfolds it; nothing on the command line does,
   and `simctl io <udid> screenConfig --display=1 power off` blanks both screens until the
   simulator reboots. `xcrun simctl io <udid> enumerate` lists screen 1 (outer, 1398×2034 px) and

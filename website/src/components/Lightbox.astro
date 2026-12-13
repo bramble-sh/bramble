@@ -1,0 +1,112 @@
+---
+import ChevronLeft from "@tabler/icons/outline/chevron-left.svg";
+import ChevronRight from "@tabler/icons/outline/chevron-right.svg";
+import X from "@tabler/icons/outline/x.svg";
+
+// Opens every <ScreenshotThumb> on the page, with left and right between them. One per page.
+---
+
+<dialog
+	id="ss-lightbox"
+	aria-label="Screenshot viewer"
+	aria-describedby="ss-caption"
+	class="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-black/85"
+>
+	<div data-ss-backdrop class="flex h-full w-full items-center justify-center p-4 sm:p-10">
+		<figure data-ss-stage class="relative m-0 flex max-h-full flex-col items-center">
+			<img data-ss-img src="" alt="" class="max-h-[82vh] w-auto rounded-lg object-contain shadow-2xl" />
+			<figcaption
+				id="ss-caption"
+				aria-live="polite"
+				aria-atomic="true"
+				class="mt-3 flex items-center gap-3 text-sm text-white/90"
+			>
+				<span data-ss-caption></span>
+				<span class="text-white/70" data-ss-counter></span>
+			</figcaption>
+		</figure>
+
+		<button
+			type="button"
+			data-ss-prev
+			aria-label="Previous screenshot"
+			class="absolute top-1/2 left-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20 sm:left-6"
+		>
+			<ChevronLeft class="size-6" />
+		</button>
+		<button
+			type="button"
+			data-ss-next
+			aria-label="Next screenshot"
+			class="absolute top-1/2 right-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20 sm:right-6"
+		>
+			<ChevronRight class="size-6" />
+		</button>
+		<button
+			type="button"
+			data-ss-close
+			aria-label="Close"
+			class="absolute top-3 right-3 flex size-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20 sm:top-6 sm:right-6"
+		>
+			<X class="size-5" />
+		</button>
+	</div>
+</dialog>
+
+<script>
+	const dialog = document.getElementById("ss-lightbox") as HTMLDialogElement | null;
+	if (dialog) {
+		const imgEl = dialog.querySelector<HTMLImageElement>("[data-ss-img]")!;
+		const captionEl = dialog.querySelector<HTMLElement>("[data-ss-caption]")!;
+		const counterEl = dialog.querySelector<HTMLElement>("[data-ss-counter]")!;
+		const backdrop = dialog.querySelector<HTMLElement>("[data-ss-backdrop]")!;
+		const thumbs = Array.from(document.querySelectorAll<HTMLElement>("[data-ss-thumb]"));
+		const items = thumbs.map((t) => ({
+			full: t.dataset.full ?? "",
+			alt: t.dataset.alt ?? "",
+			caption: t.dataset.caption ?? t.dataset.alt ?? "",
+		}));
+		let idx = 0;
+
+		const show = (i: number) => {
+			idx = (i + items.length) % items.length;
+			const it = items[idx];
+			imgEl.src = it.full;
+			imgEl.alt = it.alt;
+			captionEl.textContent = it.caption;
+			counterEl.textContent = `${idx + 1} / ${items.length}`;
+			// Preload the neighbors so left/right feels instant.
+			for (const j of [idx + 1, idx - 1]) {
+				const n = items[(j + items.length) % items.length];
+				new Image().src = n.full;
+			}
+		};
+
+		const open = (i: number) => {
+			show(i);
+			if (!dialog.open) dialog.showModal();
+			document.documentElement.style.overflow = "hidden";
+		};
+
+		thumbs.forEach((t, i) => t.addEventListener("click", () => open(i)));
+		dialog.querySelector("[data-ss-prev]")!.addEventListener("click", () => show(idx - 1));
+		dialog.querySelector("[data-ss-next]")!.addEventListener("click", () => show(idx + 1));
+		dialog.querySelector("[data-ss-close]")!.addEventListener("click", () => dialog.close());
+		dialog.addEventListener("keydown", (e) => {
+			if (e.key === "ArrowRight") {
+				e.preventDefault();
+				show(idx + 1);
+			} else if (e.key === "ArrowLeft") {
+				e.preventDefault();
+				show(idx - 1);
+			}
+		});
+		// Click the dark area outside the image to dismiss.
+		backdrop.addEventListener("click", (e) => {
+			if (e.target === backdrop) dialog.close();
+		});
+		dialog.addEventListener("close", () => {
+			document.documentElement.style.overflow = "";
+		});
+	}
+</script>

@@ -146,6 +146,82 @@ test("a click through a decoy over the card changes nothing; the keyboard still 
 	expect(await readLogin(popup, "Example Login")).toContain("B0b-Second-Account-Pw");
 });
 
+test("a click on a card the page just relaid or slid under the cursor changes nothing", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup, "https://bar.example.com");
+
+	const page = await context.newPage();
+	await serve(page, LOGIN);
+	await page.goto("https://bar.example.com/");
+	await page.locator("#user").fill("alice@example.com");
+	await page.locator("#pass").fill("B0b-Second-Account-Pw");
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
+	await expect.poll(() => hasPendingCapture(context)).toBe(true);
+	await page.waitForTimeout(1100);
+	const centre = (b: { x: number; y: number; width: number; height: number }) => ({
+		x: b.x + b.width / 2,
+		y: b.y + b.height / 2,
+	});
+
+	// The page's direction, inherited through the shadow boundary, swaps the buttons' places while
+	// the card's own box stays put.
+	const before = await cornerBox(page, '[data-tp-action="update"]');
+	await page.evaluate(() => {
+		(document.getElementById("bramble-corner-prompt") as HTMLElement).style.direction = "rtl";
+	});
+	await expect
+		.poll(async () => (await cornerBox(page, '[data-tp-action="update"]')).x)
+		.not.toBe(before.x);
+	const flipped = centre(await cornerBox(page, '[data-tp-action="update"]'));
+	await page.mouse.click(flipped.x, flipped.y);
+	await page.waitForTimeout(500);
+	await expect(page.locator(PROMPT)).toHaveCount(1);
+
+	// Slid under the cursor as it arrives, with the page busy so the click lands before a frame.
+	await page.waitForTimeout(1100);
+	const at = centre(await cornerBox(page, '[data-tp-action="update"]'));
+	await page.evaluate(() => {
+		const host = document.getElementById("bramble-corner-prompt") as HTMLElement;
+		const stall = () => {
+			const until = performance.now() + 150;
+			while (performance.now() < until);
+		};
+		const opts = { once: true, capture: true };
+		window.addEventListener(
+			"mousemove",
+			() => {
+				host.style.transform = "translate(-200px, 150px)";
+				stall();
+			},
+			opts,
+		);
+		window.addEventListener("mousedown", stall, opts);
+	});
+	await page.mouse.click(at.x - 200, at.y + 150);
+	await page.waitForTimeout(500);
+	await expect(page.locator(PROMPT)).toHaveCount(1);
+	expect(await hasPendingCapture(context)).toBe(true);
+
+	// Left still, it takes the click, pressed as long as a person presses: the button's own press
+	// effect is not the card moving.
+	await page.waitForTimeout(1100);
+	const still = centre(await cornerBox(page, '[data-tp-action="update"]'));
+	await page.mouse.move(still.x, still.y);
+	await page.mouse.down();
+	await page.waitForTimeout(120);
+	await page.mouse.up();
+	await expect(page.locator(PROMPT)).toHaveCount(0);
+	await expect.poll(() => hasPendingCapture(context), { timeout: 10_000 }).toBe(false);
+	await openPopup(popup, extensionId);
+	expect(await readLogin(popup, "Example Login")).toContain("B0b-Second-Account-Pw");
+});
+
 // Any host under a site can capture a sign-in. A login saved for another of its hosts is reached
 // through the menu, never offered as the update.
 test("a login saved for another host of the site is not offered as the update", async ({

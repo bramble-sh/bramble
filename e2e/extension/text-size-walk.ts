@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { addLogin, lock, unlock } from "./helpers";
+import { addLogin, entryRow, lock, unlock } from "./helpers";
 
 // Text size (docs/display-accessibility.md): text grows and the layout reflows around it. At every
 // size the app must not scroll sideways, must keep every control on screen (bar the tab strips,
@@ -33,7 +33,7 @@ export async function setTextSize(page: Page, size: number | "system") {
 
 /** What is wrong with the screen showing now: sideways scrolling, controls off the side, and
  * (above the default size) the long name cut off. */
-function layoutProblems(page: Page, namesInFull: boolean): Promise<string[]> {
+export function layoutProblems(page: Page, namesInFull: boolean): Promise<string[]> {
 	return page.evaluate(
 		([long, namesInFull]) => {
 			const width = document.documentElement.clientWidth;
@@ -121,7 +121,7 @@ export async function walkScreensAtEverySize(page: Page): Promise<string[]> {
 	const found: string[] = [];
 	await checkAtEverySize(page, "vault list", found);
 
-	await page.getByRole("button", { name: `Open ${LONG}` }).click();
+	await entryRow(page, LONG).click();
 	await expect(page.getByRole("button", { name: "Edit entry" })).toBeVisible();
 	await checkAtEverySize(page, "entry", found);
 

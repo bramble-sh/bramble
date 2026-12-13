@@ -330,7 +330,7 @@ describe("VaultHome same-password list", () => {
 		const current = screen
 			.getAllByRole("button")
 			.filter((b) => b.getAttribute("aria-current") === "true");
-		expect(current.map((b) => b.getAttribute("aria-label"))).toEqual(["Open game"]);
+		expect(current.map((b) => b.querySelector("h4")?.textContent)).toEqual(["game"]);
 	});
 
 	it("lists the group under its own heading, with a way back to everything", () => {

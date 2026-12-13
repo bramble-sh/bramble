@@ -4163,8 +4163,8 @@ msgid "Open"
 msgstr "열기"
 
 #: packages/core/src/app/components/EntryRow.tsx
-msgid "Open {name}"
-msgstr "{name} 열기"
+#~ msgid "Open {name}"
+#~ msgstr "{name} 열기"
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Open {vaultName}"
@@ -4623,6 +4623,11 @@ msgstr "공개 키"
 msgid "Public key"
 msgstr "공개 키"
 
+#: packages/core/src/app/screens/Settings/components/SupportSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "QR code"
+msgstr "QR 코드"
+
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "Quick Access shortcut"
 msgstr "빠른 접근 단축키"
@@ -4857,6 +4862,10 @@ msgstr "재설정"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Resetting invalidates your old code."
 msgstr "재설정하면 이전 코드가 무효화됩니다."
+
+#: packages/core/src/app/layouts/ListSplitter.tsx
+msgid "Resize list"
+msgstr "목록 크기 조정"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "Resolve sync conflicts first, or keep a copy here."

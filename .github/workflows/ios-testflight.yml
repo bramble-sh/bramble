@@ -48,7 +48,7 @@ on:
       xcode:
         description: "Xcode version to build with"
         required: false
-        default: "26.4"
+        default: "27.2"
         type: string
       version:
         description: "Marketing version, e.g. 1.17.0 (blank = whatever the ref carries)"
@@ -91,10 +91,10 @@ jobs:
     name: Build and upload
     needs: tested
     if: ${{ !cancelled() && (needs.tested.result == 'success' || needs.tested.result == 'skipped') }}
-    # macos-26, not macos-15, whose newest Xcode is 26.3 and whose default is 16.4. The app calls
-    # AuthenticationServices APIs that only exist in the 26.4 SDK, so an older image cannot compile
-    # it at all.
-    runs-on: macos-26
+    # xcode-27, not macos-26, whose newest Xcode is 26.6. An app built with an SDK older than iOS
+    # 27.1 runs on the iPhone Duo in compatibility mode, a phone-sized window in the middle of the
+    # inner screen, and without Fold.swift. See docs/mobile-port.md ("iPhone Duo").
+    runs-on: xcode-27
     environment: ios-release
     timeout-minutes: 90
     steps:
@@ -159,8 +159,16 @@ jobs:
       - name: Install fastlane
         run: |
           set -euo pipefail
-          command -v fastlane >/dev/null || brew install fastlane
-          fastlane --version | tail -1
+          # 2.242.0 is the first that knows the iPhone Duo screenshot sizes; older ones reject them.
+          need=2.242.0
+          have=$(fastlane --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | tail -1 || true)
+          if [ -z "$have" ] || [ "$(printf '%s\n' "$need" "$have" | sort -V | head -1)" != "$need" ]; then
+            brew upgrade fastlane 2>/dev/null || brew install fastlane
+            echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+            "$(brew --prefix)/bin/fastlane" --version | tail -1
+          else
+            fastlane --version | tail -1
+          fi
 
       # Everything the job needs that is not this repository: the upload key, and the identities in
       # the private certificates repo. Shared by the two lanes below, which differ only in whether

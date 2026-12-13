@@ -4428,8 +4428,8 @@ msgid "Open"
 msgstr "Öffnen"
 
 #: packages/core/src/app/components/EntryRow.tsx
-msgid "Open {name}"
-msgstr "Öffnen {name}"
+#~ msgid "Open {name}"
+#~ msgstr "Öffnen {name}"
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Open {vaultName}"
@@ -4908,6 +4908,11 @@ msgstr "Öffentlicher Schlüssel"
 msgid "Public key"
 msgstr "Öffentlicher Schlüssel"
 
+#: packages/core/src/app/screens/Settings/components/SupportSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "QR code"
+msgstr "QR-Code"
+
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "Quick Access shortcut"
 msgstr "Tastenkombination für Schnellzugriff"
@@ -5154,6 +5159,10 @@ msgstr "Zurücksetzen"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Resetting invalidates your old code."
 msgstr "Durch das Zurücksetzen wird Ihr alter Code ungültig."
+
+#: packages/core/src/app/layouts/ListSplitter.tsx
+msgid "Resize list"
+msgstr "Listengröße ändern"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "Resolve sync conflicts first, or keep a copy here."

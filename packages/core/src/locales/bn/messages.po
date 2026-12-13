@@ -4428,8 +4428,8 @@ msgid "Open"
 msgstr "খুলুন"
 
 #: packages/core/src/app/components/EntryRow.tsx
-msgid "Open {name}"
-msgstr "{name} খুলুন"
+#~ msgid "Open {name}"
+#~ msgstr "{name} খুলুন"
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Open {vaultName}"
@@ -4908,6 +4908,11 @@ msgstr "পাবলিক কি"
 msgid "Public key"
 msgstr "পাবলিক কি"
 
+#: packages/core/src/app/screens/Settings/components/SupportSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "QR code"
+msgstr "QR কোড"
+
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "Quick Access shortcut"
 msgstr "কুইক অ্যাক্সেস শর্টকাট"
@@ -5154,6 +5159,10 @@ msgstr "রিসেট করুন"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Resetting invalidates your old code."
 msgstr "রিসেট করলে আপনার পুরোনো কোড আর কাজ করবে না।"
+
+#: packages/core/src/app/layouts/ListSplitter.tsx
+msgid "Resize list"
+msgstr "তালিকার আকার পরিবর্তন"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "Resolve sync conflicts first, or keep a copy here."

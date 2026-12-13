@@ -115,9 +115,8 @@ export const EntryRow = memo(function EntryRow({
 	const { t } = useLingui();
 	// Touch has no hover, so the row's controls can't hide behind it.
 	const touch = useSurface() === "touch";
-	// Large text needs the right slot's width for the name, so the badge moves under it as on touch.
+	// Large text needs the right slot's width for the name, so it drops the time there.
 	const textLarge = useTextLarge();
-	const badgeUnder = touch || textLarge;
 	const [copyOpen, setCopyOpen] = useState(false);
 	const [moreOpen, setMoreOpen] = useState(false);
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -212,9 +211,8 @@ export const EntryRow = memo(function EntryRow({
 	const badge = risk && (
 		<span
 			className={cn(
-				"inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold leading-none whitespace-nowrap pointer-events-none",
+				"inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-px text-2xs font-semibold leading-none whitespace-nowrap pointer-events-none",
 				risk === "breached" ? "bg-destructive/14 text-destructive" : "bg-warning/14 text-warning",
-				badgeUnder && "shrink-0 px-1 py-px",
 			)}
 			title={
 				risk === "breached"
@@ -295,7 +293,8 @@ export const EntryRow = memo(function EntryRow({
 					// In selection mode this duplicates the checkbox beside it (tapping anywhere
 					// on the row toggles, which pointers and thumbs both expect). Hidden from the
 					// a11y tree so screen readers get one control per row, not two identical ones.
-					aria-label={selectMode ? undefined : t`Open ${name}`}
+					// Named by what it shows (name, badge, username), not "Open {name}": a name that
+					// leaves out visible text fails WCAG 2.5.3, and voice control users say what they see.
 					aria-current={current && !selectMode ? "true" : undefined}
 					aria-hidden={selectMode || undefined}
 					tabIndex={selectMode ? -1 : undefined}
@@ -334,10 +333,11 @@ export const EntryRow = memo(function EntryRow({
 								</span>
 							)}
 						</div>
-						{badgeUnder && badge ? (
-							// Touch keeps the badge off the right slot, where its actions already sit and a
-							// long translation squeezed the name to a letter (#266). It fits the line's 16px
-							// at the default text size, so rows there stay 60px.
+						{badge ? (
+							// The badge leads this line rather than sharing the right slot with the time or
+							// the actions, where a long translation ("Wiederverwendet") squeezed the name to a
+							// few letters (#266). It fits the line's 16px at the default text size, so rows
+							// there stay 60px.
 							<div className="flex items-center gap-1.5 mt-0.5 h-4 min-w-0 text-large:h-auto text-large:flex-wrap">
 								{badge}
 								<p className="text-xs text-muted-foreground truncate min-w-0">{addressLine}</p>
@@ -350,22 +350,16 @@ export const EntryRow = memo(function EntryRow({
 					</div>
 				</button>
 
-				{/* Right slot. On a pointer surface the "Breached" badge and the action
-				controls share one grid cell, swapping on hover, so the row's right edge
-				never shifts. Touch has no hover to swap on, so the badge moves under the
-				name and the actions are always reachable. */}
+				{/* Right slot. On a pointer surface the time and the action controls share
+				one grid cell, swapping on hover, so the row's right edge never shifts.
+				Touch has no hover to swap on, so it shows the actions only. */}
 				<div
-					className={`${badgeUnder ? "shrink-0 flex items-center gap-1.5" : "relative shrink-0 grid"} @max-[15rem]:ml-auto`}
+					className={`${touch ? "shrink-0 flex items-center gap-1.5" : "relative shrink-0 grid"} @max-[15rem]:ml-auto`}
 				>
-					{!badgeUnder && (badge || ago) && (
-						<div className="row-start-1 col-start-1 justify-self-end self-center flex items-center gap-2 opacity-100 group-hover:opacity-0 group-focus-within:opacity-0 transition-opacity">
-							{badge}
-							{ago && (
-								<time className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
-									{ago}
-								</time>
-							)}
-						</div>
+					{!touch && !textLarge && ago && (
+						<time className="row-start-1 col-start-1 justify-self-end self-center text-xs text-muted-foreground whitespace-nowrap tabular-nums opacity-100 group-hover:opacity-0 group-focus-within:opacity-0 transition-opacity">
+							{ago}
+						</time>
 					)}
 					{/* Dropped in selection mode: the row's job is then the checkbox, and a
 					single-entry copy or delete would be an ambiguous tap. Unmounted rather

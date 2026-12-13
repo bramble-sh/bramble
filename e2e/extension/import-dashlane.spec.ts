@@ -1,7 +1,14 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures";
-import { createVault, enableIdentities, expectUnlocked, openPopup, optionsUrl } from "./helpers";
+import {
+	createVault,
+	enableIdentities,
+	entryRow,
+	expectUnlocked,
+	openPopup,
+	optionsUrl,
+} from "./helpers";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) =>
@@ -71,6 +78,6 @@ test("brings Dashlane's personal info in as an identity, with identities on", as
 
 	await popup.reload();
 	await expectUnlocked(popup);
-	await popup.getByRole("button", { name: "Open Jane Sample" }).click();
+	await entryRow(popup, "Jane Sample").click();
 	await expect(popup.getByText("jane.sample@example.com")).toBeVisible();
 });

@@ -1,9 +1,13 @@
-Nouveautés de cette version :
+Quoi de neuf dans cette version :
 
-- Bramble a une nouvelle apparence, avec de nouvelles couleurs, une nouvelle typographie et des écrans plus spacieux. Pour conserver l’ancienne apparence, choisissez Legacy sous Couleurs dans Réglages → Apparence.
-- Déverrouiller avec une clé de sécurité, comme une YubiKey, dans toutes les applications Bramble : les extensions de navigateur, l’application de bureau, iPhone (iOS 26.4 ou version ultérieure) et Android.
-- L’appairage et la synchronisation sont protégés contre les futurs ordinateurs quantiques : ML-KEM-768 scelle l’intégralité du code d’appairage, et la synchronisation entre les appareils exécutant cette version utilise Noise KKpsk2 avec une clé issue de la clé de groupe de votre coffre-fort.
-- Pour exporter votre coffre-fort, envoyer des éléments ou ajouter un nouveau moyen de déverrouillage, vous devez désormais saisir d’abord votre mot de passe principal.
-- Correctifs de sécurité dans toute l’application, ainsi que des mises à jour des bibliothèques sur lesquelles elle repose.
+- Bramble fait peau neuve, avec de nouvelles couleurs, une nouvelle typographie et des écrans plus spacieux. Pour conserver l’ancien aspect, choisissez Legacy sous Couleurs dans Réglages → Apparence.
+- Déverrouillez avec une clé de sécurité, comme une YubiKey, dans toutes les applications Bramble : les extensions de navigateur, l’application de bureau, l’iPhone (iOS 26.4 ou ultérieur) et Android.
+- L’appairage et la synchronisation sont protégés contre les futurs ordinateurs quantiques : ML-KEM-768 scelle l’intégralité du code d’appairage, et la synchronisation entre les appareils de cette version utilise Noise KKpsk2 avec une clé issue de la clé de groupe de votre coffre-fort.
+- L’exportation de votre coffre-fort, l’envoi d’éléments ou l’ajout d’un nouveau moyen de déverrouillage demande désormais d’abord votre mot de passe principal.
+- Sur iPad, faites glisser la ligne entre votre liste et l’élément ouvert pour élargir la liste.
+- Les lecteurs d’écran lisent chaque élément de votre liste par son nom et son nom d’utilisateur, et le champ de recherche ainsi que les codes QR sont étiquetés.
+- Sur l’écran de déverrouillage, le nom du coffre-fort apparaît comme le bouton qu’il est. Avec plusieurs coffres-forts, appuyer sur le logo permet aussi d’en choisir un autre.
+- Les panneaux et les boîtes de dialogue restent à l’écart de l’encoche et de la barre d’état lorsque le téléphone est en mode paysage.
+- Correctifs de sécurité dans l’ensemble de l’application, et mise à jour des bibliothèques sur lesquelles elle repose.
 
-Aucun compte n’est nécessaire, et tout ce qui quitte votre appareil est chiffré de bout en bout.
+Aucun compte n’est requis, et tout ce qui quitte votre appareil est chiffré de bout en bout.

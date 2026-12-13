@@ -40,7 +40,7 @@ test("a setup screen backed out of stays closed after the app remounts", async (
 	await openLink();
 	await expectSetupScreen();
 	// Two panes: leaving it is picking something else in the list.
-	await desk("await front(); await click(/^Open GitHub$/);");
+	await desk('await front(); await click(/^GitHub/, "[data-row-open]");');
 	await expectNoSetupScreen();
 
 	// Import shows in place of the app, which mounts afresh when it closes.

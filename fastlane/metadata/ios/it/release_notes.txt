@@ -1,9 +1,13 @@
 Novità di questa versione:
 
-- Bramble ha un nuovo aspetto, con nuovi colori, nuova tipografia e schermate più ampie. Per mantenere quello precedente, scegliere Legacy alla voce Colori in Impostazioni → Aspetto.
-- Sbloccare con una chiave di sicurezza, come una YubiKey, in tutte le app Bramble: le estensioni per browser, l'app desktop, iPhone (iOS 26.4 o versioni successive) e Android.
-- L'associazione e la sincronizzazione sono protette contro i futuri computer quantistici: ML-KEM-768 sigilla l'intero codice di associazione e la sincronizzazione tra dispositivi su questa versione usa Noise KKpsk2 con una chiave ricavata dalla chiave di gruppo della cassaforte.
-- Esportare la cassaforte, inviare elementi o aggiungere un nuovo metodo di sblocco: ora viene richiesta prima la password principale.
-- Correzioni di sicurezza generali e aggiornamenti alle librerie su cui si basa l'app.
+- Bramble ha un nuovo aspetto, con nuovi colori, caratteri e schermate più ampie. Per mantenere quello precedente, scelga Legacy sotto Colori in Impostazioni → Aspetto.
+- È possibile sbloccare l'app con una chiave di sicurezza, come una YubiKey, in tutte le app Bramble: nelle estensioni per browser, nell'app desktop, su iPhone (iOS 26.4 o versioni successive) e su Android.
+- L'associazione e la sincronizzazione sono protette contro i futuri computer quantistici: ML-KEM-768 protegge l'intero codice di associazione e la sincronizzazione tra dispositivi su questa versione utilizza Noise KKpsk2 con una chiave derivata dalla chiave di gruppo della cassaforte.
+- Esportare la cassaforte, inviare elementi o aggiungere un nuovo metodo di sblocco ora richiede prima la password principale.
+- Su iPad, trascini la linea tra l'elenco e l'elemento aperto per allargare l'elenco.
+- Gli screen reader leggono ogni elemento dell'elenco in base al nome e al nome utente, e il campo di ricerca e i codici QR sono etichettati.
+- Nella schermata di sblocco, il nome della cassaforte ha l'aspetto del pulsante che è. Con più casseforti, toccando il logo si può anche selezionarne un'altra.
+- I pannelli e le finestre di dialogo restano lontani dalla tacca e dalla barra di stato quando il telefono è in orizzontale.
+- Correzioni di sicurezza in tutta l'app e aggiornamenti alle librerie su cui è basata.
 
 Non è necessario alcun account e tutto ciò che lascia il dispositivo è crittografato end-to-end.
