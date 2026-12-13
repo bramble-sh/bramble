@@ -8,6 +8,7 @@ Novità di questa versione:
 - Gli screen reader leggono ogni elemento dell'elenco in base al nome e al nome utente, e il campo di ricerca e i codici QR sono etichettati.
 - Nella schermata di sblocco, il nome della cassaforte ha l'aspetto del pulsante che è. Con più casseforti, toccando il logo si può anche selezionarne un'altra.
 - I pannelli e le finestre di dialogo restano lontani dalla tacca e dalla barra di stato quando il telefono è in orizzontale.
+- Su iPhone Duo, Bramble ora riempie lo schermo, piegato o aperto. Da aperto, l'elenco e l'elemento aperto sono affiancati.
 - Correzioni di sicurezza in tutta l'app e aggiornamenti alle librerie su cui è basata.
 
 Non è necessario alcun account e tutto ciò che lascia il dispositivo è crittografato end-to-end.

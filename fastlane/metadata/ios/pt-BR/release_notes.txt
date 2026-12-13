@@ -8,6 +8,7 @@ O que há de novo nesta versão:
 - Os leitores de tela leem cada item da sua lista pelo nome e pelo nome de usuário, e o campo de busca e os códigos QR têm rótulos.
 - Na tela de desbloqueio, o nome do cofre aparece como o botão que ele é. Com vários cofres, tocar no logotipo também permite escolher outro.
 - Os painéis e as caixas de diálogo não se sobrepõem ao notch nem à barra de status quando o telefone está na horizontal.
+- No iPhone Duo, o Bramble agora preenche a tela, dobrado ou aberto. Quando aberto, a sua lista e o item aberto ficam lado a lado.
 - Correções de segurança em todo o app e atualizações das bibliotecas nas quais o app se baseia.
 
 Nenhuma conta é necessária, e tudo o que sai do seu dispositivo é criptografado de ponta a ponta.

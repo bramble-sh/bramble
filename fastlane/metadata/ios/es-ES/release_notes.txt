@@ -8,6 +8,7 @@ Novedades de esta versión:
 - Los lectores de pantalla leen cada elemento de su lista por su nombre y nombre de usuario, y el campo de búsqueda y los códigos QR están etiquetados.
 - En la pantalla de desbloqueo, el nombre de la caja fuerte tiene el aspecto del botón que es. Con varias cajas fuertes, tocar el logotipo también le permite elegir otra.
 - Los paneles y los diálogos se mantienen alejados de la muesca y de la barra de estado cuando el teléfono está en horizontal.
+- En el iPhone Duo, Bramble ahora llena la pantalla, plegado o abierto. Al abrirlo, su lista y el elemento abierto se sitúan uno al lado del otro.
 - Correcciones de seguridad en toda la aplicación y actualizaciones de las bibliotecas sobre las que se construye la aplicación.
 
 No se necesita ninguna cuenta y todo lo que sale de su dispositivo está cifrado de extremo a extremo.

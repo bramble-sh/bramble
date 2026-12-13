@@ -8,6 +8,7 @@ Neu in dieser Version:
 - Screenreader lesen jeden Eintrag in Ihrer Liste mit Name und Benutzername vor, und das Suchfeld sowie die QR-Codes sind beschriftet.
 - Auf dem Entsperrbildschirm sieht der Name des Tresors wie die Schaltfläche aus, die er ist. Bei mehreren Tresoren können Sie durch Tippen auf das Logo auch einen anderen auswählen.
 - Dialogfenster bleiben bei seitlich gehaltenem Telefon frei von Notch und Statusleiste.
+- Auf dem iPhone Duo füllt Bramble jetzt den Bildschirm aus, zusammengeklappt oder aufgeklappt. Aufgeklappt werden Ihre Liste und der geöffnete Eintrag nebeneinander angezeigt.
 - Sicherheitskorrekturen im gesamten Produkt und Aktualisierungen der Bibliotheken, auf denen die App basiert.
 
 Kein Konto erforderlich, und alles, was Ihr Gerät verlässt, ist Ende-zu-Ende-verschlüsselt.

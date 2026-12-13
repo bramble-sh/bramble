@@ -8,6 +8,7 @@ What's new in this release:
 - Screen readers read each item in your list by its name and username, and the search box and QR codes are labelled.
 - On the unlock screen, the vault's name looks like the button it is. With several vaults, tapping the logo also lets you pick another.
 - Sheets and dialogs keep clear of the notch and status bar when the phone is sideways.
+- On iPhone Duo, Bramble now fills the screen, folded or open. Opened out, your list and the open item sit side by side.
 - Security fixes throughout, and updates to the libraries the app is built on.
 
 No account needed, and anything that leaves your device is end-to-end encrypted.

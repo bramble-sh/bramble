@@ -8,6 +8,7 @@ Quoi de neuf dans cette version :
 - Les lecteurs d’écran lisent chaque élément de votre liste par son nom et son nom d’utilisateur, et le champ de recherche ainsi que les codes QR sont étiquetés.
 - Sur l’écran de déverrouillage, le nom du coffre-fort apparaît comme le bouton qu’il est. Avec plusieurs coffres-forts, appuyer sur le logo permet aussi d’en choisir un autre.
 - Les panneaux et les boîtes de dialogue restent à l’écart de l’encoche et de la barre d’état lorsque le téléphone est en mode paysage.
+- Sur iPhone Duo, Bramble occupe désormais tout l’écran, plié ou déplié. Une fois déplié, votre liste et l’élément ouvert s’affichent côte à côte.
 - Correctifs de sécurité dans l’ensemble de l’application, et mise à jour des bibliothèques sur lesquelles elle repose.
 
 Aucun compte n’est requis, et tout ce qui quitte votre appareil est chiffré de bout en bout.
