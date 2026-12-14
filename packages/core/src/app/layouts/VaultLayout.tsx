@@ -1,5 +1,6 @@
 import { Outlet, useMatches, useParams } from "@tanstack/react-router";
 import { type CSSProperties, useId, useRef, useState } from "react";
+import { useCaptionChrome, useIntegratedCaption } from "../components/WindowTitleBar";
 import { useTwoPane } from "../hooks/useTwoPane";
 import { VaultHomeRoute } from "../routes/VaultHomeRoute";
 import { AppHeader } from "./AppLayout";
@@ -18,6 +19,8 @@ export const VAULT_INDEX_ROUTE_ID = "/_app/vault/";
  */
 export function VaultLayout() {
 	const twoPane = useTwoPane();
+	const chrome = useCaptionChrome();
+	useIntegratedCaption(twoPane);
 	const leaf = useMatches({ select: (matches) => matches.at(-1)?.routeId });
 	const { entryId } = useParams({ strict: false }) as { entryId?: string };
 	const list = useRef<HTMLElement>(null);
@@ -48,6 +51,12 @@ export function VaultLayout() {
 			</aside>
 			<ListSplitter list={list} listId={listId} onResize={resize} />
 			<section className="flex-1 min-w-0 min-h-0 flex flex-col">
+				{chrome !== "none" && (
+					<div
+						className={chrome === "macos" ? "h-[36px] shrink-0" : "h-[32px] shrink-0"}
+						data-tauri-drag-region
+					/>
+				)}
 				<div className="flex-1 min-h-0 w-full max-w-[37rem] mx-auto flex flex-col">
 					<Outlet />
 				</div>

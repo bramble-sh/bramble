@@ -1764,6 +1764,7 @@ msgid "Clock"
 msgstr "ঘড়ি"
 
 #: packages/core/src/app/components/ui/modal.tsx
+#: packages/core/src/app/components/WindowTitleBar.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -3974,6 +3975,10 @@ msgstr "মাস্টার পাসওয়ার্ড আপডেট হ
 msgid "Matching tags"
 msgstr "মিলে যাওয়া ট্যাগ"
 
+#: packages/core/src/app/components/WindowTitleBar.tsx
+msgid "Maximize"
+msgstr "বড় করুন"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Metadata kept: couldn't read the file."
 msgstr "মেটাডেটা রাখা হয়েছে: ফাইলটি পড়া যায়নি।"
@@ -3993,6 +3998,10 @@ msgstr "মেটাডেটা রাখা হয়েছে: এই ফা�
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Middle name"
 msgstr "মধ্য নাম"
+
+#: packages/core/src/app/components/WindowTitleBar.tsx
+msgid "Minimize"
+msgstr "ছোট করুন"
 
 #: packages/core/src/app/screens/Settings/components/MiscSection.tsx
 msgid "Misc"
@@ -5187,6 +5196,10 @@ msgstr "নাম পরিবর্তন করুন"
 msgid "Renews on {on} for {amount} plus tax"
 msgstr "{on} তারিখে {amount} এবং কর যোগে নবায়ন হবে"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Reopen Bramble to apply this change."
+msgstr "এই পরিবর্তন প্রয়োগ করতে Bramble পুনরায় খুলুন।"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Replace"
 msgstr "প্রতিস্থাপন করুন"
@@ -5251,6 +5264,7 @@ msgstr "প্রথমে সিঙ্ক দ্বন্দ্ব সমাধ
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/components/WindowTitleBar.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore"
 msgstr "রিস্টোর"
@@ -6095,6 +6109,10 @@ msgstr "শক্তিশালী"
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Stronger text and borders, and no see-through panels"
 msgstr "আরও গাঢ় টেক্সট ও বর্ডার এবং কোনো স্বচ্ছ প্যানেল নেই"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Style"
+msgstr "শৈলী"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Subdomain match"
@@ -7007,6 +7025,10 @@ msgstr "সময়সীমা"
 msgid "Title"
 msgstr "শিরোনাম"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Title bar"
+msgstr "শিরোনাম বার"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "To add the desktop app's vault, continue in a window."
 #~ msgstr "To add the desktop app's vault, continue in a window."
@@ -7587,6 +7609,10 @@ msgstr "এই ডিভাইসে মেইলবক্স ব্যবহা
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Use the same master password as your other device."
 msgstr "আপনার অন্য ডিভাইসের মাস্টার পাসওয়ার্ডটিই ব্যবহার করুন।"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Use the system title bar or Bramble's own"
+msgstr "সিস্টেমের শিরোনাম বার অথবা Bramble-এর নিজস্ব বার ব্যবহার করুন"
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Use the vault from the Bramble desktop app on this computer."

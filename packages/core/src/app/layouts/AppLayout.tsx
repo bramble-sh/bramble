@@ -10,6 +10,7 @@ import { PasskeySavedToast } from "../components/PasskeySavedToast";
 import { BackButton } from "../components/ui/back-button";
 import { Button } from "../components/ui/button";
 import { VaultSwitcher } from "../components/VaultSwitcher";
+import { useCaptionChrome } from "../components/WindowTitleBar";
 import { CardSlotProvider } from "../hooks/useCardSlot";
 import { useOldFormBackupCreds } from "../hooks/useOldFormBackupCreds";
 import { usePopOut } from "../hooks/usePopOut";
@@ -30,6 +31,8 @@ export function AppHeader({ withBack = true }: { withBack?: boolean }) {
 	const { popOut, canPopOut } = usePopOut();
 	const { shell } = usePlatform();
 	const { t } = useLingui();
+	const chrome = useCaptionChrome();
+	const integrated = !withBack && chrome !== "none";
 
 	// The open vault's colour on the ring; its name, beside it, is the vault switcher.
 	const { activeId, vaults } = useVaultRegistry();
@@ -54,83 +57,107 @@ export function AppHeader({ withBack = true }: { withBack?: boolean }) {
 			}
 		: routeBack;
 
+	const brand = (
+		<div className="flex flex-1 items-center gap-1 min-w-[min(100%,9rem)]">
+			{withBack && onBack && <BackButton onClick={onBack} />}
+			<Button
+				variant="link"
+				size="none"
+				onClick={() => navigate({ to: "/vault" })}
+				className="flex shrink-0 items-center -my-1 rounded-full active:scale-[0.96]"
+				aria-label={t`Go to vault`}
+				data-vault-color={vaultColor}
+			>
+				{/* The ring as tall as the vault's name beside it (the image pads it by a fifth), in
+				    the vault's tint. */}
+				<BrambleGlyph className="size-[40px] shrink-0 text-tint-ink" />
+			</Button>
+			{/* A screen with a name of its own (Settings) shows it beside the ring, which still
+			    says whose it is; the vault list shows the vault's name, as its switcher. */}
+			{title ? (
+				<h1 className="font-heading text-xl min-w-0 truncate">{title}</h1>
+			) : (
+				<>
+					<h1 className={hasVault ? "sr-only" : "font-heading text-xl"}>{shell.appName}</h1>
+					{hasVault && <VaultSwitcher />}
+				</>
+			)}
+		</div>
+	);
+
+	const actions = (
+		<div className="ml-auto flex items-center gap-0.5 shrink-0">
+			{canPopOut && (
+				<Button
+					variant="ghost"
+					size="none"
+					className="p-[7px] pointer-coarse:p-2.5"
+					onClick={popOut}
+					aria-label={t`Open in window`}
+					title={t`Open in window`}
+				>
+					<ExternalLink className="w-4 h-4" />
+				</Button>
+			)}
+			<Button
+				variant="ghost"
+				size="none"
+				className="p-[7px] pointer-coarse:p-2.5"
+				onClick={() => navigate({ to: "/generator" })}
+				aria-label={t`Generator`}
+				title={t`Generator`}
+			>
+				<Dices className="w-4 h-4" />
+			</Button>
+			<Button
+				variant="ghost"
+				size="none"
+				className="p-[7px] pointer-coarse:p-2.5"
+				onClick={() => {
+					void lock();
+				}}
+				aria-label={t`Lock vault`}
+				title={t`Lock vault`}
+			>
+				<Lock className="w-4 h-4" />
+			</Button>
+			<Button
+				variant="ghost"
+				size="none"
+				className="p-[7px] pointer-coarse:p-2.5"
+				onClick={() => navigate({ to: "/settings" })}
+				aria-label={t`Settings`}
+				title={t`Settings`}
+			>
+				<SettingsIcon className="w-4 h-4" />
+			</Button>
+		</div>
+	);
+
+	if (integrated && chrome === "macos") {
+		return (
+			<header className="shrink-0 bg-background z-40">
+				<div className="flex h-[38px] items-center gap-0.5 pl-[78px] pr-3" data-tauri-drag-region>
+					<div className="h-full min-w-0 flex-1" data-tauri-drag-region />
+					{actions}
+				</div>
+				<div className="px-3 pt-0.5 pb-1">{brand}</div>
+			</header>
+		);
+	}
+
+	const dragRegion = integrated ? true : undefined;
 	return (
-		<header className="shrink-0 bg-background z-40">
-			<div className="max-w-5xl mx-auto px-3 pt-2.5 pb-1">
+		<header className="shrink-0 bg-background z-40" data-tauri-drag-region={dragRegion}>
+			<div className="max-w-5xl mx-auto px-3 pt-2.5 pb-1" data-tauri-drag-region={dragRegion}>
 				{/* The vault's name keeps 9rem, which grows with the text: with less, the buttons
 				    take a row of their own. */}
-				<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
-					<div className="flex flex-1 items-center gap-1 min-w-[min(100%,9rem)]">
-						{withBack && onBack && <BackButton onClick={onBack} />}
-						<Button
-							variant="link"
-							size="none"
-							onClick={() => navigate({ to: "/vault" })}
-							className="flex shrink-0 items-center -my-1 rounded-full active:scale-[0.96]"
-							aria-label={t`Go to vault`}
-							data-vault-color={vaultColor}
-						>
-							{/* The ring as tall as the vault's name beside it (the image pads it by a fifth), in
-							    the vault's tint. */}
-							<BrambleGlyph className="size-[40px] shrink-0 text-tint-ink" />
-						</Button>
-						{/* A screen with a name of its own (Settings) shows it beside the ring, which still
-						    says whose it is; the vault list shows the vault's name, as its switcher. */}
-						{title ? (
-							<h1 className="font-heading text-xl min-w-0 truncate">{title}</h1>
-						) : (
-							<>
-								<h1 className={hasVault ? "sr-only" : "font-heading text-xl"}>{shell.appName}</h1>
-								{hasVault && <VaultSwitcher />}
-							</>
-						)}
-					</div>
-					<div className="ml-auto flex items-center gap-0.5 shrink-0">
-						{canPopOut && (
-							<Button
-								variant="ghost"
-								size="none"
-								className="p-[7px] pointer-coarse:p-2.5"
-								onClick={popOut}
-								aria-label={t`Open in window`}
-								title={t`Open in window`}
-							>
-								<ExternalLink className="w-4 h-4" />
-							</Button>
-						)}
-						<Button
-							variant="ghost"
-							size="none"
-							className="p-[7px] pointer-coarse:p-2.5"
-							onClick={() => navigate({ to: "/generator" })}
-							aria-label={t`Generator`}
-							title={t`Generator`}
-						>
-							<Dices className="w-4 h-4" />
-						</Button>
-						<Button
-							variant="ghost"
-							size="none"
-							className="p-[7px] pointer-coarse:p-2.5"
-							onClick={() => {
-								void lock();
-							}}
-							aria-label={t`Lock vault`}
-							title={t`Lock vault`}
-						>
-							<Lock className="w-4 h-4" />
-						</Button>
-						<Button
-							variant="ghost"
-							size="none"
-							className="p-[7px] pointer-coarse:p-2.5"
-							onClick={() => navigate({ to: "/settings" })}
-							aria-label={t`Settings`}
-							title={t`Settings`}
-						>
-							<SettingsIcon className="w-4 h-4" />
-						</Button>
-					</div>
+				<div
+					className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2"
+					data-tauri-drag-region={dragRegion}
+				>
+					{brand}
+					{actions}
 				</div>
 			</div>
 		</header>

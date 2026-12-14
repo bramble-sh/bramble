@@ -54,6 +54,7 @@ mod update_log;
 #[cfg(desktop)]
 mod updates;
 mod window_bounds;
+mod window_chrome;
 // RuntimeAuthority takes the unresolved ACL only in debug builds.
 #[cfg(all(test, debug_assertions))]
 mod window_permissions;
@@ -412,6 +413,8 @@ pub fn run() {
             screen_capture::screen_capture_paused_until,
             display::display_settings,
             display::display_share_text_size,
+            window_chrome::window_title_bar_get,
+            window_chrome::window_title_bar_set,
             spotlight::spotlight_open_main,
             spotlight::spotlight_open_entry,
             spotlight::spotlight_set_height,
