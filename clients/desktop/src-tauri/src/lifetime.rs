@@ -143,6 +143,7 @@ pub fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .cloned()
         .ok_or(tauri::Error::WebviewNotFound)?;
     crate::window_bounds::apply(app, &mut config);
+    crate::window_chrome::apply_config(app, &mut config);
     let window = WebviewWindowBuilder::from_config(app, &config)?.build()?;
     // The config protects it; the setting may say otherwise.
     crate::screen_capture::apply(app);

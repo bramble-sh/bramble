@@ -1,10 +1,13 @@
 import {
 	App,
+	CaptionChromeProvider,
+	LocaleGate,
 	OptionsApp,
 	type OptionsScreen,
 	type Platform,
 	PlatformProvider,
 	useHeldTotpHandoff,
+	WindowTitleBar,
 } from "@core/index";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
@@ -41,8 +44,13 @@ import { listenForMenuUpdateCheck, startUpdateChecks } from "./updates-prompt";
 import {
 	ignoreStrayDrops,
 	installWindowShortcuts,
+	isWindows,
+	mainWindow,
+	resolveWindowTitleBar,
 	sizeWindowToVault,
 	syncTrayTheme,
+	useCustomTitleBar,
+	useMaximized,
 } from "./window-chrome";
 
 // The e2e harness's bridge: dev server only, opt-in. See scripts/vite-e2e-bridge.mjs.
@@ -80,6 +88,9 @@ function Root() {
 	// A 2FA key from a setup link, with Bramble picked under Set Up Codes In. App routes it once
 	// the vault is unlocked.
 	const [pendingTotp, totpTaken] = useHeldTotpHandoff(onTotpHandoff);
+	const customTitleBar = useCustomTitleBar();
+	const [integrated, setIntegrated] = useState(false);
+	const maximized = useMaximized(customTitleBar ? mainWindow : null);
 
 	useEffect(() => registerOpenSetup((screen?: OptionsScreen) => setView(screen ?? "setup")), []);
 
@@ -122,9 +133,34 @@ function Root() {
 		[],
 	);
 
-	if (view === "app") return <App pendingTotp={pendingTotp} onPendingTotpTaken={totpTaken} />;
+	const content =
+		view === "app" ? (
+			<App pendingTotp={pendingTotp} onPendingTotpTaken={totpTaken} />
+		) : (
+			<OptionsApp onComplete={() => setView("app")} screen={view === "setup" ? undefined : view} />
+		);
+	if (!customTitleBar) return content;
+	// The caption sits outside the gates App and OptionsApp activate for themselves, so one
+	// gate is raised here; an already-active LocaleGate is a no-op.
 	return (
-		<OptionsApp onComplete={() => setView("app")} screen={view === "setup" ? undefined : view} />
+		<LocaleGate>
+			<CaptionChromeProvider
+				mode={isWindows ? "windows" : "macos"}
+				onIntegratedChange={setIntegrated}
+			>
+				<div className="relative flex h-screen flex-col overflow-hidden">
+					<WindowTitleBar
+						controls={isWindows}
+						overlay={integrated}
+						isMaximized={maximized}
+						onMinimize={() => void mainWindow?.minimize()}
+						onToggleMaximize={() => void mainWindow?.toggleMaximize()}
+						onClose={() => void mainWindow?.close()}
+					/>
+					<div className="app-frame min-h-0 flex-1 overflow-y-auto">{content}</div>
+				</div>
+			</CaptionChromeProvider>
+		</LocaleGate>
 	);
 }
 
@@ -137,6 +173,7 @@ void (async () => {
 	forwardConsoleToLog();
 	// Settings' "About" row reads this synchronously, so resolve it before the first render.
 	await resolveAppVersion();
+	await resolveWindowTitleBar();
 	// Before anything can start sync: the transport checks for WebRTC once. Linux only in effect.
 	await installNativeWebRtc().catch((e) => console.error("[sync] native WebRTC unavailable:", e));
 	// Security keys reach the key through Rust; installed before the first render, which reads it.
