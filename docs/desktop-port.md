@@ -821,6 +821,35 @@ which only matters for machines other than the one that built it.
 binary's code signature, so an unsigned build looks like a different application on every build
 and prompts for the login password. See risk 5.
 
+### Window decorations, per platform
+
+Native OS window decorations are the default on every platform. On Windows and macOS, Settings >
+General > Appearance > Title bar lets the user opt into Bramble's own in-webview caption bar
+(`pref.windowTitleBar` in `meta.json`, defaulting to `false`).
+
+On Windows, `window_chrome::apply_config` sets `config.decorations` inside `lifetime::build_main`
+before the window is created, so `tao` computes undecorated insets directly without a startup
+frame flash or the `SWP_NOSIZE` client-height creep against `window_bounds`. `tao` 0.37 leaves
+`WS_CAPTION` and `WS_THICKFRAME` on the window, so resize borders, the Win11 rounded corners and
+shadow, and drag and Win+arrow snap all stay. Toggling the setting in Settings updates
+`set_decorations` and mounts or unmounts `WindowTitleBar` live. In the two-pane vault view
+(>= 660px), the left pane rises to the top edge, the three controls sit in a 32px top-right
+overlay, and the right pane holds a 32px drag strip above its header; single-pane views, Settings,
+Auth, VaultPicker and OptionsApp keep the full-width 32px strip.
+
+On macOS `[unverified]`, opting into Bramble's bar sets `titleBarStyle: "Overlay"` and
+`hiddenTitle: true` in `lifetime::build_main` when the window is created: the webview runs edge to
+edge under the traffic lights (`hiddenTitle` prevents a system `Bramble` title from sitting beside
+them). In the two-pane vault view, the left header moves its utility icons into a 38px top row
+clear of the traffic lights and places the vault switcher below them, while the right pane holds a
+36px top drag strip; single-pane and setup views fall back to the 32px `WindowTitleBar` spacer.
+Changing the setting on macOS takes effect on reopen.
+
+The control labels ride the same Lingui catalogs as the app, so a translated build gets
+translated labels from the existing string source.
+
+Linux keeps its native decorations, and the setting is omitted there.
+
 ## Filling from the panel
 
 Enter in the quick-access panel fills the form in the browser. The app hands over the ONE
