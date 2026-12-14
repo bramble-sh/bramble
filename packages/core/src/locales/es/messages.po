@@ -1768,6 +1768,7 @@ msgid "Clock"
 msgstr "Reloj"
 
 #: packages/core/src/app/components/ui/modal.tsx
+#: packages/core/src/app/components/WindowTitleBar.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -3978,6 +3979,10 @@ msgstr "Contraseña maestra actualizada."
 msgid "Matching tags"
 msgstr "Etiquetas coincidentes"
 
+#: packages/core/src/app/components/WindowTitleBar.tsx
+msgid "Maximize"
+msgstr "Maximizar"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Metadata kept: couldn't read the file."
 msgstr "Metadatos conservados: no se pudo leer el archivo."
@@ -3997,6 +4002,10 @@ msgstr "Metadatos conservados: este tipo de archivo todavía no es compatible."
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Middle name"
 msgstr "Segundo nombre"
+
+#: packages/core/src/app/components/WindowTitleBar.tsx
+msgid "Minimize"
+msgstr "Minimizar"
 
 #: packages/core/src/app/screens/Settings/components/MiscSection.tsx
 msgid "Misc"
@@ -5187,6 +5196,10 @@ msgstr "Renombrar"
 msgid "Renews on {on} for {amount} plus tax"
 msgstr "Se renueva el {on} por {amount} más impuestos"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Reopen Bramble to apply this change."
+msgstr "Vuelva a abrir Bramble para aplicar este cambio."
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Replace"
 msgstr "Reemplazar"
@@ -5251,6 +5264,7 @@ msgstr "Resuelva primero los conflictos de sincronización o conserve una copia 
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/components/WindowTitleBar.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore"
 msgstr "Restaurar"
@@ -6103,6 +6117,10 @@ msgstr "Fuerte"
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Stronger text and borders, and no see-through panels"
 msgstr "Texto y bordes más definidos, y sin paneles transparentes"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Style"
+msgstr "Estilo"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Subdomain match"
@@ -7011,6 +7029,10 @@ msgstr "Tiempo de espera agotado"
 msgid "Title"
 msgstr "Título"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Title bar"
+msgstr "Barra de título"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "To add the desktop app's vault, continue in a window."
 #~ msgstr "Para añadir la caja fuerte de la aplicación de escritorio, continúe en una ventana."
@@ -7599,6 +7621,10 @@ msgstr "Usar el buzón en este dispositivo"
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Use the same master password as your other device."
 msgstr "Use la misma contraseña maestra que en su otro dispositivo."
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Use the system title bar or Bramble's own"
+msgstr "Usar la barra de título del sistema o la de Bramble"
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Use the vault from the Bramble desktop app on this computer."

@@ -1660,6 +1660,7 @@ msgid "Clock"
 msgstr "시계"
 
 #: packages/core/src/app/components/ui/modal.tsx
+#: packages/core/src/app/components/WindowTitleBar.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -3749,6 +3750,10 @@ msgstr "마스터 비밀번호가 변경되었습니다."
 msgid "Matching tags"
 msgstr "일치하는 태그"
 
+#: packages/core/src/app/components/WindowTitleBar.tsx
+msgid "Maximize"
+msgstr "최대화"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Metadata kept: couldn't read the file."
 msgstr "메타데이터 유지됨: 파일을 읽을 수 없었습니다."
@@ -3768,6 +3773,10 @@ msgstr "메타데이터 유지됨: 이 파일 형식은 아직 지원되지 않�
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Middle name"
 msgstr "중간 이름"
+
+#: packages/core/src/app/components/WindowTitleBar.tsx
+msgid "Minimize"
+msgstr "최소화"
 
 #: packages/core/src/app/screens/Settings/components/MiscSection.tsx
 msgid "Misc"
@@ -4890,6 +4899,10 @@ msgstr "이름 바꾸기"
 msgid "Renews on {on} for {amount} plus tax"
 msgstr "{on}에 {amount} + 세금으로 갱신됩니다"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Reopen Bramble to apply this change."
+msgstr "이 변경 사항을 적용하려면 Bramble을 다시 여세요."
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Replace"
 msgstr "교체"
@@ -4954,6 +4967,7 @@ msgstr "동기화 충돌을 먼저 해결하거나 여기에 복사본을 보관
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/components/WindowTitleBar.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore"
 msgstr "복원"
@@ -5782,6 +5796,10 @@ msgstr "강함"
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Stronger text and borders, and no see-through panels"
 msgstr "더 강한 텍스트와 테두리, 반투명 패널 사용 안 함"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Style"
+msgstr "스타일"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Subdomain match"
@@ -6621,6 +6639,10 @@ msgstr "시간 초과"
 msgid "Title"
 msgstr "제목"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Title bar"
+msgstr "제목 표시줄"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "To back up on schedule, start GNOME Keyring or KWallet, or turn on KeePassXC's Secret Service integration."
 msgstr "예약 백업을 하려면 GNOME Keyring 또는 KWallet을 시작하거나 KeePassXC의 Secret Service 통합을 켜세요."
@@ -7177,6 +7199,10 @@ msgstr "이 기기에서 메일함 사용"
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Use the same master password as your other device."
 msgstr "다른 기기와 동일한 마스터 비밀번호를 사용하세요."
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Use the system title bar or Bramble's own"
+msgstr "시스템 제목 표시줄 또는 Bramble 제목 표시줄 사용"
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Use the vault from the Bramble desktop app on this computer."
