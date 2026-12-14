@@ -1908,6 +1908,7 @@ msgid "Clock"
 msgstr "Horloge"
 
 #: packages/core/src/app/components/ui/modal.tsx
+#: packages/core/src/app/components/WindowTitleBar.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -4239,6 +4240,10 @@ msgstr "Mot de passe maître mis à jour."
 msgid "Matching tags"
 msgstr "Étiquettes correspondantes"
 
+#: packages/core/src/app/components/WindowTitleBar.tsx
+msgid "Maximize"
+msgstr "Agrandir"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Metadata kept: couldn't read the file."
 msgstr "Métadonnées conservées : impossible de lire le fichier."
@@ -4258,6 +4263,10 @@ msgstr "Métadonnées conservées : ce type de fichier n’est pas encore pris e
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Middle name"
 msgstr "Deuxième prénom"
+
+#: packages/core/src/app/components/WindowTitleBar.tsx
+msgid "Minimize"
+msgstr "Réduire"
 
 #: packages/core/src/app/screens/Settings/components/MiscSection.tsx
 msgid "Misc"
@@ -5512,6 +5521,10 @@ msgstr "Se renouvelle automatiquement jusqu’à ce que vous l’annuliez."
 msgid "Renews on {on} for {amount} plus tax"
 msgstr "Renouvellement le {on} pour {amount} plus taxes"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Reopen Bramble to apply this change."
+msgstr "Rouvrez Bramble pour appliquer cette modification."
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Replace"
 msgstr "Remplacer"
@@ -5580,6 +5593,7 @@ msgstr "Résolvez d’abord les conflits de synchronisation, ou conservez une co
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/components/WindowTitleBar.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore"
 msgstr "Restaurer"
@@ -6484,6 +6498,10 @@ msgstr "Fort"
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Stronger text and borders, and no see-through panels"
 msgstr "Texte et bordures renforcés, et panneaux opaques"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Style"
+msgstr "Style"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Subdomain match"
@@ -7466,6 +7484,10 @@ msgstr "Délai dépassé"
 msgid "Title"
 msgstr "Titre"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Title bar"
+msgstr "Barre de titre"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "To add the desktop app's vault, continue in a window."
 #~ msgstr "Pour ajouter le coffre de l’application de bureau, continuez dans une fenêtre."
@@ -8079,6 +8101,10 @@ msgstr "Utiliser la boîte aux lettres sur cet appareil"
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Use the same master password as your other device."
 msgstr "Utilisez le même mot de passe principal que sur votre autre appareil."
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Use the system title bar or Bramble's own"
+msgstr "Utiliser la barre de titre du système ou celle de Bramble"
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Use the vault from the Bramble desktop app on this computer."
