@@ -17,7 +17,7 @@ import { t } from "./i18n";
 import { EARLY_CLICK_MS, hostIsTrustworthy } from "./legibility";
 import { onTeardown } from "./lifecycle";
 import { type MenuCollapse, startMenuCollapse } from "./menu-collapse";
-import { flipsAbove, maxMenuHeight, pickerWidth } from "./placement";
+import { flipsAbove, HIT_TEST_MS, maxMenuHeight, pickerWidth } from "./placement";
 import { styleShadow } from "./shadow-style";
 import { applyTextScale, currentTextScale, textScaleIn, watchTextScale } from "./text-scale";
 import { applyColors } from "./theme-colors";
@@ -188,7 +188,6 @@ function setAnchorField(field: HTMLInputElement | null, identity = false): void 
 // Rate-limited rather than run per frame: it forces a hit test, and a dismissal does not need
 // 60Hz. `getRootNode()` keeps it correct for a field inside a shadow root, where the document's
 // own elementFromPoint would answer with the host and never with the field.
-const HIT_TEST_MS = 150;
 let lastHitTest = Number.NaN;
 let anchorUnreachable = false;
 

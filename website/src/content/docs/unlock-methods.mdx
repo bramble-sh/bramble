@@ -37,6 +37,7 @@ keywords:
   - This key is already added
   - Touch your security key again
   - PIN not used
+  - Firefox didn't let Bramble register a key
   - Bramble can't open your security key
   - security key Linux udev
   - security key iPhone
@@ -75,7 +76,8 @@ keywords:
   - unlock with my face
   - Face ID stopped working
   - Touch ID not working
-updatedDate: 2026-12-09
+  - Too many failed attempts
+updatedDate: 2026-12-14
 ---
 
 Every vault has a master password, and it unlocks your vault on any device. Each device can add a faster way in, and <Since commit="c579d420">an emergency code</Since><Until commit="c579d420">a recovery code</Until> gets you back in if you forget the password.
@@ -136,6 +138,8 @@ It works on that computer only.
 To use your Apple Watch, turn it on in your Mac's System Settings first, under **Apple Watch**. See Apple's [Unlock your Mac and approve requests with Apple Watch](https://support.apple.com/guide/mac-help/unlock-your-mac-with-apple-watch-mchl4f800a42/mac). When Bramble asks, double-click the side button on your watch. Set up Touch ID before this update and your watch isn't asked? Turn **Touch ID** off and on again.
 </Since>
 
+If Touch ID stops working, or Bramble says **Too many failed attempts. Unlock your device with its passcode first, or use your master password.**, macOS may want your Mac's password before Touch ID works again. Lock your Mac and log back in with your password.
+
 - **Allow passcode fallback** lets your Mac's login password unlock your vault too. It's off by default.<Since commit="2a11fa0e" on="desktop"> Turning it on asks for your master password.</Since>
 - On Windows, Windows Hello also accepts your Windows Hello PIN.
 - Linux has no secure equivalent, so the desktop app on Linux unlocks with your master password.
@@ -149,9 +153,7 @@ Use a FIDO2 key, like a YubiKey 5, in the extension in Chrome, Brave or another 
 
 Name each key so you can tell them apart later. Add a second key as a spare.<Since commit="9c324cf2"> Every app asks for your master password before it adds a key, so a device left unlocked isn't enough to add someone else's.</Since>
 
-<Since commit="dbdb5ea9" on="firefox">
-In Firefox on a Mac, a security key needs macOS 26.4 or later.
-</Since>
+In Firefox on a Mac, a security key needs macOS 26.4 or later.<Since commit="f5b73fa8" on="firefox"> If Firefox says it didn't let Bramble register a key, open `about:addons`, choose Bramble, open **Permissions** and turn on **Access your data for all websites**. If your organization manages Firefox, its policy may block this.</Since>
 
 <Since commit="f042e866" on="chromium">
 A key marked **PIN not used** unlocks with a touch alone. Add it again so it asks for its PIN, then remove the old one.
@@ -163,9 +165,7 @@ In the desktop app, open **Settings → Security** and choose **Add** under **Se
 To unlock, choose **Unlock with security key**: the master password field becomes a **Security key PIN** field. Enter the PIN and touch your key. If the key is plugged in when Bramble opens, the field asks for the PIN straight away. A wrong PIN shows how many tries are left.
 </Since>
 
-<Since commit="ccf95a2d" on="desktop">
-On Windows, Windows asks for the key's PIN and a touch in its own window: twice when you add a key, once when you unlock. If it asks where to save the passkey, choose **Security key**.
-</Since>
+On Windows, Windows asks for the key's PIN and a touch in its own window<Since commit="f5b73fa8" on="desktop">: once when you add a key on recent versions of Windows (older ones ask twice), and once when you unlock</Since><Until commit="f5b73fa8" on="desktop">: twice when you add a key, once when you unlock</Until>. If it asks where to save the passkey, choose **Security key**.
 
 <Since commit="da08bdf2" on="android ios">
 On a phone, open **Settings → Security** and choose **Add** under **Security keys**. Name the key if you like, choose **Add key**, then hold your key flat against the back of the phone or plug it in. Keep it still until it's done: over NFC this can take a few seconds.

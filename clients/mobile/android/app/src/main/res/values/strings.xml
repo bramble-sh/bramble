@@ -6,7 +6,9 @@
     <string name="custom_url_scheme" translatable="false">app.bramble.mobile</string>
 
     <!-- Autofill unlock + credential list (AutofillUnlockActivity) -->
-    <string name="af_unlock_title">Enter your master password to unlock your vault</string>
+    <string name="af_unlock_subtitle">Unlock your vault to proceed</string>
+    <string name="af_vault_switch">%1$s, choose a different vault</string>
+    <string name="af_vault_label">Vault: %1$s</string>
     <string name="af_unlock_biometrics">Unlock with biometrics</string>
     <string name="af_master_password">Master password</string>
     <string name="af_unlock_vault">Unlock Vault</string>

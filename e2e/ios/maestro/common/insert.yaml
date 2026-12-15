@@ -1,0 +1,23 @@
+# Inserts the second value of the item named ITEM (a login's password, a card's number) into the
+# focused Safari field, through the field's AutoFill menu and Bramble's sheet, unlocking it with
+# PASSWORD. The sheet's search field and rows are tapped by their place on an iPhone 17. Needs
+# site/note.html, whose "Note" the sheet hides.
+appId: com.apple.mobilesafari
+---
+# A second tap on the focused field opens its menu.
+- tapOn: "Write here"
+- tapOn: "AutoFill"
+- tapOn: "Passwords"
+- runFlow:
+    file: unlock-sheet.yaml
+    env:
+      COVERS: "Note"
+- waitForAnimationToEnd
+- tapOn:
+    point: "201,152"
+- inputText: ${ITEM}
+- tapOn:
+    point: "150,240"
+- waitForAnimationToEnd
+- tapOn:
+    point: "125,206"

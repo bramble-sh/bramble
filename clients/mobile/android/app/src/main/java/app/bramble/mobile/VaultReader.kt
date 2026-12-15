@@ -48,18 +48,78 @@ class StoredPasskey(
 object VaultReader {
 
     /**
-     * The blob file to fill from: the active vault's namespaced file `vault-<id>.vlt1`, falling back
-     * to the pre-namespacing fixed `vault.vlt1` (the app runs the one-time migration on its next
-     * launch, but the service can fire before that). Null when nothing is stored yet. Single-active:
-     * the service fills whichever vault the app is in (activeVaultId), mirroring readVaultBlob.
+     * The blob file to fill from: `vaultId`'s namespaced file `vault-<id>.vlt1`, falling back to the
+     * pre-namespacing fixed `vault.vlt1` (the app runs the one-time migration on its next launch, but
+     * the service can fire before that). Null when nothing is stored yet. By default the vault these
+     * screens open (autofillVaultId).
      */
-    fun vaultFile(context: Context): File? {
-        activeVaultId(context)?.let { id ->
+    fun vaultFile(context: Context, vaultId: String? = autofillVaultId(context)): File? {
+        vaultId?.let { id ->
             val f = File(context.filesDir, blobFileName(id))
             if (f.exists()) return f
         }
         val flat = File(context.filesDir, BrambleAutofill.VAULT_FILE)
         return if (flat.exists()) flat else null
+    }
+
+    /**
+     * The vault the autofill screens open: the one unlocked last, in the app (AutofillBridgePlugin's
+     * `opened`) or on one of these screens (recordOpened), else the app's active vault. See
+     * AutofillVault and docs/multiple-vaults.md.
+     */
+    fun autofillVaultId(context: Context): String? {
+        val listed = AutofillVault.listed(registry(context)).map { it.id }
+            .filter { File(context.filesDir, blobFileName(it)).exists() }
+        val app = opened(BrambleAutofill.appPrefs(context, BrambleAutofill.APP_OPENED_PREFS))
+        val screen = opened(context.getSharedPreferences(BrambleAutofill.SCREEN_OPENED_PREFS, Context.MODE_PRIVATE))
+        return AutofillVault.choose(listed, activeVaultId(context), app, screen)
+    }
+
+    /** A vault these screens just opened, by an unlock or a live session: the next one starts there. */
+    fun recordOpened(context: Context, vaultId: String) {
+        context.getSharedPreferences(BrambleAutofill.SCREEN_OPENED_PREFS, Context.MODE_PRIVATE).edit()
+            .putString(BrambleAutofill.OPENED_VAULT, vaultId)
+            .putLong(BrambleAutofill.OPENED_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun opened(prefs: android.content.SharedPreferences): Opened? {
+        val id = prefs.getString(BrambleAutofill.OPENED_VAULT, null) ?: return null
+        return Opened(id, prefs.getLong(BrambleAutofill.OPENED_AT, 0L))
+    }
+
+    /** The app's vault registry, in its order. Empty before the app has written one. */
+    fun registry(context: Context): List<RegistryVault> {
+        val raw = BrambleAutofill.appPrefs(context, BrambleAutofill.CAPACITOR_PREFS)
+            .getString(BrambleAutofill.PREF_VAULT_REGISTRY, null) ?: return emptyList()
+        val vaults = try { JSONObject(raw).optJSONArray("vaults") } catch (e: Exception) { null } ?: return emptyList()
+        return (0 until vaults.length()).mapNotNull { i ->
+            val v = vaults.optJSONObject(i) ?: return@mapNotNull null
+            val id = v.optString("id", "").ifEmpty { return@mapNotNull null }
+            RegistryVault(
+                id, v.optString("label", ""), if (v.has("number")) v.optInt("number") else null,
+                v.optString("color", "").ifEmpty { null }, v.has("hidden") && !v.isNull("hidden"),
+            )
+        }
+    }
+
+    /** The vaults the screens' menu offers, by name: those the app's picker lists and has a file of. */
+    fun menu(context: Context): List<Pair<String, String>> {
+        val collator = java.text.Collator.getInstance()
+        return AutofillVault.listed(registry(context))
+            .mapIndexed { i, v -> v.id to v.name(i) }
+            .filter { File(context.filesDir, blobFileName(it.first)).exists() }
+            .sortedWith { a, b -> collator.compare(a.second, b.second) }
+    }
+
+    /** `vaultId`'s name as the app shows it, or null for a vault the registry doesn't have. */
+    fun vaultName(context: Context, vaultId: String?): String? {
+        val all = registry(context)
+        val listed = AutofillVault.listed(all)
+        val at = listed.indexOfFirst { it.id == vaultId }
+        if (at >= 0) return listed[at].name(at)
+        val index = all.indexOfFirst { it.id == vaultId }
+        return if (index >= 0) all[index].name(index) else null
     }
 
     private fun blobFileName(id: String): String = "vault-$id.vlt1"
@@ -86,34 +146,23 @@ object VaultReader {
     }
 
     /**
-     * The active vault's colour (a key such as "sky") from the same registry, so the autofill
-     * screens are in its tint as the app is. Null for a vault with none, or no registry yet.
+     * `vaultId`'s colour (a key such as "sky") from the same registry, so the autofill screens are in
+     * its tint as the app is. Null for a vault with none, or no registry yet.
      */
-    fun vaultColor(context: Context): String? {
-        val id = activeVaultId(context) ?: return null
-        val regRaw = BrambleAutofill.appPrefs(context, BrambleAutofill.CAPACITOR_PREFS)
-            .getString(BrambleAutofill.PREF_VAULT_REGISTRY, null) ?: return null
-        return try {
-            val vaults = JSONObject(regRaw).optJSONArray("vaults") ?: return null
-            (0 until vaults.length()).map { vaults.optJSONObject(it) }
-                .firstOrNull { it?.optString("id") == id }
-                ?.optString("color", "")?.ifEmpty { null }
-        } catch (e: Exception) {
-            null
-        }
-    }
+    fun vaultColor(context: Context, vaultId: String?): String? =
+        registry(context).firstOrNull { it.id == vaultId }?.color
 
     fun hasVault(context: Context): Boolean = vaultFile(context) != null
 
     /** Decode the VLT1 container (slots + encrypted entries blob). No secrets revealed. */
-    fun decode(context: Context): VaultBlob {
-        val f = vaultFile(context) ?: throw IllegalStateException("no vault stored")
+    fun decode(context: Context, vaultId: String?): VaultBlob {
+        val f = vaultFile(context, vaultId) ?: throw IllegalStateException("no vault stored")
         return decodeVaultBlob(f.readBytes())
     }
 
     /** Every live login with a password, plus the picker's new ones the app hasn't saved yet. VEK must be loaded. */
-    fun readLogins(context: Context): List<AutofillLogin> =
-        withPending(readVaultLogins(context), readPendingLogins(context))
+    fun readLogins(context: Context, vaultId: String?): List<AutofillLogin> =
+        withPending(readVaultLogins(context, vaultId), readPendingLogins(context))
 
     /**
      * Decrypt every live login. The caller MUST have loaded the VEK into the core first
@@ -123,8 +172,8 @@ object VaultReader {
      * file itself rather than the index core builds, so it repeats the rule that
      * `core/vault/autofill-index.ts` applies for every other surface.
      */
-    private fun readVaultLogins(context: Context): List<AutofillLogin> {
-        val blob = decode(context)
+    private fun readVaultLogins(context: Context, vaultId: String?): List<AutofillLogin> {
+        val blob = decode(context, vaultId)
         if (blob.entriesCiphertext.isEmpty()) return emptyList()
         val outerJson = decryptWithVek(b64(blob.entriesIv), b64(blob.entriesCiphertext))
         val entries = JSONObject(outerJson).optJSONArray("entries") ?: JSONArray()
@@ -167,8 +216,8 @@ object VaultReader {
      * Rust core consumes them verbatim. Returns every stored passkey on a live login (those on
      * an archived one are skipped, as in readLogins); callers filter by rpId.
      */
-    fun readPasskeys(context: Context): List<StoredPasskey> {
-        val blob = decode(context)
+    fun readPasskeys(context: Context, vaultId: String?): List<StoredPasskey> {
+        val blob = decode(context, vaultId)
         if (blob.entriesCiphertext.isEmpty()) return emptyList()
         val outerJson = decryptWithVek(b64(blob.entriesIv), b64(blob.entriesCiphertext))
         val entries = JSONObject(outerJson).optJSONArray("entries") ?: JSONArray()

@@ -3,9 +3,12 @@ import { Fingerprint, KeyRound, Tag, Zap } from "lucide-react";
 import { useCallback, useState } from "react";
 import { SecurityKeyError } from "../../../../adapters/security-key";
 import { useCan } from "../../../../context/PlatformContext";
+import { useSyncedSettings } from "../../../../hooks/synced-settings";
+import { useFlag } from "../../../../hooks/useFlag";
 import { usePrefs } from "../../../../hooks/usePrefs";
 import { useVault } from "../../../../hooks/useVault";
 import { useVaultRegistry } from "../../../../hooks/useVaultRegistry";
+import { givenDeviceName } from "../../../../sync/device-names";
 import { browserName } from "../../../../util/device-label";
 import { displayLabel } from "../../../../vault/vault-registry";
 import type { WebauthnKeyKind } from "../../../../vault/webauthn-ceremony";
@@ -32,6 +35,9 @@ import { SecurityKeyAddForm } from "./SecurityKeyAddForm";
  *
  * A new key is a new way in, so adding one asks again who is at the device (useReauth): a device
  * left unlocked must not be enough to add a stranger's.
+ *
+ * A security key that travels unlocks on every device of the sync group, and removing it removes it
+ * on all of them. See docs/security-key-sync.md.
  */
 export function TapToUnlockSection() {
 	const { webauthnKeys, registerWebauthnKey, revokeWebauthnKey } = useVault();
@@ -40,6 +46,9 @@ export function TapToUnlockSection() {
 	const canSecurityKeys = useCan("securityKeys");
 	const { prefs, update } = usePrefs();
 	const { vaults, activeId } = useVaultRegistry();
+	const { settings } = useSyncedSettings();
+	// Off, a security key stays on the device that added it and its row says nothing of where.
+	const keySync = useFlag("securityKeySync");
 	const { t } = useLingui();
 	const [adding, setAdding] = useState(false);
 	const [label, setLabel] = useState("");
@@ -47,16 +56,25 @@ export function TapToUnlockSection() {
 	const [error, setError] = useState<string | null>(null);
 	// The key being asked about: its "where it lives" note makes way for the buttons.
 	const [removingId, setRemovingId] = useState<string | null>(null);
+	// A key being added again (Chrome's older keys, a key read without its PIN): the old one goes once
+	// the new one is in.
+	const [replacing, setReplacing] = useState<string | null>(null);
 
 	const runRegister = useCallback(
 		async (kind: WebauthnKeyKind, named: string) => {
 			setError(null);
 			setBusy(kind);
 			try {
-				await registerWebauthnKey(named, kind, reauth.auth());
+				const replaces = kind === "securityKey" ? replacing : null;
+				if (replaces) await registerWebauthnKey(named, kind, reauth.auth(), { replaces });
+				else await registerWebauthnKey(named, kind, reauth.auth());
 				setLabel("");
 				reauth.reset();
 				setAdding(false);
+				if (replaces) {
+					setReplacing(null);
+					await revokeWebauthnKey(replaces);
+				}
 			} catch (err) {
 				if (reauth.takeError(err)) return;
 				// A key this vault already has is the one refusal with words of its own here.
@@ -69,7 +87,7 @@ export function TapToUnlockSection() {
 				setBusy(null);
 			}
 		},
-		[registerWebauthnKey, reauth],
+		[registerWebauthnKey, revokeWebauthnKey, reauth, replacing],
 	);
 
 	// Resume a registration the popup could not host (Firefox); no-op everywhere else. The name
@@ -87,6 +105,7 @@ export function TapToUnlockSection() {
 	const closeAdd = () => {
 		if (busy !== null) return;
 		setAdding(false);
+		setReplacing(null);
 		setLabel("");
 		reauth.reset();
 		setError(null);
@@ -106,6 +125,19 @@ export function TapToUnlockSection() {
 		const index = vaults.findIndex((v) => v.id === activeId);
 		const vault = index >= 0 ? displayLabel(vaults[index]!, index) : "";
 		return vault ? `${browserName()} · ${vault}` : browserName();
+	};
+
+	// The name the adding device has now, else what it called itself when it added the key.
+	const addedOn = (deviceId: string, fallback: string | undefined) => {
+		const name = givenDeviceName(settings, deviceId) || fallback;
+		return name ? t`Added on ${name}` : t`Added on another device`;
+	};
+
+	const addAgain = (slotIdB64: string, keyLabel: string) => {
+		setError(null);
+		setReplacing(slotIdB64);
+		setLabel(keyLabel);
+		setAdding(true);
 	};
 
 	const handleRevoke = async (slotIdB64: string) => {
@@ -159,14 +191,17 @@ export function TapToUnlockSection() {
 								)}
 								<span className="truncate">{k.label}</span>
 								{/* Where this key actually works. Apple Passwords syncs across the account, so
-								    one registration covers every Mac; Windows Hello is bound to the machine. */}
-								{k.kind === "platform" && removingId !== k.slotIdB64 && (
+								    one registration covers every Mac; Windows Hello is bound to the machine. A
+								    security key travels with the vault, except Chrome's older ones. */}
+								{removingId !== k.slotIdB64 && (k.kind === "platform" || keySync) && (
 									<span className="text-muted-foreground shrink-0">
 										{k.heldByBramble
 											? t`in Bramble Desktop`
-											: k.synced
+											: k.synced || k.travels
 												? t`all your devices`
-												: t`this device only`}
+												: k.browserOnly
+													? t`this browser only`
+													: t`this device only`}
 									</span>
 								)}
 							</span>
@@ -174,7 +209,9 @@ export function TapToUnlockSection() {
 								className="shrink-0"
 								armed={removingId === k.slotIdB64}
 								onArmedChange={(armed) => setRemovingId(armed ? k.slotIdB64 : null)}
-								confirmLabel={<Trans>Remove</Trans>}
+								confirmLabel={
+									k.travels ? <Trans>Remove from all devices</Trans> : <Trans>Remove</Trans>
+								}
 								busyLabel={<Trans>Removing…</Trans>}
 								onConfirm={() => handleRevoke(k.slotIdB64)}
 								trigger={(arm) => (
@@ -197,6 +234,35 @@ export function TapToUnlockSection() {
 									<Trans>PIN not used. Add this key again to use its PIN.</Trans>
 								</p>
 							)}
+							{k.addedBy && (
+								<p className="basis-full text-muted-foreground">{addedOn(k.addedBy, k.addedOn)}</p>
+							)}
+							{k.keptHere && (
+								<p className="basis-full text-muted-foreground">
+									<Trans>
+										Removed on another device, but kept here as your only way in. Turn on a master
+										password to remove it.
+									</Trans>
+								</p>
+							)}
+							{/* Adding it again puts it under the shared rpID, so it travels; the old one goes. */}
+							{canPlatformKeys &&
+								!mustHandOff &&
+								k.kind === "securityKey" &&
+								(k.browserOnly || k.uv === false) && (
+									<Button
+										variant="link"
+										size="none"
+										className="basis-full justify-start text-xs"
+										onClick={() => addAgain(k.slotIdB64, k.label)}
+									>
+										{k.browserOnly ? (
+											<Trans>Add again to use it on all your devices</Trans>
+										) : (
+											<Trans>Add again</Trans>
+										)}
+									</Button>
+								)}
 						</li>
 					))}
 				</ul>

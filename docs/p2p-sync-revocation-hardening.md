@@ -383,7 +383,7 @@ methods (`syncSigningPublicKey` / `signRoster` / `syncAdmissionPublicKey` / `syn
 differently on 2026-11-27: the group admission key below has nothing to pin.) The signature
 model above says `admissionKey` is "TOFU-anchored like `sigKey`", but `verifyRemoteRoster` does NOT
 yet pin it: for a known id it pins `sigKey` only. A compromised member holds the device's `sigKey`
-**secret** (it sits in `chrome.storage.local` in the clear), so it can rewrite an existing member's
+**secret**, so it can rewrite an existing member's
 entry to carry an attacker-controlled `admissionKey` (re-signed with the held sigKey), then admit a
 rogue device under it - bypassing admission WITHOUT the password, defeating the whole point. This
 doesn't block the producer release, but it MUST be closed before the flip. Also before the flip: a

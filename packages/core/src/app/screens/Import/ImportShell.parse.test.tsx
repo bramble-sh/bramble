@@ -239,7 +239,8 @@ it("tells the host once the import is done, and a lock leaves its summary up", a
 	expect(setupFinished).not.toHaveBeenCalled();
 	fireEvent.click(button);
 	expect(await screen.findByText("Imported 1 items")).toBeTruthy();
-	expect(setupFinished).toHaveBeenCalledTimes(1);
+	// The host hears from an effect, which can run a tick after the summary is on screen.
+	await vi.waitFor(() => expect(setupFinished).toHaveBeenCalledTimes(1));
 
 	vault.isLocked = true;
 	view.rerender(shellTree());

@@ -1,0 +1,19 @@
+# Sites whose fetched icon is wrong, so fetch.ts leaves them alone. Each needs a file in icons/
+# picked by hand (README.md); remove the line once it has one.
+
+bethesda.net        pixelated
+britishairways.com  a faint line, barely visible
+ea.com              pixelated
+flyporter.com       a photo, not the logo
+key.com             pixelated
+medium.com          cropped wordmark
+nintendo.com        a game sprite, not the logo
+openai.com          blank
+public.com          not recognisable
+pypi.org            white cube, invisible on light
+qatarairways.com    a warning triangle
+rabobank.nl         not recognisable
+rewe.de             blurry shape
+sap.com             no wordmark, not recognisable
+sunlife.ca          plain circle
+zooplus.de          a photo, not the logo

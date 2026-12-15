@@ -13,6 +13,8 @@ interface MatchSummary {
 	id: string;
 	name: string;
 	secondary: string;
+	// The built-in icon's custom properties (core's SiteIconVars), checked by siteIconStyle.
+	icon?: Record<string, unknown>;
 }
 
 /** Twin of content/html/dropdown-alias.ts's type. Declared here rather than imported, like
@@ -123,6 +125,35 @@ function graphemes(text: string): string[] {
 
 const NAME_SUFFIXES = new Set(["jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"]);
 
+// What the background sends for a built-in icon (core's siteIconVars): a sheet among this
+// extension's own assets, and a size and position as two percentages.
+const SHEET = /^url\("(?:\/assets\/[\w-]+\.webp|data:image\/webp;base64,[\w+/=]+)"\)$/;
+const PERCENTS = /^\d+(?:\.\d+)?% \d+(?:\.\d+)?%$/;
+const ICON_VARS: [string, RegExp][] = [
+	["--si-img", SHEET],
+	["--si-size", PERCENTS],
+	["--si-pos", PERCENTS],
+];
+const DARK_ICON_VARS: [string, RegExp][] = [
+	["--si-dark-img", SHEET],
+	["--si-dark-size", PERCENTS],
+	["--si-dark-pos", PERCENTS],
+];
+
+/** A row's built-in icon as a style attribute, or null to draw the coloured tile: when there is
+ *  none, or any part of it isn't what the background sends. */
+function siteIconStyle(icon: unknown): { style: string; dark: boolean } | null {
+	if (!icon || typeof icon !== "object") return null;
+	const vars = icon as Record<string, unknown>;
+	const valid = (list: [string, RegExp][]) =>
+		list.every(([name, shape]) => typeof vars[name] === "string" && shape.test(vars[name]));
+	if (!valid(ICON_VARS)) return null;
+	const dark = DARK_ICON_VARS.some(([name]) => vars[name] !== undefined);
+	if (dark && !valid(DARK_ICON_VARS)) return null;
+	const names = [...ICON_VARS, ...(dark ? DARK_ICON_VARS : [])].map(([name]) => name);
+	return { style: names.map((name) => `${name}: ${vars[name]}`).join("; "), dark };
+}
+
 /** Which of the 64 tones (.tp-ic-0 to .tp-ic-63) an entry called `name` gets, as the app picks it.
  *  Twin of content/html/entry-icon.ts's. */
 function iconFor(name: string): number {
@@ -208,7 +239,7 @@ const STYLE = `
 				color-scheme: dark;
 				--tp-surface: oklch(28.5% 0.012 255);
 				--tp-foreground: oklch(97% 0.0048 255);
-				--tp-muted: oklch(72% 0.0192 255);
+				--tp-muted: oklch(76% 0.0192 255);
 				--tp-border: oklch(97% 0.0048 255 / 0.14);
 				--tp-primary: oklch(97% 0.0048 255);
 				--tp-on-primary: oklch(22.5% 0.0096 255);
@@ -295,6 +326,15 @@ const STYLE = `
 			}
 			/* An entry's own colour, picked from its name by iconFor as the app picks it. */
 ${iconTones()}
+			/* A site's or card network's built-in icon, drawn from the pack's sheets as the app's
+			   .site-icon draws it (siteIconStyle). */
+			.tp-site-icon {
+				border-radius: 22%;
+				background: var(--si-img) var(--si-pos) / var(--si-size) no-repeat;
+			}
+			.tp-dark .tp-site-icon-dark {
+				background: var(--si-dark-img) var(--si-dark-pos) / var(--si-dark-size) no-repeat;
+			}
 			.tp-avatar-locked {
 				color: var(--tp-muted);
 			}
@@ -659,10 +699,15 @@ function matchRow(m: MatchSummary, carried: boolean, compact: boolean): string {
 	// Shares the trailing slot with the badge and appears on hover or row highlight, so the row
 	// reads as one thing until you reach for the escape hatch. Twin of content/html/dropdown-item.ts.
 	const open = html`<button class="tp-open" type="button" data-tp-open-entry="1" aria-label="${t("openEntryDetails")}" title="${t("openEntryDetails")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg></button>`;
+	const site = siteIconStyle(m.icon);
+	const size = compact ? "tp-avatar tp-avatar-compact" : "tp-avatar";
+	const avatar = site
+		? html`<div class="${size} tp-site-icon${site.dark ? " tp-site-icon-dark" : ""}" style="${site.style}" aria-hidden="true"></div>`
+		: html`<div class="${size} tp-ic tp-ic-${iconFor(primary)}" aria-hidden="true">${initials(primary)}</div>`;
 	if (compact) {
 		return html`
 		<div class="tp-item tp-item-compact" data-entry-id="${m.id}" role="option" aria-selected="false">
-			<div class="tp-avatar tp-avatar-compact tp-ic tp-ic-${iconFor(primary)}" aria-hidden="true">${initials(primary)}</div>
+			${nest(avatar)}
 			<div class="tp-text tp-text-compact">
 				<span class="tp-name" title="${primary}">${primary}</span>
 				<span class="tp-user" title="${detail}">${detail}</span>
@@ -673,7 +718,7 @@ function matchRow(m: MatchSummary, carried: boolean, compact: boolean): string {
 	}
 	return html`
 		<div class="tp-item" data-entry-id="${m.id}" role="option" aria-selected="false">
-			<div class="tp-avatar tp-ic tp-ic-${iconFor(primary)}" aria-hidden="true">${initials(primary)}</div>
+			${nest(avatar)}
 			<div class="tp-text">
 				<span class="tp-name" title="${primary}">${primary}</span>
 				<span class="tp-user" title="${detail}">${detail}</span>
@@ -1195,7 +1240,8 @@ function wellFormed(msg: Inbound): boolean {
 				typeof r === "object" &&
 				isText(r.id) &&
 				absentOr(r.name, isText) &&
-				absentOr(r.secondary, isText)
+				absentOr(r.secondary, isText) &&
+				absentOr(r.icon, (icon) => siteIconStyle(icon) !== null)
 			);
 		}) &&
 		absentOr(m.otpOnly, isFlag) &&

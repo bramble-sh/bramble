@@ -36,8 +36,9 @@ object KeepUnlockedStore {
         return raw?.trim()?.toIntOrNull() ?: BrambleAutofill.DEFAULT_AUTOLOCK_MINUTES
     }
 
-    /** Cache the VEK and stamp the window start. No-op when keep-unlocked is off. */
-    fun save(context: Context, vekB64: String) {
+    /** Cache `vaultId`'s VEK and stamp the window start. No-op when keep-unlocked is off. One vault's
+     * session at a time: opening another on these screens ends the first's. */
+    fun save(context: Context, vekB64: String, vaultId: String?) {
         if (windowMinutes(context) == null) return
         try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -47,16 +48,18 @@ object KeepUnlockedStore {
                 .putString(BrambleAutofill.SESSION_PREF_CT, Base64.encodeToString(ct, Base64.NO_WRAP))
                 .putString(BrambleAutofill.SESSION_PREF_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
                 .putLong(BrambleAutofill.SESSION_PREF_AT, System.currentTimeMillis())
+                .putString(BrambleAutofill.SESSION_PREF_VAULT, vaultId)
                 .apply()
         } catch (e: Exception) {
             clear(context)
         }
     }
 
-    /** The cached VEK, or null when off, absent, or the window has elapsed. */
-    fun load(context: Context): String? {
+    /** `vaultId`'s cached VEK, or null when off, absent, another vault's, or the window has elapsed. */
+    fun load(context: Context, vaultId: String?): String? {
         val window = windowMinutes(context) ?: return null // off
         val p = prefs(context)
+        if (p.getString(BrambleAutofill.SESSION_PREF_VAULT, null) != vaultId) return null
         val ctB64 = p.getString(BrambleAutofill.SESSION_PREF_CT, null) ?: return null
         val ivB64 = p.getString(BrambleAutofill.SESSION_PREF_IV, null) ?: return null
         val at = p.getLong(BrambleAutofill.SESSION_PREF_AT, 0L)
@@ -87,6 +90,7 @@ object KeepUnlockedStore {
             .remove(BrambleAutofill.SESSION_PREF_CT)
             .remove(BrambleAutofill.SESSION_PREF_IV)
             .remove(BrambleAutofill.SESSION_PREF_AT)
+            .remove(BrambleAutofill.SESSION_PREF_VAULT)
             .apply()
     }
 

@@ -1,0 +1,16 @@
+# Creates a vault with the master password in PASSWORD. Stops if the app already has one: it never
+# clears the app's data, so it can't take a real vault with it.
+appId: app.bramble.mobile
+---
+- launchApp
+# A first start on a busy Mac can outlast Maestro's own wait.
+- extendedWaitUntil:
+    visible: "Create your vault"
+    timeout: 60000
+- tapOn: "Create your vault"
+- tapOn: "Master password"
+- inputText: ${PASSWORD}
+- tapOn: "Confirm master password"
+- inputText: ${PASSWORD}
+- tapOn: "Create vault"
+- tapOn: "I've saved it, continue"

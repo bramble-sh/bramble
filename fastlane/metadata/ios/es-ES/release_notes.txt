@@ -1,9 +1,11 @@
 Novedades de esta versión:
 
-- Bramble tiene un nuevo aspecto, con nuevos colores, tipografía y pantallas más amplias. Para conservar el aspecto anterior, elija Legacy en Colores, en Ajustes → Apariencia.
-- Desbloquear con una llave de seguridad, como una YubiKey, en todas las aplicaciones de Bramble: las extensiones de navegador, la aplicación de escritorio, iPhone (iOS 26.4 o posterior) y Android.
-- El emparejamiento y la sincronización están protegidos contra las futuras computadoras cuánticas: ML-KEM-768 sella el código de emparejamiento completo y la sincronización entre dispositivos en esta versión se ejecuta con Noise KKpsk2 y una clave de la clave de grupo de su caja fuerte.
-- Ahora, para exportar su caja fuerte, enviar elementos o añadir una nueva forma de desbloqueo, se solicita primero su contraseña maestra.
-- Correcciones de seguridad en toda la aplicación y actualizaciones de las bibliotecas en las que se basa la aplicación.
+- En iOS 26.2 y versiones posteriores, Autorrelleno sugiere una contraseña segura en los formularios de registro y guarda los inicios de sesión con los que se registra o que cambia. En iOS 18 y versiones posteriores, Autorrelleno puede insertar texto en cualquier campo.
+- Con más de una caja fuerte, Autorrelleno se inicia en la última caja fuerte que abrió y se puede cambiar de caja fuerte desde sus pantallas.
+- Asigne un nombre a un destino de copia de seguridad y cada tarjeta de copia de seguridad indicará dónde se guarda.
+- Una exportación de KeePass se abre en KeePassXC incluso cuando un valor contiene un carácter de control.
+- El texto más tenue del modo oscuro se lee mejor y los menús desplegables siguen el tema oscuro o claro que eligió.
+- Las copias de seguridad en la nube vuelven a aparecer en Ajustes en versiones anteriores de iOS.
+- En el iPhone Duo, Bramble ahora llena la pantalla, plegado o abierto. Al abrirlo, su lista y el elemento abierto se sitúan uno al lado del otro.
 
 No se necesita ninguna cuenta y todo lo que sale de su dispositivo está cifrado de extremo a extremo.

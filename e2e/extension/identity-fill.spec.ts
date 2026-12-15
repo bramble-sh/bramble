@@ -183,7 +183,6 @@ test("a second pick with another identity replaces every value", async ({
 	// Rows are by name: Alex, then Jane.
 	await clickRow(page, await openMenuOn(page, "#f"), 1);
 	await expect(page.locator("#r")).toHaveValue("ON", { timeout: 10_000 });
-	await page.waitForTimeout(2600);
 	// The identity just used on this site now leads: Jane, then Alex.
 	await clickRow(page, await openMenuOn(page, "#f"), 1);
 	await expect(page.locator("#r")).toHaveValue("QC", { timeout: 10_000 });

@@ -1,6 +1,14 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createVault, drawnMarks, enableIdentities, openPopup, seedIdentity } from "./helpers";
+import {
+	contentScriptCaughtUp,
+	createVault,
+	drawnMarks,
+	enableIdentities,
+	openPopup,
+	seedIdentity,
+	watchContentScript,
+} from "./helpers";
 
 // Forms that ask for a name or an address and are not asking about the person filling them in:
 // no mark and no identity menu, even for someone with identities. docs/identities.md, "When a
@@ -88,9 +96,11 @@ test("offers no identity on forms that aren't asking about the person", async ({
 	for (const [name, html, field] of PAGES) {
 		await serve(page, html);
 		await page.goto(`https://example.com/${encodeURIComponent(name)}`);
+		await expect(() => watchContentScript(page)).toPass();
 		await page.locator(field).focus();
 		await page.keyboard.press("Alt+ArrowDown");
-		await page.waitForTimeout(1500);
+		// Whatever the keys asked is answered and handled: marks or a menu it called for are up.
+		await contentScriptCaughtUp(page);
 		await expect(drawnMarks(page), name).toHaveCount(0);
 		await expect(page.locator(HOST), name).toBeHidden();
 	}

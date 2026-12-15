@@ -19,7 +19,9 @@ keywords:
   - Set up Touch ID or Apple Watch on this device to use this.
   - Set up Touch ID on this device to use this.
   - Accessibility permission
-updatedDate: 2026-11-07
+  - Touch ID turned off by itself
+  - Touch ID switch turned off
+updatedDate: 2026-12-14
 ---
 
 Touch ID unlock came to the desktop app in version 0.16.0. On an older version, there's no setting for it.
@@ -35,5 +37,7 @@ It works on that Mac only. Your master password keeps working too. See [Ways to 
 ## The switch is greyed out
 
 <Since commit="aa09fc41" on="desktop">If it says **Set up Touch ID or Apple Watch on this device to use this.**, your Mac has no fingerprint set up and no Apple Watch that can unlock it. Add a fingerprint in your Mac's System Settings, under Touch ID & Password, or [turn on your Apple Watch](/docs/unlock-methods#in-the-desktop-app), then open **Settings → Security** in Bramble again.</Since><Until commit="aa09fc41" on="desktop">If it says **Set up Touch ID on this device to use this.**, your Mac has no fingerprint set up, or no Touch ID sensor. Add a fingerprint in your Mac's System Settings, under Touch ID & Password, then open **Settings → Security** in Bramble again.</Until>
+
+Touch ID is set up, yet it stopped working or Bramble still says this? macOS sometimes wants your Mac's password before Touch ID works again. Lock your Mac, log back in with your password, then open **Settings → Security** in Bramble again.
 
 Granting Bramble Accessibility access in your Mac's Privacy & Security settings doesn't change this. Touch ID doesn't use it.

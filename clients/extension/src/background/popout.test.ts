@@ -163,6 +163,74 @@ describe("POPOUT_OPEN", () => {
 		});
 	});
 
+	// #364: Search shows a pop-out as one of its tabs, where its passkey handling refuses the
+	// extension's page, so Tap to unlock failed in the window the in-field mark opened.
+	describe("a WebKit browser unlocks in the toolbar popup", () => {
+		// Search's shim tells the worker it is Chrome; only the engine in its user agent says WebKit.
+		const SEARCH_WORKER = {
+			userAgentData: {},
+			userAgent:
+				"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+		};
+		const CHROMIUM_WORKER = {
+			userAgentData: {},
+			userAgent:
+				"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+		};
+		const askToUnlock = (bg: BackgroundHarness) =>
+			bg.send({ type: "POPOUT_OPEN", payload: { reason: "unlock" } }, pageSender("example.com", 4));
+
+		it("opens the toolbar popup on the last opened vault instead of a window", async () => {
+			vi.stubGlobal("navigator", SEARCH_WORKER);
+			const bg = await loadBackground({
+				hasOpenPopup: true,
+				localSeed: { ...TWO_VAULTS, [LAST_OPENED_KEY]: "v2" },
+				sessionSeed: { [ACTIVE_KEY]: undefined },
+			});
+			const { resp } = await askToUnlock(bg);
+			expect(resp).toEqual({ ok: true });
+			expect(bg.chrome.action.openPopup).toHaveBeenCalledOnce();
+			expect(bg.state.windowsCreated).toHaveLength(0);
+			expect(bg.state.session[ACTIVE_KEY]).toBe("v2");
+			expect(bg.state.session[UNLOCK_WINDOW_KEY]).toBeUndefined();
+		});
+
+		it("uses the toolbar popup even with a pop-out already open", async () => {
+			vi.stubGlobal("navigator", SEARCH_WORKER);
+			const bg = await loadBackground({ hasOpenPopup: true });
+			await bg.send({ type: "POPOUT_OPEN", payload: {} }, pageSender("example.com", 4));
+			vi.mocked(bg.chrome.windows.update).mockClear();
+			await askToUnlock(bg);
+			expect(bg.chrome.action.openPopup).toHaveBeenCalledOnce();
+			expect(bg.chrome.windows.update).not.toHaveBeenCalled();
+		});
+
+		it("falls back to the unlock pop-out where the toolbar popup can't be opened", async () => {
+			vi.stubGlobal("navigator", SEARCH_WORKER);
+			const bg = await loadBackground();
+			await askToUnlock(bg);
+			expect(bg.state.windowsCreated).toHaveLength(1);
+			expect(bg.state.session[UNLOCK_WINDOW_KEY]).toBe(999);
+		});
+
+		it("leaves Chromium's unlock pop-out as it was", async () => {
+			vi.stubGlobal("navigator", CHROMIUM_WORKER);
+			const bg = await loadBackground({ hasOpenPopup: true });
+			await askToUnlock(bg);
+			expect(bg.chrome.action.openPopup).not.toHaveBeenCalled();
+			expect(bg.state.windowsCreated).toHaveLength(1);
+			expect(bg.state.session[UNLOCK_WINDOW_KEY]).toBe(999);
+		});
+
+		it("only reroutes an unlock", async () => {
+			vi.stubGlobal("navigator", SEARCH_WORKER);
+			const bg = await loadBackground({ hasOpenPopup: true });
+			await bg.send({ type: "POPOUT_OPEN", payload: {} }, pageSender("example.com", 4));
+			expect(bg.chrome.action.openPopup).not.toHaveBeenCalled();
+			expect(bg.state.windowsCreated).toHaveLength(1);
+		});
+	});
+
 	describe("a route-only handoff while a pop-out is open", () => {
 		/** Open a pop-out (window 999), then pop out `/settings?tab=backups` with the open window
 		 * answering `answer`. */

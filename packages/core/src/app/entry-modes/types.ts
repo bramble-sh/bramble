@@ -56,6 +56,9 @@ interface EntryRowView {
 	passkeys?: number;
 	// Login-only: the first website that opens in a browser, for the row's open button.
 	launchUrl?: string;
+	// The site whose built-in icon replaces the tile when there is one: a login's site, or a card's
+	// network (visa.com).
+	site?: string;
 }
 
 /**

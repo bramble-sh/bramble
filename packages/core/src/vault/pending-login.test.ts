@@ -69,7 +69,9 @@ describe("planPendingLogins", () => {
 
 	// An earlier drain saved it and was stopped before it could remove it from the queue.
 	it("marks one already in the vault as done instead of adding it twice", () => {
-		const entries: Entry[] = [login("e1", { username: "me@example.com", password: "generated-a" })];
+		const entries: Entry[] = [
+			login("e1", { urls: ["https://example.com"], password: "generated-a" }),
+		];
 		const out = planPendingLogins(entries, [pending("a"), pending("b")]);
 		expect(out.done).toEqual(["a"]);
 		expect(out.add.map((a) => a.key)).toEqual(["b"]);
@@ -84,8 +86,8 @@ describe("planPendingLogins", () => {
 
 	it("adds the same login queued twice only once", () => {
 		const out = planPendingLogins([], [pending("a"), pending("b", { password: "generated-a" })]);
-		expect(out.add.map((a) => a.key)).toEqual(["a"]);
-		expect(out.done).toEqual(["b"]);
+		expect(out.add.map((a) => a.key)).toEqual(["b"]);
+		expect(out.done).toEqual(["a"]);
 	});
 
 	it("never treats a passwordless login as a duplicate", () => {
@@ -95,6 +97,133 @@ describe("planPendingLogins", () => {
 	});
 
 	it("does nothing with nothing pending", () => {
-		expect(planPendingLogins([login("e1")], [])).toEqual({ add: [], done: [] });
+		expect(planPendingLogins([login("e1")], [])).toEqual({ add: [], update: [], done: [] });
+	});
+
+	describe("a new password for a saved login", () => {
+		it("updates the login it names", () => {
+			const out = planPendingLogins(
+				[login("e1")],
+				[pending("a", { entryId: "e1", password: "new" })],
+			);
+			expect(out.update).toEqual([{ key: "a", entryId: "e1", password: "new" }]);
+			expect(out.add).toEqual([]);
+		});
+
+		it("is done when the login already has it", () => {
+			const out = planPendingLogins(
+				[login("e1")],
+				[pending("a", { entryId: "e1", password: "pw" })],
+			);
+			expect(out).toEqual({ add: [], update: [], done: ["a"] });
+		});
+
+		it("saves it as a new login when that login is gone", () => {
+			const out = planPendingLogins([], [pending("a", { entryId: "e1", password: "new" })]);
+			expect(out.add.map((a) => a.data.password)).toEqual(["new"]);
+			expect(out.update).toEqual([]);
+		});
+
+		it("never updates another kind of entry with that id", () => {
+			const card = { id: "e1", type: "card", name: "Visa" } as unknown as Entry;
+			const out = planPendingLogins([card], [pending("a", { entryId: "e1", password: "new" })]);
+			expect(out.update).toEqual([]);
+			expect(out.add).toHaveLength(1);
+		});
+	});
+
+	it("drops a filled password once its form is sent with the username", () => {
+		const out = planPendingLogins(
+			[],
+			[
+				pending("a", { username: "" }),
+				pending("b"),
+				pending("c", { username: " ME@example.com ", password: "generated-a" }),
+			],
+		);
+		expect(out.done).toEqual(["a"]);
+		expect(out.add.map((a) => a.key)).toEqual(["b", "c"]);
+	});
+
+	it("turns a filled password into the update that followed it", () => {
+		const out = planPendingLogins(
+			[login("e1", { password: "old" })],
+			[pending("a"), pending("b", { name: "entry-e1", entryId: "e1", password: "generated-a" })],
+		);
+		expect(out.done).toEqual(["a"]);
+		expect(out.update).toEqual([{ key: "b", entryId: "e1", password: "generated-a" }]);
+	});
+
+	it("drops a record told again with another case or spacing of its username", () => {
+		const out = planPendingLogins(
+			[],
+			[
+				pending("a", { username: "Me@Example.com" }),
+				pending("b", { username: " me@example.com ", password: "generated-a" }),
+			],
+		);
+		expect(out.done).toEqual(["a"]);
+		expect(out.add.map((a) => a.key)).toEqual(["b"]);
+	});
+
+	it("keeps a filled password that another site's record repeats", () => {
+		const out = planPendingLogins(
+			[],
+			[
+				pending("a", { username: "" }),
+				pending("b", { url: "https://other.net", password: "generated-a" }),
+			],
+		);
+		expect(out.done).toEqual([]);
+		expect(out.add.map((a) => a.key)).toEqual(["a", "b"]);
+	});
+
+	it("keeps the name typed in New login when the form's save repeats it", () => {
+		const out = planPendingLogins(
+			[],
+			[pending("a", { name: "Work mail" }), pending("b", { password: "generated-a" })],
+		);
+		expect(out.add.map((a) => [a.key, a.data.name])).toEqual([["a", "Work mail"]]);
+		expect(out.done).toEqual(["b"]);
+	});
+
+	it("keeps an update that a later new record repeats", () => {
+		const out = planPendingLogins(
+			[login("e1", { urls: ["https://example.com"], password: "old" })],
+			[pending("a", { entryId: "e1", password: "new" }), pending("b", { password: "new" })],
+		);
+		expect(out.update).toEqual([{ key: "a", entryId: "e1", password: "new" }]);
+		expect(out.done).not.toContain("a");
+	});
+
+	it("counts a login as saved on the same site, whatever its page, or anywhere for one with no site", () => {
+		const entries: Entry[] = [
+			login("e1", { urls: ["https://example.com/login"], password: "generated-a" }),
+			login("e2", { urls: ["https://elsewhere.test"], password: "generated-b" }),
+		];
+		const out = planPendingLogins(entries, [pending("a"), pending("b", { url: "" })]);
+		expect(out.done).toEqual(["a", "b"]);
+		expect(out.add).toEqual([]);
+	});
+
+	it("adds the same login queued for two sites to each", () => {
+		const out = planPendingLogins(
+			[],
+			[pending("a"), pending("b", { url: "https://other.net", password: "generated-a" })],
+		);
+		expect(out.add.map((a) => a.key)).toEqual(["a", "b"]);
+	});
+
+	it("keeps every sign-up, whatever came after it", () => {
+		const out = planPendingLogins(
+			[login("e1", { urls: ["https://example.com"], password: "generated-a" })],
+			[
+				pending("a", { username: "other@example.com" }),
+				pending("b", { username: "third@example.com", password: "generated-a" }),
+				pending("c", { url: "https://other.net", password: "generated-a" }),
+			],
+		);
+		expect(out.done).toEqual([]);
+		expect(out.add.map((a) => a.key)).toEqual(["a", "b", "c"]);
 	});
 });

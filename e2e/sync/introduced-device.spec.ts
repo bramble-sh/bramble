@@ -12,6 +12,7 @@ import {
 	type Peer,
 	PW,
 	pairWithPhone,
+	syncSettled,
 	test,
 	timeEdit,
 } from "./fixtures";
@@ -31,7 +32,7 @@ async function newcomerWhileAway(
 	mobile: Peer,
 ): Promise<Page> {
 	const list = await pairWithPhone(first, mobile);
-	await list.waitForTimeout(6_000);
+	await syncSettled(mobile.page);
 
 	await test.step("the first browser locks, which stops its sync", async () => {
 		await list.getByRole("button", { name: "Lock vault", exact: true }).click();
@@ -50,7 +51,7 @@ async function newcomerWhileAway(
 		await expect(second.page.getByRole("heading", { name: "Vault unlocked" })).toBeVisible({
 			timeout: 90_000,
 		});
-		await second.page.waitForTimeout(6_000);
+		await syncSettled(mobile.page);
 	});
 
 	await test.step("the phone goes away, and the first browser unlocks", async () => {

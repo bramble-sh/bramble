@@ -43,8 +43,9 @@ export function SegmentedTab({
 			className={cn(
 				"relative shrink-0 pb-2 pt-1 text-sm font-medium leading-tight text-center transition-colors disabled:opacity-50",
 				"after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full",
+				// A Windows contrast theme paints over the underline, so it keeps its own colour there.
 				active
-					? "text-foreground [text-shadow:0_0_0.6px_currentColor] after:bg-foreground"
+					? "text-foreground [text-shadow:0_0_0.6px_currentColor] after:bg-foreground forced-colors:after:bg-[CanvasText] forced-colors:after:forced-color-adjust-none"
 					: "text-muted-foreground hover:text-foreground",
 			)}
 		>

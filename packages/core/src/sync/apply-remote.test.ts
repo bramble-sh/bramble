@@ -83,6 +83,16 @@ describe("applyRemotePayload", () => {
 		expect(order).toEqual(["read", "witness", "write"]);
 	});
 
+	it("witnesses settings stamps too, so a setting written next is ordered after them", async () => {
+		const { port, witnessed } = fakePort(payload([]));
+		const remote = {
+			...payload([]),
+			settings: { "vault.name": { hlc: hlc(400, "w"), value: "V" } },
+		};
+		await applyRemotePayload(port, remote);
+		expect(witnessed).toEqual([[hlc(400, "w")]]);
+	});
+
 	it("does not write or witness when the remote is redundant", async () => {
 		const local = payload([env("a", "a", hlc(100, "x"))]);
 		const { port, writes, witnessed } = fakePort(local);

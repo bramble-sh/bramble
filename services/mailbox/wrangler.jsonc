@@ -27,7 +27,10 @@
 	// asked by the apps now and then.
 	"ratelimits": [
 		{ "name": "MAILBOX_LIMIT", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
-		{ "name": "ACCOUNT_LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+		{ "name": "ACCOUNT_LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },
+		// Every mailbox request, per address: twice one mailbox's allowance, room for a household
+		// behind one address, and a bound on what one address can cost by naming made-up mailboxes.
+		{ "name": "ADDRESS_LIMIT", "namespace_id": "1003", "simple": { "limit": 1200, "period": 60 } }
 	],
 	// The retention sweep, as the Node server runs it hourly.
 	"triggers": { "crons": ["17 * * * *"] },
@@ -77,7 +80,16 @@
 					"namespace_id": "1101",
 					"simple": { "limit": 600, "period": 60 }
 				},
-				{ "name": "ACCOUNT_LIMIT", "namespace_id": "1102", "simple": { "limit": 60, "period": 60 } }
+				{
+					"name": "ACCOUNT_LIMIT",
+					"namespace_id": "1102",
+					"simple": { "limit": 60, "period": 60 }
+				},
+				{
+					"name": "ADDRESS_LIMIT",
+					"namespace_id": "1103",
+					"simple": { "limit": 1200, "period": 60 }
+				}
 			],
 			"secrets": { "required": ["ACCOUNT_KEY"] },
 			"vars": {

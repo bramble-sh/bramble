@@ -1,0 +1,10 @@
+{
+	"names": {
+		"twitter.com": "Twitter",
+		"www.gov.uk": "GOV.UK"
+	},
+	"aliases": {
+		"x.com": "twitter.com",
+		"account.gov.uk": "www.gov.uk"
+	}
+}

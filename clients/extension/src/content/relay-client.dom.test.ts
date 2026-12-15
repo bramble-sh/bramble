@@ -18,6 +18,8 @@ import type { FrameRelay, RelayRect } from "./frame-relay";
 import {
 	closeRelayed,
 	installRelayClient,
+	keyToRelayed,
+	relayedHasHighlight,
 	relayedPickerIsLive,
 	resetRelayClient,
 	showRelayed,
@@ -280,5 +282,55 @@ describe("honouring a pick", () => {
 		await settle();
 
 		expect(handlers.onPick).not.toHaveBeenCalled();
+	});
+});
+
+describe("the keyboard", () => {
+	async function bind(render: Parameters<typeof showRelayed>[1]) {
+		const ui = fakeUiWindow();
+		showRelayed(RECT, render);
+		deliver({ __tp: "tp-ui-here", relayId: openedRelayId(relay) }, ui, EXT_ORIGIN);
+		const end = takePort(ui);
+		end.port.postMessage({ type: "UI_CONNECTED" });
+		await vi.waitFor(() => expect(relayedPickerIsLive()).toBe(true));
+		return end;
+	}
+
+	it("lets Enter pick straight after an arrow, before the UI says a row is lit", async () => {
+		await bind({ kind: "matches", matches: MATCHES, otpOnly: false });
+		expect(relayedHasHighlight()).toBe(false);
+
+		keyToRelayed("ArrowDown");
+
+		expect(relayedHasHighlight()).toBe(true);
+	});
+
+	it("lights nothing in a list with no rows to move through", async () => {
+		await bind({ kind: "matches", matches: [], otpOnly: false });
+
+		keyToRelayed("ArrowDown");
+
+		expect(relayedHasHighlight()).toBe(false);
+	});
+
+	it("forgets the highlight on a new render, and when the UI or a close says so", async () => {
+		const { port, received } = await bind({ kind: "matches", matches: MATCHES, otpOnly: false });
+		keyToRelayed("ArrowDown");
+		showRelayed(RECT, { kind: "matches", matches: MATCHES, otpOnly: false });
+		await vi.waitFor(() =>
+			expect(
+				received.filter((m) => (m as { type: string }).type === "RENDER_MATCHES"),
+			).toHaveLength(2),
+		);
+		expect(relayedHasHighlight()).toBe(false);
+
+		keyToRelayed("ArrowDown");
+		port.postMessage({ type: "UI_HIGHLIGHT", active: false });
+		await vi.waitFor(() => expect(handlers.onHighlight).toHaveBeenCalled());
+		expect(relayedHasHighlight()).toBe(false);
+
+		keyToRelayed("ArrowDown");
+		closeRelayed();
+		expect(relayedHasHighlight()).toBe(false);
 	});
 });

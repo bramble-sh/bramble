@@ -27,10 +27,13 @@ vi.mock("../../sync/mailbox/protocol", async (load) => ({
 vi.mock("../../hooks/useVaultRegistry", () => ({
 	useVaultRegistry: () => ({ activeId: "v1", vaults: [{ id: "v1" }], ready: true }),
 }));
+const openSyncPage = vi.hoisted(() => vi.fn());
+vi.mock("../screens/Settings/sync/sync-pages", () => ({ useOpenSyncPage: () => openSyncPage }));
 
 afterEach(() => {
 	cleanup();
 	prefs.update.mockClear();
+	openSyncPage.mockClear();
 });
 
 interface Setup {
@@ -44,7 +47,9 @@ interface Setup {
 	readFor?: string;
 	status?: string;
 	store?: Map<string, unknown>;
-	renewal?: { months: number; state: string } | null;
+	renewal?: { months: number; state: string; via?: string } | null;
+	/** The App Store's StoreKit, present on iOS. */
+	appStore?: { manage(): Promise<void>; plans(): Promise<unknown[]> };
 }
 
 /** Every pending read done: the storage and the key are microtasks, which a macrotask drains. */
@@ -61,6 +66,7 @@ async function mount({
 	status = "synced",
 	store = new Map(),
 	renewal = null,
+	appStore,
 }: Setup = {}) {
 	prefs.value = { mailbox, mailboxOff, mailboxAccount: NUMBER };
 	const now = Date.now();
@@ -81,7 +87,7 @@ async function mount({
 		getMeta: vi.fn(async (k: string) => store.get(k)),
 		setMeta: vi.fn(async (k: string, v: unknown) => void store.set(k, v)),
 	};
-	const platform = { storage, target } as unknown as Platform;
+	const platform = { storage, target, shell: { appStore } } as unknown as Platform;
 	const wrapper = ({ children }: { children: ReactNode }) => (
 		<PlatformProvider platform={platform}>{children}</PlatformProvider>
 	);
@@ -110,6 +116,46 @@ describe("useMailboxExpiry", () => {
 		const { hook } = await mount({ target: "ios" });
 		expect(hook.result.current?.stage).toBe("ending");
 		expect(hook.result.current?.buyUrl).toBeNull();
+	});
+
+	const SIX = { id: "app.bramble.mobile.mailbox.6months", displayPrice: "$11.99", months: 6 };
+
+	it("on iOS, offers the App Store subscription from the Mailbox page", async () => {
+		const manage = vi.fn(async () => {});
+		const { hook } = await mount({ target: "ios", appStore: { manage, plans: async () => [SIX] } });
+		expect(hook.result.current?.appStore?.action).toBe("subscribe");
+		hook.result.current?.appStore?.run();
+		expect(openSyncPage).toHaveBeenCalledWith("mailbox");
+		cleanup();
+		const elsewhere = await mount({
+			target: "chromium",
+			appStore: { manage, plans: async () => [SIX] },
+		});
+		expect(elsewhere.hook.result.current?.appStore).toBeNull();
+		// Not before App Store Connect offers the plans: the card is the plain one it was.
+		cleanup();
+		const early = await mount({ target: "ios", appStore: { manage, plans: async () => [] } });
+		expect(early.hook.result.current?.stage).toBe("ending");
+		expect(early.hook.result.current?.appStore).toBeNull();
+	});
+
+	it("shows no card while the App Store renews it, and the plain one while Apple retries", async () => {
+		const manage = vi.fn(async () => {});
+		const renewing = await mount({ renewal: { months: 6, state: "on", via: "app_store" } });
+		expect(renewing.hook.result.current).toBeNull();
+		cleanup();
+		const retrying = await mount({ renewal: { months: 6, state: "retrying", via: "app_store" } });
+		expect(retrying.hook.result.current?.stage).toBe("ending");
+		expect(retrying.hook.result.current?.renewal).toBeNull();
+		cleanup();
+		const ios = await mount({
+			target: "ios",
+			appStore: { manage, plans: async () => [SIX] },
+			renewal: { months: 6, state: "retrying", via: "app_store" },
+		});
+		expect(ios.hook.result.current?.appStore?.action).toBe("manage");
+		ios.hook.result.current?.appStore?.run();
+		expect(manage).toHaveBeenCalledOnce();
 	});
 
 	it("hands the card auto-renew's state, and the day it renews: 7 days before the end", async () => {

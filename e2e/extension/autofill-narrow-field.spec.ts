@@ -1,7 +1,7 @@
 import type { Frame, Page } from "@playwright/test";
 import { markMetrics } from "../../clients/extension/src/content/mark";
 import { expect, test } from "./fixtures";
-import { createVault, markOn, openPopup } from "./helpers";
+import { createVault, entryRow, markOn, openPopup } from "./helpers";
 
 // A small-width user/password form (the old table layout with size="8" inputs). The pattern is
 // the narrow field, not the site: the mark has to overlap the text rather than hide.
@@ -61,7 +61,7 @@ test("the mark opens and reopens on narrow user/password boxes", async ({
 	await popup.getByLabel("Username or email", { exact: true }).fill("alice");
 	await popup.getByLabel("Password", { exact: true }).fill("s3cr3t-pw-01");
 	await popup.getByRole("button", { name: /Save Login/i }).click();
-	await expect(popup.getByRole("button", { name: /Open Narrow login/ })).toBeVisible();
+	await expect(entryRow(popup, "Narrow login")).toBeVisible();
 	await popup.evaluate(() => chrome.storage.local.set({ "pref.autofillTrigger": "icon" }));
 
 	const page = await context.newPage();

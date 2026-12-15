@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { toAppHeader } from "../extension/helpers";
+import { entryRow, toAppHeader } from "../extension/helpers";
 import { createVault, expect, PW, test } from "./fixtures";
 
 // Android's "Save to Bramble?" hands each captured sign-in to the app as its own file under
@@ -140,8 +140,8 @@ test("every captured sign-in opens its own form in turn, and none comes back", a
 	await expect.poll(() => queued(page)).toEqual(["1700000000002-b.json"]);
 	await page.getByRole("button", { name: /Save Login/i }).click();
 	await expect.poll(() => queued(page)).toEqual([]);
-	await expect(page.getByRole("button", { name: "Open Bank", exact: true })).toBeVisible();
-	await expect(page.getByRole("button", { name: "Open a.example", exact: true })).toBeVisible();
+	await expect(entryRow(page, "Bank")).toBeVisible();
+	await expect(entryRow(page, "a.example")).toBeVisible();
 
 	// Leaving for Import and back remounts the app: no capture reopens.
 	await toAppHeader(page);

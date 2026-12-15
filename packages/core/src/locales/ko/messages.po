@@ -73,6 +73,11 @@ msgstr "{0, plural, one {기기 #대가 아직 확인되지 않았습니다. 해
 msgid "{0, plural, one {# entry goes into the file, with its passkeys and history.} other {# entries go into the file, with their passkeys and history.}}"
 msgstr "{0, plural, one {항목 #개가 패스키와 기록과 함께 파일에 들어갑니다.} other {항목 #개가 패스키와 기록과 함께 파일에 들어갑니다.}}"
 
+#. placeholder {0}: results.length
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "{0, plural, one {# icon} other {# icons}}"
+msgstr "{0, plural, one {아이콘 #개} other {아이콘 #개}}"
+
 #. placeholder {0}: result.leftOut.items
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{0, plural, one {# item in this backup can't be read, so it's left out.} other {# items in this backup can't be read, so they're left out.}}"
@@ -87,6 +92,11 @@ msgstr "{0, plural, one {첨부 파일 #개 추가} other {첨부 파일 #개 �
 #: packages/core/src/app/bulk-actions/delete.tsx
 msgid "{0, plural, one {Delete # entry?} other {Delete # entries?}}"
 msgstr "{0, plural, one {항목 #개 삭제?} other {항목 #개 삭제?}}"
+
+#. placeholder {0}: ids.length
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "{0, plural, one {Fetching an icon for # login.} other {Fetching icons for # logins.}}"
+msgstr "{0, plural, one {로그인 #개에 대한 아이콘을 가져오는 중입니다.} other {로그인 #개에 대한 아이콘을 가져오는 중입니다.}}"
 
 #. placeholder {0}: blocked.count
 #: packages/core/src/app/components/backup-blocked.tsx
@@ -307,6 +317,10 @@ msgstr "{label}이(가) 동기화하려고 합니다"
 msgid "{label}, switch vault"
 msgstr "{label} 보관함으로 전환"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "{months} months"
+msgstr "{months}개월"
+
 #: packages/core/src/app/bulk-actions/archive.tsx
 msgid "{moving, plural, one {Archive # entry?} other {Archive # entries?}}"
 msgstr "{moving, plural, one {항목 #개 보관?} other {항목 #개 보관?}}"
@@ -411,6 +425,10 @@ msgstr "1시간"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "1 minute"
 msgstr "1분"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "1 year"
+msgstr "1년"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "15 minutes"
@@ -617,6 +635,14 @@ msgstr "태그 추가"
 msgid "Add a vault"
 msgstr "저장소 추가"
 
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Add again"
+msgstr "다시 추가"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Add again to use it on all your devices"
+msgstr "모든 기기에서 사용하려면 다시 추가하세요"
+
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "Add an account number to start the mailbox"
 msgstr "메일함을 시작하려면 계정 번호를 추가하십시오"
@@ -731,6 +757,19 @@ msgstr "{added} 추가됨"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Added from a device using a different master password. Make the passwords match."
 msgstr "다른 마스터 비밀번호를 사용하는 기기에서 추가되었습니다. 비밀번호를 일치시키십시오."
+
+#. placeholder {0}: addedOnName(k.addedBy, k.addedOn)
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#~ msgid "Added on {0}"
+#~ msgstr "{0}에 추가됨"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Added on {name}"
+msgstr "{name}에서 추가됨"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Added on another device"
+msgstr "다른 기기에서 추가됨"
 
 #. placeholder {0}: next.length
 #: packages/core/src/app/entry-modes/tags.tsx
@@ -848,6 +887,10 @@ msgid "Allow this use of {keyName}?"
 msgstr "{keyName} 사용을 허용하시겠습니까?"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Already have an account number?"
+msgstr "이미 계정 번호가 있습니까?"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Already using it on your other devices?"
 msgstr "다른 기기에서 이미 사용 중이신가요?"
 
@@ -890,6 +933,10 @@ msgstr "이 첨부 파일이 속한 항목이 다른 기기에서 삭제되어 �
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Anchor"
 msgstr "앵커"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#~ msgid "another device"
+#~ msgstr "다른 기기"
 
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Another item uses this password"
@@ -1088,6 +1135,10 @@ msgstr "웹 페이지에서 자동 완성"
 msgid "AutoFill suggestions"
 msgstr "AutoFill 추천"
 
+#: packages/core/src/app/entry-modes/icon.tsx
+#~ msgid "Automatic"
+#~ msgstr "자동"
+
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Avoid look-alike characters (0 O l 1)"
 msgstr "유사 문자 피하기 (0 O l 1)"
@@ -1235,8 +1286,12 @@ msgid "Bramble couldn't open this vault right now. Please report this error in o
 msgstr "Bramble이 지금 이 보관함을 열 수 없습니다. 이슈 트래커에 이 오류를 보고해 주세요."
 
 #: packages/core/src/hooks/useCryptoErrorMessage.tsx
-msgid "Bramble couldn't safely update this device's key storage, so the vault stayed locked. Try again."
-msgstr "Bramble이 이 기기의 키 저장소를 안전하게 업데이트하지 못해 보관함이 잠긴 상태로 유지되었습니다. 다시 시도하세요."
+#~ msgid "Bramble couldn't safely update this device's key storage, so the vault stayed locked. Try again."
+#~ msgstr "Bramble이 이 기기의 키 저장소를 안전하게 업데이트하지 못해 보관함이 잠긴 상태로 유지되었습니다. 다시 시도하세요."
+
+#: packages/core/src/hooks/useCryptoErrorMessage.tsx
+msgid "Bramble couldn't safely update this device's key storage. Try again."
+msgstr "Bramble이 이 기기의 키 저장소를 안전하게 업데이트하지 못했습니다. 다시 시도하세요."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Bramble couldn't write its files in ~/.ssh/bramble."
@@ -1357,6 +1412,14 @@ msgstr "브라우저"
 msgid "Bucket"
 msgstr "버킷"
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Built-in"
+msgstr "내장"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Built-in icons"
+msgstr "내장 아이콘"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Bulleted list"
 msgstr "글머리 기호 목록"
@@ -1376,6 +1439,10 @@ msgstr "선인장"
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Cake"
 msgstr "케이크"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Can't reach Bramble right now."
+msgstr "지금 Bramble에 연결할 수 없습니다."
 
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "Can't reach the mailbox; trying again soon"
@@ -1401,6 +1468,7 @@ msgstr "{0} 사용할 수 없습니다: {1}"
 #: packages/core/src/app/components/ui/confirm-dialog.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 #: packages/core/src/app/components/ui/inline-confirm.tsx
+#: packages/core/src/app/entry-modes/icon.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
@@ -1449,6 +1517,10 @@ msgstr "변경"
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Change account number"
 msgstr "계정 번호 변경"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Change icon"
+msgstr "아이콘 변경"
 
 #: packages/core/src/app/entry-modes/login.tsx
 #~ msgid "Change it on the site to keep your account safe."
@@ -1583,6 +1655,10 @@ msgstr "잠금 해제할 보관함 선택"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Choose another file"
 msgstr "다른 파일 선택"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+#~ msgid "Choose built-in"
+#~ msgstr "내장 아이콘 선택"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Choose the vault these items should go into"
@@ -2028,6 +2104,10 @@ msgstr "이 기기의 전송 서비스에 연결할 수 없습니다."
 msgid "Couldn't reach your other device. Check the code, including anything after @, and that Add a device is still open there."
 msgstr "다른 기기에 연결할 수 없습니다. @ 뒤 부분을 포함한 코드를 확인하고, 해당 기기에서 기기 추가 화면이 아직 열려 있는지 확인하세요."
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Couldn't read that image."
+msgstr "이미지를 읽을 수 없습니다."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Couldn't read that transfer."
 msgstr "해당 전송을 읽을 수 없습니다."
@@ -2214,6 +2294,7 @@ msgstr "기본 비밀번호 관리자"
 #: packages/core/src/app/bulk-actions/delete.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Delete"
 msgstr "삭제"
 
@@ -2230,6 +2311,10 @@ msgstr "{label} 삭제"
 msgid "Delete a vault"
 msgstr "보관함 삭제"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Delete account"
+msgstr "계정 삭제"
+
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Delete entry"
 msgstr "항목 삭제"
@@ -2241,6 +2326,10 @@ msgstr "삭제"
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Delete the export file once you're done."
 msgstr "완료한 후 내보내기 파일을 삭제하세요."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Delete this account? The time left on it is lost, and your devices stop syncing through the mailbox. This can't be undone."
+msgstr "이 계정을 삭제하시겠습니까? 남은 시간이 사라지고 기기가 메일함을 통해 동기화되지 않습니다. 이 작업은 되돌릴 수 없습니다."
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Delete this entry permanently?"
@@ -2271,6 +2360,7 @@ msgstr "이 기기에서만 보관함을 삭제합니다. 이 작업은 되돌�
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Deleting…"
 msgstr "삭제 중…"
@@ -2352,6 +2442,10 @@ msgstr "마스터 비밀번호를 끄기 전에 이 기기를 동기화에서 �
 msgid "Dismiss"
 msgstr "닫기"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Doesn't renew"
+msgstr "갱신되지 않음"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Dog"
 msgstr "개"
@@ -2426,6 +2520,10 @@ msgstr "업데이트를 다운로드하고 Bramble을 다시 시작합니다."
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 #~ msgid "Downloads and restarts Bramble. Your vault is untouched."
 #~ msgstr "Bramble을 다운로드하고 다시 시작합니다. 보관함은 변경되지 않습니다."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Drop an image here, or choose one"
+msgstr "여기에 이미지를 끌어다 놓거나 선택하세요"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "DSA keys aren't supported"
@@ -2765,6 +2863,14 @@ msgstr "실패"
 msgid "Fair"
 msgstr "보통"
 
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "Fetch for existing logins"
+msgstr "기존 로그인에 대해 가져오기"
+
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "Fetch site icons"
+msgstr "사이트 아이콘 가져오기"
+
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Fetches the latest version number from bramble.sh"
 msgstr "bramble.sh에서 최신 버전 번호 가져오기"
@@ -3070,6 +3176,10 @@ msgstr "저장했습니다"
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "I've saved it, continue"
 msgstr "저장했습니다. 계속하십시오"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Icon"
+msgstr "아이콘"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Identity"
@@ -3656,6 +3766,11 @@ msgstr "기본으로 설정"
 msgid "Manage auto-renew"
 msgstr "자동 갱신 관리"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Manage subscription"
+msgstr "구독 관리"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Manage the look and feel of this vault"
 msgstr "이 보관함의 모양과 느낌 관리"
@@ -3786,6 +3901,10 @@ msgstr "이름"
 msgid "Name"
 msgstr "이름"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Name (optional)"
+msgstr "이름(선택 사항)"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Name A-Z"
 msgstr "이름 A-Z"
@@ -3835,6 +3954,10 @@ msgstr "다음 시도 {0}"
 msgid "No archived items found matching your search."
 msgstr "검색어와 일치하는 보관된 항목이 없습니다."
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "No built-in icon matches."
+msgstr "일치하는 내장 아이콘이 없습니다."
+
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "No emergency code yet."
 msgstr "아직 비상 코드가 없습니다."
@@ -3842,6 +3965,10 @@ msgstr "아직 비상 코드가 없습니다."
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #~ msgid "No emergency code yet. Generate one as a backup way in."
 #~ msgstr "아직 비상 코드가 없습니다. 비상 코드를 백업 수단으로 생성하세요."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "No image"
+msgstr "이미지 없음"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "No importable items were found in this database."
@@ -3866,6 +3993,10 @@ msgstr "위험에 노출된 로그인이 없습니다."
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "No logins match."
 msgstr "일치하는 로그인이 없습니다."
+
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "No logins need one."
+msgstr "아이콘이 필요한 로그인이 없습니다."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
@@ -3903,6 +4034,10 @@ msgstr "이 사이트에서는 저장을 제안하지 않음"
 #: packages/core/src/hooks/useVault.tsx
 msgid "No security key registered on this vault."
 msgstr "이 볼트에 등록된 보안 키가 없습니다."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "No subscription found for this Apple Account."
+msgstr "이 Apple 계정에서 구독을 찾을 수 없습니다."
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/screens/Import/ImportShell.tsx
@@ -4163,8 +4298,8 @@ msgid "Open"
 msgstr "열기"
 
 #: packages/core/src/app/components/EntryRow.tsx
-msgid "Open {name}"
-msgstr "{name} 열기"
+#~ msgid "Open {name}"
+#~ msgstr "{name} 열기"
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Open {vaultName}"
@@ -4432,8 +4567,10 @@ msgstr "알려진 데이터 유출에서 발견된 비밀번호"
 msgid "Password strength"
 msgstr "비밀번호 강도"
 
+#. placeholder {0}: entry.name
 #. placeholder {0}: info.hostname
 #: packages/core/src/app/components/CornerSavedToast.tsx
+#: packages/core/src/hooks/usePendingHandoffs.tsx
 msgid "Password updated for {0}"
 msgstr "비밀번호 업데이트됨: {0}"
 
@@ -4556,7 +4693,11 @@ msgstr "다른 기기에 표시된 코드에 카메라를 비추세요"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Popout to window to attach files"
-msgstr "파일 �부를 위해 창으로 분리"
+msgstr "파일 첨부를 위해 창으로 분리"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Popout to window to upload"
+msgstr "업로드를 위해 새 창으로 열기"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Postal code"
@@ -4591,6 +4732,10 @@ msgstr "새 단축키 입력"
 msgid "Preview"
 msgstr "미리보기"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Privacy Policy"
+msgstr "개인정보 처리방침"
+
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "private key"
 msgstr "개인 키"
@@ -4622,6 +4767,11 @@ msgstr "공개 키"
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Public key"
 msgstr "공개 키"
+
+#: packages/core/src/app/screens/Settings/components/SupportSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "QR code"
+msgstr "QR 코드"
 
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "Quick Access shortcut"
@@ -4746,9 +4896,17 @@ msgstr "첨부 파일 제거"
 msgid "Remove field"
 msgstr "필드 제거"
 
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Remove from all devices"
+msgstr "모든 기기에서 제거"
+
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Remove host"
 msgstr "호스트 제거"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Remove image"
+msgstr "이미지 제거"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Remove passkey"
@@ -4769,6 +4927,10 @@ msgstr "추가된 키({added}) 제거"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Remove URL"
 msgstr "URL 제거"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Removed on another device, but kept here as your only way in. Turn on a master password to remove it."
+msgstr "다른 기기에서 제거되었지만 여기에 유일한 로그인 방법으로 유지됩니다. 제거하려면 마스터 비밀번호를 활성화하세요."
 
 #. placeholder {0}: tags.length - 1
 #: packages/core/src/app/entry-modes/tags.tsx
@@ -4799,6 +4961,14 @@ msgstr "이름 바꾸기"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Rename {0}"
 #~ msgstr "{0} 이름 변경"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Renews {date}"
+msgstr "{date}에 갱신"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Renews automatically until you cancel."
+msgstr "취소할 때까지 자동으로 갱신됩니다."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Renews on {on} for {amount} plus tax"
@@ -4858,6 +5028,10 @@ msgstr "재설정"
 msgid "Resetting invalidates your old code."
 msgstr "재설정하면 이전 코드가 무효화됩니다."
 
+#: packages/core/src/app/layouts/ListSplitter.tsx
+msgid "Resize list"
+msgstr "목록 크기 조정"
+
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "Resolve sync conflicts first, or keep a copy here."
 msgstr "동기화 충돌을 먼저 해결하거나 여기에 복사본을 보관하십시오."
@@ -4896,6 +5070,10 @@ msgstr "항목 복원"
 msgid "Restore from backup"
 msgstr "백업에서 복원"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Restore purchase"
+msgstr "구매 복원"
+
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Restore vault"
 msgstr "볼트 복원"
@@ -4906,6 +5084,7 @@ msgstr "복원됨"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Restoring…"
 msgstr "복원 중…"
 
@@ -5184,6 +5363,10 @@ msgstr "가져온 항목을 찾으려면 #{importedTag} 태그를 검색하세�
 msgid "Search for the login to add the code to."
 msgstr "코드를 추가할 로그인을 검색하세요."
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Search icons"
+msgstr "아이콘 검색"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Search logins"
 #~ msgstr "로그인 항목 검색"
@@ -5306,6 +5489,10 @@ msgstr "서버 URL"
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 #~ msgid "Servers not named on any key see none of your keys."
 #~ msgstr "어떤 키에도 호스트로 지정되지 않은 서버에는 키가 제공되지 않습니다."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Set"
+msgstr "설정"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Set by a policy or another extension"
@@ -5546,6 +5733,10 @@ msgstr "연동 후 문제가 발생했습니다."
 msgid "Something went wrong. Please try again."
 msgstr "문제가 발생했습니다. 다시 시도해 주세요."
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Something went wrong. Try again."
+msgstr "문제가 발생했습니다. 다시 시도해 주십시오."
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Sort"
 msgstr "정렬"
@@ -5692,6 +5883,19 @@ msgstr "하위 도메인 일치"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Submit the form right after filling."
 msgstr "채운 직후 양식을 제출합니다."
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Subscribe"
+msgstr "구독"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Subscribed. The mailbox turns on once you add another device."
+msgstr "구독됨. 다른 기기를 추가하면 메일함이 활성화됩니다."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Subscribing…"
+msgstr "구독 중…"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -5871,6 +6075,10 @@ msgstr "틸"
 msgid "Telephone"
 msgstr "전화"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Terms of Use"
+msgstr "이용 약관"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Text size"
 msgstr "텍스트 크기"
@@ -5918,6 +6126,14 @@ msgstr "Bramble 백업(.bramble) 파일처럼 보이지 않습니다."
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "That doesn't look like a Bramble export (.bramble) file."
 msgstr "Bramble 내보내기(.bramble) 파일처럼 보이지 않습니다."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "That image has too much detail for an icon. Try a simpler one."
+msgstr "이 이미지는 아이콘으로 사용하기에 너무 세밀합니다. 더 단순한 이미지를 사용해 보세요."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "That image is over 10 MB."
+msgstr "이 이미지는 10MB를 초과합니다."
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "That isn't the right number of digits for this type of card."
@@ -5999,6 +6215,10 @@ msgstr "해당 연도는 카드에 사용되는 범위를 벗어납니다."
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #~ msgid "That's a full vault backup. Restore it instead: it's added as a new vault, and nothing here is changed."
 #~ msgstr "전체 보관함 백업입니다. 대신 복원하십시오. 새 보관함으로 추가되며 이 보관함은 변경되지 않습니다."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "The App Store couldn't renew it. Check your payment method."
+msgstr "App Store에서 갱신하지 못했습니다. 결제 수단을 확인해 주십시오."
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "The browser was not linked."
@@ -6265,6 +6485,10 @@ msgstr "이 브라우저에는 {browserName}({browserEntries}개 항목)이 있�
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "This browser has {browserName} ({browserEntries} entries). The desktop app has {desktopName}."
 msgstr "이 브라우저에는 {browserName}({browserEntries}개 항목)이 있습니다. 데스크톱 앱에는 {desktopName}이 있습니다."
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "this browser only"
+msgstr "이 브라우저만"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This browser stops filling and unlocking through the desktop app. The vault keeps syncing."
@@ -6551,6 +6775,10 @@ msgstr "자동 완성 시 2FA 코드 복사 전환"
 msgid "Toggle default password manager"
 msgstr "기본 비밀번호 관리자 켜기/끄기"
 
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "Toggle fetching site icons"
+msgstr "사이트 아이콘 가져오기 켜기/끄기"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Toggle keyboard suggestions"
 msgstr "키보드 제안 켜기/끄기"
@@ -6596,6 +6824,10 @@ msgstr "실패한 시도가 너무 많습니다. 먼저 기기 암호로 기기�
 #: packages/core/src/hooks/useVault.tsx
 msgid "Too many tries. Try again {0}."
 msgstr "시도 횟수가 너무 많습니다. {0} 다시 시도하세요."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Too many tries. Wait a minute and try again."
+msgstr "시도 횟수가 너무 많습니다. 잠시 후 다시 시도해 주십시오."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Too many wrong tries. Scan the QR code, or generate a new code."
@@ -6833,6 +7065,11 @@ msgstr "Face ID로 잠금 해제"
 msgid "Unlock with master password"
 msgstr "마스터 비밀번호로 잠금 해제"
 
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/hooks/useVault.tsx
+msgid "Unlock with one of your keys on this device once before you can turn off the master password."
+msgstr "마스터 비밀번호를 끄려면 먼저 이 기기에서 키 중 하나로 한 번 잠금을 해제해야 합니다."
+
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock with Optic ID"
 msgstr "Optic ID로 잠금 해제"
@@ -6972,6 +7209,14 @@ msgstr "{0} 업데이트됨"
 msgid "Updates"
 msgstr "업데이트"
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Upload"
+msgstr "업로드"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+#~ msgid "Upload image"
+#~ msgstr "이미지 업로드"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Use {currentSite}"
 msgstr "{currentSite} 사용"
@@ -7007,6 +7252,10 @@ msgstr "{MIN_PASSWORD_LENGTH}자 이상 사용하십시오."
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."
 msgstr "4자 이상 사용하십시오."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+#~ msgid "Use automatic"
+#~ msgstr "자동 사용"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Use Bramble for every server"
@@ -7232,6 +7481,10 @@ msgstr "기기 참여 대기 중…"
 msgid "Waiting for another device to add this one"
 msgstr "다른 기기가 이 기기를 추가하기를 기다리는 중입니다"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Waiting for approval. The time is added once it's approved."
+msgstr "승인 대기 중입니다. 승인되면 시간이 추가됩니다."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Waiting for the desktop app…"
@@ -7284,6 +7537,10 @@ msgstr "{appName}에 오신 것을 환영합니다"
 msgid "What's new in {version}"
 msgstr "{version}의 새로운 기능"
 
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "When a login has no built-in icon, ask its site for one"
+msgstr "내장 아이콘이 없는 로그인은 해당 사이트에 아이콘을 요청"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "When you click a login field"
 msgstr "When you click a login field"
@@ -7291,6 +7548,10 @@ msgstr "When you click a login field"
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Windows asks for your key's PIN and a touch, twice."
 msgstr "Windows에서 키의 PIN과 터치를 두 번 요청합니다."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Windows asks for your key's PIN in its own window."
+msgstr "Windows에서 자체 창을 통해 키의 PIN을 요청합니다."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Windows Hello"
@@ -7414,6 +7675,18 @@ msgstr "이 보관함은 키로만 잠금 해제됩니다. 모든 키를 분실�
 msgid "Your account stays. To delete it, use the account page."
 msgstr "계정은 유지됩니다. 계정을 삭제하려면 계정 페이지를 이용하세요."
 
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Your app store keeps Bramble up to date."
+msgstr "앱 스토어가 Bramble을 최신 상태로 유지합니다."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Your App Store subscription keeps charging until you cancel it."
+msgstr "App Store 구독은 취소할 때까지 계속 청구됩니다."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Your App Store subscription pays for another account. Sign in with its number to use it here."
+msgstr "이 App Store 구독은 다른 계정에 적용되어 있습니다. 여기서 사용하려면 해당 계정 번호로 로그인해 주십시오."
+
 #: packages/core/src/hooks/useVault.tsx
 msgid "Your attachments weren't sent. They're still here, and in your backups."
 msgstr "첨부 파일이 전송되지 않았습니다. 첨부 파일은 여기와 백업에 그대로 남아 있습니다."
@@ -7503,6 +7776,10 @@ msgstr "얼굴 또는 지문 설정이 변경되었습니다. 마스터 비밀�
 msgid "Your home folder's path is too long for the agent's socket."
 msgstr "에이전트 소켓에 사용하기에는 홈 폴더 경로가 너무 깁니다."
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Your image"
+msgstr "내 이미지"
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Your iPhone asks for your key's PIN and a tap, twice."
 msgstr "iPhone이 키의 PIN과 탭을 두 번 요청합니다."
@@ -7559,6 +7836,10 @@ msgstr "다른 기기에서 여전히 이전 마스터 비밀번호를 사용 �
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Your recovery code stops working. A new one is shown once, right after, and you will need to save it."
 #~ msgstr "복구 코드가 더 이상 작동하지 않게 됩니다. 새 코드는 그 직후에 한 번만 표시되며 저장해야 합니다."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Your subscription is on this account."
+msgstr "구독이 이 계정에 적용되어 있습니다."
 
 #: packages/core/src/app/screens/VaultHome/EmptyVault.tsx
 msgid "Your vault is empty"

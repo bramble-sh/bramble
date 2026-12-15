@@ -1,0 +1,30 @@
+---
+import Lightbox from "./Lightbox.astro";
+import ScreenshotThumb from "./ScreenshotThumb.astro";
+
+// Rows of screenshots, each row at one height, stacked on phones, each shot opening full size.
+interface Props {
+	rows: { img: ImageMetadata; alt: string; label: string }[][];
+}
+
+const { rows } = Astro.props;
+// Columns as wide as each shot's aspect ratio make every shot in a row the same height.
+const cols = (row: Props["rows"][number]) =>
+	row.map((s) => `${(s.img.width / s.img.height).toFixed(3)}fr`).join(" ");
+---
+
+<div class="grid gap-6">
+	{
+		rows.map((row) => (
+			<div class="grid items-end gap-4 sm:grid-cols-(--cols)" style={`--cols:${cols(row)}`}>
+				{row.map((s) => (
+					<figure class="m-0 min-w-0">
+						<ScreenshotThumb img={s.img} alt={s.alt} caption={s.label} height={800} class="h-auto w-full" />
+						<figcaption class="mt-2 text-center text-sm text-muted-foreground">{s.label}</figcaption>
+					</figure>
+				))}
+			</div>
+		))
+	}
+</div>
+<Lightbox />

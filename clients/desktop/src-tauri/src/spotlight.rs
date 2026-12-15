@@ -22,10 +22,18 @@ use crate::{lifetime, storage, storage::ops};
 /// under the user mid-keystroke.
 static ANCHOR: Mutex<Option<(f64, f64)>> = Mutex::new(None);
 
-/// The search row and the hint bar that is always under it (`h-16` + `h-11` in spotlight.tsx):
-/// the panel with nothing typed. Kept in step with those classes by hand: set lower, the panel
-/// opens clipped, since the webview only asks to resize when its content changes size.
+/// The search row and the hint bar that is always under it (`h-16` + `h-11` in spotlight.tsx) at
+/// the default text size: the panel with nothing typed, until the webview has measured it.
 const COLLAPSED_HEIGHT: f64 = 108.0;
+
+/// The panel with nothing typed, as the webview last measured it. Text size scales the rows, so
+/// no constant holds. Opening sets this rather than waiting to be told: the webview only reports
+/// a change in its content's size, and a field that was already empty does not change.
+static COLLAPSED: Mutex<f64> = Mutex::new(COLLAPSED_HEIGHT);
+
+/// Below this a reported height is a measuring fault, not a panel: the search row alone is 48 at
+/// the smallest text size.
+const MIN_HEIGHT: f64 = 40.0;
 
 /// Never let the panel outgrow this, however many results match.
 const MAX_HEIGHT: f64 = 460.0;
@@ -191,7 +199,8 @@ pub fn toggle(app: &AppHandle) {
     if let Ok(scale) = window.scale_factor() {
         if let Ok(size) = window.inner_size() {
             let width = size.to_logical::<f64>(scale).width;
-            let _ = window.set_size(LogicalSize::new(width, COLLAPSED_HEIGHT));
+            let height = *COLLAPSED.lock().unwrap();
+            let _ = window.set_size(LogicalSize::new(width, height));
         }
     }
     position(app, &window);
@@ -280,11 +289,14 @@ pub fn spotlight_open_entry(app: AppHandle, id: String) {
 }
 
 #[tauri::command]
-pub fn spotlight_set_height(app: AppHandle, height: f64) {
+pub fn spotlight_set_height(app: AppHandle, height: f64, collapsed: bool) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
     };
-    let target = height.clamp(COLLAPSED_HEIGHT, MAX_HEIGHT);
+    let target = height.clamp(MIN_HEIGHT, MAX_HEIGHT);
+    if collapsed {
+        *COLLAPSED.lock().unwrap() = target;
+    }
     let Ok(scale) = window.scale_factor() else {
         return;
     };

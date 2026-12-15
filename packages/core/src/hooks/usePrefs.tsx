@@ -18,6 +18,7 @@ import { DEFAULT_SEARCH, isSortKey, type SortKey } from "../app/screens/VaultHom
 import { normalizeSupportAskState, type SupportAskState } from "../app/support-ask";
 import { normalizeWhatsNewState, PREF_WHATS_NEW, type WhatsNewState } from "../app/whats-new";
 import { usePlatform } from "../context/PlatformContext";
+import { PREF_ICON_FETCH } from "../entry-icons/fetch-queue";
 import {
 	MAILBOX_ACCOUNT_PREF_KEY,
 	MAILBOX_OFF_PREF_KEY,
@@ -143,8 +144,8 @@ export const PREF_SCREEN_CAPTURE_BLOCKED = "pref.screenCaptureBlocked";
 export const PREF_SCRUB_FILE_METADATA = "pref.scrubFileMetadata";
 
 export const DEFAULT_AUTOLOCK_MINUTES = 15;
-// Off by default: the breach check is the app's only network egress (k-anonymous
-// SHA-1 prefix to HIBP), so we don't opt users in silently.
+// Off by default: the breach check reaches a service (k-anonymous SHA-1 prefix to HIBP), so we
+// don't opt users in silently.
 const DEFAULT_BREACH_CHECK = false;
 export const DEFAULT_CLIPBOARD_SECONDS = 30;
 
@@ -177,6 +178,9 @@ const DEFAULT_SCRUB_FILE_METADATA = true;
 export interface Prefs {
 	autoLockMinutes: number;
 	breachCheckEnabled: boolean;
+	/** Fetch a site's icon from the site when a login for it is saved. Device-scoped, off by
+	 *  default, and only where `CAPABILITIES.iconFetch` is on. See docs/entry-icons.md. */
+	iconFetchEnabled: boolean;
 	clipboardClearSeconds: number;
 	offerToSave: boolean;
 	// Extension: show the in-page autofill dropdown at all.
@@ -243,6 +247,7 @@ export interface Prefs {
 const META_KEYS: Record<keyof Prefs, string> = {
 	autoLockMinutes: PREF_AUTOLOCK_MINUTES,
 	breachCheckEnabled: PREF_BREACH_CHECK,
+	iconFetchEnabled: PREF_ICON_FETCH,
 	clipboardClearSeconds: PREF_CLIPBOARD_SECONDS,
 	offerToSave: PREF_OFFER_TO_SAVE,
 	autofillEnabled: PREF_AUTOFILL_ENABLED,
@@ -302,6 +307,7 @@ type PrefScope = "device" | "vault" | "synced";
 const PREF_SCOPE: Record<keyof Prefs, PrefScope> = {
 	autoLockMinutes: "device",
 	breachCheckEnabled: "device",
+	iconFetchEnabled: "device",
 	clipboardClearSeconds: "device",
 	offerToSave: "device",
 	autofillEnabled: "device",
@@ -392,6 +398,7 @@ export const PER_VAULT_PREF_KEYS = VAULT_SCOPED.map((k) => META_KEYS[k]);
 const DEFAULT_PREFS: Prefs = {
 	autoLockMinutes: DEFAULT_AUTOLOCK_MINUTES,
 	breachCheckEnabled: DEFAULT_BREACH_CHECK,
+	iconFetchEnabled: false,
 	clipboardClearSeconds: DEFAULT_CLIPBOARD_SECONDS,
 	offerToSave: DEFAULT_OFFER_TO_SAVE,
 	autofillEnabled: DEFAULT_AUTOFILL_ENABLED,
@@ -553,6 +560,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 				sc,
 				aa,
 				ab,
+				ic,
 			] = await Promise.all([
 				storage.getMeta<number>(PREF_AUTOLOCK_MINUTES),
 				storage.getMeta<boolean>(PREF_BREACH_CHECK),
@@ -593,6 +601,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 				storage.getMeta<boolean>(PREF_SCREEN_CAPTURE_BLOCKED),
 				storage.getMeta<unknown>(PREF_AUTOFILL_TRIGGER),
 				storage.getMeta<unknown>(PREF_AUTOFILL_DENSITY),
+				storage.getMeta<boolean>(PREF_ICON_FETCH),
 			]);
 			if (cancelled) return;
 			// One `now` for the read: a fresh install's clock starts here rather than at whichever
@@ -605,6 +614,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 				...prev,
 				autoLockMinutes: typeof a === "number" ? a : DEFAULT_AUTOLOCK_MINUTES,
 				breachCheckEnabled: typeof b === "boolean" ? b : DEFAULT_BREACH_CHECK,
+				iconFetchEnabled: ic === true,
 				clipboardClearSeconds: typeof c === "number" ? c : DEFAULT_CLIPBOARD_SECONDS,
 				offerToSave: typeof d === "boolean" ? d : DEFAULT_OFFER_TO_SAVE,
 				autofillEnabled: typeof e === "boolean" ? e : DEFAULT_AUTOFILL_ENABLED,

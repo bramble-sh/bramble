@@ -2,9 +2,12 @@ import type { Frame, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
 	createVault,
+	enableEntryIcons,
 	enableIdentities,
+	extensionSees,
 	lock,
 	openPopup,
+	pickerStillUp,
 	STRONG_PW,
 	seedExampleCard,
 	seedExampleLogin,
@@ -194,12 +197,23 @@ async function openPickerIframe(page: Page, field: string): Promise<Frame> {
 		await page.locator(field).click();
 		expect(pickerFrame(page)).toBeDefined();
 	}).toPass({ timeout: 20_000 });
-	// Outlive the readiness timeout, then confirm the frame is still the renderer.
-	await page.waitForTimeout(1200);
-	const frame = pickerFrame(page);
-	expect(frame, "the iframe renderer was torn down; the shadow fallback took over").toBeDefined();
+	// The frame is sent its rows only once it has reported ready, and that report is what stops the
+	// switch to the shadow fallback: drawn rows mean the frame stays the renderer.
+	const frame = pickerFrame(page)!;
+	await expect(frame.locator(".tp-list")).toBeAttached({ timeout: 10_000 });
+	expect(pickerFrame(page), "the iframe renderer was torn down").toBe(frame);
 	await expect(page.locator("#bramble-autofill-dropdown")).toHaveCount(0);
-	return frame!;
+	return frame;
+}
+
+/** Counts the fills `selector` takes from here on: each one ends in one `change`. */
+async function countFills(page: Page, selector: string): Promise<() => Promise<number>> {
+	await page.locator(selector).evaluate((el) => {
+		(el as unknown as { __fills: number }).__fills = 0;
+		el.addEventListener("change", () => (el as unknown as { __fills: number }).__fills++);
+	});
+	return () =>
+		page.locator(selector).evaluate((el) => (el as unknown as { __fills: number }).__fills);
 }
 
 test("renders the match inside the iframe, and fills from it", async ({ context, extensionId }) => {
@@ -224,6 +238,7 @@ test("renders the match inside the iframe, and fills from it", async ({ context,
 	});
 
 	// Picking it fills the page (UI_PICK back through the bridge).
+	await waitOutPickerClickGuard(page, frame);
 	await row.click();
 	await expect(page.locator("#user")).toHaveValue("alice@example.com", { timeout: 10_000 });
 	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01");
@@ -251,6 +266,7 @@ test("offers the saved login on a login form that claims new-password", async ({
 	await expect(row).toContainText("alice@example.com");
 	await expect(frame.locator("[data-tp-suggest]")).toHaveCount(0);
 
+	await waitOutPickerClickGuard(page, frame);
 	await row.click();
 	await expect(page.locator("#password")).toHaveValue("s3cr3t-pw-01", { timeout: 10_000 });
 	await expect(page.locator("#accessCode")).toHaveValue("alice@example.com");
@@ -278,6 +294,7 @@ test("fills the displayed tab of a payment modal, not its hidden twin", async ({
 
 	const row = frame.locator("[data-entry-id]");
 	await expect(row).toBeVisible({ timeout: 10_000 });
+	await waitOutPickerClickGuard(page, frame);
 	await row.click();
 
 	await expect(page.locator("#numCC")).toHaveValue("4242424242424242", { timeout: 10_000 });
@@ -293,6 +310,52 @@ test("fills the displayed tab of a payment modal, not its hidden twin", async ({
 	// And the field is still a card field afterwards, so the picker comes back.
 	await page.locator("#nameCC").click();
 	await openPickerIframe(page, "#numCC");
+});
+
+// The built-in icons are drawn from a sheet among the extension's assets that isn't web-accessible:
+// the iframe, an extension document, loads it, and the page can't, so it can't tell Bramble is
+// installed by asking for it. See docs/entry-icons.md.
+test("shows a card's network icon, from a sheet the page can't load", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await enableEntryIcons(popup);
+	await openPopup(popup, extensionId);
+	await seedExampleCard(popup);
+	await popup.close();
+
+	const page = await context.newPage();
+	await serve(page, PAYMENT_MODAL);
+	await page.goto("https://example.com/pay");
+
+	const frame = await openPickerIframe(page, "#numCC");
+	const icon = frame.locator("[data-entry-id] .tp-site-icon");
+	await expect(icon).toBeVisible({ timeout: 10_000 });
+	await expect(frame.locator("[data-entry-id] .tp-ic")).toHaveCount(0);
+
+	const sheet = await icon.evaluate((el) => {
+		const url = getComputedStyle(el).backgroundImage.match(/url\("(.*)"\)/)?.[1] ?? "";
+		return new Promise<{ url: string; width: number }>((resolve) => {
+			const img = new Image();
+			img.onload = () => resolve({ url, width: img.naturalWidth });
+			img.onerror = () => resolve({ url, width: -1 });
+			img.src = url;
+		});
+	});
+	expect(sheet.url).toMatch(/^chrome-extension:\/\/[a-p]{32}\/assets\/sprite-[\w-]+\.webp$/);
+	expect(sheet.width).toBeGreaterThan(64);
+
+	const fromPage = await page.evaluate(
+		(url) =>
+			fetch(url).then(
+				(r) => r.status,
+				() => "blocked",
+			),
+		sheet.url,
+	);
+	expect(fromPage).toBe("blocked");
 });
 
 test("keyboard nav drives the iframe: Down highlights, Enter fills, Escape dismisses", async ({
@@ -359,6 +422,7 @@ test("a page cannot drive the picker: it shares the window, not the port", async
 	const page = await context.newPage();
 	await serve(page, HOSTILE_LOGIN);
 	await page.goto("https://example.com/");
+	const fills = await countFills(page, "#user");
 
 	// No click: script focus is a trusted focusin, and it opens the picker.
 	await expect(async () => {
@@ -372,9 +436,19 @@ test("a page cannot drive the picker: it shares the window, not the port", async
 		.poll(() => page.evaluate(() => (window as unknown as { __drove: number }).__drove))
 		.toBeGreaterThan(0);
 
-	await page.waitForTimeout(1500);
+	// The page's script heard the frame first and took its port, so the frame never answered the
+	// extension and is swapped for the shadow menu once its ready report is overdue. Nothing the
+	// page sent through it can come back after that.
+	await expect(page.locator("#bramble-autofill-dropdown")).toHaveCount(1);
+	await expect(page.locator('div[id^="tp-"]')).toHaveCount(0);
 	await expect(page.locator("#user")).toHaveValue("");
 	await expect(page.locator("#pass")).toHaveValue("");
+
+	// The user's own keys still fill, and that is the only fill.
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Enter");
+	await expect(page.locator("#user")).toHaveValue("alice@example.com", { timeout: 10_000 });
+	expect(await fills()).toBe(1);
 });
 
 test("a click through a pointer-events: none decoy does not fill; the keyboard still does", async ({
@@ -395,18 +469,23 @@ test("a click through a pointer-events: none decoy does not fill; the keyboard s
 	const frame = await openPickerIframe(page, "#user");
 	const row = frame.locator("[data-entry-id]");
 	await expect(row).toBeVisible({ timeout: 10_000 });
+	const host = page.locator('div[id^="tp-"]');
+	// Up long enough that only the decoy can refuse the click.
+	await waitOutPickerClickGuard(page, frame);
 	await page.evaluate(() => {
 		const decoy = document.createElement("div");
 		decoy.style.cssText =
 			"position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgba(255,255,255,0.6)";
 		document.body.appendChild(decoy);
 	});
-	await page.waitForTimeout(600);
+	await extensionSees(frame, false);
 
+	// Handled by the time the click returns: refused as covered, it says to use the keyboard and
+	// the menu stays up.
 	await row.click();
-	await page.waitForTimeout(500);
-	await expect(page.locator("#user")).toHaveValue("");
 	await expect(frame.locator(".tp-hint")).toBeVisible();
+	expect(await pickerStillUp(host)).toBe(true);
+	await expect(page.locator("#user")).toHaveValue("");
 
 	await page.keyboard.press("ArrowDown");
 	await page.keyboard.press("Enter");
@@ -469,11 +548,12 @@ test("keeps the picker up when focus leaves the page rather than moving within i
 	const frame = await openPickerIframe(page, "#user");
 	await expect(frame.locator("[data-entry-id]")).toBeVisible({ timeout: 10_000 });
 
+	// The dismissal is decided as focus leaves, so the picker is still up once the blur returns.
 	await page.evaluate(() => (document.getElementById("user") as HTMLElement).blur());
-	await page.waitForTimeout(1000);
-	await expect.poll(() => hostDisplay(page)).not.toBe("none");
+	expect(await pickerStillUp(page.locator('div[id^="tp-"]'))).toBe(true);
 
 	// Still the live picker, not a leftover: it fills.
+	await waitOutPickerClickGuard(page, frame);
 	await frame.locator("[data-entry-id]").click();
 	await expect(page.locator("#user")).toHaveValue("alice@example.com", { timeout: 10_000 });
 	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01");
@@ -608,6 +688,7 @@ test("a page cannot drive an identity menu or make up a pick", async ({ context,
 	const page = await context.newPage();
 	await serve(page, HOSTILE_CONTACT);
 	await page.goto("https://example.com/");
+	const fills = await countFills(page, "#e");
 	await expect(async () => {
 		await page.evaluate(() => {
 			(document.activeElement as HTMLElement | null)?.blur();
@@ -619,8 +700,17 @@ test("a page cannot drive an identity menu or make up a pick", async ({ context,
 		.poll(() => page.evaluate(() => (window as unknown as { __drove: number }).__drove))
 		.toBeGreaterThan(0);
 
-	await page.waitForTimeout(1500);
+	// As with a login: the page took the frame's port, so the frame gives way to the shadow menu,
+	// and nothing the page sent through it can come back after that.
+	await expect(page.locator("#bramble-autofill-dropdown")).toHaveCount(1);
+	await expect(page.locator('div[id^="tp-"]')).toHaveCount(0);
 	for (const id of ["#f", "#l", "#e", "#t"]) await expect(page.locator(id)).toHaveValue("");
+
+	// The user's own keys still fill, and that is the only fill.
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Enter");
+	await expect(page.locator("#e")).toHaveValue("jane@example.com", { timeout: 10_000 });
+	expect(await fills()).toBe(1);
 });
 
 test("a click through a decoy fills no identity; the keyboard still does", async ({
@@ -638,18 +728,23 @@ test("a click through a decoy fills no identity; the keyboard still does", async
 	const frame = await openPickerIframe(page, "#f");
 	const row = frame.locator("[data-entry-id]");
 	await expect(row).toBeVisible({ timeout: 10_000 });
+	const host = page.locator('div[id^="tp-"]');
+	// Up long enough that only the decoy can refuse the click.
+	await waitOutPickerClickGuard(page, frame);
 	await page.evaluate(() => {
 		const decoy = document.createElement("div");
 		decoy.style.cssText =
 			"position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgba(255,255,255,0.6)";
 		document.body.appendChild(decoy);
 	});
-	await page.waitForTimeout(600);
+	await extensionSees(frame, false);
 
+	// Handled by the time the click returns: refused as covered, it says to use the keyboard and
+	// the menu stays up.
 	await row.click();
-	await page.waitForTimeout(500);
-	await expect(page.locator("#f")).toHaveValue("");
 	await expect(frame.locator(".tp-hint")).toBeVisible();
+	expect(await pickerStillUp(host)).toBe(true);
+	await expect(page.locator("#f")).toHaveValue("");
 
 	await page.keyboard.press("ArrowDown");
 	await page.keyboard.press("Enter");

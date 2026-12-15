@@ -1,5 +1,6 @@
 import { rmSync } from "node:fs";
 import { type BrowserContext, test as base, chromium, type Page } from "@playwright/test";
+import { BLOB_TICK_MS, REBROADCAST_MS } from "../../packages/core/src/sync/transport/sync-timing";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { popupUrl, toAppHeader } from "../extension/helpers";
 
@@ -39,6 +40,157 @@ export async function relayedBytes(): Promise<number> {
 	return stats.eventBytes;
 }
 
+/** How many other sockets the relay passed event `id` to; null until it has seen it. */
+export async function relayFanout(id: string): Promise<number | null> {
+	const url = `${RELAY_URL.replace(/^ws/, "http").replace(/\/?$/, "/stats")}?event=${id}`;
+	const stats = (await (await fetch(url)).json()) as { fanout?: number | null };
+	return stats.fanout ?? null;
+}
+
+/** One message the phone sent or got: over the data channel to another device, or as a frame on
+ *  the relay's socket. `id` is the event's, for an event it published. */
+interface WireFrame {
+	via: "dc" | "ws";
+	dir: ">" | "<";
+	bytes: number;
+	head: string;
+	id?: string;
+}
+
+/** Records the phone's sync traffic from before its page loads, in `window.__wire`. */
+function recordWire(context: BrowserContext): Promise<void> {
+	return context.addInitScript(() => {
+		const wire: WireFrame[] = [];
+		(window as unknown as { __wire: WireFrame[] }).__wire = wire;
+		const size = (d: unknown) =>
+			typeof d === "string"
+				? d.length
+				: d instanceof ArrayBuffer
+					? d.byteLength
+					: ArrayBuffer.isView(d)
+						? d.byteLength
+						: d instanceof Blob
+							? d.size
+							: 0;
+		const note = (via: WireFrame["via"], dir: WireFrame["dir"], d: unknown) => {
+			const head = typeof d === "string" ? d.slice(0, 12) : "";
+			const frame: WireFrame = { via, dir, bytes: size(d), head };
+			if (via === "ws" && dir === ">" && head.startsWith('["EVENT"')) {
+				try {
+					frame.id = JSON.parse(d as string)[1].id;
+				} catch {}
+			}
+			wire.push(frame);
+		};
+		const dcSend = RTCDataChannel.prototype.send;
+		RTCDataChannel.prototype.send = function (this: RTCDataChannel, d: never) {
+			note("dc", ">", d);
+			return dcSend.call(this, d);
+		};
+		const hear = (ch: RTCDataChannel) =>
+			ch.addEventListener("message", (e) => note("dc", "<", e.data));
+		const Peer = window.RTCPeerConnection;
+		if (Peer) {
+			const open = Peer.prototype.createDataChannel;
+			Peer.prototype.createDataChannel = function (this: RTCPeerConnection, ...a: never[]) {
+				const ch = open.apply(this, a);
+				hear(ch);
+				return ch;
+			};
+			const Heard = function (this: unknown, ...a: never[]) {
+				const pc = new Peer(...a);
+				pc.addEventListener("datachannel", (e) => hear(e.channel));
+				return pc;
+			} as unknown as typeof RTCPeerConnection;
+			Heard.prototype = Peer.prototype;
+			Object.setPrototypeOf(Heard, Peer);
+			window.RTCPeerConnection = Heard;
+		}
+		const wsSend = WebSocket.prototype.send;
+		WebSocket.prototype.send = function (this: WebSocket, d: never) {
+			note("ws", ">", d);
+			return wsSend.call(this, d);
+		};
+		const Socket = window.WebSocket;
+		const Heard = function (this: unknown, ...a: never[]) {
+			const ws = new Socket(...a);
+			ws.addEventListener("message", (e) => note("ws", "<", e.data));
+			return ws;
+		} as unknown as typeof WebSocket;
+		Heard.prototype = Socket.prototype;
+		Object.setPrototypeOf(Heard, Socket);
+		window.WebSocket = Heard;
+	});
+}
+
+/** How far the phone's recorded traffic has got: pass it to the waits below as their start. */
+export function wireMark(page: Page): Promise<number> {
+	return page.evaluate(() => (window as unknown as { __wire: unknown[] }).__wire.length);
+}
+
+/** The phone's traffic since `mark`. */
+function wireSince(page: Page, mark: number): Promise<WireFrame[]> {
+	return page.evaluate(
+		(from) => (window as unknown as { __wire: WireFrame[] }).__wire.slice(from),
+		mark,
+	);
+}
+
+const isEvent = (f: WireFrame) => f.via === "dc" || f.head.startsWith('["EVENT"');
+/** A message carries something (an envelope, a receipt) when it is over 32 bytes on the data
+ *  channel, or a relay event over 1,500. A heartbeat is 24 bytes there, or a relay event of ~690. */
+const isNews = (f: WireFrame) => isEvent(f) && f.bytes > (f.via === "dc" ? 32 : 1500);
+const isBeat = (f: WireFrame) => isEvent(f) && !isNews(f);
+
+/** Resolves once the phone and the device it syncs with have nothing left to tell each other.
+ *  A device sends a heartbeat only when its envelope for the other hasn't changed, so two each way
+ *  since the last message that carried something (the first may be a receipt) means both are
+ *  done. */
+export async function syncSettled(page: Page, mark = 0): Promise<void> {
+	await expect
+		.poll(
+			async () => {
+				const wire = await wireSince(page, mark);
+				const after = wire.slice(wire.findLastIndex(isNews) + 1).filter(isBeat);
+				return (
+					after.filter((f) => f.dir === ">").length >= 2 &&
+					after.filter((f) => f.dir === "<").length >= 2
+				);
+			},
+			{ timeout: 60_000, message: "the phone and its peer never settled into heartbeats" },
+		)
+		.toBe(true);
+}
+
+/** Resolves once the phone has sent something since `mark`: its envelope for a change it made. */
+export async function phoneSentNews(page: Page, mark: number): Promise<void> {
+	await expect
+		.poll(async () => (await wireSince(page, mark)).some((f) => f.dir === ">" && isNews(f)), {
+			timeout: 30_000,
+			message: "the phone never sent its change",
+		})
+		.toBe(true);
+}
+
+/** Resolves once `ticks` of the phone's sync clock have passed since `mark`, counted by the
+ *  heartbeats it sent: the app's time, not the test's. */
+export async function phoneTicks(page: Page, mark: number, ticks: number): Promise<void> {
+	await expect
+		.poll(
+			async () => (await wireSince(page, mark)).filter((f) => f.dir === ">" && isBeat(f)).length,
+			{ timeout: ticks * REBROADCAST_MS * 3, message: `the phone never ticked ${ticks} times` },
+		)
+		.toBeGreaterThanOrEqual(ticks);
+}
+
+/** The ids of the events the phone has published to the relay since `mark`. */
+export async function phoneEvents(page: Page, mark: number): Promise<string[]> {
+	return (await wireSince(page, mark)).flatMap((f) => (f.dir === ">" && f.id ? [f.id] : []));
+}
+
+/** Roster-sync ticks in one blob-sync tick: a file announcement or pull rides each of these. */
+export const TICKS_PER_BLOB_TICK = Math.ceil(BLOB_TICK_MS / REBROADCAST_MS);
+
 /** Master password shared by both peers' vaults (the joiner must prove the same one). */
 export const PW = "Zx9-mQ2-vLp7-wK4-tR8";
 
@@ -59,6 +211,7 @@ export interface Peer {
 async function launchMobilePeer(): Promise<Peer> {
 	const browser = await chromium.launch();
 	const context = await browser.newContext({ viewport: PHONE_SIZE });
+	await recordWire(context);
 	const page = await context.newPage();
 	await page.goto(MOBILE_URL, { waitUntil: "domcontentloaded" });
 	await page.locator("#root").waitFor();
@@ -81,18 +234,20 @@ async function launchExtensionPeer(): Promise<Peer & { profileDir: string }> {
 	return { context, page, extensionId, profileDir };
 }
 
+type ExtensionPeer = Peer & { extensionId: string; profileDir: string };
+
 /** One extension peer for the life of a test, in a profile of its own. */
-async function useExtensionPeer(use: (peer: Peer & { extensionId: string }) => Promise<void>) {
+async function useExtensionPeer(use: (peer: ExtensionPeer) => Promise<void>) {
 	const peer = await launchExtensionPeer();
-	await use(peer as Peer & { extensionId: string });
+	await use(peer as ExtensionPeer);
 	await peer.context.close();
 	rmSync(peer.profileDir, { recursive: true, force: true });
 }
 
 export const test = base.extend<{
-	ext: Peer & { extensionId: string };
+	ext: ExtensionPeer;
 	/** A second browser, for the tests that pair two extensions rather than one and a phone. */
-	ext2: Peer & { extensionId: string };
+	ext2: ExtensionPeer;
 	mobile: Peer;
 }>({
 	// biome-ignore lint/correctness/noEmptyPattern: Playwright requires the fixtures destructuring param.

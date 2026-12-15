@@ -16,6 +16,7 @@ import { passwordGroups } from "../../vault/password-reuse";
 import { allTags } from "../../vault/tags";
 import { useToast } from "../components/ui/toast";
 import { VaultListCard } from "../components/VaultListCard";
+import { useAppStoreTransactions } from "../hooks/useAppStore";
 import { useAppUpdate } from "../hooks/useAppUpdate";
 import { useCardSlot } from "../hooks/useCardSlot";
 import { useDefaultPasswordManager } from "../hooks/useDefaultPasswordManager";
@@ -139,6 +140,8 @@ export function VaultHomeRoute({ currentId }: { currentId?: string } = {}) {
 	const whatsNew = useWhatsNew();
 	const slot = useCardSlot();
 	const mailboxExpiry = useMailboxExpiry();
+	// iOS: App Store payments StoreKit still holds, to billing (docs/mailbox-app-store.md).
+	useAppStoreTransactions();
 	const waiting = useWaitingDevice();
 	// Asking for a master password the vault doesn't have would lead nowhere.
 	const waitingDevice = waiting && "self" in waiting && !hasPasswordSlot ? null : waiting;

@@ -55,6 +55,11 @@ enum AppGroupHandoff {
 		update(queue) { $0.filter { !ivs.contains($0["iv"] ?? "") } }
 	}
 
+	/// Replace each record with what `transform` makes of it, in one locked step.
+	static func rewrite(_ queue: Queue, _ transform: ([Record]) -> [Record]) {
+		update(queue, transform)
+	}
+
 	/// Put back records the app couldn't decrypt (another vault's), ahead of any appended since.
 	static func restore(_ keep: [Record], to queue: Queue) {
 		guard !keep.isEmpty else { return }

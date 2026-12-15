@@ -8,10 +8,10 @@ import { Button, buttonClasses } from "./ui/button";
 import { InlineConfirm } from "./ui/inline-confirm";
 
 /**
- * The hosted mailbox's paid time is ending or has ended, styled like SupportCard. On iOS it states
- * the date and offers no way to buy. With auto-renew on it says when and for how much it renews
- * instead, and with a card that failed, what happens next. See docs/mailbox-service.md, "The
- * paid-time card" and "Auto-renew".
+ * The hosted mailbox's paid time is ending or has ended, styled like SupportCard. On iOS it offers
+ * the App Store subscription, from the Mailbox page. With card auto-renew on it says when and for
+ * how much it renews instead, and with a card that failed, what happens next. See
+ * docs/mailbox-service.md, "The paid-time card" and "Auto-renew", and docs/mailbox-app-store.md.
  */
 export function MailboxExpiryCard({
 	expiry,
@@ -102,6 +102,15 @@ export function MailboxExpiryCard({
 				)}
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
+				{expiry.appStore && !stopping && (
+					<Button variant="primary" size="sm" onClick={expiry.appStore.run}>
+						{expiry.appStore.action === "manage" ? (
+							<Trans>Manage subscription</Trans>
+						) : (
+							<Trans>Subscribe</Trans>
+						)}
+					</Button>
+				)}
 				{/* An anchor: the extension opens it in a new tab, the apps in the browser. */}
 				{expiry.buyUrl && !stopping && (
 					<a

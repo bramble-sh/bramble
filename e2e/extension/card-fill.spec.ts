@@ -1,11 +1,13 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+	contentScriptCaughtUp,
 	createVault,
 	openPopup,
 	seedExampleCard,
 	seedSecondCard,
 	waitOutPickerClickGuard,
+	watchContentScript,
 } from "./helpers";
 
 // Card fill on an ordinary same-document checkout, as opposed to the hosted-fields iframe case
@@ -151,9 +153,8 @@ test("never fills a card box the form has hidden", async ({ context, extensionId
 	const box = await openPickerOn(page, "#pan");
 	await clickRow(page, box, 0);
 
+	// A card fill writes every box in one go: with the number in, it has passed the code box by.
 	await expect.poll(() => page.locator("#pan").inputValue()).toBe("4242424242424242");
-	// Give any stray write a chance to land before asserting the absence.
-	await page.waitForTimeout(500);
 	expect(await page.locator("#cvc").inputValue()).toBe("");
 });
 
@@ -180,9 +181,10 @@ test("a lone Expiry box is not a card form, until a CVV joins it", async ({
 	await serve(page, PASSPORT);
 	await page.goto("https://example.com/passport");
 
+	await expect(() => watchContentScript(page)).toPass();
 	await page.locator("#exp").click();
-	// A negative about something asynchronous: give the query the round trip it would need.
-	await page.waitForTimeout(2000);
+	// The click's question has been answered and handled: a picker it called for would be up.
+	await contentScriptCaughtUp(page);
 	await expect(page.locator(HOST)).toHaveCount(0);
 
 	// Expiry and CVV together are a card form, and the same box now offers the card.

@@ -1,6 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="af_unlock_title">ভল্ট আনলক করতে আপনার মাস্টার পাসওয়ার্ড দিন</string>
+    <string name="af_unlock_subtitle">এগিয়ে যেতে আপনার ভল্ট আনলক করুন</string>
+    <string name="af_vault_switch">%1$s, একটি ভিন্ন ভল্ট বেছে নিন</string>
+    <string name="af_vault_label">ভল্ট: %1$s</string>
     <string name="af_unlock_biometrics">বায়োমেট্রিক্স দিয়ে আনলক করুন</string>
     <string name="af_master_password">মাস্টার পাসওয়ার্ড</string>
     <string name="af_unlock_vault">ভল্ট আনলক করুন</string>

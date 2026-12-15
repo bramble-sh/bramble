@@ -3,14 +3,19 @@ import { expect, test } from "./fixtures";
 import {
 	backgroundWorker,
 	clickCornerAction,
+	clickCornerElement,
 	cornerBox,
 	cornerHas,
 	cornerText,
 	cornerValue,
 	createVault,
+	extensionSees,
 	openPopup,
+	PRESS_MS,
 	pressCornerAction,
 	seedExampleLogin,
+	waitOutCardClickGuard,
+	waitOutCardKeyGuard,
 } from "./helpers";
 
 // "Save as new" on the update-login corner card must add a separate login and leave the saved
@@ -125,6 +130,9 @@ test("a click through a decoy over the card changes nothing; the keyboard still 
 	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
 	await expect.poll(() => hasPendingCapture(context)).toBe(true);
 
+	// Held still long enough that only the decoy can refuse the click.
+	await waitOutCardKeyGuard(page);
+
 	// Painted over the card, so the user aims at it, and clicks pass straight through it to the
 	// button. No hit test sees it; Chromium's IntersectionObserver v2 does.
 	await page.evaluate(() => {
@@ -133,13 +141,88 @@ test("a click through a decoy over the card changes nothing; the keyboard still 
 			"position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgba(255,255,255,0.6)";
 		document.body.appendChild(decoy);
 	});
-	await clickCornerAction(page, "update");
-	await page.waitForTimeout(500);
-	await expect(page.locator(PROMPT)).toHaveCount(1);
+	await extensionSees(page.locator(PROMPT), false);
+	await clickCornerElement(page, '[data-tp-action="update"]');
+	// The click is handled by now. Taken, it would have removed the card; refused as covered, it
+	// says to use the keyboard.
 	expect(await cornerHas(page, ".tp-hint")).toBe(true);
+	await expect(page.locator(PROMPT)).toHaveCount(1);
 	expect(await hasPendingCapture(context)).toBe(true);
 
 	await pressCornerAction(page, "update");
+	await expect(page.locator(PROMPT)).toHaveCount(0);
+	await expect.poll(() => hasPendingCapture(context), { timeout: 10_000 }).toBe(false);
+	await openPopup(popup, extensionId);
+	expect(await readLogin(popup, "Example Login")).toContain("B0b-Second-Account-Pw");
+});
+
+test("a click on a card the page just relaid or slid under the cursor changes nothing", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup, "https://bar.example.com");
+
+	const page = await context.newPage();
+	await serve(page, LOGIN);
+	await page.goto("https://bar.example.com/");
+	await page.locator("#user").fill("alice@example.com");
+	await page.locator("#pass").fill("B0b-Second-Account-Pw");
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
+	await expect.poll(() => hasPendingCapture(context)).toBe(true);
+	// Long enough on screen that only the change below can refuse a click.
+	await waitOutCardClickGuard(page);
+	const centre = (b: { x: number; y: number; width: number; height: number }) => ({
+		x: b.x + b.width / 2,
+		y: b.y + b.height / 2,
+	});
+
+	// The page's direction, inherited through the shadow boundary, swaps the buttons' places while
+	// the card's own box stays put.
+	const before = await cornerBox(page, '[data-tp-action="update"]');
+	await page.evaluate(() => {
+		(document.getElementById("bramble-corner-prompt") as HTMLElement).style.direction = "rtl";
+	});
+	await expect
+		.poll(async () => (await cornerBox(page, '[data-tp-action="update"]')).x)
+		.not.toBe(before.x);
+	const flipped = centre(await cornerBox(page, '[data-tp-action="update"]'));
+	await page.mouse.click(flipped.x, flipped.y);
+	// The click is handled by now, and a taken one removes the card at once.
+	await expect(page.locator(PROMPT)).toHaveCount(1);
+
+	// Slid under the cursor as it arrives, with the page busy so the click lands before a frame.
+	await waitOutCardClickGuard(page);
+	const at = centre(await cornerBox(page, '[data-tp-action="update"]'));
+	await page.evaluate(() => {
+		const host = document.getElementById("bramble-corner-prompt") as HTMLElement;
+		const stall = () => {
+			const until = performance.now() + 150;
+			while (performance.now() < until);
+		};
+		const opts = { once: true, capture: true };
+		window.addEventListener(
+			"mousemove",
+			() => {
+				host.style.transform = "translate(-200px, 150px)";
+				stall();
+			},
+			opts,
+		);
+		window.addEventListener("mousedown", stall, opts);
+	});
+	await page.mouse.click(at.x - 200, at.y + 150);
+	await expect(page.locator(PROMPT)).toHaveCount(1);
+	expect(await hasPendingCapture(context)).toBe(true);
+
+	// Left still, it takes the click, pressed as long as a person presses: the button's own press
+	// effect is not the card moving.
+	await waitOutCardClickGuard(page);
+	const still = centre(await cornerBox(page, '[data-tp-action="update"]'));
+	await page.mouse.click(still.x, still.y, { delay: PRESS_MS });
 	await expect(page.locator(PROMPT)).toHaveCount(0);
 	await expect.poll(() => hasPendingCapture(context), { timeout: 10_000 }).toBe(false);
 	await openPopup(popup, extensionId);

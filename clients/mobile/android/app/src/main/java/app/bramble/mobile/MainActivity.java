@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BiometricVaultPlugin.class);
         registerPlugin(DisplaySettingsPlugin.class);
         registerPlugin(FileSaverPlugin.class);
+        registerPlugin(InstallSourcePlugin.class);
         registerPlugin(NativeCryptoPlugin.class);
         registerPlugin(NativeHttpPlugin.class);
         registerPlugin(ScreenCapturePlugin.class);

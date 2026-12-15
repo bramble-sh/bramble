@@ -1,8 +1,11 @@
 import type { Frame, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+	browserSees,
 	createVault,
 	enableIdentities,
+	extensionSees,
+	framesPass,
 	lock,
 	markCenter,
 	onOrigin,
@@ -10,6 +13,7 @@ import {
 	seedExampleCard,
 	seedExampleLogin,
 	seedIdentity,
+	settledScroll,
 	waitOutPickerClickGuard,
 } from "./helpers";
 
@@ -211,6 +215,60 @@ function hostCount(frame: Frame | Page): Promise<number> {
 	return frame.evaluate(() => document.querySelectorAll('div[id^="tp-"]').length);
 }
 
+/** Pickers of either renderer in a frame's own document: a frame's host, or the shadow menu. */
+function pickersIn(frame: Frame | Page): Promise<number> {
+	return frame.evaluate(
+		() => document.querySelectorAll('div[id^="tp-"], #bramble-autofill-dropdown').length,
+	);
+}
+
+/** Counts the fills the card number field takes from here on: each one ends in one `change`. */
+async function countFills(page: Page): Promise<() => Promise<number>> {
+	await cardFrame(page).evaluate(() => {
+		const w = window as unknown as { __fills: number };
+		w.__fills = 0;
+		document.getElementById("number")?.addEventListener("change", () => w.__fills++);
+	});
+	return () => cardFrame(page).evaluate(() => (window as unknown as { __fills: number }).__fills);
+}
+
+/** Runs `post`, which sends messages into `frame` and then `marker` from the same window, and
+ *  resolves once `frame` has heard the marker. Messages from one window arrive in the order sent,
+ *  and the extension hears each in the same dispatch as the frame's own listener, so by then it
+ *  has heard and handled everything before it. */
+async function untilHeard(
+	frame: Frame,
+	post: (marker: { __heard: string }) => Promise<unknown>,
+): Promise<void> {
+	const marker = { __heard: `${Date.now()}-${Math.random()}` };
+	await frame.evaluate((m) => {
+		addEventListener("message", (e) => {
+			if (e.data?.__heard === m.__heard)
+				(window as unknown as { __heardIt: boolean }).__heardIt = true;
+		});
+	}, marker);
+	await post(marker);
+	await expect
+		.poll(() => frame.evaluate(() => (window as unknown as { __heardIt?: boolean }).__heardIt))
+		.toBe(true);
+}
+
+/** The relayed host's place on the merchant page each time the extension moves it. */
+async function recordHostPlaces(page: Page): Promise<() => Promise<{ x: number; y: number }[]>> {
+	await page.evaluate(() => {
+		const places: { x: number; y: number }[] = [];
+		(window as unknown as { __places: typeof places }).__places = places;
+		const host = document.querySelector<HTMLElement>('div[id^="tp-"]');
+		if (!host) throw new Error("no host");
+		new MutationObserver(() => {
+			const r = host.getBoundingClientRect();
+			places.push({ x: r.x, y: r.y });
+		}).observe(host, { attributes: true, attributeFilter: ["style"] });
+	});
+	return () =>
+		page.evaluate(() => (window as unknown as { __places: { x: number; y: number }[] }).__places);
+}
+
 async function setUp(context: import("@playwright/test").BrowserContext, extensionId: string) {
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
@@ -345,20 +403,31 @@ test("the merchant page cannot forge a pick into the card frame", async ({
 	expect(entryId).toBeTruthy();
 
 	// Impersonate the picker from the merchant page, using that real id.
-	await page.evaluate((id) => {
-		const frame = document.querySelector<HTMLIFrameElement>("#cardframe");
-		for (const message of [
-			{ type: "UI_PICK", entryId: id },
-			{ __tp: "tp-ui-here", relayId: "guessed" },
-			{ type: "RENDER_MATCHES", matches: [{ id, name: "x", secondary: "y" }] },
-		]) {
-			frame?.contentWindow?.postMessage(message, "*");
-		}
-	}, entryId);
+	const fills = await countFills(page);
+	await untilHeard(cardFrame(page), (marker) =>
+		page.evaluate(
+			([id, m]) => {
+				const frame = document.querySelector<HTMLIFrameElement>("#cardframe");
+				for (const message of [
+					{ type: "UI_PICK", entryId: id },
+					{ __tp: "tp-ui-here", relayId: "guessed" },
+					{ type: "RENDER_MATCHES", matches: [{ id, name: "x", secondary: "y" }] },
+					m,
+				]) {
+					frame?.contentWindow?.postMessage(message, "*");
+				}
+			},
+			[entryId, marker] as const,
+		),
+	);
 
-	await page.waitForTimeout(1500);
-	await expect(cardFrame(page).locator("#number")).toHaveValue("");
-	await expect(cardFrame(page).locator("#verification_value")).toHaveValue("");
+	// The picker still fills from the user's own pick, and only from that.
+	await waitOutPickerClickGuard(page, ui);
+	await ui.locator("[data-entry-id]").click();
+	await expect(cardFrame(page).locator("#number")).toHaveValue("4242424242424242", {
+		timeout: 15_000,
+	});
+	expect(await fills()).toBe(1);
 });
 
 // A hostile checkout's own card frame. Its script shares the window our content script listens
@@ -389,17 +458,28 @@ test("a script in the card frame cannot press keys on the relayed picker", async
 	await serve(page, { cardFrameHtml: HOSTILE_CARD_FRAME });
 	await page.goto(`${MERCHANT}/`);
 
-	await openPicker(page);
+	const ui = await openPicker(page);
+	const row = ui.locator("[data-entry-id]");
 	const pagesBefore = context.pages().length;
-	await cardFrame(page).evaluate(() => {
-		const w = window as unknown as { __press(key: string): void };
-		w.__press("ArrowDown");
-		w.__press("Enter");
-	});
+	const fills = await countFills(page);
+	await untilHeard(ui, (marker) =>
+		cardFrame(page).evaluate((m) => {
+			const w = window as unknown as { __press(key: string): void; __ui: Window };
+			w.__press("ArrowDown");
+			w.__press("Enter");
+			w.__ui.postMessage(m, "*");
+		}, marker),
+	);
+	// Heard and refused: its arrow lit nothing.
+	await expect(row).not.toHaveClass(/tp-active/);
 
-	await page.waitForTimeout(1500);
-	await expect(cardFrame(page).locator("#number")).toHaveValue("");
-	await expect(cardFrame(page).locator("#verification_value")).toHaveValue("");
+	// The user's own keys still fill, once.
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Enter");
+	await expect(cardFrame(page).locator("#number")).toHaveValue("4242424242424242", {
+		timeout: 15_000,
+	});
+	expect(await fills()).toBe(1);
 	expect(context.pages()).toHaveLength(pagesBefore);
 });
 
@@ -421,15 +501,27 @@ test("a script in the card frame cannot open the unlock window from the locked r
 		await cardFrame(page).locator("#number").click();
 		expect(uiFrame(page)).toBeDefined();
 	}).toPass({ timeout: 25_000 });
-	await expect(uiFrame(page)!.locator("[data-tp-popout]")).toBeVisible({ timeout: 15_000 });
-	await cardFrame(page).evaluate(() => {
-		const w = window as unknown as { __press(key: string): void };
-		w.__press("ArrowDown");
-		w.__press("Enter");
-	});
+	const ui = uiFrame(page)!;
+	const locked = ui.locator("[data-tp-popout]");
+	await expect(locked).toBeVisible({ timeout: 15_000 });
+	await untilHeard(ui, (marker) =>
+		cardFrame(page).evaluate((m) => {
+			const w = window as unknown as { __press(key: string): void; __ui: Window };
+			w.__press("ArrowDown");
+			w.__press("Enter");
+			w.__ui.postMessage(m, "*");
+		}, marker),
+	);
+	await expect(locked).not.toHaveClass(/tp-active/);
+	const unlockWindows = () => context.pages().filter((p) => p.url().includes("detached=1"));
+	expect(unlockWindows()).toHaveLength(0);
 
-	await page.waitForTimeout(2000);
-	expect(context.pages().filter((p) => p.url().includes("detached=1"))).toHaveLength(0);
+	// The user's own keys open it, once.
+	const opened = context.waitForEvent("page");
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Enter");
+	await expect(await opened).toHaveURL(/detached=1/);
+	expect(unlockWindows()).toHaveLength(1);
 });
 
 test("a script in the card frame that races for the picker's port gets no rows and no fill", async ({
@@ -459,14 +551,14 @@ test("a script in the card frame that races for the picker's port gets no rows a
 		port.postMessage({ type: "UI_KEY", key: "Enter" });
 	});
 
-	await page.waitForTimeout(2500);
+	// The page's own pick comes back to its port, after its rows and keys were handled.
+	const got = () =>
+		cardFrame(page).evaluate(() => (window as unknown as { __got: { type: string }[] }).__got);
+	await expect.poll(async () => (await got()).map((m) => m.type)).toContain("UI_PICK");
 	await expect(cardFrame(page).locator("#number")).toHaveValue("");
 	// Our rows never reached the page's port; only the page's own pick came back to it.
-	const got = await cardFrame(page).evaluate(
-		() => (window as unknown as { __got: { type: string }[] }).__got,
-	);
-	expect(got.map((m) => m.type)).not.toContain("RENDER_MATCHES");
-	expect(JSON.stringify(got)).not.toContain("4242");
+	expect((await got()).map((m) => m.type)).not.toContain("RENDER_MATCHES");
+	expect(JSON.stringify(await got())).not.toContain("4242");
 });
 
 test("a card frame with room is hosted by the top frame too", async ({ context, extensionId }) => {
@@ -506,6 +598,9 @@ test("a click through a decoy over the relayed picker does not fill; the keyboar
 	await page.goto(`${MERCHANT}/`);
 
 	const ui = await openPicker(page);
+	const fills = await countFills(page);
+	// Up long enough that only the decoy can refuse the click.
+	await waitOutPickerClickGuard(page, ui);
 	await page.evaluate(() => {
 		const decoy = document.createElement("div");
 		decoy.id = "decoy";
@@ -513,25 +608,24 @@ test("a click through a decoy over the relayed picker does not fill; the keyboar
 			"position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgba(255,255,255,0.6)";
 		document.body.appendChild(decoy);
 	});
-	await waitOutPickerClickGuard(page);
+	await extensionSees(ui, false);
 
+	// Handled by the time the click returns: refused as covered, it says to use the keyboard.
 	await ui.locator("[data-entry-id]").click();
-	await page.waitForTimeout(500);
-	await expect(cardFrame(page).locator("#number")).toHaveValue("");
 	await expect(ui.locator(".tp-hint")).toBeVisible();
 
 	// Lifted just before a click: the user aimed at what the decoy showed.
 	await page.evaluate(() => document.getElementById("decoy")?.remove());
-	await page.waitForTimeout(250);
+	await browserSees(ui, true);
 	await ui.locator("[data-entry-id]").click();
-	await page.waitForTimeout(500);
-	await expect(cardFrame(page).locator("#number")).toHaveValue("");
 
+	// Neither click filled: the keyboard's fill is the only one.
 	await page.keyboard.press("ArrowDown");
 	await page.keyboard.press("Enter");
 	await expect(cardFrame(page).locator("#number")).toHaveValue("4242424242424242", {
 		timeout: 15_000,
 	});
+	expect(await fills()).toBe(1);
 });
 
 test("keyboard nav drives the relayed picker without moving focus off the field", async ({
@@ -621,9 +715,11 @@ test("survives scrolling without the watchdog tearing the host down", async ({
 	expect(await hostCount(page)).toBe(1);
 
 	await page.mouse.wheel(0, 120);
-	await page.waitForTimeout(600);
 	// Guard against a vacuous pass: if the page never moved, this proves nothing.
-	expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+	await settledScroll(page);
+	// The watchdog runs every frame: these give it a look at the scrolled page.
+	await framesPass(page);
 
 	expect(await hostCount(page)).toBe(1);
 	// And it is still anchored to the field rather than stranded where it started.
@@ -645,12 +741,17 @@ test("degrades to no picker under COEP require-corp on the top frame", async ({
 	await page.goto(`${MERCHANT}/`);
 
 	await cardFrame(page).locator("#number").click();
-	await page.waitForTimeout(3000);
+	// The merchant page puts up a host for the picker, and takes it down when the field's frame
+	// gives up on it. That frame decides about a picker of its own in the same step, before telling
+	// the page, so it has decided by the time the host goes.
+	await expect.poll(() => hostCount(page)).toBe(1);
+	await expect.poll(() => hostCount(page), { timeout: 10_000 }).toBe(0);
 
 	// No rows anywhere, and the card frame did not fall back to drawing a clipped dropdown.
 	const ui = uiFrame(page);
 	if (ui) await expect(ui.locator("[data-entry-id]")).toHaveCount(0);
-	expect(await hostCount(cardFrame(page))).toBe(0);
+	expect(await pickersIn(cardFrame(page))).toBe(0);
+	expect(await pickersIn(page)).toBe(0);
 	await expect(cardFrame(page).locator("#number")).toHaveValue("");
 });
 
@@ -674,7 +775,6 @@ test("anchors correctly when the picker opens on an already-scrolled page", asyn
 
 	// Scroll the field into view BEFORE opening the picker.
 	await page.evaluate(() => window.scrollTo(0, 900));
-	await page.waitForTimeout(200);
 	expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
 
 	const ui = await openPicker(page);
@@ -750,23 +850,24 @@ test("a click just after the relayed picker moves does not fill", async ({
 
 	const ui = await openPicker(page);
 	const row = ui.locator("[data-entry-id]");
-	await waitOutPickerClickGuard(page);
+	const fills = await countFills(page);
+	await waitOutPickerClickGuard(page, ui);
 	await expect.poll(() => cardFrame(page).evaluate(() => !!(window as any).__relayId)).toBe(true);
 
 	await cardFrame(page).evaluate(() =>
 		(window as any).__forgeAnchor({ x: 0, y: 10, width: 200, height: 20 }),
 	);
 	await row.click();
-	await page.waitForTimeout(500);
-	await expect(cardFrame(page).locator("#number")).toHaveValue("");
 	// Refused as early, not as hidden: the browser still vouches for it.
 	await expect(ui.locator(".tp-hint")).toHaveCount(0);
 
-	await waitOutPickerClickGuard(page);
+	// Still for long enough, it takes the click, and that is the only fill.
+	await waitOutPickerClickGuard(page, ui);
 	await row.click();
 	await expect(cardFrame(page).locator("#number")).toHaveValue("4242424242424242", {
 		timeout: 15_000,
 	});
+	expect(await fills()).toBe(1);
 });
 
 test("a frame cannot park the relayed picker outside its own box", async ({
@@ -782,19 +883,26 @@ test("a frame cannot park the relayed picker outside its own box", async ({
 
 	await openPicker(page);
 	await expect.poll(() => cardFrame(page).evaluate(() => !!(window as any).__relayId)).toBe(true);
-	const frame = await page.locator("#cardframe").boundingBox();
+	const frame = (await page.locator("#cardframe").boundingBox())!;
+	const places = await recordHostPlaces(page);
 
 	await cardFrame(page).evaluate(() =>
 		(window as any).__forgeAnchor({ x: 600, y: -280, width: 200, height: 20 }),
 	);
-	await page.waitForTimeout(500);
+	// An anchor inside the frame, sent after it, moves the host, so the one before has been handled.
+	await cardFrame(page).evaluate(() =>
+		(window as any).__forgeAnchor({ x: 40, y: 0, width: 200, height: 20 }),
+	);
+	await expect.poll(async () => (await hostBox(page))!.x).toBeCloseTo(frame.x + 40, 0);
 
-	const host = await hostBox(page);
-	expect(host).not.toBeNull();
-	expect(host!.x).toBeGreaterThanOrEqual(frame!.x - 1);
-	expect(host!.x).toBeLessThan(frame!.x + frame!.width);
-	expect(host!.y).toBeGreaterThanOrEqual(frame!.y);
-	expect(host!.y).toBeLessThanOrEqual(frame!.y + frame!.height + 4);
+	const seen = await places();
+	expect(seen.length).toBeGreaterThan(0);
+	for (const host of seen) {
+		expect(host.x).toBeGreaterThanOrEqual(frame.x - 1);
+		expect(host.x).toBeLessThan(frame.x + frame.width);
+		expect(host.y).toBeGreaterThanOrEqual(frame.y);
+		expect(host.y).toBeLessThanOrEqual(frame.y + frame.height + 4);
+	}
 });
 
 test("another frame on the page cannot move the relayed picker", async ({
@@ -811,15 +919,24 @@ test("another frame on the page cannot move the relayed picker", async ({
 	await openPicker(page);
 	const ad = page.frames().find((f) => onOrigin(f.url(), AD))!;
 	await expect.poll(() => ad.evaluate(() => !!(window as any).__relayId)).toBe(true);
-	const before = await hostBox(page);
+	const before = (await hostBox(page))!;
+	const places = await recordHostPlaces(page);
 
 	await ad.evaluate(() => (window as any).__forgeAnchor({ x: 0, y: 0, width: 300, height: 20 }));
-	await page.waitForTimeout(500);
+	// The field's own frame moves its field after that, and sends its anchor again on the resize
+	// that follows. The host follows it, so the ad's anchor has been handled by then.
+	await cardFrame(page).evaluate(() => {
+		(document.getElementById("number") as HTMLElement).style.marginLeft = "40px";
+	});
+	await page.locator("#cardframe").evaluate((el) => {
+		(el as HTMLElement).style.width = `${(el as HTMLElement).offsetWidth + 1}px`;
+	});
+	await expect.poll(async () => (await hostBox(page))!.x).toBeGreaterThan(before.x + 30);
 
-	const after = await hostBox(page);
-	expect(after).not.toBeNull();
-	expect(Math.abs(after!.y - before!.y)).toBeLessThan(2);
-	expect(Math.abs(after!.x - before!.x)).toBeLessThan(2);
+	for (const host of await places()) {
+		expect(Math.abs(host.y - before.y)).toBeLessThan(2);
+		expect(host.x).toBeGreaterThan(before.x - 2);
+	}
 });
 
 test("a click elsewhere on the merchant page takes the relayed picker down", async ({

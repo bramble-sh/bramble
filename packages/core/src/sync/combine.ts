@@ -4,6 +4,7 @@
 // version, so any change to parts, normalization or the list rules bumps COMBINE_RULES_VERSION
 // (combine.golden.test.ts pins the output of the current one).
 
+import { iconRank } from "../entry-icons/saved";
 import type { Entry, EntryData } from "../hooks/useVault";
 import { normalizeEntryData } from "../vault/entry-normalize";
 import {
@@ -33,8 +34,9 @@ import { mergeEntriesPayload } from "./vault-merge";
 
 /** Whether combining runs (release B2). Off, siblings stay a conflict, as in Phase A. */
 export const COMBINE_CONCURRENT_EDITS = true;
-/** The combine rules' version; a newer one's result descends from an older one's. */
-export const COMBINE_RULES_VERSION = 1;
+/** The combine rules' version; a newer one's result descends from an older one's. 2: an icon
+ *  changed on both sides never conflicts (chooseIcon). */
+export const COMBINE_RULES_VERSION = 2;
 
 /** One version of an entry, sealed and decrypted. */
 export interface Sibling {
@@ -112,6 +114,16 @@ function choosePart(a: Side, b: Side, part: string, va: unknown, vb: unknown): "
 	return null;
 }
 
+/** An icon both sides changed: the user's choice beats an automatic one or none, else the later
+ *  change wins. Never a conflict, which would be far too loud for an icon (docs/entry-icons.md). */
+function chooseIcon(a: Side, b: Side): "a" | "b" {
+	const rank = iconRank(a.data.icon) - iconRank(b.data.icon);
+	if (rank !== 0) return rank > 0 ? "a" : "b";
+	const sa = partStamp(a, "icon");
+	const sb = partStamp(b, "icon");
+	return !sb || (sa && compareHlc(sa, sb) >= 0) ? "a" : "b";
+}
+
 /** The stamp an item on both sides keeps: a stale side's claim yields to an add it has seen. */
 function itemStamp(a: Side, sa: Hlc, b: Side, sb: Hlc): Hlc {
 	if (a.stale && seen(sb, b, a)) return sb;
@@ -150,7 +162,9 @@ function combinePair(a: Side, b: Side): Side | null {
 	const parts: PartStamps = {};
 	let credentialFrom = a;
 	for (const name of [...names].sort()) {
-		const pick = choosePart(a, b, name, aParts.get(name), bParts.get(name));
+		const pick =
+			choosePart(a, b, name, aParts.get(name), bParts.get(name)) ??
+			(name === "icon" ? chooseIcon(a, b) : null);
 		if (!pick) return null;
 		const from = pick === "a" ? a : b;
 		if (name === "credential") credentialFrom = from;

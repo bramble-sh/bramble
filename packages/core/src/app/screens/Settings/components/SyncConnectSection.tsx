@@ -1064,6 +1064,7 @@ export function SyncConnectSection() {
 										value={pairingCode}
 										size={320}
 										marginSize={2}
+										title={t`QR code`}
 										className="h-auto w-full"
 									/>
 								</div>

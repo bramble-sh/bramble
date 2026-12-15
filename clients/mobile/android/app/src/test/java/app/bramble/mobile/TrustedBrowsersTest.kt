@@ -101,6 +101,22 @@ class TrustedBrowsersTest {
     }
 
     @Test
+    fun communityPrivacyBrowsersAreTrusted() {
+        // Browsers missing from GPM, so they stay manual entries; IronFox Nightly shares IronFox's key.
+        for (pkg in listOf(
+            "org.ironfoxoss.ironfox.nightly", "org.cromite.cromite", "org.calyxos.chromium", "com.iode.firefox",
+            "io.github.forkmaintainers.iceraven", "eu.weblibre.gecko", "eu.weblibre.gecko.alpha",
+        )) {
+            assertTrue("$pkg missing", TrustedBrowsers.BROWSERS.containsKey(pkg))
+        }
+        assertEquals(
+            TrustedBrowsers.BROWSERS["org.ironfoxoss.ironfox"],
+            TrustedBrowsers.BROWSERS["org.ironfoxoss.ironfox.nightly"],
+        )
+        assertEquals(2, TrustedBrowsers.BROWSERS["eu.weblibre.gecko"]?.size)
+    }
+
+    @Test
     fun allowlistFingerprintsAreWellFormed() {
         // Catch a typo'd fingerprint (wrong length / bad chars) that would silently break a browser.
         val fingerprint = Regex("^([0-9A-F]{2}:){31}[0-9A-F]{2}$")

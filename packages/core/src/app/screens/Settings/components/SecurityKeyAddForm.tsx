@@ -36,7 +36,7 @@ export function SecurityKeyAddForm({
 }) {
 	const { registerWebauthnKey } = useVault();
 	const reauth = useReauth();
-	const { securityKeyPin: keyPin, target } = usePlatform();
+	const { securityKeyPin: keyPin, securityKeyAddPrompts, target } = usePlatform();
 	const status = useKeyStatus(keyPin);
 	const { t } = useLingui();
 	const [label, setLabel] = useState("");
@@ -179,11 +179,13 @@ export function SecurityKeyAddForm({
 					/>
 					<ReauthField reauth={reauth} disabled={busy} />
 					{!keyPin && (
-						// Windows and iOS can't read the secret while they add the key, so they ask again for
-						// the read.
+						// iOS and Windows before webauthn.dll API 8 can't read the secret while they add the
+						// key, so they ask again for the read. From API 8 Windows reads it in the same dialog.
 						<p className="text-xs text-muted-foreground">
 							{target === "ios" ? (
 								<Trans>Your iPhone asks for your key's PIN and a tap, twice.</Trans>
+							) : securityKeyAddPrompts === 1 ? (
+								<Trans>Windows asks for your key's PIN in its own window.</Trans>
 							) : (
 								<Trans>Windows asks for your key's PIN and a touch, twice.</Trans>
 							)}

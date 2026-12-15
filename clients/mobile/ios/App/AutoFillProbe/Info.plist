@@ -48,6 +48,18 @@
 				     transfer runs in the app: this is what makes the OS list Bramble in the
 				     import/export picker. Older systems ignore both keys.
 				     See docs/credential-exchange.md. -->
+				<!-- Bramble under AutoFill on any text field (iOS 18+): pick an item, then the
+				     value to insert. docs/ios-generate-save-insert.md. -->
+				<key>ProvidesTextToInsert</key>
+				<true/>
+				<!-- Save and update passwords, and offer generated ones on a new-password field
+				     (iOS 26.2+). Generation answers without a sheet, so no WithUI. -->
+				<key>SupportsSavePasswordCredentials</key>
+				<true/>
+				<key>SupportsGeneratePasswordCredentials</key>
+				<true/>
+				<key>SupportsGeneratePasswordCredentialsWithUI</key>
+				<false/>
 				<key>SupportsCredentialExchange</key>
 				<true/>
 				<key>SupportedCredentialExchangeVersions</key>

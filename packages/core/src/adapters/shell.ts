@@ -4,6 +4,7 @@ import type { PasskeyCredential } from "../hooks/useVault";
 import type { EntriesPayload, RosterEntry, RosterPayload, WireRecoverySlot } from "../sync";
 import type { AdmissionRecord } from "../sync/admission";
 import type { MailboxStatusRecord, MembersResponse } from "../sync/mailbox";
+import type { AppStorePort } from "../sync/mailbox/app-store";
 import type { ShortCode } from "../sync/short-code";
 import type { InviteAdmission } from "../sync/transport/enroll-judge";
 import type { AutofillDensity } from "../util/autofill-density";
@@ -37,6 +38,8 @@ export interface PendingNewLogin {
 	url: string;
 	username: string;
 	password: string;
+	/** The login this is a new password for (iOS save), when it is not a new login. */
+	entryId?: string;
 }
 
 /** State carried from the originating popup into a freshly-opened detached window so the pop-out lands on the same route. */
@@ -368,6 +371,12 @@ export interface ShellAdapter {
 	 */
 	requestStoreReview?(): Promise<void>;
 	/**
+	 * The hosted mailbox's App Store subscription, through StoreKit (docs/mailbox-app-store.md).
+	 *
+	 * iOS only. Everywhere else the website sells the mailbox, and this is absent.
+	 */
+	appStore?: AppStorePort;
+	/**
 	 * Start the app when the user signs in.
 	 *
 	 * Desktop only, and the reason it exists is scheduled backups: the tick runs in the app's own
@@ -393,7 +402,8 @@ export interface ShellAdapter {
 	screenCapture?: ScreenCaptureControl;
 	/**
 	 * True where something else keeps this install current: a Linux package manager, for a .deb or
-	 * .rpm from apt.bramble.sh. `updates` is then absent, because the app genuinely cannot replace
+	 * .rpm from apt.bramble.sh, or F-Droid or Obtainium on Android, where the update notice then
+	 * makes no request. `updates` is then absent, because the app genuinely cannot replace
 	 * a dpkg-managed binary, and the Updates section says who does instead of disappearing — an
 	 * absent section reads as "this app has no way to update", which is the opposite of true.
 	 */

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect } from "react";
+import { usePlatform } from "../../context/PlatformContext";
 import { useSyncedSettings } from "../../hooks/synced-settings";
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import { nextFreeColor, parseVaultColor, type VaultColor } from "../../vault/vault-colors";
+import { providerVault } from "../../vault/vault-registry";
 import { pendingFirstColor, setPendingFirstColor } from "../first-vault-color";
 import { type PaletteId, parsePaletteId } from "../palettes";
 import { useTheme } from "./useTheme";
@@ -163,4 +165,21 @@ export function useShowVaultPalette(): void {
 	useLayoutEffect(() => {
 		if (ready) showTint(color);
 	}, [ready, color, showTint]);
+}
+
+/**
+ * iOS: the AutoFill extension's sheets name the open vault, in its colour (providerVault). Each copy
+ * the app writes carries them; this sends a rename or a new colour without waiting for the next. The
+ * extension takes it only for a vault it holds a copy of. Mounted once, at the app's root.
+ */
+export function useShowVaultInProvider(): void {
+	const { autofill } = usePlatform();
+	const { activeId, vaults } = useVaultRegistry();
+	const shown = activeId ? providerVault({ vaults }, activeId) : undefined;
+	const name = shown?.name;
+	const color = shown?.color;
+	useEffect(() => {
+		if (activeId && name !== undefined)
+			void autofill.setVaultIdentity?.(activeId, { name, color }).catch(() => {});
+	}, [autofill, activeId, name, color]);
 }

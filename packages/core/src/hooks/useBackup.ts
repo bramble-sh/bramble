@@ -34,6 +34,7 @@ import { useVaultRegistry } from "./useVaultRegistry";
 export interface SaveTargetInput {
 	providerId: string;
 	provider: "s3" | "webdav" | "dropbox" | "gdrive";
+	name?: string; // blank clears it
 	endpoint?: string;
 	region?: string;
 	bucket?: string;
@@ -45,6 +46,8 @@ export interface SaveTargetInput {
 }
 
 const newId = () => globalThis.crypto.randomUUID();
+
+const nameOf = (input: SaveTargetInput) => input.name?.trim() || undefined;
 
 // Placeholder secret fields for a target whose credentials the OS holds: its transport
 // authenticates, so nothing reads these. toProviderConfig still needs the shape.
@@ -211,6 +214,7 @@ export function useBackup() {
 				id,
 				providerId: input.providerId,
 				provider: input.provider,
+				name: nameOf(input),
 				endpoint: input.endpoint,
 				region: input.region,
 				bucket: input.bucket,
@@ -239,6 +243,7 @@ export function useBackup() {
 				...clearBackoff(cur),
 				providerId: input.providerId,
 				provider: input.provider,
+				name: nameOf(input),
 				endpoint: input.endpoint,
 				region: input.region,
 				bucket: input.bucket,

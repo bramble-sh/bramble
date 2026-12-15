@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { VaultSearchBar } from "./VaultSearchBar";
 import { DEFAULT_SEARCH, type VaultSearch } from "./vault-search";
@@ -69,12 +69,16 @@ describe("VaultSearchBar", () => {
 });
 
 const searchInput = () => screen.getByLabelText("Search vault");
-const menuItems = () => screen.queryAllByRole("menuitem");
+// Scoped to the list: the sort <select> holds options too.
+const menuItems = () => {
+	const list = screen.queryByRole("listbox");
+	return list ? within(list).queryAllByRole("option") : [];
+};
 
 describe("VaultSearchBar tag menu", () => {
 	it("stays closed until the query has a # token", () => {
 		renderBar({ q: "git" }, 0, ["work"]);
-		expect(screen.queryByRole("menu")).toBeNull();
+		expect(screen.queryByRole("listbox")).toBeNull();
 	});
 
 	it("opens on a # token, one item per tag", () => {
@@ -90,7 +94,7 @@ describe("VaultSearchBar tag menu", () => {
 	// A trailing space closes the token, so the menu must not linger over the filters.
 	it("closes once the token is committed", () => {
 		renderBar({ q: "#work " }, 0, ["work"]);
-		expect(screen.queryByRole("menu")).toBeNull();
+		expect(screen.queryByRole("listbox")).toBeNull();
 	});
 
 	it("completes the token in place when an item is picked", () => {
@@ -119,22 +123,22 @@ describe("VaultSearchBar tag menu", () => {
 	it("dismisses on Escape without touching the query", () => {
 		const onChange = renderBar({ q: "#wo" }, 0, ["work"]);
 		fireEvent.keyDown(searchInput(), { key: "Escape" });
-		expect(screen.queryByRole("menu")).toBeNull();
+		expect(screen.queryByRole("listbox")).toBeNull();
 		expect(onChange).not.toHaveBeenCalled();
 	});
 
 	it("comes back when typing resumes, since that is a fresh intent", () => {
 		renderBar({ q: "#wo" }, 0, ["work"]);
 		fireEvent.keyDown(searchInput(), { key: "Escape" });
-		expect(screen.queryByRole("menu")).toBeNull();
+		expect(screen.queryByRole("listbox")).toBeNull();
 		fireEvent.change(searchInput(), { target: { value: "#wor" } });
-		expect(screen.queryByRole("menu")).toBeTruthy();
+		expect(screen.queryByRole("listbox")).toBeTruthy();
 	});
 
 	it("dismisses on an outside click", () => {
 		renderBar({ q: "#wo" }, 0, ["work"]);
 		fireEvent.mouseDown(document.body);
-		expect(screen.queryByRole("menu")).toBeNull();
+		expect(screen.queryByRole("listbox")).toBeNull();
 	});
 
 	it("tells assistive tech the menu is open", () => {

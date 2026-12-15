@@ -53,6 +53,8 @@ export interface BackupTargetConfig extends SnapshotRecord {
 	id: string;
 	providerId: string; // provider tile id (drives the icon/name), e.g. "backblaze"
 	provider: "s3" | "webdav" | "dropbox" | "gdrive";
+	/** The user's own name for it, shown in place of the provider's (issue #353). */
+	name?: string;
 	endpoint?: string;
 	region?: string;
 	bucket?: string;

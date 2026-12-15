@@ -5,10 +5,11 @@ import Security
 
 // Local Capacitor plugin (main-app side) bridging the unlocked vault's login list to the
 // OS credential provider. The whole list (names, usernames, passwords) arrives already
-// encrypted under the VEK and is stored as an opaque blob in the shared App Group, so the
-// extension reveals nothing about the vault until the user authenticates and can decrypt
-// it. We also store the (non-secret) password slot so the extension can unlock itself
-// with the master password. No cleartext entry data lands in the App Group. The OS
+// encrypted under the VEK and is stored as an opaque blob in the shared App Group, one copy
+// per vault (AutofillCopies), so the extension reveals nothing about a vault until the user
+// authenticates and can decrypt it. Each copy also holds the (non-secret) password slot so
+// the extension can unlock itself with the master password. No cleartext entry data lands
+// in the App Group. The OS
 // QuickType identity store (usernames + domains, no passwords) is populated only when the
 // user opts into keyboard suggestions; off by default. docs/mobile-port.md.
 @objc(AutofillBridgePlugin)
@@ -26,52 +27,57 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 		CAPPluginMethod(name: "restorePendingAssociations", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "peekPendingLogins", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "removePendingLogins", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "setGenerator", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "setVaultIdentity", returnType: CAPPluginReturnPromise),
 	]
 
 	// Shared identifiers (App Group, Keychain group, keys) live in BrambleVault, compiled
 	// into both this target and the AutoFill extension so the two processes can't drift.
 
-	// iv/ciphertext = encryptWithVek over the JSON login list. Opaque without the VEK.
+	// One vault's copy for the extension (AutofillCopies): iv/ciphertext = encryptWithVek over the JSON
+	// login list, opaque without the VEK, with the vault's other blobs and its password slot. Each vault
+	// keeps its own, so the extension's sheets can open any vault opened here; the store's suggestions
+	// carry their vault the same way.
 	@objc func sync(_ call: CAPPluginCall) {
 		let defaults = UserDefaults(suiteName: BrambleVault.appGroup)
-		if let iv = call.getString("iv"), let ct = call.getString("ciphertext"),
-			let data = try? JSONSerialization.data(withJSONObject: ["iv": iv, "ciphertext": ct])
+		guard let vaultId = call.getString("vaultId"), let iv = call.getString("iv"), let ct = call.getString("ciphertext"),
+			let group = Self.group
+		else {
+			call.reject("No vault to write AutoFill's copy for")
+			return
+		}
+		// The key the extension seals a login to while the vault is locked (AutofillSeal), from the VEK
+		// in the native core: kept only when that VEK opens this copy, so it is this vault's.
+		var sealKey: String?
+		if #available(iOS 26.0, *), (try? decryptWithVek(ivB64: iv, ciphertextB64: ct)) != nil,
+			let vek = (try? exportVek()).flatMap({ Data(base64Encoded: $0) }),
+			let key = try? AutofillSeal.publicKey(vek: vek)
 		{
-			defaults?.set(data, forKey: BrambleVault.bundleKey)
+			sealKey = key.base64EncodedString()
 		}
-		// Stamp the bundle with the vault it was encrypted for. The extension compares this to the
-		// vault the cached VEK was armed for and only offers the fast unlock when they match.
-		if let vaultId = call.getString("vaultId") {
-			defaults?.set(vaultId, forKey: BrambleVault.bundleVaultKey)
-			// Its colour with it, or none: the previous vault's must not tint this one.
-			if let color = call.getString("vaultColor") {
-				defaults?.set(color, forKey: BrambleVault.bundleVaultColorKey)
-			} else {
-				defaults?.removeObject(forKey: BrambleVault.bundleVaultColorKey)
-			}
+		// The password slot lets the extension unlock itself with the master password. Non-secret (the
+		// wrappedVek stays AES-encrypted).
+		let slot = call.getObject("slot").flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+			.flatMap { try? JSONDecoder().decode(SlotPayload.self, from: $0) }
+		let nonEmpty = { (field: String) in call.getString(field).flatMap { $0.isEmpty ? nil : $0 } }
+		let passkeyItems = (call.getArray("passkeyIdentities") ?? []).compactMap { $0 as? [String: Any] }
+		let copy = VaultCopy(
+			iv: iv, ciphertext: ct, vaultId: vaultId, vaultName: nonEmpty("vaultName"), vaultColor: nonEmpty("vaultColor"),
+			slot: slot, passkeyIv: call.getString("passkeyIv"), passkeyCiphertext: call.getString("passkeyCiphertext"),
+			passkeyCredentialIds: passkeyItems.compactMap { $0["credentialId"] as? String },
+			writtenAt: (Date().timeIntervalSince1970 * 1000).rounded(), itemsIv: call.getString("itemsIv"),
+			itemsCiphertext: call.getString("itemsCiphertext"), sealKey: sealKey)
+		let listed = (call.getArray("listedVaultIds") as? [String]) ?? []
+		let result = AppGroupHandoff.locked {
+			Result { try AutofillCopies.write(copy, listed: listed, in: group, defaults: defaults) }
 		}
-		// The password slot lets the extension unlock itself with the master password.
-		// Non-secret (the wrappedVek stays AES-encrypted); store as JSON Data.
-		if let slot = call.getObject("slot"),
-			let slotJson = try? JSONSerialization.data(withJSONObject: slot)
-		{
-			defaults?.set(slotJson, forKey: BrambleVault.slotKey)
+		guard case .success(let written) = result else {
+			call.reject("Couldn't write AutoFill's copy of the vault")
+			return
 		}
-		// Passkey bundle (provider role): a second VEK-encrypted blob the extension decrypts
-		// to assert. Its own key so the login/password path above is untouched. Only this writes
-		// it, whole and under the App Group lock; passkeys the extension mints wait in the handoff
-		// queue, which it reads with the bundle.
-		if let pkIv = call.getString("passkeyIv"), let pkCt = call.getString("passkeyCiphertext"),
-			let pkData = try? JSONSerialization.data(withJSONObject: ["iv": pkIv, "ciphertext": pkCt])
-		{
-			AppGroupHandoff.locked { defaults?.set(pkData, forKey: BrambleVault.passkeyBundleKey) }
-		}
-		// QuickType identity store: populated only when the user opted into keyboard
-		// suggestions (the JS sends identities then). Each carries a domain + username +
-		// recordId, never a password; the extension maps the chosen recordId back to the
-		// decrypted login. An empty/absent list clears the store (opt-out, or a left-over
-		// from an earlier build). Replace wholesale so removed logins don't linger.
-		let store = ASCredentialIdentityStore.shared
+		// QuickType identities: populated only when the user opted into keyboard suggestions (the JS sends
+		// identities then). Each carries a domain + username + its vault and record, never a password;
+		// the extension maps the chosen record back to the decrypted login.
 		let passwords: [ASPasswordCredentialIdentity] = (call.getArray("identities") ?? []).compactMap {
 			guard let d = $0 as? [String: Any],
 				let service = d["service"] as? String,
@@ -80,33 +86,25 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 			else { return nil }
 			return ASPasswordCredentialIdentity(
 				serviceIdentifier: ASCredentialServiceIdentifier(identifier: service, type: .domain),
-				user: user, recordIdentifier: rid)
+				user: user, recordIdentifier: AutofillCopies.tag(vaultId, rid))
 		}
-		// Replace atomically (an empty list clears the store). saveCredentialIdentities is an
-		// upsert and removeAll-then-save can race iOS's indexing; replaceCredentialIdentities
-		// does both in one step. It silently no-ops unless the user has enabled Bramble as an
-		// AutoFill provider, so guard on the store state (and so QuickType only populates once
-		// the provider is actually on).
+		let suggestLogins = call.getBool("suggestLogins") ?? !passwords.isEmpty
 		if #available(iOS 17.0, *) {
-			// Passkey identities (NOT gated on QuickType: the OS can't route a passkey sign-in
-			// to a provider whose credentials it doesn't know). Metadata only; credentialID /
-			// userHandle arrive as STANDARD base64, exactly what ASPasskeyCredentialIdentity
-			// wants as Data. recordIdentifier = credentialId so the extension can look it up.
-			let passkeys: [ASPasskeyCredentialIdentity] = (call.getArray("passkeyIdentities") ?? [])
-				.compactMap {
-					guard let d = $0 as? [String: Any],
-						let rp = d["rpId"] as? String,
-						let cid = d["credentialId"] as? String, let credID = Data(base64Encoded: cid),
-						let uh = d["userHandle"] as? String, let userHandle = Data(base64Encoded: uh)
-					else { return nil }
-					return ASPasskeyCredentialIdentity(
-						relyingPartyIdentifier: rp, userName: (d["userName"] as? String) ?? "",
-						credentialID: credID, userHandle: userHandle, recordIdentifier: cid)
-				}
-			// One-time-code identities (iOS 18+). Behind the SAME opt-in as the password ones: they
-			// carry a domain + label in the clear, which also reveals WHICH sites have 2FA. The code
-			// itself is generated in the extension from the VEK-encrypted seed, never stored here.
-			// Declared in here, not at method scope: ASCredentialIdentity is itself iOS 17+.
+			// Passkey identities (NOT gated on QuickType: the OS can't route a passkey sign-in to a
+			// provider whose credentials it doesn't know). Metadata only; credentialID / userHandle arrive
+			// as STANDARD base64, exactly what ASPasskeyCredentialIdentity wants as Data.
+			let passkeys: [ASPasskeyCredentialIdentity] = passkeyItems.compactMap { d in
+				guard let rp = d["rpId"] as? String,
+					let cid = d["credentialId"] as? String, let credID = Data(base64Encoded: cid),
+					let uh = d["userHandle"] as? String, let userHandle = Data(base64Encoded: uh)
+				else { return nil }
+				return ASPasskeyCredentialIdentity(
+					relyingPartyIdentifier: rp, userName: (d["userName"] as? String) ?? "",
+					credentialID: credID, userHandle: userHandle, recordIdentifier: AutofillCopies.tag(vaultId, cid))
+			}
+			// One-time-code identities (iOS 18+). Behind the SAME opt-in as the password ones: they carry a
+			// domain + label in the clear, which also reveals WHICH sites have 2FA. The code itself is
+			// generated in the extension from the VEK-encrypted seed, never stored here.
 			var oneTimeCodes: [ASCredentialIdentity] = []
 			if #available(iOS 18.0, *) {
 				oneTimeCodes = (call.getArray("oneTimeCodeIdentities") ?? []).compactMap {
@@ -117,20 +115,27 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 					else { return nil }
 					return ASOneTimeCodeCredentialIdentity(
 						serviceIdentifier: ASCredentialServiceIdentifier(identifier: service, type: .domain),
-						label: label, recordIdentifier: rid)
+						label: label, recordIdentifier: AutofillCopies.tag(vaultId, rid))
 				}
 			}
-			// One replace for ALL kinds: replaceCredentialIdentities clears the WHOLE store, so
-			// passwords + passkeys + codes must go together or a second call would wipe the first.
 			let all: [ASCredentialIdentity] = passwords + passkeys + oneTimeCodes
-			store.getState { state in
-				guard state.isEnabled else { return }
-				Task { try? await store.replaceCredentialIdentities(all) }
+			Self.store {
+				// The single copy's suggestions were untagged: only a full replace clears them.
+				let read = Self.readStore()
+				let othersGo = !suggestLogins || !written.pruned.isEmpty
+				let plan: AutofillCopies.Plan =
+					written.legacyRemoved ? .replaceAll : AutofillCopies.plan(.write, read.kind, othersGo: othersGo)
+				Self.apply(plan, vaultId, read.items, all, suggestLogins: suggestLogins)
+				for pruned in written.pruned {
+					Self.apply(AutofillCopies.plan(.prune, read.kind), pruned, read.items, [], suggestLogins: true)
+				}
 			}
 		} else {
-			store.getState { state in
-				guard state.isEnabled else { return }
-				store.replaceCredentialIdentities(with: passwords) { _, _ in }
+			// Before iOS 17 the store takes passwords only, and holds the last vault's.
+			Self.store {
+				Self.wait { done in
+					ASCredentialIdentityStore.shared.replaceCredentialIdentities(with: passwords) { _, _ in done(true) }
+				}
 			}
 		}
 		call.resolve()
@@ -161,9 +166,15 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 		call.resolve()
 	}
 
-	// Logins made with "New login" in the picker. Read without clearing, and removed only once the
-	// app has saved each one: the password is already on the site.
+	// Logins the extension made or was asked to save. Read without clearing, and removed only once
+	// the app has saved each one: the password is already on the site. Records sealed while the vault
+	// was locked become VEK records first, so the app reads one kind.
 	@objc func peekPendingLogins(_ call: CAPPluginCall) {
+		if #available(iOS 26.0, *), let vek = (try? exportVek()).flatMap({ Data(base64Encoded: $0) }) {
+			AutofillSeal.unsealQueue(vek: vek) { text in
+				(try? encryptWithVek(plaintext: text)).map { ["iv": $0.iv, "ciphertext": $0.ciphertext] }
+			}
+		}
 		call.resolve(["pending": AppGroupHandoff.peek(.logins)])
 	}
 
@@ -172,20 +183,128 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 		call.resolve()
 	}
 
-	// Erase every trace of the vault the provider holds. Called when a vault is deleted, so it
-	// must also drop the pending-passkey handoff and the live keep-unlocked session VEK: both
-	// outlive the vault otherwise, and both are readable with the same credential it used.
+	/// A vault renamed or recoloured since its copy was written. Nothing when it has none.
+	@objc func setVaultIdentity(_ call: CAPPluginCall) {
+		if let vaultId = call.getString("vaultId"), let group = Self.group {
+			let field = { (name: String) in call.getString(name).flatMap { $0.isEmpty ? nil : $0 } }
+			AppGroupHandoff.locked {
+				AutofillCopies.rename(vaultId, name: field("vaultName"), color: field("vaultColor"), in: group)
+			}
+		}
+		call.resolve()
+	}
+
+	// The generator settings (not secret), so the passwords the extension makes follow them.
+	@objc func setGenerator(_ call: CAPPluginCall) {
+		if let settings = call.getObject("settings"), let data = try? JSONSerialization.data(withJSONObject: settings) {
+			UserDefaults(suiteName: BrambleVault.appGroup)?.set(data, forKey: BrambleVault.generatorKey)
+		}
+		call.resolve()
+	}
+
+	// Erase every trace of a deleted vault: its copy, its suggestions and every keep-unlocked session
+	// (each outlives the vault otherwise, readable with the credential it used). With no vault named,
+	// every copy and the extension's handoffs go too. One vault's delete leaves the handoff queues: the
+	// records another vault's sheet made wait there for it, and the deleted vault's open under a key
+	// that is gone with it.
 	@objc func clear(_ call: CAPPluginCall) {
 		let defaults = UserDefaults(suiteName: BrambleVault.appGroup)
-		defaults?.removeObject(forKey: BrambleVault.bundleKey)
-		defaults?.removeObject(forKey: BrambleVault.slotKey)
-		AppGroupHandoff.locked { defaults?.removeObject(forKey: BrambleVault.passkeyBundleKey) }
-		AppGroupHandoff.removeAll()
-		// Without this the extension still believes it holds a bundle for the deleted vault.
-		defaults?.removeObject(forKey: BrambleVault.bundleVaultKey)
-		defaults?.removeObject(forKey: BrambleVault.bundleVaultColorKey)
+		let vaultId = call.getString("vaultId")
+		if let group = Self.group {
+			AppGroupHandoff.locked {
+				if let vaultId {
+					AutofillCopies.remove(vaultId, in: group, defaults: defaults)
+				} else {
+					AutofillCopies.removeAll(in: group, defaults: defaults)
+				}
+			}
+		}
+		if vaultId == nil { AppGroupHandoff.removeAll() }
 		Self.deleteAllSessions()
-		ASCredentialIdentityStore.shared.removeAllCredentialIdentities { _, _ in call.resolve() }
+		SecItemDelete(
+			[
+				kSecClass as String: kSecClassGenericPassword,
+				kSecAttrService as String: BrambleVault.recentFillsService,
+				kSecAttrAccessGroup as String: BrambleVault.accessGroup,
+			] as CFDictionary)
+		Self.store(
+			{
+				if #available(iOS 17.0, *), let vaultId {
+					let read = Self.readStore()
+					Self.apply(AutofillCopies.plan(.delete, read.kind), vaultId, read.items, [], suggestLogins: true)
+				} else {
+					Self.wait { done in ASCredentialIdentityStore.shared.removeAllCredentialIdentities { _, _ in done(true) } }
+				}
+			}, then: { call.resolve() })
+	}
+
+	// --- the OS's suggestions (ASCredentialIdentityStore) ---
+
+	private static var group: URL? {
+		FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: BrambleVault.appGroup)
+	}
+
+	/// One change to the store at a time, in order: two writes interleaving would each remove the
+	/// suggestions the other had just saved, or keep both.
+	private static let storeQueue = DispatchQueue(label: "app.bramble.mobile.autofill-store")
+
+	/// Run `body` on the store's queue, unless Bramble isn't on in AutoFill: the store then ignores
+	/// every change, so QuickType only fills once the provider is on. `then` runs either way.
+	private static func store(_ body: @escaping () -> Void, then: (() -> Void)? = nil) {
+		storeQueue.async {
+			let enabled = wait { done in ASCredentialIdentityStore.shared.getState { done($0.isEnabled) } } ?? false
+			if enabled { body() }
+			then?()
+		}
+	}
+
+	private final class Box<T> { var value: T? }
+
+	/// Block the store's queue on one asynchronous answer, for up to five seconds.
+	@discardableResult
+	private static func wait<T>(_ start: (@escaping (T) -> Void) -> Void) -> T? {
+		let done = DispatchSemaphore(value: 0)
+		let box = Box<T>()
+		start {
+			box.value = $0
+			done.signal()
+		}
+		return done.wait(timeout: .now() + 5) == .success ? box.value : nil
+	}
+
+	/// The store read back (iOS 17.4+), which alone says which suggestions are another vault's.
+	@available(iOS 17.0, *)
+	private static func readStore() -> (kind: AutofillCopies.Read, items: [ASCredentialIdentity]) {
+		guard #available(iOS 17.4, *) else { return (.unsupported, []) }
+		let store = ASCredentialIdentityStore.shared
+		guard let items = wait({ done in Task { done(await store.credentialIdentities()) } }) else { return (.slow, []) }
+		return (.got, items)
+	}
+
+	/// Carry out `plan` for `vaultId`: its suggestions go and `save` comes in their place. With
+	/// suggestions off, every vault's logins and codes go, not only this one's.
+	@available(iOS 17.0, *)
+	private static func apply(
+		_ plan: AutofillCopies.Plan, _ vaultId: String, _ existing: [ASCredentialIdentity], _ save: [ASCredentialIdentity],
+		suggestLogins: Bool
+	) {
+		let store = ASCredentialIdentityStore.shared
+		let stale = existing.filter {
+			AutofillCopies.isTagged($0.recordIdentifier ?? "", for: vaultId)
+				|| (!suggestLogins && !($0 is ASPasskeyCredentialIdentity))
+		}
+		let remove = { wait { done in Task { done((try? await store.removeCredentialIdentities(stale)) != nil) } } }
+		let add = { wait { done in Task { done((try? await store.saveCredentialIdentities(save)) != nil) } } }
+		switch plan {
+		case .replaceAll: wait { done in Task { done((try? await store.replaceCredentialIdentities(save)) != nil) } }
+		case .removeTaggedThenSave:
+			if !stale.isEmpty { remove() }
+			if !save.isEmpty { add() }
+		case .saveOnly: if !save.isEmpty { add() }
+		case .removeTagged: if !stale.isEmpty { remove() }
+		case .clearAll: wait { done in store.removeAllCredentialIdentities { _, _ in done(true) } }
+		case .nothing: break
+		}
 	}
 
 	// How long the autofill extension may stay unlocked without re-auth (0 = off).

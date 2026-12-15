@@ -28,7 +28,7 @@ struct AutofillThemeTests {
 		near(Palette.dark.background, [25, 28, 32], "dark page")
 		near(Palette.dark.card, [38, 42, 48], "dark card")
 		near(Palette.dark.foreground, [243, 245, 248], "dark foreground")
-		near(Palette.dark.muted, [157, 165, 177], "dark muted text")
+		near(Palette.dark.muted, [169, 178, 189], "dark muted text")
 		near(Tint.ink(dark: false), [128, 50, 64], "Old rose's ink on light")
 		near(Tint.ink(dark: true), [240, 177, 183], "Old rose's pastel on dark")
 		near(Tint.ink("chartreuse", dark: false), [128, 50, 64], "an unknown colour is Bramble's own")

@@ -187,7 +187,7 @@ fn page(signed_in: bool) -> String {
         r#"<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{title}</title>
 <style>
 :root {{ color-scheme: light dark; --background: #fff; --foreground: oklch(21% 0.0144 255); --muted: oklch(55% 0.024 255 / 0.13); --muted-foreground: oklch(52% 0.0192 255); --ink: oklch(43% 0.10875 12); }}
-@media (prefers-color-scheme: dark) {{ :root {{ --background: oklch(22.5% 0.0096 255); --foreground: oklch(97% 0.0048 255); --muted: oklch(70% 0.024 255 / 0.2); --muted-foreground: oklch(72% 0.0192 255); --ink: oklch(82% 0.075 12); }} }}
+@media (prefers-color-scheme: dark) {{ :root {{ --background: oklch(22.5% 0.0096 255); --foreground: oklch(97% 0.0048 255); --muted: oklch(70% 0.024 255 / 0.2); --muted-foreground: oklch(76% 0.0192 255); --ink: oklch(82% 0.075 12); }} }}
 * {{ box-sizing: border-box; }}
 body {{ margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; font: 16px/1.5 ui-sans-serif, system-ui, sans-serif; color: var(--foreground); background: var(--background); }}
 main {{ width: 100%; max-width: 36rem; text-align: center; }}

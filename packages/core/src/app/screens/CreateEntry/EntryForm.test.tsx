@@ -1,13 +1,23 @@
 /** @vitest-environment happy-dom */
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../../context/PlatformContext";
+import { clearOverrides, setOverride } from "../../../dev-flags";
+import type { EntryData } from "../../../hooks/useVault";
 import { EntryForm } from "./EntryForm";
 
 vi.mock("../../../hooks/useVault", () => ({ useVaultState: () => ({ entries: [] }) }));
+vi.mock("../../hooks/usePopOut", () => ({
+	usePopOut: () => ({ canPopOut: false, popOut: () => {} }),
+}));
+const encodeIcon = vi.hoisted(() => vi.fn());
+vi.mock("../../../entry-icons/encode", async (actual) => ({
+	...(await actual<typeof import("../../../entry-icons/encode")>()),
+	encodeIcon,
+}));
 
 beforeAll(() => {
 	i18n.load("en", {});
@@ -56,5 +66,264 @@ describe("EntryForm: a save that doesn't finish", () => {
 		await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
 		await act(() => vi.advanceTimersByTimeAsync(20_000));
 		expect(screen.queryByText(/taking longer than it should/)).toBeNull();
+	});
+});
+
+describe("EntryForm: a card's brand", () => {
+	// Imported as Interac, whose debit numbers start with a 4 like Visa's.
+	const interac = {
+		type: "card",
+		name: "Debit",
+		cardholderName: "",
+		number: "4506 0000 0000 0001",
+		brand: "Interac",
+		expMonth: "",
+		expYear: "",
+		cvv: "",
+	} as EntryData;
+
+	function editCard(onSave: (data: EntryData) => Promise<void>) {
+		render(
+			<I18nProvider i18n={i18n}>
+				<PlatformProvider platform={{ shell: {} } as unknown as Platform}>
+					<EntryForm
+						type="card"
+						initialEntry={interac}
+						submitLabel="Save card"
+						onBack={() => {}}
+						onSave={onSave}
+					/>
+				</PlatformProvider>
+			</I18nProvider>,
+		);
+	}
+
+	it("stays as saved when the number doesn't change", async () => {
+		const onSave = vi.fn(async (_: EntryData) => {});
+		editCard(onSave);
+		fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Chequing" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save card" }));
+		await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+		expect(onSave.mock.calls[0]?.[0]).toMatchObject({ name: "Chequing", brand: "Interac" });
+	});
+
+	it("follows a new number", async () => {
+		const onSave = vi.fn(async (_: EntryData) => {});
+		editCard(onSave);
+		fireEvent.change(screen.getByLabelText("Card number"), {
+			target: { value: "5555 5555 5555 4444" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save card" }));
+		await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+		expect(onSave.mock.calls[0]?.[0]).toMatchObject({ brand: "Mastercard" });
+	});
+});
+
+describe("EntryForm: the entry's icon", () => {
+	const note = (icon?: unknown) => ({ type: "note", name: "Code", notes: "", icon }) as EntryData;
+	beforeEach(() => setOverride("entryIcons", true));
+	afterEach(clearOverrides);
+
+	async function save(initialEntry: EntryData, act: () => void | Promise<void> = () => {}) {
+		const onSave = vi.fn(async (_: EntryData) => {});
+		render(
+			<I18nProvider i18n={i18n}>
+				<PlatformProvider platform={{ shell: {} } as unknown as Platform}>
+					<EntryForm
+						type="note"
+						initialEntry={initialEntry}
+						submitLabel="Save note"
+						onBack={() => {}}
+						onSave={onSave}
+					/>
+				</PlatformProvider>
+			</I18nProvider>,
+		);
+		await act();
+		fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+		await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+		return onSave.mock.calls[0]![0];
+	}
+
+	const openPicker = () => fireEvent.click(screen.getByRole("button", { name: "Change icon" }));
+	const set = () => fireEvent.click(screen.getByRole("button", { name: "Set" }));
+	const dropZone = () => screen.getByLabelText("Drop an image here, or choose one");
+
+	it("sits beside the name field", () => {
+		render(
+			<I18nProvider i18n={i18n}>
+				<PlatformProvider platform={{ shell: {} } as unknown as Platform}>
+					<EntryForm type="note" onBack={() => {}} onSave={async () => {}} />
+				</PlatformProvider>
+			</I18nProvider>,
+		);
+		const row = screen.getByRole("button", { name: "Change icon" }).parentElement?.parentElement;
+		expect(row?.contains(screen.getByLabelText("Title"))).toBe(true);
+	});
+
+	it("saves a built-in icon picked from the collection", async () => {
+		const saved = await save(note(), () => {
+			openPicker();
+			fireEvent.click(screen.getByRole("button", { name: "Built-in" }));
+			// The whole collection shows before anything is typed.
+			expect(screen.getByRole("radio", { name: "github.com" })).toBeTruthy();
+			fireEvent.change(screen.getByLabelText("Search icons"), { target: { value: "gitlab" } });
+			fireEvent.click(screen.getByRole("radio", { name: "gitlab.com" }));
+			set();
+		});
+		expect(saved.icon).toEqual({ source: "builtin", key: "gitlab.com" });
+	});
+
+	it("saves an uploaded image, re-encoded", async () => {
+		encodeIcon.mockResolvedValueOnce({ type: "image/png", data: "AAAA" });
+		const saved = await save(note(), async () => {
+			openPicker();
+			const file = new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" });
+			fireEvent.change(dropZone(), { target: { files: [file] } });
+			// Said aloud, as the focus is still on the box.
+			await screen.findByText("Your image", { selector: "[role=status]" });
+			set();
+		});
+		expect(encodeIcon).toHaveBeenCalledWith(expect.objectContaining({ name: "logo.svg" }));
+		expect(saved.icon).toEqual({ source: "user", type: "image/png", data: "AAAA" });
+	});
+
+	it("takes an image dropped on the box", async () => {
+		encodeIcon.mockResolvedValueOnce({ type: "image/webp", data: "BBBB" });
+		const saved = await save(note(), async () => {
+			openPicker();
+			const file = new File(["x"], "logo.png", { type: "image/png" });
+			const label = dropZone().closest("label") as HTMLElement;
+			fireEvent.drop(label, { dataTransfer: { files: [file] } });
+			await screen.findByText("Your image", { selector: "[role=status]" });
+			set();
+		});
+		expect(saved.icon).toEqual({ source: "user", type: "image/webp", data: "BBBB" });
+	});
+
+	it("changes nothing until Set", async () => {
+		const saved = await save(note({ source: "builtin", key: "github.com" }), () => {
+			openPicker();
+			fireEvent.click(screen.getByRole("radio", { name: "gitlab.com" }));
+			fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+		});
+		expect(saved.icon).toEqual({ source: "builtin", key: "github.com" });
+	});
+
+	it("says why an image can't be used, and keeps the icon it had", async () => {
+		const { IconUploadError } = await import("../../../entry-icons/encode");
+		encodeIcon.mockRejectedValueOnce(new IconUploadError("too-detailed"));
+		const saved = await save(note({ source: "builtin", key: "github.com" }), async () => {
+			openPicker();
+			fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+			const file = new File(["x"], "photo.png", { type: "image/png" });
+			fireEvent.change(dropZone(), { target: { files: [file] } });
+			expect((await screen.findByRole("alert")).textContent).toMatch(/too much detail/);
+			expect((screen.getByRole("button", { name: "Set" }) as HTMLButtonElement).disabled).toBe(
+				true,
+			);
+		});
+		expect(saved.icon).toEqual({ source: "builtin", key: "github.com" });
+	});
+
+	it("keeps an icon the form didn't touch, automatic ones too", async () => {
+		const fetched = { source: "fetched", type: "image/png", data: "BBBB" };
+		const saved = await save(note(fetched), () => {
+			openPicker();
+			// Nothing to remove: it is already automatic.
+			expect(screen.queryByRole("button", { name: "Remove image" })).toBeNull();
+			fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+		});
+		expect(saved.icon).toEqual(fetched);
+	});
+
+	it("clears the user's icon on Remove image", async () => {
+		const saved = await save(
+			note({ source: "user", type: "image/png", data: "AAAA" }),
+			async () => {
+				openPicker();
+				fireEvent.click(screen.getByRole("button", { name: "Remove image" }));
+				// The button goes, so focus moves on to Set rather than dropping to the page.
+				expect(screen.getByText("No image", { selector: "[role=status]" })).toBeTruthy();
+				const setButton = screen.getByRole("button", { name: "Set" });
+				await vi.waitFor(() => expect(document.activeElement).toBe(setButton));
+				set();
+			},
+		);
+		// Present but undefined, so saving the edit clears the stored icon.
+		expect(saved).toHaveProperty("icon", undefined);
+	});
+
+	it("is a dialog named by its title", async () => {
+		await save(note(), () => {
+			openPicker();
+			expect(screen.getByRole("dialog", { name: "Icon" })).toBeTruthy();
+			fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+		});
+	});
+
+	it("is one Tab stop in the icons, and the arrow keys pick", async () => {
+		let second: string | undefined;
+		const saved = await save(note({ source: "builtin", key: "github.com" }), () => {
+			openPicker();
+			const radios = screen.getAllByRole("radio");
+			// The picked one is where Tab lands; the rest are reached with the arrows.
+			expect(radios.filter((r) => r.tabIndex === 0)).toEqual([
+				screen.getByRole("radio", { name: "github.com" }),
+			]);
+			const first = radios[0] as HTMLElement;
+			const last = radios.at(-1) as HTMLElement;
+			fireEvent.keyDown(screen.getByRole("radio", { name: "github.com" }), { key: "End" });
+			expect(last.getAttribute("aria-checked")).toBe("true");
+			expect(document.activeElement).toBe(last);
+			fireEvent.keyDown(last, { key: "Home" });
+			expect(first.getAttribute("aria-checked")).toBe("true");
+			fireEvent.keyDown(first, { key: "ArrowRight" });
+			expect(document.activeElement).toBe(radios[1]);
+			second = (radios[1] as HTMLElement).dataset.key;
+			set();
+		});
+		expect(saved.icon).toEqual({ source: "builtin", key: second });
+	});
+
+	it("says how many icons match the search", async () => {
+		await save(note(), () => {
+			openPicker();
+			fireEvent.click(screen.getByRole("button", { name: "Built-in" }));
+			const search = screen.getByLabelText("Search icons");
+			fireEvent.change(search, { target: { value: "gitlab" } });
+			expect(screen.getByText(/^\d+ icons?$/, { selector: "[role=status]" })).toBeTruthy();
+			fireEvent.change(search, { target: { value: "no such icon anywhere" } });
+			expect(
+				screen.getByText("No built-in icon matches.", { selector: "[role=status]" }),
+			).toBeTruthy();
+			fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+		});
+	});
+});
+
+// The entryIcons flag ships off: no picker, but an icon another device saved isn't lost to an edit.
+describe("EntryForm with the entryIcons flag off", () => {
+	it("offers no icon, and an edit keeps the one the entry has", async () => {
+		const icon = { source: "user", type: "image/png", data: "AAAA" };
+		const onSave = vi.fn(async (_: EntryData) => {});
+		render(
+			<I18nProvider i18n={i18n}>
+				<PlatformProvider platform={{ shell: {} } as unknown as Platform}>
+					<EntryForm
+						type="note"
+						initialEntry={{ type: "note", name: "Code", notes: "", icon } as EntryData}
+						submitLabel="Save note"
+						onBack={() => {}}
+						onSave={onSave}
+					/>
+				</PlatformProvider>
+			</I18nProvider>,
+		);
+		await act(async () => {});
+		expect(screen.queryByRole("button", { name: "Change icon" })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+		await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+		expect(onSave.mock.calls[0]![0].icon).toEqual(icon);
 	});
 });

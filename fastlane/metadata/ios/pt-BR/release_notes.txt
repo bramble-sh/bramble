@@ -1,9 +1,11 @@
-Novidades desta versão:
+O que há de novo nesta versão:
 
-- O Bramble está com um novo visual, com novas cores, nova tipografia e telas mais espaçosas. Para manter o visual antigo, escolha Legacy em Cores em Configurações → Aparência.
-- Desbloquear com uma chave de segurança, como uma YubiKey, em todos os aplicativos do Bramble: as extensões de navegador, o aplicativo para desktop, o iPhone (iOS 26.4 ou posterior) e o Android.
-- O pareamento e a sincronização estão protegidos contra futuros computadores quânticos: o ML-KEM-768 sela o código de pareamento completo, e a sincronização entre dispositivos nesta versão executa o Noise KKpsk2 com uma chave proveniente da chave de grupo do seu cofre.
-- Exportar o seu cofre, enviar itens ou adicionar uma nova forma de desbloquear agora solicita a sua senha mestre primeiro.
-- Correções de segurança em todo o aplicativo e atualizações das bibliotecas nas quais o aplicativo é criado.
+- No iOS 26.2 ou posterior, o AutoFill sugere uma senha forte em formulários de cadastro e salva os logins com os quais você se cadastra ou que você altera. No iOS 18 ou posterior, ele pode inserir texto em qualquer campo.
+- Com mais de um cofre, o AutoFill inicia no último cofre que você abriu, e você pode alternar a partir das telas dele.
+- Dê um nome ao destino de backup, e cada cartão de backup informa para onde ele faz backup.
+- Uma exportação do KeePass abre no KeePassXC mesmo quando um valor contém um caractere de controle.
+- O texto esmaecido do modo escuro está mais legível, e os menus suspensos seguem o tema Escuro ou Claro que você escolheu.
+- A opção Backups na nuvem volta a aparecer em Ajustes em versões mais antigas do iOS.
+- No iPhone Duo, o Bramble agora preenche a tela, dobrado ou aberto. Quando aberto, a sua lista e o item aberto ficam lado a lado.
 
-Sem necessidade de conta, e tudo o que sai do seu dispositivo é criptografado de ponta a ponta.
+Nenhuma conta é necessária, e tudo o que sai do seu dispositivo é criptografado de ponta a ponta.

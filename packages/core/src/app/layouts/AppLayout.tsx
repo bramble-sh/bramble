@@ -71,8 +71,8 @@ export function AppHeader({ withBack = true }: { withBack?: boolean }) {
 							data-vault-color={vaultColor}
 						>
 							{/* The ring as tall as the vault's name beside it (the image pads it by a fifth), in
-							    the text's colour: a vault's colour shows only where vaults are chosen. */}
-							<BrambleGlyph className="size-[40px] shrink-0 text-foreground" />
+							    the vault's tint. */}
+							<BrambleGlyph className="size-[40px] shrink-0 text-tint-ink" />
 						</Button>
 						{/* A screen with a name of its own (Settings) shows it beside the ring, which still
 						    says whose it is; the vault list shows the vault's name, as its switcher. */}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PALETTES, type PaletteColors } from "../app/palettes";
 import { VAULT_COLORS } from "../vault/vault-colors";
 
 // Bramble's own colours (@vault/theme's theme.css, which the website shares) against the WCAG AA floors: 4.5:1 for text, 3:1 for field
@@ -117,6 +118,13 @@ describe("Bramble's greys", () => {
 				["muted-foreground on background", color(set["muted-foreground"]), bg, 4.5],
 				["muted-foreground on card", color(set["muted-foreground"]), card, 4.5],
 				["muted-foreground on a field", color(set["muted-foreground"]), fill, 4.5],
+				// A field's label rests in it, and a dialog's fields sit on a card, which is lighter.
+				[
+					"muted-foreground on a field on a card",
+					color(set["muted-foreground"]),
+					color(set["input-background"], card),
+					4.5,
+				],
 				[
 					"primary-foreground on primary",
 					color(set["primary-foreground"]),
@@ -139,6 +147,27 @@ describe("Bramble's greys", () => {
 				.filter(([, ratio, min]) => ratio < min)
 				.map(([name, ratio, min]) => `${name}: ${ratio.toFixed(2)} < ${min}`);
 			expect(failing).toEqual([]);
+		});
+	}
+});
+
+// A palette can't set the field's fill, so its muted text sits on Bramble's translucent one over the
+// palette's card (Legacy fills a field with its muted colour). palettes.test.ts has the other pairs.
+describe.each(
+	Object.entries(PALETTES).filter(([id]) => id !== "bramble") as [
+		string,
+		Record<string, unknown>,
+	][],
+)("the %s palette's field labels", (id, palette) => {
+	for (const [scheme, theme] of [
+		["light", light],
+		["dark", dark],
+	] as const) {
+		it(`read at WCAG AA in ${scheme} mode`, () => {
+			const set = palette[scheme] as PaletteColors;
+			const card = color(set.card);
+			const field = id === "legacy" ? color(set.muted) : color(theme["input-background"], card);
+			expect(contrast(color(set["muted-foreground"]), field)).toBeGreaterThanOrEqual(4.5);
 		});
 	}
 });

@@ -1,6 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="af_unlock_title">Geben Sie Ihr Master-Passwort ein, um Ihren Tresor zu entsperren</string>
+    <string name="af_unlock_subtitle">Entsperren Sie Ihren Tresor, um fortzufahren</string>
+    <string name="af_vault_switch">%1$s, einen anderen Tresor wählen</string>
+    <string name="af_vault_label">Tresor: %1$s</string>
     <string name="af_unlock_biometrics">Mit Biometrie entsperren</string>
     <string name="af_master_password">Master-Passwort</string>
     <string name="af_unlock_vault">Tresor entsperren</string>

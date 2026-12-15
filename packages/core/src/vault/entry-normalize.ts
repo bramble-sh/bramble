@@ -1,3 +1,4 @@
+import type { EntryIcon } from "../entry-icons/saved";
 import type { EntryData } from "../hooks/useVault";
 import { HlcSchema } from "../sync/hlc";
 import { undoEpochShift } from "../util/epoch-shift";
@@ -23,6 +24,11 @@ const baseEntryFields = {
 	lastUsedAt: z.number().optional(),
 	archivedAt: z.number().optional(),
 	tags: z.array(z.string()).optional(),
+	// Any object: a newer build may save a kind this one doesn't know. entryIcon() checks it before
+	// it is drawn.
+	icon: z
+		.custom<EntryIcon>((v) => typeof v === "object" && v !== null && !Array.isArray(v))
+		.optional(),
 	// Sync bookkeeping; vault/parts.ts is the only writer. See docs/sync-conflicts.md, Phase B.
 	partStamps: z.record(z.string(), HlcSchema).optional(),
 	itemStamps: z

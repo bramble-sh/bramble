@@ -50,6 +50,19 @@ export interface HttpRequest {
 	 * other reply is an API answer, a listing or a mailbox message, and a transport may refuse one
 	 * past a limit of its own rather than hold whatever a server sends (the desktop's: 32 MiB). */
 	archive?: boolean;
+	/** The most reply bytes to read: past it the request fails, counted as they arrive. For a reply
+	 *  from a host that isn't one of the user's services (a site's icon), where nothing else bounds
+	 *  what comes back. Honoured where `CAPABILITIES.iconFetch` is on. */
+	maxBytes?: number;
+	/** Give up after this many milliseconds. Honoured where `maxBytes` is. */
+	timeoutMs?: number;
+}
+
+/** What a transport throws when a reply runs past `maxBytes`. */
+export class ReplyTooLargeError extends Error {
+	constructor() {
+		super("the reply is larger than allowed");
+	}
 }
 
 /**
@@ -96,7 +109,7 @@ export interface HttpResponse {
  * transport, having no opaque responses, returns the real status instead.
  */
 export const fetchTransport: HttpTransport = {
-	async send({ method, url, headers, body }) {
+	async send({ method, url, headers, body, maxBytes, timeoutMs }) {
 		const res = await fetch(url, {
 			method,
 			headers,
@@ -105,12 +118,44 @@ export const fetchTransport: HttpTransport = {
 				| undefined,
 			credentials: "omit",
 			redirect: "manual",
+			...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
 		});
 		return {
 			status: res.status,
 			ok: res.ok,
-			body: new Uint8Array(await res.arrayBuffer()),
+			body:
+				maxBytes === undefined
+					? new Uint8Array(await res.arrayBuffer())
+					: await readUpTo(res, maxBytes),
 			headers: Object.fromEntries(res.headers),
 		};
 	},
 };
+
+/** A reply's body, refused as soon as it passes `max` bytes rather than once it has all arrived. */
+async function readUpTo(res: Response, max: number): Promise<Uint8Array> {
+	if (Number(res.headers.get("content-length")) > max) {
+		await res.body?.cancel();
+		throw new ReplyTooLargeError();
+	}
+	const parts: Uint8Array[] = [];
+	let size = 0;
+	const reader = res.body?.getReader();
+	for (;;) {
+		const chunk = await reader?.read();
+		if (!chunk || chunk.done) break;
+		size += chunk.value.length;
+		if (size > max) {
+			await reader?.cancel();
+			throw new ReplyTooLargeError();
+		}
+		parts.push(chunk.value);
+	}
+	const out = new Uint8Array(size);
+	let at = 0;
+	for (const p of parts) {
+		out.set(p, at);
+		at += p.length;
+	}
+	return out;
+}

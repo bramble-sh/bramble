@@ -1,5 +1,7 @@
+import { PREF_ICON_FETCH, queuedIconFetches } from "@core/entry-icons/fetch-queue";
 import { effectivePartStamps } from "@core/vault/parts";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { extensionStorage } from "../storage";
 import {
 	type BackgroundHarness,
 	defaultOffscreen,
@@ -16,12 +18,13 @@ import {
 // the decide -> offscreen-encrypt -> write -> index-update glue, which we assert
 // via observable outcomes (a re-query reflects the change + a vault-changed
 // broadcast fires).
+const meta = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../storage", () => ({
 	extensionStorage: {
 		readVaultBlob: async () => new Uint8Array([1, 2, 3]),
 		writeVaultBlob: async () => {},
-		getMeta: async () => undefined,
-		setMeta: async () => {},
+		getMeta: async (key: string) => meta.get(key),
+		setMeta: async (key: string, value: unknown) => void meta.set(key, value),
 	},
 }));
 
@@ -131,6 +134,39 @@ describe("commit: save a new login (corner prompt, unlocked)", () => {
 		);
 		expect(find.resp.data.logins).toHaveLength(1);
 		expect(find.resp.data.logins[0].secondary).toBe("bob");
+	});
+});
+
+// The vault fetches the icon the next time it is open; the background only adds it to the list.
+describe("commit: a login saved from a page waits for its icon", () => {
+	afterEach(() => meta.clear());
+
+	async function saveOn(host: string) {
+		const bg = await unlocked();
+		const cap = await bg.send(
+			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "bob", password: "secret" } },
+			pageSender(host, 5),
+		);
+		await bg.send(
+			{
+				type: "CORNER_PROMPT_RESPONSE",
+				payload: { promptId: cap.resp.data.promptId, action: "save" },
+			},
+			pageSender(host, 5),
+		);
+	}
+
+	it("is queued where fetching is on and the pack has no icon for the site", async () => {
+		meta.set(PREF_ICON_FETCH, true);
+		await saveOn("newsite.com");
+		expect(await queuedIconFetches(extensionStorage)).toHaveLength(1);
+	});
+
+	it("isn't when fetching is off, or the pack has the site", async () => {
+		await saveOn("newsite.com");
+		meta.set(PREF_ICON_FETCH, true);
+		await saveOn("github.com");
+		expect(await queuedIconFetches(extensionStorage)).toEqual([]);
 	});
 });
 

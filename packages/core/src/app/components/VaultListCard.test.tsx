@@ -50,6 +50,7 @@ function Cards({ only }: { only?: (keyof VaultListCards)[] }) {
 							onClose: end("mailboxExpiry"),
 							onStop: async () => end("mailboxExpiry")(),
 							renewal: null,
+							appStore: null,
 						}
 					: null,
 				supportAsk: offer("supportAsk")
@@ -412,6 +413,7 @@ describe("the mailbox card", () => {
 		onClose: () => {},
 		onStop: async () => {},
 		renewal: null,
+		appStore: null,
 		...over,
 	});
 	const show = (e: MailboxExpiry) =>
@@ -438,7 +440,11 @@ describe("the mailbox card", () => {
 	});
 
 	it("with auto-renew on, says when and for how much it renews, in place of the warning", () => {
-		show(expiry({ renewal: { months: 12, state: "on", renewsOn: Date.UTC(2026, 11, 1, 12) } }));
+		show(
+			expiry({
+				renewal: { months: 12, state: "on", renewsOn: Date.UTC(2026, 11, 1, 12), via: "card" },
+			}),
+		);
 		expect(screen.getByText("Renews on Dec 1, 2026 for $24.00 plus tax")).toBeTruthy();
 		expect(screen.queryByText(/Mailbox active until/)).toBeNull();
 		expect(screen.getByRole("link", { name: /Manage auto-renew/ }).getAttribute("href")).toBe(
@@ -448,7 +454,7 @@ describe("the mailbox card", () => {
 	});
 
 	it("a card that couldn't be charged says it's trying again before the end", () => {
-		show(expiry({ renewal: { months: 12, state: "retrying", renewsOn: ENDS } }));
+		show(expiry({ renewal: { months: 12, state: "retrying", renewsOn: ENDS, via: "card" } }));
 		expect(
 			screen.getByText("Your card couldn't be charged. Trying again before the mailbox ends."),
 		).toBeTruthy();
@@ -457,7 +463,7 @@ describe("the mailbox card", () => {
 	});
 
 	it("a card that needs attention says so, with the account page to save another", () => {
-		show(expiry({ renewal: { months: 12, state: "needs_card", renewsOn: ENDS } }));
+		show(expiry({ renewal: { months: 12, state: "needs_card", renewsOn: ENDS, via: "card" } }));
 		expect(screen.getByText("Your card needs attention")).toBeTruthy();
 		expect(screen.getByRole("link", { name: /Save a card/ }).getAttribute("href")).toBe(
 			"https://bramble.sh/account#123",
@@ -465,10 +471,22 @@ describe("the mailbox card", () => {
 	});
 
 	it("a stopped auto-renew says so, then warns as usual", () => {
-		show(expiry({ renewal: { months: 12, state: "stopped", renewsOn: ENDS } }));
+		show(expiry({ renewal: { months: 12, state: "stopped", renewsOn: ENDS, via: "card" } }));
 		expect(screen.getByText("Auto-renew stopped: your card was declined")).toBeTruthy();
 		expect(screen.getByText("Mailbox active until Dec 8, 2026")).toBeTruthy();
 		expect(screen.getByRole("link", { name: /Extend/ })).toBeTruthy();
+	});
+
+	it("on iOS, offers the App Store subscription, or Apple's sheet while it retries a renewal", () => {
+		const run = vi.fn();
+		show(expiry({ buyUrl: null, appStore: { action: "subscribe", run } }));
+		expect(screen.queryByRole("link")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Subscribe" }));
+		expect(run).toHaveBeenCalledOnce();
+		cleanup();
+		show(expiry({ buyUrl: null, appStore: { action: "manage", run } }));
+		fireEvent.click(screen.getByRole("button", { name: "Manage subscription" }));
+		expect(run).toHaveBeenCalledTimes(2);
 	});
 
 	it("states the date and nothing more where buying isn't offered", () => {

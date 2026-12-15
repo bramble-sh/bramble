@@ -1,0 +1,2466 @@
+{
+	"1822direkt.de": {
+		"url": "https://www.1822direkt.de/_assets/2e42feddfab07fbfc020b77ea8456016/Favicon/apple-touch-icon.png",
+		"px": 180
+	},
+	"a1.net": {
+		"url": "https://www.a1.net/apple-touch-icon.png",
+		"px": 128
+	},
+	"aa.com": {
+		"url": "https://aa.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"aboutyou.de": {
+		"url": "https://www.aboutyou.de/icon.svg",
+		"px": 1024
+	},
+	"accor.com": {
+		"url": "https://group.accor.com/icon0.svg?icon0.2u4rpzfr6f7ku.svg",
+		"px": 1024
+	},
+	"acorns.com": {
+		"url": "https://sqy7rm.media.zestyio.com/favicon-2022.png",
+		"px": 228
+	},
+	"adac.de": {
+		"url": "https://www.adac.de/assets/ui/favicon.svg",
+		"px": 1024
+	},
+	"adobe.com": {
+		"url": "https://www.adobe.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"adp.com": {
+		"url": "https://www.adp.com/-/media/adp2022/ui/touch-icons/android_adplogo_192x192_en.png?rev=5627d66726b34b0e8390b25f5b072d4c",
+		"px": 192
+	},
+	"affirm.com": {
+		"url": "data:image/png;base64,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",
+		"px": 256
+	},
+	"afterpay.com": {
+		"url": "https://www.afterpay.com/favicons/afterpay/favicon.svg",
+		"px": 1024
+	},
+	"agoda.com": {
+		"url": "https://www.agoda.com/favicon.ico",
+		"px": 48
+	},
+	"airbnb.com": {
+		"url": "https://www.airbnb.com/favicon.ico",
+		"px": 32
+	},
+	"aircanada.com": {
+		"url": "https://www.aircanada.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"airtable.com": {
+		"url": "https://www.airtable.com/favicon.ico",
+		"px": 48
+	},
+	"alaskaair.com": {
+		"url": "https://resource.alaskaair.net/favicon.ico",
+		"px": 32
+	},
+	"aldi-sued.de": {
+		"url": "https://www.aldi-sued.de/favicon.svg",
+		"px": 1024
+	},
+	"aliexpress.com": {
+		"url": "https://ae-pic-a1.aliexpress-media.com/images/eng/wholesale/icon/aliexpress.ico",
+		"px": 32
+	},
+	"all-inkl.com": {
+		"url": "https://all-inkl.com/images/favicon.svg",
+		"px": 1024
+	},
+	"allegro.pl": {
+		"url": "https://allegro.pl/apple-touch-icon.png",
+		"px": 57
+	},
+	"allstate.com": {
+		"url": "https://www.allstate.com/favicon.ico",
+		"px": 64
+	},
+	"ally.com": {
+		"url": "https://www.ally.com/images/icons/favicon.svg",
+		"px": 1024
+	},
+	"alterna.ca": {
+		"url": "https://www.alterna.ca/media/gdap0p3d/favicon.ico",
+		"px": 48
+	},
+	"alternate.de": {
+		"url": "https://www.alternate.de/resources/pix/apple-touch-icon.png",
+		"px": 180
+	},
+	"amazon.com": {
+		"url": "https://www.amazon.com/favicon.ico",
+		"px": 48
+	},
+	"americanexpress.com": {
+		"url": "https://commons.wikimedia.org/wiki/File:American_Express_logo_(2018).svg",
+		"px": 256
+	},
+	"amtrak.com": {
+		"url": "https://www.amtrak.com/android-chrome-512x512.png",
+		"px": 512
+	},
+	"aok.de": {
+		"url": "https://www.aok.de/pk/icons/icon-512x512.png?v=cea25749822d3c7954d901536bb7cb84",
+		"px": 512
+	},
+	"aol.com": {
+		"url": "https://aol.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"apartments.com": {
+		"url": "https://apartments.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"apple.com": {
+		"url": "https://www.apple.com/apple-touch-icon.png",
+		"px": 152
+	},
+	"arbeitsagentur.de": {
+		"url": "https://web.arbeitsagentur.de/design/dpl/assets/favicons/android-chrome-512x512.png",
+		"px": 512
+	},
+	"archive.org": {
+		"url": "https://archive.org/offshoot_assets/apple-touch-icon.png",
+		"px": 180
+	},
+	"ardmediathek.de": {
+		"url": "https://www.ardmediathek.de/favicon.1794841181452.svg",
+		"px": 1024
+	},
+	"argos.co.uk": {
+		"url": "https://argos.co.uk/favicon.ico",
+		"px": 32
+	},
+	"asana.com": {
+		"url": "https://asana.com/assets/img/brand/asana-logo-favicon.ico",
+		"px": 100
+	},
+	"asos.com": {
+		"url": "https://www.asos.com/android-chrome-512x512.png",
+		"px": 512
+	},
+	"asus.com": {
+		"url": "https://www.asus.com/new_asus_ico_256x256.png",
+		"px": 256
+	},
+	"atb.com": {
+		"url": "https://www.atb.com/static/img/android-chrome-256x256.png",
+		"px": 256
+	},
+	"atlassian.com": {
+		"url": "https://atlassian.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"att.com": {
+		"url": "https://www.att.com/favicon.ico",
+		"px": 48
+	},
+	"audible.com": {
+		"url": "https://m.media-amazon.com/images/G/01/seo/creative/Audible_Google_Favicon_192px.png",
+		"px": 192
+	},
+	"autodesk.com": {
+		"url": "https://autodesk.com/favicon.ico",
+		"px": 32
+	},
+	"avis.com": {
+		"url": "https://www.avis.com/next/avis/favicon.png",
+		"px": 64
+	},
+	"aws.amazon.com": {
+		"url": "https://a0.awsstatic.com/libra-css/images/site/touch-icon-iphone-114-smile.png",
+		"px": 114
+	},
+	"axa.de": {
+		"url": "https://www.axa.de/site/axa-de/resourceCached/2026-10-14_002/seo/assets/img/mobil/xfavicon-194x194.png,qv=RyMkypbXgz.pagespeed.ic.VBzePd1l4A.png",
+		"px": 194
+	},
+	"azure.microsoft.com": {
+		"url": "https://azure.microsoft.com/favicon.ico?v2",
+		"px": 128
+	},
+	"backblaze.com": {
+		"url": "https://cdn.prod.website-files.com/63d32de856f6323a43a277f2/64b1ab4daf31e414a481b056_Webclip.png",
+		"px": 256
+	},
+	"backmarket.com": {
+		"url": "https://www.backmarket.com/apple-touch-icon-120x120.png",
+		"px": 180
+	},
+	"bambulab.com": {
+		"url": "https://bambulab.com/favicon.ico",
+		"px": 48
+	},
+	"bancsabadell.com": {
+		"url": "https://www.bancsabadell.com/StaticFiles/BSNacional/Favicon/android-icon-192x192.png?version=26.12",
+		"px": 192
+	},
+	"bankofamerica.com": {
+		"url": "https://www.bankofamerica.com/homepage/spa-assets/images/assets-images-global-favicon-android-chrome-192x192-CSXafb7d716.png",
+		"px": 192
+	},
+	"barclays.co.uk": {
+		"url": "https://www.barclays.co.uk/content/dam/icons/favicons/barclays/apple-touch-icon-180x180.png",
+		"px": 180
+	},
+	"barclaysus.com": {
+		"url": "https://cards.barclaycardus.com/etc/designs/bcuspublic/default/favicon-v2.ico",
+		"px": 32
+	},
+	"barmer.de": {
+		"url": "https://www.barmer.de/resource/blob/1003276/e56142c85150590839d731e2f2fdf710/se-barmer-de-favicon.ico",
+		"px": 48
+	},
+	"basecamp.com": {
+		"url": "https://basecamp.com/assets/images/general/favicon.svg?v=1.6.50",
+		"px": 1024
+	},
+	"bawag.at": {
+		"url": "https://www.bawag.at/resource/crblob/17010/ad82bea04e5c7dde3f6fb189ce03633e/bawag-favicon-data.ico",
+		"px": 32
+	},
+	"bbc.com": {
+		"url": "https://static.files.bbci.co.uk/bbcdotcom/web/20261209-134231-91d48f6e06-web-3.32.0-5/android-chrome-512x512.png",
+		"px": 512
+	},
+	"bbva.com": {
+		"url": "https://www.bbva.com/wp-content/themes/coronita-bbvacom/assets/images/comun/favicon.ico",
+		"px": 48
+	},
+	"bchydro.com": {
+		"url": "https://www.bchydro.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"becu.org": {
+		"url": "https://www.becu.org/images/becu-app-icon.png",
+		"px": 300
+	},
+	"behance.net": {
+		"url": "https://behance.net/apple-touch-icon.png",
+		"px": 144
+	},
+	"bell.ca": {
+		"url": "https://www.bell.ca/styles/images/icons/favicon.ico",
+		"px": 192
+	},
+	"bestbuy.com": {
+		"url": "https://www.bestbuy.com/~assets/bby/_com/header-footer/images/favicon-32.png",
+		"px": 32
+	},
+	"betterment.com": {
+		"url": "https://www.betterment.com/hubfs/Graphics/shared-assets/Favicon-navy-circle.png",
+		"px": 400
+	},
+	"bild.de": {
+		"url": "https://a.bildstatic.de/assets/favicon-DaIHpNfx.svg",
+		"px": 1024
+	},
+	"bilt.com": {
+		"url": "https://www.bilt.com/mkt/favicon.png",
+		"px": 512
+	},
+	"bitbucket.org": {
+		"url": "https://bitbucket.org/favicon.ico",
+		"px": 64
+	},
+	"bitpanda.com": {
+		"url": "https://www.bitpanda.com/favicons/android-chrome-512x512.png",
+		"px": 512
+	},
+	"bloomberg.com": {
+		"url": "https://bloomberg.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"bmo.com": {
+		"url": "https://bmo.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"bol.com": {
+		"url": "https://bol.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"bolt.eu": {
+		"url": "https://assets.homepage.bolt.eu/1.27.21/public/common-assets/icon.svg",
+		"px": 1024
+	},
+	"booking.com": {
+		"url": "https://www.booking.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"borrowell.com": {
+		"url": "https://borrowell.com/icons/icon-512x512.png?v=cc414bc149e241dca84e781b4468e637",
+		"px": 512
+	},
+	"box.com": {
+		"url": "https://www.box.com/apple-touch-icon.png?tpswul",
+		"px": 180
+	},
+	"brave.com": {
+		"url": "https://brave.com/static-assets/images/cropped-brave_appicon_release-192x192.png",
+		"px": 192
+	},
+	"brilliant.org": {
+		"url": "https://brilliant.org/apple-touch-icon-72x72-precomposed.png",
+		"px": 72
+	},
+	"brimfinancial.com": {
+		"url": "https://static.brimfinancial.com/brim/images/cropped-favico-192x192.png",
+		"px": 192
+	},
+	"bsky.app": {
+		"url": "https://web-cdn.bsky.app/static/apple-touch-icon.png",
+		"px": 180
+	},
+	"bt.com": {
+		"url": "https://www.bt.com/exp/fep-common-assets/favicons/favicon.svg",
+		"px": 1024
+	},
+	"bumble.com": {
+		"url": "https://bumble.com/bumble-brand-assets/favicon/android-chrome-384x384.png",
+		"px": 384
+	},
+	"bunq.com": {
+		"url": "https://framerusercontent.com/images/ziGDZruFQDclo0tQlc6TKONVk.png",
+		"px": 64
+	},
+	"bvg.de": {
+		"url": "https://www.bvg.de/favicon.svg",
+		"px": 1024
+	},
+	"c24.de": {
+		"url": "https://www.c24.de/assets/images/meta/apple-touch-icon.png",
+		"px": 180
+	},
+	"calendly.com": {
+		"url": "https://calendly.com/media/favicon/icon.svg",
+		"px": 1024
+	},
+	"canada.ca": {
+		"url": "https://www.canada.ca/apple-touch-icon.png",
+		"px": 180
+	},
+	"canadalife.com": {
+		"url": "https://www.canadalife.com/content/dam/canadalife/favicons/favicon.ico",
+		"px": 48
+	},
+	"canadapost-postescanada.ca": {
+		"url": "https://canadapost-postescanada.ca/apple-touch-icon.png",
+		"px": 180
+	},
+	"canadiantire.ca": {
+		"url": "https://www.canadiantire.ca/etc.clientlibs/ctcweb-ctr/clientlibs/clientlib-base/resources/favicons/apple-touch-512x512.png",
+		"px": 512
+	},
+	"canva.com": {
+		"url": "https://canva.com/favicon.ico",
+		"px": 32
+	},
+	"capitalone.com": {
+		"url": "https://www.capitalone.com/assets/shell/apple-touch-icon.png",
+		"px": 180
+	},
+	"cash.app": {
+		"url": "https://cash.app/apple-touch-icon.png",
+		"px": 180
+	},
+	"cbc.ca": {
+		"url": "https://www.cbc.ca/a/apple-touch-icon.png",
+		"px": 180
+	},
+	"chase.com": {
+		"url": "https://www.chase.com/etc/designs/chase-ux/favicon-152.png",
+		"px": 152
+	},
+	"check24.de": {
+		"url": "https://check24.de/apple-touch-icon.png",
+		"px": 180
+	},
+	"chegg.com": {
+		"url": "https://cdn.web.chegg.com/static/favicon-s.svg",
+		"px": 1024
+	},
+	"chess.com": {
+		"url": "https://chess.com/favicon.ico",
+		"px": 48
+	},
+	"chewy.com": {
+		"url": "https://chewy.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"cibc.com": {
+		"url": "https://www.cibc.com/content/dam/global-assets/logos/partner-logos/apple/apple-touch-icon.png",
+		"px": 180
+	},
+	"citi.com": {
+		"url": "https://www.citi.com/cbol-hp-static-assets/assets/favicon.ico",
+		"px": 367
+	},
+	"claude.ai": {
+		"url": "https://assets-proxy.anthropic.com/claude-ai/v2/assets/v1/cd02a42d9-Vq_H3mgS.svg",
+		"px": 1024
+	},
+	"clickup.com": {
+		"url": "https://clickup.com/favicons/apple-touch-icon.png",
+		"px": 192
+	},
+	"cloudflare.com": {
+		"url": "https://www.cloudflare.com/favicon.ico",
+		"px": 99
+	},
+	"coastcapitalsavings.com": {
+		"url": "https://www.coastcapitalsavings.com/media/1001/favicon.ico",
+		"px": 128
+	},
+	"codecademy.com": {
+		"url": "https://www.codecademy.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"coinbase.com": {
+		"url": "https://coinbase.com/apple-touch-icon.png",
+		"px": 512
+	},
+	"comdirect.de": {
+		"url": "https://comdirect.de/apple-touch-icon.png",
+		"px": 180
+	},
+	"commerzbank.de": {
+		"url": "https://www.commerzbank.de/ms/media/favicons/apple-touch-icon-72x72_A.png",
+		"px": 72
+	},
+	"condor.com": {
+		"url": "https://www.condor.com/eu/frontend/dist/img/favicon/favicon.svg",
+		"px": 1024
+	},
+	"conexus.ca": {
+		"url": "https://conexus.ca/favicon.ico",
+		"px": 48
+	},
+	"congstar.de": {
+		"url": "https://www.congstar.de/_assets/8f060ee4806b33ef42b7f65d95c06d18/Static/Images/android-touch-icon.png",
+		"px": 192
+	},
+	"consorsbank.de": {
+		"url": "https://www.consorsbank.de/content/dam/de-cb/system/images/modern-web/icons/android-chrome-512x512.png",
+		"px": 512
+	},
+	"coop.ch": {
+		"url": "https://coop.ch/favicon.ico",
+		"px": 32
+	},
+	"costco.com": {
+		"url": "https://costco.com/apple-touch-icon.png",
+		"px": 152
+	},
+	"coursera.org": {
+		"url": "https://d3njjcbhbojbot.cloudfront.net/web/images/favicons/favicon-v2-194x194.png",
+		"px": 194
+	},
+	"craigslist.org": {
+		"url": "https://www.craigslist.org/apple-touch-icon.png",
+		"px": 57
+	},
+	"crave.ca": {
+		"url": "https://www.crave.ca/10164/assets/logos/craveLogo.png",
+		"px": 120
+	},
+	"credit-agricole.fr": {
+		"url": "https://www.credit-agricole.fr/content/dam/assetsca/npc/logos/icone_ca_pwa.png",
+		"px": 192
+	},
+	"creditkarma.com": {
+		"url": "https://digitalasset.intuit.com/render/content/dam/intuit/credit-karma/icons/favicon-32x32.svg",
+		"px": 1024
+	},
+	"crypto.com": {
+		"url": "https://crypto.com/favicon.ico",
+		"px": 256
+	},
+	"cryptpad.org": {
+		"url": "https://cryptpad.org/images/main-favicon.png",
+		"px": 512
+	},
+	"ctfs.com": {
+		"url": "https://media.ctfs.com/dash_icons/favicons/CTB_Favicon_EN_192x192.png?im=scale&scl=1",
+		"px": 192
+	},
+	"cvs.com": {
+		"url": "https://cvs.com/favicon.ico",
+		"px": 32
+	},
+	"dak.de": {
+		"url": "https://www.dak.de/icon.png?8a6cb1aad6eb11d3",
+		"px": 256
+	},
+	"datadoghq.com": {
+		"url": "https://corp.dd-static.net/img/favicons/apple-touch-icon.png",
+		"px": 180
+	},
+	"datev.de": {
+		"url": "https://www.datev.de/etc.clientlibs/datev.sites/clientlibs/clientlib-bottom-async/resources/images/logo.svg",
+		"px": 1024
+	},
+	"dazn.com": {
+		"url": "https://www.dazn.com/favicon.svg",
+		"px": 1024
+	},
+	"dcu.org": {
+		"url": "https://www.dcu.org/content/dam/dcu/clientlibs/resources/favicons/android-icon-192x192.png",
+		"px": 192
+	},
+	"debeka.de": {
+		"url": "https://www.debeka.de/etc.clientlibs/webauftritt/clientlibs/clientlib-site/resources/images/favicons/favicon.svg",
+		"px": 1024
+	},
+	"deepl.com": {
+		"url": "https://www.deepl.com/icon?29370e53abcc4a3b",
+		"px": 144
+	},
+	"deezer.com": {
+		"url": "https://cdn-files.dzcdn.net/cache/images/common/favicon/favicon-240x240.bb3a6a29ad16a77f10cb.png",
+		"px": 240
+	},
+	"deliveroo.co.uk": {
+		"url": "https://cwa.roocdn.com/_next/static/media/apple-touch-icon.0ttpk75_bmbxv.png",
+		"px": 180
+	},
+	"dell.com": {
+		"url": "https://www.dell.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"desjardins.com": {
+		"url": "https://www.desjardins.com/etc.clientlibs/dcom/clientlibs/clientlib-base/resources/favicon.ico",
+		"px": 48
+	},
+	"deutsche-bank.de": {
+		"url": "https://www.deutsche-bank.de/etc/designs/db-eccs-pws-pwcc/assets/favicon.svg?v=1756713258208",
+		"px": 1024
+	},
+	"deviantart.com": {
+		"url": "https://st.deviantart.net/eclipse/icons/pwa/launchericon-512-512.png?2",
+		"px": 512
+	},
+	"dhl.com": {
+		"url": "https://www.dhl.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"digitalocean.com": {
+		"url": "https://www.digitalocean.com/_do-www-marketing/32ac1bb0/_next/static/media/favicon.91372345.svg",
+		"px": 1024
+	},
+	"digitec.ch": {
+		"url": "https://static03.galaxus.com/static/images/digitec/pwa/android-chrome-512x512.f6ea3723.png",
+		"px": 512
+	},
+	"dinersclub.com": {
+		"url": "https://cdn.jsdelivr.net/npm/simple-icons@16.40.0/icons/dinersclub.svg",
+		"px": 256
+	},
+	"discord.com": {
+		"url": "https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/6266bc493fb42d4e27bb8393_847541504914fd33810e70a0ea73177e.ico",
+		"px": 256
+	},
+	"discover.com": {
+		"url": "https://commons.wikimedia.org/wiki/File:Discover_Card_logo.svg",
+		"px": 256
+	},
+	"disnat.com": {
+		"url": "https://www.disnat.com/Content/images/favicon/android-chrome-192x192.png",
+		"px": 192
+	},
+	"disneyplus.com": {
+		"url": "https://disneyplus.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"dkb.de": {
+		"url": "https://www.dkb.de/apple-touch-icon-180x180.png",
+		"px": 180
+	},
+	"dm.de": {
+		"url": "https://www.dm.de/icon-512.png",
+		"px": 512
+	},
+	"docker.com": {
+		"url": "https://www.docker.com/favicon.ico",
+		"px": 48
+	},
+	"docmorris.de": {
+		"url": "https://www.docmorris.de/favicon.svg",
+		"px": 1024
+	},
+	"doctolib.de": {
+		"url": "https://doctolib.de/apple-touch-icon.png",
+		"px": 152
+	},
+	"docusign.com": {
+		"url": "https://www.docusign.com/assets/images/android-chrome-192x192.png",
+		"px": 192
+	},
+	"dominos.com": {
+		"url": "https://cache.dominos.com/nolo/ca/en/6_166_26/assets/build/market/CA/_en/images/img/favicon72.png",
+		"px": 72
+	},
+	"doordash.com": {
+		"url": "https://doordash.com/favicon.ico",
+		"px": 32
+	},
+	"dropbox.com": {
+		"url": "https://cfl.dropboxstatic.com/static/metaserver/static/images/favicon.ico",
+		"px": 32
+	},
+	"duckduckgo.com": {
+		"url": "https://duckduckgo.com/static-assets/favicons/DDG-iOS-icon_76x76.png",
+		"px": 76
+	},
+	"duolingo.com": {
+		"url": "https://d35aaqx5ub95lt.cloudfront.net/images/pwa-icon-circle-512.png",
+		"px": 512
+	},
+	"ebay.com": {
+		"url": "https://ebay.com/apple-touch-icon.png",
+		"px": 60
+	},
+	"ecobee.com": {
+		"url": "https://www.ecobee.com/_gatsby-assets/icons/icon-512x512-734feff26a6e5c7f6120af9310c5db7c.png",
+		"px": 512
+	},
+	"economist.com": {
+		"url": "https://economist.com/favicon.ico",
+		"px": 32
+	},
+	"edeka.de": {
+		"url": "https://www.edeka.de/favicon.ico",
+		"px": 48
+	},
+	"edwardjones.com": {
+		"url": "https://www.edwardjones.com/themes/custom/edwardjones/favicon.ico",
+		"px": 48
+	},
+	"edx.org": {
+		"url": "https://www.edx.org/favicon.ico?favicon.1vh56a8iegvde.ico?dpl=v0-285-0-f8cb6f3",
+		"px": 256
+	},
+	"ee.co.uk": {
+		"url": "https://ee.co.uk/exp/fep-common-assets/favicons/favicon.svg",
+		"px": 1024
+	},
+	"element.io": {
+		"url": "https://element.io/assets-32bb636196f91ed59d7a49190e26b42c/5ef25c0d30ee3108da4c25e9/5f0e1775cd41ebe29c04cac1_webclip.png",
+		"px": 256
+	},
+	"elitepartner.de": {
+		"url": "https://www.elitepartner.de/favicon.svg",
+		"px": 1024
+	},
+	"elpais.com": {
+		"url": "https://elpais.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"elster.de": {
+		"url": "https://www.elster.de/eportal/img/fav/eop/android-chrome-512x512.png",
+		"px": 512
+	},
+	"emirates.com": {
+		"url": "https://emirates.com/apple-touch-icon.png",
+		"px": 60
+	},
+	"enbw.com": {
+		"url": "https://www.enbw.com/images/favicon.ico?v=8wi4NYPyyRFjI7FCqM_xNtrHfaY_pMCRY_J_sXQLavg",
+		"px": 256
+	},
+	"ente.io": {
+		"url": "https://ente.com/assets/icon.Dv-LNK-m.png",
+		"px": 1024
+	},
+	"enterprise.com": {
+		"url": "https://www.enterprise.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"eqbank.ca": {
+		"url": "https://www.eqbank.ca/eqbank/eqbank-favicon.png",
+		"px": 32
+	},
+	"equifax.com": {
+		"url": "https://assets.equifax.com/global/images/icons/apple-touch-icon-57x57.png",
+		"px": 57
+	},
+	"etoro.com": {
+		"url": "https://marketing.etorostatic.com/etoro-website/static/c1ed0831-f480-4aed-92ca-1806fba5ad53/_next/static/media/favicon.56e734d3.svg",
+		"px": 1024
+	},
+	"etrade.com": {
+		"url": "https://cdn2.etrade.net/1/21123117210.0/aempros/content/dam/etrade/global/pagemeta/images/android-chrome-512x512.png",
+		"px": 512
+	},
+	"etsy.com": {
+		"url": "https://etsy.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"eventbrite.com": {
+		"url": "https://cdn.evbstatic.com/s3-build/perm_001/317aa1/django/images/favicons/favicon-194x194.png",
+		"px": 194
+	},
+	"evernote.com": {
+		"url": "https://evernote.com/images/evernote-favicon.svg",
+		"px": 1024
+	},
+	"expedia.com": {
+		"url": "https://expedia.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"expensify.com": {
+		"url": "https://d2k5nsl2zxldvw.cloudfront.net/images/expensify__apple-touch-icon.png",
+		"px": 180
+	},
+	"experian.com": {
+		"url": "https://www.experian.com/favicon.svg",
+		"px": 1024
+	},
+	"expressvpn.com": {
+		"url": "https://www.expressvpn.com/wp-ws/themes/expressvpn/assets/images/android-chrome-256x256.png",
+		"px": 256
+	},
+	"facebook.com": {
+		"url": "https://facebook.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"fastmail.com": {
+		"url": "https://www.fastmail.com/favicon.svg?v=5843ac65",
+		"px": 1024
+	},
+	"faz.net": {
+		"url": "https://faz.net/apple-touch-icon.png",
+		"px": 196
+	},
+	"fedex.com": {
+		"url": "https://www.fedex.com/etc.clientlibs/designs/fedex-common/images/resources/fx-favicon.ico",
+		"px": 32
+	},
+	"fidelity.com": {
+		"url": "https://www.fidelity.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"figma.com": {
+		"url": "https://figma.com/favicon.ico",
+		"px": 64
+	},
+	"filen.io": {
+		"url": "https://filen.io/android-chrome-512x512.png",
+		"px": 512
+	},
+	"firstcitizens.com": {
+		"url": "https://www.firstcitizens.com/etc.clientlibs/firstcitizens/clientlibs/clientlib-aem/resources/favicon/android-chrome-512x512.png?v=2",
+		"px": 512
+	},
+	"fitbit.com": {
+		"url": "https://fitbit.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"fiverr.com": {
+		"url": "https://fiverr.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"flatex.de": {
+		"url": "https://www.flatex.de/_assets/f47c5922d073c852b0e3fabb108534e7/Images/favicon256x256.png",
+		"px": 256
+	},
+	"flickr.com": {
+		"url": "https://combo.staticflickr.com/66a031f9fc343c5e42d965ca/67167dd041b0982f0f230dab_flickr-webclip.png",
+		"px": 256
+	},
+	"flixbus.com": {
+		"url": "https://cdn-cf.cms.flixbus.com/drupal-assets/favicon/flixbus/android-icon-192x192.png",
+		"px": 192
+	},
+	"fly.io": {
+		"url": "https://fly.io/phx/ui/images/favicon/android-chrome-512x512.png",
+		"px": 512
+	},
+	"fraenk.de": {
+		"url": "https://fraenk.de/assets/favicons/favicon.svg",
+		"px": 1024
+	},
+	"freedommobile.ca": {
+		"url": "https://www.freedommobile.ca/favicon.ico",
+		"px": 256
+	},
+	"freenet.de": {
+		"url": "https://www.freenet.de/shop/_ui/shared/images/favicons/md/android-icon-192x192.png",
+		"px": 192
+	},
+	"freshbooks.com": {
+		"url": "https://www.freshbooks.com/favicon.ico",
+		"px": 96
+	},
+	"frostbank.com": {
+		"url": "https://www.frostbank.com/favicon.svg",
+		"px": 1024
+	},
+	"galaxus.de": {
+		"url": "https://static03.galaxus.com/static/images/galaxus/pwa/android-chrome-512x512.696ca956.png",
+		"px": 512
+	},
+	"garmin.com": {
+		"url": "https://share-assets.fe.garmin.com/android-chrome-512x512.png",
+		"px": 512
+	},
+	"geico.com": {
+		"url": "https://www.geico.com/favicon.ico?aa55dd60d3f7931a",
+		"px": 64
+	},
+	"gemini.com": {
+		"url": "https://www.gemini.com/android-icon-192x192.png",
+		"px": 192
+	},
+	"getsession.org": {
+		"url": "https://getsession.org/android-chrome-256x256.png",
+		"px": 256
+	},
+	"ghost.org": {
+		"url": "https://ghost.org/favicon.ico",
+		"px": 48
+	},
+	"girocard.eu": {
+		"url": "https://www.girocard.eu/wp-content/uploads/cropped-logo_girocard_ohne_rand_hochformat_rgb-1-1-192x192.webp",
+		"px": 192
+	},
+	"github.com": {
+		"url": "https://github.githubassets.com/favicons/favicon.svg",
+		"px": 1024
+	},
+	"gitlab.com": {
+		"url": "https://about.gitlab.com/images/ico/favicon-192x192.png",
+		"px": 192
+	},
+	"global.jcb": {
+		"url": "https://cdn.jsdelivr.net/npm/simple-icons@16.40.0/icons/jcb.svg",
+		"px": 256
+	},
+	"glovoapp.com": {
+		"url": "https://glovoapp.com/favicon.ico?de37b08259df3750",
+		"px": 192
+	},
+	"gls.de": {
+		"url": "https://www.gls.de/assets/dist/img/icons/v2/android-icon-192x192.png",
+		"px": 192
+	},
+	"gmx.com": {
+		"url": "https://s.uicdn.com/mail-int/mailint/1.538.0/assets/favicon_gmxcom.ico",
+		"px": 128
+	},
+	"gofundme.com": {
+		"url": "https://www.gofundme.com/nextassets/shared/favicon.svg",
+		"px": 1024
+	},
+	"gog.com": {
+		"url": "https://store-static-modular.gog-statics.com/en/assets/favicons/apple-touch-icon-72x72.png",
+		"px": 72
+	},
+	"golden1.com": {
+		"url": "https://www.golden1.com/apple-touch-icon.png",
+		"px": 114
+	},
+	"golem.de": {
+		"url": "https://www.golem.de/apple-touch-icon.png",
+		"px": 246
+	},
+	"goodreads.com": {
+		"url": "https://www.goodreads.com/apple-touch-icon.png",
+		"px": 1024
+	},
+	"google.com": {
+		"url": "https://www.gstatic.com/images/branding/searchlogo/ico/favicon.ico",
+		"px": 32
+	},
+	"grammarly.com": {
+		"url": "https://static-web.grammarly.com/cms/master/public/favicon.ico",
+		"px": 48
+	},
+	"grubhub.com": {
+		"url": "https://www.grubhub.com/icon.svg",
+		"px": 1024
+	},
+	"halifax.co.uk": {
+		"url": "https://www.halifax.co.uk/apple-touch-icon.png",
+		"px": 460
+	},
+	"healthcare.gov": {
+		"url": "https://www.healthcare.gov/apple-touch-icon.png",
+		"px": 57
+	},
+	"heise.de": {
+		"url": "https://www.heise.de/icons/ho/favicon/favicon.svg",
+		"px": 1024
+	},
+	"hellofresh.com": {
+		"url": "https://www.hellofresh.com/favicons/hellofresh.ico",
+		"px": 32
+	},
+	"heroku.com": {
+		"url": "https://www.heroku.com/wp-content/uploads/2025/01/apple-touch-icon-180x180-1.png?w=180",
+		"px": 180
+	},
+	"hertz.com": {
+		"url": "https://www.hertz.com/rentacar/assets/images/favicon.ico?v=2",
+		"px": 144
+	},
+	"hetzner.com": {
+		"url": "https://www.hetzner.com/_resources/themes/hetzner/images/favicons/android-icon-192x192.png",
+		"px": 192
+	},
+	"hey.com": {
+		"url": "https://www.hey.com/assets/images/general/apple-touch-icon.png",
+		"px": 196
+	},
+	"hinge.co": {
+		"url": "https://hinge.co/images/icons-512.png",
+		"px": 512
+	},
+	"hm.com": {
+		"url": "https://www.hm.com/entrance/assets/bundle/img/apple-touch-icon-ipad1-2.png",
+		"px": 72
+	},
+	"holidaycheck.de": {
+		"url": "https://www.holidaycheck.de/public/assets/img/favicons/Icon-72.png",
+		"px": 72
+	},
+	"homedepot.com": {
+		"url": "https://www.homedepot.com/favicon.ico",
+		"px": 32
+	},
+	"hostelworld.com": {
+		"url": "https://www.hostelworld.com/hw-icon.svg",
+		"px": 1024
+	},
+	"hotels.com": {
+		"url": "https://hotels.com/favicon.ico",
+		"px": 256
+	},
+	"hoyoverse.com": {
+		"url": "https://www.hoyoverse.com/favicon-256.ico",
+		"px": 256
+	},
+	"hp.com": {
+		"url": "https://www.hp.com/favicon.ico",
+		"px": 32
+	},
+	"hrblock.com": {
+		"url": "https://www.hrblock.com/content/dam/dev/hrblock/favicon/favicon.ico",
+		"px": 32
+	},
+	"hsbc.com": {
+		"url": "https://www.hsbc.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"hubspot.com": {
+		"url": "https://www.hubspot.com/hubfs/HubSpot_Logos/HubSpot-Inversed-Favicon.png",
+		"px": 288
+	},
+	"huggingface.co": {
+		"url": "https://huggingface.co/favicon.ico",
+		"px": 256
+	},
+	"huk.de": {
+		"url": "https://static.c.huk.de/content/dam/hukde/images/technisch/logos/HUK_Logo_gelb_nachtblau_RGB_128x128.png",
+		"px": 128
+	},
+	"hulu.com": {
+		"url": "https://static-assets.bamgrid.com/product/disneyplus/favicons/msftpwa-512x512-aurora.b544236c6734eb78083b1f4f31d6f873.png",
+		"px": 512
+	},
+	"humblebundle.com": {
+		"url": "https://www.humblebundle.com/favicon.ico?favicon.3xqulvodq66-z.ico",
+		"px": 32
+	},
+	"huntington.com": {
+		"url": "https://www.huntington.com/Presentation/images/apple-touch-icon-180.png",
+		"px": 180
+	},
+	"hvv.de": {
+		"url": "https://www.hvv.de/resource/crblob/50022/c784423c34504247f164b80b4969163e/android-icon-192x192-png-data.png",
+		"px": 192
+	},
+	"hyatt.com": {
+		"url": "https://hyatt.com/favicon.ico",
+		"px": 32
+	},
+	"ibm.com": {
+		"url": "https://ibm.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"icloud.com": {
+		"url": "https://www.icloud.com/favicon.ico",
+		"px": 48
+	},
+	"idealo.de": {
+		"url": "https://cdn.idealo.com/storage/ids-assets/ico/favicon.ico",
+		"px": 48
+	},
+	"ihg.com": {
+		"url": "https://digital.ihg.com/is/image/ihg/app-web-chiclet-ihg?fmt=png-alpha",
+		"px": 160
+	},
+	"ikea.com": {
+		"url": "https://www.ikea.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"imdb.com": {
+		"url": "https://www.imdb.com/apple-touch-icon.png",
+		"px": 60
+	},
+	"imgur.com": {
+		"url": "https://s.imgur.com/images/favicon-152.png",
+		"px": 152
+	},
+	"immobilienscout24.de": {
+		"url": "https://immobilienscout24.de/apple-touch-icon.png",
+		"px": 180
+	},
+	"immowelt.de": {
+		"url": "https://immowelt.de/favicon.ico",
+		"px": 48
+	},
+	"indeed.com": {
+		"url": "https://indeed.com/favicon.ico",
+		"px": 48
+	},
+	"indigo.ca": {
+		"url": "https://www.indigo.ca/cdn/shop/files/favicon-180.png?crop=center&height=32&v=1744153454&width=32",
+		"px": 32
+	},
+	"ing.com": {
+		"url": "https://ing.com/webfiles/1796242409331/images/favicon.ico",
+		"px": 48
+	},
+	"ing.de": {
+		"url": "https://cdn.ing.de/ing-cms-ui/157.0.0/assets/favicons/icon.svg",
+		"px": 1024
+	},
+	"innovationcu.ca": {
+		"url": "https://www.innovationcu.ca/etc.clientlibs/innovationcu/clientlibs/clientlib-site/resources/images/favicons/android-chrome-512x512.png",
+		"px": 512
+	},
+	"instacart.com": {
+		"url": "https://d2guulkeunn7d8.cloudfront.net/assets/Icon-60@3x-73f80604373da67ef3fadbc54f4548b1.png",
+		"px": 180
+	},
+	"instagram.com": {
+		"url": "https://static.cdninstagram.com/rsrc.php/yj/r/f01UdNyJjJj.webp",
+		"px": 76
+	},
+	"instructure.com": {
+		"url": "https://www.instructure.com/apple-touch-icon.png",
+		"px": 7180
+	},
+	"intact.ca": {
+		"url": "https://www.intact.ca/static/images/favicon/favicon.svg",
+		"px": 1024
+	},
+	"intel.com": {
+		"url": "https://www.intel.com/apple-touch-icon.png",
+		"px": 48
+	},
+	"interac.ca": {
+		"url": "https://www.interac.ca/wp-content/uploads/2023/01/cropped-Interac_Two-Colour_RGB-favicon512x512.png",
+		"px": 512
+	},
+	"interactivebrokers.com": {
+		"url": "https://www.interactivebrokers.com/images/web/favicons/home-screen-icon-192x192.png",
+		"px": 192
+	},
+	"intercom.com": {
+		"url": "https://www.intercom.com/intercom-marketing-site/favicons/favicon.ico",
+		"px": 48
+	},
+	"intuit.com": {
+		"url": "https://www.intuit.com/oidam/intuit/ic/en_us/images/01-g/Intuit_FavIcon_192x192.png",
+		"px": 192
+	},
+	"ionos.de": {
+		"url": "https://www.ionos.de/favicon.svg",
+		"px": 1024
+	},
+	"irs.gov": {
+		"url": "https://www.irs.gov/themes/custom/pup_base/favicon.ico",
+		"px": 32
+	},
+	"itau.com.br": {
+		"url": "https://www.itau.com.br/media/dam/m/c5a2dcc08dba709/original/logo-192px.png",
+		"px": 192
+	},
+	"itch.io": {
+		"url": "https://itch.io/static/images/itchio-square-144.png",
+		"px": 144
+	},
+	"jameda.de": {
+		"url": "https://www.jameda.de/favicon.ico",
+		"px": 64
+	},
+	"jetblue.com": {
+		"url": "https://jetblue.com/favicon.ico",
+		"px": 64
+	},
+	"jetbrains.com": {
+		"url": "https://www.jetbrains.com/icon.svg?r=1234",
+		"px": 1024
+	},
+	"joyn.de": {
+		"url": "https://www.joyn.de/icons/apple-touch-icon-1024x1024.png",
+		"px": 1024
+	},
+	"kaggle.com": {
+		"url": "https://www.kaggle.com/static/images/kaggle-k-gradient-512.png",
+		"px": 512
+	},
+	"kagi.com": {
+		"url": "https://kagi.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"kayak.com": {
+		"url": "https://www.ca.kayak.com/icon.svg",
+		"px": 1024
+	},
+	"kbc.be": {
+		"url": "https://wcmassets.kbc.be/content/dam/kdl-assets/logos/k/logos-kbc.svg.cdn.res/last-modified/1733244069305/logos-kbc.svg",
+		"px": 1024
+	},
+	"khanacademy.org": {
+		"url": "https://www.khanacademy.org/favicon.ico",
+		"px": 32
+	},
+	"kickstarter.com": {
+		"url": "https://kickstarter.com/favicon.ico",
+		"px": 64
+	},
+	"kijiji.ca": {
+		"url": "https://webapp-static.ca-kijiji-production.classifiedscloud.io/v2.1.1/favicons/favicon.svg",
+		"px": 1024
+	},
+	"klarna.com": {
+		"url": "https://owp.klarna.com/public/klarna/b2b/img/brand-2.0/android-chrome-512x512.png",
+		"px": 512
+	},
+	"kleinanzeigen.de": {
+		"url": "https://www.kleinanzeigen.de/favicon.svg",
+		"px": 1024
+	},
+	"klm.com": {
+		"url": "https://www.klm.com/assets/kl/img/logo-384.png",
+		"px": 384
+	},
+	"ko-fi.com": {
+		"url": "https://ko-fi.com/apple-touch-icon.png",
+		"px": 76
+	},
+	"koho.ca": {
+		"url": "https://www.koho.ca/static/icons/icon-512x512-3162206e8ea2aff961d8c3bdfbfae643.png",
+		"px": 512
+	},
+	"koodomobile.com": {
+		"url": "https://www.koodomobile.com/apple-touch-icon-180x180.png",
+		"px": 180
+	},
+	"kraken.com": {
+		"url": "https://assets-cms.kraken.com/images/51n36hrp/facade/ee9507855699894eeabab829aef8e2bc5cc37d4a-120x120.svg",
+		"px": 1024
+	},
+	"labanquepostale.fr": {
+		"url": "https://www.labanquepostale.fr/content/dam/lbp/favicon/LOGO-digital-fd-clair-RVB-blanc-32px.ico",
+		"px": 32
+	},
+	"last.fm": {
+		"url": "https://www.last.fm/static/images/lastfm_avatar_applemusic.b06eb8ad89be.png",
+		"px": 1024
+	},
+	"leboncoin.fr": {
+		"url": "https://leboncoin.fr/favicon.ico",
+		"px": 48
+	},
+	"leetcode.com": {
+		"url": "https://leetcode.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"lemonde.fr": {
+		"url": "https://www.lemonde.fr/bucket/resources/front/static/img/logos/pwa-512.png",
+		"px": 512
+	},
+	"lenovo.com": {
+		"url": "https://www.lenovo.com/favicon.ico",
+		"px": 32
+	},
+	"letterboxd.com": {
+		"url": "https://letterboxd.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"lexoffice.de": {
+		"url": "https://www.lexware.de/favicon.svg",
+		"px": 1024
+	},
+	"libro.ca": {
+		"url": "https://www.libro.ca/uploads/2025/12/cropped-favicon-2025-192x192.jpg",
+		"px": 192
+	},
+	"lichess.org": {
+		"url": "https://lichess.org/apple-touch-icon.png",
+		"px": 180
+	},
+	"lichtblick.de": {
+		"url": "https://www.lichtblick.de/icon.svg?icon.0l179zyjf2aj0.svg",
+		"px": 1024
+	},
+	"lidl.de": {
+		"url": "https://www.lidl.de/cdn/assets/logos/1.0.1/lidl-logo-shop-cdn.svg",
+		"px": 1024
+	},
+	"line.me": {
+		"url": "https://www.line.me/static/img/apple-touch-icon-72x72.png",
+		"px": 72
+	},
+	"linear.app": {
+		"url": "https://linear.app/static/favicon.svg?v=2",
+		"px": 1024
+	},
+	"linode.com": {
+		"url": "https://assets.linode.com/icons/favicon-194x194.png",
+		"px": 194
+	},
+	"live.com": {
+		"url": "https://res.public.onecdn.static.microsoft/assets/mail/pwa/v4/pngs/apple-touch-icon.png",
+		"px": 180
+	},
+	"lloydsbank.com": {
+		"url": "https://www.lloydsbank.com/apple-touch-icon.png",
+		"px": 460
+	},
+	"login.gov": {
+		"url": "https://login.gov/android-chrome-192x192.png",
+		"px": 192
+	},
+	"logitech.com": {
+		"url": "https://www.logitech.com/favicon.ico",
+		"px": 144
+	},
+	"lovoo.com": {
+		"url": "https://www.lovoo.com/favicon.png",
+		"px": 48
+	},
+	"lufthansa.com": {
+		"url": "https://lufthansa.com/favicon.ico",
+		"px": 64
+	},
+	"lyft.com": {
+		"url": "https://www.lyft.com/favicon.ico",
+		"px": 150
+	},
+	"m1.com": {
+		"url": "https://m1.com/wp-content/uploads/2020/01/favicon-256x256-1.png",
+		"px": 256
+	},
+	"mail.de": {
+		"url": "https://mail.de/android-chrome-512x512.png",
+		"px": 512
+	},
+	"mailbox.org": {
+		"url": "https://mailbox.org/themes/box/assets/favicon-width-background.svg",
+		"px": 1024
+	},
+	"mailchimp.com": {
+		"url": "https://digitalasset.intuit.com/render/content/dam/intuit/mc-fe/en_us/images/mailchimp-favicons/apple-touch-icon.png",
+		"px": 180
+	},
+	"manulife.ca": {
+		"url": "https://www.manulife.com/etc.clientlibs/manulife/clientlibs/clientlib-site-css/resources/favicons/apple-touch-icon.png",
+		"px": 320
+	},
+	"manulifebank.ca": {
+		"url": "https://www.manulifebank.ca/etc/designs/manulife-bank/favicon.png",
+		"px": 32
+	},
+	"mastercard.com": {
+		"url": "https://www.mastercard.com/etc.clientlibs/marts/clientlibs/clientlib-site/resources/icons/mastercard-favicon.svg",
+		"px": 1024
+	},
+	"masterclass.com": {
+		"url": "https://masterclass.com/favicon.ico",
+		"px": 256
+	},
+	"mastodon.social": {
+		"url": "https://mastodon.social/packs/assets/apple-touch-icon-1024x1024-B3Tu3EqI.png",
+		"px": 1024
+	},
+	"max.com": {
+		"url": "https://max.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"mcdonalds.com": {
+		"url": "https://www.mcdonalds.com/content/dam/sites/ca/nfl/icons/favicon-ca.png",
+		"px": 150
+	},
+	"meetup.com": {
+		"url": "https://secure.meetupstatic.com/next/images/general/m_redesign_120x120.png",
+		"px": 120
+	},
+	"mega.io": {
+		"url": "https://mega.io/wp-content/uploads/logo-mega-300x300.png",
+		"px": 300
+	},
+	"mercadolibre.com": {
+		"url": "https://http2.mlstatic.com/ui/navigation/5.6.1/mercadolibre/76x76-precomposed.png",
+		"px": 76
+	},
+	"merrilledge.com": {
+		"url": "https://scripts-olui2.fs.ml.bac-assets.com/favicon.ico",
+		"px": 256
+	},
+	"microsoft.com": {
+		"url": "https://www.microsoft.com/favicon.ico?v2",
+		"px": 128
+	},
+	"migros.ch": {
+		"url": "https://migros.ch/favicon.ico",
+		"px": 48
+	},
+	"minecraft.net": {
+		"url": "https://www.minecraft.net/etc.clientlibs/minecraftnet/clientlibs/clientlib-site/resources/android-icon-192x192.png",
+		"px": 192
+	},
+	"miro.com": {
+		"url": "https://framerusercontent.com/images/6FBG66PBxjV2QFaDfIdUi5mi9A.png",
+		"px": 128
+	},
+	"mogo.ca": {
+		"url": "https://cdn.prod.website-files.com/68658d767b894950c0bddc4d/68b11e270daef52c18d453c6_256x256.png",
+		"px": 256
+	},
+	"mohela.com": {
+		"url": "https://www.mohela.com/apple-touch-icon.png",
+		"px": 186
+	},
+	"monday.com": {
+		"url": "https://cdn.prod.website-files.com/656da6fea306219773d04208/65af6bd6e742d497b5f23f69_645898132bbaac20f1963919_256x256.png",
+		"px": 256
+	},
+	"mongodb.com": {
+		"url": "https://www.mongodb.com/favicon.ico",
+		"px": 64
+	},
+	"monzo.com": {
+		"url": "https://static-assets.monzo.com/monzo-com/26ce671da3bfaecd4048a5b6cfe090ede71c6836/_next/static/media/favicon.4c6ebc6f.svg",
+		"px": 1024
+	},
+	"morganstanley.com": {
+		"url": "https://www.morganstanley.com/etc.clientlibs/msdotcomr5/clientlibs/components/site/resources/img/favicon-196x196.png",
+		"px": 196
+	},
+	"movistar.es": {
+		"url": "https://www.movistar.es/apple-touch-icon.png",
+		"px": 152
+	},
+	"mozilla.org": {
+		"url": "https://www.mozilla.org/media/img/favicons/mozilla/favicon-196x196.e143075360ea.png",
+		"px": 196
+	},
+	"mtb.com": {
+		"url": "https://www.mtb.com/content/dam/mtb-web/mtb-icon-library/favicon.ico",
+		"px": 300
+	},
+	"mullvad.net": {
+		"url": "https://mullvad.net/favicon.svg",
+		"px": 1024
+	},
+	"mvg.de": {
+		"url": "https://www.mvg.de/dam/jcr:31a89bba-aaf2-4652-92e9-ac1ee2d92304/favicon-gross.2026-01-30-09-44-52.png",
+		"px": 156
+	},
+	"mychart.org": {
+		"url": "https://www.mychart.org/apple-icon.png?apple-icon.2v3wprup4b1-y.png",
+		"px": 180
+	},
+	"mydealz.de": {
+		"url": "https://www.mydealz.de/favicon.svg?v=2",
+		"px": 1024
+	},
+	"myheritage.com": {
+		"url": "https://www.myheritage.com/apple-touch-icon.png",
+		"px": 144
+	},
+	"n26.com": {
+		"url": "https://n26.com/_build/logo-256x256.png",
+		"px": 256
+	},
+	"n8n.io": {
+		"url": "https://n8n.io/apple-touch-icon.png",
+		"px": 180
+	},
+	"nationwide.co.uk": {
+		"url": "https://www.nationwide.co.uk/_next/static/images/favicon-196x196-cd2f6861bb4f2a844f266d945ef58cc1.png",
+		"px": 196
+	},
+	"natwest.com": {
+		"url": "https://www.natwest.com/apps/settings/wcm/designs/responsive_champion/clientlibs/resources/responsive_natwest_personal_favicon.png",
+		"px": 48
+	},
+	"navyfederal.org": {
+		"url": "https://www.navyfederal.org/apple-touch-icon.png",
+		"px": 180
+	},
+	"nbc.ca": {
+		"url": "https://www.nbc.ca/etc.clientlibs/web-sites-toolkit/clientlibs/clientlib-static/resources/apple-touch-icon.png",
+		"px": 180
+	},
+	"nbdb.ca": {
+		"url": "https://www.nbc.ca/etc.clientlibs/aemcs-nbc-sites/clientlibs/clientlib-site/resources/favicons/apple-touch-icon-180x180.png",
+		"px": 180
+	},
+	"neofinancial.com": {
+		"url": "https://www.neofinancial.com/favicon.ico",
+		"px": 256
+	},
+	"neon-free.ch": {
+		"url": "https://framerusercontent.com/images/7PzcYdFs3fE3HNk64pDrpdmsSOk.svg",
+		"px": 1024
+	},
+	"nerdwallet.com": {
+		"url": "https://www.nerdwallet.com/cdn/apps/prod/global-markup/images/apple-touch-icon-precomposed.png",
+		"px": 144
+	},
+	"netcup.de": {
+		"url": "https://www.netcup.com/favicon.ico",
+		"px": 64
+	},
+	"netflix.com": {
+		"url": "https://assets.nflxext.com/us/ffe/siteui/common/icons/nficon2016.png",
+		"px": 64
+	},
+	"netgear.com": {
+		"url": "https://www.netgear.com/mobify/bundle/5819/static/img/global/app-icon-512.png",
+		"px": 512
+	},
+	"netlify.com": {
+		"url": "https://www.netlify.com/favicon/v2/icon.svg",
+		"px": 1024
+	},
+	"newegg.com": {
+		"url": "https://newegg.com/apple-touch-icon.png",
+		"px": 152
+	},
+	"nextcloud.com": {
+		"url": "https://nextcloud.com/c/uploads/2022/03/favicon.png",
+		"px": 32
+	},
+	"nextdoor.com": {
+		"url": "https://nextdoor.com/favicon.svg?v=2",
+		"px": 1024
+	},
+	"ngrok.com": {
+		"url": "https://ngrok.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"nike.com": {
+		"url": "https://www.nike.com/android-icon-192x192.png",
+		"px": 192
+	},
+	"norisbank.de": {
+		"url": "https://www.norisbank.de/etc/designs/db-eccs-nb/assets/favicon-redesign-norisbank.svg?v=1756713258208",
+		"px": 1024
+	},
+	"notebooksbilliger.de": {
+		"url": "https://notebooksbilliger.de/apple-touch-icon.png",
+		"px": 192
+	},
+	"notion.so": {
+		"url": "https://www.notion.com/front-static/shared/logos/block-sticker.svg",
+		"px": 1024
+	},
+	"nubank.com.br": {
+		"url": "https://www.datocms-assets.com/120597/1741817368-favicon.ico?auto=format&h=192&w=192",
+		"px": 192
+	},
+	"nvidia.com": {
+		"url": "https://www.nvidia.com/favicon.ico",
+		"px": 48
+	},
+	"nytimes.com": {
+		"url": "https://nytimes.com/favicon.ico",
+		"px": 48
+	},
+	"o2.co.uk": {
+		"url": "https://www.o2.co.uk/favicon.ico",
+		"px": 128
+	},
+	"o2online.de": {
+		"url": "https://www.o2online.de/favicon.svg",
+		"px": 1024
+	},
+	"obi.de": {
+		"url": "https://www.obi.de/assets/discover/head-fragment/public/de_DE/apple-touch-icon-1024x1024.png",
+		"px": 1024
+	},
+	"obsidian.md": {
+		"url": "https://obsidian.md/favicon.svg",
+		"px": 1024
+	},
+	"oebb.at": {
+		"url": "https://www.oebb.at/.resources/pv-2017/themes/images/favicons/android-chrome-192x192.png",
+		"px": 192
+	},
+	"okta.com": {
+		"url": "https://www.okta.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"onepeloton.com": {
+		"url": "https://www.onepeloton.com/images/apple-touch-icon-192.png",
+		"px": 192
+	},
+	"opentable.com": {
+		"url": "https://opentable.com/apple-touch-icon.png",
+		"px": 120
+	},
+	"oracle.com": {
+		"url": "https://oracle.com/apple-touch-icon.png",
+		"px": 60
+	},
+	"orange.fr": {
+		"url": "https://hporange.cdn.s.woopic.com/sg1/apple-touch-icon.png",
+		"px": 180
+	},
+	"otto.de": {
+		"url": "https://static.otto.de/assets-static/global-favicons/favicon.svg",
+		"px": 1024
+	},
+	"ouraring.com": {
+		"url": "https://ouraring.com/assets/icons/apple-touch-icon.png",
+		"px": 180
+	},
+	"ovhcloud.com": {
+		"url": "https://www.ovhcloud.com/icon.svg",
+		"px": 1024
+	},
+	"pagerduty.com": {
+		"url": "https://www.pagerduty.com/favicon/prod/icon.svg",
+		"px": 1024
+	},
+	"pandora.com": {
+		"url": "https://www.pandora.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"paramountplus.com": {
+		"url": "https://www.paramountplus.com/favicon.ico",
+		"px": 256
+	},
+	"parship.de": {
+		"url": "https://www.parship.de/favicon.svg",
+		"px": 1024
+	},
+	"patreon.com": {
+		"url": "https://c5.patreon.com/external/favicon/rebrand/pwa-512.png?v=af5597c2ef",
+		"px": 512
+	},
+	"paypal.com": {
+		"url": "https://www.paypalobjects.com/marketing/web/icons/monogram/pp258.png",
+		"px": 258
+	},
+	"pcfinancial.ca": {
+		"url": "https://www.pcfinancial.ca/favicon.ico?favicon.2-ns6y5crl603.ico",
+		"px": 64
+	},
+	"pcloud.com": {
+		"url": "https://pcdn-www.pcloud.com/ZW93M/images/favicons/android-icon-192x192.png",
+		"px": 192
+	},
+	"peacocktv.com": {
+		"url": "https://www.peacocktv.com/static/toolkit/0.50.0/peacock/favicons/apple-touch-icon_180x180.png",
+		"px": 180
+	},
+	"penfed.org": {
+		"url": "https://www.penfed.org/content/dam/penfed/general/favicons/android-chrome-256x256.png",
+		"px": 256
+	},
+	"peoplestrust.com": {
+		"url": "https://www.peoplesgroup.com/dist/assets/favicons/apple-touch-icon.png",
+		"px": 180
+	},
+	"pinterest.com": {
+		"url": "https://s.pinimg.com/images/favicon_red_192.png",
+		"px": 192
+	},
+	"playstation.com": {
+		"url": "https://www.playstation.com/favicon.svg",
+		"px": 1024
+	},
+	"plex.tv": {
+		"url": "https://plex.tv/favicon.ico",
+		"px": 32
+	},
+	"plus.rtl.de": {
+		"url": "https://plus.rtl.de/icon_512x512.png",
+		"px": 512
+	},
+	"pnc.com": {
+		"url": "https://www.pnc.com/etc.clientlibs/pnc-aem-base/clientlibs/clientlib-site/resources/favicon-512x512.png",
+		"px": 512
+	},
+	"pocketcasts.com": {
+		"url": "https://pocketcasts.com/favicons/favicon-512x512.png",
+		"px": 512
+	},
+	"porkbun.com": {
+		"url": "https://porkbun.com/images/favicons/android-icon-192x192.png",
+		"px": 192
+	},
+	"poshmark.com": {
+		"url": "https://poshmark.com/favicon.ico",
+		"px": 48
+	},
+	"postbank.de": {
+		"url": "https://www.postbank.de/etc/designs/pb-eccs-pb/icons/favicon.svg",
+		"px": 1024
+	},
+	"posteo.de": {
+		"url": "https://posteo.de/images/app-icons/android-chrome-512x512.png",
+		"px": 512
+	},
+	"postfinance.ch": {
+		"url": "https://www.postfinance.ch/etc.clientlibs/pfch/clientlibs/publish/resources/images/app-icons/android-chrome-512x512.png",
+		"px": 512
+	},
+	"postman.com": {
+		"url": "https://www.postman.com/_mk-www-next/icons/android-chrome-512x512.png",
+		"px": 512
+	},
+	"primevideo.com": {
+		"url": "https://m.media-amazon.com/images/G/01/digital/video/DVUI/favicons/favicon-196x196.png",
+		"px": 196
+	},
+	"printables.com": {
+		"url": "https://printables.com/favicon.ico",
+		"px": 48
+	},
+	"privateinternetaccess.com": {
+		"url": "https://assets-cms.privateinternetaccess.com/img/frontend/pia-favicon_32x32.png?v=30150",
+		"px": 32
+	},
+	"progressive.com": {
+		"url": "https://images.contentstack.io/v3/assets/blt62d40591b3650da3/blt4a6e0a9548045e84/favicon.svg",
+		"px": 1024
+	},
+	"prospera.ca": {
+		"url": "https://www.prospera.ca/assets/favicon.png",
+		"px": 256
+	},
+	"proton.me": {
+		"url": "https://proton.me/favicons/android-chrome-512x512.png",
+		"px": 512
+	},
+	"qtrade.ca": {
+		"url": "https://www.qtrade.ca/etc.clientlibs/qtrade/clientlibs/investor/resources/favicon-192x192.png",
+		"px": 192
+	},
+	"questrade.com": {
+		"url": "https://questrade.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"quora.com": {
+		"url": "https://quora.com/favicon.ico",
+		"px": 256
+	},
+	"raiffeisen.ch": {
+		"url": "https://www.raiffeisen.ch/etc/designs/wwwb/assets/favicons/favicon.svg",
+		"px": 1024
+	},
+	"railway.com": {
+		"url": "https://railway.com/android-chrome-512x512.png",
+		"px": 512
+	},
+	"rakuten.com": {
+		"url": "https://rakuten.com/apple-touch-icon.png",
+		"px": 192
+	},
+	"raspberrypi.com": {
+		"url": "https://raspberrypi.com/favicon.ico",
+		"px": 150
+	},
+	"rbcroyalbank.com": {
+		"url": "https://www.rbcroyalbank.com/favicon.ico",
+		"px": 32
+	},
+	"realtor.com": {
+		"url": "https://realtor.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"reddit.com": {
+		"url": "https://www.redditstatic.com/shreddit/assets/favicon/64x64.png",
+		"px": 64
+	},
+	"redfin.com": {
+		"url": "https://ssl.cdn-redfin.com/v658.2.0/images/logos/Touch-icon-76.png",
+		"px": 76
+	},
+	"regions.com": {
+		"url": "https://regions.com/favicon.ico",
+		"px": 48
+	},
+	"rei.com": {
+		"url": "https://rei.com/favicon.ico",
+		"px": 48
+	},
+	"render.com": {
+		"url": "https://render.com/icon.svg?icon.00d01gt742wgb.svg?dpl=5e88ff0457ae",
+		"px": 1024
+	},
+	"renfe.com": {
+		"url": "https://www.renfe.com/content/dam/renfe-viajeros/logo/favicon.png",
+		"px": 64
+	},
+	"replit.com": {
+		"url": "https://replit.com/public/icons/icon-rebrand-512x512.png",
+		"px": 512
+	},
+	"rightmove.co.uk": {
+		"url": "https://media.rightmove.co.uk/assets/shared-assets/favicons/light/favicon.ico",
+		"px": 48
+	},
+	"ring.com": {
+		"url": "https://ring.com/favicon.ico",
+		"px": 48
+	},
+	"riotgames.com": {
+		"url": "https://www.riotgames.com/assets/img/meta/c701c1b098b4c37dc45ad6b6a4d48be5/apple-touch-icon-precomposed-76x76.png",
+		"px": 76
+	},
+	"rippling.com": {
+		"url": "https://www.rippling.com/favicons/favicon.svg",
+		"px": 1024
+	},
+	"robinhood.com": {
+		"url": "https://robinhood.com/us/en/rh_favicon_76.png?v=2024",
+		"px": 76
+	},
+	"roblox.com": {
+		"url": "https://images.rbxcdn.com/905bd722ee0a6ceda3caacde54c0b081.png",
+		"px": 180
+	},
+	"rocketmortgage.com": {
+		"url": "https://www.rocketmortgage.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"rockstargames.com": {
+		"url": "https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png",
+		"px": 180
+	},
+	"rogersbank.com": {
+		"url": "https://www.rogersbank.com/favicon.ico",
+		"px": 32
+	},
+	"roku.com": {
+		"url": "https://www.roku.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"royalmail.com": {
+		"url": "https://www.royalmail.com/themes/custom/rmlcwr/favicon.ico",
+		"px": 48
+	},
+	"ryanair.com": {
+		"url": "https://assets.ryanair.com/resources/ui/ryanair3.0/favicons/apple-touch-icon-72x72.png",
+		"px": 72
+	},
+	"salesforce.com": {
+		"url": "https://www.salesforce.com/c2/public/app/favicon.ico",
+		"px": 32
+	},
+	"samsung.com": {
+		"url": "https://www.samsung.com/etc.clientlibs/samsung/clientlibs/consumer/global/clientlib-common/resources/pwa/icon/pwa_icon_192x192.png",
+		"px": 192
+	},
+	"santander.com": {
+		"url": "https://www.santander.com/android-chrome-512x512.png",
+		"px": 512
+	},
+	"santander.de": {
+		"url": "https://www.openbank.de/content/dam/openbank/icons/favicons/favicon.svg",
+		"px": 1024
+	},
+	"sbb.ch": {
+		"url": "https://cdn.app.sbb.ch/favicons/sbb/v2/apple-touch-icon.png",
+		"px": 180
+	},
+	"scalable.capital": {
+		"url": "https://de.scalable.capital/icon.svg?icon.2t3yg8dtjrpqz.svg",
+		"px": 1024
+	},
+	"schoolsfirstfcu.org": {
+		"url": "https://www.schoolsfirstfcu.org/apple-touch-icon.png",
+		"px": 200
+	},
+	"schwab.com": {
+		"url": "https://www.schwab.com/themes/custom/sch_beacon_retail/favicons/apple-icon.png",
+		"px": 956
+	},
+	"scotiabank.com": {
+		"url": "https://www.scotiabank.com/content/dam/scotiabank/enterprise/images/logos/favicon.ico",
+		"px": 48
+	},
+	"sentry.io": {
+		"url": "https://sentry.io/favicon.ico",
+		"px": 48
+	},
+	"sephora.com": {
+		"url": "https://www.sephora.com/img/ufe/favicon.ico",
+		"px": 48
+	},
+	"servus.ca": {
+		"url": "https://servus.ca/media/ihwf0qof/favicon.png",
+		"px": 194
+	},
+	"sevdesk.de": {
+		"url": "https://cdn.prod.website-files.com/65c9eb8b18a74904c71e4d3c/66390d25d762a009ca906096_android-chrome-256x256.png",
+		"px": 256
+	},
+	"share-now.com": {
+		"url": "https://www.free2move.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"shein.com": {
+		"url": "https://sc.ltwebstatic.com/she_dist/images/touch-icon-ipad-72-452a7213ef.png",
+		"px": 72
+	},
+	"shop-apotheke.com": {
+		"url": "https://www.shop-apotheke.com/mobile/pix/icons/android-icon-512x512.png",
+		"px": 512
+	},
+	"shopify.com": {
+		"url": "https://shopify-assets.shopifycdn.com/b/shopify-brochure2-assets/c97c60ca19c64a8b5378d9f9e971f7bd.png",
+		"px": 120
+	},
+	"signal.org": {
+		"url": "https://signal.org/assets/images/favicon/favicon.svg",
+		"px": 1024
+	},
+	"simplii.com": {
+		"url": "https://www.simplii.com/content/dam/simplii-assets/global/logos/partners-logos/apple-touch-icon.png",
+		"px": 180
+	},
+	"sixt.de": {
+		"url": "https://sixt.de/apple-touch-icon.png",
+		"px": 180
+	},
+	"skillshare.com": {
+		"url": "https://skillshare.com/apple-touch-icon.png",
+		"px": 120
+	},
+	"sky.com": {
+		"url": "https://static.skyassets.com/favicons/favicon.svg",
+		"px": 1024
+	},
+	"skyscanner.net": {
+		"url": "https://www.skyscanner.ca/favicon.ico",
+		"px": 64
+	},
+	"slack.com": {
+		"url": "https://slack.com/favicon.ico",
+		"px": 256
+	},
+	"smartbrokerplus.de": {
+		"url": "https://www.smartbrokerplus.de/favicon.svg",
+		"px": 1024
+	},
+	"snapchat.com": {
+		"url": "https://www.snapchat.com/favicon.svg",
+		"px": 1024
+	},
+	"sncf-connect.com": {
+		"url": "https://sncf-connect.com/favicon.ico",
+		"px": 48
+	},
+	"sofi.com": {
+		"url": "https://sofi.com/apple-touch-icon.png",
+		"px": 152
+	},
+	"sonos.com": {
+		"url": "https://www.sonos.com/favicon.ico",
+		"px": 144
+	},
+	"soundcloud.com": {
+		"url": "https://soundcloud.com/pwa-round-icon-512x512.png",
+		"px": 512
+	},
+	"southwest.com": {
+		"url": "https://www.southwest.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"sparda.de": {
+		"url": "https://sparda.de/wp-content/uploads/sparda-favicon-256x256.jpg",
+		"px": 256
+	},
+	"sparkasse.at": {
+		"url": "https://cdn.erstegroup.com/content/dam/common/brand/icons/others/apple-touch-icon.png",
+		"px": 180
+	},
+	"sparkasse.de": {
+		"url": "https://www.sparkasse.de/android-chrome-512x512.png",
+		"px": 512
+	},
+	"spectrum.com": {
+		"url": "https://www.spectrum.com/favicon.ico",
+		"px": 32
+	},
+	"spiegel.de": {
+		"url": "https://www.spiegel.de/public/spon/images/icons/icon-512.png",
+		"px": 512
+	},
+	"splitwise.com": {
+		"url": "https://www.splitwise.com/apple-touch-icon-precomposed.png",
+		"px": 180
+	},
+	"spotify.com": {
+		"url": "https://open.spotifycdn.com/cdn/images/icons/Spotify_512.7e07796d.png",
+		"px": 512
+	},
+	"squarespace.com": {
+		"url": "https://media-www.sqspcdn.com/logos/apple-touch-icon-1024.png",
+		"px": 1024
+	},
+	"squareup.com": {
+		"url": "https://squareup.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"starbucks.com": {
+		"url": "https://www.starbucks.com/pwa-icon.png",
+		"px": 512
+	},
+	"starlingbank.com": {
+		"url": "https://www.starlingbank.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"startpage.com": {
+		"url": "https://cdn.startpage.com/sp/cdn/favicons/mobile/android-icon-192x192.png",
+		"px": 192
+	},
+	"stash.com": {
+		"url": "https://stash.com/favicon.ico",
+		"px": 48
+	},
+	"statefarm.com": {
+		"url": "https://www.statefarm.com/favicon.ico",
+		"px": 128
+	},
+	"steampowered.com": {
+		"url": "https://store.steampowered.com/favicon.ico",
+		"px": 256
+	},
+	"stepstone.de": {
+		"url": "https://www.stepstone.de/favicon.ico",
+		"px": 133
+	},
+	"strato.de": {
+		"url": "https://www.strato.de/favicon.ico",
+		"px": 48
+	},
+	"strava.com": {
+		"url": "https://d3nn82uaxijpm6.cloudfront.net/icon-strava-chrome-192.png?v=dLlWydWlG8",
+		"px": 192
+	},
+	"stripe.com": {
+		"url": "https://images.stripeassets.com/fzn2n1nzq965/1hgcBNd12BfT9VLgbId7By/01d91920114b124fb4cf6d448f9f06eb/favicon.svg",
+		"px": 1024
+	},
+	"stubhub.com": {
+		"url": "https://stubhub.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"studentaid.gov": {
+		"url": "https://studentaid.gov/assets/favicon/android-chrome-384x384.png",
+		"px": 384
+	},
+	"substack.com": {
+		"url": "https://substackcdn.com/icons/substack/icon.svg",
+		"px": 1024
+	},
+	"supabase.com": {
+		"url": "https://supabase.com/favicon/android-icon-512x512.png",
+		"px": 512
+	},
+	"swisscom.ch": {
+		"url": "https://sdx.scsstatic.ch/v4.6.0/images/svgs/swisscom-logo-lifeform.svg",
+		"px": 1024
+	},
+	"sync.com": {
+		"url": "https://www.sync.com/hubfs/assets-meta/android-chrome-512x512.png",
+		"px": 512
+	},
+	"synchrony.com": {
+		"url": "https://www.synchrony.com/syc/img/apple-touch-icon-precomposed.png",
+		"px": 152
+	},
+	"synology.com": {
+		"url": "https://fileres.synology.com/images/common/favicon/syno/icon-180x180.png",
+		"px": 180
+	},
+	"t-mobile.com": {
+		"url": "https://www.t-mobile.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"t-online.de": {
+		"url": "https://s.tstat.net/s/paper/public/android-chrome-512x512.png",
+		"px": 512
+	},
+	"tailscale.com": {
+		"url": "https://tailscale.com/favicon.svg",
+		"px": 1024
+	},
+	"tangerine.ca": {
+		"url": "https://www.tangerine.ca/etc.clientlibs/tangerine/clientlibs/clientlib-site/resources/icon-192x192.png",
+		"px": 192
+	},
+	"target.com": {
+		"url": "https://assets.targetimg1.com/static/images/apple-touch-icon-precomposed.png",
+		"px": 180
+	},
+	"targobank.de": {
+		"url": "https://www.targobank.de/apple-touch-icon.png",
+		"px": 180
+	},
+	"tastytrade.com": {
+		"url": "https://tastytrade.com/favicon.svg?v=8ca44522c3eaa2f81bd4984c419e750d",
+		"px": 1024
+	},
+	"tchibo.de": {
+		"url": "https://www.tchibo.de/static/apple-touch-icon.png",
+		"px": 180
+	},
+	"td.com": {
+		"url": "https://www.td.com/etc.clientlibs/tdsite/clientlibs/clientlib-wealth/resources/images/favicon.ico",
+		"px": 96
+	},
+	"telegram.org": {
+		"url": "https://telegram.org/img/website_icon.svg?4",
+		"px": 1024
+	},
+	"telekom.de": {
+		"url": "https://www.telekom.de/apple-touch-icon.png",
+		"px": 120
+	},
+	"telus.com": {
+		"url": "https://www.telus.com/apple-touch-icon.png",
+		"px": 57
+	},
+	"tesco.com": {
+		"url": "https://tesco.com/apple-touch-icon.png",
+		"px": 144
+	},
+	"tesla.com": {
+		"url": "https://tesla.com/favicon.ico",
+		"px": 32
+	},
+	"theatlantic.com": {
+		"url": "https://theatlantic.com/favicon.ico",
+		"px": 60
+	},
+	"thetrainline.com": {
+		"url": "https://static.trainlinecontent.com/content/WEB/images/favicon.ico",
+		"px": 48
+	},
+	"threads.com": {
+		"url": "https://static.cdninstagram.com/rsrc.php/yP/r/0Qa-AOmHi0c.ico",
+		"px": 64
+	},
+	"tibber.com": {
+		"url": "https://tibber.com/pwa-512x512.png",
+		"px": 512
+	},
+	"ticketmaster.com": {
+		"url": "https://uk.tmconst.com/rc-a2207493/images/favicon.ico",
+		"px": 32
+	},
+	"ticktick.com": {
+		"url": "https://d107mjio2rjf74.cloudfront.net/web/static/img/apple-touch-icon-76x76.png",
+		"px": 76
+	},
+	"tidal.com": {
+		"url": "https://tidal.com/favicon.ico",
+		"px": 48
+	},
+	"tiktok.com": {
+		"url": "https://www.tiktok.com/apple-touch-icon.png",
+		"px": 400
+	},
+	"tinder.com": {
+		"url": "https://tinder.com/static/android-chrome-512x512.png",
+		"px": 512
+	},
+	"tk.de": {
+		"url": "https://www.tk.de/blueprint/static/assets/base/images/favicons/tk-icon.svg?cb=e1ee1cd91d7e8245f564d1d016ddb73a",
+		"px": 1024
+	},
+	"todoist.com": {
+		"url": "https://www.todoist.com/static/android-chrome-256x256.png",
+		"px": 256
+	},
+	"tomorrow.one": {
+		"url": "https://assets.tomorrow.one/images/icons/icon.svg",
+		"px": 1024
+	},
+	"tp-link.com": {
+		"url": "https://static.tp-link.com/assets/images/icon/favicon-152px.png",
+		"px": 152
+	},
+	"traderepublic.com": {
+		"url": "https://traderepublic.com/favicon.ico",
+		"px": 256
+	},
+	"trading212.com": {
+		"url": "https://trading212.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"trello.com": {
+		"url": "https://www.trello.com/favicon.ico",
+		"px": 256
+	},
+	"trip.com": {
+		"url": "https://ak-d.tripcdn.com/images/05E5n12000dj5wsntE6C9.png",
+		"px": 512
+	},
+	"tripadvisor.com": {
+		"url": "https://tripadvisor.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"trivago.de": {
+		"url": "https://www.trivago.de/_static/images/apple-touch-icon_08112023.png",
+		"px": 180
+	},
+	"truist.com": {
+		"url": "https://www.truist.com/favicon.ico",
+		"px": 32
+	},
+	"tumblr.com": {
+		"url": "https://assets.tumblr.com/pop/manifest/favicon-cfddd25f.svg",
+		"px": 1024
+	},
+	"turo.com": {
+		"url": "https://turo.com/favicon.ico",
+		"px": 96
+	},
+	"tuta.com": {
+		"url": "https://tuta.com/favicon/logo-favicon.svg",
+		"px": 1024
+	},
+	"twilio.com": {
+		"url": "https://www.twilio.com/content/dam/twilio-com/core-assets/social/android-chrome-512x512.png",
+		"px": 512
+	},
+	"twitch.tv": {
+		"url": "https://www.twitch.tv/apple-touch-icon.png",
+		"px": 180
+	},
+	"twitter.com": {
+		"url": "https://abs.twimg.com/responsive-web/client-web/icon-ios.b1fc727a.png",
+		"px": 1024
+	},
+	"uber.com": {
+		"url": "https://uber.com/favicon.ico",
+		"px": 48
+	},
+	"uberspace.de": {
+		"url": "https://uberspace.de/icons/android-chrome-192x192.png",
+		"px": 192
+	},
+	"ubs.com": {
+		"url": "https://www.ubs.com/etc.clientlibs/ubs/fit/design/resources/img/favicons/icon-192x192.20260313.png",
+		"px": 192
+	},
+	"ui.com": {
+		"url": "https://ui.com/uicom/apple-touch-icon.png",
+		"px": 256
+	},
+	"unionpayintl.com": {
+		"url": "https://commons.wikimedia.org/wiki/File:UnionPay_logo.svg",
+		"px": 256
+	},
+	"united.com": {
+		"url": "https://www.united.com/icons/icon-512x512.png",
+		"px": 512
+	},
+	"ups.com": {
+		"url": "https://www.ups.com/favicon.ico",
+		"px": 32
+	},
+	"upwork.com": {
+		"url": "https://upwork.com/favicon.ico",
+		"px": 48
+	},
+	"usaa.com": {
+		"url": "https://rwww.usaa.com/favicon.svg",
+		"px": 1024
+	},
+	"usbank.com": {
+		"url": "https://www.usbank.com/apple-touch-icon.png",
+		"px": 120
+	},
+	"usps.com": {
+		"url": "https://www.usps.com/assets/images/home/favicon.ico",
+		"px": 256
+	},
+	"vanguard.com": {
+		"url": "https://investor.vanguard.com/corporate-portal/assets/favicon.ico",
+		"px": 32
+	},
+	"varo.com": {
+		"url": "https://varo.com/android-chrome-512x512.png",
+		"px": 512
+	},
+	"vattenfall.de": {
+		"url": "https://www.vattenfall.de/apple-touch-icon.png",
+		"px": 180
+	},
+	"venmo.com": {
+		"url": "https://www.paypalobjects.com/venmocmsnodeweb/brand-assets/favicons/favicon_258x258.png",
+		"px": 259
+	},
+	"vercel.com": {
+		"url": "https://py8fhxnkzwtsqdo9.public.blob.vercel-storage.com/front/favicon/vercel/android-chrome-512x512.png",
+		"px": 512
+	},
+	"viber.com": {
+		"url": "https://www.viber.com/app/themes/viber/public/build/assets/favicon-Cm_9eprX.svg",
+		"px": 1024
+	},
+	"videotron.com": {
+		"url": "https://www.videotron.com/favicon/favicon.svg",
+		"px": 1024
+	},
+	"vimeo.com": {
+		"url": "https://f.vimeocdn.com/cms/images/apple-icon.png",
+		"px": 180
+	},
+	"vinted.com": {
+		"url": "https://marketplace-web-assets.vinted.com/_next/static/media/apple-touch-icon.2_t6dikz9a_g6.png",
+		"px": 192
+	},
+	"virginplus.ca": {
+		"url": "https://www.virginplus.ca/apple-touch-icon.png",
+		"px": 180
+	},
+	"visa.com": {
+		"url": "https://cdn.jsdelivr.net/npm/simple-icons@16.40.0/icons/visa.svg",
+		"px": 256
+	},
+	"vivid.money": {
+		"url": "https://vivid.money/favicons/256x256.png",
+		"px": 256
+	},
+	"vk.com": {
+		"url": "https://vk.com/images/icons/pwa/apple/default.png?15",
+		"px": 512
+	},
+	"vodafone.de": {
+		"url": "https://www.vodafone.de/favicon/favicon.ico",
+		"px": 48
+	},
+	"vr.de": {
+		"url": "https://www.vr.de/content/dam/vr/favicons/favicon.svg",
+		"px": 1024
+	},
+	"vrbo.com": {
+		"url": "https://vrbo.com/favicon.ico",
+		"px": 256
+	},
+	"vultr.com": {
+		"url": "https://vultr.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"walgreens.com": {
+		"url": "https://www.walgreens.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"wallapop.com": {
+		"url": "https://web-static.wallapop.com/nextjs/next-assets/pwa/manifest-icon-512.png",
+		"px": 512
+	},
+	"walmart.com": {
+		"url": "https://www.walmart.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"washingtonpost.com": {
+		"url": "https://washingtonpost.com/apple-touch-icon.png",
+		"px": 144
+	},
+	"waveapps.com": {
+		"url": "https://cdn.prod.website-files.com/62446230dcb514b828a6e237/627e0a14ff7686635f162d06_favicon-large.png",
+		"px": 256
+	},
+	"wayfair.com": {
+		"url": "https://assets.wfcdn.com/st4/stores/common/mobile/touch_icons/wayfair_192x192.png",
+		"px": 192
+	},
+	"wealthfront.com": {
+		"url": "https://www.wealthfront.com/images/icons/android-512.png",
+		"px": 512
+	},
+	"wealthsimple.com": {
+		"url": "https://www.wealthsimple.com/icon.svg?icon.01bidz_h2p1hd.svg?dpl=f075ca5ee1e4e03f1dbd543fd42c4070c6e1b993",
+		"px": 1024
+	},
+	"web.de": {
+		"url": "https://img.ui-portal.de/webde/favicon.ico",
+		"px": 48
+	},
+	"webex.com": {
+		"url": "https://www.webex.com/content/dam/wbx/global/images/webex-favicon.png",
+		"px": 64
+	},
+	"webull.com": {
+		"url": "https://wbstatic.webullfintech.com/app/picture/10013412eaf600e19ce46544f91cb5d8.png",
+		"px": 180
+	},
+	"wellsfargo.com": {
+		"url": "https://www17.wellsfargomedia.com/assets/images/icons/icon-hires_192x192.png",
+		"px": 192
+	},
+	"welt.de": {
+		"url": "https://www.welt.de/favicon-192.png",
+		"px": 192
+	},
+	"wero-wallet.eu": {
+		"url": "https://wero-wallet.eu/apple-touch-icon.png",
+		"px": 180
+	},
+	"westjet.com": {
+		"url": "https://www.westjet.com/favicon.ico",
+		"px": 64
+	},
+	"wetransfer.com": {
+		"url": "https://wetransfer.com/apple-touch-icon-152x152.png",
+		"px": 152
+	},
+	"wg-gesucht.de": {
+		"url": "https://www.wg-gesucht.de/assets/precomposed/apple-touch-icon-144x144-precomposed-wg-gesucht.png",
+		"px": 144
+	},
+	"wikipedia.org": {
+		"url": "https://www.wikipedia.org/static/apple-touch/wikipedia.png",
+		"px": 160
+	},
+	"willhaben.at": {
+		"url": "https://www.willhaben.at/bbx-search/_next/assets/img/touch-icons/android-chrome-512x512.png",
+		"px": 512
+	},
+	"wise.com": {
+		"url": "https://wise.com/public-resources/assets/icons/wise-personal/apple_touch_icon.png",
+		"px": 180
+	},
+	"wix.com": {
+		"url": "https://wix.com/favicon.ico",
+		"px": 192
+	},
+	"wordpress.com": {
+		"url": "https://0.gravatar.com/blavatar/653166773dc88127bd3afe0b6dfe5ea7?s=114&d=https%3A%2F%2Fs1.wp.com%2Fi%2Fwebclip.png",
+		"px": 114
+	},
+	"workday.com": {
+		"url": "https://www.workday.com/favicon.ico",
+		"px": 32
+	},
+	"wowtv.de": {
+		"url": "https://www.wowtv.de/static/toolkit/0.50.0/wow/favicons/apple-touch-icon_180x180.png",
+		"px": 180
+	},
+	"wsj.com": {
+		"url": "https://wsj.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"www.gov.uk": {
+		"url": "https://www.gov.uk/assets/frontend/favicon-d962d21b5bb443f546c097ea21b567cde639adef7370da45be5e349ba8d62d33.svg",
+		"px": 1024
+	},
+	"wyze.com": {
+		"url": "https://www.wyze.com/cdn/shop/files/wyze-gradient-favicon-2024.png?crop=center&height=32&v=1718660552&width=32",
+		"px": 32
+	},
+	"xbox.com": {
+		"url": "https://www.xbox.com/favicon.svg",
+		"px": 1024
+	},
+	"xero.com": {
+		"url": "https://www.xero.com/content/dam/xero/pilot-images/admin/icons/favicon/favicon.svg",
+		"px": 1024
+	},
+	"xing.com": {
+		"url": "https://static.xingcdn.com/crate/entry-150bfe9b/xing-apple-touch-icon-migi90o0.png",
+		"px": 129
+	},
+	"yahoo.com": {
+		"url": "https://s.yimg.com/cv/apiv2/icons/yahoo.png",
+		"px": 512
+	},
+	"yandex.com": {
+		"url": "https://yastatic.net/s3/home/logos/manifest/yandex-en-512.png",
+		"px": 512
+	},
+	"yelp.com": {
+		"url": "https://yelp.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"ynab.com": {
+		"url": "https://cdn.prod.website-files.com/640f69143ec11b21d42015c6/6732b255e4999d561f33e7bb_Frame%202%20(1).png",
+		"px": 256
+	},
+	"youtube.com": {
+		"url": "https://www.gstatic.com/youtube/img/branding/favicon/favicon_192x192_v2.png",
+		"px": 192
+	},
+	"yuh.com": {
+		"url": "https://www.yuh.com/en/wp-content/themes/yuh/assets/images/favicon/android-icon-192x192.png?v=1796995534",
+		"px": 192
+	},
+	"zapier.com": {
+		"url": "https://zapier.com/favicon.ico",
+		"px": 192
+	},
+	"zara.com": {
+		"url": "https://www.zara.com/favicon.ico",
+		"px": 48
+	},
+	"zdf.de": {
+		"url": "https://www.zdf.de/apple-icon?6e797adc473bc6b8",
+		"px": 512
+	},
+	"zeit.de": {
+		"url": "https://zeit.de/apple-touch-icon.png",
+		"px": 114
+	},
+	"zellepay.com": {
+		"url": "https://www.zelle.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"zendesk.com": {
+		"url": "https://d1eipm3vz40hy0.cloudfront.net/images/logos/favicons/zendesk-icon.svg",
+		"px": 1024
+	},
+	"zillow.com": {
+		"url": "https://www.zillow.com/apple-touch-icon.png",
+		"px": 180
+	},
+	"ziprecruiter.com": {
+		"url": "https://www.ziprecruiter.com/android-chrome-256x256.png",
+		"px": 256
+	},
+	"zkb.ch": {
+		"url": "https://www.zkb.ch/etc.clientlibs/zkb/clientlibs/all/clientlib-site/resources/images/favicons/zkb/favicon.svg",
+		"px": 1024
+	},
+	"zoho.com": {
+		"url": "https://www.zohowebstatic.com/sites/zweb/images/favicon.ico",
+		"px": 48
+	},
+	"zoom.us": {
+		"url": "https://www.zoom.com/apple-touch-icon.png",
+		"px": 72
+	}
+}

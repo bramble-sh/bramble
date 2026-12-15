@@ -2,7 +2,14 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { BrowserContext, Frame, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { backgroundWorker, createVault, openPopup, seedExampleLogin } from "./helpers";
+import {
+	backgroundWorker,
+	contentScriptCaughtUp,
+	createVault,
+	openPopup,
+	seedExampleLogin,
+	watchContentScript,
+} from "./helpers";
 
 // Two ways to act on a site's logins besides picking one: the fill shortcut (#215), Ctrl+Shift+L
 // (Cmd+Shift+L on a Mac), which fills the site's first login, or the first whose username starts
@@ -81,9 +88,10 @@ test("it fills with Autofill on web pages off", async ({ context, extensionId })
 	const sw = await backgroundWorker(context);
 	await sw.evaluate(() => chrome.storage.local.set({ "pref.autofillEnabled": false }));
 	const page = await openSite(context);
-	// Off, a click into the field shows no dropdown.
+	// Off, a click into the field shows no dropdown, once whatever it asked is answered.
+	await expect(() => watchContentScript(page)).toPass();
 	await page.locator("#user").click();
-	await page.waitForTimeout(1_000);
+	await contentScriptCaughtUp(page);
 	expect(pickerFrame(page)).toBeUndefined();
 	await pressShortcut(context);
 	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01");

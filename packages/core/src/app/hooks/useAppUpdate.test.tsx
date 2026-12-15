@@ -42,13 +42,19 @@ function Notice() {
 	return update ? <UpdateCard update={update} /> : null;
 }
 
-async function mount(target: Target, version: string, store = new Map<string, unknown>()) {
+async function mount(
+	target: Target,
+	version: string,
+	store = new Map<string, unknown>(),
+	managed = false,
+) {
 	const storage = {
 		getMeta: vi.fn(async (k: string) => store.get(k)),
 		setMeta: vi.fn(async (k: string, v: unknown) => void store.set(k, v)),
 		removeMeta: vi.fn(async (k: string) => void store.delete(k)),
 	};
-	const platform = { storage, target, shell: { version } } as unknown as Platform;
+	const shell = { version, updatesManagedExternally: () => managed };
+	const platform = { storage, target, shell } as unknown as Platform;
 	render(
 		<I18nProvider i18n={i18n}>
 			<PlatformProvider platform={platform}>
@@ -116,6 +122,20 @@ describe("useAppUpdate", () => {
 	it("makes no request when the check is turned off", async () => {
 		await mount("android", "0.29.0", new Map([["pref.updateCheck", false]]));
 		expect(fetchMock).not.toHaveBeenCalled();
+		expect(updateLink()).toBeNull();
+	});
+
+	it("makes no request where F-Droid or Obtainium keeps the app current", async () => {
+		await mount("android", "0.29.0", new Map(), true);
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(updateLink()).toBeNull();
+	});
+
+	it("drops a card found before the store took the install over", async () => {
+		const store = await mount("android", "0.29.0");
+		expect(updateLink()).not.toBeNull();
+		cleanup();
+		await mount("android", "0.29.0", store, true);
 		expect(updateLink()).toBeNull();
 	});
 

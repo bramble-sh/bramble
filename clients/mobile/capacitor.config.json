@@ -1,0 +1,13 @@
+{
+	"appId": "app.bramble.mobile",
+	"appName": "Bramble",
+	"webDir": "dist",
+	"plugins": {
+		"SplashScreen": {
+			"launchAutoHide": false,
+			"androidScaleType": "CENTER_CROP",
+			"splashFullScreen": true,
+			"splashImmersive": true
+		}
+	}
+}

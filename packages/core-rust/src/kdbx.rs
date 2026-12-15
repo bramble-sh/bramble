@@ -915,6 +915,19 @@ fn build_kdf_dict(salt: &[u8]) -> Vec<u8> {
     d
 }
 
+/// Whether XML 1.0 can hold `c` at all. The rest (most control characters, U+FFFE, U+FFFF)
+/// can't be written even as a character reference, and KeePassXC refuses the whole file at one.
+fn is_xml_char(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..)
+}
+
+/// Escaped XML text for a name (a key, tag or attachment name), which, unlike a value, can't
+/// ride protected, so a character XML can't hold is dropped.
+fn xml_name(s: &str) -> String {
+    let kept: String = s.chars().filter(|&c| is_xml_char(c)).collect();
+    quick_xml::escape::escape(&kept).into_owned()
+}
+
 /// Build the inner XML, encrypting protected values with the inner ChaCha20 stream.
 ///
 /// The keystream must advance for every protected value in document order, exactly as
@@ -953,7 +966,7 @@ fn build_xml(entries: &[SaveEntry], inner_key: &[u8], binary_count: u32) -> Res<
             .find(|s| s.key == TAGS_KEY && !s.value.is_empty())
         {
             x.push_str("<Tags>");
-            x.push_str(&quick_xml::escape::escape(&tags.value));
+            x.push_str(&xml_name(&tags.value));
             x.push_str("</Tags>");
         }
         for s in &e.strings {
@@ -961,9 +974,10 @@ fn build_xml(entries: &[SaveEntry], inner_key: &[u8], binary_count: u32) -> Res<
                 continue; // no Key means nowhere to land on re-import; Tags went above
             }
             x.push_str("<String><Key>");
-            x.push_str(&quick_xml::escape::escape(&s.key));
+            x.push_str(&xml_name(&s.key));
             x.push_str("</Key>");
-            if s.protected {
+            // A value XML can't hold goes protected, whose base64 carries any bytes.
+            if s.protected || !s.value.chars().all(is_xml_char) {
                 let mut raw = s.value.clone().into_bytes();
                 stream.apply_keystream(&mut raw);
                 x.push_str(&format!(
@@ -984,7 +998,7 @@ fn build_xml(entries: &[SaveEntry], inner_key: &[u8], binary_count: u32) -> Res<
                 return Err(KdbxError::Corrupt("attachment reference out of range"));
             }
             x.push_str("<Binary><Key>");
-            x.push_str(&quick_xml::escape::escape(&b.name));
+            x.push_str(&xml_name(&b.name));
             x.push_str(&format!(r#"</Key><Value Ref="{}"/></Binary>"#, b.index));
         }
         x.push_str("</Entry>");
@@ -2093,6 +2107,38 @@ mod export_tests {
         assert_eq!(find(&read[0], "Password"), Some("<not-a-tag> & \"quoted\""));
     }
 
+    #[test]
+    fn carries_characters_xml_cannot_hold_byte_for_byte() {
+        // XML 1.0 has no way to write most control characters, not even as `&#11;`, and
+        // KeePassXC refuses the whole file at the first one ("Unexpected ''").
+        let notes = "line one\u{0B}line two\u{1F}\u{0}\u{FFFE} end";
+        let entries = vec![entry(&[
+            ("Title", "Bank\u{7}", false),
+            ("Notes", notes, false),
+            ("Odd\u{1}Key", "v", false),
+            ("Tags", "a\u{2},b", false),
+        ])];
+        let bytes = save_inner(&entries, "pw").unwrap();
+        let (_, xml) = binaries_and_xml(&bytes, "pw");
+        assert!(
+            !xml.chars().any(|c| !is_xml_char(c)),
+            "the XML holds a character no parser accepts"
+        );
+        let read = open_inner(&bytes, "pw", None).unwrap();
+        assert_eq!(find(&read[0], "Notes"), Some(notes));
+        assert_eq!(find(&read[0], "Title"), Some("Bank\u{7}"));
+        assert_eq!(find(&read[0], "OddKey"), Some("v"));
+        assert_eq!(find(&read[0], "Tags"), Some("a,b"));
+        assert!(read[0].strings.iter().any(|s| s.key == "Notes" && s.protected));
+    }
+
+    #[test]
+    fn leaves_ordinary_values_unprotected() {
+        let entries = vec![entry(&[("Notes", "tab\there\nand\r\nlines", false)])];
+        let read = open_inner(&save_inner(&entries, "pw").unwrap(), "pw", None).unwrap();
+        assert!(read[0].strings.iter().any(|s| s.key == "Notes" && !s.protected));
+    }
+
     /// Writes a real .kdbx to /tmp for cross-checking against an actual KeePass client,
     /// which our own reader can't prove. Ignored by default (it touches the filesystem):
     ///   cargo test --lib emit_for_keepassxc -- --ignored --nocapture
@@ -2100,7 +2146,8 @@ mod export_tests {
     ///   printf 'export-pw-123\n' | keepassxc-cli show -t /tmp/bramble-export.kdbx GitHub
     /// Verified against keepassxc-cli 2.7.12: entries list, protected values decrypt, the
     /// `otp` field generates a live code, custom String fields survive, and both attachments
-    /// export byte for byte.
+    /// export byte for byte. The GitHub notes hold a vertical tab, which XML can't: 2.7.12
+    /// opens the file and `show -s -a Notes` gives it back.
     #[test]
     #[ignore]
     fn emit_for_keepassxc() {
@@ -2113,7 +2160,7 @@ mod export_tests {
         let entries = vec![
             e(&[("Title","GitHub",false),("UserName","octocat@example.com",false),
                 ("Password","hunter2-c0rrect-h0rse",true),("URL","https://github.com",false),
-                ("Notes","Personal dev account.\nSecond line.",false),
+                ("Notes","Personal dev account.\u{0B}Second line.",false),
                 ("otp","otpauth://totp/GitHub:octocat?secret=JBSWY3DPEHPK3PXP&issuer=GitHub",true)]),
             e(&[("Title","Nimbus Bank (\"joint\")",false),("UserName","jane.doe@example.com",false),
                 ("Password","c0mma,and-qu0te\"inside",true),("URL","https://bank.example.com",false),

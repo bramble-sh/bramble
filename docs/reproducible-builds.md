@@ -103,6 +103,9 @@ silicon Docker emulates it, which costs a few minutes.
   version so far; if it ever does, the daily check fails and the two must be pinned together.
 - **Bumping wasm-pack or the Rust toolchain** in CI without the same change to the Dockerfile.
   Change both in one commit; the next day's check proves the pair.
+- **An Android tool bumped in `android-release.yml` but not in the F-Droid recipe**
+  (`docs/fdroid/app.bramble.mobile.yml`, see [fdroid.md](fdroid.md)). F-Droid's build then stops
+  matching, and it publishes nothing until they agree again.
 - **A build step that reads the clock or the machine.** None does today. The zip archives
   themselves are not byte-identical (zip stores file times), which is why the check compares their
   contents rather than the archive's hash.

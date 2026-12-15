@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, launchExtensionContext, test } from "./fixtures";
-import { createVault, expectUnlocked, openPopup, seedExampleLogin } from "./helpers";
+import { createVault, entryRow, expectUnlocked, openPopup, seedExampleLogin } from "./helpers";
 import { rootFontAt, setTextSize, walkScreensAtEverySize } from "./text-size-walk";
 
 // Display settings (docs/display-accessibility.md) in the extension popup: Text size, and the OS's
@@ -55,23 +55,38 @@ test("a long website stays on one line, cut short, at every text size", async ({
 	await expectUnlocked(page);
 	const url = `https://www.example.com/account/settings/security/${"verylongpathsegment/".repeat(8)}`;
 	await seedExampleLogin(page, url);
-	await page.getByRole("button", { name: "Open Example Login" }).click();
+	await entryRow(page, "Example Login").click();
 	const field = page.locator("span", { hasText: url }).last();
 	const subtitle = page.locator("p", { hasText: url }).first();
 	const copy = page.getByRole("button", { name: "Copy website" });
 	for (const size of [1, 3.1]) {
+		// The root font changes first, and the screen lays itself out for the new size a render
+		// after it, so the layout is read as it settles.
 		await setTextSize(page, size);
 		for (const line of [field, subtitle]) {
-			const lineHeight = await line.evaluate((el) =>
-				Number.parseFloat(getComputedStyle(el).lineHeight),
-			);
-			const box = await line.boundingBox();
-			expect(box?.height, `at ${size * 100}%`).toBeLessThan(lineHeight * 1.5);
+			await expect
+				.poll(
+					async () => {
+						const lineHeight = await line.evaluate((el) =>
+							Number.parseFloat(getComputedStyle(el).lineHeight),
+						);
+						return ((await line.boundingBox())?.height ?? Infinity) < lineHeight * 1.5;
+					},
+					{ message: `one line at ${size * 100}%` },
+				)
+				.toBe(true);
 			await expect(line).toHaveAttribute("title", url);
 		}
 		// The buttons stay beside it rather than going under it.
-		const [f, c] = [await field.boundingBox(), await copy.boundingBox()];
-		expect(c && f && c.y < f.y + f.height).toBe(true);
+		await expect
+			.poll(
+				async () => {
+					const [f, c] = [await field.boundingBox(), await copy.boundingBox()];
+					return !!(c && f && c.y < f.y + f.height);
+				},
+				{ message: `the buttons beside it at ${size * 100}%` },
+			)
+			.toBe(true);
 	}
 });
 
@@ -227,7 +242,7 @@ test("the picker grows with the Text size, its bottom edge inside its frame", as
 		await popup.getByLabel("Username or email", { exact: true }).fill(`user${i}@example.com`);
 		await popup.getByLabel("Password", { exact: true }).fill(`s3cr3t-pw-0${i}`);
 		await popup.getByRole("button", { name: /Save Login/i }).click();
-		await expect(popup.getByRole("button", { name: new RegExp(`Open ${name}`) })).toBeVisible();
+		await expect(entryRow(popup, name)).toBeVisible();
 	}
 
 	const page = await context.newPage();
@@ -250,12 +265,16 @@ test("the picker grows with the Text size, its bottom edge inside its frame", as
 	const frame = picker()!;
 	await expect(frame.locator("[data-entry-id]")).toHaveCount(5, { timeout: 10_000 });
 	// Five rows at 200% run past the 380px cap of the default size; the cap grows with the text,
-	// and the frame is sized to the whole list, border included, once the open animation is done.
-	await page.waitForTimeout(600);
-	const { list, view } = await frame.evaluate(() => ({
-		list: document.querySelector<HTMLElement>(".tp-list")!.getBoundingClientRect().height,
-		view: window.innerHeight,
-	}));
+	// and the frame is sized to the whole list, border included, once the open animation is done
+	// and the frame's height report has come back.
+	await expect.poll(() => frame.evaluate(() => document.getAnimations().length)).toBe(0);
+	const sizes = () =>
+		frame.evaluate(() => ({
+			list: document.querySelector<HTMLElement>(".tp-list")!.getBoundingClientRect().height,
+			view: window.innerHeight,
+		}));
+	await expect.poll(async () => (await sizes()).view).toBeGreaterThanOrEqual((await sizes()).list);
+	const { list, view } = await sizes();
 	expect(list).toBeGreaterThan(380);
 	expect(view).toBeGreaterThanOrEqual(list);
 });

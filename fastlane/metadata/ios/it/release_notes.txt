@@ -1,9 +1,11 @@
 Novità di questa versione:
 
-- Bramble ha un nuovo aspetto, con nuovi colori, nuova tipografia e schermate più ampie. Per mantenere quello precedente, scegliere Legacy alla voce Colori in Impostazioni → Aspetto.
-- Sbloccare con una chiave di sicurezza, come una YubiKey, in tutte le app Bramble: le estensioni per browser, l'app desktop, iPhone (iOS 26.4 o versioni successive) e Android.
-- L'associazione e la sincronizzazione sono protette contro i futuri computer quantistici: ML-KEM-768 sigilla l'intero codice di associazione e la sincronizzazione tra dispositivi su questa versione usa Noise KKpsk2 con una chiave ricavata dalla chiave di gruppo della cassaforte.
-- Esportare la cassaforte, inviare elementi o aggiungere un nuovo metodo di sblocco: ora viene richiesta prima la password principale.
-- Correzioni di sicurezza generali e aggiornamenti alle librerie su cui si basa l'app.
+- Su iOS 26.2 e versioni successive, la Compilazione automatica suggerisce una password sicura nei moduli di registrazione e salva le credenziali create al momento della registrazione o modificate. Su iOS 18 e versioni successive può inserire testo in qualsiasi campo.
+- Con più di una cassaforte, la Compilazione automatica si avvia sull'ultima cassaforte aperta ed è possibile cambiare cassaforte dalle relative schermate.
+- È possibile assegnare un nome a una destinazione di backup e ogni scheda di backup indica dove viene eseguito il backup.
+- Un'esportazione KeePass si apre in KeePassXC anche quando un valore contiene un carattere di controllo.
+- Nella modalità scura, il testo attenuato è più leggibile e i menu a discesa seguono il tema scuro o chiaro scelto.
+- La voce Backup su cloud è di nuovo visibile in Impostazioni sulle versioni precedenti di iOS.
+- Su iPhone Duo, Bramble ora riempie lo schermo, piegato o aperto. Da aperto, l'elenco e l'elemento aperto sono affiancati.
 
 Non è necessario alcun account e tutto ciò che lascia il dispositivo è crittografato end-to-end.

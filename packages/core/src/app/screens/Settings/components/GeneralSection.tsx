@@ -26,6 +26,7 @@ import { Toggle } from "../../../components/ui/toggle";
 import { VaultColorPicker } from "../../../components/VaultColorPicker";
 import { useDefaultPasswordManager } from "../../../hooks/useDefaultPasswordManager";
 import { useRenameVault, useSetVaultColor } from "../../../hooks/useVaultName";
+import { IconFetchRow } from "./IconFetchRow";
 import { Row, Section } from "./primitives";
 import { QuickAccessShortcutRow } from "./QuickAccessShortcutRow";
 
@@ -213,8 +214,8 @@ export function GeneralSection() {
 					</div>
 				</Row>
 
-				{/* Breach check is opt-in and the only network egress, so the subtitle
-				    is explicit about what's sent. */}
+				{/* Breach check is opt-in and reaches a service, so the subtitle is explicit about
+				    what's sent. */}
 				<Row
 					icon={<ShieldCheck className="w-4 h-4 text-primary" />}
 					title={t`Check passwords for breaches`}
@@ -226,6 +227,7 @@ export function GeneralSection() {
 						label={t`Toggle breach checks`}
 					/>
 				</Row>
+				<IconFetchRow />
 			</Section>
 			<Section title={t`Autofill`}>
 				{/* Suggestions opt-in: only shown where inline suggestions can actually render (iOS; Android

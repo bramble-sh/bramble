@@ -49,18 +49,26 @@ async function oldAndCurrentCodes(ext: Peer & { extensionId: string }) {
 	return { old, current };
 }
 
-/** Both screens name the problem, and the joiner leaves rather than going on knocking. */
-async function expectToldApart(inviter: Page, joiner: Page): Promise<void> {
+/** Both screens name the problem, and the joiner leaves rather than going on knocking: it stops
+ *  its pairing before it shows the notice. Then a fresh invite, watched from here on for any
+ *  knock with the wrong code; the returned check says whether one came. */
+async function expectToldApart(inviter: Page, joiner: Page): Promise<() => Promise<boolean>> {
 	await expect(inviter.getByText(OTHER_CODE)).toBeVisible({ timeout: 90_000 });
 	await expect(joiner.getByText(OUT_OF_DATE)).toBeVisible();
 	await expect(joiner.getByText(/Your other device is showing the same symbols/)).toBeHidden();
 
-	// A fresh invite nobody has used. Nothing should reach it, which takes a dwell to show: the
-	// knock used to arrive within seconds of opening it.
 	await closeInvite(inviter);
 	await inviteWith(inviter);
-	await inviter.waitForTimeout(15_000);
 	await expect(inviter.getByText(/A device tried to/)).toBeHidden();
+	await inviter.evaluate(() => {
+		const w = window as unknown as { __knocked: boolean };
+		const told = () => document.body.innerText.includes("A device tried to");
+		w.__knocked = told();
+		new MutationObserver(() => {
+			if (told()) w.__knocked = true;
+		}).observe(document.body, { childList: true, subtree: true, characterData: true });
+	});
+	return () => inviter.evaluate(() => (window as unknown as { __knocked: boolean }).__knocked);
 }
 
 test("a device with an older code is told so, and joins with the current one", async ({
@@ -70,7 +78,7 @@ test("a device with an older code is told so, and joins with the current one", a
 	const { old } = await oldAndCurrentCodes(ext);
 	await ext2.page.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(ext2.page, old);
-	await expectToldApart(ext.page, ext2.page);
+	const knocked = await expectToldApart(ext.page, ext2.page);
 
 	// The way out the message gives: the code on screen now.
 	const current = await fullCode(ext.page);
@@ -82,6 +90,8 @@ test("a device with an older code is told so, and joins with the current one", a
 	await expect(ext2.page.getByRole("heading", { name: "Vault unlocked" })).toBeVisible({
 		timeout: 90_000,
 	});
+	// The only knock the fresh invite heard was the right one.
+	expect(await knocked()).toBe(false);
 });
 
 // The relay transport has no close event at all, so only the notice can end the joiner's wait.
@@ -91,5 +101,14 @@ test("over the relay, a device with an older code is told so too", async ({ ext,
 	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
 	await mobile.page.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(mobile.page, old);
-	await expectToldApart(ext.page, mobile.page);
+	const knocked = await expectToldApart(ext.page, mobile.page);
+
+	// The code on screen now works, and it was the only knock the fresh invite heard.
+	await enterCode(mobile.page, await fullCode(ext.page));
+	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
+	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(mobile.page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible({
+		timeout: 90_000,
+	});
+	expect(await knocked()).toBe(false);
 });

@@ -5,6 +5,7 @@ import {
 	clickCornerAction,
 	cornerBox,
 	createVault,
+	framesPass,
 	markCenter,
 	markOn,
 	openPopup,
@@ -331,12 +332,16 @@ test("the page's own fonts draw none of the fallback picker or the save card", a
 
 	await page.goto("https://example.com/checkout");
 	await openFallback(page, "#num", "•••• 4242");
-	await page.waitForTimeout(500);
+	// Laid out by now, as its text is read off the accessibility tree; a frame on, a face it took
+	// from the page would be loading.
+	await framesPass(page);
 	expect(await fontsDrawn(page)).toEqual([]);
 
 	await page.goto("https://example.com/signup");
 	await openFallback(page, "#pass", "Use suggested password");
-	await page.waitForTimeout(500);
+	// Laid out by now, as its text is read off the accessibility tree; a frame on, a face it took
+	// from the page would be loading.
+	await framesPass(page);
 	expect(await fontsDrawn(page)).toEqual([]);
 
 	await page.goto("https://example.com/login");
@@ -345,7 +350,9 @@ test("the page's own fonts draw none of the fallback picker or the save card", a
 	await page.getByRole("button", { name: "Sign in" }).click();
 	await expect(page.locator("#bramble-corner-prompt")).toBeAttached({ timeout: 10_000 });
 	await expect.poll(() => accessibleNames(page)).toContain("Save New Login");
-	await page.waitForTimeout(500);
+	// Laid out by now, as its text is read off the accessibility tree; a frame on, a face it took
+	// from the page would be loading.
+	await framesPass(page);
 	expect(await fontsDrawn(page)).toEqual([]);
 
 	// The page's own text in a face it declared loads that face, so a draw would have shown.

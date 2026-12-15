@@ -3,6 +3,7 @@ import { expect, test } from "./fixtures";
 import {
 	backgroundWorker,
 	clickCornerAction,
+	contentScriptCaughtUp,
 	createVault,
 	expectUnlocked,
 	lock,
@@ -10,6 +11,7 @@ import {
 	seedExampleLogin,
 	unlock,
 	waitOutPickerClickGuard,
+	watchContentScript,
 } from "./helpers";
 
 // Drives the strong-password suggestion end to end through the real content script, the picker,
@@ -212,10 +214,11 @@ test("does not suggest on a login form (current-password vetoes the offer)", asy
 	const page = await context.newPage();
 	await serve(page, LOGIN);
 	await page.goto("https://example.com/");
+	await expect(() => watchContentScript(page)).toPass();
 
 	await page.locator("#pass").click();
-	// Give the content script ample time to inject, query the background, and decide.
-	await page.waitForTimeout(3000);
+	// The click's question has been answered and handled: a picker it called for would be up.
+	await contentScriptCaughtUp(page);
 	await expect(page.locator(HOST)).toHaveCount(0);
 });
 

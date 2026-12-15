@@ -31,6 +31,7 @@ const MESSAGES: Record<AccountErrorCode, string> = {
 		"Paying with Bitcoin or Monero isn't available right now. You can pay by card.",
 	nothing_to_refund: "That purchase can't be refunded.",
 	renewal_off: "Auto-renew is off.",
+	app_store_renews: "Your App Store subscription already renews this account.",
 	network: "Can't reach Bramble right now.",
 	bad_request: "Something went wrong. Try again.",
 	unexpected: "Something went wrong. Try again.",
@@ -71,6 +72,8 @@ const RENEW_LEAD_MS = 7 * DAY_MS;
 
 /** Where auto-renew stands, in a sentence: when it renews and for how much, or what it needs. */
 export function renewalLine(renewal: RenewalStatus, paidThrough: number, now = Date.now()): string {
+	if (renewal.appStore)
+		return "Renews through the App Store. Manage it in your iPhone or iPad's settings.";
 	switch (renewal.state) {
 		case "off":
 			return "Auto-renew is off.";
@@ -204,15 +207,19 @@ export function start(
 		// Off, the switch saves a card without buying, while a renewal is over 7 days away; nearer,
 		// choosing a card to buy time offers it.
 		const offered = paidThrough - RENEW_LEAD_MS > Date.now();
-		part("renewal-body").hidden = state === "off" && !renewalStopped && !offered;
+		const appStore = renewal.appStore === true;
+		part("renewal-body").hidden = state === "off" && !renewalStopped && !offered && !appStore;
+		// The App Store's subscription is managed on the iPhone or iPad, not here.
+		renewalSwitch.hidden = appStore;
+		part("delete-app-store-note").hidden = !appStore;
 		part("renewal-state").textContent =
 			renewalLine(renewal, paidThrough) +
 			(renewalStopped && state === "off" ? " Your card was deleted at Stripe." : "");
 		renewalSwitch.setAttribute("aria-checked", state === "off" ? "false" : "true");
-		part("renewal-months-row").hidden = state === "off";
+		part("renewal-months-row").hidden = state === "off" || appStore;
 		// Saving a card is what's left to do while it waits for one; otherwise it's a choice.
-		renewalSave.hidden = state !== "pending" && state !== "needs_card";
-		renewalReplace.hidden = state !== "on" && state !== "retrying";
+		renewalSave.hidden = appStore || (state !== "pending" && state !== "needs_card");
+		renewalReplace.hidden = appStore || (state !== "on" && state !== "retrying");
 		paintPay();
 	}
 
@@ -446,7 +453,7 @@ export function start(
 	/** What the way of paying brings: auto-renew with a card, where the buyer lives with a coin. */
 	function paintPay() {
 		const coin = method() !== "card";
-		renewRow.hidden = coin || renewal.state !== "off";
+		renewRow.hidden = coin || renewal.state !== "off" || renewal.appStore === true;
 		where.hidden = !coin;
 		part("card-note").hidden = coin;
 		part("coin-note").hidden = !coin;

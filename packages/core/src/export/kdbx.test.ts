@@ -101,6 +101,10 @@ describe("toKdbxEntries: tags", () => {
 		expect(value(login({ tags: ["work", "bank"] }), "Tags")).toBe("work,bank");
 	});
 
+	it("drops characters XML can't hold from a tag", async () => {
+		expect(value(login({ tags: ["wo\u0002rk", "\u0003", "bank"] }), "Tags")).toBe("work,bank");
+	});
+
 	it("leaves the pair off an untagged entry", async () => {
 		expect(value(login(), "Tags")).toBeUndefined();
 		expect(value(login({ tags: [] }), "Tags")).toBeUndefined();
@@ -350,6 +354,20 @@ describe("toKdbxEntries: custom fields", () => {
 		expect(fields(e).filter((s) => s.key === "Password")).toHaveLength(1);
 	});
 
+	// XML can't hold most control characters, so a name drops them, and must stay unique after.
+	it("drops characters XML can't hold from a name, keeping it distinct", async () => {
+		const e = login({
+			customFields: [
+				{ key: "Note", value: "first" },
+				{ key: "No\u000Bte", value: "second" },
+				{ key: "\u0001", value: "third" },
+			],
+		});
+		expect(value(e, "Note")).toBe("first");
+		expect(value(e, "Note (2)")).toBe("second");
+		expect(value(e, "Field")).toBe("third");
+	});
+
 	it("keeps two identically-named custom fields distinct", async () => {
 		const e = login({
 			customFields: [
@@ -501,6 +519,20 @@ describe("toKdbxExport", () => {
 			named(),
 		);
 		expect(out.entries).toHaveLength(1);
+	});
+
+	it("drops characters XML can't hold from an attachment's name, keeping it unique", async () => {
+		const out = await toKdbxExport(
+			[login("e1", "A")],
+			[
+				fileRecord({ id: "f1", entryId: "e1" }),
+				fileRecord({ id: "f2", entryId: "e1" }),
+				fileRecord({ id: "f3", entryId: "e1" }),
+			],
+			"Attachments",
+			named({ f2: "scan\u0007.pdf", f3: "\u0001" }),
+		);
+		expect(out.files.map((f) => f.name)).toEqual(["scan.pdf", "scan (2).pdf", "attachment"]);
 	});
 
 	// KeePass keys an entry's attachments by name, so two of one name on one entry would collide.

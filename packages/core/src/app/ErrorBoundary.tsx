@@ -31,7 +31,7 @@ function CrashScreen({
 		<div className={`flex items-center justify-center p-6 text-foreground ${className}`}>
 			<div className="w-full max-w-md text-center">
 				<div className="flex justify-center mb-4">
-					<BrambleGlyph className="w-12 h-12 text-foreground" />
+					<BrambleGlyph className="w-12 h-12 text-tint-ink" />
 				</div>
 				<h1 className="text-lg mb-2">{i18n._(msg`Something went wrong`)}</h1>
 				<p className="text-sm text-muted-foreground mb-5">

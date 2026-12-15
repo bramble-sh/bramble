@@ -13,7 +13,7 @@ import { usePlatform } from "../../../context/PlatformContext";
 import type { ConflictChoice, ConflictVersion, Entry } from "../../../hooks/useVault";
 import type { EntryConflict } from "../../../sync";
 import { formatDateTime } from "../../../util/format-date";
-import { entryIconStyle } from "../../components/entry-icon";
+import { EntryTile } from "../../components/EntryTile";
 import { BackButton } from "../../components/ui/back-button";
 import { Button } from "../../components/ui/button";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
@@ -75,7 +75,7 @@ export function EntryDetail({
 	const archived = entry.archivedAt !== undefined;
 
 	const mode = getEntryMode(entry.type);
-	const { icon: Icon, initials } = mode.row(entry);
+	const { icon: Icon, initials, site } = mode.row(entry);
 	const subtitle = mode.detailSubtitle?.(entry);
 	const alert = mode.detailAlert?.(entry) ?? null;
 	const Detail = mode.Detail;
@@ -118,17 +118,18 @@ export function EntryDetail({
 			{/* The screen's own header: back, the entry's tile, its name, and Edit, kept in view. */}
 			<div className="sticky top-0 z-10 bg-background flex items-center gap-2.5 px-3 pt-2.5 pb-2 @container">
 				{onBack && <BackButton onClick={onBack} />}
-				<div
-					aria-hidden
-					style={entryIconStyle(entry.name)}
-					className="entry-icon icon-sized flex items-center justify-center w-9 h-9 rounded-full shrink-0 forced-colors:border @max-[17rem]:hidden"
+				<EntryTile
+					name={entry.name}
+					site={site}
+					icon={entry.icon}
+					className="icon-sized flex items-center justify-center w-9 h-9 rounded-full shrink-0 forced-colors:border @max-[17rem]:hidden"
 				>
 					{initials ? (
 						<span className="text-xs font-semibold">{initials}</span>
 					) : (
 						<Icon className="w-4 h-4" />
 					)}
-				</div>
+				</EntryTile>
 				<div className="min-w-0 flex-1">
 					<h2 className="font-heading text-xl leading-tight truncate">{entry.name}</h2>
 					<p

@@ -1,13 +1,12 @@
 ---
-version: 1.34.0
+version: 1.35.0
 ---
 
-O Bramble tem uma nova aparência, e todos os aplicativos do Bramble agora podem ser desbloqueados com uma chave de segurança.
+O AutoFill sugere senhas fortes e salva os logins que você usa ao se cadastrar.
 
-- O Bramble tem uma nova aparência, com novas cores, tipografia e telas mais espaçosas. Para manter a antiga, escolha Legado em Cores, em Configurações → Aparência.
-- As telas do Preenchimento Automático e o layout no iPad também estão com a nova aparência.
-- Desbloquear com uma chave de segurança, como uma YubiKey, em todos os aplicativos do Bramble: nas extensões de navegador, no aplicativo para desktop, no iPhone (iOS 26.4 ou posterior) e no Android.
-- O emparelhamento e a sincronização estão protegidos contra futuros computadores quânticos: o ML-KEM-768 sela o código de emparelhamento completo, e a sincronização entre dispositivos nesta versão usa Noise KKpsk2 com uma chave derivada da chave de grupo do seu cofre.
-- Exportar o seu cofre, enviar itens ou adicionar uma nova forma de desbloqueio agora solicita a sua senha mestra primeiro.
-- O Bramble verifica se há atualizações uma vez por dia, não apenas ao abrir.
-- Correções de segurança em todo o aplicativo, como manter a chave do cofre longe das telas do aplicativo e removê-la da memória ao bloquear.
+- No iOS 26.2 ou posterior, o AutoFill sugere uma senha forte em formulários de cadastro e salva os logins que você usa ao se cadastrar ou que você altera. No iOS 18 ou posterior, ele pode inserir texto em qualquer campo.
+- Com mais de um cofre, o AutoFill inicia no cofre aberto por último, e você pode alternar a partir das telas dele.
+- Atribua um nome ao destino do backup e cada cartão de backup indica para onde faz backup.
+- Uma exportação KeePass abre no KeePassXC mesmo quando um valor contém um caractere de controle.
+- O texto menos brilhante do modo escuro é mais fácil de ler, e os menus suspensos seguem o tema Escuro ou Claro que você escolheu.
+- Backups na nuvem aparecem novamente em Configurações em versões mais antigas do iOS.

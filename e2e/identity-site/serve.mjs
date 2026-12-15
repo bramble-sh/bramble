@@ -2,17 +2,18 @@
 // The identity test site: form pages to try identity autofill on, and export files with identities
 // in them to import. No dependencies. See README.md here.
 //
-//   node e2e/identity-site/serve.mjs [port]
+//   node e2e/identity-site/serve.mjs [port] [folder]
 //
+// With a folder it serves that folder instead, such as the iOS AutoFill pages in e2e/ios/maestro/site.
 // Open http://localhost:<port>/. The cross-site frame page loads its frame from 127.0.0.1, which
 // a browser treats as another site, so the same server stands in for both.
 
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { dirname, extname, join, normalize, sep } from "node:path";
+import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = dirname(fileURLToPath(import.meta.url));
+const root = process.argv[3] ? resolve(process.argv[3]) : dirname(fileURLToPath(import.meta.url));
 const TYPES = {
 	".html": "text/html; charset=utf-8",
 	".css": "text/css; charset=utf-8",
@@ -50,7 +51,7 @@ server.on("error", (e) => {
 	else throw e;
 });
 server.on("listening", () => {
-	console.log(`Identity test site: http://localhost:${port}/`);
+	console.log(`Serving ${root} at http://localhost:${port}/`);
 	console.log(`Its cross-site frame comes from http://127.0.0.1:${port}/`);
 });
 server.listen(port, "127.0.0.1");

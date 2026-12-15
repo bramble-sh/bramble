@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { lock, popupUrl, unlock } from "../extension/helpers";
+import { framesPass, lock, popupUrl, unlock } from "../extension/helpers";
 import {
 	createVault,
 	enterCode,
@@ -99,8 +99,9 @@ test("a catch-up through the mailbox draws the vault's colors once", async ({ ex
 	await expect
 		.poll(() => b.evaluate(() => document.documentElement.style.getPropertyValue("--background")))
 		.not.toBe("");
-	// Long enough for any further step of a playback to show.
-	await b.waitForTimeout(2_000);
+	// The round has merged what it brought in one write, and the window draws it a frame on: a
+	// playback of earlier steps would have drawn them by now.
+	await framesPass(b);
 
 	const drawn = await b.evaluate(() => (window as unknown as { __drawn: string[] }).__drawn);
 	expect(drawn).toEqual(["bramble", "catppuccin"]);

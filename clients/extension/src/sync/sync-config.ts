@@ -30,17 +30,9 @@ function keyFor(flat: string, ctx: SyncVaultCtx): string {
 	return syncKeyFor(flat, ctx.vaultId);
 }
 
-// Device-local sync identity storage. The device's Noise static keypair (used for
-// roster-anchored channel auth and enrollment) is generated in the offscreen (it
-// has the wasm) but PERSISTED here from the background, because the offscreen
-// document can't access chrome.storage — only chrome.runtime. Only the PUBLIC key
-// ever leaves the extension (it goes in the roster). See docs/p2p-sync.md.
-//
-// NOTE (hardening follow-up): the private key sits in chrome.storage.local in the
-// clear. It should later be wrapped under the VEK like a slot; acceptable for the
-// pre-release sync spike, called out so it isn't mistaken for the final shape.
-
-const DEVICE_KEYPAIR_KEY = "sync.deviceKeypair";
+// The device's sync keypairs are generated in the offscreen (it has the wasm) and kept by the
+// background, sealed under the vault's key (background/device-keys.ts). Only the public keys leave
+// the extension (they go in the roster).
 
 export interface DeviceKeypair {
 	privateKey: string;
@@ -52,20 +44,6 @@ export interface KeypairWasm {
 	handshake_generate_keypair(): DeviceKeypair;
 }
 
-/** This device's stored Noise static keypair for this vault, or null if not yet generated. */
-export async function getStoredKeypair(ctx: SyncVaultCtx): Promise<DeviceKeypair | null> {
-	const key = keyFor(DEVICE_KEYPAIR_KEY, ctx);
-	const stored = (await api.storage.local.get(key))[key] as DeviceKeypair | undefined;
-	return stored?.privateKey && stored?.publicKey ? stored : null;
-}
-
-/** Persist this device's Noise static keypair for this vault. */
-export async function storeKeypair(kp: DeviceKeypair, ctx: SyncVaultCtx): Promise<void> {
-	await api.storage.local.set({ [keyFor(DEVICE_KEYPAIR_KEY, ctx)]: kp });
-}
-
-const SIGNING_KEY_KEY = "sync.signingKey";
-
 /** This device's Ed25519 roster-signing keypair (base64; secretKey is the 32-byte seed). Item A. */
 export interface SigningKeypair {
 	secretKey: string;
@@ -75,18 +53,6 @@ export interface SigningKeypair {
 /** The wasm roster-signing keygen export (camelCase result, see #[serde(rename_all)]). */
 export interface RosterSigWasm {
 	roster_sig_generate_key(): SigningKeypair;
-}
-
-/** This device's stored Ed25519 signing keypair for this vault, or null if not yet generated. */
-export async function getStoredSigningKey(ctx: SyncVaultCtx): Promise<SigningKeypair | null> {
-	const key = keyFor(SIGNING_KEY_KEY, ctx);
-	const stored = (await api.storage.local.get(key))[key] as SigningKeypair | undefined;
-	return stored?.secretKey && stored?.publicKey ? stored : null;
-}
-
-/** Persist this device's Ed25519 signing keypair for this vault. */
-export async function storeSigningKey(kp: SigningKeypair, ctx: SyncVaultCtx): Promise<void> {
-	await api.storage.local.set({ [keyFor(SIGNING_KEY_KEY, ctx)]: kp });
 }
 
 const GROUP_KEY = "sync.group";

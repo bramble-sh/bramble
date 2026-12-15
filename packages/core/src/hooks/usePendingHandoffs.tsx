@@ -97,6 +97,25 @@ export function usePendingHandoffs(): void {
 						icon: Check,
 					});
 				}
+				for (const { key, entryId, password } of plan.update) {
+					const { updateEntry, readEntries, show } = latest.current;
+					const entry = readEntries().find((e) => e.id === entryId);
+					// Deleted since the plan: the next drain saves it as a new login.
+					if (entry?.type !== "login") continue;
+					const { id: _id, ...data } = entry;
+					try {
+						// The old password goes into the login's history (updateEntry).
+						await updateEntry(entryId, { ...data, password });
+					} catch {
+						continue;
+					}
+					await removeLogins([key]).catch(() => {});
+					show({
+						message: i18n._(msg`Password updated for ${entry.name}`),
+						variant: "success",
+						icon: Check,
+					});
+				}
 				if (plan.done.length > 0) await removeLogins(plan.done).catch(() => {});
 			}
 		} finally {

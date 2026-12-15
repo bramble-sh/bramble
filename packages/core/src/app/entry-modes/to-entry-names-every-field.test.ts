@@ -5,7 +5,7 @@ import { modeList } from ".";
 // The edit form saves the opened version with the form's fields laid over it, so a field the
 // form leaves out is kept rather than cleared. Each mode must therefore name every field it owns,
 // `undefined` when empty, or clearing that field in the form would quietly keep the old value.
-// Fields no form owns: identity, bookkeeping, and the two lists EntryForm adds itself.
+// Fields no form owns: identity, bookkeeping, and the tags, custom fields and icon EntryForm adds itself.
 const NOT_OWNED = new Set([
 	"id",
 	"type",
@@ -20,6 +20,7 @@ const NOT_OWNED = new Set([
 	"partStampsAt",
 	"customFields",
 	"tags",
+	"icon",
 ]);
 
 const FULL: Record<string, EntryData> = {

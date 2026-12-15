@@ -1,13 +1,12 @@
 ---
-version: 1.34.0
+version: 1.35.0
 ---
 
-Bramble a un nouveau look, et toutes les applications Bramble peuvent désormais se déverrouiller avec une clé de sécurité.
+AutoFill suggère des mots de passe forts et enregistre les identifiants avec lesquels vous vous inscrivez.
 
-- Bramble a un nouveau look, avec de nouvelles couleurs, une nouvelle typographie et des écrans plus spacieux. Pour conserver l’ancienne apparence, choisissez Legacy sous Couleurs dans Paramètres → Apparence.
-- Les panneaux de remplissage automatique et la présentation sur iPad ont également le nouveau look.
-- Déverrouiller avec une clé de sécurité, comme une YubiKey, dans chaque application Bramble : les extensions de navigateur, l’application de bureau, sur iPhone (iOS 26.4 ou ultérieur) et Android.
-- L’appairage et la synchronisation sont protégés contre les futurs ordinateurs quantiques : ML-KEM-768 scelle le code d’appairage complet, et la synchronisation entre les appareils utilisant cette version utilise Noise KKpsk2 avec une clé issue de la clé de groupe de votre coffre-fort.
-- Exporter votre coffre-fort, envoyer des éléments ou ajouter un nouveau moyen de déverrouillage nécessite désormais la saisie préalable de votre mot de passe principal.
-- Bramble recherche des mises à jour une fois par jour, et pas seulement à l’ouverture.
-- Correctifs de sécurité dans toute l’application, notamment pour garder la clé du coffre-fort hors des écrans de l’application et l’effacer de la mémoire lorsque vous verrouillez.
+- Sur iOS 26.2 et versions ultérieures, AutoFill suggère un mot de passe fort dans les formulaires d’inscription et enregistre les identifiants que vous créez ou modifiez. Sur iOS 18 et versions ultérieures, il peut insérer du texte dans n’importe quel champ.
+- Avec plusieurs coffres-forts, AutoFill démarre sur le dernier coffre-fort ouvert, et vous pouvez en changer depuis ses écrans.
+- Donnez un nom à une destination de sauvegarde, et chaque carte de sauvegarde indique sa destination.
+- Un export KeePass s’ouvre dans KeePassXC même lorsqu’une valeur contient un caractère de contrôle.
+- Le texte atténué du mode sombre est plus lisible, et les menus déroulants suivent le thème Sombre ou Clair que vous avez choisi.
+- La section Sauvegardes dans le cloud s’affiche de nouveau dans Paramètres sur les versions antérieures d’iOS.

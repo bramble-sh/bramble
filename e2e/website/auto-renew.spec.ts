@@ -245,3 +245,16 @@ test("a refund Stripe fails still shows auto-renew off, as billing turned it off
 	).toBeVisible();
 	await expect(page.getByText("Auto-renew is off. Your card was deleted at Stripe.")).toBeVisible();
 });
+
+test("an App Store subscription renews it: no switch, no card option, and deleting warns", async ({
+	page,
+}) => {
+	services.renewal = () => ({ code: 200, body: { state: "off", appStore: true } });
+	await open(page);
+	await expect(page.getByText("Renews through the App Store.")).toBeVisible();
+	await expect(autoRenew(page)).toBeHidden();
+	await expect(page.getByLabel("Each renewal buys")).toBeHidden();
+	await expect(renewWithCard(page)).toBeHidden();
+	await page.getByRole("button", { name: "Delete account" }).click();
+	await expect(page.getByText("Your App Store subscription keeps charging")).toBeVisible();
+});

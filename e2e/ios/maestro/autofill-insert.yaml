@@ -1,0 +1,70 @@
+# Fills a plain text field in Safari from Bramble through the field's AutoFill menu (iOS 18+,
+# docs/ios-generate-save-insert.md, "Insert"): a login's password, then a card's number. Both are
+# hidden in Bramble's list, and the field must get the real values. A card reaches the extension
+# another way than a login does, so each is checked.
+#
+# Needs the pages in site/ served, Bramble turned on for AutoFill, and an app with no vault yet:
+# e2e/README.md says how. It deletes the vault it made at the end.
+#
+# Maestro can't see inside Bramble's sheet over Safari: common/insert.yaml says how it gets around.
+appId: app.bramble.mobile
+env:
+  PASSWORD: "Zx9-mQ2-vLp7-wK4-tR8"
+  SITE: "http://localhost:8770"
+---
+- runFlow: common/create-vault.yaml
+- tapOn: "Add New"
+- tapOn: "Login Add a new login"
+- tapOn: "Name"
+- inputText: "Octo"
+- tapOn: "Username or email"
+- inputText: "octocat@example.com"
+- tapOn: "Password"
+- inputText: "hunter2-c0rrect-h0rse"
+- pressKey: Enter
+- assertVisible: "1 item"
+
+- tapOn: "Add New"
+- tapOn: "Payment card Credit or debit card"
+- tapOn: "Name"
+- inputText: "Visa"
+- tapOn: "Cardholder name"
+- inputText: "Ada Lovelace"
+- tapOn: "Card number"
+- inputText: "4111111111111111"
+- tapOn: "Month (MM)"
+- inputText: "08"
+- tapOn: "Year (YY)"
+- inputText: "29"
+- tapOn: "CVV"
+- inputText: "123"
+- tapOn: "Save Payment card"
+- assertVisible: "2 items"
+
+- openLink: ${SITE}/note.html
+- extendedWaitUntil:
+    visible: "Write here"
+    timeout: 30000
+- tapOn: "Write here"
+- runFlow:
+    file: common/insert.yaml
+    env:
+      ITEM: "Octo"
+- extendedWaitUntil:
+    visible: "hunter2-c0rrect-h0rse"
+    timeout: 10000
+
+- eraseText: 40
+- runFlow:
+    file: common/insert.yaml
+    env:
+      ITEM: "Visa"
+- extendedWaitUntil:
+    visible: "4111111111111111"
+    timeout: 10000
+
+- launchApp
+- tapOn: "Master password"
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- runFlow: common/delete-vault.yaml

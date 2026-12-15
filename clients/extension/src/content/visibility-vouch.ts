@@ -4,6 +4,10 @@
 // count; keys don't. The picker frame (autofill-ui.ts) keeps its own copy: separate bundles.
 import { EARLY_CLICK_MS } from "./legibility";
 
+/** The browser reports visibility at most this often (IntersectionObserver v2's minimum). The
+ * picker frame's observer uses the same. */
+export const VOUCH_DELAY_MS = 100;
+
 const TRACKS_VISIBILITY =
 	typeof IntersectionObserver !== "undefined" &&
 	"trackVisibility" in IntersectionObserver.prototype;
@@ -29,7 +33,7 @@ export function vouchVisibility(el: Element): VisibilityVouch {
 			if (visible && !vouched) since = performance.now();
 			vouched = visible;
 		},
-		{ threshold: [0], trackVisibility: true, delay: 100 } as IntersectionObserverInit,
+		{ threshold: [0], trackVisibility: true, delay: VOUCH_DELAY_MS } as IntersectionObserverInit,
 	);
 	io.observe(el);
 	return {

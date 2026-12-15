@@ -190,7 +190,11 @@ test("where the page blocks extension frames, the card takes no typing at all", 
 	});
 	await raiseSaveCard(page);
 
-	await page.waitForTimeout(1500);
+	// COEP turns the username frame away: it lands on the browser's error page, which never
+	// reports to the card, so once that has loaded the card keeps its read-only box for good.
+	const blocked = () => page.frames().find((f) => f.url().startsWith("chrome-error://"));
+	await expect.poll(() => !!blocked()).toBe(true);
+	await blocked()!.waitForLoadState();
 	expect(await cornerHas(page, EDITABLE)).toBe(false);
 	await clickCornerElement(page, READ_ONLY);
 	await page.keyboard.type("carol");

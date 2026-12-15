@@ -83,6 +83,9 @@ export interface UnwrapPasswordSlotInput extends WrapPasswordSlotInput {
 	verifierB64: string;
 	wrapIvB64: string;
 	wrappedVekB64: string;
+	/** The key it opens takes the place of the one loaded now (pairing again), so the unwrap is
+	 * refused if the vault got locked meanwhile. The extension's sync keys move between the two. */
+	replacesKey?: boolean;
 }
 
 export interface VerifyPasswordSlotInput extends WrapPasswordSlotInput {

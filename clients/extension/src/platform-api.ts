@@ -10,6 +10,12 @@ const g = globalThis as typeof globalThis & {
 };
 export const api: typeof chrome = (g.browser ?? g.chrome) as typeof chrome;
 
+/** A refused reply from the background as an Error holding its words alone: the router answers a
+ * throw with String(err), "Error: " first. */
+export function replyError(res: { error?: unknown } | undefined, fallback: string): Error {
+	return new Error(String(res?.error ?? fallback).replace(/^Error: /, ""));
+}
+
 /** Why a port closed, read in its onDisconnect. Chrome reports it in `runtime.lastError`, Firefox
  * on the port's own `error`, which is how Firefox names a missing or refusing native host. */
 export function disconnectReason(port: chrome.runtime.Port): string {

@@ -1,3 +1,4 @@
+import { CRYPTO_SESSION_CHANGED } from "@core/adapters/crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SyncBridge } from "../offscreen-core";
 
@@ -5,11 +6,13 @@ const host = vi.hoisted(() => ({
 	loads: 0,
 	fail: false,
 	setSyncBridge: vi.fn(),
-	handleHostMessage: vi.fn(async () => ({ ok: true, data: "done" })),
+	handleHostMessage: vi.fn(async () => ({ ok: true, data: "done" as unknown })),
+	setVek: vi.fn(async (_id: string, _vek: string, _epoch: number) => true),
 }));
 vi.mock("./vek-store", () => ({
 	vekMutationSnapshot: () => 0,
 	getVek: (id: string) => (id === "locked" ? null : `vek:${id}`),
+	setVek: host.setVek,
 	resolveActiveVaultId: async () => "active",
 }));
 
@@ -190,5 +193,116 @@ describe("mailbox ops through the seam", () => {
 			client.sendToOffscreen({ type: "CRYPTO_MAILBOX_SEAL", vaultId: "locked", payload: {} }),
 		).resolves.toEqual({ ok: false, error: "vault locked" });
 		expect(host.handleHostMessage).not.toHaveBeenCalled();
+	});
+});
+
+// The background's hooks run around every VEK install: the sync keys sealed under the old key get a
+// copy under the new one first, and a failure there refuses the install before anything changed.
+describe("installing a vault key", () => {
+	async function withInstaller() {
+		const client = await import("./offscreen-client");
+		client.setInProcessSyncBridge(bridge);
+		const installer = vi.fn(
+			async (
+				_id: string,
+				_previous: string | null,
+				_next: string,
+				setVek: () => Promise<boolean>,
+			) => setVek(),
+		);
+		client.setVekInstaller(installer);
+		return { client, installer };
+	}
+	const unlockWith = (vaultId: string, vekB64: string) => ({
+		type: "CRYPTO_UNLOCK_WITH_VEK",
+		vaultId,
+		payload: { vekB64 },
+	});
+	const unwrap = (vaultId: string, payload: Record<string, unknown> = {}) => ({
+		type: "CRYPTO_UNWRAP_PASSWORD_SLOT",
+		vaultId,
+		payload,
+	});
+	const unwrapsTo = (vekB64: string) =>
+		host.handleHostMessage.mockResolvedValueOnce({ ok: true, data: { ok: true, vekB64 } });
+
+	it("goes through the installer, with the key loaded before it", async () => {
+		const { client, installer } = await withInstaller();
+		await expect(client.sendToOffscreen(unlockWith("v1", "new"))).resolves.toEqual({
+			ok: true,
+			data: null,
+		});
+		expect(installer).toHaveBeenCalledWith("v1", "vek:v1", "new", expect.any(Function));
+		expect(host.setVek).toHaveBeenCalledWith("v1", "new", 0);
+
+		await client.sendToOffscreen(unlockWith("locked", "new"));
+		expect(installer).toHaveBeenLastCalledWith("locked", null, "new", expect.any(Function));
+	});
+
+	it("installs nothing when the installer refuses", async () => {
+		const { client, installer } = await withInstaller();
+		installer.mockRejectedValueOnce(new Error("vek_persistence_failed: full"));
+		await expect(client.sendToOffscreen(unlockWith("v1", "new"))).resolves.toEqual({
+			ok: false,
+			error: "vek_persistence_failed: full",
+		});
+		expect(host.setVek).not.toHaveBeenCalled();
+	});
+
+	it("answers that the session changed when the install lost a race", async () => {
+		const { client } = await withInstaller();
+		host.setVek.mockResolvedValueOnce(false);
+		await expect(client.sendToOffscreen(unlockWith("v1", "new"))).resolves.toEqual({
+			ok: false,
+			error: CRYPTO_SESSION_CHANGED,
+		});
+	});
+
+	it("lets the key store's own failure through as a rejection", async () => {
+		const { client } = await withInstaller();
+		host.setVek.mockRejectedValueOnce(new Error("vek_persistence_failed: rollback failed: x"));
+		await expect(client.sendToOffscreen(unlockWith("v1", "new"))).rejects.toThrow(
+			"vek_persistence_failed: rollback failed: x",
+		);
+	});
+
+	it("installs a rotated key and an unwrapped one the same way", async () => {
+		const { client, installer } = await withInstaller();
+		host.handleHostMessage.mockResolvedValueOnce({ ok: true, data: "rotated" });
+		await expect(
+			client.sendToOffscreen({ type: "CRYPTO_ROTATE_VEK", vaultId: "v1" }),
+		).resolves.toEqual({ ok: true, data: null });
+		expect(installer).toHaveBeenLastCalledWith("v1", "vek:v1", "rotated", expect.any(Function));
+
+		unwrapsTo("unwrapped");
+		installer.mockRejectedValueOnce(new Error("vek_persistence_failed: full"));
+		await expect(client.sendToOffscreen(unwrap("v1"))).resolves.toEqual({
+			ok: false,
+			error: "vek_persistence_failed: full",
+		});
+		expect(host.setVek).toHaveBeenCalledTimes(1);
+	});
+
+	it("refuses to swap in a new key once the vault has been locked", async () => {
+		const { client, installer } = await withInstaller();
+		host.handleHostMessage.mockResolvedValueOnce({ ok: true, data: "rotated" });
+		await expect(
+			client.sendToOffscreen({ type: "CRYPTO_ROTATE_VEK", vaultId: "locked" }),
+		).resolves.toEqual({ ok: false, error: CRYPTO_SESSION_CHANGED });
+		unwrapsTo("theirs");
+		await expect(client.sendToOffscreen(unwrap("locked", { replacesKey: true }))).resolves.toEqual({
+			ok: false,
+			error: CRYPTO_SESSION_CHANGED,
+		});
+		expect(installer).not.toHaveBeenCalled();
+		expect(host.setVek).not.toHaveBeenCalled();
+
+		// An unlock replaces nothing.
+		unwrapsTo("own");
+		await expect(client.sendToOffscreen(unwrap("locked"))).resolves.toEqual({
+			ok: true,
+			data: true,
+		});
+		expect(host.setVek).toHaveBeenCalledWith("locked", "own", 0);
 	});
 });

@@ -1,13 +1,11 @@
 ---
-version: 1.45.0
+version: 1.46.0
 ---
 
-Bramble tiene un nuevo aspecto y todas las aplicaciones de Bramble ahora pueden desbloquearse con una llave de seguridad.
+Dé un nombre a sus destinos de copia de seguridad, y el texto más tenue del modo oscuro es más fácil de leer.
 
-- Bramble tiene un nuevo aspecto, con nuevos colores, una nueva tipografía y pantallas más amplias. Para conservar el anterior, elija Legacy en Colores, dentro de Ajustes → Apariencia.
-- El menú de autocompletado y las tarjetas de guardar y de passkey en las páginas web también tienen el nuevo aspecto.
-- Desbloquear con una llave de seguridad, como una YubiKey, en todas las aplicaciones de Bramble: las extensiones del navegador, la aplicación de escritorio, iPhone (iOS 26.4 o posterior) y Android.
-- Añadir un equipo escribiendo el código de 16 dígitos que aparece debajo del código QR.
-- El emparejamiento y la sincronización están protegidos contra futuros ordenadores cuánticos: ML-KEM-768 sella el código de emparejamiento completo y la sincronización entre dispositivos en esta versión utiliza Noise KKpsk2 con una clave de la clave de grupo de su caja fuerte.
-- Para exportar su caja fuerte, enviar elementos o añadir una nueva forma de desbloqueo, ahora se solicita primero su contraseña maestra.
-- Correcciones de seguridad en toda la aplicación, como mantener la clave de la caja fuerte lejos de las pantallas de la aplicación y eliminarla de la memoria al bloquear.
+- Dé un nombre al destino de la copia de seguridad y cada tarjeta de copia de seguridad indica dónde se realiza la copia.
+- Si Firefox no permite que Bramble registre una llave de seguridad, Bramble indica ahora qué ajuste de Firefox debe cambiar.
+- Una exportación de KeePass se abre en KeePassXC incluso cuando un valor contiene un carácter de control.
+- El texto más tenue del modo oscuro es más fácil de leer y los menús desplegables siguen el tema oscuro o claro que eligió.
+- Correcciones de seguridad.

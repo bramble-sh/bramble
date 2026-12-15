@@ -1,0 +1,103 @@
+# Makes two vaults, then signs up in Safari and saves the login from Bramble's sheet after choosing
+# the first vault in its menu (docs/multiple-vaults.md). The sheet starts on the vault unlocked last,
+# the second, so the login must land in the first one and nowhere else.
+#
+# Needs the pages in site/ served, Bramble turned on for AutoFill, and an app with no vault yet:
+# e2e/README.md says how. It deletes both vaults at the end.
+#
+# Maestro can't see inside Bramble's sheet over Safari. It taps the vault's name and the menu by their
+# place on an iPhone 17, and types into the sheet's focused password field (common/unlock-sheet.yaml).
+appId: app.bramble.mobile
+env:
+  PASSWORD: "Zx9-mQ2-vLp7-wK4-tR8"
+  SECOND: "Qm4-tR8-wK2-zX9-vLp7"
+  SITE: "http://localhost:8770"
+---
+- runFlow: common/create-vault.yaml
+- tapOn: "Vault 1, switch vault"
+- tapOn: "Add a vault"
+- tapOn: "Vault name, such as Work"
+- inputText: "Work"
+- tapOn: "Teal"
+- tapOn: "Master password"
+- inputText: ${SECOND}
+# The bar above the keyboard covers the next field, and its AutoFill button would open Bramble's
+# sheet: tap away to close the keyboard first.
+- tapOn: "A new vault alongside your others, with its own master password."
+- tapOn: "Confirm master password"
+- inputText: ${SECOND}
+- pressKey: Enter
+- tapOn: "I've saved it, continue"
+- extendedWaitUntil:
+    visible: "Work, switch vault"
+    timeout: 20000
+
+- openLink: ${SITE}/signup.html
+- extendedWaitUntil:
+    visible: "Create account"
+    timeout: 30000
+- tapOn: "Email"
+- inputText: "switch@example.com"
+- tapOn: "Password"
+- runFlow: common/fill-strong-password.yaml
+- tapOn: "Create account"
+# Bramble's sheet starts on Work, the vault unlocked last. Choose Vault 1 from the menu under its
+# name, then unlock it.
+- extendedWaitUntil:
+    notVisible: "Create account"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn:
+    point: "201,222"
+- waitForAnimationToEnd
+- tapOn:
+    point: "144,232"
+- waitForAnimationToEnd
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 15000
+
+# Work stays empty: the password was sealed to it when Safari filled it, and the save in Vault 1
+# told it to drop that.
+- launchApp
+- tapOn: "Master password"
+- inputText: ${SECOND}
+- pressKey: Enter
+# Give it the time a login takes to come in.
+- extendedWaitUntil:
+    visible: "Login saved for.*"
+    timeout: 6000
+    optional: true
+- extendedWaitUntil:
+    visible: "Your vault is empty"
+    timeout: 15000
+
+- tapOn: "Work, switch vault"
+- tapOn: "Vault 1 This device only"
+- tapOn: "Master password"
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Login saved for.*"
+    timeout: 20000
+- assertVisible: "localhost switch@example.com"
+- assertVisible: "1 item"
+
+# Deleting Vault 1 leaves Work's unlock screen.
+- tapOn: "Settings"
+- tapOn: "General"
+- scrollUntilVisible:
+    element: "Delete this vault"
+    centerElement: true
+- tapOn: "Delete this vault"
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- tapOn: "Master password"
+- inputText: ${SECOND}
+- pressKey: Enter
+- runFlow:
+    file: common/delete-vault.yaml
+    env:
+      PASSWORD: ${SECOND}

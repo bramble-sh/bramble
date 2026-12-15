@@ -53,5 +53,7 @@ export function relayWidth(fieldWidth: number, viewportWidth: number): number {
 
 /** How long a picked menu takes to collapse into the mark. */
 export const MENU_COLLAPSE_MS = 240;
+/** How often an open picker hit-tests its field. */
+export const HIT_TEST_MS = 150;
 /** Reduced-motion replacement: a short fade, no movement. */
 export const MENU_FADE_MS = 120;

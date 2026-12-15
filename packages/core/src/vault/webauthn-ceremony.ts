@@ -3,6 +3,7 @@
 // so the option objects are cast. See docs/security-keys.md, docs/p2p-sync.md.
 
 import { SecurityKeyError } from "../adapters/security-key";
+import { flagValue } from "../dev-flags";
 import { bytesToBase64Url } from "../util/bytes";
 import { LEN_HMAC_SECRET_SALT } from "../vault-format";
 import { isHeldByBramble } from "./slot-policy";
@@ -23,22 +24,41 @@ export function setWebauthnInterceptionPauser(pauser: WebauthnPauser): void {
 	pauseHostInterception = pauser;
 }
 
-// Platform authenticators register under a SHARED explicit rpID on both browsers, so a key made
-// in Chrome unlocks in Firefox: Apple Passwords syncs the credential and Windows Hello is an OS
-// store both browsers reach, so a matching rpID is all that is missing. Chrome M122+ and Firefox
-// 150+ both let an extension claim an rpID that a host_permissions origin could claim, so this
-// is supported on both, not a trick.
+// Search, a WebKit browser that runs Chrome extensions, handles passkeys itself in its tabs and
+// refuses any page that isn't a website, with these words. A pop-out window is one of its tabs;
+// the toolbar popup is not, and works (#364). As a bare NotAllowedError it would read as a dismissed
+// prompt or a key from another browser.
+const HOST_REFUSED = "Passkeys need a secure page.";
+
+/** One navigator.credentials call, with the host's interception paused around it. */
+async function ceremony<T>(call: () => Promise<T>): Promise<T> {
+	try {
+		return await pauseHostInterception(call);
+	} catch (e) {
+		const { name, message } = (e ?? {}) as { name?: string; message?: string };
+		if (name === "NotAllowedError" && message === HOST_REFUSED) {
+			throw new Error("This browser only allows Tap to unlock from the Bramble icon.", {
+				cause: e,
+			});
+		}
+		throw e;
+	}
+}
+
+// Every key registers under one SHARED explicit rpID, on every target, so a key made in one place
+// unlocks in another: Apple Passwords syncs a platform credential, Windows Hello is an OS store both
+// browsers reach, and a security key's slot travels with the vault (docs/security-key-sync.md).
+// Chrome M122+ and Firefox 150+ both let an extension claim an rpID that a host_permissions origin
+// could claim, so this is supported on both, not a trick.
 //
-// Chromium's security keys deliberately do NOT move: they keep the implicit extension-id rpID,
-// because changing it would invalidate every already-registered key, and slots never travel
-// between browsers, so there is no roaming to win. Where the implicit rpID is unusable (Firefox,
-// the desktop app) security keys take the shared one too. The platform installs the value, the
-// same way it installs the pauser above. See docs/security-keys-desktop-firefox.md.
+// Chromium's security keys use the implicit extension-id rpID until the securityKeySync flag is on.
+// Those already added stay registered under it, so unlock still tries it there (`implicitUsable`).
+// The platform installs the value, the same way it installs the pauser above.
 let platformRpId: string | undefined;
 // Whether the implicit rpID (the extension's own origin) can be used at all. Firefox rejects a
 // moz-extension:// origin as an RP outright - it does not miss, it throws SecurityError - so
-// offering it there is not a cheap wrong guess but a hard failure. Chromium's implicit rpID is
-// what every existing security key is registered under, so it stays.
+// offering it there is not a cheap wrong guess but a hard failure. Chromium's security keys added
+// before 2026-12 are registered under it, so unlock keeps trying it there.
 let implicitRpIdUsable = true;
 export function setWebauthnRpId(
 	rpId: string | undefined,
@@ -61,25 +81,49 @@ export function webauthnUnlockPossible(): boolean {
 	return platformRpId !== undefined || implicitRpIdUsable;
 }
 
-/** The rpID a given kind registers under; undefined means the implicit extension origin. */
+/** The rpID a new key registers under; undefined means the implicit extension origin. Both kinds
+ * share the explicit one, except Chromium's security keys while `securityKeySync` is off, which
+ * keep the implicit one as before (docs/security-key-sync.md). */
 export function rpIdFor(kind: WebauthnKeyKind): string | undefined {
-	if (kind === "platform") return platformRpId;
+	if (kind === "platform" || flagValue("securityKeySync")) return platformRpId;
 	return implicitRpIdUsable ? undefined : platformRpId;
 }
 
 /**
- * Unlock cannot tell which rpID a slot belongs to (the vault file does not record it), so it may
- * have to try both. Ordered by what this device knows it registered, so the common single-kind
- * vault still costs one prompt; a vault holding both kinds costs two when the first guess is
- * wrong. See docs/security-keys.md.
+ * The rpID a slot was added under, from its label: an explicit rpID, undefined for the implicit
+ * one, or null when nothing says. Labels from before rpIDs were recorded give only the kind:
+ * platform keys always used the shared rpID, and security keys the implicit one wherever it was
+ * usable (Chromium) and the shared one everywhere else.
  */
-export function unlockRpIdOrder(hasPlatformKey: boolean): (string | undefined)[] {
-	const order = hasPlatformKey ? [platformRpId, undefined] : [undefined, platformRpId];
-	const deduped = order.filter((v, i) => order.indexOf(v) === i);
-	const usable = deduped.filter((v) => v !== undefined || implicitRpIdUsable);
+export function slotRpId(label: { kind?: WebauthnKeyKind; rpId?: string } | undefined) {
+	if (!label) return null;
+	if (label.rpId) return label.rpId;
+	if (label.kind === "platform") return platformRpId;
+	return implicitRpIdUsable ? undefined : platformRpId;
+}
+
+/**
+ * The rpIDs an unlock asks under, in order, from each slot's (`slotRpId`). The vault file does not
+ * record them, so a slot with no label may be under either, and the wrong guess costs a prompt.
+ * The shared rpID goes first: it is where every key now goes. See docs/security-keys.md.
+ */
+export function unlockRpIdOrder(slotRpIds: (string | undefined | null)[]): (string | undefined)[] {
+	const wanted = new Set<string | undefined>();
+	for (const rpId of slotRpIds) {
+		if (rpId !== null) wanted.add(rpId);
+		else {
+			wanted.add(platformRpId);
+			wanted.add(undefined);
+		}
+	}
+	const order: (string | undefined)[] = [];
+	for (const rpId of [platformRpId, undefined, ...wanted]) {
+		if (wanted.has(rpId) && !order.includes(rpId)) order.push(rpId);
+	}
+	const usable = order.filter((v) => v !== undefined || implicitRpIdUsable);
 	// Never return nothing: a platform with no explicit rpID installed has only the implicit one,
 	// whatever we think of it.
-	return usable.length > 0 ? usable : [undefined];
+	return usable.length > 0 ? usable : [platformRpId];
 }
 
 /**
@@ -102,10 +146,8 @@ export type WebauthnKeyKind = "securityKey" | "platform";
 export interface CeremonyOptions {
 	kind: WebauthnKeyKind;
 	/**
-	 * Explicit rpID. Chromium leaves this undefined and uses the implicit extension origin,
-	 * which must never change or every registered key stops unlocking. Firefox rejects its
-	 * own `moz-extension://` origin as an RP and needs a domain from `host_permissions`
-	 * instead. See docs/firefox-port.md.
+	 * Explicit rpID, overriding the one the platform installed (`rpIdFor`). Absent means the
+	 * installed one, the shared rpID everywhere that has one. See docs/security-keys.md.
 	 */
 	rpId?: string;
 	/** The key's PIN, typed into Bramble where the platform has no dialog of its own (desktop).
@@ -131,6 +173,24 @@ export interface WebauthnCredential {
 	/** The read that produced `hmacSecret` verified the user (a PIN or biometric). A key returns a
 	 * different secret without verification, so unlock has to ask the same way. */
 	uv: boolean;
+	/** A roaming authenticator answered (a security key, not this machine's own) and nothing backs
+	 * the credential up: what lets a slot travel to the vault's other devices. */
+	roaming: boolean;
+}
+
+/** A roaming authenticator answered, and nothing backs the credential up. A browser that says
+ * nothing about the attachment (an older one) is not taken at its word. */
+function isRoaming(attachment: string | null | undefined, synced: boolean): boolean {
+	return attachment === "cross-platform" && !synced;
+}
+
+/** As `isRoaming`, or undefined when the response doesn't say what answered: an unlock records
+ * only what it learned, so a later one that does say can still fill it in. */
+function roamingIfSaid(
+	attachment: string | null | undefined,
+	synced: boolean,
+): boolean | undefined {
+	return attachment == null ? undefined : isRoaming(attachment, synced);
 }
 
 function selectionFor(kind: WebauthnKeyKind): AuthenticatorSelectionCriteria {
@@ -142,8 +202,14 @@ function selectionFor(kind: WebauthnKeyKind): AuthenticatorSelectionCriteria {
 			}
 		: // "required": a key returns a different secret with and without its PIN, so a key added
 			// without one would stop unlocking once a PIN is set. See "Keys use their PIN" in
-			// docs/security-keys-desktop-firefox.md.
-			{ residentKey: "discouraged", userVerification: "required" };
+			// docs/security-keys-desktop-firefox.md. "cross-platform", or a browser lets Windows Hello or
+			// the Mac's own authenticator answer, and that credential could not travel with the vault
+			// (docs/security-key-sync.md).
+			{
+				authenticatorAttachment: "cross-platform",
+				residentKey: "discouraged",
+				userVerification: "required",
+			};
 }
 
 /** authData's flags byte (after the 32-byte rpIdHash); 0 when the response has none. */
@@ -164,12 +230,16 @@ export interface BackendCreateResult {
 	prfFirst?: Uint8Array;
 	uv: boolean;
 	synced: boolean;
+	/** The response's `authenticatorAttachment`, where the backend reports one. */
+	attachment?: string | null;
 }
 
 export interface BackendGetResult {
 	rawId: Uint8Array;
 	prfFirst?: Uint8Array;
 	uv: boolean;
+	attachment?: string | null;
+	synced?: boolean;
 }
 
 /**
@@ -179,6 +249,8 @@ export interface BackendGetResult {
  * above the seam applies to every backend alike. See docs/security-keys-desktop-firefox.md.
  */
 export interface WebauthnBackend {
+	/** It can reach nothing but security keys (the native ones), so every key it added roams. */
+	reachesOnlySecurityKeys?: boolean;
 	create(o: {
 		rpId?: string;
 		userName: string;
@@ -207,7 +279,7 @@ function randomBytes(n: number): Uint8Array {
 
 export const browserBackend: WebauthnBackend = {
 	async create({ rpId, userName, userId, salt, selection, exclude = [] }) {
-		const created = (await pauseHostInterception(() =>
+		const created = (await ceremony(() =>
 			navigator.credentials.create({
 				publicKey: {
 					challenge: randomBytes(32) as BufferSource,
@@ -245,6 +317,7 @@ export const browserBackend: WebauthnBackend = {
 			...(first ? { prfFirst: new Uint8Array(first) } : {}),
 			uv: (flags & FLAG_UV) !== 0,
 			synced: (flags & FLAG_BS) !== 0,
+			attachment: created.authenticatorAttachment,
 		};
 	},
 
@@ -274,7 +347,7 @@ export const browserBackend: WebauthnBackend = {
 				},
 			},
 		} as unknown as PublicKeyCredentialRequestOptions;
-		const credential = (await pauseHostInterception(() =>
+		const credential = (await ceremony(() =>
 			navigator.credentials.get({ publicKey }),
 		)) as PublicKeyCredential | null;
 		// With an allow list a browser rejects rather than resolving null, so a null is the same
@@ -291,6 +364,8 @@ export const browserBackend: WebauthnBackend = {
 			rawId: new Uint8Array(credential.rawId),
 			...(first ? { prfFirst: new Uint8Array(first) } : {}),
 			uv: (flags & FLAG_UV) !== 0,
+			attachment: credential.authenticatorAttachment,
+			synced: (flags & FLAG_BS) !== 0,
 		};
 	},
 };
@@ -298,6 +373,11 @@ export const browserBackend: WebauthnBackend = {
 let backend: WebauthnBackend = browserBackend;
 export function setWebauthnBackend(b: WebauthnBackend): void {
 	backend = b;
+}
+
+/** Every key this device's backend added is a security key, whatever its label says. */
+export function backendReachesOnlySecurityKeys(): boolean {
+	return backend.reachesOnlySecurityKeys === true;
 }
 
 /**
@@ -327,24 +407,40 @@ function noPrfError(kind: WebauthnKeyKind): Error {
 	);
 }
 
-function firefoxOnMac(): boolean {
-	const ua = globalThis.navigator?.userAgent ?? "";
-	return /Firefox\//.test(ua) && /Macintosh/.test(ua);
+function firefox(): boolean {
+	return /Firefox\//.test(globalThis.navigator?.userAgent ?? "");
 }
 
+function firefoxOnMac(): boolean {
+	return firefox() && /Macintosh/.test(globalThis.navigator?.userAgent ?? "");
+}
+
+// Claiming an rpID needs Chrome M122+ or Firefox 150+, and access to that domain right now.
+// Firefox before 150 never gets this far: the shell installs no rpID there and the section hides.
+// So on Firefox a refusal is about access. Firefox checks the host permissions the user has
+// granted, not the manifest, and about:addons can switch them off; an enterprise policy can also
+// restrict the domain (#361). Chrome 116-121, which the manifest still allows, is too old, and
+// Chrome's site access may be cut back the same way, so its message names both.
+const RP_ID_REFUSED_FIREFOX =
+	"Firefox didn't let Bramble register a key. In about:addons, choose Bramble, open Permissions, and turn on “Access your data for all websites”. If your organization manages Firefox, its policy may block this.";
+const RP_ID_REFUSED =
+	"This browser didn't let Bramble add a key. It needs Chrome 122 or later, with Bramble allowed on all sites.";
+
 /**
- * A key registered in one browser cannot unlock in the other, because the two use different
- * rpIDs: Chromium the implicit extension id, Firefox an explicit domain. Both browsers can
- * therefore hold slots the local authenticator will not match, and nothing in the vault file
- * says which is which. Local labels do not help either - they live in per-browser extension
- * storage, so a foreign slot is simply absent rather than marked, and a filter would never
- * fire.
+ * A key reaches a device's file only once the device has synced while open, and Chrome's keys
+ * from before 2026-12 work only in Chrome (they use its implicit rpID). Either way the key the
+ * user tapped is not among this file's slots, which WebAuthn reports exactly like a dismissed
+ * prompt. See docs/security-key-sync.md.
  *
  * WebAuthn also refuses to distinguish "user cancelled" from "nothing matched" (both are a
  * bare NotAllowedError, deliberately, so a site cannot probe which credentials you hold). So
  * the honest message names both possibilities rather than guessing.
  */
 const UNLOCK_FAILED =
+	"No key was used to unlock. If you dismissed the prompt, try again. A key added on another device works here once this device has synced while unlocked, so use your master password this time.";
+
+// The same, while keys don't travel (`securityKeySync` off).
+const UNLOCK_FAILED_PER_BROWSER =
 	"No key was used to unlock. If you dismissed the prompt, try again. Keys are registered per browser, so one added in a different browser won't work here - add a key in this browser, or use your master password.";
 
 // The secret came from a read that skipped the PIN, which a later unlock asking for the PIN could
@@ -363,7 +459,8 @@ export interface PrfAllow {
 }
 
 function unlockFailed(allow: PrfAllow[]): string {
-	return allow.some((a) => isHeldByBramble(a.credentialId)) ? UNLOCK_FAILED_HELD : UNLOCK_FAILED;
+	if (allow.some((a) => isHeldByBramble(a.credentialId))) return UNLOCK_FAILED_HELD;
+	return flagValue("securityKeySync") ? UNLOCK_FAILED : UNLOCK_FAILED_PER_BROWSER;
 }
 
 /**
@@ -381,7 +478,7 @@ export async function getPrfSecret(
 		pin?: string;
 		kind?: WebauthnKeyKind;
 	} = {},
-): Promise<{ rawId: Uint8Array; hmacSecret: Uint8Array; uv: boolean }> {
+): Promise<{ rawId: Uint8Array; hmacSecret: Uint8Array; uv: boolean; roaming?: boolean }> {
 	let got: BackendGetResult;
 	try {
 		got = await backend.get({
@@ -401,13 +498,21 @@ export async function getPrfSecret(
 		throw e;
 	}
 	if (!got.prfFirst) throw noPrfError(opts.kind ?? "securityKey");
-	return { rawId: got.rawId, hmacSecret: got.prfFirst, uv: got.uv };
+	return {
+		rawId: got.rawId,
+		hmacSecret: got.prfFirst,
+		uv: got.uv,
+		...(() => {
+			const roaming = roamingIfSaid(got.attachment, got.synced ?? false);
+			return roaming === undefined ? {} : { roaming };
+		})(),
+	};
 }
 
 /**
- * Unlock across both rpIDs. A vault can hold platform slots (shared rpID) and security-key slots
- * (implicit rpID) at once, and the vault file does not record which is which, so the wrong guess
- * has to be survivable rather than fatal.
+ * Unlock across both rpIDs. A Chromium vault can hold slots under the shared rpID and Chrome's
+ * older security keys under the implicit one at once, and a slot with no label may be under
+ * either, so the wrong guess has to be survivable rather than fatal.
  *
  * Only the LAST candidate may report failure. An earlier one failing means "no credential for
  * this rpID", which is not something to tell the user about when another prompt is coming. Any
@@ -420,7 +525,13 @@ export async function getPrfSecretAcrossRpIds(
 	candidates: (string | undefined)[],
 	userVerification: UserVerificationRequirement = "preferred",
 	pin?: string,
-): Promise<{ rawId: Uint8Array; hmacSecret: Uint8Array; uv: boolean; rpId: string | undefined }> {
+): Promise<{
+	rawId: Uint8Array;
+	hmacSecret: Uint8Array;
+	uv: boolean;
+	roaming?: boolean;
+	rpId: string | undefined;
+}> {
 	let lastError: unknown;
 	for (let i = 0; i < candidates.length; i++) {
 		const rpId = candidates[i];
@@ -488,17 +599,13 @@ export async function createPrfCredential(
 			hmacSecret: read.hmacSecret,
 			synced: created.synced,
 			uv: read.uv,
+			// What answered the create: the second read only confirms the same credential.
+			roaming: isRoaming(created.attachment, created.synced),
 		};
 	} catch (e) {
-		// Claiming an rpID from a host_permissions domain needs Chrome M122+ or Firefox 150+.
-		// Older builds refuse the ceremony outright, as does any browser where the domain is not
-		// in host_permissions. Now that BOTH browsers use the shared rpID for platform keys, this
-		// message cannot name just one of them.
+		// The browser would not let this origin claim the rpID; see RP_ID_REFUSED_FIREFOX.
 		if (rpId && (e as { name?: string })?.name === "SecurityError") {
-			throw new Error(
-				"This browser is too old to register a key for Bramble. Chrome 122 or Firefox 150 and newer are supported.",
-				{ cause: e },
-			);
+			throw new Error(firefox() ? RP_ID_REFUSED_FIREFOX : RP_ID_REFUSED, { cause: e });
 		}
 		// The key holds a credential from excludeCredentials: it already unlocks this vault.
 		if ((e as { name?: string })?.name === "InvalidStateError") {

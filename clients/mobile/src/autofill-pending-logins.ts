@@ -14,10 +14,10 @@ function str(v: unknown): string {
 }
 
 /**
- * The logins the autofill picker created, decrypted with the active vault's VEK. Unlike the other
- * handoffs nothing is cleared here: the picker already filled each password into a sign-up form,
- * so a record stays queued until it is in the vault. One another vault sealed is left for it; one
- * that decrypts to nothing usable is removed, since no vault could ever save it.
+ * The logins the autofill extension queued (made in its picker, or saved from a form), decrypted
+ * with the active vault's VEK. Unlike the other handoffs nothing is cleared here: each password is
+ * already on a site, so a record stays queued until it is in the vault. One another vault sealed is
+ * left for it; one that decrypts to nothing usable is removed, since no vault could ever save it.
  */
 export async function peekPendingLogins(): Promise<PendingNewLogin[]> {
 	const pending = (await Bridge.peekPendingLogins().catch(() => null))?.pending ?? [];
@@ -34,12 +34,14 @@ export async function peekPendingLogins(): Promise<PendingNewLogin[]> {
 			const d = JSON.parse(plaintext) as Record<string, unknown> | null;
 			const password = str(d?.password);
 			if (!password) throw new Error("no password");
+			const entryId = str(d?.entryId);
 			out.push({
 				key: record.iv,
 				name: str(d?.name),
 				url: str(d?.url),
 				username: str(d?.username),
 				password,
+				...(entryId ? { entryId } : {}),
 			});
 		} catch {
 			unusable.push(record.iv);

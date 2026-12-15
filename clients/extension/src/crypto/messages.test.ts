@@ -28,6 +28,17 @@ describe("password-slot schemas", () => {
 		const ok = { ...base, verifierB64: "v", wrapIvB64: "w", wrappedVekB64: "k" };
 		expect(CryptoUnwrapPasswordSlotSchema.parse(ok)).toEqual(ok);
 	});
+
+	it("unwrap may say it replaces the loaded key", () => {
+		const ok = { ...base, verifierB64: "v", wrapIvB64: "w", wrappedVekB64: "k" };
+		expect(CryptoUnwrapPasswordSlotSchema.parse({ ...ok, replacesKey: true })).toEqual({
+			...ok,
+			replacesKey: true,
+		});
+		expect(CryptoUnwrapPasswordSlotSchema.safeParse({ ...ok, replacesKey: "yes" }).success).toBe(
+			false,
+		);
+	});
 });
 
 describe("webauthn-slot schemas", () => {

@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../../../context/PlatformContext";
 import { RotateSecretSection } from "./RotateSecretSection";
@@ -10,7 +10,11 @@ import { RotateSecretSection } from "./RotateSecretSection";
 // and a recovery code the user must save in that moment. A flag that does not actually hide the
 // thing is worse than no flag: it reads as a safety net while offering the action anyway.
 
-const h = vi.hoisted(() => ({ flag: false, hasPasswordSlot: true }));
+const h = vi.hoisted(() => ({
+	flag: false,
+	hasPasswordSlot: true,
+	rotateSecret: async (_password: string): Promise<string> => "CODE",
+}));
 
 vi.mock("../../../../flags", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../../../../flags")>()),
@@ -20,7 +24,7 @@ vi.mock("../../../../flags", async (importOriginal) => ({
 }));
 
 vi.mock("../../../../hooks/useVault", () => ({
-	useVault: () => ({ hasPasswordSlot: h.hasPasswordSlot, rotateSecret: async () => "CODE" }),
+	useVault: () => ({ hasPasswordSlot: h.hasPasswordSlot, rotateSecret: h.rotateSecret }),
 }));
 
 const platform = { target: "desktop", clipboard: { copy: async () => {} } } as unknown as Platform;
@@ -44,6 +48,7 @@ afterEach(() => {
 	cleanup();
 	h.flag = false;
 	h.hasPasswordSlot = true;
+	h.rotateSecret = async () => "CODE";
 });
 
 describe("the rotate-secret section", () => {
@@ -65,5 +70,21 @@ describe("the rotate-secret section", () => {
 		h.hasPasswordSlot = false;
 		mount();
 		expect(screen.queryByRole("button", { name: /rotate/i })).toBeNull();
+	});
+
+	it("says in words that a lock cut the rotation short", async () => {
+		h.flag = true;
+		h.rotateSecret = async () => {
+			throw new Error("vek_session_changed");
+		};
+		mount();
+		fireEvent.click(screen.getByRole("button", { name: /rotate this vault's secret/i }));
+		fireEvent.change(screen.getByLabelText(/master password/i), { target: { value: "pw" } });
+		fireEvent.click(screen.getByRole("button", { name: /^rotate secret$/i }));
+		expect(
+			await screen.findByText(
+				"The vault was locked or switched while that was in progress. Try again.",
+			),
+		).toBeTruthy();
 	});
 });

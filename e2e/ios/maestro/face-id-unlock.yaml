@@ -32,9 +32,9 @@ env:
 - inputText: "octocat@example.com"
 - tapOn: "Password"
 - inputText: "hunter2-c0rrect-h0rse"
-# The keyboard pushes Save off the top of the screen.
-- pressKey: Enter
-- assertVisible: "Open Behind Face ID"
+- tapOn: "Save Login"
+# The list, not the form: its Name field reads the same.
+- assertVisible: "1 item"
 
 - tapOn: "Settings"
 - tapOn: "Security"
@@ -45,7 +45,11 @@ env:
     index: 1
 - inputText: ${PASSWORD}
 - pressKey: Enter
-- assertVisible: "Unlock your vault using Face ID."
+- extendedWaitUntil:
+    visible:
+      text: "Face ID"
+      checked: true
+    timeout: 15000
 
 - repeat:
     times: 2
@@ -56,7 +60,7 @@ env:
           visible: "Go to vault"
           timeout: 30000
       - tapOn: "Go to vault"
-      - tapOn: "Open Behind Face ID"
+      - tapOn: "Behind Face ID.*"
       - assertVisible: "octocat@example.com"
       - tapOn: "Go back"
 

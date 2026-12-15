@@ -9,6 +9,7 @@
 // copies; do not "resolve" it by importing one from the other.
 
 import { entryIconIndex, entryIconStyle } from "@core/app/components/entry-icon";
+import appTheme from "@core/styles/theme.css?raw";
 import { describe, expect, it } from "vitest";
 import uiSource from "../autofill-ui.ts?raw";
 import { type Nested, html as uiHtml, nest as uiNest } from "../autofill-ui-template";
@@ -321,5 +322,24 @@ describe("the trailing slot is in both renderers", () => {
 			expect(src).not.toContain("AVATAR_COLORS");
 			expect(src).not.toMatch(/style="background:/);
 		}
+	});
+});
+
+// The built-in icons are the one thing on a row only the iframe draws. The shadow renderer sits in
+// the page, whose CSP img-src could block the image and report the block to the page, and it only
+// stands in on COEP pages. See docs/entry-icons.md.
+describe("the built-in icon is drawn by the iframe renderer only", () => {
+	it("is drawn by the iframe renderer as the app draws it", () => {
+		for (const rule of [
+			"background: var(--si-img) var(--si-pos) / var(--si-size) no-repeat;",
+			"background: var(--si-dark-img) var(--si-dark-pos) / var(--si-dark-size) no-repeat;",
+		]) {
+			expect(uiSource).toContain(rule);
+			expect(appTheme).toContain(rule);
+		}
+	});
+
+	it("is left out of the shadow renderer", () => {
+		for (const src of [itemSource, stylesSource]) expect(src).not.toContain("--si-");
 	});
 });

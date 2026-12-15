@@ -82,6 +82,10 @@ export function ThemeProvider({
 		const root = document.documentElement;
 		const draw = () => {
 			root.classList.toggle("dark", darkMode);
+			// Native popups (a select's list, the date picker, scrollbars) follow color-scheme, not
+			// `.dark`. Left to the page's "light dark" they follow the OS, which picking Dark or Light
+			// overrides: a select's list then opened light with the app's light text on it.
+			root.style.colorScheme = darkMode ? "dark" : "light";
 			applyPalette(palette, darkMode);
 		};
 		const look = `${palette}:${darkMode}`;
