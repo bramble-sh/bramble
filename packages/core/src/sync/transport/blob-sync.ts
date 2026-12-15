@@ -38,6 +38,7 @@ import {
 	startMeshSession,
 } from "./peer-session";
 import { recvSecure, sendSecure } from "./secure-channel";
+import { BLOB_TICK_MS } from "./sync-timing";
 
 export type BlobSyncWasm = NostrWasm & RosterHandshakeWasm;
 
@@ -49,9 +50,6 @@ const SLICE = 23 * 1024;
 const STALL_MS = 30_000;
 /** Heartbeat: a `have` this often, and a peer silent for four of them is dropped. */
 const HEARTBEAT_MS = 30_000;
-/** How often this device re-lists what it holds, announcing at once if that changed. Hosts
- * with no hook on a local attach rely on this to offer a new file within seconds. */
-const TICK_MS = 10_000;
 /** How long a peer that failed to deliver a file is passed over for it. */
 const RETRY_AFTER_MS = 2 * 60_000;
 
@@ -514,7 +512,7 @@ export async function startBlobSync(opts: BlobSyncOptions): Promise<BlobSyncSess
 			})
 			.catch(() => {});
 		void letBackOnChange(opts, paths).catch(() => {});
-	}, TICK_MS);
+	}, BLOB_TICK_MS);
 
 	return {
 		stop() {

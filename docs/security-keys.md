@@ -104,7 +104,7 @@ which carry the `PASSKEY_PROXY_PAUSE` / `RESUME` envelope from
 `clients/extension/src/shell.ts`. Calling `navigator.credentials` directly looks
 exactly like an authenticator that does not support PRF.
 
-### One rpID for platform keys, the implicit one for security keys
+### One rpID for every key
 
 The rpID is `bramble.sh` because that is the domain we own. WebAuthn does not verify ownership
 (no DNS or `.well-known` lookup happens for a plain `rp.id`), so an unowned domain works fine
@@ -120,17 +120,20 @@ Measured accepted on Chromium from a `chrome-extension://` origin, with PRF, 202
 is supported behaviour on both engines, not a trick: Chrome M122+ and Firefox 150+ both let an
 extension claim an rpID that a domain in its `host_permissions` could claim.
 
-**Security keys deliberately did not move.** They keep Chromium's implicit extension-id rpID,
-because changing it would invalidate every already-registered key and wins nothing: slots never
-travel between devices or browsers, so there is no roaming to gain. `rpIdFor()` holds that rule.
+**Security keys move too, with the `securityKeySync` flag (built 2026-12, off until measured)**, so
+a key added once can unlock every device of a sync group
+([security-key-sync.md](security-key-sync.md)). Chromium's security keys added before then stay
+under its implicit extension-id rpID and keep unlocking there; their row offers to add the key again
+under the shared one. Each key's label now records its rpID (`slotRpId()`), so unlock asks under
+the right one; a label from before says only the kind, which is enough to tell.
 (This used to say Firefox has no PRF for external keys. That was never measured and is wrong:
 Firefox 135+ has it on Linux and Windows, and Firefox 152+ on macOS 26.4+. Measured on a YubiKey
 2026-12-05; see [security-keys-desktop-firefox.md](security-keys-desktop-firefox.md).)
 
-The cost is that a vault can hold slots under two rpIDs, and the vault file does not record
-which is which. Unlock therefore tries both, ordered by what this device knows it registered
-(`unlockRpIdOrder`), so a single-kind vault still costs one prompt and only a mixed vault pays
-for a second. `minimum_chrome_version` stays at 116 so existing security-key users on older
+The cost is that a Chromium vault can hold slots under two rpIDs until its older keys are added
+again, and the vault file does not record which is which. Unlock therefore asks under the rpIDs the
+slots' labels name (`unlockRpIdOrder`), so a vault that has only new keys or only older ones costs
+one prompt and only a mixed one pays for a second. `minimum_chrome_version` stays at 116 so existing security-key users on older
 Chrome keep working; a platform registration there fails with a version message instead.
 
 **Firefox is never offered the implicit rpID.** It rejects its own `moz-extension://` origin as
@@ -198,6 +201,24 @@ starts with no active vault, and with more than one vault `router.tsx` sends it 
 instead of the unlock screen it was opened for. `PopOutHandoff.vaultId` seeds the registry so the
 window boots where the user was. Single-vault installs never saw this, because the registry
 auto-selects a lone vault.
+
+### Search cannot run a ceremony in a pop-out window
+
+Search, a WebKit browser that runs Chrome extensions, shows a pop-out window as one of its own tabs,
+and in its tabs it handles WebAuthn itself: a script replaces `navigator.credentials` and hands each
+request to AuthenticationServices, refusing any page that isn't a website with
+`NotAllowedError: Passkeys need a secure page.` The toolbar popup is WebKit's own view and keeps
+WebKit's WebAuthn, so the same tap works there (#364, Search 1.0.28; its source still does this in
+1.0.29).
+
+So on WebKit, an unlock asked for by the page (the in-field mark, the locked row) opens the toolbar
+popup instead of a pop-out (`unlocksInToolbarPopup` in `background/popout.ts`), and falls back to
+the pop-out where `action.openPopup` is missing. Search tells the add-on it runs in Chrome (vendor,
+`userAgentData` and user agent), so `runsOnWebKit` reads the engine off the user agent, which keeps
+WebKit's `AppleWebKit/605` where Chromium's says `537.36`. A ceremony started in a pop-out anyway,
+one the user opened or Settings there, reports the refusal in its own words rather than the
+per-browser message (`ceremony` in `webauthn-ceremony.ts`). It matches Search's message rather than
+detecting Search, so it stops firing once Search lets extension pages through.
 
 ### Testing it without hardware
 

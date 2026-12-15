@@ -23,14 +23,28 @@ const app = join(here, "..", "..", "mobile", "ios", "App", "App");
 const out = mkdtempSync(join(tmpdir(), "bramble-appex-test-"));
 try {
 	const suites = [
-		[join(src, "VaultCopies.swift"), "VaultCopiesTests.swift"],
+		[join(shared, "VaultCopies.swift"), "VaultCopiesTests.swift"],
 		[join(src, "AppSession.swift"), "AppSessionTests.swift"],
 		[join(shared, "AutofillMatch.swift"), "AutofillMatchTests.swift"],
 		[join(shared, "AutofillTheme.swift"), "AutofillThemeTests.swift"],
 		[join(shared, "Totp.swift"), "TotpTests.swift"],
+		[join(shared, "PasswordRules.swift"), "PasswordRulesTests.swift"],
+		[
+			[join(shared, "AutofillSave.swift"), join(shared, "AutofillMatch.swift"), join(app, "BrambleConstants.swift")],
+			"AutofillSaveTests.swift",
+		],
+		[[join(shared, "AutofillInsert.swift"), join(shared, "Totp.swift")], "AutofillInsertTests.swift"],
 		[
 			[join(app, "AppGroupHandoff.swift"), join(app, "BrambleConstants.swift")],
 			"AppGroupHandoffTests.swift",
+		],
+		[
+			[join(app, "AutofillSeal.swift"), join(app, "AppGroupHandoff.swift"), join(app, "BrambleConstants.swift")],
+			"AutofillSealTests.swift",
+		],
+		[
+			[join(app, "AutofillCopies.swift"), join(shared, "VaultCopies.swift"), join(app, "BrambleConstants.swift")],
+			"AutofillCopiesTests.swift",
 		],
 	];
 	for (const [files, tests] of suites) {

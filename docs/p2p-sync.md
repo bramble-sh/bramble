@@ -545,6 +545,10 @@ change, not a check moved around.
   device 2026-09-01: a webauthn key registered on one browser is absent from a vault joined from
   it.
 
+  Security keys are the exception with the `securityKeySync` flag on (built 2026-12, off): each travels as a record in the synced settings
+  and each device writes it into its own file ([security-key-sync.md](security-key-sync.md)). The
+  rest of this note still holds for every other slot.
+
   What actually happens: **each device mints its own slots and they never travel.** A joining
   device rebuilds its vault (`enroll-host.ts` via `buildVaultBytes`) with the slot it just made,
   plus the inviter's forwarded `recoverySlots`. So the master password works everywhere because
@@ -688,9 +692,10 @@ offline-only). Source of truth is the persisted `sync.group` roster.
   `device.name:<id>` instead, so any device names any device and the name rides the entries payload.
   The roster `label` stays the device's own default and shows whenever no name was given. See
   docs/synced-settings.md ("Device names").
-- **Secure storage, done.** The device keypair (and group key) now live in Keychain/Keystore on
-  mobile and `chrome.storage` on the extension (the earlier plaintext-`Preferences` note is
-  resolved).
+- **Secure storage, done.** The device keypair lives in Keychain/Keystore on mobile, and in
+  `chrome.storage` on the extension with its private half sealed under the vault's key. The
+  group key stays in Preferences and `chrome.storage`. The earlier plaintext-`Preferences` note
+  is resolved.
 
 ## Build / packaging notes
 

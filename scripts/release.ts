@@ -661,8 +661,7 @@ async function releaseAndroid(version: string, resume: boolean) {
 		// Decrypt the keystore into a 0700 dir, apksigner-sign gradle's unsigned apk, then wipe the
 		// key. `--v1-signing-enabled false` drops the JAR/META-INF signature files: minSdk is 24, so
 		// every supported device verifies v2/v3, and v1 only adds bytes and a stripping attack
-		// surface. Alignment is left to apksigner's default (native libs on 16 KB pages, the rest on
-		// 4 bytes), which is what Android 15+ requires of an installed apk.
+		// surface.
 		const ksFile = join(tmp, "release.jks");
 		const idFile = join(tmp, "id.txt");
 		writeFileSync(idFile, execFileSync("age-plugin-yubikey", ["--identity"]));
@@ -804,6 +803,9 @@ function signApk(o: {
 			"env:BR_KEY_PASS",
 			"--v1-signing-enabled",
 			"false",
+			// Gradle already put native libs on 16 KB pages. Re-padding would leave F-Droid unable
+			// to carry this signature over to its own build of the tag (apksigcopier).
+			"--alignment-preserved",
 			"--out",
 			o.out,
 			ANDROID_UNSIGNED,

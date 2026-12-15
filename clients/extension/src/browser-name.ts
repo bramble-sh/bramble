@@ -24,9 +24,22 @@ export async function extensionBrowserName(
 		if (info?.name && info.name !== "Firefox") return info.name;
 		return "Firefox";
 	}
-	// A service worker has no vendor.
-	const webkit = nav.vendor === undefined ? !("userAgentData" in nav) : /^Apple/.test(nav.vendor);
-	return webkit ? "Orion" : browserName(ua, nav);
+	return appleVendor(nav) ? "Orion" : browserName(ua, nav);
+}
+
+/** WebKit names Apple as vendor. A service worker has no vendor, and lacks Chromium's userAgentData. */
+function appleVendor(nav: Nav): boolean {
+	return nav.vendor === undefined ? !("userAgentData" in nav) : /^Apple/.test(nav.vendor);
+}
+
+/** WebKit running this add-on, whichever browser it says it is. Search gives the add-on Chrome's
+ * vendor, userAgentData and user agent, but that user agent keeps WebKit's AppleWebKit/605, where
+ * Chromium's says 537.36. */
+export function runsOnWebKit(
+	nav: Nav = navigator as Nav,
+	ua: string = navigator.userAgent,
+): boolean {
+	return appleVendor(nav) || /AppleWebKit\/605\./.test(ua);
 }
 
 /** "Zen on Mac", as the roster and the desktop app list this browser. */

@@ -96,8 +96,9 @@ Any of these is a failure even if everything else works:
 | $2 per month, 1 GB of held data per account | owner |
 | Sold by the month, at least 6 and at most 36 at a time | owner |
 | No free trial | owner |
-| Purchases on the website only; no in-app purchase or purchase flow in the iOS app | owner |
-| ...and accounts are created there too: no app creates an account number | owner |
+| Purchases on the website only; no in-app purchase or purchase flow in the iOS app | owner, replaced 2026-12-11 |
+| ...and accounts are created there too: no app creates an account number | owner, replaced 2026-12-11 |
+| The iOS app sells an auto-renewing App Store subscription, and creates the account itself ([mailbox-app-store.md](mailbox-app-store.md)) | owner (2026-12-11) |
 | Auto-renew as an opt-in on the account page, off by default (2026-12-04) | owner |
 | ...a card saved at Stripe and charged from billing's daily cron, no Stripe Billing subscription | owner |
 | ...tax from the location saved with the card | owner |
@@ -439,8 +440,8 @@ without trusting them now. Edits that any honest member merged before the revoca
 spread, because that member's own deltas carry them.
 
 **One signing key per vault, per device.** If one key were a member of two mailboxes, the server
-could link them. The extension already stores the signing key per vault (`getStoredSigningKey`
-in `clients/extension/src/sync/sync-config.ts`); mobile and desktop store one per device
+could link them. The extension already stores the signing key per vault
+(`clients/extension/src/background/device-keys.ts`); mobile and desktop store one per device
 (`sync.signingKey` in `clients/mobile/src/sync/sync-manager.ts` and
 `clients/desktop/src/sync/keys.ts`). Both sync one vault at a time today (`perVaultSync` in
 `core/flags.ts`), but a user can still switch the mailbox on in two vaults. So on mobile and
@@ -500,7 +501,8 @@ node      self-host: Node + SQLite + disk or S3, Docker; Entitlement = none or a
 - **Billing is a separate Worker** in a private repo, not part of this package: accounts behind
   ALTCHA, checkout, the Stripe and BTCPay webhooks, the tax ledger. It holds the Stripe and BTCPay
   secrets and the link key, and talks to the mailbox Worker over a service binding through the
-  `Accounts` RPC (open, resolve, credit, freeze), the only contract between them. The mailbox
+  `Accounts` RPC (open, resolve, credit, freeze, and the calls listed under "Billing's way in"),
+  the only contract between them. The mailbox
   Worker never sees payment data, and a self-hoster never needs billing.
 - **Where it lives.** In this monorepo, as a pnpm workspace entry, deployed by its own workflow
   as the website is. One change can then move both ends of the wire (the client in
@@ -537,8 +539,12 @@ node      self-host: Node + SQLite + disk or S3, Docker; Entitlement = none or a
   - A number is 25 digits in groups of 5, stored as an HMAC under the `ACCOUNT_KEY` secret.
   - Status is `GET /v1/accounts/status` with the number in `x-bramble-account`.
   - An active member moves a mailbox with `PUT /v1/mailboxes/:id/account`.
-- **Billing's way in** is the `Accounts` RPC entrypoint (open, resolve, credit, freeze). Billing
-  keeps the account id, never the number.
+- **Billing's way in** is the `Accounts` RPC entrypoint (open, resolve, credit, freeze, remove,
+  status, setRenewal). Billing keeps the account id, never the number.
+  - For support and counts it can also read, never change: `list` pages through accounts (id,
+    created, paid through, frozen; never the key hash), `summary` gives one account the same way
+    with its stored bytes and mailbox count, and `stats` counts accounts (all, active, frozen, and
+    those opened or first paid for in a range), with no ids.
   - Its shape is stated as `AccountsRpc` and held by a type test, since billing lives in another
     repo and nothing here would fail if the RPC drifted.
   - An error crossing it carries only the innermost message, never Drizzle's, which quotes the
@@ -546,8 +552,8 @@ node      self-host: Node + SQLite + disk or S3, Docker; Entitlement = none or a
 - **The sweep** runs on an hourly cron. Its orphan pass asks D1 about a mailbox's run of keys at
   a time.
 - **Limits and logs.**
-  - Workers Rate Limiting bindings limit each mailbox and each account's status, with thresholds
-    in `wrangler.jsonc`.
+  - Workers Rate Limiting bindings limit each mailbox, each account's status, and every mailbox
+    request per salted address hash, with thresholds in `wrangler.jsonc`.
   - Unexpected errors log only the database's own message, never Drizzle's, which quotes the
     parameters.
   - Invocation logs and traces are off.
@@ -661,7 +667,9 @@ The account number travels in a request header, never a URL, so it cannot land i
   environment. A post that would exceed it is refused with a clear error. Collection keeps
   working, the device keeps its data, and P2P is unaffected.
 - **Rate limits** per mailbox and per account, and per salted address hash on the unauthenticated
-  endpoints (new account, checkout).
+  endpoints (new account, checkout). Hosted, every mailbox request is also limited per salted
+  address hash before its signature is checked or anything is read, so naming made-up mailbox ids
+  can't get around the per-mailbox limit.
 - **ALTCHA** proof of work on new account and checkout: self-hosted, no cookies, no tracking, and
   verified in the Worker with spent challenges remembered in D1. Proof of work only raises a
   bot's cost, so it is paired with the rate limits, never relied on alone.
@@ -862,6 +870,10 @@ it and this account until you turn it off."
   province) the buyer picks, calculated by Stripe Tax; no US tax without a state registration.
 
 ### Buying from the apps
+
+The iOS part of this section is replaced by [mailbox-app-store.md](mailbox-app-store.md): the iOS
+app sells an auto-renewing App Store subscription through StoreKit and creates the account itself.
+It is built and waits on its App Store Connect setup; until then the iOS app behaves as below.
 
 Purchases happen **only on the website** (`website/`, a checkout page that posts to the billing
 Worker and hands off to Stripe or BTCPay). No app sells anything in-app.

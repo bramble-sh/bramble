@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Device } from "@capacitor/device";
 import { PREF_AUTOFILL_QUICKTYPE } from "@core/hooks/usePrefs";
 import type { AutofillAdapter, IndexEntry } from "@core/index";
+import type { GeneratorSettings } from "@core/util/password-gen";
 import {
 	buildProviderMirror,
 	type OneTimeCodeIdentity,
@@ -10,8 +11,8 @@ import {
 	type QuickTypeIdentity,
 	type SlotPayload,
 } from "@core/vault/provider-mirror";
-import { parseVaultColor, type VaultColor } from "@core/vault/vault-colors";
-import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
+import type { VaultColor } from "@core/vault/vault-colors";
+import { parseRegistry, providerVault, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { decodeVaultBlob } from "@core/vault-format";
 import { mobileCrypto } from "./crypto";
 import { mobileStorage } from "./storage";
@@ -26,7 +27,7 @@ import { onVaultStateChange } from "./vault-session";
 // extension can unlock itself with the master password. No cleartext entry data reaches
 // the App Group. The OS QuickType identity store (usernames + domains, no passwords) is
 // populated ONLY when the user opts into keyboard suggestions; off by default since those
-// identities surface before auth. Android autofill is a separate service (not built yet).
+// identities surface before auth. Android's autofill service reads the vault file itself.
 
 interface AutofillBridgePlugin {
 	// `iv`/`ciphertext` are encryptWithVek over the JSON login list (see AutofillEntry).
@@ -36,28 +37,49 @@ interface AutofillBridgePlugin {
 	sync(o: {
 		iv: string;
 		ciphertext: string;
-		/** The vault this bundle was encrypted for; the extension matches it against the vault
-		 * the cached VEK was armed for before offering its fast unlock. */
-		vaultId?: string;
+		/** The vault this bundle was encrypted for: the extension keeps a copy per vault. */
+		vaultId: string;
 		/** That vault's colour, so the extension is in its tint as the app is; none is Bramble's own. */
 		vaultColor?: VaultColor;
+		/** That vault's name as the app shows it, for the sheets and their vault menu. */
+		vaultName?: string;
+		/** The vaults the picker lists: a copy of any other vault is pruned. */
+		listedVaultIds: string[];
+		/** Whether keyboard suggestions are on. Off, every vault's login and code suggestions leave the
+		 * store, not only this one's. */
+		suggestLogins: boolean;
 		slot?: SlotPayload;
 		identities?: QuickTypeIdentity[];
 		oneTimeCodeIdentities?: OneTimeCodeIdentity[];
 		passkeyIv?: string;
 		passkeyCiphertext?: string;
 		passkeyIdentities?: PasskeyIdentity[];
+		/** encryptWithVek over the JSON card and identity list, for Insert. */
+		itemsIv?: string;
+		itemsCiphertext?: string;
 	}): Promise<void>;
-	clear(): Promise<void>;
+	setGenerator(o: { settings: GeneratorSettings }): Promise<void>;
+	/** The name and colour again, for a change made after the copy; kept only if there is a copy of
+	 * `vaultId`. */
+	setVaultIdentity(o: {
+		vaultId: string;
+		vaultName?: string;
+		vaultColor?: VaultColor;
+	}): Promise<void>;
+	/** Erase `vaultId`'s copy, or with none every copy. */
+	clear(o: { vaultId?: string }): Promise<void>;
 	setKeepUnlocked(o: { minutes: number }): Promise<void>;
 	/** Ends every keep-unlocked session, so the next fill asks for auth. */
 	lock(): Promise<void>;
+	/** Android: the vault the app has open, where the autofill screens start. */
+	opened(o: { vaultId: string }): Promise<void>;
 }
 
 // Normalize a stored hostname to a bare registrable host for QuickType matching
 // (lowercase, drop a leading "www."), mirroring the extension's normalizeHost.
 const Bridge = registerPlugin<AutofillBridgePlugin>("AutofillBridge");
 const isIos = Capacitor.getPlatform() === "ios";
+const isAndroid = Capacitor.getPlatform() === "android";
 
 // The password slot from the bundle's vault, so the extension can run Argon2id and unwrap the
 // VEK from the master password. Must be the same vault as the entries (encrypted under its VEK),
@@ -71,18 +93,30 @@ async function readPasswordSlot(vaultId: string): Promise<SlotPayload | undefine
 	}
 }
 
-/** The vault's colour from the registry, for the extension's tint. */
-async function readVaultColor(vaultId: string): Promise<VaultColor | undefined> {
-	const registry = parseRegistry(await mobileStorage.getMeta(VAULT_REGISTRY_KEY));
-	return parseVaultColor(registry.vaults.find((v) => v.id === vaultId)?.color);
+/** What the copy says of the vault, and the vaults the picker lists (providerVault). */
+async function readPickerView(vaultId: string) {
+	return providerVault(parseRegistry(await mobileStorage.getMeta(VAULT_REGISTRY_KEY)), vaultId);
 }
 
-/** The adapter, for `vaultId` when there is one: only then does the iOS extension get a bundle. */
+/** The adapter, for `vaultId` when there is one: only then does the iOS extension get a copy, or
+ * Android's autofill screens learn which vault the app opened. */
 function mobileAutofillFor(vaultId?: string): AutofillAdapter {
 	return {
 		...mobileAutofillShared,
 		async setIndex(entries) {
-			if (isIos && vaultId) await syncBundle(entries, vaultId);
+			if (!vaultId) return;
+			if (isIos) await syncBundle(entries, vaultId);
+			else if (isAndroid) await Bridge.opened({ vaultId });
+		},
+		async clearProviderData() {
+			// The vault is gone, so its copy must go with it: bundle, slot, passkeys and the OS
+			// identities are otherwise an openable copy of a vault the user deleted. Android keeps no
+			// copy (its service reads the vault file), only the keep-unlocked session.
+			if (!isIos) {
+				await Bridge.lock();
+				return;
+			}
+			await Bridge.clear({ vaultId });
 		},
 		withVault: (id) => mobileAutofillFor(id),
 	};
@@ -98,45 +132,51 @@ async function syncBundle(entries: IndexEntry[], vaultId: string): Promise<void>
 	const enc = await mobileCrypto.encryptWithVek(JSON.stringify(m.credentials));
 	// Passkeys ride a second VEK-encrypted blob (private keys never at rest in clear).
 	const encPk = await mobileCrypto.encryptWithVek(JSON.stringify(m.passkeys));
+	// Cards and identities a third, for Insert.
+	const encItems = await mobileCrypto.encryptWithVek(JSON.stringify(m.items));
+	const picker = await readPickerView(vaultId);
 	await Bridge.sync({
 		iv: enc.iv,
 		ciphertext: enc.ciphertext,
-		// Which vault this bundle was encrypted for. The extension will only offer its cached-VEK
-		// unlock when this matches the vault that VEK was armed for; the mirror is un-suffixed and
-		// outlives both the vault and the install, so without this it opens onto an aead error.
+		// Which vault this copy is: the extension opens it with that vault's Face ID item and session.
 		vaultId,
-		vaultColor: await readVaultColor(vaultId),
+		vaultColor: picker.color,
+		vaultName: picker.name,
+		listedVaultIds: picker.listed,
+		suggestLogins: quickType,
 		slot: await readPasswordSlot(vaultId),
 		identities: m.identities,
 		oneTimeCodeIdentities: m.oneTimeCodeIdentities,
 		passkeyIv: encPk.iv,
 		passkeyCiphertext: encPk.ciphertext,
 		passkeyIdentities: m.passkeyIdentities,
+		itemsIv: encItems.iv,
+		itemsCiphertext: encItems.ciphertext,
 	});
 }
 
-const mobileAutofillShared: Omit<AutofillAdapter, "setIndex" | "withVault"> = {
+/** What every view of the adapter shares; `mobileAutofillFor` adds what depends on the vault. */
+type SharedAdapter = Omit<AutofillAdapter, "setIndex" | "clearProviderData" | "withVault">;
+
+const mobileAutofillShared: SharedAdapter = {
 	async clearIndex() {
 		// Deliberately a no-op on iOS. The bundle is VEK-encrypted (unreadable at rest)
 		// and must survive app lock so the provider can still unlock + fill on its own.
 		// setIndex overwrites it when entries change.
-	},
-	async clearProviderData() {
-		// The vault is gone, so the mirror clearIndex preserves must go with it: bundle,
-		// slot, passkeys and the OS identities are otherwise an openable copy of a vault
-		// the user deleted. Android keeps no mirror (its service reads the vault file), only the
-		// keep-unlocked session.
-		if (!isIos) {
-			await Bridge.lock();
-			return;
-		}
-		await Bridge.clear();
 	},
 	async setKeepUnlocked(minutes) {
 		// How long the autofill extension may stay unlocked without re-auth. minutes=0
 		// disables it and clears any live session. iOS-only.
 		if (!isIos) return;
 		await Bridge.setKeepUnlocked({ minutes });
+	},
+	async setGenerator(settings) {
+		if (!isIos) return;
+		await Bridge.setGenerator({ settings });
+	},
+	async setVaultIdentity(vaultId, { name, color }) {
+		if (!isIos) return;
+		await Bridge.setVaultIdentity({ vaultId, vaultName: name, vaultColor: color });
 	},
 	async inlineSuggestionsAvailable() {
 		// Gate on OS support, not the active keyboard (iOS always; Android 11+ has the inline API).

@@ -1,13 +1,10 @@
 ---
-version: 0.39.0
+version: 0.40.0
 ---
 
-Bramble tiene un nuevo aspecto y todas las aplicaciones de Bramble ahora pueden desbloquearse con una llave de seguridad.
+El autorrelleno le permite cambiar de caja fuerte.
 
-- Bramble tiene un nuevo aspecto, con nuevos colores, una nueva tipografía y pantallas más amplias. Para conservar el anterior, elija Legacy en Colores, dentro de Ajustes → Apariencia.
-- Desbloquear con una llave de seguridad, como una YubiKey, en todas las aplicaciones de Bramble: las extensiones del navegador, la aplicación de escritorio, iPhone (iOS 26.4 o posterior) y Android.
-- El emparejamiento y la sincronización están protegidos contra futuros ordenadores cuánticos: ML-KEM-768 sella el código de emparejamiento completo y la sincronización entre dispositivos en esta versión utiliza Noise KKpsk2 con una clave de la clave de grupo de su caja fuerte.
-- Para exportar su caja fuerte, enviar elementos o añadir una nueva forma de desbloqueo, ahora se solicita primero su contraseña maestra.
-- Después de cinco contraseñas maestras incorrectas, Bramble le hace esperar antes de volver a intentarlo.
-- Bramble busca actualizaciones una vez al día, no solo al abrirse.
-- Correcciones de seguridad en toda la aplicación, como mantener la clave de la caja fuerte lejos de las pantallas de la aplicación y eliminarla de la memoria al bloquear.
+- Con más de una caja fuerte, el autorrelleno se inicia en la última caja fuerte que abrió y puede cambiar desde sus pantallas.
+- Dé un nombre al destino de la copia de seguridad y cada tarjeta de copia de seguridad indica dónde se realiza la copia.
+- Una exportación de KeePass se abre en KeePassXC incluso cuando un valor contiene un carácter de control.
+- El texto más tenue del modo oscuro es más fácil de leer y los menús desplegables siguen el tema oscuro o claro que eligió.

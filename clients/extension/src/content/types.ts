@@ -2,6 +2,7 @@
 // duplicated here to keep the content script a flat bundle with no cross-package
 // runtime imports.
 
+import type { SiteIconVars } from "@core/entry-icons/builtin";
 import type { IdentityFillValues } from "@core/identity/fill-values";
 import type { AutofillDensity } from "@core/util/autofill-density";
 import type { AutofillTrigger } from "@core/util/autofill-trigger";
@@ -13,6 +14,8 @@ export interface MatchSummary {
 	secondary: string;
 	autofillEnabled?: boolean;
 	autoSubmit?: boolean;
+	// The built-in icon, for the iframe menu only (docs/entry-icons.md).
+	icon?: SiteIconVars;
 }
 
 export interface CustomFieldData {

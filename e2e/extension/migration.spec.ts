@@ -54,19 +54,19 @@ async function demigrate(context: BrowserContext, keepRegistry: boolean): Promis
 	);
 }
 
-/** Open the vault from a just-loaded popup: unlock with the password, or accept an already-open vault. */
+/** Open the vault from a just-loaded popup with the password, as the first unlock after an update
+ * is. A vault the background still holds open (a transitional install keeps its id) is locked first. */
 async function openVault(popup: Page): Promise<void> {
 	const lockBtn = popup.getByRole("button", { name: "Lock vault", exact: true });
 	const pw = popup.locator('input[type="password"]').first();
 	await expect(lockBtn.or(pw)).toBeVisible();
-	if (!(await lockBtn.isVisible())) {
-		await pw.fill(STRONG_PW);
-		await popup.getByRole("button", { name: "Unlock Vault" }).click();
-	}
+	if (await lockBtn.isVisible()) await lockBtn.click();
+	await pw.fill(STRONG_PW);
+	await popup.getByRole("button", { name: "Unlock Vault" }).click();
 	await expectUnlocked(popup);
 }
 
-async function assertMigrated(sw: Worker, expectedId?: string): Promise<void> {
+async function assertMigrated(sw: Worker, popup: Page, expectedId?: string): Promise<void> {
 	const s = await sw.evaluate(async () => {
 		const all = await chrome.storage.local.get(null);
 		const reg = all["vault.registry"] as { vaults: { id: string }[]; legacyBlobVaultId?: string };
@@ -83,6 +83,7 @@ async function assertMigrated(sw: Worker, expectedId?: string): Promise<void> {
 			signingKey: all[`sync.signingKey:${id}`],
 			deviceId: all[`sync.deviceId:${id}`],
 			lastSyncedAt: all[`sync.lastSyncedAt:${id}`],
+			stored: JSON.stringify(all),
 		};
 	});
 	if (expectedId) expect(s.id).toBe(expectedId); // a transitional install keeps the vault's id
@@ -91,10 +92,17 @@ async function assertMigrated(sw: Worker, expectedId?: string): Promise<void> {
 	expect(s.blobNamespaced).toBe(true);
 	expect(s.flatBlobPresent).toBe(false);
 	expect(s.flatGroupPresent).toBe(false);
-	// The sync identity is copied byte-for-byte, so the device stays paired (no re-pair).
+	// The sync identity keeps its keys, so the device stays paired (no re-pair). Their private
+	// halves are sealed under the vault's key once it unlocks, and the device key opens.
 	expect(s.group).toEqual(FLAT_SYNC["sync.group"]);
-	expect(s.keypair).toEqual(FLAT_SYNC["sync.deviceKeypair"]);
-	expect(s.signingKey).toEqual(FLAT_SYNC["sync.signingKey"]);
+	const sealed = (publicKey: string) => ({ publicKey, sealed: [expect.any(String)] });
+	expect(s.keypair).toEqual(sealed(FLAT_SYNC["sync.deviceKeypair"].publicKey));
+	expect(s.signingKey).toEqual(sealed(FLAT_SYNC["sync.signingKey"].publicKey));
+	expect(s.stored).not.toContain(FLAT_SYNC["sync.deviceKeypair"].privateKey);
+	expect(s.stored).not.toContain(FLAT_SYNC["sync.signingKey"].secretKey);
+	expect(
+		await popup.evaluate(() => chrome.runtime.sendMessage({ type: "SYNC_DEVICE_PUBKEY" })),
+	).toEqual({ ok: true, data: FLAT_SYNC["sync.deviceKeypair"].publicKey });
 	expect(s.deviceId).toBe(FLAT_SYNC["sync.deviceId"]);
 	expect(s.lastSyncedAt).toBe(FLAT_SYNC["sync.lastSyncedAt"]);
 }
@@ -113,7 +121,7 @@ test("migrates a released single-vault install (flat blob, no registry) and stil
 	await openPopup(popup, extensionId);
 	await openVault(popup);
 
-	await assertMigrated(await backgroundWorker(context));
+	await assertMigrated(await backgroundWorker(context), popup);
 });
 
 test("migrates a transitional install (registry still points flat via legacyBlobVaultId), keeping the id", async ({
@@ -128,5 +136,5 @@ test("migrates a transitional install (registry still points flat via legacyBlob
 	await openPopup(popup, extensionId);
 	await openVault(popup);
 
-	await assertMigrated(await backgroundWorker(context), origId);
+	await assertMigrated(await backgroundWorker(context), popup, origId);
 });

@@ -78,6 +78,11 @@ msgstr "{0, plural, one {# Gerät hat sich noch nicht bestätigt. Öffnen Sie Br
 msgid "{0, plural, one {# entry goes into the file, with its passkeys and history.} other {# entries go into the file, with their passkeys and history.}}"
 msgstr "{0, plural, one {# Eintrag wird in die Datei geschrieben, mit seinen Passkeys und seinem Verlauf.} other {# Einträge werden in die Datei geschrieben, mit ihren Passkeys und ihrem Verlauf.}}"
 
+#. placeholder {0}: results.length
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "{0, plural, one {# icon} other {# icons}}"
+msgstr "{0, plural, one {# Symbol} other {# Symbole}}"
+
 #. placeholder {0}: result.leftOut.items
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{0, plural, one {# item in this backup can't be read, so it's left out.} other {# items in this backup can't be read, so they're left out.}}"
@@ -97,6 +102,11 @@ msgstr "{0, plural, one {# Anhang hinzufügen} other {# Anhänge hinzufügen}}"
 #: packages/core/src/app/bulk-actions/delete.tsx
 msgid "{0, plural, one {Delete # entry?} other {Delete # entries?}}"
 msgstr "{0, plural, one {Möchten Sie # Eintrag löschen?} other {Möchten Sie # Einträge löschen?}}"
+
+#. placeholder {0}: ids.length
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "{0, plural, one {Fetching an icon for # login.} other {Fetching icons for # logins.}}"
+msgstr "{0, plural, one {Icon für # Login wird abgerufen.} other {Icons für # Logins werden abgerufen.}}"
 
 #. placeholder {0}: blocked.count
 #: packages/core/src/app/components/backup-blocked.tsx
@@ -354,6 +364,10 @@ msgstr "{label} möchte synchronisieren"
 msgid "{label}, switch vault"
 msgstr "{label}, Tresor wechseln"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "{months} months"
+msgstr "{months} Monate"
+
 #: packages/core/src/app/bulk-actions/archive.tsx
 msgid "{moving, plural, one {Archive # entry?} other {Archive # entries?}}"
 msgstr "{moving, plural, one {# Eintrag archivieren?} other {# Einträge archivieren?}}"
@@ -486,6 +500,10 @@ msgstr "1 Stunde"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "1 minute"
 msgstr "1 Minute"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "1 year"
+msgstr "1 Jahr"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "15 minutes"
@@ -696,6 +714,14 @@ msgstr "Einen Tag hinzufügen"
 msgid "Add a vault"
 msgstr "Tresor hinzufügen"
 
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Add again"
+msgstr "Erneut hinzufügen"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Add again to use it on all your devices"
+msgstr "Erneut hinzufügen, um es auf allen Ihren Geräten zu verwenden"
+
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "Add an account number to start the mailbox"
 msgstr "Kontonummer hinzufügen, um das Postfach zu starten"
@@ -810,6 +836,19 @@ msgstr "Hinzugefügt am {added}"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Added from a device using a different master password. Make the passwords match."
 msgstr "Von einem Gerät mit einem anderen Master-Passwort hinzugefügt. Gleichen Sie die Passwörter an."
+
+#. placeholder {0}: addedOnName(k.addedBy, k.addedOn)
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#~ msgid "Added on {0}"
+#~ msgstr "Hinzugefügt am {0}"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Added on {name}"
+msgstr "Hinzugefügt auf {name}"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Added on another device"
+msgstr "Auf einem anderen Gerät hinzugefügt"
 
 #. placeholder {0}: next.length
 #: packages/core/src/app/entry-modes/tags.tsx
@@ -927,6 +966,10 @@ msgid "Allow this use of {keyName}?"
 msgstr "Diese Verwendung von {keyName} erlauben?"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Already have an account number?"
+msgstr "Haben Sie bereits eine Kontonummer?"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Already using it on your other devices?"
 msgstr "Verwenden Sie es bereits auf Ihren anderen Geräten?"
 
@@ -974,6 +1017,10 @@ msgstr "Ein Eintrag, zu dem diese Anhänge gehören, wurde auf einem anderen Ger
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Anchor"
 msgstr "Anker"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#~ msgid "another device"
+#~ msgstr "Anderes Gerät"
 
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Another item uses this password"
@@ -1180,6 +1227,10 @@ msgstr "Autofill auf Webseiten"
 msgid "AutoFill suggestions"
 msgstr "AutoFill-Vorschläge"
 
+#: packages/core/src/app/entry-modes/icon.tsx
+#~ msgid "Automatic"
+#~ msgstr "Automatisch"
+
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Avoid look-alike characters (0 O l 1)"
 msgstr "Verwechselbare Zeichen vermeiden (0 O l 1)"
@@ -1331,8 +1382,12 @@ msgid "Bramble couldn't open this vault right now. Please report this error in o
 msgstr "Bramble konnte diesen Tresor gerade nicht öffnen. Bitte melden Sie diesen Fehler in unserem Issue-Tracker."
 
 #: packages/core/src/hooks/useCryptoErrorMessage.tsx
-msgid "Bramble couldn't safely update this device's key storage, so the vault stayed locked. Try again."
-msgstr "Bramble konnte den Schlüsselspeicher dieses Geräts nicht sicher aktualisieren, daher blieb der Tresor gesperrt. Versuchen Sie es erneut."
+#~ msgid "Bramble couldn't safely update this device's key storage, so the vault stayed locked. Try again."
+#~ msgstr "Bramble konnte den Schlüsselspeicher dieses Geräts nicht sicher aktualisieren, daher blieb der Tresor gesperrt. Versuchen Sie es erneut."
+
+#: packages/core/src/hooks/useCryptoErrorMessage.tsx
+msgid "Bramble couldn't safely update this device's key storage. Try again."
+msgstr "Bramble konnte den Schlüsselspeicher dieses Geräts nicht sicher aktualisieren. Versuchen Sie es erneut."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Bramble couldn't write its files in ~/.ssh/bramble."
@@ -1457,6 +1512,14 @@ msgstr "Browser"
 msgid "Bucket"
 msgstr "Bucket"
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Built-in"
+msgstr "Integriert"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Built-in icons"
+msgstr "Integrierte Symbole"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Bulleted list"
 msgstr "Aufzählungsliste"
@@ -1476,6 +1539,10 @@ msgstr "Kaktus"
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Cake"
 msgstr "Kuchen"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Can't reach Bramble right now."
+msgstr "Bramble ist momentan nicht erreichbar."
 
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "Can't reach the mailbox; trying again soon"
@@ -1501,6 +1568,7 @@ msgstr "Kann {0} nicht verwenden: {1}"
 #: packages/core/src/app/components/ui/confirm-dialog.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 #: packages/core/src/app/components/ui/inline-confirm.tsx
+#: packages/core/src/app/entry-modes/icon.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
@@ -1553,6 +1621,10 @@ msgstr "Ändern"
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Change account number"
 msgstr "Kontonummer ändern"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Change icon"
+msgstr "Symbol ändern"
 
 #: packages/core/src/app/entry-modes/login.tsx
 #~ msgid "Change it on the site to keep your account safe."
@@ -1687,6 +1759,10 @@ msgstr "Wählen Sie einen zu entsperrenden Tresor"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Choose another file"
 msgstr "Andere Datei auswählen"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+#~ msgid "Choose built-in"
+#~ msgstr "Integriertes Symbol wählen"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Choose the vault these items should go into"
@@ -2144,6 +2220,10 @@ msgstr "Der Übertragungsdienst auf diesem Gerät konnte nicht erreicht werden."
 msgid "Couldn't reach your other device. Check the code, including anything after @, and that Add a device is still open there."
 msgstr "Das andere Gerät konnte nicht erreicht werden. Überprüfen Sie den Code, auch den Teil nach @, und dass „Ein Gerät hinzufügen“ dort noch geöffnet ist."
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Couldn't read that image."
+msgstr "Dieses Bild konnte nicht gelesen werden."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Couldn't read that transfer."
 msgstr "Diese Übertragung konnte nicht gelesen werden."
@@ -2342,6 +2422,7 @@ msgstr "Standard-Passwortmanager"
 #: packages/core/src/app/bulk-actions/delete.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Delete"
 msgstr "Löschen"
 
@@ -2357,6 +2438,10 @@ msgstr "{label} löschen"
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Delete a vault"
 msgstr "Tresor löschen"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Delete account"
+msgstr "Konto löschen"
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Delete entry"
@@ -2377,6 +2462,10 @@ msgstr "Löschen Sie die Exportdatei, sobald Sie fertig sind."
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "Delete the old vault?"
 #~ msgstr "Möchten Sie den alten Tresor löschen?"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Delete this account? The time left on it is lost, and your devices stop syncing through the mailbox. This can't be undone."
+msgstr "Dieses Konto löschen? Die verbleibende Zeit geht verloren und Ihre Geräte synchronisieren nicht mehr über das Postfach. Das kann nicht rückgängig gemacht werden."
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Delete this entry permanently?"
@@ -2407,6 +2496,7 @@ msgstr "Löscht den Tresor nur von diesem Gerät. Dies kann nicht rückgängig g
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Deleting…"
 msgstr "Lösche..."
@@ -2492,6 +2582,10 @@ msgstr "Trennen Sie dieses Gerät von der Synchronisierung, bevor Sie das Master
 msgid "Dismiss"
 msgstr "Schließen"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Doesn't renew"
+msgstr "Verlängert sich nicht"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Dog"
 msgstr "Hund"
@@ -2566,6 +2660,10 @@ msgstr "Lädt das Update herunter und startet Bramble neu."
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 #~ msgid "Downloads and restarts Bramble. Your vault is untouched."
 #~ msgstr "Bramble wird heruntergeladen und neu gestartet. Ihr Tresor bleibt unberührt."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Drop an image here, or choose one"
+msgstr "Bild hier ablegen oder eines auswählen"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "DSA keys aren't supported"
@@ -2925,6 +3023,14 @@ msgstr "Fehlgeschlagen"
 msgid "Fair"
 msgstr "Mittel"
 
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "Fetch for existing logins"
+msgstr "Für vorhandene Logins abrufen"
+
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "Fetch site icons"
+msgstr "Website-Icons abrufen"
+
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Fetches the latest version number from bramble.sh"
 msgstr "Ruft die neueste Versionsnummer von bramble.sh ab"
@@ -3242,6 +3348,10 @@ msgstr "Ich habe es gespeichert."
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "I've saved it, continue"
 msgstr "Gespeichert, fortfahren"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Icon"
+msgstr "Symbol"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Identity"
@@ -3885,6 +3995,11 @@ msgstr "Als Standard festlegen"
 msgid "Manage auto-renew"
 msgstr "Automatische Verlängerung verwalten"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Manage subscription"
+msgstr "Abonnement verwalten"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Manage the look and feel of this vault"
 msgstr "Erscheinungsbild dieses Tresors verwalten"
@@ -4015,6 +4130,10 @@ msgstr "Name"
 msgid "Name"
 msgstr "Name"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Name (optional)"
+msgstr "Name (optional)"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Name A-Z"
 msgstr "Name A-Z"
@@ -4080,6 +4199,10 @@ msgstr "Keine archivierten Einträge gefunden, die Ihrer Suche entsprechen."
 #~ msgid "No authenticator QR code found on the page. Make sure it's visible, then retry, or paste the setup key."
 #~ msgstr "Kein Authentifikator-QR-Code auf der Seite gefunden. Stellen Sie sicher, dass er sichtbar ist, und versuchen Sie es erneut oder fügen Sie den Einrichtungsschlüssel ein."
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "No built-in icon matches."
+msgstr "Kein integriertes Symbol passt."
+
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "No emergency code yet."
 msgstr "Noch kein Notfallcode."
@@ -4087,6 +4210,10 @@ msgstr "Noch kein Notfallcode."
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #~ msgid "No emergency code yet. Generate one as a backup way in."
 #~ msgstr "Noch kein Notfallcode vorhanden. Erstellen Sie einen als Backup-Zugang."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "No image"
+msgstr "Kein Bild"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "No importable items were found in this database."
@@ -4111,6 +4238,10 @@ msgstr "Keine Logins gefährdet."
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "No logins match."
 msgstr "Keine passenden Logins."
+
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "No logins need one."
+msgstr "Kein Login braucht eines."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
@@ -4148,6 +4279,10 @@ msgstr "Kein Angebot zum Speichern auf dieser Website"
 #: packages/core/src/hooks/useVault.tsx
 msgid "No security key registered on this vault."
 msgstr "Für diesen Tresor ist kein Sicherheitsschlüssel registriert."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "No subscription found for this Apple Account."
+msgstr "Kein Abonnement für diesen Apple Account gefunden."
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/screens/Import/ImportShell.tsx
@@ -4713,8 +4848,10 @@ msgstr "Passwort wurde in einem bekannten Datenleck gefunden"
 msgid "Password strength"
 msgstr "Passwortstärke"
 
+#. placeholder {0}: entry.name
 #. placeholder {0}: info.hostname
 #: packages/core/src/app/components/CornerSavedToast.tsx
+#: packages/core/src/hooks/usePendingHandoffs.tsx
 msgid "Password updated for {0}"
 msgstr "Passwort für {0} aktualisiert"
 
@@ -4843,6 +4980,10 @@ msgstr "Richten Sie Ihre Kamera auf den Code auf Ihrem anderen Gerät"
 msgid "Popout to window to attach files"
 msgstr "In ein Fenster auslagern, um Dateien anzuhängen"
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Popout to window to upload"
+msgstr "Zum Hochladen in ein Fenster auslagern"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Postal code"
 msgstr "Postleitzahl"
@@ -4875,6 +5016,10 @@ msgstr "Drücken Sie die neue Tastenkombination"
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Preview"
 msgstr "Vorschau"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Privacy Policy"
+msgstr "Datenschutzerklärung"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "private key"
@@ -5044,9 +5189,17 @@ msgstr "Anhang entfernen"
 msgid "Remove field"
 msgstr "Feld entfernen"
 
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Remove from all devices"
+msgstr "Von allen Geräten entfernen"
+
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Remove host"
 msgstr "Host entfernen"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Remove image"
+msgstr "Bild entfernen"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Remove passkey"
@@ -5071,6 +5224,10 @@ msgstr "Schlüssel entfernen, der am {added} hinzugefügt wurde"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Remove URL"
 msgstr "URL entfernen"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Removed on another device, but kept here as your only way in. Turn on a master password to remove it."
+msgstr "Auf einem anderen Gerät entfernt, aber hier als Ihre einzige Zugangsmöglichkeit behalten. Aktivieren Sie ein Master-Passwort, um es zu entfernen."
 
 #. placeholder {0}: tags.length - 1
 #: packages/core/src/app/entry-modes/tags.tsx
@@ -5101,6 +5258,14 @@ msgstr "Umbenennen"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Rename {0}"
 #~ msgstr "Umbenennen: {0}"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Renews {date}"
+msgstr "Verlängert sich am {date}"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Renews automatically until you cancel."
+msgstr "Verlängert sich automatisch, bis Sie kündigen."
 
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Renews on {on} for {amount} plus tax"
@@ -5206,6 +5371,10 @@ msgstr "Eintrag wiederherstellen"
 msgid "Restore from backup"
 msgstr "Aus Backup wiederherstellen"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Restore purchase"
+msgstr "Kauf wiederherstellen"
+
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Restore vault"
 msgstr "Tresor wiederherstellen"
@@ -5216,6 +5385,7 @@ msgstr "Wiederhergestellt"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Restoring…"
 msgstr "Wird wiederhergestellt…"
 
@@ -5498,6 +5668,10 @@ msgstr "Suchen Sie nach #{importedTag}, um sie zu finden."
 msgid "Search for the login to add the code to."
 msgstr "Suchen Sie nach dem Login, zu dem der Code hinzugefügt werden soll."
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Search icons"
+msgstr "Symbole suchen"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Search logins"
 #~ msgstr "Logins durchsuchen"
@@ -5628,6 +5802,10 @@ msgstr "Server-URL"
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 #~ msgid "Servers not named on any key see none of your keys."
 #~ msgstr "Server, die auf keinem Schlüssel genannt sind, sehen keinen Ihrer Schlüssel."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Set"
+msgstr "Festlegen"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Set by a policy or another extension"
@@ -5876,6 +6054,10 @@ msgstr "Nach dem Verknüpfen ist etwas schiefgelaufen."
 msgid "Something went wrong. Please try again."
 msgstr "Etwas ist schiefgegangen. Bitte versuchen Sie es erneut."
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Something went wrong. Try again."
+msgstr "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Sort"
 msgstr "Sortieren"
@@ -6022,6 +6204,19 @@ msgstr "Subdomain-Abgleich"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Submit the form right after filling."
 msgstr "Das Formular direkt nach dem Ausfüllen absenden."
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Subscribe"
+msgstr "Abonnieren"
+
+#: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
+msgid "Subscribed. The mailbox turns on once you add another device."
+msgstr "Abonniert. Das Postfach wird aktiviert, sobald Sie ein weiteres Gerät hinzufügen."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Subscribing…"
+msgstr "Abonnement wird abgeschlossen …"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -6205,6 +6400,10 @@ msgstr "Petrol"
 msgid "Telephone"
 msgstr "Telefon"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Terms of Use"
+msgstr "Nutzungsbedingungen"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Test"
 #~ msgstr "Testen"
@@ -6256,6 +6455,14 @@ msgstr "Dies sieht nicht wie eine Bramble-Backup-Datei (.bramble) aus."
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "That doesn't look like a Bramble export (.bramble) file."
 msgstr "Das sieht nicht nach einer Bramble-Exportdatei (.bramble) aus."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "That image has too much detail for an icon. Try a simpler one."
+msgstr "Dieses Bild hat zu viele Details für ein Symbol. Versuchen Sie es mit einem einfacheren."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "That image is over 10 MB."
+msgstr "Dieses Bild ist größer als 10 MB."
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "That isn't the right number of digits for this type of card."
@@ -6337,6 +6544,10 @@ msgstr "Dieses Jahr liegt außerhalb des für Karten gültigen Bereichs."
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #~ msgid "That's a full vault backup. Restore it instead: it's added as a new vault, and nothing here is changed."
 #~ msgstr "Das ist eine vollständige Sicherung des Tresors. Stellen Sie sie stattdessen wieder her: Sie wird als neuer Tresor hinzugefügt, und hier wird nichts geändert."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "The App Store couldn't renew it. Check your payment method."
+msgstr "Der App Store konnte das Abonnement nicht verlängern. Überprüfen Sie Ihre Zahlungsmethode."
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "The browser was not linked."
@@ -6627,6 +6838,10 @@ msgstr "Dieser Browser hat {browserName} ({browserEntries} Einträge). Die Deskt
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "This browser has {browserName} ({browserEntries} entries). The desktop app has {desktopName}."
 msgstr "Dieser Browser hat {browserName} ({browserEntries} Einträge). Die Desktop-App hat {desktopName}."
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "this browser only"
+msgstr "Nur dieser Browser"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This browser stops filling and unlocking through the desktop app. The vault keeps syncing."
@@ -6958,6 +7173,10 @@ msgstr "Option „2FA-Codes beim Ausfüllen kopieren“ umschalten"
 msgid "Toggle default password manager"
 msgstr "Standard-Passwortmanager umschalten"
 
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "Toggle fetching site icons"
+msgstr "Abrufen von Website-Icons umschalten"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Toggle keyboard suggestions"
 msgstr "Tastaturvorschläge umschalten"
@@ -7003,6 +7222,10 @@ msgstr "Zu viele fehlgeschlagene Versuche. Entsperren Sie Ihr Gerät zuerst mit 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Too many tries. Try again {0}."
 msgstr "Zu viele Versuche. Versuchen Sie es {0} erneut."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Too many tries. Wait a minute and try again."
+msgstr "Zu viele Versuche. Warten Sie eine Minute und versuchen Sie es erneut."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Too many wrong tries. Scan the QR code, or generate a new code."
@@ -7248,6 +7471,11 @@ msgstr "Mit Face ID entsperren"
 msgid "Unlock with master password"
 msgstr "Mit Master-Passwort entsperren"
 
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/hooks/useVault.tsx
+msgid "Unlock with one of your keys on this device once before you can turn off the master password."
+msgstr "Entsperren Sie einmal mit einem Ihrer Schlüssel auf diesem Gerät, bevor Sie das Master-Passwort deaktivieren können."
+
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock with Optic ID"
 msgstr "Mit Optic ID entsperren"
@@ -7399,6 +7627,14 @@ msgstr "Aktualisiert {0}"
 msgid "Updates"
 msgstr "Aktualisierungen"
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Upload"
+msgstr "Hochladen"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+#~ msgid "Upload image"
+#~ msgstr "Bild hochladen"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Use {currentSite}"
 msgstr "{currentSite} verwenden"
@@ -7434,6 +7670,10 @@ msgstr "Verwenden Sie mindestens {MIN_PASSWORD_LENGTH} Zeichen."
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."
 msgstr "Verwenden Sie mindestens 4 Zeichen."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+#~ msgid "Use automatic"
+#~ msgstr "Automatisch verwenden"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Use Bramble for every server"
@@ -7667,6 +7907,10 @@ msgstr "Wartet darauf, dass ein Gerät beitritt…"
 msgid "Waiting for another device to add this one"
 msgstr "Warten auf ein anderes Gerät, das dieses hinzufügt"
 
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Waiting for approval. The time is added once it's approved."
+msgstr "Warten auf Genehmigung. Die Zeit wird hinzugefügt, sobald die Genehmigung erteilt wurde."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Waiting for the desktop app…"
@@ -7719,6 +7963,10 @@ msgstr "Willkommen bei {appName}"
 msgid "What's new in {version}"
 msgstr "Neu in {version}"
 
+#: packages/core/src/app/screens/Settings/components/IconFetchRow.tsx
+msgid "When a login has no built-in icon, ask its site for one"
+msgstr "Fragt die Website eines Logins ohne integriertes Icon nach einem"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "When you click a login field"
 msgstr "Wenn du ein Anmeldefeld anklickst"
@@ -7726,6 +7974,10 @@ msgstr "Wenn du ein Anmeldefeld anklickst"
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Windows asks for your key's PIN and a touch, twice."
 msgstr "Windows fragt zweimal nach der PIN Ihres Schlüssels und einer Berührung."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Windows asks for your key's PIN in its own window."
+msgstr "Windows fragt in einem eigenen Fenster nach der PIN Ihres Schlüssels."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Windows Hello"
@@ -7853,6 +8105,18 @@ msgstr "Sie entsperren diesen Tresor nur mit einem Schlüssel. Wenn Sie alle Ihr
 msgid "Your account stays. To delete it, use the account page."
 msgstr "Ihr Konto bleibt bestehen. Um es zu löschen, verwenden Sie die Kontoseite."
 
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Your app store keeps Bramble up to date."
+msgstr "Ihr App Store hält Bramble auf dem neuesten Stand."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Your App Store subscription keeps charging until you cancel it."
+msgstr "Ihr App Store-Abonnement wird weiter abgerechnet, bis Sie es kündigen."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Your App Store subscription pays for another account. Sign in with its number to use it here."
+msgstr "Ihr App Store-Abonnement zahlt für ein anderes Konto. Melden Sie sich mit dessen Nummer an, um es hier zu nutzen."
+
 #: packages/core/src/hooks/useVault.tsx
 msgid "Your attachments weren't sent. They're still here, and in your backups."
 msgstr "Ihre Anhänge wurden nicht gesendet. Sie sind weiterhin hier und in Ihren Backups."
@@ -7946,6 +8210,10 @@ msgstr "Ihre Einstellungen für Gesicht oder Fingerabdruck haben sich geändert.
 msgid "Your home folder's path is too long for the agent's socket."
 msgstr "Der Pfad Ihres Home-Ordners ist zu lang für den Socket des Agenten."
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Your image"
+msgstr "Ihr Bild"
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Your iPhone asks for your key's PIN and a tap, twice."
 msgstr "Ihr iPhone fragt zweimal nach der PIN Ihres Schlüssels und einer Berührung."
@@ -8010,6 +8278,10 @@ msgstr "Ihre anderen Geräte verwenden noch das alte Master-Passwort. Ändern Si
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Your recovery code stops working. A new one is shown once, right after, and you will need to save it."
 #~ msgstr "Ihr Wiederherstellungscode funktioniert nicht mehr. Ein neuer wird einmalig direkt danach angezeigt, und Sie müssen ihn speichern."
+
+#: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
+msgid "Your subscription is on this account."
+msgstr "Ihr Abonnement ist mit diesem Konto verknüpft."
 
 #: packages/core/src/app/screens/VaultHome/EmptyVault.tsx
 msgid "Your vault is empty"

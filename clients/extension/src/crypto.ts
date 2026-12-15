@@ -47,7 +47,7 @@ import type {
 	CryptoWrapWebauthnSlot,
 } from "./crypto/messages";
 import { dropHandoff, readHandoff } from "./files/idb";
-import { api } from "./platform-api";
+import { api, replyError } from "./platform-api";
 import { isOwnVaultWrite, isVaultBlobKey } from "./storage";
 
 // Backstop a stalled offscreen round-trip (e.g. a cold-start createDocument that
@@ -79,7 +79,7 @@ export async function dispatch<T = unknown>(
 		type,
 		timeoutMs,
 	);
-	if (!res?.ok) throw new Error(res?.error ?? `crypto ${type} failed`);
+	if (!res?.ok) throw replyError(res, `crypto ${type} failed`);
 	return res.data as T;
 }
 
@@ -199,6 +199,7 @@ function makeCrypto(vaultId?: string): CryptoAdapter {
 				verifierB64: input.verifierB64,
 				wrapIvB64: input.wrapIvB64,
 				wrappedVekB64: input.wrappedVekB64,
+				...(input.replacesKey ? { replacesKey: true } : {}),
 			} satisfies CryptoUnwrapPasswordSlot),
 
 		verifyPasswordSlot: (input: VerifyPasswordSlotInput) =>

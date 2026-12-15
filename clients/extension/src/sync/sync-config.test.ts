@@ -94,8 +94,6 @@ describe("per-vault sync keys", () => {
 	const ctxA = { vaultId: "a" };
 	const ctxB = { vaultId: "b" };
 	const group = { groupKey: "gk", roster: { devices: [], revoked: [] } };
-	const kp = { privateKey: "priv", publicKey: "pub" };
-	const sig = { secretKey: "sec", publicKey: "vpub" };
 
 	it("stores a vault's group under its namespaced key", async () => {
 		const { local } = stubChrome(regSeed);
@@ -120,20 +118,6 @@ describe("per-vault sync keys", () => {
 		await storeGroup(group, ctxA);
 		// Vault "b" has no group of its own even though vault "a" does.
 		expect(await getStoredGroup(ctxB)).toBeNull();
-	});
-
-	it("namespaces the device keypair and signing key per vault", async () => {
-		const { local } = stubChrome(regSeed);
-		const { storeKeypair, getStoredKeypair, storeSigningKey, getStoredSigningKey } =
-			await loadConfig();
-		await storeKeypair(kp, ctxB);
-		await storeSigningKey(sig, ctxB);
-		expect(local["sync.deviceKeypair:b"]).toEqual(kp);
-		expect(local["sync.signingKey:b"]).toEqual(sig);
-		expect(await getStoredKeypair(ctxB)).toEqual(kp);
-		expect(await getStoredSigningKey(ctxB)).toEqual(sig);
-		// Vault "a" sees none of vault "b"'s keys.
-		expect(await getStoredKeypair(ctxA)).toBeNull();
 	});
 
 	it("returns null for a malformed/partial stored value", async () => {

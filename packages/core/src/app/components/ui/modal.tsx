@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button";
 import { cn } from "./utils";
@@ -36,6 +36,7 @@ export function Modal({
 }: ModalProps) {
 	const { t } = useLingui();
 	const dialog = useRef<HTMLDivElement>(null);
+	const titleId = useId();
 	const close = useRef(onClose);
 	useEffect(() => {
 		close.current = onClose;
@@ -46,6 +47,12 @@ export function Modal({
 		const el = dialog.current;
 		if (!el) return;
 		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		// Named by its heading, so a screen reader says which dialog it is as focus moves in.
+		const heading = el.querySelector("h1, h2, h3");
+		if (heading) {
+			heading.id ||= titleId;
+			el.setAttribute("aria-labelledby", heading.id);
+		}
 		// After the children's own effects, so a field that focused itself keeps focus.
 		const frame = requestAnimationFrame(() => {
 			if (el.contains(document.activeElement)) return;
@@ -82,7 +89,7 @@ export function Modal({
 			window.removeEventListener("keydown", onKey);
 			if (opener?.isConnected) opener.focus();
 		};
-	}, [open, dismissable]);
+	}, [open, dismissable, titleId]);
 
 	// Lock page scroll while open so the dimmed page behind can't move.
 	useEffect(() => {

@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { backgroundWorker, createVault, openPopup } from "./helpers";
+import { backgroundWorker, createVault, framesPass, openPopup } from "./helpers";
 
 // Issue #110: the Website URL field's "Use current site" button through the real extension shell.
 // Playwright opens the popup as a tab, so a web page is put behind a detached pop-out instead,
@@ -72,13 +72,42 @@ test("offers nothing when the page in front is the extension's own", async ({
 	extensionId,
 }) => {
 	const popup = await context.newPage();
+	// The form looks the page in front up through the tabs and windows APIs, each step started as
+	// the last one answers. Count the calls it has had back: once every one has, the lookup is over.
+	await popup.addInitScript(() => {
+		const w = window as unknown as { __tabLookups: { asked: number; answered: number } };
+		w.__tabLookups = { asked: 0, answered: 0 };
+		const count = <T extends object>(on: T, name: keyof T) => {
+			const call = (on[name] as (...a: unknown[]) => Promise<unknown>).bind(on);
+			(on as Record<keyof T, unknown>)[name] = (...args: unknown[]) => {
+				w.__tabLookups.asked++;
+				const answer = call(...args);
+				const done = () => w.__tabLookups.answered++;
+				answer.then(done, done);
+				return answer;
+			};
+		};
+		count(chrome.tabs, "query");
+		count(chrome.windows, "getLastFocused");
+		count(chrome.windows, "getAll");
+		count(chrome.storage.session, "get");
+	});
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
 	await popup.getByRole("button", { name: /Add New/i }).click();
 	await popup.getByRole("button", { name: /Add a new login/i }).click();
 	await popup.getByRole("button", { name: /Add URL/i }).click();
 	await expect(popup.getByLabel("Website URL", { exact: true })).toHaveValue("");
-	// The lookup is async; give it time to (not) produce a button.
-	await popup.waitForTimeout(500);
+	// The lookup has been answered, and a frame on, a button it called for would be drawn.
+	await expect
+		.poll(() =>
+			popup.evaluate(() => {
+				const n = (window as unknown as { __tabLookups: { asked: number; answered: number } })
+					.__tabLookups;
+				return n.asked > 0 && n.answered === n.asked;
+			}),
+		)
+		.toBe(true);
+	await framesPass(popup);
 	await expect(popup.getByRole("button", { name: "Use current site" })).toHaveCount(0);
 });

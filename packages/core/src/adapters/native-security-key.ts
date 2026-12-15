@@ -79,6 +79,7 @@ export function nativeKeyError(rejection: unknown): Error {
  * for anything else (Touch ID as a slot, a key added without its PIN) is told. */
 export function nativeWebauthnBackend(calls: NativeKeyCalls, refusal: string): WebauthnBackend {
 	return {
+		reachesOnlySecurityKeys: true,
 		async create({ rpId, userName, userId, salt, selection, pin, newPin, exclude }) {
 			if (
 				selection.authenticatorAttachment === "platform" ||
@@ -102,6 +103,7 @@ export function nativeWebauthnBackend(calls: NativeKeyCalls, refusal: string): W
 				uv: out.uv,
 				// A security key is never backed up anywhere.
 				synced: false,
+				attachment: "cross-platform",
 			};
 		},
 
@@ -120,6 +122,7 @@ export function nativeWebauthnBackend(calls: NativeKeyCalls, refusal: string): W
 				rawId: base64ToBytes(out.rawIdB64),
 				...(out.prfFirstB64 ? { prfFirst: base64ToBytes(out.prfFirstB64) } : {}),
 				uv: out.uv,
+				attachment: "cross-platform",
 			};
 		},
 	};

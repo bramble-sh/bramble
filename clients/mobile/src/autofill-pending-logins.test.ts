@@ -67,6 +67,16 @@ describe("peekPendingLogins", () => {
 		]);
 	});
 
+	it("reads which login a new password is for", async () => {
+		const update = { url: "", username: "me", password: "pw", entryId: "e1" };
+		const plain = { username: "me", password: "pw", entryId: "" };
+		peek.mockResolvedValue({ pending: [enc(JSON.stringify(update)), enc(JSON.stringify(plain))] });
+		await expect(peekPendingLogins()).resolves.toEqual([
+			{ key: "iv1", name: "", ...update },
+			{ key: "iv2", name: "", url: "", username: "me", password: "pw" },
+		]);
+	});
+
 	it("resolves [] when the bridge method is absent (old build)", async () => {
 		peek.mockRejectedValue(new Error("not implemented"));
 		await expect(peekPendingLogins()).resolves.toEqual([]);

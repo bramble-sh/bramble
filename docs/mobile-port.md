@@ -588,18 +588,20 @@ restart ends the wait but keeps the count. The app's plugin rejects with `UNLOCK
 `waitMs`, which core says as "Too many tries. Try again in 1 minute." Biometrics aren't counted:
 the OS limits those. iOS, desktop and the extension don't count tries yet.
 
-### Saving captured logins ("Offer to save"): Android-only, and deferred
+### Saving captured logins ("Offer to save")
 
 The extension's "Offer to save logins" setting drives the in-page **corner-prompt**: a content
 script watches form submissions, and the background offers to save (or update) a credential the
 vault doesn't have. None of that ports. Mobile has no content script inside other apps or browsers,
 and the two OSes split on whether a third-party provider can capture a submitted login at all:
 
-- **iOS: not possible.** The AutoFill Credential Provider API is **provide-only**. There is no save
-  or capture delegate; the system's "Save Password?" prompt is iCloud Keychain only, and third-party
-  providers get no hook when a user submits a login in Safari or another app. So "offer to save" from
-  arbitrary surfaces cannot exist on iOS. The only capture paths are manual add (already in the app)
-  or an in-app browser (we don't ship one, and it isn't planned).
+- **iOS 26.2 and later: built.** The provider API gained save requests
+  (`SupportsSavePasswordCredentials`) and generated passwords (`SupportsGeneratePasswordCredentials`):
+  the OS asks the provider to save a login when a form is sent or a generated password is filled.
+  Bramble answers both, through the pending-login queue below; see
+  [ios-generate-save-insert.md](ios-generate-save-insert.md). Before 26.2 the API is provide-only,
+  with no hook when a login is submitted, so there the only capture paths are manual add and New
+  login.
 - **Android: possible, but not wired.** `AutofillService` has a real save flow: set `SaveInfo` in
   `onFillRequest`, and the OS calls `onSaveRequest()` when the user submits a form in any app or
   browser. This is pure-AOSP (no Play Services), works without a webview card, and would be a native
@@ -662,24 +664,28 @@ confirmed fill just happened.
 The searchable list leads with **New login** whenever the form has a password field (not on a
 one-time-code request), so a sign-up form can be filled without leaving the browser (#241). The
 form takes a name (the caller's host or app label), a username and a password that starts as a
-20-character generated one with every class (the app generator's defaults, re-implemented in
-`PasswordGenerator`; the provider can't reach the user's generator settings).
+generated one. iOS makes it with the person's own generator settings, which the app mirrors to the
+App Group (`PasswordRules.swift`); Android makes a 20-character one with every class (the app
+generator's defaults, re-implemented in `PasswordGenerator`).
 
-Save queues a VEK-encrypted **PendingLogin** (name, URL, username, password) in its own handoff
-(`autofill_pending_logins.json` on Android, `pending-logins.json` in the App Group on iOS) and
-only then fills; if the queue write fails nothing is filled, since a password on the site and
-saved nowhere locks the user out of the new account. The URL is the same identifier "fill and
-save" would record (`https://<host>` or `androidapp://<package>`), empty when there is none.
+Save queues a VEK-encrypted **PendingLogin** (name, URL, username, password; from an iOS save also
+the login it updates) in its own handoff (`autofill_pending_logins.json`
+on Android, `pending-logins.json` in the App Group on iOS) and only then fills; if the queue write
+fails nothing is filled, since a password on the site and saved nowhere locks the user out of the
+new account. The URL is the same identifier "fill and save" would record (`https://<host>` or
+`androidapp://<package>`), empty when there is none.
 
 Unlike the other handoffs the app never takes this queue: `peekPendingLogins` reads it, each login
 is added through the ordinary `add` mutation, and only then is its record removed by iv
 (`removePendingLogins`). A failed add stays queued for the next drain, and one already in the vault
-(same username and password, e.g. a drain stopped between add and remove) is removed without a
-second add. Until the app saves it, both providers merge the queue into their list (decrypting
-with the loaded VEK, skipping other vaults' records, and dropping any the vault now holds), so
-signing in right after signing up works before the app has run. Pending logins are not offered a
-"fill and save" association (there is no entry to add it to yet), and deleting a vault does not
-clear the queue: other vaults' records in it are the only copy of a password already in use.
+(same username and password for the same site, e.g. a drain stopped between add and remove) is
+removed without a second add. An update record is applied through the ordinary `update` mutation,
+which moves the old password into the login's history. Until the app saves it, both providers merge
+the queue into their list (decrypting with the loaded VEK, skipping other vaults' records, and
+dropping any the vault now holds for the same site), so signing in right after signing up works
+before the app has run. Pending logins are not offered a "fill and save" association (there is no
+entry to add it to yet), and deleting a vault does not clear the queue: other vaults' records in it
+are the only copy of a password already in use.
 
 ### Passkey hosting is a deferred future feature
 
@@ -1004,8 +1010,8 @@ work as predicted; P2P sync is validated. The **autofill target-injection probe*
 for the product's headline feature — is now **done on iOS, and it's a GO**: a hand-added iOS Credential
 Provider target survives `cap sync`, builds + embeds, reads a shared App Group the main app wrote,
 provisions the restricted AutoFill capability under the real Apple team, and is recognized by the
-system (`pluginkit`) as a password provider. The only unshown step is the simulator's Settings/fill UI
-(a sim limitation, device-only). See the "Phase 3 autofill: PROBED" note in Implementation status and
+system (`pluginkit`) as a password provider. The only unshown step was the simulator's Settings/fill UI
+(an iOS 27.2 sim shows it now). See the "Phase 3 autofill: PROBED" note in Implementation status and
 `clients/mobile/docs/development.md` (quirk 13). Remaining go/no-go for autofill is the
 **Android `AutofillService` probe**; the iOS unknown is retired.
 
@@ -1048,8 +1054,8 @@ Still open:
   shared App Group the app wrote, provisions the restricted AutoFill capability under the real team,
   and is recognized by `pluginkit` as a credential provider. Cap 8 SPM never edits the `pbxproj`, so a
   hand-added target persists. (Local *plugins* — the biometric one — likewise survive.) **The Android
-  `AutofillService` survival/shared-read is still unprobed.** The only iOS step the simulator can't
-  show is the Settings toggle / live fill UI (device-only sim limitation).
+  `AutofillService` survival/shared-read is still unprobed.** The Settings toggle and live fill UI were
+  device-only then; an iOS 27.2 simulator shows them.
 - ~~Is caching a biometric-gated wrapping key in Keychain/Keystore an acceptable attack-surface
   trade-off?~~ **Decided: yes, with OS-enforced gating** (Keychain `.biometryCurrentSet` / Keystore
   auth-required + invalidated-by-enrollment), not an app-level check. Shipped for the device-local

@@ -28,7 +28,7 @@ export const themeTokens = (box: string): string => `
 				color-scheme: dark;
 				--tp-surface: oklch(28.5% 0.012 255);
 				--tp-foreground: oklch(97% 0.0048 255);
-				--tp-muted: oklch(72% 0.0192 255);
+				--tp-muted: oklch(76% 0.0192 255);
 				--tp-border: oklch(97% 0.0048 255 / 0.14);
 				--tp-primary: oklch(97% 0.0048 255);
 				--tp-on-primary: oklch(22.5% 0.0096 255);

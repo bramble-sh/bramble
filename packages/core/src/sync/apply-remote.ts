@@ -44,6 +44,8 @@ function remoteStamps(remote: EntriesPayload): Hlc[] {
 		...(remote.files ?? []).map((f) => f.hlc),
 		...(remote.fileTombstones ?? []).map((t) => t.hlc),
 		...(remote.fileCascades ?? []).map((t) => t.hlc),
+		// A setting written next is ordered after the one it replaces (a key's removal after its add).
+		...Object.values(remote.settings ?? {}).map((rec) => rec.hlc),
 	];
 }
 

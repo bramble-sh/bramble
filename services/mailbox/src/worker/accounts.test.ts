@@ -226,9 +226,11 @@ describe("auto-renew's state", () => {
 			).renewal;
 		expect(await read()).toBeNull();
 		await rpc.setRenewal(accountId, { months: 12, state: "on" });
-		expect(await read()).toEqual({ months: 12, state: "on" });
+		expect(await read()).toEqual({ months: 12, state: "on", via: "card" });
 		await rpc.setRenewal(accountId, { months: 12, state: "needs_card" });
-		expect(await read()).toEqual({ months: 12, state: "needs_card" });
+		expect(await read()).toEqual({ months: 12, state: "needs_card", via: "card" });
+		await rpc.setRenewal(accountId, { months: 6, state: "retrying", via: "app_store" });
+		expect(await read()).toEqual({ months: 6, state: "retrying", via: "app_store" });
 		await rpc.setRenewal(accountId, null);
 		expect(await read()).toBeNull();
 	});
@@ -245,6 +247,7 @@ describe("auto-renew's state", () => {
 		expect((await accountStatus(db(), on.accountId, 1)).renewal).toEqual({
 			months: 12,
 			state: "on",
+			via: "card",
 		});
 	});
 
@@ -255,6 +258,9 @@ describe("auto-renew's state", () => {
 			rpc.setRenewal(accountId, { months: 12, state: "card 4242" } as never),
 		).rejects.toThrow();
 		await expect(rpc.setRenewal(accountId, { months: 5, state: "on" })).rejects.toThrow();
+		await expect(
+			rpc.setRenewal(accountId, { months: 12, state: "on", via: "paypal" } as never),
+		).rejects.toThrow();
 	});
 
 	it("billing reads the paid time and freeze it renews against, and null for no account", async () => {
@@ -340,12 +346,86 @@ describe("the RPC billing uses", () => {
 		expect(members.sort()).toEqual([
 			"credit",
 			"freeze",
+			"list",
 			"open",
 			"remove",
 			"resolve",
 			"setRenewal",
+			"stats",
 			"status",
+			"summary",
 		]);
+	});
+
+	it("pages through accounts oldest first, with ids, dates and the freeze, never a key hash", async () => {
+		const rpc = new Accounts(createExecutionContext(), env);
+		const t = Date.now() + 1000 * DAY;
+		const late = await openAccount(db(), await key(), t + 2);
+		const early = await openAccount(db(), await key(), t);
+		const middle = await openAccount(db(), await key(), t + 1);
+		const seen: string[] = [];
+		let after: string | undefined;
+		for (;;) {
+			const page = await rpc.list(after, 2);
+			expect(page.accounts.length).toBeLessThanOrEqual(2);
+			for (const row of page.accounts) {
+				expect(Object.keys(row).sort()).toEqual(["createdAt", "frozen", "id", "paidThrough"]);
+				seen.push(row.id);
+			}
+			if (!page.next) break;
+			after = page.next;
+		}
+		expect(new Set(seen).size).toBe(seen.length);
+		expect(seen.slice(-3)).toEqual([early.accountId, middle.accountId, late.accountId]);
+		expect((await rpc.list(undefined, 1000)).accounts.length).toBeLessThanOrEqual(100);
+	});
+
+	it("reads one account, what it holds and how many mailboxes it pays for", async () => {
+		const rpc = new Accounts(createExecutionContext(), env);
+		const { number, accountId } = await account(30);
+		const one = await pair(number);
+		await pair(number);
+		await postMessage(one.a, one.id, { bytes: new Uint8Array(30) });
+		const summary = await rpc.summary(accountId);
+		expect(summary).toMatchObject({
+			id: accountId,
+			frozen: false,
+			usedBytes: 30 + ROW_BYTES,
+			mailboxes: 2,
+		});
+		expect(Object.keys(summary ?? {}).sort()).toEqual([
+			"createdAt",
+			"frozen",
+			"id",
+			"mailboxes",
+			"paidThrough",
+			"usedBytes",
+		]);
+		expect(summary?.paidThrough).toBeGreaterThan(Date.now() + 29 * DAY);
+		expect(await rpc.summary("no-such-account")).toBeNull();
+	});
+
+	it("counts accounts, active and frozen ones, and those opened or first paid for in a range", async () => {
+		const rpc = new Accounts(createExecutionContext(), env);
+		const t = Date.now() + 2000 * DAY;
+		const range = [t, t + 1000] as const;
+		const before = await rpc.stats(...range);
+		const k = await key();
+		const paidIn = await openAccount(db(), k, t + 1);
+		await credit(db(), paidIn.accountId, 30, `stats-a:${paidIn.accountId}`, t + 2);
+		const unpaid = await openAccount(db(), k, t + 3);
+		await freeze(db(), unpaid.accountId, true);
+		const older = await openAccount(db(), k, t - 100);
+		await credit(db(), older.accountId, 30, `stats-c1:${older.accountId}`, t - 50);
+		await credit(db(), older.accountId, 30, `stats-c2:${older.accountId}`, t + 4);
+		const after = await rpc.stats(...range);
+		expect({
+			accounts: after.accounts - before.accounts,
+			active: after.active - before.active,
+			frozen: after.frozen - before.frozen,
+			created: after.created - before.created,
+			firstPaid: after.firstPaid - before.firstPaid,
+		}).toEqual({ accounts: 3, active: 2, frozen: 1, created: 2, firstPaid: 1 });
 	});
 
 	it("opens, resolves, credits, freezes and removes", async () => {

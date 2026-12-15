@@ -237,6 +237,14 @@ html[data-reduce-motion] :is(*, ::before, ::after) {
   color: oklch(91% calc(var(--ic-c) * 0.9) var(--ic-h));
 }
 
+/* A site's icon from the built-in pack (entry-icons/builtin.ts sets the sheet and the tile). */
+.site-icon {
+  background: var(--si-img) var(--si-pos) / var(--si-size) no-repeat;
+}
+.dark .site-icon[data-dark] {
+  background: var(--si-dark-img) var(--si-dark-pos) / var(--si-dark-size) no-repeat;
+}
+
 /* A hairline between list rows, from where the text starts to near the end, as on a phone's own
    lists. The rows are positioned one by one (virtualized), so each draws the line above itself.
    It gives way beside a row with a fill (selected, matched, hovered), whose own shape is enough. */

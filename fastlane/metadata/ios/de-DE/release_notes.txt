@@ -1,14 +1,11 @@
 Neu in dieser Version:
 
-- Bramble hat ein neues Erscheinungsbild mit neuen Farben, einer neuen Schriftart und großzügigeren Bildschirmen. Um das alte beizubehalten, wählen Sie in Einstellungen → Darstellung unter Farben die Option „Legacy“.
-- Entsperren Sie mit einem Sicherheitsschlüssel wie einem YubiKey in jeder Bramble-App: in den Browser-Erweiterungen, in der Desktop-App, auf dem iPhone (iOS 26.4 oder neuer) und auf Android.
-- Kopplung und Synchronisierung sind gegen zukünftige Quantencomputer geschützt: ML-KEM-768 versiegelt den vollständigen Kopplungscode, und die Synchronisierung zwischen Geräten mit dieser Version läuft mit Noise KKpsk2 und einem Schlüssel aus dem Gruppenschlüssel Ihres Tresors.
-- Beim Exportieren Ihres Tresors, beim Senden von Einträgen oder beim Hinzufügen einer neuen Entsperrmethode werden Sie jetzt zuerst nach Ihrem Master-Passwort gefragt.
-- Ziehen Sie auf dem iPad die Trennlinie zwischen Ihrer Liste und dem geöffneten Element, um die Liste breiter zu machen.
-- Screenreader lesen jeden Eintrag in Ihrer Liste mit Name und Benutzername vor, und das Suchfeld sowie die QR-Codes sind beschriftet.
-- Auf dem Entsperrbildschirm sieht der Name des Tresors wie die Schaltfläche aus, die er ist. Bei mehreren Tresoren können Sie durch Tippen auf das Logo auch einen anderen auswählen.
-- Dialogfenster bleiben bei seitlich gehaltenem Telefon frei von Notch und Statusleiste.
+- Unter iOS 26.2 und neuer schlägt AutoFill bei Registrierungsformularen ein sicheres Passwort vor und speichert die Logins, mit denen Sie sich registrieren oder die Sie ändern. Unter iOS 18 und neuer kann es Text in beliebige Felder einfügen.
+- Bei mehr als einem Tresor startet AutoFill mit dem zuletzt geöffneten Tresor, und Sie können auf seinen Bildschirmen den Tresor wechseln.
+- Geben Sie einem Sicherungsziel einen Namen, und jede Sicherungskarte gibt an, wohin sie sichert.
+- Ein KeePass-Export lässt sich auch dann in KeePassXC öffnen, wenn ein Wert ein Steuerzeichen enthält.
+- Der dunklere Text im Dunkelmodus ist besser lesbar, und Dropdowns übernehmen das von Ihnen gewählte dunkle oder helle Theme.
+- Cloud-Backups werden in den Einstellungen auf älteren iOS-Versionen wieder angezeigt.
 - Auf dem iPhone Duo füllt Bramble jetzt den Bildschirm aus, zusammengeklappt oder aufgeklappt. Aufgeklappt werden Ihre Liste und der geöffnete Eintrag nebeneinander angezeigt.
-- Sicherheitskorrekturen im gesamten Produkt und Aktualisierungen der Bibliotheken, auf denen die App basiert.
 
 Kein Konto erforderlich, und alles, was Ihr Gerät verlässt, ist Ende-zu-Ende-verschlüsselt.

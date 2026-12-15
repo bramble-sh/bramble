@@ -1,6 +1,14 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createVault, expectUnlocked, openPopup } from "./helpers";
+import {
+	countBackgroundMessages,
+	createVault,
+	expectUnlocked,
+	openPopup,
+	signInOnFreshFields,
+	waitOutCaptureArmWindow,
+	waitOutSpaSubmitWindow,
+} from "./helpers";
 
 // Save capture on a login page with no <form> at all, driven through the real
 // content script. Modelled on skanetrafiken.se (issue #46): a Vue SPA whose
@@ -75,6 +83,11 @@ async function typeCredentials(page: Page): Promise<void> {
 	await page.locator("#password").fill("Formless-Spa-Pw-123");
 }
 
+/** Counts the sign-ins the page hands the background to offer saving. */
+function countCaptures(context: BrowserContext): Promise<() => Promise<number>> {
+	return countBackgroundMessages(context, "CORNER_PROMPT_CAPTURE");
+}
+
 test("captures a formless SPA login once the panel tears down", async ({
 	context,
 	extensionId,
@@ -109,14 +122,22 @@ test("does not offer to save when the login fails", async ({ context, extensionI
 	const page = await context.newPage();
 	await serve(page, panel(-1));
 	await page.goto("https://example.com/");
+	const captures = await countCaptures(context);
 
 	await typeCredentials(page);
 	await page.locator("#submit").click();
 
 	// The panel survives the whole arm window, so the attempt expires unsaved.
-	await page.waitForTimeout(12_000);
+	await waitOutCaptureArmWindow(page);
 	await expect(page.locator("#panel")).toHaveCount(1);
 	await expect(page.locator(PROMPT)).toHaveCount(0);
+
+	// Expired, it is gone for good: the panel going now commits nothing, and the next sign-in is
+	// the only one offered.
+	await page.evaluate(() => document.getElementById("panel")?.remove());
+	await signInOnFreshFields(page);
+	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
+	expect(await captures()).toBe(1);
 });
 
 test("does not offer to save after 'Glömt lösenord?' tears the panel down", async ({
@@ -131,16 +152,19 @@ test("does not offer to save after 'Glömt lösenord?' tears the panel down", as
 	const page = await context.newPage();
 	await serve(page, panel(2500));
 	await page.goto("https://example.com/");
+	const captures = await countCaptures(context);
 
 	await typeCredentials(page);
-	// Past the 1500ms fallback, so only the armed path could fire. A
-	// `<span role="button">` must not arm.
-	await page.waitForTimeout(2500);
+	// Past the fallback window, so only the armed path could fire. A `<span role="button">` must
+	// not arm.
+	await waitOutSpaSubmitWindow(page);
 	await page.locator("#forgot").click();
-
 	await expect(page.locator("#panel")).toHaveCount(0, { timeout: 10_000 });
-	await page.waitForTimeout(2000);
-	await expect(page.locator(PROMPT)).toHaveCount(0);
+
+	// The panel going sent nothing: the next sign-in is the only one offered.
+	await signInOnFreshFields(page);
+	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
+	expect(await captures()).toBe(1);
 });
 
 test("does not offer to save a form the user abandoned", async ({ context, extensionId }) => {
@@ -152,12 +176,15 @@ test("does not offer to save a form the user abandoned", async ({ context, exten
 	const page = await context.newPage();
 	await serve(page, panel(2500));
 	await page.goto("https://example.com/");
+	const captures = await countCaptures(context);
 
 	await typeCredentials(page);
-	// Never submits; the panel goes away for an unrelated reason.
-	await page.waitForTimeout(2500);
+	// Never submits; the panel goes away for an unrelated reason, past the fallback window.
+	await waitOutSpaSubmitWindow(page);
 	await page.evaluate(() => document.getElementById("panel")?.remove());
 
-	await page.waitForTimeout(2000);
-	await expect(page.locator(PROMPT)).toHaveCount(0);
+	// That sent nothing: the next sign-in is the only one offered.
+	await signInOnFreshFields(page);
+	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
+	expect(await captures()).toBe(1);
 });

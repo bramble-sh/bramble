@@ -18,8 +18,28 @@ const VISA_13 = "4222222222222";
 const MASTERCARD = "5555555555554444";
 const AMEX = "378282246310005";
 const DISCOVER = "6011111111111117";
-// Diners Club: 14 digits, and cardBrand does not recognise the prefix.
 const DINERS = "30569309025904";
+const JCB = "3530111333300000";
+const UNIONPAY = "6200000000000005";
+// UATP: 15 digits, and cardBrand does not recognise the prefix.
+const UATP = "135410014004955";
+
+describe("cardBrand", () => {
+	it("names the network from the leading digits", () => {
+		expect(
+			[VISA_16, MASTERCARD, AMEX, DISCOVER, JCB, DINERS, UNIONPAY, UATP].map(cardBrand),
+		).toEqual([
+			"Visa",
+			"Mastercard",
+			"Amex",
+			"Discover",
+			"JCB",
+			"Diners Club",
+			"UnionPay",
+			undefined,
+		]);
+	});
+});
 
 describe("luhnValid", () => {
 	it("accepts the vendors' test numbers", () => {
@@ -94,9 +114,13 @@ describe("cardNumberIssue", () => {
 	});
 
 	it("accepts an issuer we cannot identify, on the checksum alone", () => {
-		// 14 digits and no brand match, so only the generic range and Luhn apply.
-		expect(cardBrand(DINERS)).toBeUndefined();
-		expect(cardNumberIssue(DINERS)).toBeNull();
+		// No brand match, so only the generic range and Luhn apply.
+		expect(cardBrand(UATP)).toBeUndefined();
+		expect(cardNumberIssue(UATP)).toBeNull();
+	});
+
+	it("accepts the brands it names but doesn't length-check", () => {
+		for (const n of [DINERS, JCB, UNIONPAY]) expect(cardNumberIssue(n)).toBeNull();
 	});
 
 	it("treats empty as the form's business, not ours", () => {

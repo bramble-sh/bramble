@@ -23,7 +23,7 @@ export function EmptyVault({
 	const { shell } = usePlatform();
 	return (
 		<div className="min-h-full flex flex-col items-center justify-center-safe text-center px-6 py-8">
-			{glyph && <BrambleGlyph className="size-14 text-foreground mb-3" />}
+			{glyph && <BrambleGlyph className="size-14 text-tint-ink mb-3" />}
 			<h2 className="font-heading text-2xl leading-tight">
 				<Trans>Your vault is empty</Trans>
 			</h2>

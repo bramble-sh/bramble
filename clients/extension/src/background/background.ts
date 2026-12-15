@@ -25,7 +25,8 @@ import { clearHandoffs } from "../files/idb";
 import { isVaultBlobKey } from "../storage";
 import { isSyncGroupKey } from "../sync/sync-config";
 import { CLIPBOARD_ALARM, runClipboardClear } from "./clipboard";
-import { ensureOffscreen, sendToOffscreen } from "./offscreen-client";
+import { dropOrphanedSyncKeys, installVekWithSyncKeys } from "./device-keys";
+import { ensureOffscreen, sendToOffscreen, setVekInstaller } from "./offscreen-client";
 import { getLockOnScreenLock, PREF_AUTOLOCK_MINUTES } from "./prefs";
 import { setReady } from "./router";
 import "./desktop-link";
@@ -42,6 +43,9 @@ import { maybeStartSync, SYNC_KEEPALIVE_ALARM } from "./sync";
 import { startViewLock } from "./view-lock";
 import { isProviderEnabled, loadProviderEnabled } from "./webauthn-provider";
 import { initWebauthnProxy } from "./webauthn-proxy-init";
+
+// The device's sync keys are sealed under each vault's key, so they move with it.
+setVekInstaller(installVekWithSyncKeys);
 
 // Gate every handler on hydration completing: the session VEK and the passkey-provider opt-in.
 // The latter is in here so a PASSKEY_PROVIDER_SET_ENABLED can never dispatch while its stored
@@ -77,6 +81,9 @@ void hydrated.then(() => {
 
 api.runtime.onInstalled.addListener(() => {
 	void ensureOffscreen();
+	void dropOrphanedSyncKeys().catch((e) =>
+		console.warn("[bramble:bg] deleting the sync keys of removed vaults failed", e),
+	);
 });
 
 api.runtime.onStartup.addListener(() => {

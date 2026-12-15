@@ -488,11 +488,11 @@ export function Auth() {
 										title={t`Choose a different vault`}
 										className="rounded-full"
 									>
-										<BrambleGlyph className="size-[60px] text-foreground" />
+										<BrambleGlyph className="size-[60px] text-tint-ink" />
 									</button>
 								) : (
 									<BrambleGlyph
-										className={`${firstRun ? "size-[88px]" : "size-[60px]"} text-foreground`}
+										className={`${firstRun ? "size-[88px]" : "size-[60px]"} text-tint-ink`}
 									/>
 								)}
 							</div>

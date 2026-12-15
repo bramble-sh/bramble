@@ -1,14 +1,11 @@
 Quoi de neuf dans cette version :
 
-- Bramble fait peau neuve, avec de nouvelles couleurs, une nouvelle typographie et des écrans plus spacieux. Pour conserver l’ancien aspect, choisissez Legacy sous Couleurs dans Réglages → Apparence.
-- Déverrouillez avec une clé de sécurité, comme une YubiKey, dans toutes les applications Bramble : les extensions de navigateur, l’application de bureau, l’iPhone (iOS 26.4 ou ultérieur) et Android.
-- L’appairage et la synchronisation sont protégés contre les futurs ordinateurs quantiques : ML-KEM-768 scelle l’intégralité du code d’appairage, et la synchronisation entre les appareils de cette version utilise Noise KKpsk2 avec une clé issue de la clé de groupe de votre coffre-fort.
-- L’exportation de votre coffre-fort, l’envoi d’éléments ou l’ajout d’un nouveau moyen de déverrouillage demande désormais d’abord votre mot de passe principal.
-- Sur iPad, faites glisser la ligne entre votre liste et l’élément ouvert pour élargir la liste.
-- Les lecteurs d’écran lisent chaque élément de votre liste par son nom et son nom d’utilisateur, et le champ de recherche ainsi que les codes QR sont étiquetés.
-- Sur l’écran de déverrouillage, le nom du coffre-fort apparaît comme le bouton qu’il est. Avec plusieurs coffres-forts, appuyer sur le logo permet aussi d’en choisir un autre.
-- Les panneaux et les boîtes de dialogue restent à l’écart de l’encoche et de la barre d’état lorsque le téléphone est en mode paysage.
+- Sur iOS 26.2 et versions ultérieures, AutoFill suggère un mot de passe fort dans les formulaires d'inscription et enregistre les identifiants que vous créez ou modifiez. Sur iOS 18 et versions ultérieures, il peut insérer du texte dans n'importe quel champ.
+- Avec plusieurs coffres, AutoFill s'ouvre sur le coffre que vous avez ouvert en dernier, et vous pouvez en changer depuis ses écrans.
+- Donnez un nom à une destination de sauvegarde, et chaque carte de sauvegarde indique où elle sauvegarde.
+- Un export KeePass s'ouvre dans KeePassXC même lorsqu'une valeur contient un caractère de contrôle.
+- Le texte atténué du mode sombre est plus lisible, et les menus déroulants suivent le thème Sombre ou Clair que vous avez choisi.
+- La section Sauvegardes dans le cloud s’affiche de nouveau dans Réglages sur les versions antérieures d’iOS.
 - Sur iPhone Duo, Bramble occupe désormais tout l’écran, plié ou déplié. Une fois déplié, votre liste et l’élément ouvert s’affichent côte à côte.
-- Correctifs de sécurité dans l’ensemble de l’application, et mise à jour des bibliothèques sur lesquelles elle repose.
 
 Aucun compte n’est requis, et tout ce qui quitte votre appareil est chiffré de bout en bout.

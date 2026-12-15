@@ -14,6 +14,7 @@ import { TextArea } from "../components/ui/text-area";
 import { TextField } from "../components/ui/text-field";
 import { useRevealState } from "../hooks/useRevealState";
 import { DetailField, DetailNotes, DetailValue } from "./DetailField";
+import { NameRow } from "./icon";
 import { ToggleRow } from "./toggle-row";
 import type { EntryDetailBodyProps, EntryMode } from "./types";
 
@@ -70,7 +71,9 @@ function SshKeyFields() {
 
 	return (
 		<>
-			<TextField label={t`Name`} type="text" {...register("name")} />
+			<NameRow>
+				<TextField label={t`Name`} type="text" {...register("name")} />
+			</NameRow>
 			<div>
 				<div className="flex items-center justify-between mb-2">
 					<span className="block text-sm">{t`Hosts`}</span>

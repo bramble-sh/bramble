@@ -4,6 +4,7 @@ import { api } from "../platform-api";
 import { sendToOffscreen } from "./offscreen-client";
 import { getAutoLockMinutes } from "./prefs";
 import { clearSession, vaultLocked } from "./session";
+import { CLOSE_DEBOUNCE_MS } from "./view-lock-windows";
 
 // "Immediate" auto-lock (pref.autoLockMinutes < 0): the vault is only unlocked while an
 // extension view is open. Each view (popup, pop-out window, options page) holds a runtime
@@ -20,7 +21,6 @@ import { clearSession, vaultLocked } from "./session";
 // then, so whoever just typed a password isn't asked for it again: the next view to close locks.
 const VIEW_PORT = "tp-view"; // must match view-port.ts (page side)
 const VIEW_FINISHED = "finished"; // must match view-port.ts (page side)
-const CLOSE_DEBOUNCE_MS = 150; // near-instant lock on a real close, minus event jitter
 const POPOUT_GRACE_MS = 8_000; // popup -> detached-window handoff can be slow to reconnect
 
 const openViews = new Set<chrome.runtime.Port>();

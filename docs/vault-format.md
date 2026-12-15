@@ -75,7 +75,9 @@ Keystore on a phone (`vault/slot-mark.ts`, `SlotMarkAdapter`). The mark is the
 SHA-256 of the slots as encoded here, plus the new slots while a write that
 changes them is in progress, and nothing else. Slots never sync (a merge keeps
 the file's own), so every change to them is made on the device that holds the
-mark.
+mark. Security keys that travel ride the synced settings instead, and each
+device writes them into its own slots itself, through the same guarded writes
+([security-key-sync.md](security-key-sync.md)).
 
 - Every read checks the file's slots against the mark. Other slots are refused:
   the unlock screen says the file is older than the last one saved on this

@@ -7,7 +7,7 @@ import {
 	type AccountStatusResponse,
 	formatAccountNumber,
 	parseAccountNumber,
-	type Renewal,
+	type RenewalInput,
 	RenewalSchema,
 } from "@vault/core/src/sync/mailbox/protocol.ts";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -211,6 +211,119 @@ export async function accountStatus(
 	};
 }
 
+export interface AccountSummary {
+	id: string;
+	createdAt: number;
+	paidThrough: number;
+	frozen: boolean;
+}
+
+/** Accounts oldest first, `limit` at a time (at most 100), after the cursor a page returned: ids,
+ * dates and the freeze only, never a key hash. */
+export async function listAccounts(
+	db: Db,
+	after: string | undefined,
+	limit: number,
+): Promise<{ accounts: AccountSummary[]; next: string | null }> {
+	const size = Math.min(Math.max(Math.trunc(limit) || 1, 1), 100);
+	const cursor = after?.match(/^(\d+):([\w-]+)$/);
+	const rows = await db
+		.select({
+			id: accounts.id,
+			createdAt: accounts.createdAt,
+			paidThrough: accounts.paidThrough,
+			frozen: accounts.frozen,
+		})
+		.from(accounts)
+		.where(
+			cursor
+				? sql`(${accounts.createdAt}, ${accounts.id}) > (${Number(cursor[1])}, ${cursor[2]})`
+				: undefined,
+		)
+		.orderBy(accounts.createdAt, accounts.id)
+		.limit(size + 1);
+	const page = rows.slice(0, size);
+	const last = page.at(-1);
+	return {
+		accounts: page,
+		next: rows.length > size && last ? `${last.createdAt}:${last.id}` : null,
+	};
+}
+
+export interface AccountDetail extends AccountSummary {
+	usedBytes: number;
+	mailboxes: number;
+}
+
+/** One account as `listAccounts` shows it, with the bytes it holds and how many mailboxes it pays
+ * for; null for no such account. */
+export async function accountDetail(db: Db, accountId: string): Promise<AccountDetail | null> {
+	const row = await db
+		.select({
+			id: accounts.id,
+			createdAt: accounts.createdAt,
+			paidThrough: accounts.paidThrough,
+			frozen: accounts.frozen,
+		})
+		.from(accounts)
+		.where(eq(accounts.id, accountId))
+		.get();
+	if (!row) return null;
+	const held = await db
+		.select({ n: sql<number>`count(*)` })
+		.from(mailboxes)
+		.where(eq(mailboxes.accountId, accountId))
+		.get();
+	return { ...row, usedBytes: await accountUsedBytes(db, accountId), mailboxes: held?.n ?? 0 };
+}
+
+export interface AccountCounts {
+	accounts: number;
+	active: number;
+	frozen: number;
+	/** Opened in [from, to). */
+	created: number;
+	/** First credited with time in [from, to). */
+	firstPaid: number;
+}
+
+/** Counts only: all accounts, those active and frozen now, and those opened or first paid for in
+ * [from, to). */
+export async function accountCounts(
+	db: Db,
+	from: number,
+	to: number,
+	now: number,
+): Promise<AccountCounts> {
+	const totals = await db
+		.select({
+			accounts: sql<number>`count(*)`,
+			active: sql<number>`coalesce(sum(${accounts.paidThrough} > ${now} and ${accounts.frozen} = 0), 0)`,
+			frozen: sql<number>`coalesce(sum(${accounts.frozen} = 1), 0)`,
+			created: sql<number>`coalesce(sum(${accounts.createdAt} >= ${from} and ${accounts.createdAt} < ${to}), 0)`,
+		})
+		.from(accounts)
+		.get();
+	const firsts = db
+		.select({ first: sql<number>`min(${accountCredits.at})`.as("first") })
+		.from(accountCredits)
+		.where(sql`${accountCredits.days} > 0`)
+		.groupBy(accountCredits.accountId)
+		.as("firsts");
+	const paid = await db
+		.select({ n: sql<number>`count(*)` })
+		.from(firsts)
+		.where(sql`${firsts.first} >= ${from} and ${firsts.first} < ${to}`)
+		.get();
+	return {
+		accounts: totals?.accounts ?? 0,
+		active: totals?.active ?? 0,
+		frozen: totals?.frozen ?? 0,
+		created: totals?.created ?? 0,
+		firstPaid: paid?.n ?? 0,
+	};
+}
+
 /** The paid time and freeze auto-renew charges against, or null for no such account. */
 export async function accountStanding(
 	db: Db,
@@ -230,7 +343,7 @@ export async function accountStanding(
 export async function setRenewal(
 	db: Db,
 	accountId: string,
-	renewal: Renewal | null,
+	renewal: RenewalInput | null,
 ): Promise<void> {
 	const value = renewal === null ? null : JSON.stringify(RenewalSchema.parse(renewal));
 	await db.update(accounts).set({ renewal: value }).where(eq(accounts.id, accountId));

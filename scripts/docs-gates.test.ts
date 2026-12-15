@@ -345,10 +345,15 @@ describe("describeGates", () => {
 const box = (commit: string) =>
 	`---\nconst options = [1, 2];\n---\n\n<ul>\n\t{options.map((o) => <li>{o}</li>)}\n\t<Since commit="${commit}" on="desktop"><li>3</li></Since>\n</ul>\n`;
 
+/** A page whose description and a section wait for a release, as the privacy policy's do. */
+const page = (commit: string) =>
+	`---\nconst description = resolveGates(\`Off by default<Since commit="${commit}">, icons too</Since>.\`, gateStatus);\n---\n\n<Since commit="${commit}" on="chromium firefox"><h2>Icons</h2></Since>\n`;
+
 describe("after a rebase", () => {
 	const DOCS = "docs";
 	const BLOG = "blog";
 	const COMPONENTS = "components";
+	const PAGES = "pages";
 	let repo: string;
 	let base: string;
 	let feature: string;
@@ -376,7 +381,9 @@ describe("after a rebase", () => {
 		writeFileSync(join(repo, BLOG, "post.mdx"), `---\nsince: "${feature}"\n---\n\nNews.`);
 		mkdirSync(join(repo, COMPONENTS));
 		writeFileSync(join(repo, COMPONENTS, "Box.astro"), box(feature));
-		git(repo, "add", DOCS, BLOG, COMPONENTS);
+		mkdirSync(join(repo, PAGES));
+		writeFileSync(join(repo, PAGES, "policy.astro"), page(feature));
+		git(repo, "add", DOCS, BLOG, COMPONENTS, PAGES);
 		git(repo, "commit", "-q", "-m", "docs: the change");
 		git(repo, "checkout", "-q", "upstream");
 		writeFileSync(join(repo, "other"), "x");
@@ -460,5 +467,17 @@ describe("after a rebase", () => {
 			["components/Box.astro"],
 		);
 		assert.equal(readFileSync(join(repo, COMPONENTS, "Box.astro"), "utf8"), box(rebased));
+	});
+
+	it("covers a page that waits for a release, named as one", () => {
+		const head = git(repo, "rev-parse", "HEAD");
+		const push = `refs/heads/main ${head} refs/heads/main ${"0".repeat(40)}\n`;
+		assert.equal(prePush(push, PAGES, repo), 1);
+		const { fixed } = fixGates([PAGES], repo);
+		assert.deepEqual(
+			fixed.map((g) => g.file),
+			["pages/policy.astro"],
+		);
+		assert.equal(readFileSync(join(repo, PAGES, "policy.astro"), "utf8"), page(rebased));
 	});
 });

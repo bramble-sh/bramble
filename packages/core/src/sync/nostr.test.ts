@@ -58,6 +58,14 @@ describe("signal payload crypto", () => {
 		const ct = await encryptSignal(new Uint8Array(32).fill(1), "secret sdp");
 		await expect(decryptSignal(new Uint8Array(32).fill(2), ct)).rejects.toThrow();
 	});
+
+	it("opens a vector computed outside the repo", async () => {
+		// AES-256-GCM under HKDF-SHA256(bytes 0x00..0x1f, empty salt, "bramble/signal-key"), IV a0..ab.
+		const groupKey = new Uint8Array(32).map((_, i) => i);
+		expect(await decryptSignal(groupKey, "oKGio6SlpqeoqaqrbdwA57JzwSZgdpx9zziBjhuRN0jkKtI=")).toBe(
+			"v=0 sdp",
+		);
+	});
 });
 
 describe("event build / verify", () => {

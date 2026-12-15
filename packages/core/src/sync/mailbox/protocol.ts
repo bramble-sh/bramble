@@ -223,8 +223,13 @@ export async function accountKeyOf(number: string): Promise<string> {
 export const RenewalSchema = z.object({
 	months: z.int().min(6).max(36),
 	state: z.enum(["on", "retrying", "needs_card", "stopped"]),
+	/** What renews it: a card saved at Stripe, or the iOS app's App Store subscription
+	 * (docs/mailbox-app-store.md). Absent from billing older than the App Store. */
+	via: z.enum(["card", "app_store"]).default("card"),
 });
 export type Renewal = z.infer<typeof RenewalSchema>;
+/** What billing hands the mailbox: `via` may be left out, for a card. */
+export type RenewalInput = z.input<typeof RenewalSchema>;
 
 export const AccountStatusResponseSchema = z.object({
 	paidThrough: z.int().min(0),

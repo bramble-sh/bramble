@@ -33,6 +33,13 @@ export const APP_STORE_MIRRORS = [
 	// Portugal says "palavra-passe" or "password", not "senha": its own search fields, Brazil's prose.
 	{ appStore: "pt-PT", from: "pt-BR", own: ["name.txt", "subtitle.txt", "keywords.txt"] },
 ];
+// The App Store text of the in-app subscriptions, <appStore>/ like the listing: group.txt (the
+// group's display name) and <product>.name.txt and <product>.description.txt per subscription,
+// where <product> is its id after `app.bramble.mobile.`. `fastlane subscriptions` uploads it.
+export const SUBSCRIPTIONS_DIR = repo("fastlane/subscriptions");
+// Apple's help gives 30 or 35 for a name and 45 or 55 for a description, depending on the page;
+// the lower ones, so either reading passes.
+export const subscriptionLimit = (file) => (file.endsWith(".description.txt") ? 45 : 30);
 // Android store-listing metadata, in fastlane's supply layout: `<root>/fastlane/metadata/android/
 // <locale>/`, which is where every tool that consumes it looks. Locale dirs reuse the iOS
 // `appStore` codes; en-US is hand-authored and the rest are AI-translated from it, see

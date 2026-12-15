@@ -82,6 +82,30 @@ object TrustedBrowsers {
         // so the GPM org.mozilla.firefox entry doesn't cover it. Common on GrapheneOS. Read on-device.
         "org.mozilla.fennec_fdroid" to
             setOf("06:66:53:58:EF:D8:BA:05:BE:23:6A:47:A1:2C:B0:95:8D:7D:75:DD:93:9D:77:C2:B3:1F:53:98:53:7E:BD:C5"),
+        // More browsers absent from GPM, taken from a community-maintained privileged-browsers list
+        // that agrees with the on-device keys above for IronFox and Fennec F-Droid. Not yet read
+        // on-device. IronFox Nightly shares IronFox's key.
+        "org.ironfoxoss.ironfox.nightly" to
+            setOf("C5:E2:91:B5:A5:71:F9:C8:CD:9A:97:99:C2:C9:4E:02:EC:97:03:94:88:93:F2:CA:75:6D:67:B9:42:04:F9:04"),
+        "org.cromite.cromite" to
+            setOf("63:3F:A4:1D:82:11:D6:D0:91:6A:81:9B:89:66:8C:6D:E9:2E:64:23:2D:A6:7F:9D:16:FD:81:C3:B7:E9:23:FF"),
+        "org.calyxos.chromium" to
+            setOf("CB:33:EE:73:84:2F:2F:BD:C3:E3:52:5F:D1:C3:74:07:41:82:6F:33:84:9B:C9:6F:95:4D:76:18:17:D3:00:EB"),
+        "com.iode.firefox" to
+            setOf("C9:96:DA:AB:86:A8:CD:32:53:77:49:A5:EE:1D:C2:F9:84:F2:9D:43:F3:06:7D:2C:0A:54:BF:8B:BF:AB:62:C0"),
+        "io.github.forkmaintainers.iceraven" to
+            setOf("9C:0D:22:37:9F:48:7B:70:A4:F9:F8:BE:C0:17:3C:F9:1A:16:44:F0:8F:93:38:5B:5B:78:2C:E3:76:60:BA:81"),
+        // WebLibre signs stable and alpha alike, with two keys.
+        "eu.weblibre.gecko" to
+            setOf(
+                "BB:2A:97:F5:61:53:35:C9:E5:7C:86:6F:1C:30:ED:4F:D7:D7:BD:DC:BC:BC:06:68:FE:93:A5:79:17:3D:3D:2D",
+                "8F:52:6E:1E:53:D6:BD:4D:FB:F4:F4:B9:3C:2A:91:EC:B5:CB:8D:A5:E1:4A:D9:4C:25:70:E1:E3:C7:13:52:7F",
+            ),
+        "eu.weblibre.gecko.alpha" to
+            setOf(
+                "BB:2A:97:F5:61:53:35:C9:E5:7C:86:6F:1C:30:ED:4F:D7:D7:BD:DC:BC:BC:06:68:FE:93:A5:79:17:3D:3D:2D",
+                "8F:52:6E:1E:53:D6:BD:4D:FB:F4:F4:B9:3C:2A:91:EC:B5:CB:8D:A5:E1:4A:D9:4C:25:70:E1:E3:C7:13:52:7F",
+            ),
     )
 
     // Privileged callers that are not browsers, trusted for a passkey request's origin only, never

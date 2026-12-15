@@ -295,11 +295,15 @@ describe("cards", () => {
 				item({
 					category: "creditcard",
 					template_type: "creditcard.default",
-					fields: [field("ccType", "Type", "JCB"), field("ccNumber", "Number", "3530111333300000")],
+					fields: [
+						field("ccType", "Type", "Corporate"),
+						field("ccNumber", "Number", "3530111333300000"),
+					],
 				}),
 			]),
 		);
-		expect(fields(entry)).toEqual({ Type: "JCB" });
+		expect(fields(entry)).toEqual({ Type: "Corporate" });
+		expect(entry.brand).toBe("JCB");
 	});
 
 	it("reads a four-digit expiry year", () => {

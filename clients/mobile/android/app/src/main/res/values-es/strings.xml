@@ -1,6 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="af_unlock_title">Introduzca su contraseña maestra para desbloquear su caja fuerte</string>
+    <string name="af_unlock_subtitle">Desbloquee su caja fuerte para continuar</string>
+    <string name="af_vault_switch">%1$s, elegir una caja fuerte diferente</string>
+    <string name="af_vault_label">Caja fuerte: %1$s</string>
     <string name="af_unlock_biometrics">Desbloquear con biometría</string>
     <string name="af_master_password">Contraseña maestra</string>
     <string name="af_unlock_vault">Desbloquear caja fuerte</string>

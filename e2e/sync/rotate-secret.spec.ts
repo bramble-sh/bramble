@@ -13,9 +13,12 @@ import {
 	type Peer,
 	PW,
 	pairWithPhone,
+	phoneEvents,
+	relayFanout,
 	reopenMobile,
 	test,
 	useLocalRelay,
+	wireMark,
 } from "./fixtures";
 
 // Settings > Security > Rotate secret, with the devices it leaves behind (docs/vault-key-rotation.md).
@@ -83,11 +86,19 @@ test("a device cut off by a rotation pairs again and keeps what it changed", asy
 	await back(popup);
 	await addLogin(popup, "Laptop after rotation");
 
-	// Nothing passes either way now, in a phone that still thinks it is in the group.
+	// Nothing passes either way now, in a phone that still thinks it is in the group: what it says
+	// on the relay reaches no one, so no one can answer it either.
 	await reopenMobile(mobile);
+	const mark = await wireMark(mobile.page);
 	await unlock(mobile.page, PW);
 	await addLogin(mobile.page, "Phone after rotation");
-	await mobile.page.waitForTimeout(10_000);
+	await expect
+		.poll(async () => {
+			const sent = await phoneEvents(mobile.page, mark);
+			const heard = await Promise.all(sent.map(relayFanout));
+			return sent.length > 0 && heard.every((n) => n !== null) ? heard.every((n) => n === 0) : null;
+		})
+		.toBe(true);
 	await expect(mobile.page.getByText("Laptop after rotation")).toBeHidden();
 	await expect(popup.getByText("Phone after rotation")).toBeHidden();
 

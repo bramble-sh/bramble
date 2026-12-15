@@ -50,6 +50,24 @@ function withSlotLimit(blob: VaultBlob): VaultBlob {
 	return blob;
 }
 
+/**
+ * A way back in on this device that doesn't itself need Bramble unlocked, and is known to work
+ * here: the password, or a key that isn't held by Bramble Desktop and isn't a key from another
+ * device that has never unlocked here (`untried`).
+ */
+export function hasTriedWayIn(
+	blob: VaultBlob,
+	labels: Record<string, StoredKeyLabel>,
+	toB64: (b: Uint8Array) => string,
+): boolean {
+	return blob.slots.some((slot) => {
+		if (slot.kind === SLOT_KIND_PASSWORD) return true;
+		if (slot.kind !== SLOT_KIND_WEBAUTHN) return false;
+		const key = slot as WebauthnSlot;
+		return !isHeldByBramble(key.credentialId) && !labels[toB64(key.slotId)]?.untried;
+	});
+}
+
 /** Find the registered slot the user tapped, by matching the authenticator `rawId`. */
 export function matchSlotByCredentialId(
 	slots: WebauthnSlot[],
@@ -69,6 +87,15 @@ export interface StoredKeyLabel {
 	 * a different secret without it, so unlock asks the same way. Absent on labels written before
 	 * this was recorded. See docs/security-keys-desktop-firefox.md, "Keys use their PIN". */
 	uv?: boolean;
+	/** The rpID the key was added under. Absent on labels from before it was recorded; see
+	 * `slotRpId`. */
+	rpId?: string;
+	/** A roaming authenticator answered and nothing backs the credential up, so the slot can travel
+	 * to the vault's other devices. Absent until known. See docs/security-key-sync.md. */
+	roaming?: boolean;
+	/** The key came from another device and hasn't unlocked here yet, so it doesn't count as this
+	 * device's way in: nothing has shown its secret comes out the same here. Cleared by an unlock. */
+	untried?: true;
 }
 
 export interface WebauthnKeyMeta {
@@ -81,6 +108,17 @@ export interface WebauthnKeyMeta {
 	heldByBramble?: true;
 	/** As recorded on its label; absent when unknown. */
 	uv?: boolean;
+	/** It unlocks on every device of the sync group (docs/security-key-sync.md). */
+	travels?: true;
+	/** Added on another device: its roster id, and what it called itself then. */
+	addedBy?: string;
+	addedOn?: string;
+	/** Removed on another device, but kept here as this device's last way in. */
+	keptHere?: true;
+	/** A Chrome security key from before the shared rpID: it unlocks in Chrome only. */
+	browserOnly?: true;
+	/** From another device, and not yet used to unlock here (StoredKeyLabel.untried). */
+	untried?: true;
 }
 
 /**
@@ -110,6 +148,7 @@ export function describeWebauthnKeys(
 				? { heldByBramble: true as const }
 				: {}),
 			...(meta?.uv === undefined ? {} : { uv: meta.uv }),
+			...(meta?.untried ? { untried: true as const } : {}),
 		};
 	});
 }

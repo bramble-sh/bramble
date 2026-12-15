@@ -28,7 +28,7 @@ export function SetupHeader({ mode, mobile, adding, onCancel }: SetupHeaderProps
 	return (
 		<div className="px-5 mb-4 text-center">
 			{/* The first vault's setup opens on the mark; one more is a form like any other. */}
-			{!adding && <BrambleGlyph className="w-14 h-14 text-foreground mt-2 mb-3 inline-block" />}
+			{!adding && <BrambleGlyph className="w-14 h-14 text-tint-ink mt-2 mb-3 inline-block" />}
 			<div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
 				<div className="justify-self-start">
 					{onCancel && (

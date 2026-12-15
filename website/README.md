@@ -108,9 +108,12 @@ next to the old, and name the commit the change landed in:
 - A blog post with `draft: true` shows in `pnpm dev` only.
 - A blog post about a change takes the same `since` and `sinceOn`. It shows in `astro dev` only
   until the release, then publishes dated by that release.
-- A component in `src/components/` can wrap markup in `<Since>` and `<Until>` too, as the download
-  box does for an install a release hasn't published yet. `pnpm docs:gates` reads those files as
-  text, so don't write a gate's tag name in a comment there.
+- A component in `src/components/` or a page in `src/pages/` can wrap markup in `<Since>` and
+  `<Until>` too, as the download box does for an install a release hasn't published yet.
+  `pnpm docs:gates` reads those files as text, so don't write a gate's tag name in a comment there.
+- The privacy policy gates its text the same way. Its description goes through `resolveGates`, and
+  its effective date moves to the release that switches a gate (`changedOn`), so the policy is
+  dated by the change.
 
 Released means a release tag (`1.41.0-chromium`, `0.20.0-desktop`, `1.27.0-build...-ios`)
 contains the commit, so there is no list to keep. Every finished release workflow redeploys the

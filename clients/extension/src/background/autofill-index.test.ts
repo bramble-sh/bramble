@@ -1,3 +1,4 @@
+import { DEV_FLAGS_KEY } from "@core/dev-flags";
 import type { Entry } from "@core/hooks/useVault";
 import { toAutofillIndex } from "@core/vault/autofill-index";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -1017,5 +1018,96 @@ describe("identities", () => {
 			pageSender("checkout.shop.example", 22),
 		);
 		expect(after.resp.data.carriedIdentityId).toBeUndefined();
+	});
+});
+
+describe("built-in icons on the rows (docs/entry-icons.md)", () => {
+	const ICONS = [
+		{
+			type: "login",
+			id: "gh",
+			hostnames: ["github.com"],
+			name: "GitHub",
+			username: "u",
+			password: "p",
+			totp: "JBSWY3DPEHPK3PXP",
+		},
+		{
+			type: "login",
+			id: "own",
+			hostnames: ["git.example.com"],
+			name: "Own",
+			username: "u",
+			password: "p",
+		},
+		{
+			type: "card",
+			id: "visa",
+			name: "Personal",
+			cardholderName: "",
+			number: "4111111111111111",
+			expMonth: "",
+			expYear: "",
+			cvv: "",
+		},
+		{
+			type: "card",
+			id: "other",
+			name: "Airline",
+			cardholderName: "",
+			number: "135410014004955",
+			expMonth: "",
+			expYear: "",
+			cvv: "",
+		},
+	];
+
+	type Rows = Record<string, { id: string; icon?: Record<string, string> }[]>;
+
+	async function ask(bg: Awaited<ReturnType<typeof loadBackground>>, origin: string) {
+		const { resp } = await bg.send(
+			{ type: "AUTOFILL_QUERY", hasLogin: true, hasOtp: true, hasCard: true },
+			{ origin, url: `${origin}/`, tab: { id: 3, windowId: 1, url: `${origin}/` }, frameId: 0 },
+		);
+		return resp.data as Rows;
+	}
+
+	/** The entryIcons flag ships off; the flags panel's stored override turns it on here. */
+	async function query(origin: string, entryIcons = true) {
+		const bg = await loadBackground({
+			sessionSeed: { [VEK_KEY]: "SEED" },
+			localSeed: { [DEV_FLAGS_KEY]: { entryIcons } },
+		});
+		await setAutofillIndex(bg, ICONS);
+		return ask(bg, origin);
+	}
+
+	it("gives a login its site's icon, its code row too, and a card its network's", async () => {
+		const data = await query("https://github.com");
+		const gh = data.logins?.find((l) => l.id === "gh");
+		expect(gh?.icon?.["--si-img"]).toMatch(/sprite/);
+		expect(gh?.icon?.["--si-dark-img"]).toMatch(/sprite-dark/);
+		expect(data.otps?.find((l) => l.id === "gh")?.icon).toEqual(gh?.icon);
+		expect(data.cards?.find((c) => c.id === "visa")?.icon?.["--si-pos"]).toBeTruthy();
+	});
+
+	it("leaves the icon off where the pack has none", async () => {
+		const own = (await query("https://git.example.com")).logins?.find((l) => l.id === "own");
+		expect(own).toBeDefined();
+		expect(own && "icon" in own).toBe(false);
+		const cards = (await query("https://shop.example.com")).cards;
+		expect(cards?.find((c) => c.id === "other")).not.toHaveProperty("icon");
+	});
+
+	it("leaves every icon off while the entryIcons flag is, and follows the panel", async () => {
+		const data = await query("https://github.com", false);
+		expect(data.logins?.find((l) => l.id === "gh")).not.toHaveProperty("icon");
+		expect(data.cards?.find((c) => c.id === "visa")).not.toHaveProperty("icon");
+
+		const bg = await loadBackground({ sessionSeed: { [VEK_KEY]: "SEED" } });
+		await setAutofillIndex(bg, ICONS);
+		expect((await ask(bg, "https://github.com")).logins?.[0]).not.toHaveProperty("icon");
+		await bg.chrome.storage.local.set({ [DEV_FLAGS_KEY]: { entryIcons: true } });
+		expect((await ask(bg, "https://github.com")).logins?.[0]?.icon).toBeDefined();
 	});
 });

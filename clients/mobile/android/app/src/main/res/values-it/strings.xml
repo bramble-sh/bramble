@@ -1,6 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="af_unlock_title">Inserisci la password principale per sbloccare il tuo caveau</string>
+    <string name="af_unlock_subtitle">Sblocca il tuo caveau per continuare</string>
+    <string name="af_vault_switch">%1$s, scegli un altro caveau</string>
+    <string name="af_vault_label">Caveau: %1$s</string>
     <string name="af_unlock_biometrics">Sblocca con i biometrici</string>
     <string name="af_master_password">Password principale</string>
     <string name="af_unlock_vault">Sblocca il caveau</string>

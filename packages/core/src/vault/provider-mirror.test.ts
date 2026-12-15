@@ -97,4 +97,75 @@ describe("buildProviderMirror", () => {
 		const phone = buildProviderMirror([login(), unlock], { quickType: false });
 		expect(phone.passkeys).toEqual([]);
 	});
+
+	describe("for iOS Insert", () => {
+		it("carries a login's custom fields by their names, and none when it has none", () => {
+			const m = buildProviderMirror(
+				[
+					login({
+						customFields: [
+							{ key: "PIN", value: "1234" },
+							{ key: "Empty", value: " " },
+						],
+					} as Partial<IndexEntry>),
+					login({ id: "e2" }),
+				],
+				{ quickType: false },
+			);
+			expect(m.credentials[0]?.fields).toEqual([{ key: "custom", value: "1234", label: "PIN" }]);
+			expect(m.credentials[1]).not.toHaveProperty("fields");
+		});
+
+		it("lists a card's values, its expiry as MM/YY, and leaves out what is blank", () => {
+			const card = {
+				type: "card",
+				id: "c1",
+				name: "Visa",
+				cardholderName: "Ada Lovelace",
+				number: "4111111111111111",
+				expMonth: "4",
+				expYear: "2029",
+				cvv: "",
+			} as IndexEntry;
+			expect(buildProviderMirror([card], { quickType: false }).items).toEqual([
+				{
+					recordId: "c1",
+					kind: "card",
+					name: "Visa",
+					fields: [
+						{ key: "cardholder", value: "Ada Lovelace" },
+						{ key: "number", value: "4111111111111111" },
+						{ key: "expiry", value: "04/29" },
+					],
+				},
+			]);
+		});
+
+		it("lists an identity's name whole and its street on one line", () => {
+			const person = {
+				type: "identity",
+				id: "i1",
+				name: "Me",
+				person: { first: "Ada", last: "Lovelace" },
+				email: "ada@example.com",
+				address: { street: "12 Main St\nApt 4", city: "London", country: "GB" },
+				birthday: "1815-12-10",
+			} as IndexEntry;
+			const [item] = buildProviderMirror([person], { quickType: false }).items;
+			expect(item?.kind).toBe("identity");
+			expect(item?.fields).toEqual([
+				{ key: "name", value: "Ada Lovelace" },
+				{ key: "email", value: "ada@example.com" },
+				{ key: "street", value: "12 Main St, Apt 4" },
+				{ key: "city", value: "London" },
+				{ key: "country", value: "GB" },
+				{ key: "birthday", value: "1815-12-10" },
+			]);
+		});
+
+		it("leaves out an item with nothing to insert, and never lists a login as one", () => {
+			const empty = { type: "identity", id: "i2", name: "Blank" } as IndexEntry;
+			expect(buildProviderMirror([empty, login()], { quickType: false }).items).toEqual([]);
+		});
+	});
 });

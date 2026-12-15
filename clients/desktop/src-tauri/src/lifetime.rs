@@ -190,6 +190,9 @@ pub fn install_tray(app: &AppHandle) -> tauri::Result<()> {
     // the pixels are pure black, so on a dark Plasma panel the icon is a black smudge. Off macOS
     // the shape is therefore drawn in whichever of the two variants the theme calls for, and
     // `set_tray_theme` swaps it when the theme changes.
+    #[cfg(windows)]
+    let dark = taskbar_dark();
+    #[cfg(not(windows))]
     let dark = remembered_dark(app);
     match Image::from_bytes(tray_icon_bytes(dark)) {
         Ok(icon) => {
@@ -209,7 +212,75 @@ pub fn install_tray(app: &AppHandle) -> tauri::Result<()> {
     }
 
     builder.build(app)?;
+    #[cfg(windows)]
+    watch_taskbar(app.clone());
     Ok(())
+}
+
+/// Where Windows keeps the taskbar's light or dark setting.
+#[cfg(windows)]
+const PERSONALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+
+/// Whether the Windows taskbar is dark.
+///
+/// Windows colours the taskbar from its own setting, separate from the apps' one and from
+/// Bramble's, so a white icon for a dark Bramble sat almost invisible on a light taskbar. A
+/// Windows too old to have the value has a dark taskbar.
+#[cfg(windows)]
+fn taskbar_dark() -> bool {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(PERSONALIZE)
+        .and_then(|key| key.get_value::<u32, _>("SystemUsesLightTheme"))
+        .map_or(true, |light| light == 0)
+}
+
+/// Repaint the tray whenever the taskbar's setting changes, waiting on the registry rather than
+/// polling it.
+#[cfg(windows)]
+fn watch_taskbar(app: AppHandle) {
+    use windows::Win32::System::Registry::{
+        RegNotifyChangeKeyValue, HKEY, REG_NOTIFY_CHANGE_LAST_SET,
+    };
+    use winreg::{
+        enums::{HKEY_CURRENT_USER, KEY_NOTIFY, KEY_READ},
+        RegKey,
+    };
+
+    let spawned = std::thread::Builder::new()
+        .name("tray-taskbar-theme".into())
+        .spawn(move || {
+            let key = match RegKey::predef(HKEY_CURRENT_USER)
+                .open_subkey_with_flags(PERSONALIZE, KEY_NOTIFY | KEY_READ)
+            {
+                Ok(key) => key,
+                Err(e) => {
+                    log::warn!("taskbar theme not watched: {e}");
+                    return;
+                }
+            };
+            loop {
+                // Blocks until a value under the key is written. Each wait is armed again before
+                // the value is read, so a change made while repainting is not missed.
+                let status = unsafe {
+                    RegNotifyChangeKeyValue(
+                        HKEY(key.raw_handle()),
+                        false,
+                        REG_NOTIFY_CHANGE_LAST_SET,
+                        None,
+                        false,
+                    )
+                };
+                if status.is_err() {
+                    log::warn!("taskbar theme no longer watched: {status:?}");
+                    return;
+                }
+                set_tray_theme(&app, taskbar_dark());
+            }
+        });
+    if let Err(e) = spawned {
+        log::warn!("taskbar theme not watched: {e}");
+    }
 }
 
 /// Where the tray's last colour is kept. A launch with no window to report the theme, which on
@@ -224,10 +295,12 @@ fn tray_applied() -> std::sync::MutexGuard<'static, Option<bool>> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+#[cfg(not(windows))]
 fn remembered_dark(app: &AppHandle) -> bool {
     !cfg!(target_os = "macos") && crate::storage::data_dir(app).is_ok_and(|root| stored_dark(&root))
 }
 
+#[cfg_attr(windows, allow(dead_code))]
 fn stored_dark(root: &std::path::Path) -> bool {
     crate::storage::ops::get_meta(root, TRAY_DARK_PREF)
         .ok()
@@ -255,9 +328,12 @@ fn tray_icon_bytes(dark_theme: bool) -> &'static [u8] {
 /// round trip and would then disagree with the app whenever those two differ.
 ///
 /// A no-op on macOS, which does its own inverting from the template and would only be made worse
-/// by being told what to do.
-#[cfg_attr(target_os = "macos", allow(unused_variables))]
+/// by being told what to do. On Windows the taskbar's own setting decides, whatever the app says
+/// (see `taskbar_dark`).
+#[cfg_attr(any(target_os = "macos", windows), allow(unused_variables))]
 pub fn set_tray_theme(app: &AppHandle, dark_theme: bool) {
+    #[cfg(windows)]
+    let dark_theme = taskbar_dark();
     #[cfg(not(target_os = "macos"))]
     {
         // Repainting is not free on Linux. Under libayatana the icon cannot be handed over as

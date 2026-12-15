@@ -7,6 +7,8 @@
 import type { AutofillAdapter } from "../adapters/autofill";
 import type { CryptoAdapter } from "../adapters/crypto";
 import type { StorageAdapter } from "../adapters/storage";
+import { type IconResult, iconFetchSite } from "../entry-icons/fetch-queue";
+import type { EntryIcon } from "../entry-icons/saved";
 import type { BreachResult, Entry, EntryData } from "../hooks/useVault";
 import type {
 	Causal,
@@ -193,6 +195,12 @@ export interface EntryMutations {
 	 * data. A result is skipped when its login is gone or no longer has the password it checked.
 	 */
 	setBreaches(current: VaultEntries, results: readonly BreachResult[]): Promise<VaultEntries>;
+	/**
+	 * Save fetched icons in one write. Unlike breach results these sync, so each is an edit, with
+	 * `updatedAt` left alone as for tags. A result is skipped when its login is gone, is now for
+	 * another site, or has an icon the user chose.
+	 */
+	setIcons(current: VaultEntries, results: readonly IconResult[]): Promise<VaultEntries>;
 	/**
 	 * Write one vault-scoped setting, stamped from this device's clock.
 	 *
@@ -871,6 +879,10 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 
 		setSetting: async (current, key, value) => {
 			const c = await clock();
+			// After the value it replaces, whatever this device's clock says (a key's removal after its
+			// add from a device whose clock is ahead).
+			const replaced = current.settings?.[key];
+			if (replaced) c.witness(replaced.hlc);
 			const settings: SyncedSettings = { ...current.settings, [key]: { hlc: c.send(), value } };
 			// Entries are untouched, so this rides the same single-write persist as any mutation
 			// rather than opening a second writer onto the blob.
@@ -899,6 +911,34 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 				return { ...e, breach: result.breach };
 			});
 			return changed ? persist({ ...current, entries }) : current;
+		},
+
+		setIcons: async (current, results) => {
+			const byId = new Map(results.map((r) => [r.id, r]));
+			const changed = new Map<string, EntryIcon | undefined>();
+			for (const entry of current.entries) {
+				const result = byId.get(entry.id);
+				if (!result || iconFetchSite(entry) !== result.site) continue;
+				const icon: EntryIcon | undefined = result.icon
+					? { source: "fetched", ...result.icon }
+					: undefined;
+				if (JSON.stringify(entry.icon) !== JSON.stringify(icon)) changed.set(entry.id, icon);
+			}
+			if (changed.size === 0) return current;
+			const c = await clock();
+			const stamps = new Map(current.stamps);
+			const causal = new Map(current.causal);
+			const entries = current.entries.map((entry) => {
+				if (!changed.has(entry.id)) return entry;
+				const version = editVersion(current, entry.id, c.send());
+				stamps.set(entry.id, version.hlc);
+				causal.set(entry.id, version.causal);
+				const icon = changed.get(entry.id);
+				const { icon: _icon, ...rest } = entry;
+				const next = icon === undefined ? (rest as Entry) : { ...entry, icon };
+				return withPartStamps(next, priorOf(current, entry.id), version.hlc);
+			});
+			return persist({ ...current, entries, stamps, causal });
 		},
 
 		// Write a tombstone so the delete survives a merge instead of being re-added

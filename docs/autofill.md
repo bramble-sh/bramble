@@ -301,7 +301,8 @@ Bramble behavior of its own: Enter is the form's submit unless the open menu's h
 takes it, and the mark is the quiet mode's only affordance. A locked vault is
 the
 one branch: the mark opens the unlock pop-out directly instead of drawing the locked row, which is
-the focus-mode path. `pointer-events: none`
+the focus-mode path. On WebKit it opens the toolbar popup instead, where a key can unlock
+(docs/security-keys.md). `pointer-events: none`
 on the host and `auto` on the button keeps the rest of the field clickable.
 
 The mark's size follows the field (`markMetrics` in `content/mark.ts`): the icon is 58% of the
@@ -1018,8 +1019,8 @@ apply the page's CSP to them, and the Firefox that `e2e/firefox/driver.mjs` star
 for no reason found, so neither reproduces it. `e2e/extension/page-csp-styles.spec.ts` checks the
 mark and the save card under that CSP in Chromium.
 
-The iframe holds **no secrets**. It receives only summaries (name + masked
-secondary) over `postMessage` and reports the user's pick back; the fill still
+The iframe holds **no secrets**. It receives only summaries (name, masked
+secondary and the entry's built-in icon, see [entry-icons.md](entry-icons.md)) over `postMessage` and reports the user's pick back; the fill still
 happens in the content script against the real page inputs, and the background
 returns secrets only to the initiating content script's original request.
 

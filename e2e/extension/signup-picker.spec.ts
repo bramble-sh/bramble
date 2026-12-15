@@ -2,11 +2,13 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
 	configureAliasProvider,
+	contentScriptCaughtUp,
 	createVault,
 	lock,
 	openPopup,
 	seedExampleLogin,
 	waitOutPickerClickGuard,
+	watchContentScript,
 } from "./helpers";
 
 // What the picker offers on a form that CREATES a credential rather than fills one. The user is
@@ -140,10 +142,12 @@ async function expectPickerOn(page: Page, field: string): Promise<void> {
 	}).toPass({ timeout: 20_000 });
 }
 
-/** Click `field` and assert nothing mounts, outliving the iframe readiness fallback (~700ms). */
+/** Click `field` and assert nothing mounts, once the content script has the answer to whatever
+ *  the click asked: a picker it called for would be up by then. */
 async function expectNoPickerOn(page: Page, field: string): Promise<void> {
+	await expect(() => watchContentScript(page)).toPass();
 	await page.locator(field).click();
-	await page.waitForTimeout(1500);
+	await contentScriptCaughtUp(page);
 	await expect(page.locator(HOST)).not.toBeAttached();
 }
 

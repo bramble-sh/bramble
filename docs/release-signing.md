@@ -458,7 +458,8 @@ pnpm run release ios 1.2.0           # from GitHub: dispatch, approve, done (see
 pnpm run release ios 1.2.0 --local   # builds here: one touch to decrypt the key, then TestFlight
 ```
 
-`fastlane beta` and `fastlane metadata` both go through the same unlock, so each is one touch.
+`fastlane beta`, `fastlane metadata` and `fastlane subscriptions` all go through the same unlock, so
+each is one touch.
 App Store submission stays manual in App Store Connect either way.
 
 ### Releasing from a runner

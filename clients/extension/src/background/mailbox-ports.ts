@@ -21,7 +21,8 @@ import { encodeRoster } from "@core/sync/roster";
 import type { RosterJudgement } from "@core/sync/transport/roster-sync";
 import { idbBlobStore } from "../files/idb";
 import { extensionStorage } from "../storage";
-import { getStoredGroup, getStoredSigningKey, type SigningKeypair } from "../sync/sync-config";
+import { getStoredGroup } from "../sync/sync-config";
+import { openSyncKey, syncPublicKey } from "./device-keys";
 import { hostBlobMover } from "./host-http";
 import { sendToOffscreen } from "./offscreen-client";
 import {
@@ -45,7 +46,8 @@ async function host<T>(message: {
 	return res.data as T;
 }
 
-export function mailboxCryptoPort(vaultId: string, signing: SigningKeypair): MailboxCryptoPort {
+/** `sigKey`: the roster key it signs as, so an engine built for one identity never signs as another. */
+export function mailboxCryptoPort(vaultId: string, sigKey: string): MailboxCryptoPort {
 	return {
 		mailboxId: (groupKeyB64) =>
 			host({ type: "CRYPTO_MAILBOX_ID", vaultId, payload: { groupKeyB64 } }),
@@ -53,8 +55,14 @@ export function mailboxCryptoPort(vaultId: string, signing: SigningKeypair): Mai
 			host({ type: "CRYPTO_MAILBOX_SEAL", vaultId, payload: { groupKeyB64, aad, plaintext } }),
 		mailboxOpen: (groupKeyB64, aad, sealedB64) =>
 			host({ type: "CRYPTO_MAILBOX_OPEN", vaultId, payload: { groupKeyB64, aad, sealedB64 } }),
-		sign: (message) =>
-			host({ type: "SYNC_ROSTER_SIGN", payload: { secretB64: signing.secretKey, message } }),
+		sign: async (message) => {
+			// Opened per signature: the key stays sealed under the vault's key in between.
+			const key = await openSyncKey("signing", vaultId);
+			if (key.status !== "open" || key.publicKey !== sigKey) {
+				throw new Error("this device's signing key can't be read");
+			}
+			return host({ type: "SYNC_ROSTER_SIGN", payload: { secretB64: key.secret, message } });
+		},
 		verify: async (publicB64, message, sigB64) => {
 			// Only the host's answer is a verdict. A host that cannot answer rejects, so the round
 			// retries rather than quarantining a good message as forged.
@@ -70,9 +78,11 @@ export function mailboxCryptoPort(vaultId: string, signing: SigningKeypair): Mai
 /** Which group and roster key an engine speaks for; null when the vault has no group or key. An
  * engine built for one identity must never run for another. */
 export async function mailboxIdentity(vaultId: string): Promise<string | null> {
-	const ctx = { vaultId };
-	const [group, signing] = await Promise.all([getStoredGroup(ctx), getStoredSigningKey(ctx)]);
-	return group && signing ? `${group.groupKey}|${signing.publicKey}` : null;
+	const [group, sigKey] = await Promise.all([
+		getStoredGroup({ vaultId }),
+		syncPublicKey("signing", vaultId),
+	]);
+	return group && sigKey ? `${group.groupKey}|${sigKey}` : null;
 }
 
 /** The vault as the mailbox reads and merges it. Its merges queue behind P2P's. */
@@ -129,15 +139,17 @@ export async function buildMailboxEngine(
 	server: MailboxServer,
 	current: () => boolean,
 ): Promise<MailboxEngine | null> {
-	const ctx = { vaultId };
-	const [group, signing] = await Promise.all([getStoredGroup(ctx), getStoredSigningKey(ctx)]);
-	if (!group || !signing) return null;
-	const keys = mailboxCryptoPort(vaultId, signing);
+	const [group, sigKey] = await Promise.all([
+		getStoredGroup({ vaultId }),
+		syncPublicKey("signing", vaultId),
+	]);
+	if (!group || !sigKey) return null;
+	const keys = mailboxCryptoPort(vaultId, sigKey);
 	const mailboxId = await keys.mailboxId(group.groupKey);
 	const api = mailboxApi({
 		http: fetchTransport,
 		server,
-		signer: { sigKey: signing.publicKey, sign: keys.sign },
+		signer: { sigKey, sign: keys.sign },
 		mailboxId,
 	});
 	const store = idbBlobStore(vaultId);
@@ -148,7 +160,7 @@ export async function buildMailboxEngine(
 		vault: mailboxVaultPort(vaultId, current),
 		blobs: { store, mover: hostBlobMover(vaultId, store) },
 		groupKeyB64: group.groupKey,
-		sigKey: signing.publicKey,
+		sigKey,
 		state: metaStateStore(extensionStorage, mailboxStateKey(vaultId, mailboxId), random),
 		random,
 	});

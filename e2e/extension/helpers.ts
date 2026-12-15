@@ -4,16 +4,25 @@ import {
 	type CDPSession,
 	expect,
 	type Frame,
+	type JSHandle,
 	type Locator,
 	type Page,
 	type Worker,
 } from "@playwright/test";
+import { CLOSE_DEBOUNCE_MS } from "../../clients/extension/src/background/view-lock-windows";
+import {
+	ARM_POLL_MS,
+	ARM_WINDOW_MS,
+	SPA_SUBMIT_WINDOW_MS,
+} from "../../clients/extension/src/content/capture-windows";
+import { EARLY_CLICK_MS } from "../../clients/extension/src/content/legibility";
 import {
 	endPaddingInUse,
 	markBaseInset,
 	markMetrics,
 	reservedAtEnd,
 } from "../../clients/extension/src/content/mark";
+import { VOUCH_DELAY_MS } from "../../clients/extension/src/content/visibility-vouch";
 
 export const optionsUrl = (id: string) => `chrome-extension://${id}/options.html`;
 export const popupUrl = (id: string) => `chrome-extension://${id}/popup.html`;
@@ -34,11 +43,177 @@ export const STRONG_PW = "Zx9-mQ2-vLp7-wK4-tR8";
  * Create the first vault through the full-tab options setup flow (which the popup's "Create your
  * vault" opens). Leaves the vault created and unlocked. Pass through the recovery-code screen.
  */
-/** The picker drops clicks in its first 500 ms on screen, after it moves, and (Chromium) in the
- *  500 ms after the browser first sees it fully drawn, once its open animation ends, since a page
- *  could put it under a click already in flight. Wait that out before clicking a row. */
-export async function waitOutPickerClickGuard(page: Page): Promise<void> {
-	await page.waitForTimeout(1100);
+/** Where the browser's visibility check looks at Bramble's page UI: the picker frame's document, or
+ *  the host of a picker or card drawn into the page. */
+export type VouchTarget = Frame | Locator;
+
+/** Resolves once the browser has seen `target` fully visible (or, `visible: false`, covered, faded
+ *  or clipped), through the same check, with the same options, as the extension's own observer.
+ *  A new observer's first report can say visible while a reopened menu is still animating in, and
+ *  correct itself at once, so a view counts once it has held for one of the browser's report
+ *  periods without a report against it. */
+export async function browserSees(target: VouchTarget, visible: boolean): Promise<void> {
+	const el = isFrame(target) ? target.locator("body") : target;
+	await el.evaluate(
+		(node, [want, delay]) =>
+			new Promise<void>((resolve, reject) => {
+				let held: ReturnType<typeof setTimeout> | undefined;
+				const io = new IntersectionObserver(
+					(entries) => {
+						const last = entries[entries.length - 1] as IntersectionObserverEntry & {
+							isVisible?: boolean;
+						};
+						clearTimeout(held);
+						if (last?.isVisible !== want) return;
+						held = setTimeout(() => {
+							io.disconnect();
+							clearTimeout(giveUp);
+							resolve();
+						}, delay);
+					},
+					{ threshold: [0], trackVisibility: true, delay } as IntersectionObserverInit,
+				);
+				io.observe(node);
+				const giveUp = setTimeout(() => {
+					io.disconnect();
+					reject(new Error(`the browser never saw it ${want ? "visible" : "covered"}`));
+				}, 10_000);
+			}),
+		[visible, VOUCH_DELAY_MS] as const,
+	);
+}
+
+function isFrame(target: VouchTarget): target is Frame {
+	return "childFrames" in target;
+}
+
+/** How long the extension can take to notice a change the test has seen: its visibility observer
+ *  reports at most every VOUCH_DELAY_MS and the card measures itself once a frame, and a slow
+ *  runner's frames and the task that delivers the report take up to that again. */
+const NOTICE_MS = 2 * VOUCH_DELAY_MS;
+
+/** Resolves once the extension, not just the browser, has seen `target` visible or covered. */
+export async function extensionSees(target: VouchTarget, visible: boolean): Promise<void> {
+	await browserSees(target, visible);
+	await target.page().waitForTimeout(NOTICE_MS);
+}
+
+/** The picker once it is on screen: its frame, or the shadow menu's host where the frame is
+ *  blocked. A frame warmed for the next open stays hidden, and isn't it. */
+async function shownPicker(page: Page): Promise<VouchTarget> {
+	const find = async (): Promise<VouchTarget | null> => {
+		for (const frame of page.frames()) {
+			if (!frame.url().includes("autofill-ui.html")) continue;
+			const owner = await frame.frameElement().catch(() => null);
+			if (owner && (await owner.isVisible())) return frame;
+		}
+		for (const frame of page.frames()) {
+			const host = frame.locator("#bramble-autofill-dropdown");
+			if (await host.isVisible()) return host;
+		}
+		return null;
+	};
+	let shown: VouchTarget | null = null;
+	await expect
+		.poll(
+			async () => {
+				shown = await find();
+				return shown !== null;
+			},
+			{ message: "no picker on screen" },
+		)
+		.toBe(true);
+	return shown!;
+}
+
+/** Resolves after `count` animation frames in `target`'s document. The extension's own per-frame
+ *  work there (the picker's tracking, the card's watch) has run at least `count - 1` times since. */
+export async function framesPass(target: Page | Frame, count = 2): Promise<void> {
+	await target.evaluate(
+		(n) =>
+			new Promise<void>((resolve) => {
+				const step = (left: number) =>
+					left === 0 ? resolve() : requestAnimationFrame(() => step(left - 1));
+				step(n);
+			}),
+		count,
+	);
+}
+
+/** Resolves once `ms` of `target`'s frame clock has passed, and a frame more: the extension's
+ *  checks that run every `ms` of frames there have each run since. */
+export async function framesFor(target: Page | Frame, ms: number): Promise<void> {
+	await target.evaluate(
+		(span) =>
+			new Promise<void>((resolve) => {
+				let start = -1;
+				const tick = (now: number) => {
+					if (start < 0) start = now;
+					if (now - start >= span) requestAnimationFrame(() => resolve());
+					else requestAnimationFrame(tick);
+				};
+				requestAnimationFrame(tick);
+			}),
+		ms,
+	);
+}
+
+/** Resolves with the window's scroll offset once it has held still for a frame: a wheel scrolls
+ *  smoothly, over several frames after the event. */
+export async function settledScroll(target: Page | Frame): Promise<number> {
+	return target.evaluate(
+		() =>
+			new Promise<number>((resolve) => {
+				let last = Number.NaN;
+				const tick = () =>
+					requestAnimationFrame(() => {
+						if (window.scrollY === last) resolve(last);
+						else {
+							last = window.scrollY;
+							tick();
+						}
+					});
+				tick();
+			}),
+	);
+}
+
+/** The element the picker is placed by: the host its frame sits in, or the shadow menu's host. */
+async function pickerHost(picker: VouchTarget): Promise<JSHandle<Element>> {
+	if (!isFrame(picker)) return (await picker.elementHandle())!;
+	const frame = await picker.frameElement();
+	return frame.evaluateHandle((el) => (el.getRootNode() as ShadowRoot).host ?? el);
+}
+
+/** Resolves once `host` has gone `ms` without moving: the picker moves by restyling its host. */
+async function stillFor(host: JSHandle<Element>, ms: number): Promise<void> {
+	await host.evaluate(
+		(el, quiet) =>
+			new Promise<void>((resolve) => {
+				const done = () => {
+					watch.disconnect();
+					resolve();
+				};
+				let timer = setTimeout(done, quiet);
+				const watch = new MutationObserver(() => {
+					clearTimeout(timer);
+					timer = setTimeout(done, quiet);
+				});
+				watch.observe(el, { attributes: true, attributeFilter: ["style"] });
+			}),
+		ms,
+	);
+}
+
+/** The picker drops a click in its first EARLY_CLICK_MS on screen and after it moves, and
+ *  (Chromium) until EARLY_CLICK_MS after the browser has seen it fully visible, so a page can't put
+ *  it under a click already on its way. Wait that out before clicking a row: from the browser's
+ *  view of it, and from its last move, as a menu that flips above its field moves once its height
+ *  is known. */
+export async function waitOutPickerClickGuard(page: Page, picker?: VouchTarget): Promise<void> {
+	const shown = picker ?? (await shownPicker(page));
+	await extensionSees(shown, true);
+	await stillFor(await pickerHost(shown), EARLY_CLICK_MS);
 }
 
 export async function createVault(page: Page, extensionId: string, password = STRONG_PW) {
@@ -55,6 +230,8 @@ export async function createVault(page: Page, extensionId: string, password = ST
 /** The size the extension opens its pop-out window at (background/popout.ts). A test page is a
  * 1280px tab, and at that width the pop-out shows two panes, which is not where it starts. */
 export const POPOUT_SIZE = { width: 500, height: 600 };
+/** The attached popup's own size (popup.html), shorter than a test page or the pop-out. */
+export const POPUP_SIZE = { width: 500, height: 550 };
 
 export async function openPopup(
 	page: Page,
@@ -176,9 +353,11 @@ export async function seedExampleLogin(
 export async function openExampleLogin(
 	context: BrowserContext,
 	extensionId: string,
-	opts: { detached?: boolean } = {},
+	opts: { detached?: boolean; entryIcons?: boolean } = {},
 ): Promise<Page> {
-	await createVault(await context.newPage(), extensionId);
+	const setup = await context.newPage();
+	await createVault(setup, extensionId);
+	if (opts.entryIcons) await enableEntryIcons(setup);
 	const popup = await context.newPage();
 	if (opts.detached) await popup.setViewportSize(POPOUT_SIZE);
 	await popup.goto(`${popupUrl(extensionId)}${opts.detached ? "?detached=1" : ""}`);
@@ -187,6 +366,18 @@ export async function openExampleLogin(
 	await popup.getByText("Example Login").click();
 	await expect(popup.getByRole("button", { name: "Edit entry" })).toBeVisible();
 	return popup;
+}
+
+/** A list row's tile: what it draws, as the unit tests name it. */
+export async function rowTile(popup: Page, name = "Example Login"): Promise<string> {
+	const tile = entryRow(popup, name).locator("[aria-hidden]").first();
+	return tile.evaluate((el) =>
+		el.tagName === "IMG"
+			? `image ${(el as HTMLImageElement).src.split(",")[0]}`
+			: el.classList.contains("site-icon")
+				? "pack"
+				: "letter",
+	);
 }
 
 /** Add a login for example.com carrying an authenticator key, through the popup's own UI. */
@@ -215,6 +406,24 @@ export async function seedExampleCard(popup: Page) {
 	await popup.getByLabel("CVV", { exact: true }).fill("123");
 	await popup.getByRole("button", { name: /^Save/i }).click();
 	await expect(popup.getByText("Personal Visa")).toBeVisible();
+}
+
+/** Turn security keys that travel between devices on for this install (the securityKeySync flag
+ *  ships off), from any extension page. Windows opened after this read it. */
+export async function enableSecurityKeySync(page: Page) {
+	await page.evaluate(async () => {
+		const key = "dev.flagOverrides";
+		const held = ((await chrome.storage.local.get(key))[key] ?? {}) as Record<string, boolean>;
+		await chrome.storage.local.set({ [key]: { ...held, securityKeySync: true } });
+	});
+}
+
+/** Turn entry icons on for this install (the entryIcons flag ships off) from any extension page.
+ *  Pages opened after this show them, and the autofill menu does at once. */
+export async function enableEntryIcons(page: Page) {
+	await page.evaluate(() =>
+		chrome.storage.local.set({ "dev.flagOverrides": { entryIcons: true } }),
+	);
 }
 
 /** Turn identities on for this install (the identityEntries flag is off until its flip) and reload
@@ -402,17 +611,22 @@ export async function cornerBox(
 	page: Page,
 	selector: string,
 ): Promise<{ x: number; y: number; width: number; height: number }> {
-	for (let tries = 0; ; tries++) {
-		const box = await withCornerNode(page, selector, async (cdp, nodeId) => {
-			if (!nodeId) throw new Error(`corner prompt has no ${selector}`);
-			const { quads } = await cdp.send("DOM.getContentQuads", { nodeId });
-			const q = quads[0];
-			return q ? { x: q[0]!, y: q[1]!, width: q[4]! - q[0]!, height: q[5]! - q[1]! } : null;
-		});
-		if (box) return box;
-		if (tries === 20) throw new Error(`${selector} is not rendered`);
-		await page.waitForTimeout(50);
-	}
+	let box: { x: number; y: number; width: number; height: number } | null = null;
+	await expect
+		.poll(
+			async () => {
+				box = await withCornerNode(page, selector, async (cdp, nodeId) => {
+					if (!nodeId) throw new Error(`corner prompt has no ${selector}`);
+					const { quads } = await cdp.send("DOM.getContentQuads", { nodeId });
+					const q = quads[0];
+					return q ? { x: q[0]!, y: q[1]!, width: q[4]! - q[0]!, height: q[5]! - q[1]! } : null;
+				});
+				return box !== null;
+			},
+			{ timeout: 5_000, message: `${selector} is not rendered` },
+		)
+		.toBe(true);
+	return box!;
 }
 
 /** The corner prompt's `selector` as painted: its background and text colours, and whether it is in
@@ -473,24 +687,59 @@ export async function cornerSpills(page: Page): Promise<string[]> {
 	});
 }
 
-// The card ignores these clicks in its first 500 ms on screen, and in the 500 ms after the browser
-// first sees it fully drawn, since a page could put it under a click already in flight. The
-// passkey ones retry instead (actOnPasskeyCard).
+// The save card's consent buttons take a key only once the card's layout has held still for
+// EARLY_CLICK_MS, which a change to it starts over (the keyboard hint a refused click adds), and a
+// click also needs EARLY_CLICK_MS since the browser saw the card fully visible. The passkey ones
+// retry instead (actOnPasskeyCard).
 const CARD_CONSENT = new Set(["save", "save-new", "update", "save-unlock-first"]);
+const CARD = "#bramble-corner-prompt";
+
+/** How long a person holds the mouse button down in a click, for `mouse.click`'s `delay`. */
+export const PRESS_MS = 120;
+
+/** Wait until a click on the card's consent buttons counts. Call it after the card's last change. */
+export async function waitOutCardClickGuard(page: Page): Promise<void> {
+	await extensionSees(page.locator(CARD), true);
+	await page.waitForTimeout(EARLY_CLICK_MS);
+}
+
+/** Wait until a key on the card's consent buttons counts. Call it after the card's last change. */
+export async function waitOutCardKeyGuard(page: Page): Promise<void> {
+	await page.waitForTimeout(EARLY_CLICK_MS + NOTICE_MS);
+}
 
 /** Click a corner-prompt button by its `data-tp-action`. */
 export async function clickCornerAction(page: Page, action: string) {
-	if (CARD_CONSENT.has(action)) await page.waitForTimeout(1100);
+	if (CARD_CONSENT.has(action)) await waitOutCardClickGuard(page);
 	await clickCornerElement(page, `[data-tp-action="${action}"]`);
 }
 
 /** Focus a corner-prompt button and press Enter on it, as a keyboard user would. */
 export async function pressCornerAction(page: Page, action: string) {
+	if (CARD_CONSENT.has(action)) await waitOutCardKeyGuard(page);
 	await withCornerNode(page, `[data-tp-action="${action}"]`, async (cdp, nodeId) => {
 		if (!nodeId) throw new Error(`corner prompt has no ${action}`);
 		await cdp.send("DOM.focus", { nodeId });
 	});
 	await page.keyboard.press("Enter");
+}
+
+/** Whether the picker whose host is `host` is still up and not collapsing into the mark. A pick
+ *  starts that collapse in the same event that takes it, so right after a key or click this says
+ *  whether it was taken. */
+export async function pickerStillUp(host: Locator): Promise<boolean> {
+	return host.evaluate(
+		(el) =>
+			el.isConnected &&
+			(el as HTMLElement).style.pointerEvents !== "none" &&
+			getComputedStyle(el).display !== "none",
+	);
+}
+
+/** Whether the shadow menu (the picker where the page blocks the extension's frame) holds a node
+ *  matching `selector`. */
+export async function shadowMenuHas(page: Page, selector: string): Promise<boolean> {
+	return withShadowNode(page, "bramble-autofill-dropdown", selector, async (_cdp, id) => id !== 0);
 }
 
 /** Whether the corner prompt holds a node matching `selector`. */
@@ -560,6 +809,128 @@ export async function backgroundWorker(context: BrowserContext): Promise<Worker>
 	let [sw] = context.serviceWorkers();
 	if (!sw) sw = await context.waitForEvent("serviceworker");
 	return sw;
+}
+
+/** Runs `expression` in the extension's content script world of `page`'s top frame, through
+ *  CDP: the page's own script can't see that world, and neither can Playwright's evaluate. */
+async function inContentScript<T>(page: Page, expression: string): Promise<T> {
+	const cdp = await page.context().newCDPSession(page);
+	try {
+		const contexts: {
+			id: number;
+			origin: string;
+			auxData?: { isDefault?: boolean; frameId?: string };
+		}[] = [];
+		cdp.on("Runtime.executionContextCreated", (e) => contexts.push(e.context));
+		await cdp.send("Runtime.enable");
+		const { frameTree } = await cdp.send("Page.getFrameTree");
+		const world = contexts.find(
+			(c) =>
+				c.auxData?.isDefault === false &&
+				c.auxData.frameId === frameTree.frame.id &&
+				c.origin.startsWith("chrome-extension://"),
+		);
+		if (!world) throw new Error("no content script world in the page");
+		const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", {
+			expression,
+			contextId: world.id,
+			awaitPromise: true,
+			returnByValue: true,
+		});
+		if (exceptionDetails) throw new Error(exceptionDetails.text);
+		return result.value as T;
+	} finally {
+		await cdp.detach();
+	}
+}
+
+/** Starts counting, in the content script's world, the questions it asks the background and the
+ *  answers it has handled. Call it before the step it is to watch, once per document. */
+export async function watchContentScript(page: Page): Promise<void> {
+	await inContentScript(
+		page,
+		`(() => {
+			if (globalThis.__tpWatch) return;
+			const watch = (globalThis.__tpWatch = { out: 0 });
+			const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+			chrome.runtime.sendMessage = (message, ...rest) => {
+				const reply = send(message, ...rest);
+				if (message && message.type === "AUTOFILL_QUERY" && reply && reply.then) {
+					watch.out++;
+					// A task on, the content script's own handler for this answer has run.
+					const done = () => setTimeout(() => watch.out--, 0);
+					reply.then(done, done);
+				}
+				return reply;
+			};
+		})()`,
+	);
+}
+
+/** Resolves once the content script has every answer it asked for since watchContentScript, and
+ *  has handled them: whatever it was going to draw for them is drawn. */
+export async function contentScriptCaughtUp(page: Page): Promise<void> {
+	await expect
+		.poll(() => inContentScript<number>(page, "globalThis.__tpWatch.out"), {
+			message: "the content script still has a question out",
+		})
+		.toBe(0);
+}
+
+/** Wait out the view lock's debounce: a close that leaves no view open locks this long after it.
+ *  Call it once the background has heard the close. */
+export async function waitOutViewCloseDebounce(page: Page): Promise<void> {
+	await page.waitForTimeout(CLOSE_DEBOUNCE_MS + NOTICE_MS);
+}
+
+/** Wait until a password edit is too old for its field vanishing to count as a submit. Call it
+ *  right after the last keystroke. */
+export async function waitOutSpaSubmitWindow(page: Page): Promise<void> {
+	await page.waitForTimeout(SPA_SUBMIT_WINDOW_MS + NOTICE_MS);
+}
+
+/** Wait until an attempt armed by a submit click has expired: it is dropped at the first check
+ *  after ARM_WINDOW_MS. Call it right after the click. */
+export async function waitOutCaptureArmWindow(page: Page): Promise<void> {
+	await page.waitForTimeout(ARM_WINDOW_MS + ARM_POLL_MS + NOTICE_MS);
+}
+
+/** A sign-in the extension catches: fresh fields typed into, then taken away at once, so the
+ *  vanishing password field is the submit. Any other password field has to be gone first. */
+export async function signInOnFreshFields(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const fresh = document.createElement("div");
+		fresh.id = "fresh-sign-in";
+		fresh.innerHTML =
+			'<input id="fresh-user" type="text" autocomplete="username" />' +
+			'<input id="fresh-password" type="password" autocomplete="current-password" />';
+		document.body.appendChild(fresh);
+	});
+	await page.locator("#fresh-user").fill("second@example.se");
+	await page.locator("#fresh-password").fill("Second-Attempt-Pw-456");
+	await page.evaluate(() => document.getElementById("fresh-sign-in")?.remove());
+}
+
+/** Counts the messages of `type` that reach the background from here on, through a listener of
+ *  its own that answers nothing. One tab's messages reach it in the order they were sent, so once
+ *  a later one has arrived, any sent before it has too. */
+export async function countBackgroundMessages(
+	context: BrowserContext,
+	type: string,
+): Promise<() => Promise<number>> {
+	const sw = await backgroundWorker(context);
+	const key = `__count_${type}`;
+	await sw.evaluate(
+		([k, t]) => {
+			const counts = globalThis as unknown as Record<string, number>;
+			counts[k] = 0;
+			chrome.runtime.onMessage.addListener((message: { type?: string }) => {
+				if (message?.type === t) counts[k]! += 1;
+			});
+		},
+		[key, type] as const,
+	);
+	return () => sw.evaluate((k) => (globalThis as unknown as Record<string, number>)[k]!, key);
 }
 
 /** Every key in chrome.storage.local (the extension's persisted state). */

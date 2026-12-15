@@ -18,6 +18,7 @@ import androidx.annotation.RequiresApi
 class TotpCopyActivity : Activity() {
     companion object {
         const val EXTRA_LOGIN_ID = "app.bramble.autofill.LOGIN_ID"
+        const val EXTRA_VAULT_ID = "app.bramble.autofill.VAULT_ID"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,8 +35,9 @@ class TotpCopyActivity : Activity() {
     private fun fill() {
         val id = intent.getStringExtra(EXTRA_LOGIN_ID) ?: return
         // Expired since the suggestion was shown: fill nothing, and the next tap asks to unlock.
-        val vek = KeepUnlockedStore.load(this) ?: return
-        val login = CoreSession.borrow(vek) { VaultReader.readLogins(this) }.firstOrNull { it.id == id } ?: return
+        val vaultId = intent.getStringExtra(EXTRA_VAULT_ID)
+        val vek = KeepUnlockedStore.load(this, vaultId) ?: return
+        val login = CoreSession.borrow(vek) { VaultReader.readLogins(this, vaultId) }.firstOrNull { it.id == id } ?: return
         val now = System.currentTimeMillis()
         val dataset = Datasets.fillDataset(
             this, login,

@@ -190,7 +190,6 @@ test("the save card takes a click while a modal turns off pointer events", async
 
 	const prompt = page.locator("#bramble-corner-prompt");
 	await expect(prompt).toBeAttached({ timeout: 10_000 });
-	await waitOutPickerClickGuard(page);
 	await clickCornerAction(page, "save");
 	await expect(prompt).toHaveCount(0, { timeout: 10_000 });
 

@@ -113,7 +113,7 @@ Tradeoffs:
 
 [^1]: Two exceptions, with opt-in: the mailbox feature holds encrypted diffs, and deletes them once synced. Cloud backups keep an encrypted copy with a storage provider you pick. Neither can read your vault.
 
-[^2]: There's no account, email or name. The optional paid mailbox account is just a number. Auto-renew keeps your card in Stripe, linked to that number.
+[^2]: There's no account, email or name. The paid mailbox account is just a number. Auto-renew keeps your card in Stripe, linked to that number.
 
 ## Encryption architecture
 

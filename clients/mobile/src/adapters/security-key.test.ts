@@ -86,7 +86,14 @@ describe("mobileWebauthnBackend", () => {
 				},
 			},
 		]);
-		expect(made).toEqual({ rawId: new Uint8Array([9]), prfEnabled: true, uv: true, synced: false });
+		// A native backend reaches security keys only, so every answer is a roaming authenticator.
+		expect(made).toEqual({
+			rawId: new Uint8Array([9]),
+			prfEnabled: true,
+			uv: true,
+			synced: false,
+			attachment: "cross-platform",
+		});
 	});
 
 	it("reads a wrong PIN's tries left from Capacitor's error data", async () => {

@@ -146,6 +146,18 @@ class AutofillLogicTest {
         assertEquals(listOf("id-saved"), withPending(listOf(saved), listOf(made)).map { it.id })
     }
 
+    @Test
+    fun `a login saved for another site doesn't hide one made for this site`() {
+        val saved = AutofillLogin("id-saved", "Other", "me", "s3cret", null, listOf("other.org"))
+        val made = AutofillLogin("pending:1", "example.com", "me", "s3cret", null, listOf("example.com"))
+        val app = AutofillLogin("pending:2", "Spotify", "me", "s3cret", null, emptyList(), apps = listOf("com.spotify.music"))
+        val nowhere = AutofillLogin("pending:3", "", "me", "s3cret", null, emptyList())
+        assertEquals(
+            listOf("id-saved", "pending:1", "pending:2"),
+            withPending(listOf(saved), listOf(made, app, nowhere)).map { it.id },
+        )
+    }
+
     // --- password generator ---
 
     @Test

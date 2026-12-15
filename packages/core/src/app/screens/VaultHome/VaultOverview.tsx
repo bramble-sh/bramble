@@ -8,7 +8,7 @@ import { formatAgo } from "../../../util/format-date";
 import { passwordGroups } from "../../../vault/password-reuse";
 import { displayLabel } from "../../../vault/vault-registry";
 import { BrambleGlyph } from "../../components/BrambleGlyph";
-import { entryIconStyle } from "../../components/entry-icon";
+import { EntryTile } from "../../components/EntryTile";
 import { FormSectionHeading } from "../../components/ui/form-section";
 import { usePasswordScores } from "../../hooks/usePasswordScores";
 import { useSyncSummary } from "../../hooks/useSyncSummary";
@@ -74,7 +74,7 @@ export function VaultOverview() {
 	return (
 		<main className="flex-1 min-h-0 overflow-y-auto">
 			<div className="max-w-[34rem] mx-auto px-8 pt-16 pb-10">
-				<BrambleGlyph className="size-14 text-foreground" />
+				<BrambleGlyph className="size-14 text-tint-ink" />
 				<h2 className="font-heading text-3xl mt-4">{vault ? displayLabel(vault, index) : null}</h2>
 				<p className="mt-1 text-sm text-muted-foreground">
 					<Plural value={count} one="# item" other="# items" />
@@ -116,13 +116,14 @@ export function VaultOverview() {
 										onClick={() => void open(item.id)}
 										className="w-full flex items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted"
 									>
-										<span
-											aria-hidden
-											style={entryIconStyle(item.name)}
-											className="entry-icon icon-sized flex items-center justify-center w-7 h-7 rounded-full shrink-0 text-[0.66rem] font-semibold"
+										<EntryTile
+											name={item.name}
+											site={item.site}
+											icon={item.savedIcon}
+											className="icon-sized flex items-center justify-center w-7 h-7 rounded-full shrink-0 text-[0.66rem] font-semibold"
 										>
 											{item.initials ?? <Icon className="w-3.5 h-3.5" />}
-										</span>
+										</EntryTile>
 										<span className="min-w-0 flex-1">
 											<span className="block text-sm font-semibold truncate">{item.name}</span>
 											<span className="block text-xs text-muted-foreground truncate">

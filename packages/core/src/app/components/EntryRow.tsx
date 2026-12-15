@@ -20,7 +20,7 @@ import { useLongPress } from "../../hooks/useLongPress";
 import { formatAgo } from "../../util/format-date";
 import type { CopyItem } from "../entry-modes/types";
 import { useTextLarge } from "../hooks/useDisplay";
-import { entryIconStyle } from "./entry-icon";
+import { EntryTile } from "./EntryTile";
 import { OpenWebsiteLink } from "./OpenWebsiteLink";
 import { breakable } from "./ui/breakable";
 import { Button } from "./ui/button";
@@ -50,6 +50,10 @@ interface EntryRowProps {
 	copyItems: CopyItem[];
 	/** Login-only: an http(s) URL from `launchableUrl`, shown as an open-website button. */
 	launchUrl?: string;
+	/** The site the entry is for, whose built-in icon replaces the tile when there is one. */
+	site?: string;
+	/** The icon saved on the entry, as stored. */
+	savedIcon?: unknown;
 	/** The time at the row's end (rowTime, vault-search.ts), until hover swaps in the actions. */
 	at?: number;
 	onSelect: (id: string) => void;
@@ -95,6 +99,8 @@ export const EntryRow = memo(function EntryRow({
 	conflict = false,
 	copyItems,
 	launchUrl,
+	site,
+	savedIcon,
 	at,
 	onSelect,
 	onEdit,
@@ -300,17 +306,18 @@ export const EntryRow = memo(function EntryRow({
 					tabIndex={selectMode ? -1 : undefined}
 				>
 					{!selectMode && (
-						<div
-							aria-hidden
-							style={entryIconStyle(name)}
-							className="entry-icon icon-sized flex items-center justify-center w-7 h-7 rounded-full shrink-0 forced-colors:border @max-[15rem]:hidden"
+						<EntryTile
+							name={name}
+							site={site}
+							icon={savedIcon}
+							className="icon-sized flex items-center justify-center w-7 h-7 rounded-full shrink-0 forced-colors:border @max-[15rem]:hidden"
 						>
 							{initials ? (
 								<span className="text-[0.66rem] font-semibold">{initials}</span>
 							) : (
 								<Icon className="w-4 h-4" />
 							)}
-						</div>
+						</EntryTile>
 					)}
 
 					{/* As tall as a name and a line under it, so a row with no username lines up. */}

@@ -21,6 +21,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.widget.TextViewCompat
 import uniffi.vault_crypto.exportVek
 import uniffi.vault_crypto.isLocked
@@ -44,6 +45,11 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
     protected var unlockedNow = false
         private set
 
+    /** The vault the screen has open: the one unlocked last (VaultReader.autofillVaultId) until the
+     * person chooses another. */
+    protected var vaultId: String? = null
+        private set
+
     private lateinit var root: FrameLayout
     private var passwordField: EditText? = null
     private var errorView: TextView? = null
@@ -60,6 +66,9 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
 
     /** The user must be verified now, so a live keep-unlocked session doesn't count. Read after onPrepare. */
     protected open fun requiresFreshUnlock(): Boolean = false
+
+    /** A vault the request has already chosen, which the screen keeps to. Read after onPrepare. */
+    protected open fun pinnedVault(): String? = null
 
     // Settings' Text size, when it is a step rather than System (docs/display-accessibility.md).
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(TextSize.wrap(newBase))
@@ -79,10 +88,37 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
             override fun handleOnBackPressed() = cancelUnlock()
         })
         onPrepare()
+        val pinned = pinnedVault()
+        setVault(pinned ?: VaultReader.autofillVaultId(this))
+        menu = if (pinned != null) emptyList() else VaultReader.menu(this)
         // A bridged one-shot VEK (e.g. the passkey list->sign handoff) or a live keep-unlocked
         // session skips the unlock screen entirely.
-        val session = bridgeSessionVek() ?: if (requiresFreshUnlock()) null else KeepUnlockedStore.load(this)
+        open(bridgeSessionVek())
+    }
+
+    private fun open(bridged: String? = null) {
+        val session = bridged ?: if (requiresFreshUnlock()) null else KeepUnlockedStore.load(this, vaultId)
         if (session != null) proceedWithVek(session, unlocked = false) else showUnlock()
+    }
+
+    private fun setVault(id: String?) {
+        vaultId = id
+        ink = Tint.ink(VaultReader.vaultColor(this, id), dark)
+    }
+
+    /** The vaults the screen can switch between, by name; empty when there's one, or it is pinned. */
+    private var menu: List<Pair<String, String>> = emptyList()
+
+    /** Open another vault: its live session, or its unlock screen. */
+    protected fun switchVault(id: String) {
+        if (busy || id == vaultId) return
+        if (coreWasLocked) {
+            try { CoreSession.withLock { lock() } } catch (e: Exception) { /* ignore */ }
+        }
+        setVault(id)
+        passwordField = null
+        errorView = null
+        open()
     }
 
     /**
@@ -108,24 +144,33 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
     // --- unlock screen ---
 
     private fun showUnlock() {
-        val scroll = ScrollView(this)
-        // The app's unlock screen: the glyph, the title in Nunito, then the form, with
-        // no card behind it.
+        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        outer.addView(
+            LinearLayout(this).apply {
+                gravity = Gravity.END
+                setPadding(dp(20), dp(8), dp(20), 0)
+                addView(textButton(getString(R.string.af_cancel)) { cancelUnlock() })
+            },
+        )
+        val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1f) }
+        // The app's unlock screen: the glyph, the vault's name in Nunito (a menu of the others when
+        // there are several), what it asks for, then the form, with no card behind it.
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(40), dp(24), dp(24))
+            setPadding(dp(24), dp(16), dp(24), dp(24))
         }
         col.addView(glyph(64), centered())
+        col.addView(vaultTitle(), centered().apply { topMargin = dp(14) })
         col.addView(TextView(this).apply {
-            text = getString(R.string.af_unlock_title)
-            setTextColor(color(R.color.bramble_af_foreground))
-            titleFace()
-            heading(22f)
+            text = getString(R.string.af_unlock_subtitle)
+            setTextColor(color(R.color.bramble_af_muted))
+            typeface = BrambleType.body(this@BrambleUnlockActivity)
+            textSize = 16f
             gravity = Gravity.CENTER
-            setPadding(0, dp(16), 0, dp(24))
+            setPadding(0, dp(4), 0, dp(24))
         })
 
-        val biometric = BiometricUnlock.isAvailable(this)
+        val biometric = BiometricUnlock.isAvailable(this, vaultId)
         if (biometric) {
             col.addView(filledButton(getString(R.string.af_unlock_biometrics)) { doBiometric() })
             col.addView(spacer(dp(12)))
@@ -161,7 +206,8 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
             else filledButton(unlock) { doPassword(pw.text.toString()) },
         )
         scroll.addView(col)
-        setContent(scroll)
+        outer.addView(scroll)
+        setContent(outer)
 
         // Cached biometric present: pop the prompt right away; password is the fallback.
         if (biometric) doBiometric()
@@ -170,7 +216,7 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
     private fun doBiometric() {
         if (busy) return
         setError(null)
-        BiometricUnlock.unlock(this, getString(R.string.af_biometric_prompt_title)) { result ->
+        BiometricUnlock.unlock(this, vaultId, getString(R.string.af_biometric_prompt_title)) { result ->
             when (result) {
                 is BiometricUnlock.Result.Ok -> proceedWithVek(result.vekB64, unlocked = true)
                 BiometricUnlock.Result.NoSecret -> setError(getString(R.string.af_err_enter_password))
@@ -184,7 +230,7 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
     // Master-password unlock: Argon2id via the shared core against the vault's password slot.
     private fun doPassword(password: String) {
         if (busy || password.isEmpty()) return
-        val slot = try { VaultReader.decode(this).passwordSlot } catch (e: Exception) { null }
+        val slot = try { VaultReader.decode(this, vaultId).passwordSlot } catch (e: Exception) { null }
         if (slot == null) {
             setError(getString(R.string.af_err_no_password))
             return
@@ -229,7 +275,8 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
         Thread {
             val ok = try {
                 unlockWithVek(vekB64)
-                KeepUnlockedStore.save(this, vekB64)
+                KeepUnlockedStore.save(this, vekB64, vaultId)
+                vaultId?.let { VaultReader.recordOpened(this, it) }
                 true
             } catch (e: Exception) {
                 false
@@ -265,6 +312,97 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
         } else {
             e.text = message
             e.visibility = View.VISIBLE
+        }
+    }
+
+    /** The unlock screen's title, as the app's: the vault's name, and with others to switch to, a pill
+     * that opens the vault menu. */
+    private fun vaultTitle(): View {
+        val name = VaultReader.vaultName(this, vaultId) ?: getString(R.string.app_name)
+        val title = TextView(this).apply {
+            text = name
+            setTextColor(color(R.color.bramble_af_foreground))
+            titleFace()
+            heading(22f)
+            gravity = Gravity.CENTER
+        }
+        if (menu.size < 2) return title
+        title.maxLines = 1
+        title.ellipsize = android.text.TextUtils.TruncateAt.END
+        // The pill keeps to the screen's width, the name giving way to its chevron.
+        title.maxWidth = resources.displayMetrics.widthPixels - dp(48 + 24 + 20 + 4)
+        return LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = ripple(pill(color(R.color.bramble_af_fill), Color.TRANSPARENT))
+            setPadding(dp(14), dp(2), dp(10), dp(2))
+            addView(title)
+            addView(chevron(20).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(4) })
+            switches(this, name)
+        }
+    }
+
+    /** The vault a screen reads and saves to, once there is more than one: its name beside a dot in its
+     * colour. Null with one vault. With others to open, a menu of every vault. */
+    protected fun vaultTag(switchable: Boolean): View? {
+        if (menu.size < 2) return null
+        val name = VaultReader.vaultName(this, vaultId) ?: return null
+        return LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(View(this@BrambleUnlockActivity).apply {
+                background = pill(ink, ink)
+                layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(6) }
+            })
+            addView(TextView(this@BrambleUnlockActivity).apply {
+                text = name
+                setTextColor(color(R.color.bramble_af_foreground))
+                typeface = BrambleType.body(this@BrambleUnlockActivity, 600)
+                textSize = 13f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            if (switchable) {
+                addView(chevron(14).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) })
+                background = ripple(null)
+                switches(this, name)
+            } else {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                isFocusable = true
+                contentDescription = getString(R.string.af_vault_label, name)
+                for (i in 0 until childCount) getChildAt(i).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+        }
+    }
+
+    private fun chevron(sizeDp: Int) = ImageView(this).apply {
+        setImageResource(R.drawable.ic_chevron_down)
+        setColorFilter(color(R.color.bramble_af_muted))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+    }
+
+    /** A tap on `view` opens the vault menu: every vault, the open one ticked. */
+    private fun switches(view: LinearLayout, name: String) {
+        view.isClickable = true
+        view.isFocusable = true
+        view.contentDescription = getString(R.string.af_vault_switch, name)
+        for (i in 0 until view.childCount) view.getChildAt(i).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        view.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Button::class.java.name
+            }
+        }
+        view.setOnClickListener {
+            val popup = PopupMenu(this, view)
+            menu.forEachIndexed { i, (id, label) ->
+                popup.menu.add(1, i, i, label).isChecked = id == vaultId
+            }
+            popup.menu.setGroupCheckable(1, true, true)
+            popup.setOnMenuItemClickListener { item ->
+                switchVault(menu[item.itemId].first)
+                true
+            }
+            popup.show()
         }
     }
 
@@ -343,7 +481,8 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
     }
 
     /** The open vault's tint, as the app draws in it (Tint in BrambleStyle.kt), or Bramble's own. */
-    protected val ink: Int by lazy { Tint.ink(VaultReader.vaultColor(this), dark) }
+    protected var ink: Int = 0
+        private set
 
     /** The system's dark theme is on: the tiles take their dark tones. */
     protected val dark get() =

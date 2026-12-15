@@ -5,6 +5,7 @@
 #   fastlane certs    -> create/renew those identities into the private certificates repo
 #   fastlane identities -> CI preflight: check the credentials and profiles, build nothing
 #   fastlane metadata -> upload App Store text metadata (en-US); no binary, no screenshots
+#   fastlane subscriptions -> the in-app subscriptions' names and descriptions, every language
 #
 # Both run the Capacitor pre-chain first (web bundle + native FFI libs + cap sync) so
 # the archive is always current. Signing is automatic + -allowProvisioningUpdates, which
@@ -334,5 +335,15 @@ platform :ios do
       precheck_include_in_app_purchases: false,
       run_precheck_before_submit: false,
     )
+  end
+
+  desc "Upload the in-app subscriptions' names and descriptions in every language"
+  lane :subscriptions do |options|
+    # Reads fastlane/subscriptions/**; scripts/asc-subscriptions.ts explains what it writes. The
+    # subscriptions, prices and levels themselves are made in App Store Connect. dry_run:true
+    # lists the changes without making them.
+    args = ["node", "#{REPO}/scripts/asc-subscriptions.ts"]
+    args << "--dry-run" if options[:dry_run]
+    sh(*args)
   end
 end

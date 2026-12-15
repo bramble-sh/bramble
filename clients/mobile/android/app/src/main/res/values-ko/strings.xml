@@ -1,6 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="af_unlock_title">마스터 비밀번호를 입력하여 보관함을 잠금 해제하세요.</string>
+    <string name="af_unlock_subtitle">계속하려면 보관함을 잠금 해제하세요</string>
+    <string name="af_vault_switch">%1$s, 다른 보관함 선택</string>
+    <string name="af_vault_label">보관함: %1$s</string>
     <string name="af_unlock_biometrics">생체 인증으로 잠금 해제</string>
     <string name="af_master_password">마스터 비밀번호</string>
     <string name="af_unlock_vault">보관함 잠금 해제</string>

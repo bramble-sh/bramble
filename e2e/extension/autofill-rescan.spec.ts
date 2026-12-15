@@ -6,6 +6,7 @@ import {
 	openPopup,
 	seedExampleLogin,
 	waitOutPickerClickGuard,
+	watchContentScript,
 } from "./helpers";
 
 // When the content script looks at the page again, and what that costs. Issue #59:
@@ -171,6 +172,9 @@ async function pickerFrame(page: Page, field: string): Promise<Frame> {
 	return frame as Frame;
 }
 
+// About four seconds of churn: the old code re-queried every 500ms of it.
+const CHURN_BATCHES = 250;
+
 test("a page that rewrites itself without touching a field never triggers a re-query", async ({
 	context,
 	extensionId,
@@ -185,18 +189,26 @@ test("a page that rewrites itself without touching a field never triggers a re-q
 	await expect.poll(queries.count, { timeout: 10_000 }).toBeGreaterThan(0);
 	await queries.reset();
 
-	const seconds = 4;
-	await page.evaluate(() => {
-		(window as unknown as { __stop: () => void }).__stop = (
-			window as unknown as { __churn: () => () => void }
-		).__churn();
-	});
-	await page.waitForTimeout(seconds * 1000);
+	// The page churns for CHURN_BATCHES mutation batches, a frame or so apart, and stops.
+	await page.evaluate(
+		(batches) =>
+			new Promise<void>((resolve) => {
+				const feed = document.getElementById("feed")!;
+				const stop = (window as unknown as { __churn: () => () => void }).__churn();
+				let seen = 0;
+				new MutationObserver((_, watch) => {
+					if (++seen < batches) return;
+					stop();
+					watch.disconnect();
+					resolve();
+				}).observe(feed, { childList: true });
+			}),
+		CHURN_BATCHES,
+	);
 	const churned = await page.evaluate(() => document.querySelectorAll("#feed .item").length);
-	await page.evaluate(() => (window as unknown as { __stop: () => void }).__stop());
 
-	// ~250 mutation batches. Before the fix this was one re-query every 500ms, each
-	// preceded by a full-page scan; now the batches are recognised as page churn.
+	// Before the fix this was one re-query every 500ms, each preceded by a full-page scan; now
+	// the batches are recognised as page churn.
 	expect(churned).toBeGreaterThan(0);
 	expect(await queries.count()).toBe(0);
 
@@ -212,8 +224,9 @@ test("a login form rendered after load is picked up", async ({ context, extensio
 	const page = await context.newPage();
 	await serve(page, LATE_LOGIN);
 	await page.goto("https://example.com/");
-	await page.waitForTimeout(1500);
+	// The content script is running, so the form below is rendered after its load-time scan.
 	// Nothing fillable on the page yet, so nothing to ask about.
+	await expect(() => watchContentScript(page)).toPass();
 	await queries.reset();
 
 	await page.evaluate(() => (window as unknown as { __renderLogin: () => void }).__renderLogin());
@@ -226,6 +239,7 @@ test("a login form rendered after load is picked up", async ({ context, extensio
 
 test("typing outside a field does not cost a page scan", async ({ context, extensionId }) => {
 	await seededPopup(context, extensionId);
+	const queries = await watchQueries(context);
 
 	const page = await context.newPage();
 	await serve(page, BIG_PAGE);
@@ -233,9 +247,9 @@ test("typing outside a field does not cost a page scan", async ({ context, exten
 	await expect
 		.poll(() => page.evaluate(() => document.querySelectorAll("*").length))
 		.toBeGreaterThan(30_000);
-	// The content script is injected at document_idle; let its first query settle so
-	// the budget below covers the keystrokes only.
-	await page.waitForTimeout(2000);
+	// The content script is injected at document_idle and scans the page before its first query,
+	// so once that has reached the background the budget below covers the keystrokes only.
+	await expect.poll(queries.count, { timeout: 10_000 }).toBeGreaterThan(0);
 
 	await page.evaluate(() => {
 		const state = window as unknown as {

@@ -24,6 +24,15 @@ object BrambleAutofill {
     const val SESSION_PREF_CT = "vek_ct"
     const val SESSION_PREF_IV = "vek_iv"
     const val SESSION_PREF_AT = "vek_at"
+    const val SESSION_PREF_VAULT = "vek_vault"
+
+    // The vault unlocked last and when, in milliseconds: in the app (written by AutofillBridgePlugin in
+    // the app's process) and on the autofill screens (written in :autofill). The screens open the
+    // later of the two (VaultReader.autofillVaultId). Two files, so neither process overwrites the other's.
+    const val APP_OPENED_PREFS = "autofill_app_vault"
+    const val SCREEN_OPENED_PREFS = "autofill_screen_vault"
+    const val OPENED_VAULT = "vaultId"
+    const val OPENED_AT = "at"
 
     // Capacitor storage: the encrypted VLT1 blob (Filesystem Directory.Data = getFilesDir)
     // and the metadata prefs (Preferences default group), both written by the webview. Every

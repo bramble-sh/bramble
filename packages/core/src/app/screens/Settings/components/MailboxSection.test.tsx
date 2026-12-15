@@ -1,14 +1,16 @@
 /** @vitest-environment happy-dom */
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HttpTransport } from "../../../../adapters/http";
 import { type Platform, PlatformProvider } from "../../../../context/PlatformContext";
 import { SyncedSettingsContext } from "../../../../hooks/synced-settings";
 import { PrefsProvider } from "../../../../hooks/usePrefs";
 import type { SyncedSettings } from "../../../../sync";
 import type { MailboxConfig } from "../../../../sync/mailbox";
+import type { AppStorePort, AppStoreSubscription } from "../../../../sync/mailbox/app-store";
 import { accountKeyOf, accountPageUrl } from "../../../../sync/mailbox/protocol";
 import { MailboxCheckIn, MailboxSection } from "./MailboxSection";
 
@@ -40,6 +42,8 @@ function mount(
 		meta?: Record<string, unknown>;
 		target?: "chromium" | "ios";
 		connected?: boolean;
+		appStore?: AppStorePort;
+		http?: HttpTransport;
 	} = {},
 ) {
 	const meta = { ...opts.meta };
@@ -56,9 +60,11 @@ function mount(
 			removeMeta: async () => {},
 			subscribeMeta: () => () => {},
 		},
+		http: opts.http,
 		shell: {
 			mailboxSyncNow: vi.fn(async () => "synced"),
 			mailboxMembers: vi.fn(async () => null),
+			appStore: opts.appStore,
 		},
 	} as unknown as Platform;
 	const hlc = { wall: 1, counter: 0, node: "n" };
@@ -77,7 +83,7 @@ function mount(
 		</I18nProvider>
 	);
 	render(<MailboxSection connected={opts.connected ?? true} />, { wrapper });
-	return { set, setMeta, copy };
+	return { set, setMeta, copy, syncNow: platform.shell.mailboxSyncNow };
 }
 
 beforeAll(() => {
@@ -403,5 +409,214 @@ describe("MailboxCheckIn", () => {
 		cleanup();
 		row(undefined);
 		expect(document.body.textContent).toBe("");
+	});
+});
+
+describe("subscribing through the App Store, on iOS", () => {
+	const A = "12345 67890 12345 67890 12345";
+	const DAY = 86_400_000;
+	const HOSTED: MailboxConfig = { kind: "hosted" };
+	const SIX = "app.bramble.mobile.mailbox.6months";
+	let KEY_A = "";
+	beforeAll(async () => {
+		KEY_A = await accountKeyOf(A);
+	});
+	beforeEach(() => {
+		flags.hosted = true;
+	});
+
+	const paid = (daysLeft: number, renewal: unknown = null) => ({
+		"mailbox.status:vault-a": {
+			status: "synced",
+			at: 1,
+			account: {
+				at: 1,
+				key: KEY_A,
+				paidThrough: Date.now() + daysLeft * DAY,
+				frozen: false,
+				usedBytes: 0,
+				quotaBytes: 1_000_000_000,
+				renewal,
+			},
+		},
+	});
+
+	function storeKit(current: AppStoreSubscription | null = null, plans = true) {
+		return {
+			plans: vi.fn(async () =>
+				plans
+					? [
+							{ id: "app.bramble.mobile.mailbox.1year", displayPrice: "$23.99", months: 12 },
+							{ id: SIX, displayPrice: "$11.99", months: 6 },
+						]
+					: [],
+			),
+			purchase: vi.fn(async () => ({
+				status: "purchased" as const,
+				transaction: { id: "t1", jws: "signed" },
+			})),
+			current: vi.fn(async () => current),
+			unfinished: vi.fn(async () => []),
+			onTransaction: () => () => {},
+			finish: vi.fn(async () => {}),
+			sync: vi.fn(async () => {}),
+			manage: vi.fn(async () => {}),
+		} satisfies AppStorePort;
+	}
+
+	function billing() {
+		const calls: { path: string; body: unknown }[] = [];
+		const http: HttpTransport = {
+			async send(req) {
+				const path = new URL(req.url).pathname;
+				const body =
+					req.body instanceof Uint8Array ? JSON.parse(new TextDecoder().decode(req.body)) : null;
+				calls.push({ path, body });
+				const json =
+					path === "/v1/app-store/token"
+						? { token: "00000000-0000-4000-8000-000000000001" }
+						: path === "/v1/app-store/transactions"
+							? { result: "credited", paidThrough: Date.now() + 184 * DAY }
+							: { deleted: true };
+				return {
+					status: 200,
+					ok: true,
+					headers: {},
+					body: new TextEncoder().encode(JSON.stringify(json)),
+				};
+			},
+		};
+		return { http, calls };
+	}
+
+	it("offers the plans at the App Store's prices, with what Apple asks them to say", async () => {
+		mount({ target: "ios", appStore: storeKit() });
+		expect(await screen.findByText("6 months")).toBeTruthy();
+		expect(screen.getByText("$11.99")).toBeTruthy();
+		expect(screen.getByText("1 year")).toBeTruthy();
+		expect(screen.getByText("$23.99")).toBeTruthy();
+		// Six months first, as the app lists them.
+		const [first] = screen.getAllByRole("button", { name: "Subscribe" });
+		expect(first?.closest("li")?.textContent).toContain("6 months");
+		expect(screen.getByText(/Renews automatically until you cancel/)).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Terms of Use" }).getAttribute("href")).toContain(
+			"apple.com/legal",
+		);
+		expect(screen.getByRole("link", { name: "Privacy Policy" }).getAttribute("href")).toBe(
+			"https://bramble.sh/privacy",
+		);
+		expect(screen.getByText("Already have an account number?")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Restore purchase" })).toBeTruthy();
+		// Still no website to buy on.
+		for (const a of document.querySelectorAll("a"))
+			expect(a.getAttribute("href") ?? "").not.toContain("/account");
+		expect(screen.queryByText("Get one")).toBeNull();
+	});
+
+	it("lets a device in no group yet subscribe, since App Review has one iPhone", async () => {
+		mount({ target: "ios", appStore: storeKit(), connected: false });
+		const [subscribe] = await screen.findAllByRole("button", { name: "Subscribe" });
+		expect((subscribe as HTMLButtonElement).disabled).toBe(false);
+	});
+
+	it("shows nothing to buy while the App Store offers no plans", async () => {
+		const appStore = storeKit(null, false);
+		mount({ target: "ios", appStore });
+		await waitFor(() => expect(appStore.plans).toHaveBeenCalled());
+		await act(async () => {});
+		expect(screen.queryByRole("button", { name: "Subscribe" })).toBeNull();
+		expect(screen.queryByText(/Renews automatically/)).toBeNull();
+		expect(screen.queryByRole("link", { name: "Terms of Use" })).toBeNull();
+		// The sign-in as it was before the App Store, with nothing of it.
+		expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+		expect(screen.queryByText("Already have an account number?")).toBeNull();
+		expect(screen.queryByRole("button", { name: "Restore purchase" })).toBeNull();
+	});
+
+	it("deletes nothing in the app before the App Store offers plans, and links nowhere", async () => {
+		const appStore = storeKit(null, false);
+		mount({ target: "ios", appStore, config: HOSTED, account: A, meta: paid(100) });
+		await screen.findByText(/^Active until /);
+		await waitFor(() => expect(appStore.plans).toHaveBeenCalled());
+		await act(async () => {});
+		expect(screen.queryByRole("button", { name: "Delete account" })).toBeNull();
+		expect(screen.queryByRole("link", { name: "Delete account" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Restore purchase" })).toBeNull();
+	});
+
+	it("subscribes the vault's account and turns the mailbox on", async () => {
+		const appStore = storeKit();
+		const { http, calls } = billing();
+		const { set, syncNow } = mount({ target: "ios", appStore, http, account: A });
+		const [subscribe] = await screen.findAllByRole("button", { name: "Subscribe" });
+		fireEvent.click(subscribe as HTMLElement);
+		await waitFor(() => expect(set).toHaveBeenCalledWith("pref.mailbox", HOSTED));
+		expect(appStore.purchase).toHaveBeenCalledWith(SIX, "00000000-0000-4000-8000-000000000001");
+		expect(calls.map((c) => c.path)).toEqual(["/v1/app-store/token", "/v1/app-store/transactions"]);
+		expect(appStore.finish).toHaveBeenCalledWith("t1");
+		expect(syncNow).toHaveBeenCalled();
+	});
+
+	it("says when the subscription renews, with Apple's sheet to manage it", async () => {
+		const expires = Date.UTC(2027, 5, 14, 12);
+		const appStore = storeKit({ id: "t1", jws: "s", expires, renews: true, retrying: false });
+		mount({ target: "ios", appStore, config: HOSTED, account: A, meta: paid(100) });
+		expect(await screen.findByText("Renews Jun 14, 2027")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Subscribe" })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Manage subscription" }));
+		expect(appStore.manage).toHaveBeenCalled();
+	});
+
+	it("says when Apple couldn't renew it", async () => {
+		const appStore = storeKit({ id: "t1", jws: "s", expires: 1, renews: true, retrying: true });
+		mount({ target: "ios", appStore, config: HOSTED, account: A, meta: paid(3) });
+		expect(
+			await screen.findByText("The App Store couldn't renew it. Check your payment method."),
+		).toBeTruthy();
+	});
+
+	it("offers the plans to a signed-in account with no renewal, but not one a card renews", async () => {
+		mount({ target: "ios", appStore: storeKit(), config: HOSTED, account: A, meta: paid(10) });
+		expect(await screen.findAllByRole("button", { name: "Subscribe" })).toHaveLength(2);
+		cleanup();
+		const appStore = storeKit();
+		mount({
+			target: "ios",
+			appStore,
+			config: HOSTED,
+			account: A,
+			meta: paid(10, { months: 12, state: "on", via: "card" }),
+		});
+		await waitFor(() => expect(appStore.current).toHaveBeenCalled());
+		await screen.findByText(/^Active until /);
+		await act(async () => {});
+		expect(screen.queryByRole("button", { name: "Subscribe" })).toBeNull();
+	});
+
+	it("deletes the account in the app, warning that the App Store keeps charging", async () => {
+		const appStore = storeKit({ id: "t1", jws: "s", expires: 1, renews: true, retrying: false });
+		const { http, calls } = billing();
+		const { set } = mount({
+			target: "ios",
+			appStore,
+			http,
+			config: HOSTED,
+			account: A,
+			meta: paid(100),
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Delete account" }));
+		expect(
+			screen.getByText("Your App Store subscription keeps charging until you cancel it."),
+		).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+		await waitFor(() => expect(set).toHaveBeenCalledWith("pref.mailboxAccount", null));
+		expect(set).toHaveBeenCalledWith("pref.mailbox", null);
+		expect(calls).toEqual([{ path: "/v1/accounts/delete", body: { number: A } }]);
+	});
+
+	it("elsewhere, deleting is on the account page, as buying is", async () => {
+		mount({ config: HOSTED, account: A, meta: paid(100) });
+		const link = await screen.findByRole("link", { name: "Delete account" });
+		expect(link.getAttribute("href")).toBe(accountPageUrl(A));
 	});
 });

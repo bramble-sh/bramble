@@ -86,7 +86,7 @@ struct Palette {
 		background: .oklch(0.225, 0.0096, 255),
 		card: .oklch(0.285, 0.012, 255),
 		foreground: .oklch(0.97, 0.0048, 255),
-		muted: .oklch(0.72, 0.0192, 255),
+		muted: .oklch(0.76, 0.0192, 255),
 		border: .oklch(0.97, 0.0048, 255, alpha: 0.14),
 		fill: .oklch(0.70, 0.024, 255, alpha: 0.2),
 		fieldBorder: .oklch(0.58, 0.0192, 255),

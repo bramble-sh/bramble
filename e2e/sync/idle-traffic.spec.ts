@@ -1,3 +1,4 @@
+import { REBROADCAST_MS } from "../../packages/core/src/sync/transport/sync-timing";
 import { popupUrl } from "../extension/helpers";
 import {
 	createVault,
@@ -5,11 +6,17 @@ import {
 	expect,
 	gotoSync,
 	invite,
+	phoneTicks,
 	relayedBytes,
+	syncSettled,
 	test,
 	useLocalRelay,
+	wireMark,
 	withoutWebRTC,
 } from "./fixtures";
+
+/** A minute of the phone's sync ticks. */
+const IDLE_TICKS = 60_000 / REBROADCAST_MS;
 
 // An idle vault costs the relay almost nothing: peers send the whole envelope only when it changed,
 // and a heartbeat on the other ticks (docs/sync-rebroadcast.md). The phone has no WebRTC, so its
@@ -47,10 +54,10 @@ test("an idle vault costs the relay less than one envelope a minute", async ({ e
 	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
 	await expect(mobile.page.getByText("Big note")).toBeVisible({ timeout: 90_000 });
 
-	// Let the first exchanges after joining settle, then watch a quiet minute.
-	await mobile.page.waitForTimeout(15_000);
+	// Let the first exchanges after joining settle, then watch a quiet minute of the app's ticks.
+	await syncSettled(mobile.page);
 	const before = await relayedBytes();
-	await mobile.page.waitForTimeout(60_000);
+	await phoneTicks(mobile.page, await wireMark(mobile.page), IDLE_TICKS);
 	const relayed = (await relayedBytes()) - before;
 	console.log(`[e2e] an idle minute cost the relay ${relayed} bytes`);
 	// Every 4 s both ways, as before, this would be about 30 envelopes.

@@ -1,13 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import {
-	createVault,
-	lockToPicker,
-	openPopup,
-	STRONG_PW,
-	selectVault,
-	waitOutPickerClickGuard,
-} from "./helpers";
+import { createVault, lockToPicker, openPopup, STRONG_PW, selectVault } from "./helpers";
 
 async function deleteOpenVault(popup: Page) {
 	await popup.getByRole("button", { name: "Settings" }).click();
@@ -28,7 +21,6 @@ test("a deleted vault's name leaves the picker, and the rest keep theirs", async
 	const popup = await context.newPage();
 	await openPopup(popup, extensionId);
 	await lockToPicker(popup);
-	await waitOutPickerClickGuard(popup);
 	await selectVault(popup, /Vault 1/);
 	await deleteOpenVault(popup);
 
@@ -52,7 +44,6 @@ test("deletes a vault from the picker without unlocking it", async ({ context, e
 	const popup = await context.newPage();
 	await openPopup(popup, extensionId);
 	await lockToPicker(popup);
-	await waitOutPickerClickGuard(popup);
 
 	await popup.getByRole("button", { name: "Delete a vault" }).click();
 	await popup.getByRole("button", { name: "Delete Vault 1" }).click();
@@ -81,10 +72,8 @@ test("deleting one of two vaults from the picker unlocks the one left", async ({
 	const popup = await context.newPage();
 	await openPopup(popup, extensionId);
 	await lockToPicker(popup);
-	await waitOutPickerClickGuard(popup);
 	await selectVault(popup, /Vault 2/);
 	await lockToPicker(popup);
-	await waitOutPickerClickGuard(popup);
 
 	await popup.getByRole("button", { name: "Delete a vault" }).click();
 	await popup.getByRole("button", { name: "Delete Vault 2" }).click();

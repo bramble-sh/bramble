@@ -1,6 +1,7 @@
 /// <reference types="chrome" />
 
 import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
+import { runsOnWebKit } from "../browser-name";
 import { lastNormalWindow } from "../normal-window";
 import { api } from "../platform-api";
 import { isExtensionSender } from "../sender";
@@ -96,18 +97,30 @@ async function createPopoutWindow(
 	return created;
 }
 
+/** Search shows a pop-out as one of its tabs, where its own passkey handling refuses anything but a
+ *  website, so a key can't unlock there. Its toolbar popup can (#364). */
+function unlocksInToolbarPopup(): boolean {
+	return extensionTarget === "chromium" && runsOnWebKit();
+}
+
+/** Open the toolbar popup (Chrome 127+). False where the browser can't. */
+async function openToolbarPopup(): Promise<boolean> {
+	try {
+		const openPopup = (api.action as { openPopup?: () => Promise<void> }).openPopup;
+		if (typeof openPopup === "function") {
+			await openPopup.call(api.action);
+			return true;
+		}
+	} catch {}
+	return false;
+}
+
 /** Open a view to unlock in, on the last opened vault: the toolbar popup (Chrome 127+), else a
  *  detached window. Returns the detached window's id, or undefined for the toolbar popup, which
  *  dismisses itself. */
 export async function openUnlockView(): Promise<number | undefined> {
 	await targetLastOpenedVault();
-	try {
-		const openPopup = (api.action as { openPopup?: () => Promise<void> }).openPopup;
-		if (typeof openPopup === "function") {
-			await openPopup.call(api.action);
-			return undefined;
-		}
-	} catch {}
+	if (await openToolbarPopup()) return undefined;
 	return (await createPopoutWindow())?.id;
 }
 
@@ -141,6 +154,11 @@ async function popoutOpen(
 		const activeVaultId = await resolveActiveVaultId().catch(() => null);
 		if (activeVaultId) handoff.vaultId = activeVaultId;
 	}
+	const unlock = payload?.reason === "unlock";
+	if (unlock && unlocksInToolbarPopup()) {
+		await targetLastOpenedVault();
+		if (await openToolbarPopup()) return { ok: true };
+	}
 	// Single instance: reuse an already-open pop-out instead of spawning a duplicate. A request
 	// carrying an in-flight draft is the exception - the open window consumed its boot handoff
 	// once, so reusing it would silently drop the new draft (which can hold a plaintext
@@ -154,7 +172,7 @@ async function popoutOpen(
 			return { ok: true };
 		}
 	}
-	if (payload?.reason === "unlock") await targetLastOpenedVault();
+	if (unlock) await targetLastOpenedVault();
 
 	// Stash the handoff before creating the window so the new window's boot read sees it.
 	if (handoff) {
@@ -176,7 +194,7 @@ async function popoutOpen(
 		await api.storage.session.set({ [POPOUT_WINDOW_KEY]: created.id });
 		if (anchor?.id !== undefined) await api.storage.session.set({ [POPOUT_ANCHOR_KEY]: anchor.id });
 		// An unlock-only pop-out closes itself once the vault opens (see closeUnlockPopout).
-		if (payload?.reason === "unlock") {
+		if (unlock) {
 			await api.storage.session.set({ [POPOUT_UNLOCK_WINDOW_KEY]: created.id });
 		}
 	}

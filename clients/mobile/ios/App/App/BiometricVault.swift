@@ -412,6 +412,7 @@ public class BiometricBridgeViewController: CAPBridgeViewController {
 		bridge?.registerPluginInstance(DisplaySettingsPlugin())
 		bridge?.registerPluginInstance(SecurityKeyPlugin())
 		bridge?.registerPluginInstance(FoldPlugin())
+		bridge?.registerPluginInstance(MailboxStorePlugin())
 	}
 
 	override public func viewDidLayoutSubviews() {

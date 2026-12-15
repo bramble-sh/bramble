@@ -1,4 +1,4 @@
-import { type Peer, pairWithPhone, test, timeEdit, withoutWebRTC } from "./fixtures";
+import { type Peer, pairWithPhone, syncSettled, test, timeEdit, withoutWebRTC } from "./fixtures";
 
 // An edit reaches the other device within seconds, both ways, now that an unchanged vault is no
 // longer resent every tick (docs/sync-rebroadcast.md). The extension pushes its own edits at once;
@@ -7,12 +7,12 @@ import { type Peer, pairWithPhone, test, timeEdit, withoutWebRTC } from "./fixtu
 
 async function bothWays(ext: Peer & { extensionId: string }, mobile: Peer) {
 	const popup = await pairWithPhone(ext, mobile);
-	// Long enough for both sides' first exchanges to settle into heartbeats.
-	await popup.waitForTimeout(15_000);
+	// Both sides' first exchanges have settled into heartbeats.
+	await syncSettled(mobile.page);
 	await timeEdit(popup, mobile.page, "browser to phone");
 	await timeEdit(mobile.page, popup, "phone to browser");
-	// And again after a quiet stretch, so the second edit isn't riding the first one's sends.
-	await popup.waitForTimeout(20_000);
+	// And again once that has settled too, so the second edit isn't riding the first one's sends.
+	await syncSettled(mobile.page);
 	await timeEdit(mobile.page, popup, "phone to browser, after a pause");
 }
 

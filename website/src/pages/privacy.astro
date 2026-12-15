@@ -1,6 +1,9 @@
 ---
 import LegalLayout from "@/layouts/LegalLayout.astro";
 import { SITE } from "@/consts";
+import { changedOn, gateStatus, resolveGates } from "@/doc-gates";
+import { formatPostDate } from "@/posts";
+import source from "./privacy.astro?raw";
 
 const CLOUDFLARE = "https://www.cloudflare.com/privacypolicy/";
 
@@ -106,13 +109,22 @@ const yours = [
 		],
 	},
 ];
+
+const description = resolveGates(
+	`Bramble is a local-first password manager. It stores everything encrypted on your device. Its network use is limited to optional, off-by-default features you control (a password breach check, peer-to-peer sync between your own devices, a mailbox that holds encrypted changes for devices that are never online together, encrypted backups to a storage provider you choose, and email aliases from a provider you already use), plus an update check in the desktop and mobile apps that you can turn off.`,
+	gateStatus,
+);
+// The policy changes when a release switches text that waits for it, so the date moves then.
+const POSTED = new Date("2026-12-11T00:00:00Z");
+const switched = changedOn(source, gateStatus, "privacy.astro");
+const effective = switched && switched > POSTED ? switched : POSTED;
 ---
 
 <LegalLayout
 	title="Privacy Policy"
-	description="Bramble is a local-first password manager. It stores everything encrypted on your device. Its network use is limited to optional, off-by-default features you control (a password breach check, peer-to-peer sync between your own devices, a mailbox that holds encrypted changes for devices that are never online together, encrypted backups to a storage provider you choose, and email aliases from a provider you already use), plus an update check in the desktop and mobile apps that you can turn off."
+	description={description}
 	path="/privacy"
-	meta="Effective date: 11 December 2026"
+	meta={`Effective date: ${formatPostDate(effective)}`}
 >
 	<p class="lead">
 		<strong>The short version:</strong> Bramble is a local-first password manager, available as a

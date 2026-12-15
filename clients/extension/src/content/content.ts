@@ -63,6 +63,7 @@ import {
 	closeRelayed,
 	installRelayClient,
 	keyToRelayed,
+	relayedHasHighlight,
 	relayedPickerIsLive,
 	relayedPickerIsOpen,
 	repositionRelayed,
@@ -141,6 +142,9 @@ let autofillHintShown = false;
 // Set when the user explicitly closes the popover; suppresses redisplay from
 // re-queries until they re-engage (focus, type, or mousedown on a field).
 let silenceAutoOpen = false;
+// Set while the answer to a pick's refresh is out. Whatever the user does next drops an answer in
+// flight (cancelOperations), so a menu opened before it lands asks again.
+let refreshOut = false;
 // Field to re-surface on the next query response even if it isn't focused. Set when the vault
 // unlocks while a "Vault locked" picker is open: unlocking via the toolbar/pop-out moves focus
 // off the page, so focusedCandidate() is null. See issue #20.
@@ -218,7 +222,6 @@ function documentIsVisible(): boolean {
 const frameRelay = installFrameRelay({ window, document });
 // The field a relayed picker belongs to; picker.anchorField() is null in that mode.
 let relayedField: HTMLInputElement | null = null;
-let relayedHighlight = false;
 
 function rectOf(field: HTMLInputElement): RelayRect {
 	const r = field.getBoundingClientRect();
@@ -279,7 +282,6 @@ function anchorField(): HTMLInputElement | null {
 
 function dropRelayed(collapse = false): void {
 	relayedField = null;
-	relayedHighlight = false;
 	relayFallback = null;
 	if (relayedPickerIsOpen()) {
 		closeRelayed(collapse);
@@ -425,13 +427,13 @@ function handleRelayedKey(e: KeyboardEvent): boolean {
 	}
 	// Ctrl/Cmd+Enter opens the highlighted row's details, the same secondary action the local
 	// picker offers. It must not fall through to the plain Enter fill below.
-	if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && relayedHighlight) {
+	if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && relayedHasHighlight()) {
 		e.preventDefault();
 		keyToRelayed("Enter", true);
 		return true;
 	}
 	// Enter only picks when a row is highlighted; otherwise the form submits normally.
-	if (e.key === "Enter" && relayedHighlight) {
+	if (e.key === "Enter" && relayedHasHighlight()) {
 		e.preventDefault();
 		keyToRelayed("Enter");
 		return true;
@@ -836,7 +838,10 @@ function applySelectResponse(
 	refreshMarks();
 	// Refresh the cache so the site's "last used" carry reaches the next menu open. `silenceAutoOpen`
 	// is set by the pick, so the result updates the cache without reopening the panel.
-	if (intent.refresh) queryAutofill();
+	if (intent.refresh) {
+		refreshOut = true;
+		queryAutofill();
+	}
 	if (!filled || !data.payload.autoSubmit || !passwordField) return true;
 	const generation = ++submitGeneration;
 	setTimeout(() => {
@@ -1597,6 +1602,7 @@ function handleResult(result: QueryResult | undefined): void {
 		return;
 	}
 	cachedResult = result;
+	refreshOut = false;
 	if (result.launch) launchWatch = true;
 	if (claimLaunch()) return;
 	// Rides on the query so the suggestion below has a settings-shaped password to draw at once.
@@ -1624,10 +1630,11 @@ function handleResult(result: QueryResult | undefined): void {
 
 	// Quiet modes never open the panel from a query. The exception is a pending re-show: the user
 	// opened the list explicitly (or clicked unlock from it), so the answer they were waiting for
-	// should land where they asked. A plain re-query must not close a panel they just opened.
+	// should land where they asked. A plain re-query must not close a panel they just opened, and a
+	// panel they have open on this field shows the answer, as in focus mode.
 	if (autofillTrigger !== "focus" && !pending) {
 		engageMark(target);
-		return;
+		if (!pickerIsOpen() || anchorField() !== target) return;
 	}
 
 	if (result.locked) {
@@ -1807,6 +1814,8 @@ function openPickerFor(field: HTMLInputElement): void {
 	// visible and one that does not is removed by showLoginPicker. The old unconditional "get out
 	// of the way" removed the menu before the filter could be seen.
 	showLoginPicker(field, cachedResult.logins);
+	// Opened before a pick's refresh landed: the cache still has the order from before the pick.
+	if (refreshOut) queryAutofill();
 }
 
 // Nodes that can hold, or turn into, a fillable field. A batch that moves
@@ -2091,8 +2100,7 @@ if (frameRelay.isTop()) {
 			if (!field) return;
 			fillAndReport(field, entryId, entryName(entryId) ?? "", { otpOnly });
 		},
-		onHighlight: (active, label) => {
-			relayedHighlight = active;
+		onHighlight: (_active, label) => {
 			if (label) affordance.announce(label);
 		},
 		onPopout: () => {

@@ -24,6 +24,7 @@ mod ipc;
 mod lifetime;
 mod manifest;
 mod menu;
+mod navigation;
 // WebKitGTK has no WebRTC; see the module.
 #[cfg(target_os = "linux")]
 mod native_webrtc;
@@ -151,6 +152,7 @@ pub fn run() {
     let builder = builder
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(navigation::plugin())
         // Links go through host_open::open_link instead of the plugin's click handler (#341).
         .plugin(
             tauri_plugin_opener::Builder::new()

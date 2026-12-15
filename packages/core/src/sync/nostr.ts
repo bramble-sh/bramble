@@ -4,6 +4,7 @@
 // from it. secp256k1 signing is injected (the wasm nostr_* exports), so this
 // module is platform-free and testable. See docs/p2p-sync.md.
 
+import { hkdfSubkey, openAesGcm, sealAesGcm } from "../util/aead";
 import { base64ToBytes, bytesToBase64, bytesToHex } from "../util/bytes";
 import { sha256Hex } from "../util/hash";
 
@@ -49,28 +50,11 @@ export interface NostrVerifier {
 // which newer TS lib.dom types reject without a cast.
 const buf = (b: Uint8Array): BufferSource => b as BufferSource;
 
-/** Derive a 32-byte subkey from the group key via HKDF-SHA256 under a context info
- * string, so distinct uses (room id vs signaling) never share raw key bytes. */
-async function deriveSubkey(groupKey: Uint8Array, info: string): Promise<Uint8Array> {
-	const base = await crypto.subtle.importKey("raw", buf(groupKey), "HKDF", false, ["deriveBits"]);
-	const bits = await crypto.subtle.deriveBits(
-		{
-			name: "HKDF",
-			hash: "SHA-256",
-			salt: new Uint8Array(0),
-			info: buf(new TextEncoder().encode(info)),
-		},
-		base,
-		256,
-	);
-	return new Uint8Array(bits);
-}
-
 /** The key a sync session mixes into its handshake (KKpsk2), so recording it today and breaking
  * X25519 later doesn't open it: only the group's devices hold the group key. See
  * docs/post-quantum.md. */
 export function deriveKkPsk(groupKey: Uint8Array): Promise<Uint8Array> {
-	return deriveSubkey(groupKey, KK_PSK_KDF_INFO);
+	return hkdfSubkey(groupKey, KK_PSK_KDF_INFO);
 }
 
 /** The NIP-01 canonical serialization an event id is the sha256 of. */
@@ -92,7 +76,7 @@ export async function deriveRoomId(
 	label = ROOM_LABEL,
 	epoch?: number,
 ): Promise<string> {
-	const macKey = await deriveSubkey(groupKey, ROOM_KDF_INFO);
+	const macKey = await hkdfSubkey(groupKey, ROOM_KDF_INFO);
 	const key = await crypto.subtle.importKey(
 		"raw",
 		buf(macKey),
@@ -108,31 +92,14 @@ export async function deriveRoomId(
 /** Encrypt a signaling payload under an HKDF signaling subkey of the group key
  * (AES-256-GCM); returns base64 iv||ct. */
 export async function encryptSignal(groupKey: Uint8Array, plaintext: string): Promise<string> {
-	const aesKey = await deriveSubkey(groupKey, SIGNAL_KDF_INFO);
-	const key = await crypto.subtle.importKey("raw", buf(aesKey), "AES-GCM", false, ["encrypt"]);
-	const iv = crypto.getRandomValues(new Uint8Array(12));
-	const ct = new Uint8Array(
-		await crypto.subtle.encrypt(
-			{ name: "AES-GCM", iv: buf(iv) },
-			key,
-			buf(new TextEncoder().encode(plaintext)),
-		),
-	);
-	const packed = new Uint8Array(iv.length + ct.length);
-	packed.set(iv);
-	packed.set(ct, iv.length);
-	return bytesToBase64(packed);
+	const key = await hkdfSubkey(groupKey, SIGNAL_KDF_INFO);
+	return bytesToBase64(await sealAesGcm(key, new TextEncoder().encode(plaintext)));
 }
 
 /** Decrypt a base64 iv||ct signaling payload under the signaling subkey of the group key. */
 export async function decryptSignal(groupKey: Uint8Array, b64: string): Promise<string> {
-	const packed = base64ToBytes(b64);
-	const iv = packed.slice(0, 12);
-	const ct = packed.slice(12);
-	const aesKey = await deriveSubkey(groupKey, SIGNAL_KDF_INFO);
-	const key = await crypto.subtle.importKey("raw", buf(aesKey), "AES-GCM", false, ["decrypt"]);
-	const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf(iv) }, key, buf(ct));
-	return new TextDecoder().decode(pt);
+	const key = await hkdfSubkey(groupKey, SIGNAL_KDF_INFO);
+	return new TextDecoder().decode(await openAesGcm(key, base64ToBytes(b64)));
 }
 
 /** Build a signed ephemeral signaling event carrying `content` to `room`. */

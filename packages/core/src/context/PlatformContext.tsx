@@ -30,6 +30,10 @@ export interface Platform {
 	/** A security key's PIN typed into Bramble itself, where the platform talks to the key
 	 * directly (desktop on macOS and Linux). Undefined where the OS or browser asks for it. */
 	securityKeyPin?: SecurityKeyPinAdapter;
+	/** Where Windows asks for a security key's PIN in its own dialog, how many of them adding a key
+	 * takes: 1 where that dialog also reads the key's secret (webauthn.dll API 8), else 2. Desktop
+	 * on Windows only; the add form says what to expect. */
+	securityKeyAddPrompts?: 1 | 2;
 	/** OS-driven credential exchange (FIDO CXP). iOS 26+ only; undefined elsewhere. */
 	exchange?: CredentialExchangeAdapter;
 	/** Pairing with a browser extension over a local channel. Desktop only; undefined

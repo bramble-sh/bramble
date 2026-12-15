@@ -52,6 +52,93 @@ Every suite launches a real extension profile, so build it after source changes:
 pnpm --filter @vault/platform-extension build:chromium
 ```
 
+## Writing a test that can't flake
+
+A test that fails only sometimes has a race in it: in the app, or in the test's guess of when the
+page was ready. There is no third kind. "Flaky, rerun it" is not an answer, and neither is a CI
+retry: a test that passes only on retry (the "flaky" line in the CI log) is a failure, and gets
+fixed before anything ships from that commit.
+
+### Know the page before you drive it
+
+Before writing a step, know what has to be true before the page acts on it, and what it does
+after. In this app that is usually one of these:
+
+- **Deliberate time windows.** The save card and the picker ignore a click until they have sat
+  still for `EARLY_CLICK_MS` (500 ms, `clients/extension/src/content/legibility.ts`). In Chromium
+  a click also needs the browser to have seen them fully visible (IntersectionObserver v2, which
+  reports at most every 100 ms) for another 500 ms. On the save card, keys wait for the first
+  window too; the picker doesn't time keys. **Any layout change starts the window over**,
+  including the app's own, like the keyboard hint a refused click adds to the card.
+- **Work after render.** React effects, `requestAnimationFrame` loops, debounces and animations
+  finish after what's on screen has changed. Something drawn is not something done.
+- **Round trips.** The page, its frames, the picker frame, the service worker and the offscreen
+  document talk by messages. A state on one side reaches the other side later.
+- **Boundaries.** Closed shadow roots (reached through CDP, see `withCornerNode`), cross-origin
+  frames, a service worker that may have been stopped and started again.
+
+Read the code a step drives, not just its UI. If you can't say which of these a step depends
+on, you don't know when it's safe to take it.
+
+### Wait for state, not the clock
+
+- Wait with web-first assertions (`expect(locator).toHaveValue(...)`) and `expect.poll` on the
+  thing that has to be true, never with `waitForTimeout` before checking it.
+- Act at the speed of a user. A user doesn't wait for a message round trip they can't see, so
+  neither does the test: press ArrowDown then Enter back to back. If the app loses that race,
+  the app has the bug (the relayed picker did, 7c6cf4911). Fix the app, not the test.
+- The one exception is a deliberate time window like the ones above. Wait it out in **one helper
+  named for the window** (`waitOutPickerClickGuard`, `clickCornerAction`), sized from the app's
+  constant with a margin CI's slow frames can't use up, and starting from the event that starts
+  the window. Never write the number inline in a spec. Every way of acting on a gated control goes
+  through its helper, keys included where the window covers keys: a press on the card that
+  skipped it failed on CI (536350d2e).
+
+### Prove a negative with a positive
+
+"The click did nothing" can't be awaited. Check what the refusal leaves behind (the keyboard hint
+appears, the pending capture is still there, a message count stays put), then do the thing that
+should work and check that it did. A sleep before checking for absence only tells you something
+if it is longer than the thing it is ruling out takes, and that comes from the code, not a guess.
+
+What `helpers.ts` has for it:
+
+- `browserSees` / `extensionSees`: the browser's own visibility check on the picker or the card,
+  covered or shown. A new observer's first report can be wrong while a reopened menu animates in,
+  so a view counts once it has held for one report period.
+- `pickerStillUp`: a taken pick starts the menu's collapse in the same event, so right after a key
+  or click this says whether it was taken. A taken save card click removes the card the same way.
+- `countBackgroundMessages`: messages of a type that reach the background. One tab's messages
+  arrive in order, so once a later one has, any sent before it has too: do the positive, then
+  check the count is one.
+- `watchContentScript` / `contentScriptCaughtUp`: the content script's own questions to the
+  background, counted in its world through CDP. Once each has been answered and handled, a picker
+  it called for is up. In focus mode nothing else on the page shows that an answer came back.
+- `framesPass` / `framesFor`: animation frames in the page, for anything the extension does once a
+  frame (the picker's tracking, its hit test every `HIT_TEST_MS`).
+
+And `sync/fixtures.ts`, which records the phone's sync traffic from before its page loads:
+
+- `syncSettled`: the phone and its peer have nothing left to tell each other, shown by two
+  heartbeats each way since the last message that carried something.
+- `phoneTicks`: a number of the phone's sync ticks (`REBROADCAST_MS`), counted in the heartbeats
+  it sent, for a window the app measures in its own ticks.
+- `phoneEvents` / `relayFanout`: the events the phone published, and how many sockets the relay
+  passed each one to. Zero for every one shows nobody was listening.
+
+### Before it lands
+
+1. It fails without the change it covers. Check by reverting that change from a backup (not
+   `git checkout --`), then restore it.
+2. It still passes under load: `CI=true npx playwright test <spec>:<line> --repeat-each=20
+   --workers=6 --retries=0`. The sync suite shares one relay and fixed ports, so it runs on one
+   worker: the same command without `--workers`, with `-c playwright.sync.config.ts`.
+3. Every wait was checked: shorten each one and watch the test fail for the reason you expect. A
+   wait you can shorten without a failure isn't needed. A wait whose shortened failure surprises
+   you is guarding something you haven't named.
+
+A test you touch that sleeps with `waitForTimeout` gets the same treatment.
+
 ## `extension/transport-race/` — the document-bound transport gate
 
 The security gate for GHSA-xm22-vwcg-9jqg. Two Playwright projects run the same three races:
@@ -175,6 +262,7 @@ fits, so none passes against a build it says nothing about:
 | `attachments-sync`: a browser that paired before attachments gets the file once it updates | before 1.34.0 |
 | `group-admission-required`: a device added by a released build waits; a flagged inviter refuses a released joiner | before 1.45.0 (no admission) |
 | `introduced-device`: a released build added while this one was away is heard out, and one that was away hears out a device this build added | 1.45.0 or later |
+| `keys-at-rest`: a browser that paired with its sync keys stored plain seals them once it updates, and stays in its group | before 1.48.2 |
 | `group-admission`, `mixed-versions`: a released or older extension pairs and syncs | any |
 
 A release's zip, unpacked, is enough: a build without the dev `key` in its manifest is copied with
@@ -235,8 +323,9 @@ copy step leaving nothing on either side, a browser removed on the desktop dropp
 two profiles pairing with one desktop vault; an empty desktop vault taking a named browser vault's
 entries and file, all still there when the popup reopens; a window lending the worker a pipe, so
 the link is back the moment it opens; and a worker from before the permission grant bringing the
-link back by itself once the page that lent its pipe has closed. One needs no browser: Export
-selection in the desktop app writing a .bramble that another of its vaults opens, passkeys included.
+link back by itself once the page that lent its pipe has closed. Some need no browser: Export
+selection in the desktop app writing a .bramble that another of its vaults opens, passkeys included,
+and the vault window refusing to load another page or take a link dropped outside a text field.
 Each test is a flow that once failed when run this way.
 
 ```sh
@@ -374,6 +463,15 @@ rotates the vault's secret, checks the emergency code changed and that the login
 then deletes the vault. `face-id-unlock.yaml` turns on Face ID, opens the vault with it twice and
 reads a login each time.
 
+The `autofill-*.yaml` flows use Bramble from Safari as its AutoFill provider
+([docs/ios-generate-save-insert.md](../docs/ios-generate-save-insert.md)).
+`autofill-sign-up.yaml` takes Bramble's strong password on two sign-up forms, one with password
+rules, and checks both logins were saved, in the generator's style and to the site's rules.
+`autofill-update-password.yaml` signs up, changes the password on another form, answers **Update
+password** and checks the login has the new one. `autofill-insert.yaml` puts a login's password and
+a card's number into a plain text field from the field's AutoFill menu. Saving and generating need
+iOS 26.2 or later, inserting iOS 18.
+
 ```sh
 brew tap mobile-dev-inc/tap
 brew trust --formula mobile-dev-inc/tap/maestro
@@ -398,13 +496,38 @@ xcrun simctl spawn <udid> notifyutil -p com.apple.BiometricKit.enrollmentChanged
 while sleep 2; do xcrun simctl spawn <udid> notifyutil -p com.apple.BiometricKit_Sim.pearl.match; done
 ```
 
+The `autofill-*.yaml` flows need their pages served beside the run, and Bramble turned on for
+AutoFill after every install. In the simulator's Settings, under **General > AutoFill &
+Passwords**, turn **Passwords** off too, or Safari saves there instead of in Bramble. Pages served
+elsewhere: `-e SITE=http://<host>:<port>`.
+
+```sh
+node e2e/identity-site/serve.mjs 8770 e2e/ios/maestro/site
+xcrun simctl spawn <udid> pluginkit -e use -i app.bramble.mobile.AutoFillProbe
+maestro --device <udid> test e2e/ios/maestro/autofill-sign-up.yaml
+```
+
+On a real iPhone, AutoFill needs the pages over HTTPS. This serves them and opens a Cloudflare quick
+tunnel to them (`brew install cloudflared`, no account), then prints the link to open in Safari. The
+index lists the pages. Anyone with the link can open them while it runs, and Ctrl-C stops both.
+
+```sh
+pnpm run:example-site            # the iOS AutoFill pages
+pnpm run:example-site <folder>   # another folder, such as e2e/identity-site
+```
+
 - **Never use `clearState` or `clearKeychain` here.** The app id is the same on Android, so a flow
   run with a phone attached would wipe somebody's vaults. A flow starts from an app with no vault,
   stops if there is one, and deletes the vault it made. One that failed part-way leaves its vault
   behind: `xcrun simctl uninstall <udid> app.bramble.mobile`, then install again.
 - Text selectors match the whole label, not part of it: `Login` is the filter tab, and the item in
   the Add menu is `Login Add a new login`. `maestro --device <udid> hierarchy` lists the labels.
-- The keyboard can push a form's buttons off the screen, so the flows press Enter to submit.
+- The keyboard covers a form's lower buttons, so some flows press Enter to submit.
+- Maestro can't see inside Bramble's sheet over Safari, only the keyboard. The flows type into the
+  sheet's focused field and tap the rest by place, on an iPhone 17 (402 by 874 points):
+  `common/insert.yaml` and the flows say where.
+- Maestro's screenshots of the app come out black, since the app blocks screen capture.
+  `xcrun simctl io <udid> screenshot <file>` shows it.
 
 ## The sync suite runs in CI now
 

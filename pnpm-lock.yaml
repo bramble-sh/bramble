@@ -48,6 +48,12 @@ importers:
       crx3:
         specifier: ^2.0.0
         version: 2.0.0
+      sharp:
+        specifier: ^0.35.5
+        version: 0.35.5(@types/node@24.13.3)
+      tldts:
+        specifier: ^6.1.86
+        version: 6.1.86
       vite-plugin-babel:
         specifier: ^1.7.3
         version: 1.7.3(@babel/core@7.29.7)(vite@8.3.8(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -306,6 +312,9 @@ importers:
       '@vault/theme':
         specifier: workspace:*
         version: link:../theme
+      altcha-lib:
+        specifier: ^2.8.0
+        version: 2.8.0(h3@1.15.11)(hono@4.13.18)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

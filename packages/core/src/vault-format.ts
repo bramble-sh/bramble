@@ -143,7 +143,7 @@ function encodePasswordPayload(slot: PasswordSlot | RecoverySlot): Uint8Array {
 	return out;
 }
 
-function encodeWebauthnPayload(slot: WebauthnSlot): Uint8Array {
+export function encodeWebauthnPayload(slot: WebauthnSlot): Uint8Array {
 	const out = new Uint8Array(WEBAUTHN_FIXED_LEN + slot.credentialId.length);
 	let off = 0;
 	out.set(slot.slotId, off);
@@ -186,7 +186,7 @@ function slicePasswordFields(payload: Uint8Array) {
 	return { slotId, salt, verifier, wrapIv, wrappedVek };
 }
 
-function decodeWebauthnPayload(payload: Uint8Array): WebauthnSlot {
+export function decodeWebauthnPayload(payload: Uint8Array): WebauthnSlot {
 	if (payload.length < WEBAUTHN_FIXED_LEN + 1) {
 		throw new Error(`webauthn slot payload too short: ${payload.length}`);
 	}

@@ -1,8 +1,11 @@
+import type { SiteIconVars } from "../entry-icons/builtin";
 import type { IdentityAddress, IdentityPerson, PasskeyCredential } from "../hooks/useVault";
 import type { IdentityFillValues } from "../identity/fill-values";
 import type { AutofillDensity } from "../util/autofill-density";
 import type { AutofillTrigger } from "../util/autofill-trigger";
+import type { GeneratorSettings } from "../util/password-gen";
 import type { SshKeyForAgent } from "../vault/ssh-keys";
+import type { VaultColor } from "../vault/vault-colors";
 
 export type SubdomainMatchMode = "etld1" | "exact" | "subdomain";
 
@@ -26,6 +29,9 @@ export interface MatchSummary {
 	autofillEnabled?: boolean;
 	/** Login-only: submit the form after filling. */
 	autoSubmit?: boolean;
+	/** The site's or card network's built-in icon, when the pack has one. Only the iframe menu
+	 *  draws it (docs/entry-icons.md). */
+	icon?: SiteIconVars;
 }
 
 /** A website credential, matched to a page by hostname; the only kind that auto-fills on a single match. */
@@ -308,6 +314,19 @@ export interface AutofillAdapter {
 	 * platforms with a native credential provider; absent elsewhere.
 	 */
 	setKeepUnlocked?(minutes: number): Promise<void>;
+
+	/**
+	 * iOS only: the generator settings, so the passwords the AutoFill extension makes (on a
+	 * new-password field, or in its New login) follow them. Absent elsewhere.
+	 */
+	setGenerator?(settings: GeneratorSettings): Promise<void>;
+
+	/**
+	 * iOS only: what the AutoFill extension's sheets show of `vaultId` (vault-registry.ts,
+	 * providerVault), sent again when it changes after the vault's copy was written. The extension
+	 * takes it only for a vault it holds a copy of. Absent elsewhere.
+	 */
+	setVaultIdentity?(vaultId: string, shown: { name?: string; color?: VaultColor }): Promise<void>;
 
 	/**
 	 * Mobile only: whether the platform can actually render inline keyboard suggestions

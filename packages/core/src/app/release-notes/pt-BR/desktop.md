@@ -1,15 +1,14 @@
 ---
-version: 0.26.0
+version: 0.27.0
 ---
 
-O Bramble tem uma nova aparência, e todos os aplicativos do Bramble agora podem ser desbloqueados com uma chave de segurança.
+O Acesso Rápido não abre mais cortado, e no Windows adicionar uma chave de segurança funciona novamente.
 
-- O Bramble tem uma nova aparência, com novas cores, tipografia e telas mais espaçosas. Para manter a antiga, escolha Legado em Cores, em Configurações → Aparência.
-- Desbloquear com uma chave de segurança, como uma YubiKey, em todos os aplicativos do Bramble: nas extensões de navegador, no aplicativo para desktop, no iPhone (iOS 26.4 ou posterior) e no Android.
-- Com a opção Bloquear quando a tela bloquear ativada, o Bramble também bloqueia quando o computador entra em suspensão ou alterna para outro usuário.
-- Adicionar um computador digitando o código de 16 dígitos exibido abaixo do código QR.
-- O emparelhamento e a sincronização estão protegidos contra futuros computadores quânticos: o ML-KEM-768 sela o código de emparelhamento completo, e a sincronização entre dispositivos nesta versão usa Noise KKpsk2 com uma chave derivada da chave de grupo do seu cofre.
-- Exportar o seu cofre, enviar itens ou adicionar uma nova forma de desbloqueio agora solicita a sua senha mestra primeiro.
-- Links abertos a partir do AppImage não travam mais o navegador, e o ícone da bandeja do sistema inicia com a cor correta.
-- O Bramble verifica se há atualizações uma vez por dia enquanto está em execução, não apenas ao abrir.
-- Correções de segurança em todo o aplicativo, como manter a chave do cofre longe das telas do aplicativo e removê-la da memória ao bloquear.
+- O Acesso Rápido não abre mais cortado em tamanhos de texto maiores.
+- Atribua um nome ao destino do backup e cada cartão de backup indica para onde faz backup.
+- No Windows, adicionar uma chave de segurança funciona novamente, em uma única caixa de diálogo nas versões recentes, e o ícone da bandeja segue a configuração clara ou escura da barra de tarefas.
+- O Waterfox se vincula ao aplicativo para desktop sem o Firefox instalado.
+- Backups na nuvem aparecem novamente em Configurações, onde haviam desaparecido.
+- Uma exportação KeePass abre no KeePassXC mesmo quando um valor contém um caractere de controle.
+- O texto menos brilhante do modo escuro é mais fácil de ler, e os menus suspensos seguem o tema Escuro ou Claro que você escolheu.
+- Correções de segurança.

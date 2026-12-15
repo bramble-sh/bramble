@@ -12,9 +12,12 @@ import {
 	gotoSync,
 	invite,
 	type Peer,
+	phoneTicks,
 	relayedBytes,
+	TICKS_PER_BLOB_TICK,
 	test,
 	useLocalRelay,
+	wireMark,
 	withoutWebRTC,
 } from "./fixtures";
 
@@ -128,8 +131,9 @@ test("a device without WebRTC gets the entry and not the file, which waits", asy
 	// has had its chance to connect.
 	const unreachable = mobile.page.getByText("A device is online but can't connect to this one.");
 	await expect(unreachable).toBeVisible({ timeout: 90_000 });
-	// Long enough for several announcements and pulls to have happened, had any path allowed one.
-	await mobile.page.waitForTimeout(20_000);
+	// Two of the file sync's ticks, counted in the phone's own: several announcements and pulls
+	// have happened by then, had any path allowed one.
+	await phoneTicks(mobile.page, await wireMark(mobile.page), 2 * TICKS_PER_BLOB_TICK);
 	await expect(unreachable).toBeVisible();
 	await expect(mobile.page.getByRole("button", { name: "Open attachment" })).toHaveCount(0);
 
