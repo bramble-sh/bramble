@@ -1,6 +1,6 @@
 name: nix hash
 
-# The fetchPnpmDeps hash pins the whole resolved dependency store, so any lockfile change
+# The dependency hashes pin the whole resolved dependency store, so any lockfile change
 # invalidates it. Nothing else in CI builds the flake, and a stale hash is not a degraded build
 # but no build at all, so it has to be refreshed the moment the lockfile moves rather than at
 # release time: `nix run github:bramble-sh/bramble` tracks main, not a tag. Four desktop
@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - pnpm-lock.yaml
+      - services/nostr-relay/node/package-lock.json
   workflow_dispatch:
 
 # The commit goes through the app token below, never the ambient one.
