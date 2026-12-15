@@ -33,6 +33,14 @@ describe("what may be overridden", () => {
 		expect(flagValue("identityEntries")).toBe(true);
 	});
 
+	// Entry icons ship dark until they are switched on (docs/entry-icons.md).
+	it("lets entry icons be switched on for testing, and builds them off", () => {
+		expect(flags.entryIcons).toBe(false);
+		expect(OVERRIDABLE).toContain("entryIcons");
+		setOverride("entryIcons", true);
+		expect(flagValue("entryIcons")).toBe(true);
+	});
+
 	it("falls back to the built value when nothing is overridden", () => {
 		expect(flagValue("rotateVaultSecret")).toBe(flags.rotateVaultSecret);
 	});

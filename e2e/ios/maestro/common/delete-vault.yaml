@@ -1,0 +1,12 @@
+# Deletes the open vault, with the master password in PASSWORD.
+appId: app.bramble.mobile
+---
+- tapOn: "Settings"
+- tapOn: "General"
+- scrollUntilVisible:
+    element: "Delete this vault"
+    centerElement: true
+- tapOn: "Delete this vault"
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- assertVisible: "Create your vault"

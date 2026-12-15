@@ -1,0 +1,11 @@
+# Unlocks Bramble's sheet over Safari with PASSWORD. The sheet hides the page from Maestro, so wait
+# for COVERS (text on the page) to go, then type into the sheet's focused password field: typed any
+# sooner, the first letters are lost.
+appId: com.apple.mobilesafari
+---
+- extendedWaitUntil:
+    notVisible: ${COVERS}
+    timeout: 15000
+- waitForAnimationToEnd
+- inputText: ${PASSWORD}
+- pressKey: Enter

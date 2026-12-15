@@ -301,7 +301,8 @@ Bramble behavior of its own: Enter is the form's submit unless the open menu's h
 takes it, and the mark is the quiet mode's only affordance. A locked vault is
 the
 one branch: the mark opens the unlock pop-out directly instead of drawing the locked row, which is
-the focus-mode path. `pointer-events: none`
+the focus-mode path. On WebKit it opens the toolbar popup instead, where a key can unlock
+(docs/security-keys.md). `pointer-events: none`
 on the host and `auto` on the button keeps the rest of the field clickable.
 
 The mark's size follows the field (`markMetrics` in `content/mark.ts`): the icon is 58% of the
@@ -1018,8 +1019,8 @@ apply the page's CSP to them, and the Firefox that `e2e/firefox/driver.mjs` star
 for no reason found, so neither reproduces it. `e2e/extension/page-csp-styles.spec.ts` checks the
 mark and the save card under that CSP in Chromium.
 
-The iframe holds **no secrets**. It receives only summaries (name + masked
-secondary) over `postMessage` and reports the user's pick back; the fill still
+The iframe holds **no secrets**. It receives only summaries (name, masked
+secondary and the entry's built-in icon, see [entry-icons.md](entry-icons.md)) over `postMessage` and reports the user's pick back; the fill still
 happens in the content script against the real page inputs, and the background
 returns secrets only to the initiating content script's original request.
 
@@ -1270,9 +1271,17 @@ focused field) are deliberate and skip both:
 
 The save, update and passkey card takes the same three click gates on Save,
 Update, Save as new, Unlock and save, Show, and the passkey buttons: on screen and
-uncovered, not in its first 500 ms or the 500 ms after its box last moved or
-changed size, and vouched for by the browser. A refused
-click shows "Use Tab and Enter on this page"; a key press on a focused button
+uncovered, steady for 500 ms, and vouched for by the browser. Steady is judged
+frame by frame: the 500 ms count from a frame that found the card on screen, and
+its box and its buttons' boxes where the frame before had them. So hiding,
+covering, moving or relaying the card starts the wait again, and so does putting
+it back after the page replaces its body. The buttons are measured too, because
+page CSS such as `direction` inherits into the card and can swap them inside a
+box that stays put. Counting from a frame means a page that blocks its main
+thread can't spend the wait while it keeps a change from being drawn, and a
+click on a card that moved since the last frame is refused. A click the browser
+can't vouch for shows "Use Tab and Enter on this page"; one that is only too soon
+shows nothing. A key press on a focused button
 skips the vouch, as the page can't move focus into the card. Dismissing is never
 gated.
 

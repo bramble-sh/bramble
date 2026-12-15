@@ -1,5 +1,11 @@
 import { expect, test } from "./fixtures";
-import { createVault, openPopup, seedExampleLogin } from "./helpers";
+import {
+	contentScriptCaughtUp,
+	createVault,
+	openPopup,
+	seedExampleLogin,
+	watchContentScript,
+} from "./helpers";
 
 // Settings -> General -> "Autofill on web pages", driven end to end: the Settings toggle writes
 // the pref, the background pushes it to open tabs and refuses the queries a page makes anyway,
@@ -78,9 +84,10 @@ test("the autofill toggle takes the on-page dropdown away, and gives it back", a
 	// A page loaded fresh while the switch is off gets nothing either: no push is involved here,
 	// the background simply refuses the query the content script makes on its own.
 	await page.reload();
+	await expect(() => watchContentScript(page)).toPass();
 	await page.locator("#user").click();
-	// A negative about something asynchronous: give the query the round trip it would need.
-	await page.waitForTimeout(2000);
+	// The click's question has been answered and handled: a picker it called for would be up.
+	await contentScriptCaughtUp(page);
 	await expect(host).toHaveCount(0);
 
 	// Back on: the page that has been open this whole time offers the login again, with no reload

@@ -436,12 +436,14 @@ function TargetCard({
 }) {
 	const { t } = useLingui();
 	const Icon = def.Icon;
-	const summary =
-		target.provider === "s3"
-			? target.bucket
+	// Where it backs up to, under the name: two targets of one kind read alike without it.
+	const where =
+		target.account ??
+		(target.provider === "s3"
+			? [target.bucket, target.prefix].filter(Boolean).join("/")
 			: target.provider === "webdav"
 				? target.serverUrl
-				: target.path || def.name;
+				: target.path);
 	// How long this target is still backing off, so a failure says when it will be tried again
 	// rather than looking abandoned. Read at render: it goes stale in an open panel, and a
 	// countdown that ticks is not worth a timer here. Undefined once the wait is over, and for a
@@ -458,10 +460,10 @@ function TargetCard({
 						<Icon className={cn("w-4 h-4", def.accent)} />
 					</div>
 					<div className="min-w-0">
-						<p className="text-sm truncate">{def.name}</p>
-						{target.account && (
-							<p className="text-xs text-muted-foreground truncate" title={target.account}>
-								{target.account}
+						<p className="text-sm truncate">{target.name || def.name}</p>
+						{where && (
+							<p className="text-xs text-muted-foreground truncate" title={where}>
+								{where}
 							</p>
 						)}
 						{running ? (
@@ -525,8 +527,6 @@ function TargetCard({
 								<p className="text-xs text-muted-foreground break-words">
 									{target.lastBackupAt ? (
 										<Trans>Last backed up {formatWhen(target.lastBackupAt)}</Trans>
-									) : summary ? (
-										summary
 									) : (
 										<Trans>Not backed up yet</Trans>
 									)}
@@ -637,6 +637,7 @@ export function BackupSection() {
 	const [davUser, setDavUser] = useState("");
 	const [davPassword, setDavPassword] = useState("");
 	const [keep, setKeep] = useState(30);
+	const [name, setName] = useState("");
 	const [advancedOpen, setAdvancedOpen] = useState(false);
 
 	const modalDef = modal?.step === "form" ? providerById(modal.providerId) : null;
@@ -655,6 +656,7 @@ export function BackupSection() {
 		setDavPath("");
 		setDavUser("");
 		setDavPassword("");
+		setName("");
 		setKeep(30);
 		setAdvancedOpen(def.kind === "s3" ? !def.endpoint : Boolean(def.needsServerUrl));
 		setModal({ step: "form", providerId: def.id });
@@ -675,6 +677,7 @@ export function BackupSection() {
 		setSecretKey("");
 		setDavUser("");
 		setDavPassword("");
+		setName(target.name ?? "");
 		setKeep(target.keep ?? 30);
 		setAdvancedOpen(false);
 		setModal({ step: "form", providerId: def.id, editingId: target.id });
@@ -720,6 +723,7 @@ export function BackupSection() {
 					? {
 							providerId: modalDef.id,
 							provider: "s3",
+							name,
 							keep,
 							endpoint: s3Fields.endpoint,
 							region: region.trim(),
@@ -732,6 +736,7 @@ export function BackupSection() {
 					: {
 							providerId: modalDef.id,
 							provider: "webdav",
+							name,
 							keep,
 							serverUrl: serverUrl.trim(),
 							path: davPath.trim() || undefined,
@@ -976,6 +981,12 @@ export function BackupSection() {
 									)}
 								</p>
 							)}
+
+							<TextField
+								label={t`Name (optional)`}
+								value={name}
+								onChange={(e) => setName(e.target.value)}
+							/>
 
 							<AdvancedDisclosure open={advancedOpen} onOpenChange={setAdvancedOpen}>
 								{modalDef.kind === "s3" ? (

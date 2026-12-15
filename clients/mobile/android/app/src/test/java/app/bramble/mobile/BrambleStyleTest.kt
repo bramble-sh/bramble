@@ -50,7 +50,7 @@ class BrambleStyleTest {
         near(light.getValue("field_border"), Oklch.argb(0.62, 0.0192, 255.0), "light field edge")
         near(dark.getValue("background"), Oklch.argb(0.225, 0.0096, 255.0), "dark page")
         near(dark.getValue("card"), Oklch.argb(0.285, 0.012, 255.0), "dark card")
-        near(dark.getValue("muted"), Oklch.argb(0.72, 0.0192, 255.0), "dark muted")
+        near(dark.getValue("muted"), Oklch.argb(0.76, 0.0192, 255.0), "dark muted")
         near(dark.getValue("ink"), Oklch.argb(0.82, 0.075, 12.0), "Old rose on dark")
         assertEquals("every light colour has a dark one", light.keys, dark.keys)
     }

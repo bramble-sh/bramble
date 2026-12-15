@@ -72,6 +72,12 @@ let pending: RelayRender | null = null;
 // Ids currently on screen. A pick naming anything else is dropped.
 let renderedIds = new Set<string>();
 let otpOnlyFlag = false;
+// Whether the UI has a keyboard-highlighted row (gates Enter-to-pick). Tracked from the renders and
+// arrows we send, which the UI applies in order, as picker.ts does: its UI_HIGHLIGHT arrives a
+// round trip late and lost the race to a quick Enter.
+let highlighted = false;
+// The rows the UI's arrows move through; mirrors autofill-ui.ts (a busy alias row takes no keys).
+let navRows = 0;
 
 /** True while a relayed picker is open in an ancestor frame. */
 export function relayedPickerIsOpen(): boolean {
@@ -102,6 +108,13 @@ function flush(): void {
 	if (!pending || !relayedPickerIsLive()) return;
 	const render = pending;
 	pending = null;
+	highlighted = false;
+	navRows =
+		render.kind === "locked"
+			? 1
+			: render.matches.length +
+				(render.suggest ? 1 : 0) +
+				(render.alias && render.alias.state !== "busy" ? 1 : 0);
 	if (render.kind === "locked") {
 		renderedIds = new Set();
 		post({ type: "RENDER_LOCKED" });
@@ -154,11 +167,20 @@ export function closeRelayed(collapse = false): void {
 	connected = false;
 	pending = null;
 	renderedIds = new Set();
+	highlighted = false;
+	navRows = 0;
 }
 
 /** Forward a navigation key to the relayed UI. `open` is Ctrl/Cmd+Enter: open, don't fill. */
 export function keyToRelayed(key: string, open = false): void {
-	if (relayedPickerIsLive()) post({ type: "UI_KEY", key, open: open || undefined });
+	if (!relayedPickerIsLive()) return;
+	post({ type: "UI_KEY", key, open: open || undefined });
+	if ((key === "ArrowDown" || key === "ArrowUp") && navRows > 0) highlighted = true;
+}
+
+/** Whether a row is highlighted, so Enter picks rather than submitting the form. */
+export function relayedHasHighlight(): boolean {
+	return highlighted;
 }
 
 // Handshake only. Nothing but the announcement is ever taken from the window.
@@ -199,6 +221,7 @@ function onUiMessage(e: MessageEvent): void {
 		}
 		case "UI_HIGHLIGHT": {
 			const d = data as { active?: unknown; label?: unknown };
+			highlighted = !!d.active;
 			handlers?.onHighlight(!!d.active, typeof d.label === "string" ? d.label : undefined);
 			break;
 		}

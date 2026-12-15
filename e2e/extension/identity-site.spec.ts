@@ -3,12 +3,15 @@ import { fileURLToPath } from "node:url";
 import type { BrowserContext, Frame, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+	contentScriptCaughtUp,
 	createVault,
 	drawnMarks,
 	enableIdentities,
 	markOn,
 	openPopup,
 	optionsUrl,
+	waitOutPickerClickGuard,
+	watchContentScript,
 } from "./helpers";
 
 // The identity test site (e2e/identity-site), walked with the built extension, so each page does
@@ -70,13 +73,9 @@ async function openMenu(
 	return menuFrame(page)!;
 }
 
-/** A click lands only once the menu has stood still for a moment, and a menu that flips above its
- *  box once its height is known has just moved: give it longer than a fresh one needs. */
-const settled = (page: Page) => page.waitForTimeout(1500);
-
 async function pick(page: Page, selector: string, who: string, inFrame: Page | Frame = page) {
 	const menu = await openMenu(page, selector, inFrame);
-	await settled(page);
+	await waitOutPickerClickGuard(page, menu);
 	await menu.locator("[data-entry-id]").filter({ hasText: who }).click();
 }
 
@@ -110,7 +109,7 @@ test("the address forms fill as their pages say", async ({ context, extensionId 
 		const page = await visit(context, "contact.html");
 		const menu = await openMenu(page, "#name");
 		await expect(menu.getByText("Fills name, email, and phone")).toBeVisible();
-		await settled(page);
+		await waitOutPickerClickGuard(page, menu);
 		await menu.locator("[data-entry-id]").filter({ hasText: JANE }).click();
 		await expect(page.locator("#name")).toHaveValue("Jane Doe", { timeout: 10_000 });
 		await expect(page.locator("#email")).toHaveValue("jane.doe@example.com");
@@ -128,7 +127,6 @@ test("the address forms fill as their pages say", async ({ context, extensionId 
 		await expect(page.locator("#scountry")).toHaveValue("CA");
 		await expect(page.locator("#sphone")).toHaveValue(/416/);
 		await expect(page.locator("#bfirst")).toHaveValue("");
-		await page.waitForTimeout(2600);
 		await pick(page, "#bfirst", JANE);
 		await expect(page.locator("#bcity")).toHaveValue("Toronto", { timeout: 10_000 });
 		await expect(page.locator("#bregion")).toHaveValue("ON");
@@ -150,14 +148,12 @@ test("the address forms fill as their pages say", async ({ context, extensionId 
 		await expect(page.locator("#title")).toHaveValue("Ms", { timeout: 10_000 });
 		await expect(page.locator("#code")).toHaveValue("+1");
 		await expect(page.locator("#national")).toHaveValue(/416/);
-		await page.waitForTimeout(2600);
 		await pick(page, "#street", JANE);
 		await expect(page.locator("#postal1")).toHaveValue("M5V", { timeout: 10_000 });
 		await expect(page.locator("#postal2")).toHaveValue("2T6");
 		await expect(page.locator("#bday-day")).toHaveValue("15");
 		await expect(page.locator("#bday-month")).toHaveValue("8");
 		await expect(page.locator("#bday-year")).toHaveValue("1990");
-		await page.waitForTimeout(2600);
 		await pick(page, "#first3", JANE);
 		await expect(page.locator("#dob")).toHaveValue("15/08/1990", { timeout: 10_000 });
 	});
@@ -179,16 +175,18 @@ test("pages that change under the fill, sign-up and decoys", async ({ context, e
 		const page = await visit(context, "fights-back.html");
 		await pick(page, "#first", JANE);
 		await expect(page.locator("#postal")).toHaveValue("M5V 2T6", { timeout: 10_000 });
-		await page.waitForTimeout(3000);
+		// The fill announces what it left unfilled once it is over, second pass included, so by then
+		// the page's count of writes is final. The page's own text says "City not filled" too; the
+		// announcement names the identity.
+		await expect.poll(() => accessibleNames(page)).toContain(`${JANE}. City not filled`);
 		expect(Number(await page.locator("#writes").textContent())).toBeLessThanOrEqual(2);
-		await expect.poll(() => accessibleNames(page)).toContain("City not filled");
 	});
 
 	await test.step("sign-up", async () => {
 		const page = await visit(context, "signup.html");
 		const menu = await openMenu(page, "#first");
 		await expect(menu.getByText("Fills name and email")).toBeVisible();
-		await settled(page);
+		await waitOutPickerClickGuard(page, menu);
 		await menu.locator("[data-entry-id]").filter({ hasText: JANE }).click();
 		await expect(page.locator("#email")).toHaveValue("jane.doe@example.com", { timeout: 10_000 });
 		await expect(page.locator("#password")).toHaveValue("");
@@ -198,8 +196,9 @@ test("pages that change under the fill, sign-up and decoys", async ({ context, e
 	await test.step("hidden decoy fields", async () => {
 		const page = await visit(context, "honeypots.html");
 		await pick(page, "#first", JANE);
+		// The first pass writes the visible boxes in one go, so with the postal code in, it has passed
+		// the hidden ones by; the second only writes boxes the page changes or shows.
 		await expect(page.locator("#postal")).toHaveValue("M5V 2T6", { timeout: 10_000 });
-		await page.waitForTimeout(2600);
 		for (const id of ["#hp-company", "#hp-phone", "#hp-birthday"]) {
 			await expect(page.locator(id)).toHaveValue("");
 		}
@@ -255,10 +254,12 @@ test("other languages, a shadow root and a cross-site frame", async ({ context, 
 test("forms that aren't about you offer no identity", async ({ context, extensionId }) => {
 	await setUp(context, extensionId);
 	const page = await visit(context, "negatives.html");
+	await expect(() => watchContentScript(page)).toPass();
 	for (const selector of ["#user", "#news-email", "#store-city", "#gift-name", "#wallet"]) {
 		await page.locator(selector).focus();
 		await page.keyboard.press("Alt+ArrowDown");
-		await page.waitForTimeout(1200);
+		// Whatever the keys asked is answered and handled: a menu it called for is up.
+		await contentScriptCaughtUp(page);
 		const rows = menuFrame(page)?.locator("[data-entry-id]").filter({ hasText: JANE });
 		if (rows) await expect(rows, selector).toHaveCount(0);
 	}

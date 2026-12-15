@@ -45,8 +45,10 @@ export function MasterPasswordSection() {
 	// its emergency code where the keys are gone.
 	const reauth = useReauth();
 	const hasWebauthnKey = webauthnKeys.length > 0;
-	// A key Bramble Desktop holds needs Bramble unlocked first, so it can't replace the password.
+	// A key Bramble Desktop holds needs Bramble unlocked first, so it can't replace the password, and
+	// a key from another device that never unlocked here may not work here (docs/security-key-sync.md).
 	const onlyHeldByBramble = hasWebauthnKey && webauthnKeys.every((k) => k.heldByBramble);
+	const hasTriedKey = webauthnKeys.some((k) => !k.heldByBramble && !k.untried);
 	// Pairing needs the password, and a synced vault can pair again at any time.
 	const inSyncGroup = useInSyncGroup();
 	// Where keys can never be the only way in (desktop, phones), a switch that is always on is
@@ -54,7 +56,7 @@ export function MasterPasswordSection() {
 	const keyOnlyUnlock = useCan("keyOnlyUnlock");
 	const offersSwitch = keyOnlyUnlock || !hasPasswordSlot;
 	const explainsOff = keyOnlyUnlock && hasPasswordSlot;
-	const canTurnOff = keyOnlyUnlock && hasWebauthnKey && !onlyHeldByBramble && !inSyncGroup;
+	const canTurnOff = keyOnlyUnlock && hasTriedKey && !inSyncGroup;
 	// "change" reveals current+new+confirm; "set" reveals new+confirm (re-enable
 	// or first-time on a key-only vault); null = form closed.
 	const [formMode, setFormMode] = useState<null | "change" | "set">(null);
@@ -237,6 +239,14 @@ export function MasterPasswordSection() {
 			{explainsOff && !hasWebauthnKey && (
 				<p className="-mt-2 text-xs text-muted-foreground">
 					<Trans>Add a key under Tap to unlock before you can turn off the master password.</Trans>
+				</p>
+			)}
+			{explainsOff && hasWebauthnKey && !onlyHeldByBramble && !hasTriedKey && !inSyncGroup && (
+				<p className="-mt-2 text-xs text-muted-foreground">
+					<Trans>
+						Unlock with one of your keys on this device once before you can turn off the master
+						password.
+					</Trans>
 				</p>
 			)}
 			{explainsOff && onlyHeldByBramble && (

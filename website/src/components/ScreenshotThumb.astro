@@ -1,0 +1,31 @@
+---
+import { Image, getImage } from "astro:assets";
+
+// A screenshot that opens full size in the page's <Lightbox />.
+interface Props {
+	img: ImageMetadata;
+	alt: string;
+	/** Under the image in the lightbox, when the alt text is too long for that. */
+	caption?: string;
+	/** Size of the thumbnail file. Without either, 520 high. */
+	width?: number;
+	height?: number;
+	class?: string;
+}
+
+const { img, alt, caption, width, height = width ? undefined : 520, class: className } = Astro.props;
+// A larger, capped webp for the lightbox (no upscaling past the source).
+const full = await getImage({ src: img, width: Math.min(img.width, 1600), format: "webp" });
+---
+
+<button
+	type="button"
+	data-ss-thumb
+	data-full={full.src}
+	data-alt={alt}
+	data-caption={caption}
+	aria-label={`Open screenshot: ${alt}`}
+	class="block overflow-hidden rounded-xl border border-border bg-muted/40 transition-colors hover:border-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+>
+	<Image src={img} alt={alt} width={width} height={height} format="webp" loading="lazy" class={className} />
+</button>

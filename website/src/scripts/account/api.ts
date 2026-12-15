@@ -20,6 +20,7 @@ const BILLING_CODES = [
 	"nothing_to_refund",
 	"method_unavailable",
 	"renewal_off",
+	"app_store_renews",
 ] as const;
 /** A card through Stripe, or Bitcoin or Monero through BTCPay. */
 export type PaymentMethod = "card" | "bitcoin" | "monero";
@@ -47,6 +48,8 @@ export interface RenewalStatus {
 	state: RenewalState;
 	/** What each renewal buys; absent when it's off. */
 	months?: number;
+	/** An App Store subscription renews the account (docs/mailbox-app-store.md), so no card does. */
+	appStore?: boolean;
 }
 const RENEWAL_STATES: readonly RenewalState[] = ["off", "pending", "on", "retrying", "needs_card"];
 
@@ -138,7 +141,11 @@ export function accountApi(opts: { billing: string; mailbox: string; fetch?: typ
 			const body = (await post("/v1/renewal", { number })) as Record<string, unknown> | null;
 			const state = RENEWAL_STATES.find((s) => s === body?.state);
 			if (!state) throw new AccountError("unexpected");
-			return typeof body?.months === "number" ? { state, months: body.months } : { state };
+			return {
+				state,
+				...(typeof body?.months === "number" ? { months: body.months } : {}),
+				...(body?.appStore === true ? { appStore: true } : {}),
+			};
 		},
 		/** A setup Checkout that saves a card: switching auto-renew on, or another card. */
 		startRenewal: async (number: string, months: number) =>

@@ -1,0 +1,62 @@
+Categories:
+  - Password & 2FA
+License: GPL-3.0-only
+AuthorName: flythenimbus
+WebSite: https://bramble.sh
+SourceCode: https://github.com/bramble-sh/bramble
+IssueTracker: https://github.com/bramble-sh/bramble/issues
+Changelog: https://github.com/bramble-sh/bramble/releases
+
+AutoName: Bramble
+
+RepoType: git
+Repo: https://github.com/bramble-sh/bramble.git
+
+Builds:
+  - versionName: 0.39.1
+    versionCode: 219255128
+    commit: 63a591186974ff4de848f8a39d52b239a91f53ba
+    subdir: clients/mobile/android/app
+    sudo:
+      - echo "deb https://deb.debian.org/debian forky main" > /etc/apt/sources.list.d/forky.list
+      - apt-get update
+      - apt-get install -y -t forky nodejs npm
+      - apt-get install -y build-essential pkg-config libssl-dev rustup
+      - npm install -g pnpm@10.33.0
+      - sdkmanager "platforms;android-37.0"
+    gradle:
+      - yes
+    output: build/outputs/apk/release/*.apk
+    binary: https://github.com/bramble-sh/bramble/releases/download/%v-android/bramble_android_%v.apk
+    prebuild:
+      - export PATH="$HOME/.cargo/bin:$PATH"
+      - rustup default 1.95.0
+      - rustup target add aarch64-linux-android armv7-linux-androideabi
+      - rustup target add x86_64-linux-android i686-linux-android
+      - cargo install cargo-ndk@4.1.2 wasm-pack@0.13.1 --locked
+      - cd ../../../..
+      - pnpm install --frozen-lockfile
+      - pnpm run core:build
+      - ANDROID_NDK_HOME=$$NDK$$ pnpm run ffi:build:android
+      - pnpm --filter @vault/platform-mobile exec cap sync android
+    scanignore:
+      - node_modules/.pnpm
+      - clients/mobile/android/app/src/main/jniLibs
+      - clients/mobile/android/app/src/main/assets/public/wasm
+    scandelete:
+      - packages/core-rust/target
+      - packages/core-rust/tests/fixtures/attachments-scan.bin
+      - clients/mobile/native-build
+      - clients/mobile/public/wasm
+      - clients/mobile/dist
+      - clients/extension/src/fixtures/imports
+      - e2e/hars
+      - e2e/identity-site/imports
+    ndk: 27.3.13750724
+
+AllowedAPKSigningKeys: 464f5e913c22d580f58a4667a3adb2b720e6fcce05f7c0605cb45602fb97ece1
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^[0-9.]+-android$
+CurrentVersion: 0.39.1
+CurrentVersionCode: 219255128

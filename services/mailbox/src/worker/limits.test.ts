@@ -7,6 +7,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../core/app.ts";
 import { activate, createMailbox, deviceWith, newMailboxId } from "../test/device.ts";
+import { accountKey, addressHash } from "./accounts.ts";
 import { workerDeps } from "./deps.ts";
 import worker from "./index.ts";
 import { account, failing, withAccount } from "./test-accounts.ts";
@@ -104,6 +105,44 @@ describe("rate limits", () => {
 		expect(await refused.json()).toEqual({ error: "rate_limited" });
 		expect((await a.request("GET", `/v1/mailboxes/${two}/members`)).status).toBe(200);
 		expect(asked).toContain(`mailbox:${two}`);
+	});
+
+	it("every mailbox request is limited per address, before its signature or anything is read", async () => {
+		const blocked = new Set<string>();
+		const asked: string[] = [];
+		// A database that fails on any statement: a refused request must answer 429, not 500.
+		const { app } = hosted({ ...env, DB: failing(), ADDRESS_LIMIT: limiter(blocked, asked) });
+		const from = (ip: string, path: string, method = "GET") =>
+			app.fetch(
+				new Request(`https://mailbox.test${path}`, { method, headers: { "cf-connecting-ip": ip } }),
+			);
+		blocked.add(await addressHash(await accountKey(env.ACCOUNT_KEY), "203.0.113.7"));
+		for (const path of [
+			`/v1/mailboxes/${newMailboxId()}/inbox`,
+			`/v1/mailboxes/${newMailboxId()}`,
+		]) {
+			const refused = await from("203.0.113.7", path);
+			expect(refused.status).toBe(429);
+			expect(await refused.json()).toEqual({ error: "rate_limited" });
+		}
+		expect((await from("203.0.113.7", "/v1/mailboxes", "POST")).status).toBe(429);
+		// Another address reaches the signature check, which refuses an unsigned request.
+		expect((await from("198.51.100.4", `/v1/mailboxes/${newMailboxId()}/inbox`)).status).toBe(401);
+		expect(new Set(asked).size).toBe(2);
+		expect(asked.some((key) => key.includes("203.0.113.7") || key.includes("198.51.100.4"))).toBe(
+			false,
+		);
+	});
+
+	it("a member under the address limit goes on to its mailbox's own limit", async () => {
+		const asked: string[] = [];
+		const { device } = hosted({ ...env, ADDRESS_LIMIT: limiter(new Set(), asked) });
+		const [a, b] = [await device(), await device()];
+		const { number } = await account();
+		const id = await createMailbox(a, [b], newMailboxId(), withAccount(number));
+		await activate(id, b);
+		expect((await b.request("GET", `/v1/mailboxes/${id}/inbox`)).status).toBe(200);
+		expect(asked.length).toBeGreaterThan(0);
 	});
 
 	it("account status is limited per account, by its id rather than its number", async () => {

@@ -41,6 +41,8 @@ const POLICY_WATCH: isize = 3;
 const POLICY_BIOMETRICS_OR_WATCH: isize = 4;
 // LABiometryType
 const BIOMETRY_TOUCH_ID: isize = 1;
+// LAError
+const LA_BIOMETRY_LOCKOUT: isize = -8;
 
 // OSStatus
 const ERR_USER_CANCELED: i32 = -128;
@@ -140,10 +142,17 @@ pub fn status() -> Status {
 
 fn touch_id_ready() -> bool {
     let ctx = la_context();
-    let enrolled = can_evaluate(&ctx, POLICY_BIOMETRICS).is_ok();
+    let check = can_evaluate(&ctx, POLICY_BIOMETRICS);
     // Only meaningful after a canEvaluatePolicy call, which is why it is read second.
     let kind: isize = unsafe { msg_send![&*ctx, biometryType] };
-    enrolled && kind == BIOMETRY_TOUCH_ID
+    touch_id_set_up(check, kind)
+}
+
+/// Locked out still means set up, as on iOS: macOS wants the login password first, after too many
+/// tries or on its own timer. Reported as missing, the switch read as turned off and Settings said
+/// to set up Touch ID; offered, the unlock button names the way out.
+fn touch_id_set_up(check: Result<(), isize>, kind: isize) -> bool {
+    kind == BIOMETRY_TOUCH_ID && matches!(check, Ok(()) | Err(LA_BIOMETRY_LOCKOUT))
 }
 
 /// Whether this build may use the data protection keychain at all. A lookup of an item that never
@@ -426,6 +435,20 @@ mod tests {
         assert!(!status().available);
         assert!(!has("0f8c2a6e-5b1d-4c7e-9a3f-2d6b8e1c4a90"));
         assert_eq!(gate_of("0f8c2a6e-5b1d-4c7e-9a3f-2d6b8e1c4a90"), None);
+    }
+
+    // What macOS 27.2 answered in a lockout that no failed touch caused: biometryType still Touch
+    // ID, canEvaluatePolicy -8.
+    #[test]
+    fn a_locked_out_touch_id_is_still_set_up() {
+        assert!(touch_id_set_up(Ok(()), BIOMETRY_TOUCH_ID));
+        assert!(touch_id_set_up(Err(LA_BIOMETRY_LOCKOUT), BIOMETRY_TOUCH_ID));
+        // biometryNotEnrolled, biometryNotAvailable, biometryDisconnected: not there to ask.
+        for code in [-7, -6, -13] {
+            assert!(!touch_id_set_up(Err(code), BIOMETRY_TOUCH_ID), "{code}");
+        }
+        assert!(!touch_id_set_up(Ok(()), 0));
+        assert!(!touch_id_set_up(Err(LA_BIOMETRY_LOCKOUT), 0));
     }
 
     #[test]

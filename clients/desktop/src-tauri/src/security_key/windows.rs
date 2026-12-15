@@ -2,17 +2,19 @@
 //! (webauthn.dll), because since Windows 10 1903 only administrators may open a FIDO HID device.
 //! Windows draws its own PIN and touch prompts, so nothing here asks for the PIN or reports status.
 //! PRF inputs go in as PRF values, which Windows hashes exactly as a browser does, and each slot's
-//! own salt rides `pCredWithHmacSecretSaltList`, so several keys still cost one prompt. No PRF at
-//! create before API version 8, so adding a key takes two prompts here, as in a browser.
-//! See docs/security-keys-desktop-firefox.md, section 5.
+//! own salt rides `pCredWithHmacSecretSaltList`, so several keys still cost one prompt. From API
+//! version 8 the salt goes in at create too, and Windows reads the secret in the same dialog: one
+//! PIN, then a second touch. Before that, adding a key takes two whole prompts, as in a browser.
+//! The structures come from `webauthn_bindings`, which reaches API 9; the `windows` crate stops
+//! at 7. See docs/security-keys-desktop-firefox.md, section 5.
 
+use super::webauthn_bindings::*;
 use super::{
     encode_secret, not_allowed, unsupported, CreateOut, CreateReq, GetOut, GetReq, Guard, KeyError,
     SecurityKeys, B64, TIMEOUT_MS,
 };
-use ::windows::core::{s, w, BOOL, GUID, HRESULT, PCWSTR};
+use ::windows::core::{s, w, HRESULT};
 use ::windows::Win32::Foundation::HWND;
-use ::windows::Win32::Networking::WindowsWebServices::*;
 use ::windows::Win32::System::LibraryLoader::{
     GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
 };
@@ -88,26 +90,28 @@ fn load() -> Option<Api> {
 }
 
 /// "system" where Windows' WebAuthn API can read a key's secret, which API version 4 brought
-/// (`pHmacSecretSaltValues`); "none" otherwise, which hides the feature.
+/// (`pHmacSecretSaltValues`); "system-once" from API 8, where it reads the secret as it adds the
+/// key, so adding takes one dialog rather than two; "none" otherwise, which hides the feature.
 pub fn support() -> &'static str {
     support_for(api().map(|api| api.version))
 }
 
 fn support_for(version: Option<u32>) -> &'static str {
     match version {
-        Some(v) if v >= WEBAUTHN_API_VERSION_4 => "system",
+        Some(v) if v >= WEBAUTHN_API_VERSION_8 as u32 => "system-once",
+        Some(v) if v >= WEBAUTHN_API_VERSION_4 as u32 => "system",
         _ => "none",
     }
 }
 
 fn usable_api() -> Result<&'static Api, KeyError> {
     api()
-        .filter(|api| api.version >= WEBAUTHN_API_VERSION_4)
+        .filter(|api| api.version >= WEBAUTHN_API_VERSION_4 as u32)
         .ok_or_else(unsupported)
 }
 
-/// Add a key: Windows asks for its PIN (or for a new one) and a touch. The secret comes from the
-/// read core makes next: Windows can't evaluate PRF at create before API version 8.
+/// Add a key: Windows asks for its PIN (or for a new one) and a touch. From API version 8 it hands
+/// back the secret with the key; before that the secret comes from the read core makes next.
 pub fn create(keys: &SecurityKeys, window: isize, req: CreateReq) -> Result<CreateOut, KeyError> {
     let api = usable_api()?;
     let (_turn, cancel_id, cancelled) = begin_turn(keys, api)?;
@@ -116,6 +120,7 @@ pub fn create(keys: &SecurityKeys, window: isize, req: CreateReq) -> Result<Crea
         &req.rp_id,
         &req.user_name,
         &req.user_id,
+        &req.salt,
         &req.exclude,
         cancel_id,
     );
@@ -149,6 +154,7 @@ pub fn get(keys: &SecurityKeys, window: isize, req: GetReq) -> Result<GetOut, Ke
     let api = usable_api()?;
     let (_turn, cancel_id, cancelled) = begin_turn(keys, api)?;
     let request = build_assertion(
+        api.version,
         &req.rp_id,
         &req.allow,
         &req.salt,
@@ -160,7 +166,7 @@ pub fn get(keys: &SecurityKeys, window: isize, req: GetReq) -> Result<GetOut, Ke
     let hr = unsafe {
         (api.get_assertion)(
             owner(window),
-            PCWSTR(request.rp_id.as_ptr()),
+            request.rp_id.as_ptr(),
             &request.client_data,
             &request.options,
             &mut answer,
@@ -189,7 +195,7 @@ fn begin_turn<'a>(
     keys: &'a SecurityKeys,
     api: &'static Api,
 ) -> Result<(Guard<'a>, GUID, Arc<AtomicBool>), KeyError> {
-    let mut id = GUID::zeroed();
+    let mut id = GUID::default();
     // SAFETY: writes one GUID.
     let hr = unsafe { (api.cancellation_id)(&mut id) };
     if hr.is_err() {
@@ -226,12 +232,24 @@ fn explain(name: &str, hr: HRESULT) -> KeyError {
 
 fn failure(api: &Api, hr: HRESULT) -> KeyError {
     // SAFETY: returns a static string owned by webauthn.dll.
-    let name = unsafe { (api.error_name)(hr).to_string() }.unwrap_or_default();
+    let name = unsafe { wide_str((api.error_name)(hr)) }.unwrap_or_default();
     explain(&name, hr)
 }
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// A string Windows handed over, or None for a null pointer or broken UTF-16.
+///
+/// # Safety
+/// `text` must be null or point at a NUL-terminated UTF-16 string.
+unsafe fn wide_str(text: PCWSTR) -> Option<String> {
+    if text.is_null() {
+        return None;
+    }
+    let len = (0..).take_while(|&i| *text.add(i) != 0).count();
+    String::from_utf16(std::slice::from_raw_parts(text, len)).ok()
 }
 
 /// The client data Windows hashes for the key. No relying party checks it, as there is no
@@ -251,7 +269,7 @@ fn client_data_json(kind: &str, rp_id: &str) -> Vec<u8> {
 
 fn client_data(json: &mut [u8]) -> WEBAUTHN_CLIENT_DATA {
     WEBAUTHN_CLIENT_DATA {
-        dwVersion: WEBAUTHN_CLIENT_DATA_CURRENT_VERSION,
+        dwVersion: WEBAUTHN_CLIENT_DATA_CURRENT_VERSION as u32,
         cbClientDataJSON: json.len() as u32,
         pbClientDataJSON: json.as_mut_ptr(),
         pwszHashAlgId: WEBAUTHN_HASH_ALGORITHM_SHA_256,
@@ -259,16 +277,17 @@ fn client_data(json: &mut [u8]) -> WEBAUTHN_CLIENT_DATA {
 }
 
 fn uv_requirement(asked: &str) -> u32 {
-    match asked {
+    (match asked {
         "required" => WEBAUTHN_USER_VERIFICATION_REQUIREMENT_REQUIRED,
         "discouraged" => WEBAUTHN_USER_VERIFICATION_REQUIREMENT_DISCOURAGED,
         _ => WEBAUTHN_USER_VERIFICATION_REQUIREMENT_PREFERRED,
-    }
+    }) as u32
 }
 
 /// Where a security key answers: never a phone (hybrid) or this PC (internal).
-const KEY_TRANSPORTS: u32 =
-    WEBAUTHN_CTAP_TRANSPORT_USB | WEBAUTHN_CTAP_TRANSPORT_NFC | WEBAUTHN_CTAP_TRANSPORT_BLE;
+const KEY_TRANSPORTS: u32 = (WEBAUTHN_CTAP_TRANSPORT_USB
+    | WEBAUTHN_CTAP_TRANSPORT_NFC
+    | WEBAUTHN_CTAP_TRANSPORT_BLE) as u32;
 
 /// One make-credential request: the buffers and the structures pointing into them, boxed and
 /// filled in place so every pointer stays valid for as long as the request lives.
@@ -280,6 +299,9 @@ struct Registration {
     json: Vec<u8>,
     hmac_secret: BOOL,
     extension: WEBAUTHN_EXTENSION,
+    prf_salt: Vec<u8>,
+    prf_eval: WEBAUTHN_HMAC_SECRET_SALT,
+    hints: [PCWSTR; 1],
     algorithms: [WEBAUTHN_COSE_CREDENTIAL_PARAMETER; 2],
     params: WEBAUTHN_COSE_CREDENTIAL_PARAMETERS,
     rp: WEBAUTHN_RP_ENTITY_INFORMATION,
@@ -293,14 +315,22 @@ struct Registration {
     options: WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS,
 }
 
-/// `api` picks the options version: `bEnablePrf` came with version 6 (API 6); older Windows ask
-/// for hmac-secret as an extension, which is what PRF turns into on the key anyway. `exclude` is
-/// the vault's own credential ids, so a key that already unlocks it refuses.
+/// Every Windows asks the key for hmac-secret, the extension PRF runs on. `bEnablePrf` (options
+/// version 6, from API 6) is set as well, but it does not do that by itself: with it alone, Windows
+/// sends the key no hmac-secret and the key makes a credential without a secret (#361). Firefox
+/// and python-fido2 set both.
+///
+/// From API 8 (options version 8) the salt goes in as `pPRFGlobalEval`, as Firefox does, and Windows
+/// hands back the secret with the key, within its one dialog. Before 8 it cannot, and core reads the
+/// secret in a second whole prompt. API 8 also takes the `security-key` hint, so Windows opens on
+/// the key's PIN rather than asking where to save a passkey. `exclude` is the vault's own
+/// credential ids, so a key that already unlocks it refuses.
 fn build_registration(
     api: u32,
     rp_id: &str,
     user_name: &str,
     user_id: &[u8],
+    salt: &[u8],
     exclude: &[Vec<u8>],
     cancel_id: GUID,
 ) -> Box<Registration> {
@@ -312,6 +342,9 @@ fn build_registration(
         json: client_data_json("webauthn.create", rp_id),
         hmac_secret: BOOL::from(true),
         extension: WEBAUTHN_EXTENSION::default(),
+        prf_salt: salt.to_vec(),
+        prf_eval: WEBAUTHN_HMAC_SECRET_SALT::default(),
+        hints: [WEBAUTHN_CREDENTIAL_HINT_SECURITY_KEY],
         algorithms: [WEBAUTHN_COSE_CREDENTIAL_PARAMETER::default(); 2],
         params: WEBAUTHN_COSE_CREDENTIAL_PARAMETERS::default(),
         rp: WEBAUTHN_RP_ENTITY_INFORMATION::default(),
@@ -345,7 +378,7 @@ fn build_registration(
         &mut r.exclude_list
     };
     let algorithm = |alg| WEBAUTHN_COSE_CREDENTIAL_PARAMETER {
-        dwVersion: WEBAUTHN_COSE_CREDENTIAL_PARAMETER_CURRENT_VERSION,
+        dwVersion: WEBAUTHN_COSE_CREDENTIAL_PARAMETER_CURRENT_VERSION as u32,
         pwszCredentialType: WEBAUTHN_CREDENTIAL_TYPE_PUBLIC_KEY,
         lAlg: alg,
     };
@@ -358,51 +391,67 @@ fn build_registration(
         pCredentialParameters: r.algorithms.as_mut_ptr(),
     };
     r.rp = WEBAUTHN_RP_ENTITY_INFORMATION {
-        dwVersion: WEBAUTHN_RP_ENTITY_INFORMATION_CURRENT_VERSION,
-        pwszId: PCWSTR(r.rp_id.as_ptr()),
-        pwszName: PCWSTR(r.rp_name.as_ptr()),
-        pwszIcon: PCWSTR::null(),
+        dwVersion: WEBAUTHN_RP_ENTITY_INFORMATION_CURRENT_VERSION as u32,
+        pwszId: r.rp_id.as_ptr(),
+        pwszName: r.rp_name.as_ptr(),
+        pwszIcon: std::ptr::null(),
     };
     r.user = WEBAUTHN_USER_ENTITY_INFORMATION {
-        dwVersion: WEBAUTHN_USER_ENTITY_INFORMATION_CURRENT_VERSION,
+        dwVersion: WEBAUTHN_USER_ENTITY_INFORMATION_CURRENT_VERSION as u32,
         cbId: r.user_id.len() as u32,
         pbId: r.user_id.as_mut_ptr(),
-        pwszName: PCWSTR(r.user_name.as_ptr()),
-        pwszIcon: PCWSTR::null(),
-        pwszDisplayName: PCWSTR(r.user_name.as_ptr()),
+        pwszName: r.user_name.as_ptr(),
+        pwszIcon: std::ptr::null(),
+        pwszDisplayName: r.user_name.as_ptr(),
     };
     r.client_data = client_data(&mut r.json);
-    let prf = api >= WEBAUTHN_API_VERSION_6;
-    let extensions = if prf {
-        WEBAUTHN_EXTENSIONS::default()
-    } else {
-        r.extension = WEBAUTHN_EXTENSION {
-            pwszExtensionIdentifier: WEBAUTHN_EXTENSIONS_IDENTIFIER_HMAC_SECRET,
-            cbExtension: std::mem::size_of::<BOOL>() as u32,
-            pvExtension: (&mut r.hmac_secret as *mut BOOL).cast(),
-        };
-        WEBAUTHN_EXTENSIONS {
-            cExtensions: 1,
-            pExtensions: &mut r.extension,
-        }
+    r.extension = WEBAUTHN_EXTENSION {
+        pwszExtensionIdentifier: WEBAUTHN_EXTENSIONS_IDENTIFIER_HMAC_SECRET,
+        cbExtension: std::mem::size_of::<BOOL>() as u32,
+        pvExtension: (&mut r.hmac_secret as *mut BOOL).cast(),
     };
+    let enable_prf = api >= WEBAUTHN_API_VERSION_6 as u32;
+    let read_at_create = api >= WEBAUTHN_API_VERSION_8 as u32;
+    r.prf_eval = salt_of(&mut r.prf_salt);
     r.options = WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS {
-        dwVersion: if prf {
+        dwVersion: if read_at_create {
+            WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS_VERSION_8
+        } else if enable_prf {
             WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS_VERSION_6
         } else {
             WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS_VERSION_5
-        },
+        } as u32,
         dwTimeoutMilliseconds: TIMEOUT_MS as u32,
-        Extensions: extensions,
-        dwAuthenticatorAttachment: WEBAUTHN_AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM,
+        Extensions: WEBAUTHN_EXTENSIONS {
+            cExtensions: 1,
+            pExtensions: &mut r.extension,
+        },
+        dwAuthenticatorAttachment: WEBAUTHN_AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM as u32,
         // The unlock handle lives in the vault file; resident slots on a key are few.
         bRequireResidentKey: BOOL::from(false),
         // A key computes a different secret without its PIN, so a new key always uses it.
-        dwUserVerificationRequirement: WEBAUTHN_USER_VERIFICATION_REQUIREMENT_REQUIRED,
-        dwAttestationConveyancePreference: WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
+        dwUserVerificationRequirement: WEBAUTHN_USER_VERIFICATION_REQUIREMENT_REQUIRED as u32,
+        dwAttestationConveyancePreference: WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_NONE as u32,
         pCancellationId: &mut r.cancel_id,
         pExcludeCredentialList: exclude_list,
-        bEnablePrf: BOOL::from(prf),
+        bEnablePrf: BOOL::from(enable_prf),
+        // A PRF input, which Windows hashes as a browser does: no HMAC_SECRET_VALUES flag.
+        pPRFGlobalEval: if read_at_create {
+            &mut r.prf_eval
+        } else {
+            std::ptr::null_mut()
+        },
+        // Bramble takes security keys only, so Windows need not ask which kind.
+        cCredentialHints: if read_at_create {
+            r.hints.len() as u32
+        } else {
+            0
+        },
+        ppwszCredentialHints: if read_at_create {
+            r.hints.as_mut_ptr()
+        } else {
+            std::ptr::null_mut()
+        },
         ..Default::default()
     };
     boxed
@@ -423,6 +472,7 @@ struct Assertion {
     credential_ptrs: Vec<*mut WEBAUTHN_CREDENTIAL_EX>,
     allow_list: WEBAUTHN_CREDENTIAL_LIST,
     client_data: WEBAUTHN_CLIENT_DATA,
+    hints: [PCWSTR; 1],
     cancel_id: GUID,
     options: WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS,
 }
@@ -430,7 +480,7 @@ struct Assertion {
 /// A credential on a security key, as an allow or exclude list names it.
 fn security_key(id: &mut [u8]) -> WEBAUTHN_CREDENTIAL_EX {
     WEBAUTHN_CREDENTIAL_EX {
-        dwVersion: WEBAUTHN_CREDENTIAL_EX_CURRENT_VERSION,
+        dwVersion: WEBAUTHN_CREDENTIAL_EX_CURRENT_VERSION as u32,
         cbId: id.len() as u32,
         pbId: id.as_mut_ptr(),
         pwszCredentialType: WEBAUTHN_CREDENTIAL_TYPE_PUBLIC_KEY,
@@ -446,7 +496,10 @@ fn salt_of(salt: &mut [u8]) -> WEBAUTHN_HMAC_SECRET_SALT {
     }
 }
 
+/// From API 8 (options version 8) the read carries the `security-key` hint, so Windows opens on the
+/// key's PIN rather than asking where the passkey is.
 fn build_assertion(
+    api: u32,
     rp_id: &str,
     allow: &[(Vec<u8>, Vec<u8>)],
     salt: &[u8],
@@ -467,6 +520,7 @@ fn build_assertion(
         credential_ptrs: Vec::new(),
         allow_list: WEBAUTHN_CREDENTIAL_LIST::default(),
         client_data: WEBAUTHN_CLIENT_DATA::default(),
+        hints: [WEBAUTHN_CREDENTIAL_HINT_SECURITY_KEY],
         cancel_id,
         options: WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS::default(),
     });
@@ -495,17 +549,28 @@ fn build_assertion(
         ppCredentials: a.credential_ptrs.as_mut_ptr(),
     };
     a.client_data = client_data(&mut a.json);
+    let hinted = api >= WEBAUTHN_API_VERSION_8 as u32;
     a.options = WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS {
-        // pHmacSecretSaltValues came with version 6 (API 4).
-        dwVersion: WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS_VERSION_6,
+        // pHmacSecretSaltValues came with version 6 (API 4), the hints with 8.
+        dwVersion: if hinted {
+            WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS_VERSION_8
+        } else {
+            WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS_VERSION_6
+        } as u32,
         dwTimeoutMilliseconds: TIMEOUT_MS as u32,
-        dwAuthenticatorAttachment: WEBAUTHN_AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM,
+        dwAuthenticatorAttachment: WEBAUTHN_AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM as u32,
         dwUserVerificationRequirement: uv_requirement(user_verification),
         // No WEBAUTHN_AUTHENTICATOR_HMAC_SECRET_VALUES_FLAG: the salts are PRF inputs.
         dwFlags: 0,
         pCancellationId: &mut a.cancel_id,
         pAllowCredentialList: &mut a.allow_list,
         pHmacSecretSaltValues: &mut a.salt_values,
+        cCredentialHints: if hinted { a.hints.len() as u32 } else { 0 },
+        ppwszCredentialHints: if hinted {
+            a.hints.as_mut_ptr()
+        } else {
+            std::ptr::null_mut()
+        },
         ..Default::default()
     };
     boxed
@@ -526,15 +591,25 @@ fn user_verified(auth_data: &[u8]) -> bool {
     auth_data.get(32).is_some_and(|flags| flags & 0x04 != 0)
 }
 
+/// The PRF output Windows read from the key, if it read one.
+///
+/// # Safety
+/// `secret` must be null or point at a salt structure webauthn.dll filled in, still unfreed.
+unsafe fn prf_output(secret: *const WEBAUTHN_HMAC_SECRET_SALT) -> Option<String> {
+    let secret = secret.as_ref()?;
+    let first = bytes(secret.pbFirst, secret.cbFirst);
+    (!first.is_empty()).then(|| encode_secret(first.to_vec()))
+}
+
 /// A finished registration, read only as far as this Windows filled it in.
 ///
 /// # Safety
 /// `made` must be what webauthn.dll returned, still unfreed.
 unsafe fn read_attestation(made: &WEBAUTHN_CREDENTIAL_ATTESTATION) -> Result<CreateOut, KeyError> {
     // dwUsedTransport came with version 3.
-    if made.dwVersion >= WEBAUTHN_CREDENTIAL_ATTESTATION_VERSION_3
+    if made.dwVersion >= WEBAUTHN_CREDENTIAL_ATTESTATION_VERSION_3 as u32
         && made.dwUsedTransport
-            & (WEBAUTHN_CTAP_TRANSPORT_HYBRID | WEBAUTHN_CTAP_TRANSPORT_INTERNAL)
+            & (WEBAUTHN_CTAP_TRANSPORT_HYBRID | WEBAUTHN_CTAP_TRANSPORT_INTERNAL) as u32
             != 0
     {
         return Err(KeyError::new(
@@ -546,37 +621,50 @@ unsafe fn read_attestation(made: &WEBAUTHN_CREDENTIAL_ATTESTATION) -> Result<Cre
     if id.is_empty() {
         return Err(KeyError::new("Internal", "The key returned no credential."));
     }
-    let prf_enabled = if made.dwVersion >= WEBAUTHN_CREDENTIAL_ATTESTATION_VERSION_5 {
-        Some(made.bPrfEnabled.as_bool())
-    } else if made.dwVersion >= WEBAUTHN_CREDENTIAL_ATTESTATION_VERSION_2 {
+    // Extensions came with version 2, bPrfEnabled with version 5. Either one saying yes is enough,
+    // as in Firefox: a "no" here skips the read, so a key that did make its secret must not lose
+    // it to whichever of the two Windows left unset.
+    let hmac_secret = if made.dwVersion >= WEBAUTHN_CREDENTIAL_ATTESTATION_VERSION_2 as u32 {
         hmac_secret_output(&made.Extensions)
+    } else {
+        None
+    };
+    let prf_enabled = if made.dwVersion >= WEBAUTHN_CREDENTIAL_ATTESTATION_VERSION_5 as u32 {
+        Some(made.bPrfEnabled != 0 || hmac_secret == Some(true))
+    } else {
+        hmac_secret
+    };
+    // pHmacSecret came with version 7 (API 8): the secret Windows read before its dialog closed,
+    // which spares core its second prompt.
+    let prf_first_b64 = if made.dwVersion >= WEBAUTHN_CREDENTIAL_ATTESTATION_VERSION_7 as u32 {
+        prf_output(made.pHmacSecret)
     } else {
         None
     };
     Ok(CreateOut {
         raw_id_b64: B64.encode(id),
-        prf_enabled,
-        prf_first_b64: None,
+        prf_enabled: if prf_first_b64.is_some() {
+            Some(true)
+        } else {
+            prf_enabled
+        },
+        prf_first_b64,
         uv: user_verified(bytes(made.pbAuthenticatorData, made.cbAuthenticatorData)),
     })
 }
 
-/// The hmac-secret extension's answer, on a Windows from before `bPrfEnabled`.
+/// The key's own answer to the hmac-secret extension: whether it made the credential a secret.
 unsafe fn hmac_secret_output(extensions: &WEBAUTHN_EXTENSIONS) -> Option<bool> {
     if extensions.pExtensions.is_null() {
         return None;
     }
     std::slice::from_raw_parts(extensions.pExtensions, extensions.cExtensions as usize)
         .iter()
-        .find(|e| {
-            e.pwszExtensionIdentifier
-                .to_string()
-                .is_ok_and(|id| id == "hmac-secret")
-        })
+        .find(|e| wide_str(e.pwszExtensionIdentifier).is_some_and(|id| id == "hmac-secret"))
         .filter(|e| {
             !e.pvExtension.is_null() && e.cbExtension as usize >= std::mem::size_of::<BOOL>()
         })
-        .map(|e| (*(e.pvExtension as *const BOOL)).as_bool())
+        .map(|e| *(e.pvExtension as *const BOOL) != 0)
 }
 
 /// A finished assertion, read only as far as this Windows filled it in.
@@ -598,14 +686,11 @@ unsafe fn read_assertion(
         (id, _) => id.to_vec(),
     };
     // pHmacSecret came with version 3.
-    let secret =
-        if answer.dwVersion >= WEBAUTHN_ASSERTION_VERSION_3 && !answer.pHmacSecret.is_null() {
-            let salt = &*answer.pHmacSecret;
-            let first = bytes(salt.pbFirst, salt.cbFirst);
-            (!first.is_empty()).then(|| encode_secret(first.to_vec()))
-        } else {
-            None
-        };
+    let secret = if answer.dwVersion >= WEBAUTHN_ASSERTION_VERSION_3 as u32 {
+        prf_output(answer.pHmacSecret)
+    } else {
+        None
+    };
     Ok(GetOut {
         raw_id_b64: B64.encode(raw_id),
         prf_first_b64: secret,
@@ -631,6 +716,21 @@ mod tests {
         data
     }
 
+    const SALT: [u8; 32] = [0x5A; 32];
+
+    /// A registration as `create` builds it on a Windows with this API version.
+    fn registration(api: i32, exclude: &[Vec<u8>]) -> Box<Registration> {
+        build_registration(
+            api as u32,
+            "bramble.sh",
+            "YubiKey",
+            &[7; 16],
+            &SALT,
+            exclude,
+            GUID::default(),
+        )
+    }
+
     #[test]
     fn assertion_options_carry_per_credential_salts() {
         let allow = vec![
@@ -638,19 +738,28 @@ mod tests {
             (vec![2, 2, 2], vec![0xB2; 32]),
         ];
         let shared = vec![0x5A; 32];
-        let request = build_assertion("bramble.sh", &allow, &shared, "required", GUID::zeroed());
+        let request = build_assertion(
+            WEBAUTHN_API_VERSION_4 as u32,
+            "bramble.sh",
+            &allow,
+            &shared,
+            "required",
+            GUID::default(),
+        );
         let options = &request.options;
 
-        assert!(
-            options.dwVersion >= 6,
+        assert_eq!(
+            options.dwVersion, 6,
             "pHmacSecretSaltValues came in version 6"
         );
+        assert_eq!(options.cCredentialHints, 0, "hints came in version 8");
+        assert!(options.ppwszCredentialHints.is_null());
         assert_eq!(
             options.dwUserVerificationRequirement,
-            WEBAUTHN_USER_VERIFICATION_REQUIREMENT_REQUIRED
+            WEBAUTHN_USER_VERIFICATION_REQUIREMENT_REQUIRED as u32
         );
         assert_eq!(
-            options.dwFlags & WEBAUTHN_AUTHENTICATOR_HMAC_SECRET_VALUES_FLAG,
+            options.dwFlags & WEBAUTHN_AUTHENTICATOR_HMAC_SECRET_VALUES_FLAG as u32,
             0,
             "the salts are PRF inputs, which Windows hashes as a browser would"
         );
@@ -671,13 +780,13 @@ mod tests {
         assert_eq!(bytes_at(first.pbId, first.cbId), &[1, 1]);
         assert_eq!(
             first.dwTransports
-                & (WEBAUTHN_CTAP_TRANSPORT_HYBRID | WEBAUTHN_CTAP_TRANSPORT_INTERNAL),
+                & (WEBAUTHN_CTAP_TRANSPORT_HYBRID | WEBAUTHN_CTAP_TRANSPORT_INTERNAL) as u32,
             0,
             "a security key, not a phone or this PC"
         );
         assert_eq!(
             options.dwAuthenticatorAttachment,
-            WEBAUTHN_AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM
+            WEBAUTHN_AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM as u32
         );
     }
 
@@ -695,41 +804,75 @@ mod tests {
             ),
         ] {
             let request = build_assertion(
+                WEBAUTHN_API_VERSION_8 as u32,
                 "bramble.sh",
                 &[(vec![1], vec![2; 32])],
                 &[3; 32],
                 asked,
-                GUID::zeroed(),
+                GUID::default(),
             );
             assert_eq!(
-                request.options.dwUserVerificationRequirement, expected,
+                request.options.dwUserVerificationRequirement, expected as u32,
                 "{asked}"
             );
         }
     }
 
+    /// The hints a request sends, as text.
+    fn hints(count: u32, list: *mut PCWSTR) -> Vec<String> {
+        (0..count as usize)
+            .map(|i| unsafe { wide_str(*list.add(i)) }.unwrap())
+            .collect()
+    }
+
     #[test]
-    fn make_credential_enables_prf() {
-        let request = build_registration(
-            WEBAUTHN_API_VERSION_6,
+    fn api_8_reads_go_straight_to_the_security_key() {
+        let request = build_assertion(
+            WEBAUTHN_API_VERSION_8 as u32,
             "bramble.sh",
-            "YubiKey",
-            &[7; 16],
-            &[],
-            GUID::zeroed(),
+            &[(vec![1, 1], vec![0xA1; 32])],
+            &[0x5A; 32],
+            "required",
+            GUID::default(),
         );
         let options = &request.options;
+        assert_eq!(options.dwVersion, 8, "hints came in version 8");
+        assert_eq!(
+            hints(options.cCredentialHints, options.ppwszCredentialHints),
+            ["security-key"]
+        );
+        assert!(
+            !options.pHmacSecretSaltValues.is_null(),
+            "the salts still go in"
+        );
+    }
+
+    #[test]
+    fn make_credential_enables_prf() {
+        let request = registration(WEBAUTHN_API_VERSION_6, &[]);
+        let options = &request.options;
         assert_eq!(options.dwVersion, 6);
-        assert!(options.bEnablePrf.as_bool());
-        assert_eq!(options.Extensions.cExtensions, 0);
+        assert!(options.bEnablePrf != 0);
+        assert!(
+            options.pPRFGlobalEval.is_null(),
+            "pPRFGlobalEval came in version 8"
+        );
+        assert_eq!(options.cCredentialHints, 0, "hints came in version 8");
+        assert!(options.ppwszCredentialHints.is_null());
+        assert_eq!(options.Extensions.cExtensions, 1);
+        assert_eq!(
+            unsafe { hmac_secret_output(&options.Extensions) },
+            Some(true),
+            "bEnablePrf alone sends the key no hmac-secret (#361)"
+        );
         assert_eq!(
             options.dwUserVerificationRequirement,
-            WEBAUTHN_USER_VERIFICATION_REQUIREMENT_REQUIRED
+            WEBAUTHN_USER_VERIFICATION_REQUIREMENT_REQUIRED as u32
         );
-        assert!(!options.bRequireResidentKey.as_bool());
+        assert_eq!(options.bRequireResidentKey, 0);
         assert_eq!(
             options.dwAuthenticatorAttachment,
-            WEBAUTHN_AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM
+            WEBAUTHN_AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM as u32
         );
         let params = unsafe {
             std::slice::from_raw_parts(
@@ -749,49 +892,55 @@ mod tests {
     }
 
     #[test]
-    fn an_older_windows_asks_for_hmac_secret_instead() {
-        let request = build_registration(
-            WEBAUTHN_API_VERSION_4,
-            "bramble.sh",
-            "YubiKey",
-            &[7; 16],
-            &[],
-            GUID::zeroed(),
+    fn api_8_reads_the_secret_while_the_key_is_added() {
+        // One PIN and a second touch, in one dialog, rather than a second whole prompt.
+        let request = registration(WEBAUTHN_API_VERSION_8, &[]);
+        let options = &request.options;
+        assert_eq!(options.dwVersion, 8, "pPRFGlobalEval came in version 8");
+        assert!(options.bEnablePrf != 0);
+        assert_eq!(
+            unsafe { hmac_secret_output(&options.Extensions) },
+            Some(true)
         );
+        let eval = unsafe { &*options.pPRFGlobalEval };
+        assert_eq!(bytes_at(eval.pbFirst, eval.cbFirst), &SALT[..]);
+        assert!(eval.pbSecond.is_null(), "one PRF output is all a slot uses");
+        assert_eq!(
+            hints(options.cCredentialHints, options.ppwszCredentialHints),
+            ["security-key"]
+        );
+        assert_eq!(
+            options.dwFlags & WEBAUTHN_AUTHENTICATOR_HMAC_SECRET_VALUES_FLAG as u32,
+            0,
+            "the salt is a PRF input, which Windows hashes as a browser would"
+        );
+    }
+
+    #[test]
+    fn an_older_windows_asks_for_hmac_secret_alone() {
+        let request = registration(WEBAUTHN_API_VERSION_4, &[]);
         assert_eq!(request.options.dwVersion, 5, "bEnablePrf came in version 6");
+        assert_eq!(request.options.bEnablePrf, 0);
+        assert!(request.options.pPRFGlobalEval.is_null());
         assert_eq!(request.options.Extensions.cExtensions, 1);
         let extension = unsafe { &*request.options.Extensions.pExtensions };
         assert_eq!(
-            unsafe { extension.pwszExtensionIdentifier.to_string() }.unwrap(),
-            "hmac-secret"
+            unsafe { wide_str(extension.pwszExtensionIdentifier) }.as_deref(),
+            Some("hmac-secret")
         );
-        assert!(unsafe { *(extension.pvExtension as *const BOOL) }.as_bool());
+        assert!(unsafe { *(extension.pvExtension as *const BOOL) } != 0);
     }
 
     #[test]
     fn make_credential_leaves_out_the_keys_the_vault_has() {
-        let request = build_registration(
-            WEBAUTHN_API_VERSION_6,
-            "bramble.sh",
-            "YubiKey",
-            &[7; 16],
-            &[vec![4, 2], vec![6]],
-            GUID::zeroed(),
-        );
+        let request = registration(WEBAUTHN_API_VERSION_6, &[vec![4, 2], vec![6]]);
         let list = unsafe { &*request.options.pExcludeCredentialList };
         assert_eq!(list.cCredentials, 2);
         let first = unsafe { &**list.ppCredentials };
         assert_eq!(bytes_at(first.pbId, first.cbId), &[4, 2]);
         assert_eq!(first.dwTransports, KEY_TRANSPORTS);
 
-        let fresh = build_registration(
-            WEBAUTHN_API_VERSION_6,
-            "bramble.sh",
-            "YubiKey",
-            &[7; 16],
-            &[],
-            GUID::zeroed(),
-        );
+        let fresh = registration(WEBAUTHN_API_VERSION_6, &[]);
         assert!(fresh.options.pExcludeCredentialList.is_null());
     }
 
@@ -818,7 +967,17 @@ mod tests {
         assert_eq!(support_for(None), "none", "no webauthn.dll at all");
         assert_eq!(support_for(Some(3)), "none", "no hmac-secret salts yet");
         assert_eq!(support_for(Some(4)), "system");
-        assert_eq!(support_for(Some(9)), "system");
+        assert_eq!(
+            support_for(Some(7)),
+            "system",
+            "a second prompt reads the secret"
+        );
+        assert_eq!(
+            support_for(Some(8)),
+            "system-once",
+            "pPRFGlobalEval came in API 8"
+        );
+        assert_eq!(support_for(Some(9)), "system-once");
     }
 
     #[test]
@@ -914,7 +1073,7 @@ mod tests {
             pbAuthenticatorData: data.as_mut_ptr(),
             cbCredentialId: id.len() as u32,
             pbCredentialId: id.as_mut_ptr(),
-            dwUsedTransport: WEBAUTHN_CTAP_TRANSPORT_USB,
+            dwUsedTransport: WEBAUTHN_CTAP_TRANSPORT_USB as u32,
             bPrfEnabled: BOOL::from(true),
             ..Default::default()
         };
@@ -926,6 +1085,60 @@ mod tests {
             "the secret comes from the read that follows"
         );
         assert!(out.uv);
+    }
+
+    /// A registration as Windows returns it at this version, carrying `secret` in pHmacSecret.
+    fn attestation_with_secret(
+        version: u32,
+        data: &mut [u8],
+        id: &mut [u8],
+        secret: &mut WEBAUTHN_HMAC_SECRET_SALT,
+    ) -> WEBAUTHN_CREDENTIAL_ATTESTATION {
+        WEBAUTHN_CREDENTIAL_ATTESTATION {
+            dwVersion: version,
+            cbAuthenticatorData: data.len() as u32,
+            pbAuthenticatorData: data.as_mut_ptr(),
+            cbCredentialId: id.len() as u32,
+            pbCredentialId: id.as_mut_ptr(),
+            dwUsedTransport: WEBAUTHN_CTAP_TRANSPORT_USB as u32,
+            pHmacSecret: secret,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn api_8_hands_over_the_secret_with_the_registration() {
+        let (mut data, mut id, mut first) = (auth_data(0x45), vec![5, 6, 7], vec![0x42; 32]);
+        let mut secret = WEBAUTHN_HMAC_SECRET_SALT {
+            cbFirst: 32,
+            pbFirst: first.as_mut_ptr(),
+            ..Default::default()
+        };
+        let made = attestation_with_secret(7, &mut data, &mut id, &mut secret);
+        let out = unsafe { read_attestation(&made) }.unwrap();
+        assert_eq!(out.prf_first_b64, Some(B64.encode([0x42; 32])));
+        assert_eq!(
+            out.prf_enabled,
+            Some(true),
+            "a secret is enough, whatever bPrfEnabled says"
+        );
+        assert!(out.uv);
+    }
+
+    #[test]
+    fn a_registration_from_before_api_8_gives_no_secret() {
+        // Version 6 has no pHmacSecret: whatever sits where it would be is not ours to read.
+        let (mut data, mut id, mut first) = (auth_data(0x45), vec![5], vec![0x42; 32]);
+        let mut secret = WEBAUTHN_HMAC_SECRET_SALT {
+            cbFirst: 32,
+            pbFirst: first.as_mut_ptr(),
+            ..Default::default()
+        };
+        let made = attestation_with_secret(6, &mut data, &mut id, &mut secret);
+        assert_eq!(
+            unsafe { read_attestation(&made) }.unwrap().prf_first_b64,
+            None
+        );
     }
 
     #[test]
@@ -948,7 +1161,7 @@ mod tests {
                 cExtensions: 1,
                 pExtensions: &mut extension,
             },
-            dwUsedTransport: WEBAUTHN_CTAP_TRANSPORT_USB,
+            dwUsedTransport: WEBAUTHN_CTAP_TRANSPORT_USB as u32,
             ..Default::default()
         };
         assert_eq!(
@@ -957,6 +1170,52 @@ mod tests {
                 .prf_enabled,
             Some(true)
         );
+    }
+
+    #[test]
+    fn either_answer_counts_as_prf() {
+        // Windows' bPrfEnabled and the key's own hmac-secret answer: one yes is enough, and only
+        // a no from both skips the read that follows.
+        for (windows_says, key_says, enabled) in [
+            (true, None, true),
+            (false, Some(true), true),
+            (false, Some(false), false),
+            (false, None, false),
+        ] {
+            let mut data = auth_data(0x45);
+            let mut id = vec![5];
+            let mut answer = BOOL::from(key_says.unwrap_or(false));
+            let mut extension = WEBAUTHN_EXTENSION {
+                pwszExtensionIdentifier: WEBAUTHN_EXTENSIONS_IDENTIFIER_HMAC_SECRET,
+                cbExtension: std::mem::size_of::<BOOL>() as u32,
+                pvExtension: (&mut answer as *mut BOOL).cast(),
+            };
+            let attestation = WEBAUTHN_CREDENTIAL_ATTESTATION {
+                dwVersion: 5,
+                cbAuthenticatorData: data.len() as u32,
+                pbAuthenticatorData: data.as_mut_ptr(),
+                cbCredentialId: 1,
+                pbCredentialId: id.as_mut_ptr(),
+                Extensions: if key_says.is_some() {
+                    WEBAUTHN_EXTENSIONS {
+                        cExtensions: 1,
+                        pExtensions: &mut extension,
+                    }
+                } else {
+                    WEBAUTHN_EXTENSIONS::default()
+                },
+                dwUsedTransport: WEBAUTHN_CTAP_TRANSPORT_USB as u32,
+                bPrfEnabled: BOOL::from(windows_says),
+                ..Default::default()
+            };
+            assert_eq!(
+                unsafe { read_attestation(&attestation) }
+                    .unwrap()
+                    .prf_enabled,
+                Some(enabled),
+                "Windows {windows_says}, key {key_says:?}"
+            );
+        }
     }
 
     #[test]
@@ -973,12 +1232,87 @@ mod tests {
                 pbAuthenticatorData: data.as_mut_ptr(),
                 cbCredentialId: 1,
                 pbCredentialId: id.as_mut_ptr(),
-                dwUsedTransport: transport,
+                dwUsedTransport: transport as u32,
                 bPrfEnabled: BOOL::from(true),
                 ..Default::default()
             };
             let refused = unsafe { read_attestation(&attestation) }.unwrap_err();
             assert_eq!(refused.code, "NotSecurityKey", "transport {transport}");
         }
+    }
+
+    /// Every WebAuthn name this file uses; the generator adds what they depend on.
+    const BINDINGS: &[&str] = &[
+        "WEBAUTHN_API_VERSION_4",
+        "WEBAUTHN_API_VERSION_6",
+        "WEBAUTHN_API_VERSION_8",
+        "WEBAUTHN_ASSERTION",
+        "WEBAUTHN_ASSERTION_VERSION_3",
+        "WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_NONE",
+        "WEBAUTHN_AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM",
+        "WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS",
+        "WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS_VERSION_6",
+        "WEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS_VERSION_8",
+        "WEBAUTHN_AUTHENTICATOR_HMAC_SECRET_VALUES_FLAG",
+        "WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS",
+        "WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS_VERSION_5",
+        "WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS_VERSION_6",
+        "WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS_VERSION_8",
+        "WEBAUTHN_CLIENT_DATA",
+        "WEBAUTHN_CLIENT_DATA_CURRENT_VERSION",
+        "WEBAUTHN_COSE_ALGORITHM_ECDSA_P256_WITH_SHA256",
+        "WEBAUTHN_COSE_ALGORITHM_RSASSA_PKCS1_V1_5_WITH_SHA256",
+        "WEBAUTHN_COSE_CREDENTIAL_PARAMETER",
+        "WEBAUTHN_COSE_CREDENTIAL_PARAMETERS",
+        "WEBAUTHN_COSE_CREDENTIAL_PARAMETER_CURRENT_VERSION",
+        "WEBAUTHN_CREDENTIAL",
+        "WEBAUTHN_CREDENTIAL_ATTESTATION",
+        "WEBAUTHN_CREDENTIAL_ATTESTATION_VERSION_2",
+        "WEBAUTHN_CREDENTIAL_ATTESTATION_VERSION_3",
+        "WEBAUTHN_CREDENTIAL_ATTESTATION_VERSION_5",
+        "WEBAUTHN_CREDENTIAL_ATTESTATION_VERSION_7",
+        "WEBAUTHN_CREDENTIAL_EX",
+        "WEBAUTHN_CREDENTIAL_EX_CURRENT_VERSION",
+        "WEBAUTHN_CREDENTIAL_HINT_SECURITY_KEY",
+        "WEBAUTHN_CREDENTIAL_LIST",
+        "WEBAUTHN_CREDENTIAL_TYPE_PUBLIC_KEY",
+        "WEBAUTHN_CRED_WITH_HMAC_SECRET_SALT",
+        "WEBAUTHN_CTAP_TRANSPORT_BLE",
+        "WEBAUTHN_CTAP_TRANSPORT_HYBRID",
+        "WEBAUTHN_CTAP_TRANSPORT_INTERNAL",
+        "WEBAUTHN_CTAP_TRANSPORT_NFC",
+        "WEBAUTHN_CTAP_TRANSPORT_USB",
+        "WEBAUTHN_EXTENSION",
+        "WEBAUTHN_EXTENSIONS",
+        "WEBAUTHN_EXTENSIONS_IDENTIFIER_HMAC_SECRET",
+        "WEBAUTHN_HASH_ALGORITHM_SHA_256",
+        "WEBAUTHN_HMAC_SECRET_SALT",
+        "WEBAUTHN_HMAC_SECRET_SALT_VALUES",
+        "WEBAUTHN_RP_ENTITY_INFORMATION",
+        "WEBAUTHN_RP_ENTITY_INFORMATION_CURRENT_VERSION",
+        "WEBAUTHN_USER_ENTITY_INFORMATION",
+        "WEBAUTHN_USER_ENTITY_INFORMATION_CURRENT_VERSION",
+        "WEBAUTHN_USER_VERIFICATION_REQUIREMENT_DISCOURAGED",
+        "WEBAUTHN_USER_VERIFICATION_REQUIREMENT_PREFERRED",
+        "WEBAUTHN_USER_VERIFICATION_REQUIREMENT_REQUIRED",
+    ];
+
+    /// Regenerates webauthn_bindings.rs from the metadata windows-bindgen ships and fails if the
+    /// committed copy differed, so a stale or hand-edited file cannot pass. To use another name, add
+    /// it above, run this test once to regenerate, then review and commit the file.
+    #[test]
+    fn webauthn_bindings_are_current() {
+        let (before, after) = windows_bindgen::builder()
+            .sys()
+            .filters(BINDINGS)
+            .output(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/src/security_key/webauthn_bindings.rs"
+            ))
+            .write_diff();
+        assert!(
+            before == after,
+            "webauthn_bindings.rs was out of date and has been regenerated: review and commit it"
+        );
     }
 }

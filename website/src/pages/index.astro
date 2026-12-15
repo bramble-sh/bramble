@@ -49,7 +49,7 @@ const features = [
     },
     {
         title: "No centralization",
-        body: "No central database of vaults to breach. Optional Mailbox can't read your vault.",
+        body: "No central database of vaults to breach. The mailbox can't read your vault.",
     },
     {
         title: "Peer-to-peer sync",
@@ -86,7 +86,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
         {
             id: "free",
             q: "Is Bramble really free?",
-            a: "Yes. Bramble is free and open source, sync between your devices included, with no account to create. The one thing for sale is Bramble's optional mailbox, at $2 a month, which supports the project and pays for security audits. You can also run your own for free.",
+            a: "Yes. Bramble is free and open source, sync between your devices included, with no account to create. The one thing for sale is Bramble's mailbox, at $2 a month, which supports the project and pays for security audits. You can also run your own for free.",
             link: { href: "/donate", label: "Donations keep it going." },
         },
         {
@@ -147,7 +147,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
         <section class="relative isolate flex min-h-[calc(100svh-4rem)] items-center overflow-hidden">
             <HeroThings />
             <div class="mx-auto w-full max-w-6xl px-4 py-8 text-center sm:px-6 sm:py-10">
-                <div class="mx-auto mb-8 flex w-fit max-w-full items-center gap-2 sm:mb-10">
+                <div class="mx-auto mb-6 flex w-fit max-w-full items-center gap-2 sm:mb-10">
                     {mailboxOut ? (
                         <MailboxLetter href="/mailbox">
                             <Fragment slot="title">Bramble Mailbox</Fragment>
@@ -169,11 +169,11 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                     </p>
                 </div>
 
-                <div class="mt-8">
+                <div class="mt-6 sm:mt-8">
                     <DownloadBox />
                 </div>
 
-                <ul class="hero-words mx-auto mt-7 flex w-fit max-w-2xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                <ul class="hero-words mx-auto mt-5 flex w-fit max-w-2xl sm:mt-7 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                     {trust.map((item, i) => (
                         <li class="flex items-center gap-3">
                             {i > 0 && <span aria-hidden="true">·</span>}
@@ -190,14 +190,14 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
         {/* Features */}
         <section
             id="features"
-            class="border-t border-border/60 py-20 sm:py-24"
+            class="border-t border-border/60 py-12 sm:py-24"
         >
             <div class="mx-auto max-w-6xl px-4 sm:px-6">
                 <div class="max-w-2xl">
                     <h2 class="text-3xl sm:text-4xl">What Bramble does</h2>
                 </div>
 
-                <dl class="mt-12 grid gap-x-12 sm:grid-cols-2">
+                <dl class="mt-6 grid gap-x-12 sm:mt-12 sm:grid-cols-2">
                     {features.map((feature) => (
                         <div class="border-t border-border py-5">
                             <dt class="font-semibold">{feature.title}</dt>
@@ -211,9 +211,9 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
         </section>
 
         {/* Sync */}
-        <section class="border-t border-border/60 py-20 sm:py-24">
+        <section class="border-t border-border/60 py-12 sm:py-24">
             <div class="mx-auto max-w-6xl px-4 sm:px-6">
-                <div class="grid gap-12 lg:grid-cols-2 lg:items-center">
+                <div class="grid gap-8 sm:gap-12 lg:grid-cols-2 lg:items-center">
                     <div>
                         <p class="mb-2 text-sm italic text-muted-foreground">
                             Private sync
@@ -226,7 +226,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                             vault. Pair two devices and they connect directly,
                             exchanging the vault over an encrypted channel.
                         </p>
-                        <div class="mt-8 flex flex-wrap gap-3">
+                        <div class="mt-6 flex flex-wrap gap-3 sm:mt-8">
                             <Button
                                 href="/docs/how-sync-works"
                                 variant="outline"
@@ -247,7 +247,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                     <SyncScene />
                 </div>
 
-                <dl class="mt-14 grid gap-x-12 sm:grid-cols-3">
+                <dl class="mt-8 grid gap-x-12 sm:mt-14 sm:grid-cols-3">
                     {[
                         {
                             title: "End-to-end encrypted",
@@ -274,8 +274,8 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
         </section>
 
         {/* Backups */}
-        <section class="border-t border-border/60 py-20 sm:py-24">
-            <div class="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:items-center">
+        <section class="border-t border-border/60 py-12 sm:py-24">
+            <div class="mx-auto grid max-w-6xl gap-8 px-4 sm:gap-12 sm:px-6 lg:grid-cols-2 lg:items-center">
                 <div>
                     <p class="mb-2 text-sm italic text-muted-foreground">
                         Backups
@@ -337,11 +337,11 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
         {/* FAQ */}
         <section
             id="faq"
-            class="border-t border-border/60 py-20 sm:py-24"
+            class="border-t border-border/60 py-12 sm:py-24"
         >
             <div class="mx-auto max-w-6xl px-4 sm:px-6">
-                <h2 class="text-3xl sm:text-4xl">Questions</h2>
-                <Accordion type="single" class="mt-8 max-w-3xl">
+                <h2 class="text-center text-3xl sm:text-4xl">Questions</h2>
+                <Accordion type="single" class="mx-auto mt-4 max-w-3xl sm:mt-8">
                     {faqs.map((faq) => (
                         <AccordionItem value={faq.id} id={`faq-${faq.id}`}>
                             <AccordionTrigger>{faq.q}</AccordionTrigger>
@@ -369,11 +369,11 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
         <Newsletter />
 
         {/* Final CTA */}
-        <section class="border-t border-border/60 py-20 sm:py-24">
+        <section class="border-t border-border/60 py-12 sm:py-24">
             <div class="mx-auto max-w-4xl px-4 text-center sm:px-6">
                 <span
                     aria-hidden="true"
-                    class="glyph mx-auto mb-6 block size-14 text-tint-ink"
+                    class="glyph mx-auto mb-4 block size-12 text-tint-ink sm:mb-6 sm:size-14"
                 ></span>
                 <h2 class="text-3xl text-balance sm:text-4xl">
                     Take your passwords back
@@ -382,7 +382,7 @@ const faqs: { id: string; q: string; a: string; link?: { href: string; label: st
                     You hold the vault, you hold the password, and that's it.
                     Free, open source, and yours.
                 </p>
-                <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                <div class="mt-6 flex flex-col items-center justify-center gap-3 sm:mt-8 sm:flex-row">
                     <Button
                         href={LINKS.chrome}
                         data-install-browser

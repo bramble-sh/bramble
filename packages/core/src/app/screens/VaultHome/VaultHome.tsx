@@ -76,6 +76,9 @@ export interface VaultListItem {
 	conflict?: boolean;
 	copyItems: CopyItem[];
 	launchUrl?: string;
+	site?: string;
+	/** The icon saved on the entry, as stored (EntryTile checks it). */
+	savedIcon?: unknown;
 	// Lowercased text the search box matches against.
 	searchText: string;
 	// The same text by rank: name, then username and the like, then notes and custom fields.
@@ -411,6 +414,8 @@ export function VaultHome({
 										conflict={item.conflict}
 										copyItems={item.copyItems}
 										launchUrl={item.launchUrl}
+										site={item.site}
+										savedIcon={item.savedIcon}
 										at={rowTime(item, search.sort)}
 										onSelect={onSelectEntry}
 										onEdit={item.readOnly ? undefined : onEditEntry}

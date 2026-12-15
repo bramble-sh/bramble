@@ -62,11 +62,12 @@ setWebauthnInterceptionPauser(async (run) => {
 
 const manifest = api.runtime.getManifest();
 
-// Both browsers register PLATFORM keys (Touch ID / Windows Hello) under this shared rpID, so one
-// registration unlocks in either. Firefox additionally needs it because it rejects its own
-// moz-extension:// origin as an RP, so its security keys use it too. Chromium's security keys keep
-// the implicit extension-id rpID; see rpIdFor(). Depends on bramble.sh being covered by host_permissions
-// (<all_urls> today) - narrowing that would break unlock. Needs Chrome M122+ / Firefox 150+.
+// Both browsers register every key under this shared rpID: a platform key (Touch ID / Windows Hello)
+// then unlocks in either browser, and a security key's slot can travel to the vault's other devices
+// (docs/security-key-sync.md). Chromium's security keys from before 2026-12 are under the implicit
+// extension-id rpID, so unlock still tries that there (`implicitUsable`); see rpIdFor(). Depends on
+// bramble.sh being covered by host_permissions (<all_urls> today) - narrowing that would break
+// unlock. Needs Chrome M122+ / Firefox 150+.
 // bramble.sh because we OWN it. WebAuthn never verifies ownership of an rpID (there is no DNS or
 // .well-known lookup for a plain rp.id; the check is only "could an origin I have permission for
 // claim this"), so the earlier bramble.app worked despite belonging to someone else. It would

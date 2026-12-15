@@ -2824,6 +2824,66 @@ describe("content: icon mode marks every field with something to offer", () => {
 	});
 });
 
+describe("content: a menu reopened right after a pick", () => {
+	const WORK = { id: "1", name: "Work account", secondary: "alice@example.com" };
+	const PERSONAL = { id: "2", name: "Personal", secondary: "alice.personal@example.com" };
+	const user = () => document.getElementById("user") as HTMLInputElement;
+	const shownIds = () =>
+		(showMatches.mock.calls.at(-1)?.[0] as { id: string }[] | undefined)?.map((m) => m.id);
+
+	beforeEach(() => {
+		pendingQueryResponses.length = 0;
+		pendingSelectResponses.length = 0;
+		pickerState.host = null;
+		pickerState.anchor = null;
+		showMatches.mockClear();
+		document.body.innerHTML = `<form>
+			<input id="user" name="username" autocomplete="username" />
+			<input id="pass" type="password" name="password" autocomplete="current-password" />
+		</form>`;
+		invalidatePageFields();
+	});
+
+	afterEach(() => {
+		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "focus" } });
+	});
+
+	/** Alt+ArrowDown in the username box, the keyboard's way into the menu in icon mode. */
+	function openMenu(): void {
+		user().focus();
+		dispatchTrustedInteraction("keydown", user(), { key: "ArrowDown", altKey: true });
+	}
+
+	it("leads with the login just used, though the user is back in it before the refresh lands", () => {
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: false } });
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: true } });
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({ trigger: "icon", logins: [WORK, PERSONAL] }),
+		});
+		openMenu();
+		expect(shownIds()).toEqual(["1", "2"]);
+
+		pickCb?.("2", false);
+		replySelect({
+			ok: true,
+			data: {
+				payload: { kind: "login", username: PERSONAL.secondary, password: "home-pw-02" },
+				isAuto: false,
+				otpOnly: false,
+				sessionGeneration: 0,
+			},
+		});
+		// The pick asks again behind the closed menu so the next open leads with it, and the user
+		// opens the menu before that answer is back.
+		openMenu();
+		for (const reply of pendingQueryResponses.splice(0)) {
+			reply({ ok: true, data: result({ trigger: "icon", logins: [PERSONAL, WORK] }) });
+		}
+		expect(shownIds()).toEqual(["2", "1"]);
+	});
+});
+
 describe("content: the marks after an unlock", () => {
 	const logins = [{ id: "1", name: "GitHub", secondary: "alice@example.com" }];
 	const field = (id: string) => document.getElementById(id) as HTMLInputElement;

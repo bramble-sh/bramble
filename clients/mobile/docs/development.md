@@ -204,10 +204,10 @@ shipping build**. Hard-won setup notes:
 - **iOS 18+ requires a capability declaration** or the provider never appears: the Info.plist
   needs `NSExtension > NSExtensionAttributes > ASCredentialProviderExtensionCapabilities >
   ProvidesPasswords = true`.
-- **The simulator does NOT list third-party AutoFill providers in Settings.** Registration is
+- **Older simulators didn't list third-party AutoFill providers in Settings.** Registration is
   fine (`xcrun simctl spawn <udid> pluginkit -m -p com.apple.authentication-services-credential-provider-ui`
-  shows the extension bound to the AutoFill point), but the Settings UI and the live fill flow
-  are **device-only**. Don't chase the sim here — verify the toggle + fill on real hardware.
+  shows the extension bound to the AutoFill point), and `pluginkit` turns it on without Settings
+  (quirk 19). The live fill flow works in an iOS 27.2 simulator.
 - Verify it built into the app: `find <DerivedData>/Build/Products -name '*.appex'` and
   `ls App.app/PlugIns`. Confirm entitlements via the `*-Simulated.xcent` (the sim variant; the
   plain `.xcent` is the device one and reads empty on a sim build).
@@ -334,15 +334,15 @@ plutil -extract NSExtension.NSExtensionAttributes.ASCredentialProviderExtensionC
 
 ### 19. Enabling the credential provider on a simulator without the Settings UI
 
-Quirk 13 says the Settings AutoFill toggle is device-only. The registration half is reachable from
-the CLI:
+When Settings has no AutoFill toggle for Bramble (quirk 13), turn it on from the CLI:
 ```bash
 xcrun simctl spawn <udid> pluginkit -e use -i app.bramble.mobile.AutoFillProbe   # blank -> "+"
 xcrun simctl spawn <udid> pluginkit -m -vvv -i app.bramble.mobile.AutoFillProbe  # inspect the record
 ```
-Only the flag flip is verified, not that AuthenticationServices honours it for live fill or for the
-credential-exchange picker; `pluginkit` does not surface the extension's declared capabilities either.
-Treat end-to-end behaviour as device-only until proven otherwise.
+In an iOS 27.2 simulator AuthenticationServices honours it: Safari opens Bramble to fill, save and
+insert, as the `e2e/ios/maestro/autofill-*.yaml` flows show. On iOS 26.4 the field menu opened
+nothing. The credential-exchange picker is still unverified, and `pluginkit` does not surface the
+extension's declared capabilities.
 
 ### 20. Debug builds hide the app code in `App.debug.dylib`
 
@@ -367,7 +367,7 @@ iOS needs `ios-webkit-debug-proxy` (`brew install`), and three things differ:
 (`CAPInstanceDescriptor.swift`), and the App scheme's LaunchAction is pinned to Release (quirk 18).
 A Release build reports zero pages, which looks exactly like "the plugin is not registered". Build
 `-configuration Debug` explicitly. Do **not** reach for `ios.webContentsDebuggingEnabled` in
-`capacitor.config.ts` or `CAPACITOR_DEBUG` in the Info.plist: both are committed changes that would
+`capacitor.config.json` or `CAPACITOR_DEBUG` in the Info.plist: both are committed changes that would
 ship web inspection in a password manager.
 
 **WebKit is Target-based and has no `awaitPromise`.** Every command must be wrapped in
@@ -458,7 +458,7 @@ crypto and storage calls waited behind a backup. Enqueue and resolve from the ca
 calls `call.getData().toString()` for its verbose log). A ~1.9 MB upload body took ~14 seconds of
 CPU there and the app was killed for an ANR the moment "Back up now" was tapped; it also writes
 Basic-auth headers into logcat. Release builds are unaffected, since `loggingBehavior` defaults to
-debug-only. For large-body tests, build once with `loggingBehavior: "none"` in `capacitor.config.ts`
+debug-only. For large-body tests, build once with `loggingBehavior: "none"` in `capacitor.config.json`
 and revert it, then `npx cap sync android` again so the gitignored generated config follows.
 
 **Measuring what leaving the app does.** `adb shell dumpsys activity p app.bramble.mobile` shows each
@@ -471,6 +471,30 @@ which still evaluates in a frozen page. Leaving is `adb shell input keyevent KEY
 written are already buffered outside it, so an upload kept arriving at the server for 78 seconds
 after the app was frozen. Such a test shows whether the bytes arrived, not whether the app kept
 sending; watch `isFrozen` and the JS result for that.
+
+### 25. A number pad or the Passwords bar scrolls the page by 44pt
+
+Focusing a field that opens a number pad (a card's number, expiry or CVV), or one iOS puts its
+**Passwords** bar over the keyboard for (a password field), makes `window.innerHeight` 44pt
+shorter while the page keeps its height, and WebKit scrolls the page by the difference: `scrollY`
+goes to 44 with nothing to reveal. Overflow on `html` doesn't stop it, and neither does showing the
+form accessory bar (it scrolls 78 then). The shift lifts the lock screen's Face ID button above the
+Passwords bar, but on an entry form it slides the top bar under the status bar, where a tap on Save
+scrolls the page instead of saving: the first tap did nothing, the second saved.
+`src/page-top.ts` puts the page back only when the shift put a control under the status bar (or
+off the top, in landscape) and the focused field stays in view without it. The lock screen keeps
+the shift while nothing to tap sits near its top. To see it, measure `scrollY`, `innerHeight` and
+`visualViewport` over quirk 21 with the field focused.
+
+### 26. `capacitor.config.json`, not `.ts`
+
+The Capacitor config is JSON because F-Droid builds with Debian's Node, which is compiled without
+TypeScript support (`ERR_NO_TYPESCRIPT`), and TypeScript 7 no longer has the compiler API Capacitor
+fell back on, so `cap sync` there could not read a `.ts` config at all ([F-Droid](../../../docs/fdroid.md)).
+The splash settings in it: boot is async (storage, version, locale), so `launchAutoHide: false`
+keeps the native splash up until `main.tsx` calls `SplashScreen.hide()` after the first paint;
+without it a blank WebView flashed white. It sets no background colour, because the splash follows
+the system's light or dark and one colour would be wrong for the other.
 
 ## Reclaiming disk space
 

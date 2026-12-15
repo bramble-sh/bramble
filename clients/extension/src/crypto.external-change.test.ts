@@ -7,7 +7,8 @@ const h = vi.hoisted(() => ({
 	rejects: false,
 }));
 
-vi.mock("./platform-api", () => ({
+vi.mock("./platform-api", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./platform-api")>()),
 	api: {
 		runtime: {
 			onMessage: {

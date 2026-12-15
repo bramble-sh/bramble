@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APPLE_EPOCH_OFFSET_MS } from "../util/epoch-shift";
-import { entryDataSchema, normalizeEntryData } from "./entry-normalize";
+import { entryDataSchema, entryShapeIssues, normalizeEntryData } from "./entry-normalize";
 
 describe("normalizeEntryData — legacy migrations", () => {
 	it("defaults a typeless entry to login (pre-typed-entries vaults)", () => {
@@ -349,5 +349,24 @@ describe("identity entries", () => {
 		};
 		expect(entryDataSchema.safeParse(later).success).toBe(true);
 		expect(normalizeEntryData({ ...later })).toEqual(later);
+	});
+});
+
+describe("an entry's icon", () => {
+	const note = (icon: unknown) => ({ type: "note", name: "N", icon });
+
+	it("takes any kind of icon, so one a newer build saves still imports", () => {
+		expect(entryShapeIssues(note({ source: "builtin", key: "github.com" }))).toEqual([]);
+		expect(entryShapeIssues(note({ source: "drawn", type: "image/avif", data: "AAAA" }))).toEqual(
+			[],
+		);
+		expect(normalizeEntryData(note({ source: "drawn" }))).toMatchObject({
+			icon: { source: "drawn" },
+		});
+	});
+
+	it("refuses one that isn't an object at all", () => {
+		expect(entryShapeIssues(note("github.com"))).toEqual(["icon"]);
+		expect(entryShapeIssues(note([]))).toEqual(["icon"]);
 	});
 });

@@ -132,7 +132,7 @@ export function VaultSetup({
 		return (
 			<div className="min-h-screen bg-background flex items-center justify-center p-6">
 				<div className="w-full max-w-xl text-center">
-					<BrambleGlyph className="w-16 h-16 text-foreground mb-4 inline-block" />
+					<BrambleGlyph className="w-16 h-16 text-tint-ink mb-4 inline-block" />
 					<h1 className="text-2xl mb-2">
 						{joinSas ? (
 							<Trans>Check this matches</Trans>

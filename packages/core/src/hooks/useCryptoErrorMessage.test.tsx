@@ -4,7 +4,7 @@ import { I18nProvider } from "@lingui/react";
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { VAULT_OPEN_FAILED } from "../adapters/crypto";
+import { CRYPTO_PERSISTENCE_FAILED, VAULT_OPEN_FAILED } from "../adapters/crypto";
 import { useCryptoErrorMessage } from "./useCryptoErrorMessage";
 
 // An empty catalog resolves every id to its source string, which is what these assertions read.
@@ -21,6 +21,13 @@ describe("useCryptoErrorMessage", () => {
 	it("asks for a report on a vault that didn't open", () => {
 		expect(message(new Error(VAULT_OPEN_FAILED))).toBe(
 			"Bramble couldn't open this vault right now. Please report this error in our issue tracker.",
+		);
+	});
+
+	// Unlock isn't the only screen it reaches: a rotation it stopped leaves the vault unlocked.
+	it("says the key storage failed without saying what became of the vault", () => {
+		expect(message(new Error(`${CRYPTO_PERSISTENCE_FAILED}: keeping the sync keys failed`))).toBe(
+			"Bramble couldn't safely update this device's key storage. Try again.",
 		);
 	});
 

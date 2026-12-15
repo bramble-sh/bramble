@@ -7,6 +7,7 @@ import type {
 	SaveLoginPrompt,
 	UpdateLoginPrompt,
 } from "@core/adapters/autofill";
+import { queueIconFetch, savedWantsIcon } from "@core/entry-icons/fetch-queue";
 import type { Entry, EntryData } from "@core/hooks/useVault";
 import { heldVersions, nextCausal, nextVersion } from "@core/sync";
 import { normalizeEntryData } from "@core/vault/entry-normalize";
@@ -17,6 +18,7 @@ import { type DedupeOutcome, effectivePort, hostnameMatches, registrableDomain }
 import { api } from "../platform-api";
 import { isExtensionDocument } from "../sender";
 import { CORNER_HANDOFF_KEY } from "../session-keys";
+import { extensionStorage } from "../storage";
 import {
 	addLoginEntry,
 	dedupeCapture,
@@ -210,6 +212,9 @@ async function commitCornerSave(
 		username,
 		password: capture.password,
 	} satisfies LoginIndexEntry);
+	// The vault fetches its icon the next time it is open, where fetching is on.
+	const login = { type: "login", urls: [`https://${capture.hostname}`] };
+	if (savedWantsIcon(login)) await queueIconFetch(extensionStorage, [id]).catch(() => {});
 	await broadcastVaultChanged();
 }
 

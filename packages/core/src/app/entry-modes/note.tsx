@@ -8,6 +8,7 @@ import { markdownPreview } from "../../util/markdown";
 import { NotesField } from "../components/ui/notes-field";
 import { TextField } from "../components/ui/text-field";
 import { DetailNotes } from "./DetailField";
+import { NameRow } from "./icon";
 import type { EntryDetailBodyProps, EntryMode } from "./types";
 
 interface NoteFormValues {
@@ -20,7 +21,9 @@ function NoteFields() {
 	const { t } = useLingui();
 	return (
 		<>
-			<TextField label={t`Title`} type="text" {...register("name")} />
+			<NameRow>
+				<TextField label={t`Title`} type="text" {...register("name")} />
+			</NameRow>
 			<NotesField label={t`Content`} rows={8} autoGrow {...register("notes")} />
 		</>
 	);

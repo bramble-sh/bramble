@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
+import { HIT_TEST_MS } from "../../clients/extension/src/content/placement";
 import { expect, test } from "./fixtures";
-import { createVault, openPopup, seedExampleLogin } from "./helpers";
+import { createVault, framesFor, openPopup, seedExampleLogin } from "./helpers";
 
 // A login form inside a modal, the picker open on it, and then the modal closes. The picker is
 // anchored to a field that is no longer on screen, so it has to go with it. There is no
@@ -162,8 +163,9 @@ test("dismisses when a modal holding the form in a shadow root closes", async ({
 	const page = await openPickerInModal(context, extensionId, SHADOW_MODAL);
 
 	// It has to survive being open first: this is the branch where a naive hit test answers
-	// with the shadow host instead of the field and takes the picker down on sight.
-	await page.waitForTimeout(1000);
+	// with the shadow host instead of the field and takes the picker down on sight. The picker
+	// hit-tests its field every HIT_TEST_MS of its frames.
+	await framesFor(page, HIT_TEST_MS);
 	await expect(page.locator(HOST)).toBeAttached();
 
 	await closeModal(page, { visibility: "hidden" });
@@ -179,11 +181,11 @@ test("keeps the picker when the field is only scrolled out of view", async ({
 	const page = await openPickerInModal(context, extensionId, TALL);
 
 	await page.evaluate(() => window.scrollTo(0, 0));
-	await page.waitForTimeout(1000);
+	await framesFor(page, HIT_TEST_MS);
 	await expect(page.locator(HOST)).toBeAttached();
 
 	// And it is still tracking: scrolling back leaves it under the field.
 	await page.evaluate(() => (document.getElementById("user") as HTMLElement).scrollIntoView());
-	await page.waitForTimeout(500);
+	await framesFor(page, HIT_TEST_MS);
 	await expect(page.locator(HOST)).toBeAttached();
 });

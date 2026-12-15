@@ -64,7 +64,6 @@ test.describe("with admission required", () => {
 	test("a flagged build keeps syncing a current-build peer both ways", async ({ mobile }) => {
 		await withFlagged(async (peer) => {
 			const popup = await pairWithPhone(peer, mobile);
-			await popup.waitForTimeout(5_000);
 			await timeEdit(popup, mobile.page, "flagged to current");
 			await timeEdit(mobile.page, popup, "current to flagged");
 		});

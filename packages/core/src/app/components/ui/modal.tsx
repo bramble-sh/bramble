@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button";
 import { cn } from "./utils";
@@ -36,6 +36,7 @@ export function Modal({
 }: ModalProps) {
 	const { t } = useLingui();
 	const dialog = useRef<HTMLDivElement>(null);
+	const titleId = useId();
 	const close = useRef(onClose);
 	useEffect(() => {
 		close.current = onClose;
@@ -46,6 +47,12 @@ export function Modal({
 		const el = dialog.current;
 		if (!el) return;
 		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		// Named by its heading, so a screen reader says which dialog it is as focus moves in.
+		const heading = el.querySelector("h1, h2, h3");
+		if (heading) {
+			heading.id ||= titleId;
+			el.setAttribute("aria-labelledby", heading.id);
+		}
 		// After the children's own effects, so a field that focused itself keeps focus.
 		const frame = requestAnimationFrame(() => {
 			if (el.contains(document.activeElement)) return;
@@ -82,7 +89,7 @@ export function Modal({
 			window.removeEventListener("keydown", onKey);
 			if (opener?.isConnected) opener.focus();
 		};
-	}, [open, dismissable]);
+	}, [open, dismissable, titleId]);
 
 	// Lock page scroll while open so the dimmed page behind can't move.
 	useEffect(() => {
@@ -98,7 +105,9 @@ export function Modal({
 	// Portal to <body> so the fixed overlay is viewport-relative (not trapped by an
 	// ancestor's containing block / stacking context) and dims the whole page.
 	return createPortal(
-		<div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-coarse:max-sm:items-end pointer-coarse:max-sm:p-0">
+		// Portaled outside #root, so it keeps clear of the safe areas itself: a folded iPhone Duo puts
+		// its status bar down the right edge.
+		<div className="fixed inset-0 z-50 flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pointer-coarse:max-sm:items-end pointer-coarse:max-sm:p-0">
 			<button
 				type="button"
 				aria-label={t`Close`}
@@ -114,8 +123,9 @@ export function Modal({
 				className={cn(
 					"relative w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl shadow-black/30 outline-none",
 					"[&_h2]:font-heading [&_h3:first-child]:font-heading",
-					// A sheet on a phone: full width, from the bottom, clear of the home indicator.
-					"pointer-coarse:max-sm:max-w-none pointer-coarse:max-sm:rounded-b-none pointer-coarse:max-sm:border-x-0 pointer-coarse:max-sm:border-b-0 pointer-coarse:max-sm:pb-[env(safe-area-inset-bottom)]",
+					// A sheet on a phone: full width, from the bottom, its content clear of the home
+					// indicator and of a status bar at the side.
+					"pointer-coarse:max-sm:max-w-none pointer-coarse:max-sm:rounded-b-none pointer-coarse:max-sm:border-x-0 pointer-coarse:max-sm:border-b-0 pointer-coarse:max-sm:pb-[env(safe-area-inset-bottom)] pointer-coarse:max-sm:pl-[env(safe-area-inset-left)] pointer-coarse:max-sm:pr-[env(safe-area-inset-right)]",
 					// Never taller than the viewport (popup windows are short), scroll
 					// the body instead of clipping the title/actions off-screen.
 					"max-h-[calc(100vh-2rem)] overflow-y-auto",

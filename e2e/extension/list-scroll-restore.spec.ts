@@ -3,7 +3,9 @@ import { expect, test } from "./fixtures";
 import {
 	autoLock,
 	createVault,
+	entryRow,
 	expectUnlocked,
+	framesPass,
 	lock,
 	openPopup,
 	optionsUrl,
@@ -72,7 +74,7 @@ async function popupWithLongList(
 /** The list's scroller: its own box, or the whole screen at a large text size. */
 const list = (page: Page) => page.locator('[data-scroll-restoration-id="vault-list"]');
 
-/** Names of the rows on screen, top first, as their "Open …" button labels. */
+/** Names of the rows on screen, top first. */
 const visibleRows = (page: Page): Promise<string[]> =>
 	list(page).evaluate((el) => {
 		const box = el.getBoundingClientRect();
@@ -81,29 +83,56 @@ const visibleRows = (page: Page): Promise<string[]> =>
 				const r = row.getBoundingClientRect();
 				return r.top >= box.top && r.bottom <= box.bottom;
 			})
-			.map((row) => row.getAttribute("aria-label") ?? "");
+			.map((row) => row.querySelector("h4")?.textContent ?? "");
 	});
 
 const topRow = async (page: Page) => (await visibleRows(page))[0];
 
+/** Resolves once the list has held still for two frames: a wheel scrolls smoothly over several,
+ *  and the virtualizer moves rows as it measures the ones coming into view. */
+const settledList = (page: Page): Promise<void> =>
+	list(page).evaluate(
+		(el) =>
+			new Promise<void>((resolve) => {
+				const snap = () =>
+					`${el.scrollTop}:${el.querySelector("[data-row-open]")?.getBoundingClientRect().top}`;
+				let last = snap();
+				let still = 0;
+				const tick = () =>
+					requestAnimationFrame(() => {
+						const now = snap();
+						still = now === last ? still + 1 : 0;
+						last = now;
+						if (still >= 2) resolve();
+						else tick();
+					});
+				tick();
+			}),
+	);
+
+/** Wheel down like a user, a step at a time, until the list is `depth` deep. Each step lands
+ *  before the next, so the virtualizer measures every row on the way. */
+async function wheelTo(page: Page, depth: number): Promise<void> {
+	await list(page).hover();
+	while ((await list(page).evaluate((el) => el.scrollTop)) < depth) {
+		await page.mouse.wheel(0, 300);
+		await settledList(page);
+	}
+}
+
 /** Wheel down like a user, so the virtualizer measures every row on the way. */
 async function scrollDeep(page: Page): Promise<string[]> {
-	await list(page).hover();
-	while ((await list(page).evaluate((el) => el.scrollTop)) < SCROLL_DEPTH) {
-		await page.mouse.wheel(0, 300);
-		await page.waitForTimeout(30);
-	}
-	await page.waitForTimeout(300);
+	await wheelTo(page, SCROLL_DEPTH);
 	const rows = await visibleRows(page);
 	// The tests open the second row and expect the first back on top: three in view is enough, and
 	// at double text size the popup fits only three.
 	expect(rows.length).toBeGreaterThan(2);
-	expect(rows[0]).not.toBe("Open Entry 000");
+	expect(rows[0]).not.toBe("Entry 000");
 	return rows;
 }
 
-async function openRecord(page: Page, label: string) {
-	await page.getByRole("button", { name: label, exact: true }).click();
+async function openRecord(page: Page, name: string) {
+	await entryRow(page, name).click();
 	await expect(page.getByRole("button", { name: "Go back" })).toBeVisible();
 }
 
@@ -182,7 +211,7 @@ test("a position still restores after a sort change with no scroll since", async
 
 	await popup.getByLabel("Sort").selectOption("name-desc");
 	await expect.poll(() => topRow(popup)).not.toBe(before[0]);
-	await popup.waitForTimeout(300);
+	await settledList(popup);
 	const rows = await visibleRows(popup);
 
 	await openRecord(popup, rows[2]!);
@@ -205,29 +234,28 @@ test("saving a new item starts the list at the top", async ({ context, extension
 	await expect.poll(() => list(popup).evaluate((el) => el.scrollTop)).toBe(0);
 });
 
-test("Settings opened after a scrolled record starts at the top", async ({
+test("the Generator opened after a scrolled Settings starts at the top", async ({
 	context,
 	extensionId,
 }) => {
 	test.setTimeout(120_000);
 	const popup = await popupWithLongList(context, extensionId);
-	await openRecord(popup, "Open Entry 000");
-
 	await popup.setViewportSize({ width: 500, height: 300 });
-	const record = popup.locator("div.flex-1.overflow-y-auto").first();
-	await record.hover();
-	await popup.mouse.wheel(0, 200);
-	await expect.poll(() => record.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-
-	// A record's screen has its own header; Settings is on the list's.
-	await popup.getByRole("button", { name: "Go back" }).click();
+	// Settings and the Generator scroll in an element at the same place in the page, so a router
+	// restoring every screen's offset carries the one into the other.
 	await popup.getByRole("button", { name: "Settings", exact: true }).click();
-	const settings = popup.getByRole("main").locator("..");
 	await expect(popup.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
+	const screen = () => popup.getByRole("main").locator("..");
+	await screen().hover();
+	await popup.mouse.wheel(0, 400);
+	await expect.poll(() => screen().evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 
-	// Long enough for the router's restore to have run, were it going to.
-	await popup.waitForTimeout(300);
-	expect(await settings.evaluate((el) => el.scrollTop)).toBe(0);
+	await popup.getByRole("button", { name: "Generator", exact: true }).click();
+	await expect(popup.getByRole("button", { name: "Passphrase", exact: true })).toBeVisible();
+	// The router restores in the step that renders the screen, so a frame on, it has, were it going
+	// to.
+	await framesPass(popup);
+	expect(await screen().evaluate((el) => el.scrollTop)).toBe(0);
 });
 
 // A lock means starting over: the unlock opens the list at the top, whatever was on screen. Only
@@ -243,9 +271,10 @@ test("unlocking after the Lock button opens the list at the top", async ({
 	await lock(popup);
 	await unlock(popup);
 
-	await expect.poll(() => topRow(popup)).toBe("Open Entry 000");
-	await popup.waitForTimeout(1000);
-	expect(await topRow(popup)).toBe("Open Entry 000");
+	await expect.poll(() => topRow(popup)).toBe("Entry 000");
+	// A restore would land as the list renders: a frame on, it is still at the top.
+	await framesPass(popup);
+	expect(await topRow(popup)).toBe("Entry 000");
 });
 
 test("an auto-lock opens the list at the top, without the search", async ({
@@ -256,18 +285,14 @@ test("an auto-lock opens the list at the top, without the search", async ({
 	const popup = await popupWithLongList(context, extensionId);
 	const search = popup.getByLabel(/Search vault/i);
 	await search.fill("Entry 1");
-	await expect(popup.getByRole("button", { name: "Open Entry 000", exact: true })).toHaveCount(0);
-	await list(popup).hover();
-	while ((await list(popup).evaluate((el) => el.scrollTop)) < 1200) {
-		await popup.mouse.wheel(0, 300);
-		await popup.waitForTimeout(30);
-	}
+	await expect(entryRow(popup, "Entry 000")).toHaveCount(0);
+	await wheelTo(popup, 1200);
 
 	await autoLock(context, popup);
 	await unlock(popup);
 
 	await expect(search).toHaveValue("");
-	await expect.poll(() => topRow(popup)).toBe("Open Entry 000");
+	await expect.poll(() => topRow(popup)).toBe("Entry 000");
 });
 
 test("an auto-lock opens the list, not the Settings tab", async ({ context, extensionId }) => {
@@ -303,11 +328,11 @@ test("the sort order sticks after reopening and going home", async ({ context, e
 	test.setTimeout(120_000);
 	const popup = await popupWithLongList(context, extensionId);
 	await popup.getByLabel("Sort").selectOption("name-desc");
-	await expect.poll(() => topRow(popup)).toBe("Open Entry 149");
+	await expect.poll(() => topRow(popup)).toBe("Entry 149");
 
 	await popup.getByRole("button", { name: "Settings", exact: true }).click();
 	await popup.getByRole("button", { name: "Go to vault" }).click();
-	await expect.poll(() => topRow(popup)).toBe("Open Entry 149");
+	await expect.poll(() => topRow(popup)).toBe("Entry 149");
 
 	await popup.close();
 	const reopened = await context.newPage();
@@ -315,5 +340,5 @@ test("the sort order sticks after reopening and going home", async ({ context, e
 	await openPopup(reopened, extensionId);
 	await expectUnlocked(reopened);
 	await expect(reopened.getByLabel("Sort")).toHaveValue("name-desc");
-	await expect.poll(() => topRow(reopened)).toBe("Open Entry 149");
+	await expect.poll(() => topRow(reopened)).toBe("Entry 149");
 });

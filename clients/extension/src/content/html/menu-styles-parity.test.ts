@@ -44,9 +44,10 @@ const iframe = rules(uiStyle);
 const shadow = rules(dropdownStyles);
 
 // Where they are meant to differ: each renderer's own frame, the shadow menu's unfold (the iframe
-// is placed and shown by the content script), and the suggested password's font, which only the
-// extension's own page may name.
-const IFRAME_ONLY = [/^html, body$/, /^:root$/];
+// is placed and shown by the content script), the suggested password's font, which only the
+// extension's own page may name, and site icons, which the shadow menu doesn't draw because the
+// page's CSP could block them (docs/entry-icons.md, "Where icons show").
+const IFRAME_ONLY = [/^html, body$/, /^:root$/, /tp-site-icon/];
 const SHADOW_ONLY = [/^:host/, /tp-animate/, /^@keyframes/, /prefers-reduced-motion/, /^button$/];
 const DIFFERENT = [/^\.tp-dropdown$/, /^\.tp-suggest-pw$/];
 

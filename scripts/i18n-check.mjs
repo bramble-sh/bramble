@@ -2,8 +2,8 @@
 // CI / release gate: fail if any locale catalog has missing entries. Pure and
 // model-free. Covers every surface: Lingui .po, Android strings.xml, iOS
 // .xcstrings, the Chrome extension _locales, the desktop app's native menus,
-// fastlane store metadata (presence + App Store length caps), and the What's new
-// card's release notes.
+// fastlane store metadata (presence + App Store length caps), the App Store
+// subscriptions' text, and the What's new card's release notes.
 //
 //   node scripts/i18n-check.mjs            # validate committed catalogs
 //   node scripts/i18n-check.mjs --extract  # run `lingui extract` first (CI),
@@ -24,6 +24,8 @@ import {
 	LOCALES,
 	PO_CATALOG,
 	RELEASE_NOTES_DIR,
+	SUBSCRIPTIONS_DIR,
+	subscriptionLimit,
 	TAURI_LOCALES_DIR,
 	XCSTRINGS,
 } from "./i18n/locales.mjs";
@@ -192,6 +194,20 @@ for (const { appStore } of [{ appStore: "en-US" }, ...LOCALES]) {
 	}
 }
 
+// --- App Store subscriptions: each locale has en-US's files, within caps (mirrors upload their source's) ---
+const subsSource = join(SUBSCRIPTIONS_DIR, "en-US");
+for (const f of existsSync(subsSource) ? readdirSync(subsSource).filter((f) => f.endsWith(".txt")) : []) {
+	for (const { appStore } of [{ appStore: "en-US" }, ...LOCALES]) {
+		const path = join(SUBSCRIPTIONS_DIR, appStore, f);
+		if (!existsSync(path)) {
+			note(`subscriptions[${appStore}]: missing ${f} (run pnpm i18n:native)`);
+			continue;
+		}
+		const len = readFileSync(path, "utf8").trim().length;
+		if (len > subscriptionLimit(f)) note(`subscriptions[${appStore}/${f}]: ${len} > ${subscriptionLimit(f)} char cap`);
+	}
+}
+
 // --- Release notes: each locale has each target's notes, for the same release as the English ---
 // The app shows English for a missing or older translation, so only this check catches the gap.
 const releaseVersion = (path) =>
@@ -213,5 +229,5 @@ if (problems.length) {
 	process.exit(1);
 }
 console.log(
-	"✓ i18n check passed: all locales complete across po, android, xcstrings, chrome _locales, tauri menus, fastlane (iOS + Android), release notes",
+	"✓ i18n check passed: all locales complete across po, android, xcstrings, chrome _locales, tauri menus, fastlane (iOS + Android), App Store subscriptions, release notes",
 );

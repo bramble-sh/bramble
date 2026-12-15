@@ -29,6 +29,11 @@ import { flattenUnknownFields } from "../vault/flatten-fields";
 
 type Pair = { key: string; value: string; protected: boolean };
 
+/** What XML 1.0 can't hold, even as `&#11;`; KeePassXC refuses a whole file at one. Values can
+ * carry them (the writer protects such a value), but a name can't, so names drop them. */
+const NOT_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+const xmlName = (s: string): string => s.replace(NOT_XML, "");
+
 /**
  * Collects String pairs, dropping empties and keeping keys unique. Callers add the
  * type's own fields first and custom fields last, so a custom key that would shadow
@@ -43,7 +48,7 @@ class Fields {
 
 	add(key: string, value: string | undefined, isProtected = false): void {
 		if (!key || !value) return;
-		this.out.push({ key: this.unique(key), value, protected: isProtected });
+		this.out.push({ key: this.unique(xmlName(key) || "Field"), value, protected: isProtected });
 	}
 
 	/** Two <String>s sharing a <Key> is malformed, and losing the value is worse. */
@@ -98,7 +103,7 @@ function addLabels(f: Fields, e: EntryData): void {
 	// KeePass has a first-class Tags element and the Rust writer lifts this pair into it,
 	// so tags land in a KeePass client's own tag column, not a custom field. Comma-joined
 	// is KeePass's own separator.
-	if (e.tags?.length) f.add("Tags", e.tags.join(","));
+	f.add("Tags", e.tags?.map(xmlName).filter(Boolean).join(","));
 	// ISO 8601 rather than epoch ms: a human reading the field in KeePass should see a date. One no
 	// Date can hold (from a file or another device) goes as its number, so the state still does.
 	if (e.archivedAt !== undefined) {
@@ -219,7 +224,8 @@ export async function toKdbxExport(
 }
 
 /** `name`, or `name (2).ext` and on, so no two attachments on one entry share a name. */
-function uniqueName(name: string, taken: Set<string>): string {
+function uniqueName(sealed: string, taken: Set<string>): string {
+	const name = xmlName(sealed) || "attachment";
 	let candidate = name;
 	const dot = name.lastIndexOf(".");
 	const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];

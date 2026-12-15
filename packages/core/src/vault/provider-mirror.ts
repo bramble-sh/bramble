@@ -2,9 +2,11 @@
 // logins and passkeys to encrypt under the VEK, and the metadata-only identities the OS lists.
 // One builder so both apps mirror the same thing. See docs/macos-credential-provider.md.
 
-import type { IndexEntry } from "../adapters/autofill";
+import type { CustomFieldData, IndexEntry } from "../adapters/autofill";
 import type { PasskeyPrfSecrets } from "../adapters/crypto";
 import type { PasskeyCredential } from "../hooks/useVault";
+import { fullName } from "../identity/names";
+import { streetLines } from "../identity/street";
 import { bytesToBase64 } from "../util/bytes";
 import { findPasswordSlot, type VaultBlob, verifierPrefix } from "../vault-format";
 import { isReservedRpId } from "./reserved-rp";
@@ -17,6 +19,23 @@ export interface ProviderCredential {
 	services: string[];
 	subdomainMatch?: string;
 	totp?: string;
+	/** Its custom fields, for iOS Insert. */
+	fields?: ProviderField[];
+}
+
+/** One value iOS Insert can put in a text field: `key` says what it is, `label` names a custom one. */
+export interface ProviderField {
+	key: string;
+	value: string;
+	label?: string;
+}
+
+/** A card or an identity, for iOS Insert. See docs/ios-generate-save-insert.md. */
+export interface ProviderItem {
+	recordId: string;
+	kind: "card" | "identity";
+	name: string;
+	fields: ProviderField[];
 }
 
 export interface QuickTypeIdentity {
@@ -63,9 +82,57 @@ export interface ProviderMirror {
 	credentials: ProviderCredential[];
 	/** Encrypted under the VEK before it leaves the app; private keys never at rest in clear. */
 	passkeys: StoredPasskey[];
+	/** Encrypted under the VEK before it leaves the app. */
+	items: ProviderItem[];
 	identities: QuickTypeIdentity[];
 	oneTimeCodeIdentities: OneTimeCodeIdentity[];
 	passkeyIdentities: PasskeyIdentity[];
+}
+
+const custom = (fields: CustomFieldData[] | undefined): ProviderField[] =>
+	(fields ?? []).map((f) => ({ key: "custom", value: f.value, label: f.key }));
+
+/** Only the values that are there. */
+function present(
+	fields: { key: string; value: string | undefined; label?: string }[],
+): ProviderField[] {
+	return fields.flatMap((f) => (f.value?.trim() ? [{ ...f, value: f.value }] : []));
+}
+
+/** MM/YY, as a card's expiry box takes it. */
+function expiry(month: string, year: string): string {
+	const m = month.trim();
+	const y = year.trim();
+	return m && y ? `${m.padStart(2, "0")}/${y.slice(-2)}` : "";
+}
+
+function itemOf(e: IndexEntry): ProviderItem | undefined {
+	if (e.type === "card") {
+		const fields = present([
+			{ key: "cardholder", value: e.cardholderName },
+			{ key: "number", value: e.number },
+			{ key: "expiry", value: expiry(e.expMonth, e.expYear) },
+			{ key: "cvv", value: e.cvv },
+			...custom(e.customFields),
+		]);
+		return { recordId: e.id, kind: "card", name: e.name, fields };
+	}
+	if (e.type === "identity") {
+		const fields = present([
+			{ key: "name", value: fullName(e.person) },
+			{ key: "email", value: e.email },
+			{ key: "phone", value: e.phone },
+			{ key: "company", value: e.company },
+			{ key: "street", value: streetLines(e.address?.street).join(", ") },
+			{ key: "city", value: e.address?.city },
+			{ key: "region", value: e.address?.region },
+			{ key: "postalCode", value: e.address?.postalCode },
+			{ key: "country", value: e.address?.country },
+			{ key: "birthday", value: e.birthday },
+		]);
+		return { recordId: e.id, kind: "identity", name: e.name, fields };
+	}
+	return undefined;
 }
 
 function normalizeHost(h: string): string {
@@ -85,6 +152,7 @@ export function buildProviderMirror(
 	const credentials: ProviderCredential[] = [];
 	const lastUsed = new Map<string, number>();
 	const passkeys: StoredPasskey[] = [];
+	const items: ProviderItem[] = [];
 	const stored = (p: PasskeyCredential): StoredPasskey => ({
 		credentialId: p.credentialId,
 		rpId: p.rpId,
@@ -100,6 +168,11 @@ export function buildProviderMirror(
 			if (opts.includeUnlockKeys) passkeys.push(stored(e.passkey));
 			continue;
 		}
+		const item = itemOf(e);
+		if (item) {
+			if (item.fields.length > 0) items.push(item);
+			continue;
+		}
 		if (e.type !== "login") continue;
 		if (e.lastUsedAt) lastUsed.set(e.id, Math.floor(e.lastUsedAt / 1000));
 		if (e.password) {
@@ -111,6 +184,7 @@ export function buildProviderMirror(
 				services: e.hostnames,
 				subdomainMatch: e.subdomainMatch,
 				totp: e.totp,
+				...(e.customFields?.length ? { fields: present(custom(e.customFields)) } : {}),
 			});
 		}
 		// A login can hold passkeys with no password (a passkey-only account).
@@ -155,7 +229,7 @@ export function buildProviderMirror(
 		userName: p.userName,
 		userHandle: p.userHandle,
 	}));
-	return { credentials, passkeys, identities, oneTimeCodeIdentities, passkeyIdentities };
+	return { credentials, passkeys, items, identities, oneTimeCodeIdentities, passkeyIdentities };
 }
 
 /** The password slot, so the provider can unlock with the master password. Not secret. */

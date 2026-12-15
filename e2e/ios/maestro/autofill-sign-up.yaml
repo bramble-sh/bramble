@@ -1,0 +1,84 @@
+# Signs up twice in Safari with passwords Bramble suggests (iOS 26.2+, docs/ios-generate-save-insert.md),
+# before opening Bramble: once unlocking Bramble's sheet to save, once cancelling it, which leaves the
+# password sealed. Both logins must land in the vault: Safari gives every form the same id, which once
+# made the second sign-up replace the first. Bramble's generator is set to passphrases first, which
+# Safari's own never makes, so a passphrase in the vault shows the suggestion was Bramble's.
+#
+# Needs the pages in site/ served, Bramble turned on for AutoFill, and an app with no vault yet:
+# e2e/README.md says how. It deletes the vault it made at the end.
+#
+# Maestro can't see inside Bramble's sheet over Safari. It types into the sheet's focused password
+# field (common/unlock-sheet.yaml), and taps Cancel by its place on an iPhone 17.
+appId: app.bramble.mobile
+env:
+  PASSWORD: "Zx9-mQ2-vLp7-wK4-tR8"
+  SITE: "http://localhost:8770"
+---
+- runFlow: common/create-vault.yaml
+- tapOn: "Generator"
+- tapOn: "Passphrase"
+
+- openLink: ${SITE}/signup.html
+- extendedWaitUntil:
+    visible: "Create account"
+    timeout: 30000
+- tapOn: "Email"
+- inputText: "one@example.com"
+- tapOn: "Password"
+- runFlow: common/fill-strong-password.yaml
+- tapOn: "Create account"
+# Bramble's sheet asks to unlock before it saves.
+- runFlow:
+    file: common/unlock-sheet.yaml
+    env:
+      COVERS: "Create account"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 15000
+
+- openLink: ${SITE}/signup-rules.html
+- extendedWaitUntil:
+    visible: "Create account"
+    timeout: 30000
+- tapOn: "Email"
+- inputText: "two@example.com"
+- tapOn: "Password"
+- runFlow: common/fill-strong-password.yaml
+- tapOn: "Create account"
+- extendedWaitUntil:
+    notVisible: "Create account"
+    timeout: 15000
+- waitForAnimationToEnd
+# Cancel the sheet: the password was sealed when it was filled.
+- tapOn:
+    point: "352,88"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 15000
+
+- launchApp
+- tapOn: "Master password"
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Login saved for.*"
+    timeout: 20000
+- assertVisible: "2 items"
+
+- tapOn: "localhost one@example.com"
+- tapOn: "Edit entry"
+- tapOn: "Show password"
+- copyTextFrom: "^[a-z]+(-[a-z]+){4,}$"
+- tapOn: "Cancel"
+- tapOn: "Go back"
+
+# signup-rules.html wants 12 to 16 letters and digits, a lowercase letter and a digit among them,
+# so no passphrase fits.
+- tapOn: "localhost two@example.com"
+- tapOn: "Edit entry"
+- tapOn: "Show password"
+- copyTextFrom: "^(?=.*[a-z])(?=.*[0-9])[A-Za-z0-9]{12,16}$"
+- tapOn: "Cancel"
+- tapOn: "Go back"
+
+- runFlow: common/delete-vault.yaml

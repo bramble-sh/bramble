@@ -22,8 +22,8 @@ export function memoryStorageArea(store: Record<string, unknown>) {
 			return out;
 		},
 		set: async (obj: Record<string, unknown>) => Object.assign(store, obj),
-		remove: async (key: string) => {
-			delete store[key];
+		remove: async (keys: string | string[]) => {
+			for (const k of Array.isArray(keys) ? keys : [keys]) delete store[k];
 		},
 	};
 }

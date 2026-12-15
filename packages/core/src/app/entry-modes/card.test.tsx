@@ -53,4 +53,8 @@ describe("card detail", () => {
 		const number = items.find((i) => i.label === "card number");
 		expect(number?.value).toBe("5555555555554444");
 	});
+
+	it("shows its network's icon in the list", () => {
+		expect(cardMode.row(CARD).site).toBe("mastercard.com");
+	});
 });

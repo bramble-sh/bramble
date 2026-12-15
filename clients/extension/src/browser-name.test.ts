@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { extensionBrowserName } from "./browser-name";
+import { extensionBrowserName, runsOnWebKit } from "./browser-name";
 
 const FIREFOX_UA =
 	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0";
 const CHROME_UA =
 	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+// What Search's shim gives an add-on's pages and worker: Chrome's, with WebKit's engine kept.
+const SEARCH_UA =
+	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36";
 const firefox = (info: Record<string, unknown>) => ({ getBrowserInfo: async () => info });
 const CHROMIUM_PAGE = { vendor: "Google Inc.", userAgentData: {} };
 
@@ -43,5 +46,20 @@ describe("extensionBrowserName", () => {
 
 	it("never calls a Chromium page Orion for lacking userAgentData", async () => {
 		expect(await extensionBrowserName({}, { vendor: "Google Inc." }, CHROME_UA)).toBe("Chrome");
+	});
+});
+
+describe("runsOnWebKit", () => {
+	it("tells WebKit from Chromium in a page and in a service worker", () => {
+		expect(runsOnWebKit({ vendor: "Apple Computer, Inc." }, CHROME_UA)).toBe(true);
+		expect(runsOnWebKit({}, CHROME_UA)).toBe(true);
+		expect(runsOnWebKit(CHROMIUM_PAGE, CHROME_UA)).toBe(false);
+		expect(runsOnWebKit({ vendor: "Google Inc." }, CHROME_UA)).toBe(false);
+		expect(runsOnWebKit({ userAgentData: {} }, CHROME_UA)).toBe(false);
+	});
+
+	it("sees Search, which tells the add-on it runs in Chrome, by its engine", () => {
+		expect(runsOnWebKit(CHROMIUM_PAGE, SEARCH_UA)).toBe(true);
+		expect(runsOnWebKit({ userAgentData: {} }, SEARCH_UA)).toBe(true);
 	});
 });

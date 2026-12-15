@@ -1,12 +1,13 @@
-// Two things the window needs that the platform does not give us off macOS.
+// What the window needs that the platform does not give us.
 //
-// Both exist because `muda`, the menu library under Tauri, documents its `close_window` and `quit`
-// predefined items as **unsupported on Linux**. So the menu carries no Ctrl-W and no Ctrl-Q there
-// however it is built, and removing the menu bar cost nothing that was working. The keystrokes
-// have to be handled where they land instead, which is here.
+// Both shortcuts exist because `muda`, the menu library under Tauri, documents its `close_window`
+// and `quit` predefined items as **unsupported on Linux**. So the menu carries no Ctrl-W and no
+// Ctrl-Q there however it is built, and removing the menu bar cost nothing that was working. The
+// keystrokes have to be handled where they land instead, which is here.
 //
-// macOS is excluded from all of it: its menu supplies Cmd-W and Cmd-Q properly, and its tray
-// inverts a template icon by itself.
+// macOS is excluded from the shortcuts and the tray theming: its menu supplies Cmd-W and Cmd-Q
+// properly, and its tray inverts a template icon by itself. Stray file drops are ignored on every
+// platform.
 
 import { invoke } from "@tauri-apps/api/core";
 
@@ -30,6 +31,44 @@ export function installWindowShortcuts() {
 		void invoke(key === "w" ? "hide_to_tray" : "quit_app").catch(() => {});
 	});
 }
+
+/**
+ * A file dropped anywhere but a drop box does nothing, and so does a link dropped anywhere but a
+ * text field. The window turns Tauri's own drop handling off (`dragDropEnabled` in
+ * tauri.conf.json) so the icon picker's box gets the file, which on Windows only works that way;
+ * the webview would otherwise open a stray drop in place of the app.
+ */
+export function ignoreStrayDrops() {
+	for (const type of ["dragover", "drop"] as const) {
+		window.addEventListener(type, (event) => {
+			// A drop box has already taken its own.
+			if (event.defaultPrevented || !event.dataTransfer) return;
+			// Text dragged into a field still lands.
+			if (!event.dataTransfer.types.includes("Files") && takesText(event.composedPath()[0])) return;
+			event.preventDefault();
+			event.dataTransfer.dropEffect = "none";
+		});
+	}
+}
+
+function takesText(target: EventTarget | undefined): boolean {
+	if (target instanceof HTMLTextAreaElement) return true;
+	if (target instanceof HTMLInputElement) return !NOT_TEXT.has(target.type);
+	return target instanceof HTMLElement && target.isContentEditable;
+}
+
+const NOT_TEXT = new Set([
+	"button",
+	"checkbox",
+	"color",
+	"file",
+	"hidden",
+	"image",
+	"radio",
+	"range",
+	"reset",
+	"submit",
+]);
 
 /**
  * Keep the tray icon legible against the panel.

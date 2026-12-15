@@ -10,6 +10,9 @@ export function cardBrand(number: string): string | undefined {
 	if (/^(5[1-5]|2[2-7])/.test(n)) return "Mastercard";
 	if (/^3[47]/.test(n)) return "Amex";
 	if (/^6(?:011|5)/.test(n)) return "Discover";
+	if (/^35(?:2[89]|[3-8])/.test(n)) return "JCB";
+	if (/^3(?:0[0-5]|[689])/.test(n)) return "Diners Club";
+	if (/^62/.test(n)) return "UnionPay";
 	return undefined;
 }
 
@@ -20,6 +23,14 @@ const NAMED_BRANDS = new Map([
 	["amex", "Amex"],
 	["american express", "Amex"],
 	["discover", "Discover"],
+	["jcb", "JCB"],
+	["diners", "Diners Club"],
+	["diners club", "Diners Club"],
+	["unionpay", "UnionPay"],
+	["union pay", "UnionPay"],
+	["china unionpay", "UnionPay"],
+	["interac", "Interac"],
+	["girocard", "girocard"],
 ]);
 
 /** The brand an export's free-text card type names ("American Express"), if it names one. */

@@ -23,7 +23,7 @@ const blog = defineCollection({
 		pubDate: z.coerce.date(),
 		/** Set when a post is edited after publishing, so a reader knows it still holds. */
 		updatedDate: z.coerce.date().optional(),
-		/** Hidden from the index and from the build. */
+		/** Shown by `astro dev` only, left out of the build. */
 		draft: z.boolean().default(false),
 		/** The release tags a "What's new" post covers, for /whats-new/<target>/<version>. */
 		releases: z.array(z.string()).default([]),

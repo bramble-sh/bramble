@@ -88,6 +88,7 @@ import {
 import { PLATFORM_PATHS, SHARED_PATHS } from "./release-paths.ts";
 import { watchDesktopRelease } from "./release-watch.ts";
 import { isUpdaterArtifact, logToSigsum } from "./sigsum-log.ts";
+import { SUPPORT_BANNER } from "./support-banner.ts";
 import { notifyYubiKeyTouch } from "./yubikey-notify.ts";
 
 const HOME = process.env.HOME ?? "";
@@ -660,8 +661,7 @@ async function releaseAndroid(version: string, resume: boolean) {
 		// Decrypt the keystore into a 0700 dir, apksigner-sign gradle's unsigned apk, then wipe the
 		// key. `--v1-signing-enabled false` drops the JAR/META-INF signature files: minSdk is 24, so
 		// every supported device verifies v2/v3, and v1 only adds bytes and a stripping attack
-		// surface. Alignment is left to apksigner's default (native libs on 16 KB pages, the rest on
-		// 4 bytes), which is what Android 15+ requires of an installed apk.
+		// surface.
 		const ksFile = join(tmp, "release.jks");
 		const idFile = join(tmp, "id.txt");
 		writeFileSync(idFile, execFileSync("age-plugin-yubikey", ["--identity"]));
@@ -803,6 +803,9 @@ function signApk(o: {
 			"env:BR_KEY_PASS",
 			"--v1-signing-enabled",
 			"false",
+			// Gradle already put native libs on 16 KB pages. Re-padding would leave F-Droid unable
+			// to carry this signature over to its own build of the tag (apksigcopier).
+			"--alignment-preserved",
 			"--out",
 			o.out,
 			ANDROID_UNSIGNED,
@@ -2780,7 +2783,7 @@ async function publish(
 	// Runs against the draft, after upload and before it goes public. Failing it leaves a draft.
 	beforePublish?: () => void,
 ) {
-	const body = `${await releaseNotes(tag, platform)}\n\n${pageEvidence ?? releaseEvidence(tag)}`;
+	const body = `${SUPPORT_BANNER}\n\n${await releaseNotes(tag, platform)}\n\n${pageEvidence ?? releaseEvidence(tag)}`;
 	const notesDir = mkdtempSync(join(tmpdir(), "bramble-notes-"));
 	const notesFile = join(notesDir, "NOTES.md");
 	writeFileSync(notesFile, body);

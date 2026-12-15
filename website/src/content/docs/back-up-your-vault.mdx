@@ -8,6 +8,7 @@ keywords:
   - backup
   - back up
   - backups
+  - rename backup target
   - restore
   - recover
   - export
@@ -82,7 +83,7 @@ The file includes your attachments.
 Bramble can upload backups to storage you choose. Only encrypted data is uploaded, so your provider can't read anything in your vault.
 
 1. Open **Settings → Backups**. Under **Cloud backups**, pick a provider.
-2. Enter its details, and choose how many backups to keep.
+2. Enter its details, and choose how many backups to keep.<Since commit="4531950d"> To tell two destinations apart, give one a **Name (optional)**. You can change it later with **Edit**.</Since>
 3. Set **Frequency** to **Daily**, **Weekly** or **Monthly**.
 
 Choose **Back up now** to make one straight away.<Since commit="2c3b881d"> Each device counts only the backups it uploaded itself, and removes only those. Backups already in the folder stay until it has made that many of its own.</Since>

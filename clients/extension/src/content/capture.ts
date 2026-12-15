@@ -1,3 +1,4 @@
+import { ARM_POLL_MS, ARM_WINDOW_MS, SPA_SUBMIT_WINDOW_MS } from "./capture-windows";
 import {
 	closestAcrossShadow,
 	composedTarget,
@@ -19,9 +20,6 @@ import { isBrowserReplacement, isUserInput, watchUserInput } from "./user-input"
 // we write are not edits: gated on `e.isTrusted` below. Cleared on submit, except for the suggestion.
 let lastUserEditedPassword: string | null = null;
 let lastEditAt = 0;
-// SPA submit fallback window: a password field vanishing within this many ms of
-// the last edit is treated as a submit (React-removes-form, no native event).
-const SPA_SUBMIT_WINDOW_MS = 1500;
 
 // The picker's suggested password. It is script-filled, so no trusted `input` ever records it.
 // `sentUsername` is what a submit last sent for it, so the same pair is not offered over and over.
@@ -72,11 +70,6 @@ interface ArmedCapture {
 	at: number;
 }
 let armed: ArmedCapture | null = null;
-const ARM_WINDOW_MS = 10_000;
-// While armed, poll for the commit condition instead of relying on the
-// MutationObserver: it only watches childList, so a form hidden by a class on an
-// ancestor produces no callback. Bounded by ARM_WINDOW_MS and rare by nature.
-const ARM_POLL_MS = 250;
 let armTimer: ReturnType<typeof setInterval> | null = null;
 
 function stopArmPolling(): void {

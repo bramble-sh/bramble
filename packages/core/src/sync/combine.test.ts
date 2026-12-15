@@ -360,7 +360,7 @@ describe("combineSiblings", () => {
 		const one = await combineSiblings([x, y]);
 		const two = await combineSiblings([y, x]);
 		expect(two).toEqual(one);
-		expect(one!.hlc).toMatchObject({ wall: 30, counter: 1 });
+		expect(one!.hlc).toMatchObject({ wall: 30, counter: COMBINE_RULES_VERSION });
 		expect(one!.hlc.node.startsWith("~merge:")).toBe(true);
 		const version = { hlc: one!.hlc, ...one!.causal };
 		expect(isAncestor(x.envelope, version)).toBe(true);
@@ -551,6 +551,59 @@ describe("identities", () => {
 	});
 
 	it("needed no change to the combine rules", () => {
-		expect(COMBINE_RULES_VERSION).toBe(1);
+		// Identities shipped under rules version 1; version 2 is the icon rule, below.
+		expect(COMBINE_RULES_VERSION).toBeGreaterThanOrEqual(1);
+	});
+});
+
+// docs/entry-icons.md: an icon changed on both sides never makes the entry a conflict.
+describe("icons", () => {
+	const user = (data: string) => ({ source: "user", type: "image/webp", data });
+	const fetched = (data: string) => ({ source: "fetched", type: "image/webp", data });
+	const base = created(login(), at(10, "a"));
+
+	it("the user's icon beats an automatic one, even an older one", async () => {
+		const x = edit(base, { icon: fetched("AAAA") }, at(30, "a"));
+		const y = edit(base, { icon: user("BBBB") }, at(20, "b"));
+		expect(as(await combineSiblings([x, y]))?.icon).toEqual(user("BBBB"));
+	});
+
+	it("a built-in pick counts as the user's", async () => {
+		const x = edit(base, { icon: fetched("AAAA") }, at(30, "a"));
+		const y = edit(base, { icon: { source: "builtin", key: "github.com" } }, at(20, "b"));
+		expect(as(await combineSiblings([x, y]))?.icon).toEqual({
+			source: "builtin",
+			key: "github.com",
+		});
+	});
+
+	it("between two of the same kind, the later one wins", async () => {
+		const x = edit(base, { icon: user("AAAA") }, at(20, "a"));
+		const y = edit(base, { icon: user("BBBB") }, at(30, "b"));
+		expect(as(await combineSiblings([x, y]))?.icon).toEqual(user("BBBB"));
+	});
+
+	it("a reset and an automatic icon: the later one wins", async () => {
+		const withIcon = edit(base, { icon: user("AAAA") }, at(15, "a"));
+		const reset = edit(withIcon, { icon: undefined }, at(30, "a"));
+		const grabbed = edit(withIcon, { icon: fetched("CCCC") }, at(20, "b"));
+		expect(as(await combineSiblings([reset, grabbed]))).not.toHaveProperty("icon");
+	});
+
+	it("combines with other changes, and a password conflict still conflicts", async () => {
+		const x = edit(base, { icon: user("AAAA"), notes: "x" }, at(20, "a"));
+		const y = edit(base, { icon: user("BBBB"), username: "v" }, at(30, "b"));
+		expect(as(await combineSiblings([x, y]))).toMatchObject({
+			icon: user("BBBB"),
+			notes: "x",
+			username: "v",
+		});
+		const p = edit(base, { icon: user("AAAA"), password: "p1" }, at(20, "a"));
+		const q = edit(base, { icon: user("BBBB"), password: "p2" }, at(30, "b"));
+		expect(await combineSiblings([p, q])).toBeNull();
+	});
+
+	it("bumped the rules version, since older builds leave these a conflict", () => {
+		expect(COMBINE_RULES_VERSION).toBe(2);
 	});
 });

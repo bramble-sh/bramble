@@ -27,7 +27,9 @@ the key changes:
   rolls back. One that already wouldn't open is carried as it was.
 - **A new emergency code** replaces the old one, shown once.
 - **Security-key slots are dropped** and **biometric unlock is turned off**: both hold the old key,
-  and wrapping the new one needs a tap or a prompt per key.
+  and wrapping the new one needs a tap or a prompt per key. Every key that travels gets a removal
+  record too, or the next reconcile would put its slot back
+  ([security-key-sync.md](security-key-sync.md)).
 - **The vault leaves its sync group.** The lost device is in it. The group is taken out of storage
   *before* the key changes (`holdGroup`), because loading a key restarts every host's sync with
   whatever group is stored, and the new key's payload (synced settings in it, such as the alias
@@ -78,7 +80,8 @@ vault's synced settings). `useVault.pairAgain`:
    to them. The handshake also has a deadline: the code's expiry until the other device answers,
    then the host's approval wait once the emoji are up.
 4. **One verified write**: the group's key is loaded from the arrived vault's password slot; this
-   vault's own payload is sealed again under it and its file keys wrapped again; the two payloads
+   vault's own payload is sealed again under it, without its security key records (a key added
+   here since the rotation wraps the old key), and its file keys wrapped again; the two payloads
    are merged by the sync merge; the result goes into the arrived vault's slots (this device's new
    password slot and the group's emergency code).
 5. **Then it takes its place** in the group and starts syncing there.
@@ -120,6 +123,13 @@ Both flows run their key change and their one write under the vault write lock, 
   can write after it.
 - **Other windows reload.** After the write, `notifyExternalChange` makes every other window of the
   vault reload, so none writes back siblings or file keys it still holds under the old key.
+- **Lock when the key change may have put the new key in.** The extension's background can answer a
+  key change with an error after installing the new key, when a lock or unlock elsewhere came
+  meanwhile, and a page that gives up waiting can't tell whether it still will. Rotate secret stays
+  unlocked only after a refusal (`vek_session_changed`, `vek_persistence_failed`) with the loaded key
+  still opening the file on disk; Pair again checks the same after a failed join. Otherwise they
+  lock: a late install is refused, the next unlock reads the old key from the file, and no save
+  seals entries under a key no slot holds.
 
 ## Costs
 

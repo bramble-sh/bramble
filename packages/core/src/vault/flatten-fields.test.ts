@@ -7,6 +7,7 @@ const identity = {
 	name: "P",
 	notes: "n",
 	tags: ["home"],
+	icon: { source: "builtin", key: "github.com" },
 	customFields: [{ key: "k", value: "v" }],
 	createdAt: 1,
 	updatedAt: 2,

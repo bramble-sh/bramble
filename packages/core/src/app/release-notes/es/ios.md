@@ -1,13 +1,12 @@
 ---
-version: 1.34.0
+version: 1.35.0
 ---
 
-Bramble tiene un nuevo aspecto y todas las aplicaciones de Bramble ahora pueden desbloquearse con una llave de seguridad.
+Autorrelleno sugiere contraseñas seguras y guarda los inicios de sesión con los que se registra.
 
-- Bramble tiene un nuevo aspecto, con nuevos colores, una nueva tipografía y pantallas más amplias. Para conservar el anterior, elija Legacy en Colores, dentro de Ajustes → Apariencia.
-- Las hojas de autocompletado y el diseño para iPad también tienen el nuevo aspecto.
-- Desbloquear con una llave de seguridad, como una YubiKey, en todas las aplicaciones de Bramble: las extensiones del navegador, la aplicación de escritorio, iPhone (iOS 26.4 o posterior) y Android.
-- El emparejamiento y la sincronización están protegidos contra futuros ordenadores cuánticos: ML-KEM-768 sella el código de emparejamiento completo y la sincronización entre dispositivos en esta versión utiliza Noise KKpsk2 con una clave de la clave de grupo de su caja fuerte.
-- Para exportar su caja fuerte, enviar elementos o añadir una nueva forma de desbloqueo, ahora se solicita primero su contraseña maestra.
-- Bramble busca actualizaciones una vez al día, no solo al abrirse.
-- Correcciones de seguridad en toda la aplicación, como mantener la clave de la caja fuerte lejos de las pantallas de la aplicación y eliminarla de la memoria al bloquear.
+- En iOS 26.2 y versiones posteriores, Autorrelleno sugiere una contraseña segura en los formularios de registro y guarda los inicios de sesión con los que se registra o que cambia. En iOS 18 y versiones posteriores, puede insertar texto en cualquier campo.
+- Con más de una caja fuerte, Autorrelleno se inicia en la última caja fuerte que abrió y puede cambiar desde sus pantallas.
+- Dé un nombre al destino de la copia de seguridad y cada tarjeta de copia de seguridad indica dónde se realiza la copia.
+- Una exportación de KeePass se abre en KeePassXC incluso cuando un valor contiene un carácter de control.
+- El texto más tenue del modo oscuro es más fácil de leer y los menús desplegables siguen el tema oscuro o claro que eligió.
+- La opción Copias de seguridad en la nube vuelve a mostrarse en Configuración en versiones anteriores de iOS.

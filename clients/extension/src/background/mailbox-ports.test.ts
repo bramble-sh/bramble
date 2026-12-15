@@ -59,7 +59,7 @@ describe("the extension's mailbox ports", () => {
 	it("tags every mailbox op with its vault", async () => {
 		stubChrome();
 		const { mailboxCryptoPort } = await load();
-		await mailboxCryptoPort("v1", SIGNING).mailboxSeal("G", "A", "P");
+		await mailboxCryptoPort("v1", SIGNING.publicKey).mailboxSeal("G", "A", "P");
 		expect(sendToOffscreen).toHaveBeenCalledWith({
 			type: "CRYPTO_MAILBOX_SEAL",
 			vaultId: "v1",
@@ -68,19 +68,29 @@ describe("the extension's mailbox ports", () => {
 	});
 
 	it("signs with the vault's roster key in the host", async () => {
-		stubChrome();
+		stubChrome({ "sync.signingKey:v1": SIGNING });
 		const { mailboxCryptoPort } = await load();
 		sendToOffscreen.mockResolvedValueOnce({ ok: true, data: "sig" });
-		expect(await mailboxCryptoPort("v1", SIGNING).sign("m")).toBe("sig");
+		expect(await mailboxCryptoPort("v1", SIGNING.publicKey).sign("m")).toBe("sig");
 		expect(sendToOffscreen).toHaveBeenCalledWith({
 			type: "SYNC_ROSTER_SIGN",
 			payload: { secretB64: SIGNING.secretKey, message: "m" },
 		});
 	});
 
+	it("signs nothing while the key is sealed and the vault locked, or as another key", async () => {
+		stubChrome({ "sync.signingKey:v1": { publicKey: SIGNING.publicKey, sealed: ["AQ=="] } });
+		const locked = (await load()).mailboxCryptoPort("v1", SIGNING.publicKey);
+		await expect(locked.sign("m")).rejects.toThrow("this device's signing key can't be read");
+		stubChrome({ "sync.signingKey:v1": SIGNING });
+		const other = (await load()).mailboxCryptoPort("v1", b64(9));
+		await expect(other.sign("m")).rejects.toThrow("this device's signing key can't be read");
+		expect(sendToOffscreen).not.toHaveBeenCalled();
+	});
+
 	it("verifies in the host, and a host failure is not a bad signature", async () => {
 		stubChrome();
-		const port = (await load()).mailboxCryptoPort("v1", SIGNING);
+		const port = (await load()).mailboxCryptoPort("v1", SIGNING.publicKey);
 		sendToOffscreen.mockResolvedValueOnce({ ok: true, data: true });
 		expect(await port.verify("K", "m", "s")).toBe(true);
 		expect(sendToOffscreen).toHaveBeenLastCalledWith({
@@ -114,7 +124,7 @@ describe("the extension's mailbox ports", () => {
 
 	it("passes the core's refusal through, so the envelope can read it", async () => {
 		stubChrome();
-		const port = (await load()).mailboxCryptoPort("v1", SIGNING);
+		const port = (await load()).mailboxCryptoPort("v1", SIGNING.publicKey);
 		sendToOffscreen.mockResolvedValueOnce({ ok: false, error: "mailbox open failed" } as never);
 		await expect(port.mailboxOpen("G", "A", "S")).rejects.toThrow("mailbox open failed");
 	});

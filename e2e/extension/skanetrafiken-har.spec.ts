@@ -2,7 +2,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createVault, expectUnlocked, openPopup } from "./helpers";
+import {
+	countBackgroundMessages,
+	createVault,
+	expectUnlocked,
+	openPopup,
+	waitOutCaptureArmWindow,
+} from "./helpers";
 
 // Issue #46, replayed against the SITE'S OWN APPLICATION rather than a
 // hand-written stand-in. e2e/hars/skanetrafiken-login.har.zip is a recording of
@@ -100,13 +106,22 @@ test("offers to save after a real successful login", async ({ context, extension
 
 test("does not offer to save when the real login fails", async ({ context, extensionId }) => {
 	await unlockedVault(context, extensionId);
-	await replay(context, { authStatus: 401 });
+	const auth = { authStatus: 401 };
+	await replay(context, auth);
 
 	const page = await context.newPage();
+	const captures = await countBackgroundMessages(context, "CORNER_PROMPT_CAPTURE");
 	await signIn(page);
 
 	// The app keeps the form up on a rejected credential, so the attempt expires.
-	await page.waitForTimeout(12_000);
+	await waitOutCaptureArmWindow(page);
 	await expect(page.locator("#password")).toBeVisible();
 	await expect(page.locator(PROMPT)).toHaveCount(0);
+
+	// The user tries again and gets in: that sign-in is offered, and it is the only one.
+	auth.authStatus = 200;
+	await page.locator("#password").fill("Formless-Spa-Pw-123");
+	await loginButton(page).click();
+	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 15_000 });
+	expect(await captures()).toBe(1);
 });

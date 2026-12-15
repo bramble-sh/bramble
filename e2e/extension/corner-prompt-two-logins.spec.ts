@@ -7,6 +7,7 @@ import {
 	cornerHas,
 	cornerSpills,
 	cornerText,
+	countBackgroundMessages,
 	createVault,
 	lock,
 	openPopup,
@@ -184,6 +185,7 @@ test("a page that types a login itself raises no save card", async ({ context, e
 				: route.fulfill({ status: 200, body: "" }),
 		);
 	await page.goto("https://example.com/account/password");
+	const captures = await countBackgroundMessages(context, "CORNER_PROMPT_CAPTURE");
 	await page.evaluate(() => {
 		for (const [id, value] of [
 			["cur", "Family-Old-Pw-1"],
@@ -195,7 +197,16 @@ test("a page that types a login itself raises no save card", async ({ context, e
 		}
 		(document.getElementById("change") as HTMLFormElement).requestSubmit();
 	});
-
-	await page.waitForTimeout(2500);
+	// The page has handled its submit, and so has the extension, in the same event.
+	await expect(page.locator("#change")).toHaveCount(0);
 	await expect(page.locator(PROMPT)).toHaveCount(0);
+
+	// A person making the same change is offered the card, and that is the only capture.
+	await page.goto("https://example.com/account/password");
+	await page.locator("#cur").fill("Family-Old-Pw-1");
+	await page.locator("#new").fill("Person-Typed-Pw-2!");
+	await page.locator("#confirm").fill("Person-Typed-Pw-2!");
+	await page.getByRole("button", { name: "Change password" }).click();
+	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
+	expect(await captures()).toBe(1);
 });

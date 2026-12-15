@@ -28,13 +28,18 @@ export function resetAppUpdateSession(): void {
 /**
  * The mobile update notice: checks bramble.sh at most once a day while `updateCheck` is on, and
  * returns the newer version until it is taken or dismissed. Null everywhere else, including the
- * desktop, which has its own updater.
+ * desktop, which has its own updater, and an install another app keeps current.
  */
 export function useAppUpdate(): AppUpdateNotice | null {
 	const { target, shell } = usePlatform();
 	const { prefs, loaded, update } = usePrefs();
 	const current = installedVersion(shell.version);
-	const enabled = loaded && prefs.updateCheck && !!UPDATE_MANIFEST_URL[target] && !!current;
+	const enabled =
+		loaded &&
+		prefs.updateCheck &&
+		!!UPDATE_MANIFEST_URL[target] &&
+		!!current &&
+		!shell.updatesManagedExternally?.();
 
 	// Read at completion, not at start: a dismissal while the request is out must survive it.
 	const state = useRef(prefs.appUpdate);

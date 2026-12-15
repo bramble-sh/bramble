@@ -5,9 +5,12 @@ import {
 	expect,
 	gotoSync,
 	invite,
+	phoneEvents,
+	relayFanout,
 	shortCodeField,
 	test,
 	useLocalRelay,
+	wireMark,
 } from "./fixtures";
 
 // Rejecting the SAS prompt must send nothing AND burn the code. The burn is the half that is easy
@@ -53,9 +56,17 @@ test("rejecting the prompt sends nothing and kills the code", async ({ ext, mobi
 	// element that was never going to appear, proving nothing — so dwell first, then assert. The
 	// deterministic half of this (a second peer is refused rather than served) is the unit test
 	// "sends nothing and burns the invite when the user rejects"; this covers the user-visible end.
+	const mark = await wireMark(mobile.page);
 	await enterCode(mobile.page, code);
 	await expect(mobile.page.getByText(/Connecting to your other device/i)).toBeVisible();
-	await mobile.page.waitForTimeout(8_000);
+	// Its knock has reached the relay, and the relay passed it to no one: nobody is in that room.
+	await expect
+		.poll(async () => {
+			const sent = await phoneEvents(mobile.page, mark);
+			const heard = await Promise.all(sent.map(relayFanout));
+			return sent.length > 0 && heard.every((n) => n !== null) ? heard.every((n) => n === 0) : null;
+		})
+		.toBe(true);
 	await expect(mobile.page.getByRole("button", { name: "Lock vault", exact: true })).toBeHidden();
 	await expect(mobile.page.getByText(/Connecting to your other device/i)).toBeVisible();
 });

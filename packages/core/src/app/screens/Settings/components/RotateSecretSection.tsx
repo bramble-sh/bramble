@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, Copy, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { usePlatform } from "../../../../context/PlatformContext";
+import { useCryptoErrorMessage } from "../../../../hooks/useCryptoErrorMessage";
 import { useFlag } from "../../../../hooks/useFlag";
 import { useVault } from "../../../../hooks/useVault";
 import { Button } from "../../../components/ui/button";
@@ -26,6 +27,7 @@ export function RotateSecretSection() {
 	// Browsers link to the desktop app rather than pairing with a code.
 	const { clipboard, pairing } = usePlatform();
 	const { t } = useLingui();
+	const cryptoError = useCryptoErrorMessage();
 	const [confirming, setConfirming] = useState(false);
 	const [password, setPassword] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -47,7 +49,7 @@ export function RotateSecretSection() {
 			setPassword("");
 			setConfirming(false);
 		} catch (err) {
-			setError((err as Error).message);
+			setError(cryptoError(err));
 		} finally {
 			setBusy(false);
 		}

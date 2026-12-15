@@ -20,6 +20,14 @@ export interface Flags {
 	rotateVaultSecret: boolean;
 	/** Offer Identity entries: create, and import from other formats. See docs/identities.md. */
 	identityEntries: boolean;
+	/** Show entry icons: the built-in pack, card networks, the icon picker and Fetch site icons.
+	 * Off, every tile is the coloured letter, and a saved icon still syncs and survives an edit.
+	 * See docs/entry-icons.md. */
+	entryIcons: boolean;
+	/** A security key added once unlocks every device of the sync group, and Chrome adds security
+	 * keys under the shared rpID. Off, keys stay on the device that added them, as before, and
+	 * Chrome keeps its implicit rpID for new ones. See docs/security-key-sync.md. */
+	securityKeySync: boolean;
 }
 
 export const flags: Flags = flagsJson;
@@ -191,9 +199,16 @@ export const CAPABILITIES = {
 	// The hosted mailbox's price and every link to the website's account page. Never on iOS, which
 	// shows no price and no purchase path (docs/mailbox-service.md, "Buying from the apps").
 	mailboxPurchase: { chromium: true, firefox: true, android: true, ios: false, desktop: true },
+	// Subscribing in the app through the App Store, and deleting the account there
+	// (docs/mailbox-app-store.md). iOS only: the other apps link to the website for both.
+	mailboxAppStore: { chromium: false, firefox: false, android: false, ios: true, desktop: false },
 	// Ctrl/Cmd with plus, minus and 0 step Settings' Text size. Desktop only: the extension popup
 	// keeps the browser's own zoom, and phones have no keyboard to speak of.
 	textSizeKeys: { extension: false, mobile: false, desktop: true },
+	// Fetching a site's icon from the site, a setting off by default (docs/entry-icons.md). The
+	// extension's own fetch caps a reply's size and time; the desktop and mobile transports turn
+	// this on once theirs do too.
+	iconFetch: { extension: true, mobile: false, desktop: false },
 } satisfies Record<string, Capability>;
 
 export type CapabilityKey = keyof typeof CAPABILITIES;

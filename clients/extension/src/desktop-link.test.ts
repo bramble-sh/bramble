@@ -35,7 +35,8 @@ const h = vi.hoisted(() => ({
 
 // No `connectNative` on this mock unless a case turns the binding on: the gate must not test for
 // it, which is stale in both directions across a grant or a revoke.
-vi.mock("./platform-api", () => ({
+vi.mock("./platform-api", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./platform-api")>()),
 	api: {
 		runtime: {
 			getManifest: () => ({ permissions: h.permissions, optional_permissions: h.optional }),

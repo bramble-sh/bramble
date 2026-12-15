@@ -4,6 +4,7 @@ import {
 	addVirtualAuthenticator,
 	backgroundWorker,
 	createVault,
+	enableSecurityKeySync,
 	expectUnlocked,
 	gotoSync,
 	lock,
@@ -59,28 +60,41 @@ test("a provider without PRF is refused, and leaves no key behind", async ({
 	await expect(popup.getByText("Doomed key")).toHaveCount(0);
 });
 
-test("a security key still registers after platform keys moved to a shared rpID", async ({
-	context,
-	extensionId,
-}) => {
-	// Regression guard for the rpID split: platform keys register under bramble.sh, security
-	// keys deliberately stayed on the implicit extension-id rpID. Moving them would silently
-	// invalidate every already-registered YubiKey.
-	const setup = await context.newPage();
-	await createVault(setup, extensionId);
+for (const travels of [false, true]) {
+	test(`a security key registers and unlocks, ${travels ? "under the shared rpID once keys travel" : "under the implicit rpID while keys don't travel"}`, async ({
+		context,
+		extensionId,
+	}) => {
+		// With securityKeySync on, security keys move from Chrome's implicit extension-id rpID to
+		// bramble.sh, where every other device asks, so their slots can travel; off, they stay where
+		// they were (docs/security-key-sync.md). The label records the rpID where there is one, and
+		// whether a roaming authenticator answered.
+		const setup = await context.newPage();
+		await createVault(setup, extensionId);
+		if (travels) await enableSecurityKeySync(setup);
 
-	const popup = await context.newPage();
-	await addVirtualAuthenticator(popup, { hasPrf: true, transport: "usb" });
-	await openPopup(popup, extensionId, { detached: true });
-	await expectUnlocked(popup);
+		const popup = await context.newPage();
+		await addVirtualAuthenticator(popup, { hasPrf: true, transport: "usb" });
+		await openPopup(popup, extensionId, { detached: true });
+		await expectUnlocked(popup);
 
-	await addTapToUnlockKey(popup, "Security key", "Test YubiKey");
-	await expect(popup.getByText("Test YubiKey")).toBeVisible();
+		await addTapToUnlockKey(popup, "Security key", "Test YubiKey");
+		await expect(popup.getByText("Test YubiKey")).toBeVisible();
+		const labels = (await popup.evaluate(
+			async () =>
+				(
+					await chrome.storage.local.get("pref.securityKeyLabels")
+				)["pref.securityKeyLabels"],
+		)) as Record<string, { rpId?: string; roaming?: boolean }>;
+		const [label] = Object.values(labels);
+		expect(label?.roaming).toBe(true);
+		expect(label?.rpId).toBe(travels ? "bramble.sh" : undefined);
 
-	await lock(popup);
-	await popup.getByRole("button", { name: /Tap to unlock/i }).click();
-	await expectUnlocked(popup);
-});
+		await lock(popup);
+		await popup.getByRole("button", { name: /Tap to unlock/i }).click();
+		await expectUnlocked(popup);
+	});
+}
 
 test("a security key is added with its PIN and unlocks asking for it again", async ({
 	context,
@@ -140,15 +154,14 @@ test("the same security key is not added twice", async ({ context, extensionId }
 	expect(Object.keys(labels as object)).toHaveLength(1);
 });
 
-test("falls back to the other rpID when the first one has nothing to offer", async ({
+test("a vault with both kinds of key unlocks with the security key alone", async ({
 	context,
 	extensionId,
 }) => {
-	// The retry exists because a vault's slots can live under two rpIDs with nothing recording
-	// which is which. Registering both kinds and then taking the platform authenticator away
-	// forces the ordering's first guess to miss, so the fallback is what completes the unlock.
-	// Without removing it the platform rpID answers immediately and the retry never runs, which
-	// is why this test is not simply "a mixed vault unlocks".
+	// Both kinds now live under the shared rpID, so one prompt offers both. Taking the platform
+	// authenticator away leaves only the security key to answer. Chrome's older keys, under the
+	// implicit rpID, still need the second try; e2e can't make one, so useVault.unlockKeys.test.tsx
+	// covers that order.
 	const setup = await context.newPage();
 	await createVault(setup, extensionId);
 
@@ -163,8 +176,7 @@ test("falls back to the other rpID when the first one has nothing to offer", asy
 	await addTapToUnlockKey(popup, "Security key", "Roaming key");
 	await expect(popup.getByText("Roaming key")).toBeVisible();
 
-	// The platform credential is gone; only the security key can answer now, and it lives under
-	// the OTHER rpID. The vault still holds a platform label, so the order still guesses it first.
+	// The platform credential is gone; only the security key can answer now.
 	await platform.remove();
 
 	await lock(popup);

@@ -15,7 +15,7 @@ import javax.crypto.spec.GCMParameterSpec
 // Reads the biometric-gated VEK that BiometricVaultPlugin.java caches, so the autofill
 // provider and the app share one biometric unlock. Each vault has its own Keystore key
 // (bramble.biometric.vek:<id>) + wrapped VEK (prefs vek_ct:<id>/vek_iv:<id>); the read
-// targets the active vault (VaultReader.activeVaultId), matching the blob the service fills.
+// targets the vault the screen has open (VaultReader.autofillVaultId unless it switched).
 // The Keystore key needs a fingerprint/face match to run, enforced by the OS via a
 // CryptoObject. Mirrors the plugin's unlock path. The VEK string returned is loaded into
 // the crypto core by the caller (unlockWithVek). See docs/mobile-port.md (Phase 2).
@@ -31,22 +31,22 @@ object BiometricUnlock {
         class Error(val message: String) : Result()
     }
 
-    /** A cached biometric secret exists and biometrics can authenticate right now. */
-    fun isAvailable(context: Context): Boolean {
-        val present = hasCachedSecret(context)
+    /** `vaultId` has a cached biometric secret and biometrics can authenticate right now. */
+    fun isAvailable(context: Context, vaultId: String?): Boolean {
+        val present = hasCachedSecret(context, vaultId)
         val can = BiometricManager.from(context).canAuthenticate(AUTHENTICATORS) == BiometricManager.BIOMETRIC_SUCCESS
         return present && can
     }
 
-    fun hasCachedSecret(context: Context): Boolean {
-        val id = VaultReader.activeVaultId(context) ?: return false
+    fun hasCachedSecret(context: Context, vaultId: String?): Boolean {
+        val id = vaultId ?: return false
         val p = BrambleAutofill.appPrefs(context, BrambleAutofill.BIOMETRIC_PREFS)
         return p.contains(ctKey(id)) && p.contains(ivKey(id))
     }
 
-    /** Prompt for biometrics, then decrypt the active vault's cached VEK. Calls back on the main thread. */
-    fun unlock(activity: FragmentActivity, title: String, onResult: (Result) -> Unit) {
-        val id = VaultReader.activeVaultId(activity)
+    /** Prompt for biometrics, then decrypt `vaultId`'s cached VEK. Calls back on the main thread. */
+    fun unlock(activity: FragmentActivity, vaultId: String?, title: String, onResult: (Result) -> Unit) {
+        val id = vaultId
         if (id == null) {
             onResult(Result.NoSecret)
             return

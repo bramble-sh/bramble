@@ -328,8 +328,9 @@ Verified 2026-07-29 on iPhone 17 Pro / iOS 26.4:
   after `simctl install`.
 - **It can be enabled without the Settings UI.** `xcrun simctl spawn <sim> pluginkit -e use -i
   app.bramble.mobile.AutoFillProbe` flips the status flag from blank to `+`. This is a workaround for
-  the sim limitation recorded in `mobile-port.md:804`. Whether AuthenticationServices honours it for
-  the live fill UI is **not** verified; the flag flip is all that was tested.
+  the sim limitation recorded in `mobile-port.md:804`. In an iOS 27.2 simulator
+  AuthenticationServices honours it for the live fill UI (the `e2e/ios/maestro/autofill-*.yaml`
+  flows).
 - **The exchange machinery ships in the sim runtime.** `AuthenticationServicesUI.app` contains
   `PMCredentialExchangeViewController`, and both it and `Passwords.app` reference the
   `...AuthenticationServicesAgent.CredentialExchange` service. `Passwords.app` is present as a

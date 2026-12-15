@@ -52,6 +52,15 @@ it("tells the shell the theme the user picked, not the OS's", () => {
 	expect(setSystemBarsDark).toHaveBeenLastCalledWith(false);
 });
 
+it("sets color-scheme to the picked theme, so native popups match it", () => {
+	localStorage.setItem("vault-theme", "dark");
+	mount();
+	expect(document.documentElement.style.colorScheme).toBe("dark");
+
+	act(() => setMode("light"));
+	expect(document.documentElement.style.colorScheme).toBe("light");
+});
+
 it("follows the OS scheme under the system setting", () => {
 	const osDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
 	mount();

@@ -1,19 +1,26 @@
 // The one narrow call billing has into accounts (docs/mailbox-service.md, "The server"), over a
 // service binding: open an account, find one by its number, add or remove paid time, freeze or
-// unfreeze, delete it, and for auto-renew read its paid time and keep its state. Billing keeps the
-// account id, never the number, and this Worker never sees payment data.
+// unfreeze, delete it, and for auto-renew read its paid time and keep its state. For support and
+// counts it can also page through accounts (ids and dates), read one with its storage use, and
+// count them. Billing keeps the account id, never the number, and this Worker never sees payment data.
 
 import { WorkerEntrypoint } from "cloudflare:workers";
-import type { Renewal } from "@vault/core/src/sync/mailbox/protocol.ts";
+import type { RenewalInput } from "@vault/core/src/sync/mailbox/protocol.ts";
 import { drizzle } from "drizzle-orm/d1";
 import { rootMessage } from "../core/errors.ts";
 import * as schema from "../core/schema.ts";
 import {
+	type AccountCounts,
+	type AccountDetail,
+	type AccountSummary,
+	accountCounts,
+	accountDetail,
 	accountKey,
 	accountStanding,
 	credit,
 	deleteAccount,
 	freeze,
+	listAccounts,
 	openAccount,
 	resolveAccount,
 	setRenewal,
@@ -47,7 +54,17 @@ export interface AccountsRpc {
 	/** What auto-renew charges against, or null for no such account. */
 	status(accountId: string): Promise<{ paidThrough: number; frozen: boolean } | null>;
 	/** Auto-renew's state for the apps to show (`Renewal`), or null when it's off. */
-	setRenewal(accountId: string, renewal: Renewal | null): Promise<void>;
+	setRenewal(accountId: string, renewal: RenewalInput | null): Promise<void>;
+	/** Accounts oldest first, up to 100 a page, from the `next` the page before returned. */
+	list(
+		after?: string,
+		limit?: number,
+	): Promise<{ accounts: AccountSummary[]; next: string | null }>;
+	/** One account as `list` shows it, with what it holds and how many mailboxes it pays for; null
+	 * for no such account. */
+	summary(accountId: string): Promise<AccountDetail | null>;
+	/** Counts only, no ids: totals now, and accounts opened or first paid for in [from, to). */
+	stats(from: number, to: number): Promise<AccountCounts>;
 }
 
 // Outside the class: anything on its prototype, a private getter included, is callable over RPC.
@@ -86,7 +103,19 @@ export class Accounts extends WorkerEntrypoint<Env> implements AccountsRpc {
 		return flat(() => accountStanding(database(this.env), accountId));
 	}
 
-	setRenewal(accountId: string, renewal: Renewal | null): Promise<void> {
+	setRenewal(accountId: string, renewal: RenewalInput | null): Promise<void> {
 		return flat(() => setRenewal(database(this.env), accountId, renewal));
+	}
+
+	list(after?: string, limit = 100): Promise<{ accounts: AccountSummary[]; next: string | null }> {
+		return flat(() => listAccounts(database(this.env), after, limit));
+	}
+
+	summary(accountId: string): Promise<AccountDetail | null> {
+		return flat(() => accountDetail(database(this.env), accountId));
+	}
+
+	stats(from: number, to: number): Promise<AccountCounts> {
+		return flat(() => accountCounts(database(this.env), from, to, Date.now()));
 	}
 }

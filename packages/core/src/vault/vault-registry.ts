@@ -4,7 +4,7 @@
 // See docs/multiple-vaults.md.
 
 import { z } from "../zod";
-import type { VaultColor } from "./vault-colors";
+import { parseVaultColor, type VaultColor } from "./vault-colors";
 
 /** Device-global metadata key the registry is persisted under (via the storage adapter's meta store). */
 export const VAULT_REGISTRY_KEY = "vault.registry";
@@ -49,9 +49,15 @@ export const EMPTY_REGISTRY: VaultRegistry = { vaults: [] };
 
 /** Parse a stored registry, falling back to an empty one when absent or corrupt. */
 export function parseRegistry(raw: unknown): VaultRegistry {
-	if (raw == null) return EMPTY_REGISTRY;
+	return parseRegistryOrNull(raw) ?? EMPTY_REGISTRY;
+}
+
+/** Parse a stored registry, or null when absent or corrupt: for what must not take either for no
+ * vaults. */
+export function parseRegistryOrNull(raw: unknown): VaultRegistry | null {
+	if (raw == null) return null;
 	const parsed = VaultRegistrySchema.safeParse(raw);
-	return parsed.success ? numbered(parsed.data) : EMPTY_REGISTRY;
+	return parsed.success ? numbered(parsed.data) : null;
 }
 
 /** Number each record that has none at the "Vault N" it shows today: listed ones by place, then
@@ -160,4 +166,24 @@ export function findVault(reg: VaultRegistry, id: string): VaultRecord | undefin
 export function displayLabel(v: Pick<VaultRecord, "label" | "number">, index: number): string {
 	const trimmed = v.label.trim();
 	return trimmed.length > 0 ? trimmed : `Vault ${v.number ?? index + 1}`;
+}
+
+/**
+ * What an AutoFill extension's copy of a vault says of it: its name as the app shows it, even when
+ * the picker isn't listing it, so a sheet never shows a blank; its colour; and the vaults the picker
+ * lists, so copies of any other vault are pruned. No name for a vault the registry doesn't have.
+ */
+export function providerVault(
+	reg: VaultRegistry,
+	id: string,
+): { name?: string; color?: VaultColor; listed: string[] } {
+	const listed = listedVaults(reg);
+	const listedAt = listed.findIndex((v) => v.id === id);
+	const index = listedAt >= 0 ? listedAt : reg.vaults.findIndex((v) => v.id === id);
+	const record = listedAt >= 0 ? listed[listedAt] : reg.vaults[index];
+	return {
+		name: record ? displayLabel(record, index) : undefined,
+		color: parseVaultColor(record?.color),
+		listed: listed.map((v) => v.id),
+	};
 }

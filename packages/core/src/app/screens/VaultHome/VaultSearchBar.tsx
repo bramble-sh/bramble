@@ -281,7 +281,10 @@ export function VaultSearchBar({
 								</Button>
 							) : undefined
 						}
-						aria-haspopup="menu"
+						// A combobox, as a plain text field can't say it has opened a list.
+						role="combobox"
+						aria-autocomplete="list"
+						aria-haspopup="listbox"
 						aria-expanded={menuOpen}
 						aria-controls={menuOpen ? menuId : undefined}
 					/>
@@ -293,7 +296,7 @@ export function VaultSearchBar({
 						// why it can't reuse that component outright.
 						<div
 							id={menuId}
-							role="menu"
+							role="listbox"
 							aria-label={t`Matching tags`}
 							className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15"
 						>
@@ -307,7 +310,7 @@ export function VaultSearchBar({
 											itemRefs.current[index] = el;
 										}}
 										type="button"
-										role="menuitem"
+										role="option"
 										onClick={() => pick(tag)}
 										onKeyDown={(e) => onItemKeyDown(e, index)}
 										className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:-outline-offset-2"

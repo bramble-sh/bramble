@@ -12,6 +12,7 @@ const BASE_FIELDS = new Set<string>([
 	"notes",
 	"tags",
 	"customFields",
+	"icon",
 	"createdAt",
 	"updatedAt",
 	"lastUsedAt",

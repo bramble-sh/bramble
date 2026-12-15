@@ -152,13 +152,14 @@ describe("UpdatesSection", () => {
 
 // Mobile cannot update itself; the section is only the switch for the update notice.
 describe("UpdatesSection on mobile", () => {
-	function mountMobile(store: Map<string, unknown>) {
+	function mountMobile(store: Map<string, unknown>, managed = false) {
 		const storage = {
 			getMeta: async (k: string) => store.get(k),
 			setMeta: async (k: string, v: unknown) => void store.set(k, v),
 			removeMeta: async (k: string) => void store.delete(k),
 		};
-		const platform = { target: "android", shell: {}, storage } as unknown as Platform;
+		const shell = { updatesManagedExternally: () => managed };
+		const platform = { target: "android", shell, storage } as unknown as Platform;
 		render(
 			<I18nProvider i18n={i18n}>
 				<PlatformProvider platform={platform}>
@@ -182,6 +183,12 @@ describe("UpdatesSection on mobile", () => {
 
 		expect(store.get("pref.updateCheck")).toBe(false);
 		expect(toggle.getAttribute("aria-pressed")).toBe("false");
+	});
+
+	it("says the store keeps it current, with no switch that would do nothing", async () => {
+		mountMobile(new Map(), true);
+		expect(await screen.findByText("Your app store keeps Bramble up to date.")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: /when bramble opens/i })).toBeNull();
 	});
 
 	it("offers no manual check, which has nothing to install", async () => {

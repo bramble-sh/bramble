@@ -42,10 +42,11 @@ export {
 	verifyRosterEnvelope,
 } from "./roster-judge";
 
+import { REBROADCAST_MS } from "./sync-timing";
+
 export type RosterSyncWasm = NostrWasm & RosterHandshakeWasm & RosterVerifyWasm;
 type Report = (status: string) => void;
 
-const REBROADCAST_MS = 4000;
 /**
  * What an unchanged tick carries instead of the whole envelope: it keeps the peer from being
  * reaped and applies nothing, since every version skips an envelope with neither `entries` nor

@@ -77,7 +77,7 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
     // VEK loaded by the base; decrypt the logins off the main thread, then show the list.
     override fun onVekReady(vekB64: String) {
         Thread {
-            val loaded = try { VaultReader.readLogins(this) } catch (e: Exception) { null }
+            val loaded = try { VaultReader.readLogins(this, vaultId) } catch (e: Exception) { null }
             runOnUiThread {
                 if (loaded == null) {
                     setError(getString(R.string.af_err_load_logins))
@@ -105,10 +105,18 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
     private fun showList(query: String) {
         val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
+        // The vault it lists, over the title, once there are several: a menu opens another.
+        vaultTag(switchable = true)?.let { tag ->
+            outer.addView(tag, LinearLayout.LayoutParams(WRAP, WRAP).apply {
+                marginStart = dp(20)
+                marginEnd = dp(20)
+                topMargin = dp(16)
+            })
+        }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(12))
+            setPadding(dp(20), if (outer.childCount > 0) dp(10) else dp(16), dp(20), dp(12))
         }
         header.addView(glyph(26))
         header.addView(TextView(this).apply {
@@ -321,6 +329,8 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(16), dp(20), dp(24))
         }
+        // Where the login goes.
+        vaultTag(switchable = false)?.let { col.addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = dp(10) }) }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -435,7 +445,7 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         })
         card.addView(filledButton(getString(R.string.af_assoc_save)) {
             dialog.dismiss()
-            VaultReader.activeVaultId(this)?.let { vaultId ->
+            vaultId?.let { vaultId ->
                 try {
                     PendingAssociation.write(this, login.id, uri, vaultId, label)
                 } catch (e: Exception) {

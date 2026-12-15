@@ -2,7 +2,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePlatform } from "../context/PlatformContext";
 import { usePendingHandoffs } from "../hooks/usePendingHandoffs";
-import { PrefsProvider } from "../hooks/usePrefs";
+import { PrefsProvider, usePrefs } from "../hooks/usePrefs";
 import { SshAgentRequestsProvider } from "../hooks/useSshAgentRequests";
 import { useVault, VaultProvider } from "../hooks/useVault";
 import { useVaultRegistry, VaultRegistryProvider } from "../hooks/useVaultRegistry";
@@ -15,12 +15,13 @@ import { ToastProvider } from "./components/ui/toast";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { useBreachSweep } from "./hooks/useBreachSweep";
 import { DisplayProvider } from "./hooks/useDisplay";
+import { useIconFetch } from "./hooks/useIconFetch";
 import { isEntryForm, type PendingLogin, usePendingLoginRoute } from "./hooks/usePendingLoginRoute";
 import { PopOutProvider } from "./hooks/usePopOut";
 import { concealSecrets } from "./hooks/useRevealState";
 import { ThemeProvider } from "./hooks/useTheme";
 import { type TotpHandoff, useTotpHandoffRoute } from "./hooks/useTotpHandoffRoute";
-import { useShowVaultPalette } from "./hooks/useVaultName";
+import { useShowVaultInProvider, useShowVaultPalette } from "./hooks/useVaultName";
 import { VaultTransferProvider } from "./hooks/useVaultTransfer";
 import { LocaleGate } from "./LocaleGate";
 import { setPendingCreateEntry } from "./pending-create-entry";
@@ -79,8 +80,10 @@ function InnerApp({
 }) {
 	const { isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway } = useVault();
 	const { ready: registryReady, vaults, activeId } = useVaultRegistry();
-	const { shell } = usePlatform();
+	const { shell, autofill } = usePlatform();
+	const { prefs, loaded: prefsLoaded } = usePrefs();
 	useShowVaultPalette();
+	useShowVaultInProvider();
 	const vault = useMemo(
 		() => ({ isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway }),
 		[isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway],
@@ -95,6 +98,12 @@ function InnerApp({
 	// a confirmed "fill and save" pick handed over.
 	usePendingHandoffs();
 	useBreachSweep();
+	useIconFetch();
+
+	// iOS: the AutoFill extension makes passwords the way this app's generator does.
+	useEffect(() => {
+		if (prefsLoaded) void autofill.setGenerator?.(prefs.generator).catch(() => {});
+	}, [prefsLoaded, prefs.generator, autofill]);
 
 	// Stash the current route so a closed-then-reopened popup resumes it (restore in the
 	// platform boot, gated on an unlocked session). Skip the "/" unlock/redirect route, so a

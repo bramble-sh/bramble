@@ -10,6 +10,7 @@ import {
 	useRenameVault,
 	useSetVaultColor,
 	useSetVaultPalette,
+	useShowVaultInProvider,
 	useShowVaultPalette,
 	useVaultIdentitySync,
 	VAULT_COLOR_KEY,
@@ -296,5 +297,55 @@ describe("useShowVaultPalette", () => {
 		h.activeId = undefined;
 		act(() => void show());
 		expect(background()).toBe("");
+	});
+});
+
+describe("useShowVaultInProvider", () => {
+	const setVaultIdentity = vi.fn(
+		async (_id: string, _shown: { name?: string; color?: string }) => {},
+	);
+	function Show() {
+		useShowVaultInProvider();
+		return null;
+	}
+	const platform = { autofill: { setVaultIdentity } } as unknown as Platform;
+	const tree = () => (
+		<PlatformProvider platform={platform}>
+			<Show />
+		</PlatformProvider>
+	);
+	beforeEach(() => setVaultIdentity.mockClear());
+
+	it("names the open vault on the AutoFill sheets, in its colour", () => {
+		h.label = "Personal";
+		h.color = "sky";
+		h.others = [{ id: "v2", label: "Work", createdAt: 2 }];
+		render(tree());
+		expect(setVaultIdentity.mock.calls).toEqual([["v1", { name: "Personal", color: "sky" }]]);
+	});
+
+	it("names the only vault too, as the app's unlock screen does", () => {
+		h.label = "";
+		render(tree());
+		expect(setVaultIdentity.mock.calls).toEqual([["v1", { name: "Vault 1", color: undefined }]]);
+	});
+
+	it("sends a rename at once, and nothing when nothing changed", () => {
+		h.label = "Personal";
+		h.others = [{ id: "v2", label: "Work", createdAt: 2 }];
+		const { rerender } = render(tree());
+		rerender(tree());
+		h.label = "Family";
+		rerender(tree());
+		expect(setVaultIdentity.mock.calls.map(([, shown]) => shown.name)).toEqual([
+			"Personal",
+			"Family",
+		]);
+	});
+
+	it("sends nothing with no vault chosen", () => {
+		h.activeId = undefined;
+		render(tree());
+		expect(setVaultIdentity).not.toHaveBeenCalled();
 	});
 });

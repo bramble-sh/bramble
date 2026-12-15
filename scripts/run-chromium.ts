@@ -3,7 +3,7 @@
 //
 //   pnpm run:chromium
 //
-// The Firefox counterpart is `pnpm run:firefox` (web-ext run), which does the same for
+// The Firefox counterpart is `pnpm run:firefox:fresh` (web-ext run), which does the same for
 // dist-firefox. This one uses Playwright's Chromium, already installed for the e2e suites, which
 // loads an unpacked build from the command line.
 //

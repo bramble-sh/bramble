@@ -5,6 +5,7 @@ import {
 	nativeWebauthnBackend,
 } from "@core/adapters/native-security-key";
 import type { SecurityKeyPinAdapter, SecurityKeyStatus } from "@core/adapters/security-key";
+import type { Platform } from "@core/index";
 import { UNLOCK_RP_ID } from "@core/vault/reserved-rp";
 import {
 	setWebauthnBackend,
@@ -50,25 +51,31 @@ const desktopSecurityKeyPin: SecurityKeyPinAdapter = {
 	cancel: () => invoke("security_key_cancel"),
 };
 
+/** What installSecurityKeys gives the screens, spread into the platform. */
+export type SecurityKeyPlatform = Pick<Platform, "securityKeyPin" | "securityKeyAddPrompts">;
+
 /**
  * Point core's key ceremonies at Rust, before the first render (useWebauthnUnlock reads this
- * once). Returns the PIN field's adapter where Bramble asks for the PIN itself (macOS, Linux),
- * nothing where Windows asks, and installs nothing where no key can be reached, so the feature
- * stays hidden. A lock mid-request (auto-lock while adding a key) ends the request with it.
+ * once). Gives the screens the PIN field's adapter where Bramble asks for the PIN itself (macOS,
+ * Linux), and where Windows asks, how many of its dialogs adding a key takes. Installs nothing
+ * where no key can be reached, so the feature stays hidden. A lock mid-request (auto-lock while
+ * adding a key) ends the request with it.
  */
-export async function installSecurityKeys(): Promise<SecurityKeyPinAdapter | undefined> {
+export async function installSecurityKeys(): Promise<SecurityKeyPlatform> {
 	const support = await invoke<string>("security_key_support").catch(() => "none");
-	if (support !== "inline" && support !== "system") {
+	if (support !== "inline" && support !== "system" && support !== "system-once") {
 		// Nothing can reach a key here (Windows until its webauthn.dll path ships). Without this,
 		// core would fall back to the webview's own WebAuthn and register keys under an origin the
 		// real path would never find again.
 		setWebauthnRpId(undefined, { implicitUsable: false });
-		return undefined;
+		return {};
 	}
 	setWebauthnRpId(UNLOCK_RP_ID, { implicitUsable: false });
 	setWebauthnBackend(desktopWebauthnBackend);
 	onVaultStateChange((locked) => {
 		if (locked) void invoke("security_key_cancel").catch(() => {});
 	});
-	return support === "inline" ? desktopSecurityKeyPin : undefined;
+	if (support === "inline") return { securityKeyPin: desktopSecurityKeyPin };
+	// "system-once": from webauthn.dll API 8, Windows reads the secret in the dialog that adds the key.
+	return { securityKeyAddPrompts: support === "system-once" ? 1 : 2 };
 }

@@ -88,6 +88,7 @@ export function toListItem(
 		id: entry.id,
 		type: entry.type,
 		name: entry.name,
+		savedIcon: entry.icon,
 		health: loginHealth(entry, showBreaches && leaked, reuseGroup, score),
 		reuseGroup,
 		// Custom fields are shared across all modes, so they fold into copy actions and search

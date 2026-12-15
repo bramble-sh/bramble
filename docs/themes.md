@@ -84,7 +84,8 @@ and radius scales.
 
 Every built-in palette must define every token in both modes and pass WCAG AA: 4.5:1 for text on
 the surfaces it sits on, 3:1 for field edges and the focus ring (`palettes.test.ts`, which lists
-the pairs).
+the pairs). A field's label is muted text on the field's fill, which a palette can't set: Bramble's
+translucent fill over the palette's card, as in a dialog (`styles/contrast.test.ts`).
 
 ## Catppuccin
 
@@ -98,7 +99,7 @@ The contrast rules held it to a few choices:
 | Token | Latte | Frappé | Macchiato, Mocha | Why |
 |-------|-------|--------|------------------|-----|
 | background, card | Base, Base | Mantle, Base | Base, Surface 0 | Mauve and Red on Latte's Mantle are 4.45 and 4.46:1; Frappé's Red on Surface 0 is 3.57:1 |
-| muted, muted-foreground | Mantle, Subtext 1 | Base, Subtext 0 | Surface 0, Subtext 0 | Latte's Subtext 0 is 4.06:1 on Mantle |
+| muted, muted-foreground | Mantle, Subtext 1 | Base, Subtext 1 | Surface 0, Subtext 1 | Latte's Subtext 0 is 4.06:1 on Mantle; the dark flavors' Subtext 0 is 3.69 to 4.06:1 on a field |
 | border | Surface 0 | Surface 0 | Surface 1 | |
 | primary, accent | Mauve | Mauve | Mauve | |
 | ring | Blue | Lavender | Lavender | Latte's Lavender is 2.81:1 |

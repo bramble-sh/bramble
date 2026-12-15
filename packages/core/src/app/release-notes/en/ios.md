@@ -1,13 +1,12 @@
 ---
-version: 1.34.0
+version: 1.35.0
 ---
 
-Bramble has a new look, and every Bramble app can now unlock with a security key.
+AutoFill suggests strong passwords and saves the logins you sign up with.
 
-- Bramble has a new look, with new colors, type and roomier screens. To keep the old one, choose Legacy under Colors in Settings → Appearance.
-- The AutoFill sheets and the iPad layout have the new look too.
-- Unlock with a security key, like a YubiKey, in every Bramble app: the browser extensions, the desktop app, iPhone (iOS 26.4 or later) and Android.
-- Pairing and sync are protected against future quantum computers: ML-KEM-768 seals the full pairing code, and sync between devices on this version runs Noise KKpsk2 with a key from your vault's group key.
-- Exporting your vault, sending items or adding a new way to unlock now asks for your master password first.
-- Bramble checks for updates once a day, not only when it opens.
-- Security fixes throughout, such as keeping the vault key away from the app's screens and clearing it from memory when you lock.
+- On iOS 26.2 and later, AutoFill suggests a strong password on sign-up forms and saves the logins you sign up with or change. On iOS 18 and later it can insert text into any field.
+- With more than one vault, AutoFill starts on the vault you opened last, and you can switch from its screens.
+- Give a backup destination a name, and each backup card says where it backs up to.
+- A KeePass export opens in KeePassXC even when a value holds a control character.
+- Dark mode's dimmer text is easier to read, and dropdowns follow the Dark or Light theme you picked.
+- Cloud backups shows in Settings again on older iOS versions.

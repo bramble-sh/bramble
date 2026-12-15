@@ -46,6 +46,10 @@ export interface AppDeps {
 	/** Hosted only. false: refuse a request carrying an account number from this address with 429,
 	 * before any account is looked up. */
 	limitAddress?(address: string): Promise<boolean>;
+	/** Hosted only. false: refuse any mailbox request from this address with 429, before its
+	 * signature is checked or anything is read. Members are also limited per mailbox (`limit`);
+	 * this bounds what one address can cost however many mailbox ids it names. */
+	limitRequests?(address: string): Promise<boolean>;
 	/** Hosted only: an account's status by its number, or null for none. */
 	accounts?: { status(number: string): Promise<AccountStatusResponse | null> };
 }
@@ -77,6 +81,17 @@ export function createApp(deps: AppDeps) {
 			maxAge: 600,
 		}),
 	);
+	const { limitRequests } = deps;
+	if (limitRequests) {
+		const perAddress = async (c: Context<Env>, next: Next) => {
+			if (!(await limitRequests(c.req.header("cf-connecting-ip") ?? ""))) {
+				throw new HttpError(429, "rate_limited");
+			}
+			await next();
+		};
+		app.use("/v1/mailboxes", perAddress);
+		app.use("/v1/mailboxes/*", perAddress);
+	}
 	const { limitAddress } = deps;
 	if (limitAddress) {
 		// Guessing account numbers costs a lookup each, so it is limited before one, by address.

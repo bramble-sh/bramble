@@ -23,19 +23,24 @@ async function openWindow(context: BrowserContext, extensionId: string, { deaf =
 		// A window that doesn't hear of a save, as one does while it is still starting up. Only the
 		// merge can save it now.
 		await page.addInitScript(() => {
+			// What it didn't hear, counted, so the test can tell it was told and stayed deaf.
+			const w = window as unknown as { __dropped: number };
+			w.__dropped = 0;
 			const events = chrome.runtime.onMessage;
 			const add = events.addListener.bind(events);
 			events.addListener = (listener) =>
-				add((message, sender, respond) =>
-					message?.type === "VAULT_CHANGED_EXTERNAL" ? false : listener(message, sender, respond),
-				);
+				add((message, sender, respond) => {
+					if (message?.type !== "VAULT_CHANGED_EXTERNAL") return listener(message, sender, respond);
+					w.__dropped++;
+					return false;
+				});
 			const stored = chrome.storage.onChanged;
 			const addStored = stored.addListener.bind(stored);
 			stored.addListener = (listener) =>
 				addStored((changes, area) => {
 					if (!Object.keys(changes).some((key) => key.startsWith("vault-blob-b64"))) {
 						listener(changes, area);
-					}
+					} else w.__dropped++;
 				});
 		});
 	}
@@ -82,7 +87,10 @@ for (const deaf of [false, true]) {
 			const check = await stored(context, extensionId);
 			await expect(check.getByText("Saved in the first window").first()).toBeVisible();
 			await check.close();
-			await second.waitForTimeout(500);
+			// The save's news reached this window, and it let it go by.
+			await expect
+				.poll(() => second.evaluate(() => (window as unknown as { __dropped: number }).__dropped))
+				.toBeGreaterThan(0);
 			await expect(second.getByText("Saved in the first window")).toHaveCount(0);
 		} else {
 			await expect(second.getByText("Saved in the first window").first()).toBeVisible();

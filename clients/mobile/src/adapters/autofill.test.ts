@@ -12,6 +12,8 @@ const { bridge, meta, platform, readVaultBlob } = vi.hoisted(() => ({
 		clear: vi.fn(),
 		setKeepUnlocked: vi.fn(),
 		lock: vi.fn(async () => {}),
+		opened: vi.fn(async (_payload: unknown) => {}),
+		setVaultIdentity: vi.fn(async (_payload: unknown) => {}),
 	},
 	meta: new Map<string, unknown>(),
 	platform: { value: "ios" },
@@ -59,6 +61,9 @@ function lastSync() {
 	return call[0] as {
 		vaultId?: string;
 		vaultColor?: string;
+		vaultName?: string;
+		listedVaultIds?: string[];
+		suggestLogins?: boolean;
 		identities?: { recordId: string; username: string; service: string }[];
 		oneTimeCodeIdentities?: { recordId: string; label: string; service: string }[];
 		ciphertext: string;
@@ -142,10 +147,97 @@ describe("setIndex vault", () => {
 		expect(lastSync().vaultColor).toBeUndefined();
 	});
 
+	it("names the vault as the app does, so the sheets say where a login goes", async () => {
+		meta.set(VAULT_REGISTRY_KEY, {
+			vaults: [
+				{ id: "v1", label: "Personal", createdAt: 1 },
+				{ id: "v2", label: "", createdAt: 2, number: 2 },
+			],
+		});
+		await personal().setIndex([login()]);
+		expect(lastSync().vaultName).toBe("Personal");
+		await mobileAutofill.withVault?.("v2").setIndex([login()]);
+		expect(lastSync().vaultName).toBe("Vault 2");
+	});
+
+	it("tells the copy which vaults the picker lists, so the others' copies go", async () => {
+		meta.set(VAULT_REGISTRY_KEY, {
+			vaults: [
+				{ id: "v1", label: "Personal", createdAt: 1 },
+				{ id: "v2", label: "Old", createdAt: 2, hidden: { at: 3, blobHash: "h", into: "v1" } },
+				{ id: "v3", label: "Work", createdAt: 4 },
+			],
+		});
+		await personal().setIndex([login()]);
+		expect(lastSync().listedVaultIds).toEqual(["v1", "v3"]);
+	});
+
+	it("tells the copy whether keyboard suggestions are on, so off clears every vault's", async () => {
+		await personal().setIndex([login()]);
+		expect(lastSync().suggestLogins).toBe(false);
+		meta.set(PREF_AUTOFILL_QUICKTYPE, true);
+		await personal().setIndex([login()]);
+		expect(lastSync().suggestLogins).toBe(true);
+	});
+
+	it("sends a rename or a new colour on iOS only", async () => {
+		await mobileAutofill.setVaultIdentity?.("v1", { name: "Family", color: "sky" });
+		expect(bridge.setVaultIdentity).toHaveBeenCalledWith({
+			vaultId: "v1",
+			vaultName: "Family",
+			vaultColor: "sky",
+		});
+		platform.value = "android";
+		vi.resetModules();
+		try {
+			const { mobileAutofill: android } = await import("./autofill");
+			bridge.setVaultIdentity.mockClear();
+			await android.setVaultIdentity?.("v1", { name: "Family" });
+			expect(bridge.setVaultIdentity).not.toHaveBeenCalled();
+		} finally {
+			platform.value = "ios";
+		}
+	});
+
 	it("writes no bundle without a vault to write it for", async () => {
 		meta.set("active-vault", "v1");
 		await mobileAutofill.setIndex([login()]);
 		expect(bridge.sync).not.toHaveBeenCalled();
+	});
+
+	// Android's screens read the vault file themselves; they only need to know where to start.
+	it("tells Android's autofill screens the vault it opened, and copies nothing", async () => {
+		platform.value = "android";
+		vi.resetModules();
+		try {
+			const { mobileAutofill: android } = await import("./autofill");
+			await android.withVault?.("v2").setIndex([login()]);
+			expect(bridge.opened).toHaveBeenCalledExactlyOnceWith({ vaultId: "v2" });
+			await android.setIndex([login()]);
+			expect(bridge.opened).toHaveBeenCalledTimes(1);
+			expect(bridge.sync).not.toHaveBeenCalled();
+		} finally {
+			platform.value = "ios";
+		}
+	});
+
+	it("records no opened vault on iOS, where the copy says it", async () => {
+		await personal().setIndex([login()]);
+		expect(bridge.opened).not.toHaveBeenCalled();
+	});
+
+	// The web build (the sync e2e's phone) has no AutofillBridge: calling it throws, failing the save.
+	it("leaves the bridge alone in the web build, which has none", async () => {
+		platform.value = "web";
+		vi.resetModules();
+		try {
+			const { mobileAutofill: web } = await import("./autofill");
+			await web.withVault?.("v2").setIndex([login()]);
+			expect(bridge.opened).not.toHaveBeenCalled();
+			expect(bridge.sync).not.toHaveBeenCalled();
+		} finally {
+			platform.value = "ios";
+		}
 	});
 });
 
@@ -218,12 +310,17 @@ describe("provider lock", () => {
 		stop();
 	});
 
+	it("erases only the deleted vault's copy on iOS", async () => {
+		await mobileAutofill.withVault?.("v2").clearProviderData?.();
+		expect(bridge.clear).toHaveBeenCalledWith({ vaultId: "v2" });
+	});
+
 	it("locks the provider on Android when the vault is deleted", async () => {
 		platform.value = "android";
 		vi.resetModules();
 		try {
 			const { mobileAutofill: android } = await import("./autofill");
-			await android.clearProviderData?.();
+			await android.withVault?.("v1").clearProviderData?.();
 			expect(bridge.lock).toHaveBeenCalledTimes(1);
 			expect(bridge.clear).not.toHaveBeenCalled();
 		} finally {

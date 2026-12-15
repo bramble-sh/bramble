@@ -50,15 +50,11 @@ import {
 	type DeviceKeypair,
 	getStoredGroup,
 	getStoredIceUrl,
-	getStoredKeypair,
 	getStoredRelay,
-	getStoredSigningKey,
 	resolveSyncVault,
 	type SigningKeypair,
 	type SyncVaultCtx,
 	storeGroup,
-	storeKeypair,
-	storeSigningKey,
 } from "../sync/sync-config";
 import {
 	blobLinkUp,
@@ -72,6 +68,14 @@ import {
 	sendSyncFrame,
 	setEnrollFrameSink,
 } from "./desktop-link";
+import {
+	ensureSyncKey,
+	openSyncKey,
+	type SyncKey,
+	type SyncKeyKind,
+	type SyncKeyState,
+	syncPublicKey,
+} from "./device-keys";
 import { eventPageKeptAlive, keepEventPageAlive, releaseEventPage } from "./event-page-keepalive";
 import { sendToOffscreen, setInProcessSyncBridge, useOffscreenDoc } from "./offscreen-client";
 import { extensionOnly, type MessageEnvelope, on } from "./router";
@@ -124,24 +128,51 @@ async function requireSyncVault(): Promise<SyncVaultCtx> {
 	return ctx;
 }
 
-// Device identity lives here (chrome.storage); the offscreen only generates the keypair. Keyed
-// to the active vault so each vault gets its own device identity in its own group.
+/** The reply when a key isn't open: the vault is locked, or the key is missing or unreadable. */
+function keyRefusal(state: SyncKeyState, none: string, unreadable: string): MessageEnvelope {
+	if (state.status === "locked") return { ok: false, error: "unlock this vault first" };
+	return { ok: false, error: state.status === "none" ? none : unreadable };
+}
+
+const DEVICE_KEY_UNREADABLE = "this device's sync key can't be read";
+const SIGNING_KEY_UNREADABLE = "this device's signing key can't be read";
+
+/** A key's public half for the UI, made with `make` when there is none. */
+async function publicKeyReply(
+	kind: SyncKeyKind,
+	vaultId: string,
+	make: () => Promise<SyncKey | null>,
+	unreadable: string,
+): Promise<MessageEnvelope> {
+	try {
+		const state = await ensureSyncKey(kind, vaultId, make);
+		return state.status === "open" || state.status === "locked"
+			? { ok: true, data: state.publicKey }
+			: { ok: false, error: unreadable };
+	} catch (e) {
+		return { ok: false, error: e instanceof Error ? e.message : String(e) };
+	}
+}
+
+// The offscreen only generates the keypair; it is kept here, sealed under the vault's key
+// (device-keys.ts). Keyed to the active vault so each vault gets its own device identity.
 on(
 	"SYNC_DEVICE_PUBKEY",
 	extensionOnly(async () => {
 		const ctx = await requireSyncVault();
-		let kp = await getStoredKeypair(ctx);
-		if (!kp) {
-			// In a group, the key existed: a new one would be a stranger to every peer.
-			if (await getStoredGroup(ctx))
-				return { ok: false, error: "this device's sync key can't be read" };
-			const res = await sendToOffscreen({ type: "SYNC_GENERATE_KEYPAIR" });
-			if (!res.ok || !res.data)
-				return { ok: false, error: res.error ?? "keypair generation failed" };
-			kp = res.data as DeviceKeypair;
-			await storeKeypair(kp, ctx);
-		}
-		return { ok: true, data: kp.publicKey };
+		return publicKeyReply(
+			"device",
+			ctx.vaultId,
+			async () => {
+				// In a group, the key existed: a new one would be a stranger to every peer.
+				if (await getStoredGroup(ctx)) return null;
+				const res = await sendToOffscreen({ type: "SYNC_GENERATE_KEYPAIR" });
+				if (!res.ok || !res.data) throw new Error(res.error ?? "keypair generation failed");
+				const kp = res.data as DeviceKeypair;
+				return { publicKey: kp.publicKey, secret: kp.privateKey };
+			},
+			DEVICE_KEY_UNREADABLE,
+		);
 	}),
 );
 
@@ -150,8 +181,10 @@ const withDeviceKey = async (message: {
 	payload?: Record<string, unknown>;
 }): Promise<MessageEnvelope> => {
 	const ctx = await requireSyncVault();
-	const kp = await getStoredKeypair(ctx);
-	if (!kp) return { ok: false, error: "no device key — create a group first" };
+	const key = await openSyncKey("device", ctx.vaultId);
+	if (key.status !== "open") {
+		return keyRefusal(key, "no device key — create a group first", DEVICE_KEY_UNREADABLE);
+	}
 	// The inviter ships ITS vault's VEK in the bundle; take it from the per-vault map (the scratch
 	// slot can't be trusted to export the right one) and refuse if the vault is locked. The joiner
 	// doesn't need it (it adopts bundle.vek). See docs/multiple-vaults.md "Enrollment".
@@ -167,10 +200,10 @@ const withDeviceKey = async (message: {
 		...message,
 		payload: {
 			...message.payload,
-			devicePrivB64: kp.privateKey,
+			devicePrivB64: key.secret,
 			// The public half too: the inviter needs its own static key to derive the pairing SAS,
 			// and it can't recover it from the private key. Harmless on the join path.
-			devicePubB64: kp.publicKey,
+			devicePubB64: key.publicKey,
 			...(vekB64 ? { vekB64 } : {}),
 			// The inviting vault, so the host adds the joiner to this vault's roster and no other.
 			...(message.type === "SYNC_ENROLL_INVITE" ? { vaultId: ctx.vaultId } : {}),
@@ -208,39 +241,46 @@ on(
 );
 
 // Ed25519 roster-signing identity (Item A). The key is generated in the offscreen (has the wasm)
-// and persisted here (has chrome.storage), mirroring the Noise keypair. See docs/p2p-sync-revocation-hardening.md.
+// and kept here, like the Noise keypair. See docs/p2p-sync-revocation-hardening.md.
 on(
 	"SYNC_SIGNING_PUBKEY",
 	extensionOnly(async () => {
 		const ctx = await requireSyncVault();
-		let kp = await getStoredSigningKey(ctx);
-		if (!kp) {
-			// A signed entry of ours means a key existed. Unsigned ones predate signing, and minting
-			// here is how ensureOwnEntrySigned backfills them.
-			const group = await getStoredGroup(ctx);
-			if (group) {
-				const pub = (await getStoredKeypair(ctx))?.publicKey;
-				if (!pub || hasSignedEntry([group.roster], pub))
-					return { ok: false, error: "this device's signing key can't be read" };
-			}
-			const res = await sendToOffscreen({ type: "SYNC_GENERATE_SIGNING_KEY" });
-			if (!res.ok || !res.data)
-				return { ok: false, error: res.error ?? "signing key generation failed" };
-			kp = res.data as SigningKeypair;
-			await storeSigningKey(kp, ctx);
-		}
-		return { ok: true, data: kp.publicKey };
+		return publicKeyReply(
+			"signing",
+			ctx.vaultId,
+			async () => {
+				// A signed entry of ours means a key existed. Unsigned ones predate signing, and minting
+				// here is how ensureOwnEntrySigned backfills them.
+				const group = await getStoredGroup(ctx);
+				if (group) {
+					const pub = await syncPublicKey("device", ctx.vaultId);
+					if (!pub || hasSignedEntry([group.roster], pub)) return null;
+				}
+				const res = await sendToOffscreen({ type: "SYNC_GENERATE_SIGNING_KEY" });
+				if (!res.ok || !res.data) throw new Error(res.error ?? "signing key generation failed");
+				const kp = res.data as SigningKeypair;
+				return { publicKey: kp.publicKey, secret: kp.secretKey };
+			},
+			SIGNING_KEY_UNREADABLE,
+		);
 	}),
 );
 on(
 	"SYNC_SIGN_ENTRY",
 	extensionOnly(async (message) => {
-		const kp = await getStoredSigningKey(await requireSyncVault());
-		if (!kp) return { ok: false, error: "no signing key — create or join a group first" };
+		const key = await openSyncKey("signing", (await requireSyncVault()).vaultId);
+		if (key.status !== "open") {
+			return keyRefusal(
+				key,
+				"no signing key — create or join a group first",
+				SIGNING_KEY_UNREADABLE,
+			);
+		}
 		const { canonical } = RosterSignEntryMsgSchema.parse(message.payload);
 		return sendToOffscreen({
 			type: "SYNC_ROSTER_SIGN",
-			payload: { secretB64: kp.secretKey, message: canonical },
+			payload: { secretB64: key.secret, message: canonical },
 		});
 	}),
 );
@@ -332,8 +372,14 @@ export async function maybeStartSync(expectedVekEpoch?: number): Promise<void> {
 		return;
 	}
 	const group = await getStoredGroup(ctx);
-	const kp = await getStoredKeypair(ctx);
-	if (!group || !kp) return; // no group or keypair yet; not a failure
+	if (!group) return; // not in a group; not a failure
+	const key = await openSyncKey("device", ctx.vaultId);
+	if (key.status === "none") return; // no keypair yet; not a failure
+	if (key.status !== "open") {
+		// The Devices page says so (SYNC_DEVICE_PUBKEY fails the same way).
+		console.warn(`[bramble:bg] sync not started: this device's sync key is ${key.status}`);
+		return;
+	}
 	if (sessionMoved()) {
 		abandonStart("reading the group", startEpoch, vekEpoch);
 		return;
@@ -353,8 +399,8 @@ export async function maybeStartSync(expectedVekEpoch?: number): Promise<void> {
 		iceUrl: await getStoredIceUrl(),
 		groupKeyB64: group.groupKey,
 		roster: group.roster,
-		devicePrivB64: kp.privateKey,
-		devicePubB64: kp.publicKey,
+		devicePrivB64: key.secret,
+		devicePubB64: key.publicKey,
 	};
 	if (sessionMoved()) {
 		abandonStart("the final check before handing the roster to the host", startEpoch, vekEpoch);

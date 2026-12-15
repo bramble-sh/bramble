@@ -123,6 +123,12 @@ authenticator = { version = "0.5", default-features = false, features = ["crypto
 # themselves. The suite writes real files: the code under test is the filesystem behaviour.
 tempfile = "3"
 
+# Generates src/security_key/webauthn_bindings.rs, from metadata that reaches WebAuthn API 9, and
+# the test `webauthn_bindings_are_current` fails if the committed copy differs. Pinned exactly:
+# another version may print the same structures differently.
+[target.'cfg(windows)'.dev-dependencies]
+windows-bindgen = "=0.104.0"
+
 # poll(2) for the link socket's listener, and the peer's audit token on macOS. Already in the tree.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -168,9 +174,11 @@ winreg = "0.55"
 # Windows Hello unlock: KeyCredentialManager signs the challenge whose signature wraps the VEK.
 # Already in the tree via tauri. See src/biometric_windows.rs.
 # UI_ViewManagement: the system text size, for Settings' Text size (src/display.rs).
-# Networking_WindowsWebServices + System_LibraryLoader: security keys through webauthn.dll, loaded
-# at run time (src/security_key/windows.rs).
-windows = { version = "0.62.2", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "UI_ViewManagement", "Win32_Foundation", "Win32_Networking_WindowsWebServices", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
+# System_LibraryLoader: security keys through webauthn.dll, loaded at run time
+# (src/security_key/windows.rs). Its structures come from src/security_key/webauthn_bindings.rs:
+# this crate's stop at WebAuthn API 7.
+# System_Registry: waiting on the taskbar's light or dark setting, for the tray (src/lifetime.rs).
+windows = { version = "0.62.2", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "UI_ViewManagement", "Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }
 # Building the pipe's DACL. `SecurityDescriptor::deserialize` takes the SDDL string form, and
 # widestring is how interprocess spells the UTF-16 it wants; the version tracks its own.
 widestring = "1"

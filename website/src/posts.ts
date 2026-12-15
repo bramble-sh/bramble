@@ -4,7 +4,7 @@ import { gateStatus, shows } from "@/doc-gates";
 type Post = CollectionEntry<"blog">;
 
 /**
- * Published posts, newest first. Drafts are dropped from every build. A post that waits for a
+ * Published posts, newest first. Drafts show in `astro dev` only. A post that waits for a
  * release (`since`) shows in `astro dev` only until that release is out on every target in
  * `sinceOn`, and is then dated by it.
  */
@@ -12,10 +12,8 @@ export async function getPosts() {
 	const posts = await getCollection(
 		"blog",
 		({ data }) =>
-			!data.draft &&
-			(import.meta.env.DEV ||
-				!data.since ||
-				shows("Since", gateStatus(data.since, data.sinceOn).state)),
+			import.meta.env.DEV ||
+			(!data.draft && (!data.since || shows("Since", gateStatus(data.since, data.sinceOn).state))),
 	);
 	return posts
 		.map(datedByRelease)

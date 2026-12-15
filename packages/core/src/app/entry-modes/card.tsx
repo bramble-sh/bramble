@@ -3,11 +3,13 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { CreditCard, Eye, EyeOff } from "lucide-react";
 import { useFormContext } from "react-hook-form";
+import { cardSite } from "../../entry-icons/builtin";
 import type { CardEntryData } from "../../hooks/useVault";
 import {
 	CARD_NUMBER_MAX_INPUT,
 	cardBrand,
 	cardCvvIssue,
+	cardDigits,
 	cardExpMonthIssue,
 	cardExpYearIssue,
 	cardNumberIssue,
@@ -20,6 +22,7 @@ import { NotesField } from "../components/ui/notes-field";
 import { TextField } from "../components/ui/text-field";
 import { useRevealState } from "../hooks/useRevealState";
 import { DetailField, DetailNotes, DetailValue } from "./DetailField";
+import { NameRow } from "./icon";
 import type { EntryDetailBodyProps, EntryMode } from "./types";
 
 interface CardFormValues {
@@ -30,6 +33,9 @@ interface CardFormValues {
 	expYear: string;
 	cvv: string;
 	notes: string;
+	/** Carried through the form, not edited: the brand it was saved with, and the number then. */
+	brand: string;
+	savedNumber: string;
 }
 
 function lastFour(number: string): string {
@@ -111,7 +117,9 @@ function CardFields() {
 
 	return (
 		<>
-			<TextField label={t`Name`} type="text" autoComplete="off" {...register("name")} />
+			<NameRow>
+				<TextField label={t`Name`} type="text" autoComplete="off" {...register("name")} />
+			</NameRow>
 			<TextField
 				label={t`Cardholder name`}
 				type="text"
@@ -279,6 +287,8 @@ export const cardMode: EntryMode = {
 		expYear: "",
 		cvv: "",
 		notes: "",
+		brand: "",
+		savedNumber: "",
 	}),
 
 	toForm: (entry) => {
@@ -291,17 +301,22 @@ export const cardMode: EntryMode = {
 			expYear: card.expYear,
 			cvv: card.cvv,
 			notes: card.notes ?? "",
+			brand: card.brand ?? "",
+			savedNumber: card.number,
 		};
 	},
 
 	toEntry: (values) => {
 		const v = values as CardFormValues;
+		// A saved brand can name what the number can't (an imported Interac or girocard card), so it
+		// stays until the number changes.
+		const sameNumber = cardDigits(v.number) === cardDigits(v.savedNumber ?? "");
 		return {
 			type: "card",
 			name: v.name,
 			cardholderName: v.cardholderName,
 			number: v.number,
-			brand: cardBrand(v.number),
+			brand: (sameNumber && v.brand) || cardBrand(v.number),
 			expMonth: v.expMonth,
 			expYear: v.expYear,
 			cvv: v.cvv,
@@ -318,6 +333,7 @@ export const cardMode: EntryMode = {
 		const card = entry as CardEntryData & { id: string };
 		return {
 			icon: CreditCard,
+			site: cardSite(card),
 			secondary: cardSubtitle(card) || i18n._(msg`Payment card`),
 			// Each is omitted when empty rather than offering a row that copies nothing.
 			copyItems: [

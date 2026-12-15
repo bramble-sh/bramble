@@ -90,6 +90,18 @@ const FIREFOX_KEY: &str = r"Software\Mozilla";
 #[cfg(windows)]
 const FIREFOX_PROFILES: &str = r"Mozilla\Firefox";
 
+/// Firefox and the forks that read its key, by their profile directories under `%APPDATA%`.
+/// Waterfox keeps Firefox's `Software\Mozilla` (its NativeManifests.sys.mjs), so with only
+/// Waterfox installed the key was never written and the link got no answer.
+#[cfg(windows)]
+const FIREFOX_FAMILY: &[&str] = &[FIREFOX_PROFILES, "Waterfox"];
+
+/// Whether Firefox, or a fork that reads its key, is installed.
+#[cfg(windows)]
+fn firefox_present(roaming: &Path) -> bool {
+    FIREFOX_FAMILY.iter().any(|dir| roaming.join(dir).is_dir())
+}
+
 /// Chromium-family browsers and where they keep their host manifests, relative to the root
 /// `browser_root` resolves. Each entry's PARENT must already exist for us to install into it.
 #[cfg(target_os = "macos")]
@@ -405,7 +417,7 @@ pub fn install_all(root: &Path, proxy: &Path) -> Vec<&'static str> {
 
 /// Firefox-family installs on Linux that read their host manifests from `~/.mozilla` (#218):
 /// Snap and Flatpak builds through the native messaging portal, which looks there on the host,
-/// and Zen and Floorp installed natively. Relative to the home directory.
+/// and Zen, Floorp and Waterfox installed natively. Relative to the home directory.
 #[cfg(target_os = "linux")]
 const FIREFOX_FAMILY: &[&str] = &[
     FIREFOX_PROFILES,
@@ -415,6 +427,7 @@ const FIREFOX_FAMILY: &[&str] = &[
     ".var/app/one.ablaze.floorp",
     ".var/app/io.gitlab.librewolf-community",
     ".var/app/net.waterfox.waterfox",
+    ".waterfox",
     ".zen",
     ".floorp",
 ];
@@ -563,7 +576,7 @@ fn firefox_manifest_file(data_dir: &Path) -> PathBuf {
 /// `roaming` is `%APPDATA%`, where Firefox keeps its profiles.
 #[cfg(windows)]
 pub fn install_firefox(roaming: &Path, data_dir: &Path, proxy: &Path) -> bool {
-    if !roaming.join(FIREFOX_PROFILES).is_dir() {
+    if !firefox_present(roaming) {
         return false;
     }
     let manifest = firefox_manifest_file(data_dir);
@@ -876,6 +889,14 @@ mod tests_windows {
     }
 
     #[test]
+    fn waterfox_alone_counts_as_firefox() {
+        let roaming = tempfile::tempdir().unwrap();
+        assert!(!firefox_present(roaming.path()));
+        fs::create_dir_all(roaming.path().join("Waterfox")).unwrap();
+        assert!(firefox_present(roaming.path()));
+    }
+
+    #[test]
     fn a_firefox_that_is_not_installed_gets_no_key() {
         let roaming = tempfile::tempdir().unwrap();
         let data = tempfile::tempdir().unwrap();
@@ -1097,6 +1118,7 @@ mod tests {
             "snap/firefox/common/.mozilla/firefox",
             ".var/app/app.zen_browser.zen",
             ".zen",
+            ".waterfox",
         ] {
             let home = root_with(&[dir]);
             assert!(

@@ -25,7 +25,11 @@ const passwordSlot = z.object({
 });
 export const CryptoWrapPasswordSlotSchema = passwordSlot.extend(vekInject);
 export const CryptoVerifyPasswordSlotSchema = passwordSlot.extend({ verifierB64: z.string() });
-export const CryptoUnwrapPasswordSlotSchema = passwordSlot.extend(wrapped);
+export const CryptoUnwrapPasswordSlotSchema = passwordSlot.extend({
+	...wrapped,
+	// Read by the background (offscreen-client.ts), not the WASM.
+	replacesKey: z.boolean().optional(),
+});
 
 const webauthnSlot = z.object({
 	hmacSecretB64: z.string(),

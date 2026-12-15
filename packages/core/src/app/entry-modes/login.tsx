@@ -28,6 +28,7 @@ import { useFieldArray, useFormContext } from "react-hook-form";
 import type { SubdomainMatchMode } from "../../adapters/autofill";
 import { aliasErrorMessage, aliasSiteOf } from "../../aliases";
 import { usePlatform } from "../../context/PlatformContext";
+import { loginSite } from "../../entry-icons/builtin";
 import { useAliasProvider } from "../../hooks/useAliasProvider";
 import { usePasswordStrength } from "../../hooks/usePasswordStrength";
 import { usePrefs } from "../../hooks/usePrefs";
@@ -64,6 +65,7 @@ import {
 	LargeTypeButton,
 	NumberedChars,
 } from "./DetailField";
+import { NameRow } from "./icon";
 import { ToggleRow } from "./toggle-row";
 import type { EntryDetailBodyProps, EntryFieldsProps, EntryMode, PasswordReport } from "./types";
 
@@ -208,12 +210,14 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 
 	return (
 		<>
-			<TextField
-				label={t`Name`}
-				type="text"
-				startAdornment={<Tag className="w-4 h-4" />}
-				{...register("name")}
-			/>
+			<NameRow>
+				<TextField
+					label={t`Name`}
+					type="text"
+					startAdornment={<Tag className="w-4 h-4" />}
+					{...register("name")}
+				/>
+			</NameRow>
 
 			<div>
 				<FormSectionHeading
@@ -898,6 +902,7 @@ export const loginMode: EntryMode = {
 			leaked: login.breach?.leaked === true,
 			passkeys: login.passkeys?.length ?? 0,
 			launchUrl: login.urls.map(launchableUrl).find((u) => u !== null) ?? undefined,
+			site: loginSite(login),
 		};
 	},
 

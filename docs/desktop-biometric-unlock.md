@@ -116,6 +116,10 @@ The iOS design (`clients/mobile/ios/App/App/BiometricVault.swift`), in Rust:
   iOS offers its passcode-only gate because a phone's passcode is the everyday unlock, which a Mac
   password typed at login is not. The watch is not that: macOS releases the item only after the
   unlocked watch on the user's wrist approves.
+- A Touch ID lockout still counts as enrolled, as on iOS: macOS wants the login password first,
+  after too many tries or on its own timer, and answers `canEvaluatePolicy` with -8. Reported as
+  missing, Settings showed the switch off with "Set up Touch ID", which read as the setting turned
+  off by itself. Offered, the unlock button says how to get out of it.
 - The modality is what can answer now: `touchId`, `appleWatch`, or `touchIdOrWatch` when both can
   (and when neither, so the greyed-out switch names both ways to turn it on). With the lid closed,
   a MacBook reports the watch.

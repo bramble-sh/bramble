@@ -9,6 +9,8 @@ import {
 	isExpiryClosed,
 	mailboxExpiryClosedKey,
 } from "../mailbox-expiry";
+import { useOpenSyncPage } from "../screens/Settings/sync/sync-pages";
+import { useAppStorePlans } from "./useAppStore";
 import { useAccountFor, useMailboxStatus } from "./useMailboxStatus";
 
 /** How long before the paid time ends billing charges a renewal (docs/mailbox-service.md, "Auto-renew"). */
@@ -23,8 +25,12 @@ export interface MailboxExpiry {
 	onClose?: () => void;
 	/** Stops the mailbox for the whole group, which ends the card on every device. */
 	onStop(): Promise<void>;
-	/** Auto-renew's state, and the day it renews; null when it's off, and always on iOS. */
+	/** Card auto-renew's state, and the day it renews; null when it's off, when the App Store
+	 * renews it instead, and always on iOS. */
 	renewal: (Renewal & { renewsOn: number }) | null;
+	/** iOS: subscribe through the App Store, from the Mailbox page; or, while Apple retries a
+	 * failed renewal, Apple's own sheet to fix it. Null elsewhere. */
+	appStore: { action: "subscribe" | "manage"; run(): void } | null;
 }
 
 /**
@@ -33,10 +39,14 @@ export interface MailboxExpiry {
  * the Mailbox card explains.
  */
 export function useMailboxExpiry(): MailboxExpiry | null {
-	const { storage } = usePlatform();
+	const { storage, shell } = usePlatform();
 	const { prefs, loaded, update } = usePrefs();
 	const { activeId } = useVaultRegistry();
 	const purchase = useCan("mailboxPurchase");
+	// Subscribing waits for App Store Connect to offer the plans.
+	const plans = useAppStorePlans();
+	const appStore = !!plans && plans.length > 0;
+	const openSyncPage = useOpenSyncPage();
 	const status = useMailboxStatus(activeId);
 	const number = prefs.mailboxAccount;
 	const account = useAccountFor(status?.account, number);
@@ -64,9 +74,10 @@ export function useMailboxExpiry(): MailboxExpiry | null {
 		return null;
 	if (closed === null) return null;
 	const renewal = account.renewal ?? null;
-	// iOS names no price and no website (App Store 3.1.3): with auto-renew on the time isn't ending,
-	// so no card; otherwise the plain one.
-	if (!purchase && renewal?.state === "on") return null;
+	const viaAppStore = renewal?.via === "app_store";
+	// iOS names no card price and no website (App Store 3.1.3), and the App Store's renewal has its
+	// own price: with either renewing, the time isn't ending, so no card.
+	if (renewal?.state === "on" && (!purchase || viaAppStore)) return null;
 	const stage = expiryStage(account.paidThrough, closed, Date.now());
 	if (!stage) return null;
 	const paidThrough = account.paidThrough;
@@ -84,8 +95,13 @@ export function useMailboxExpiry(): MailboxExpiry | null {
 				: undefined,
 		onStop: () => update("mailbox", null),
 		renewal:
-			purchase && renewal
+			purchase && renewal && !viaAppStore
 				? { ...renewal, renewsOn: Math.max(paidThrough - RENEW_LEAD_MS, Date.now()) }
 				: null,
+		appStore: appStore
+			? viaAppStore && renewal?.state === "retrying"
+				? { action: "manage", run: () => void shell.appStore?.manage() }
+				: { action: "subscribe", run: () => openSyncPage("mailbox") }
+			: null,
 	};
 }

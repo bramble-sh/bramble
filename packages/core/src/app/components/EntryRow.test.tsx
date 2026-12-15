@@ -3,8 +3,9 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { KeyRound } from "lucide-react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../context/PlatformContext";
+import { clearOverrides, setOverride } from "../../dev-flags";
 import type { Target } from "../../flags";
 import { TEXT_SIZE_KEY } from "../display";
 import { DisplayProvider } from "../hooks/useDisplay";
@@ -101,15 +102,13 @@ describe("EntryRow risk badge", () => {
 		expect(screen.queryByText(/Breached|Reused|Weak/)).toBeNull();
 	});
 
-	it("sits under the name on a phone, leaving the name the row's width (#266)", () => {
-		renderRow({ risk: "reused", target: "ios" });
-		expect(rowButton().contains(screen.getByText("Reused"))).toBe(true);
-	});
-
-	it("shares the right slot with the actions on a pointer surface", () => {
-		renderRow({ risk: "reused" });
-		expect(rowButton().contains(screen.getByText("Reused"))).toBe(false);
-	});
+	it.each(["ios", "chromium"] as const)(
+		"sits under the name on %s, leaving the name the row's width (#266)",
+		(target) => {
+			renderRow({ risk: "reused", target, at: Date.now() });
+			expect(rowButton().contains(screen.getByText("Reused"))).toBe(true);
+		},
+	);
 });
 
 // The badge can't find the other login, and search doesn't match passwords.
@@ -271,10 +270,18 @@ describe("EntryRow selection", () => {
 		expect(rowButton().getAttribute("tabindex")).toBe("-1");
 	});
 
+	// WCAG 2.5.3: a name that leaves out visible text ("Open GitHub" over "GitHub octocat") fails
+	// voice control users, who say what they see.
+	it("is named by everything it shows", () => {
+		renderRow({ risk: "weak" });
+		expect(rowButton().getAttribute("aria-label")).toBeNull();
+		expect(rowButton().textContent).toBe("GitHubWeakoctocat");
+	});
+
 	it("opens the entry on a plain tap when nothing is selected", () => {
 		const onSelect = vi.fn();
 		renderRow({ onSelect, onToggleSelect: () => {} });
-		fireEvent.click(screen.getByRole("button", { name: "Open GitHub" }));
+		fireEvent.click(screen.getByRole("button", { name: /^GitHub/ }));
 		expect(onSelect).toHaveBeenCalledExactlyOnceWith("e1");
 	});
 });
@@ -288,7 +295,7 @@ describe("EntryRow long press", () => {
 		const onLongPress = vi.fn();
 		const onSelect = vi.fn();
 		renderRow({ target, onLongPress, onSelect, onToggleSelect: () => {} });
-		return { onLongPress, onSelect, button: screen.getByRole("button", { name: "Open GitHub" }) };
+		return { onLongPress, onSelect, button: screen.getByRole("button", { name: /^GitHub/ }) };
 	}
 
 	afterEach(() => vi.useRealTimers());
@@ -428,5 +435,37 @@ describe("EntryRow without an edit action", () => {
 		renderRow({ onEdit: undefined });
 		fireEvent.click(screen.getByLabelText("More options"));
 		expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+	});
+});
+
+// docs/entry-icons.md: a login for a site in the built-in pack shows that site's icon instead of
+// the coloured tile; any other keeps the tile and its initials.
+describe("EntryRow site icon", () => {
+	const tile = () =>
+		document.querySelector<HTMLElement>("[data-entry-row] [aria-hidden].icon-sized");
+	beforeEach(() => setOverride("entryIcons", true));
+	afterEach(clearOverrides);
+
+	it("shows the pack's icon for a known site", () => {
+		renderRow({ initials: "GI", site: "github.com" });
+		expect(tile()?.classList.contains("site-icon")).toBe(true);
+		expect(tile()?.textContent).toBe("");
+		expect(tile()?.style.getPropertyValue("--si-img")).toMatch(/sprite/);
+	});
+
+	it("marks an icon that has a dark version", () => {
+		renderRow({ initials: "GI", site: "github.com" });
+		expect(tile()?.dataset.dark).toBe("true");
+	});
+
+	it("keeps the coloured tile for a site the pack doesn't have", () => {
+		renderRow({ initials: "EX", site: "example.org" });
+		expect(tile()?.classList.contains("entry-icon")).toBe(true);
+		expect(tile()?.textContent).toBe("EX");
+	});
+
+	it("keeps the coloured tile for an entry with no site", () => {
+		renderRow({ initials: "GI" });
+		expect(tile()?.classList.contains("entry-icon")).toBe(true);
 	});
 });

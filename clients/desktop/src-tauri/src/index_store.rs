@@ -49,6 +49,22 @@ pub struct IndexEntry {
     /// "exact" or "subdomain"; the macOS AutoFill sheet matches with it.
     #[serde(default)]
     pub subdomain_match: Option<String>,
+    /// A card's network ("Visa"), for its icon in the quick-access panel. Not a secret: the list
+    /// already shows it.
+    #[serde(default)]
+    pub brand: Option<String>,
+    /// A login's passkeys, as far as the panel needs them: a login with no web address shows its
+    /// relying party's icon. The private key in what `@core` pushes is dropped here.
+    #[serde(default)]
+    pub passkeys: Option<Vec<PasskeyRp>>,
+}
+
+/// The one part of a passkey the index keeps.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PasskeyRp {
+    #[serde(default)]
+    pub rp_id: String,
 }
 
 /// Matches the extension's clipboard behaviour.
@@ -76,6 +92,27 @@ pub struct SpotlightMatch {
     #[serde(flatten)]
     pub summary: MatchSummary,
     pub has_totp: bool,
+    /// The site whose built-in icon the panel shows for a login: its first web address's host,
+    /// else its first passkey's relying party. See docs/entry-icons.md.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub site: Option<String>,
+    /// A card's network, whose icon the panel shows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brand: Option<String>,
+}
+
+/// The site a login is for, as `@core`'s `loginSite` reads it.
+fn login_site(e: &IndexEntry) -> Option<String> {
+    if e.kind != "login" {
+        return None;
+    }
+    let rp = e.passkeys.iter().flatten().map(|p| p.rp_id.as_str());
+    e.hostnames
+        .iter()
+        .map(String::as_str)
+        .chain(rp)
+        .find(|s| !s.is_empty())
+        .map(str::to_string)
 }
 
 static INDEX: Mutex<Vec<IndexEntry>> = Mutex::new(Vec::new());
@@ -204,6 +241,8 @@ pub fn spotlight_search(query: String, limit: usize) -> Vec<SpotlightMatch> {
                 secondary: e.username.clone(),
             },
             has_totp: e.totp.as_deref().and_then(Totp::parse).is_some(),
+            site: login_site(e),
+            brand: e.brand.clone().filter(|_| e.kind == "card"),
         })
         .collect()
 }
@@ -265,6 +304,7 @@ mod tests {
             password: "hunter2".into(),
             totp: None,
             subdomain_match: None,
+            ..Default::default()
         }
     }
     #[test]
@@ -444,6 +484,32 @@ mod tests {
         set(vec![login("a", "github.com", "octocat")]);
         assert_eq!(secret_for("a").unwrap().password, "hunter2");
         assert!(secret_for("nope").is_none());
+    }
+
+    #[test]
+    fn search_names_the_site_or_network_whose_icon_the_panel_shows() {
+        let _g = test_lock();
+        let raw = r#"[
+            {"id":"gh","type":"login","name":"GitHub","hostnames":["github.com"],
+             "username":"u","password":"p"},
+            {"id":"pk","type":"login","name":"Passkey only","hostnames":[],"username":"u",
+             "password":"","passkeys":[{"rpId":"example.com","credentialId":"c",
+             "privateKey":"PRIVATE-KEY-BYTES"}]},
+            {"id":"visa","type":"card","name":"Personal card","brand":"Visa","number":"4111"}
+        ]"#;
+        set(serde_json::from_str(raw).expect("the push parses"));
+        let hit = |q: &str| spotlight_search(q.into(), 1).remove(0);
+
+        let gh = hit("GitHub");
+        assert_eq!((gh.site.as_deref(), gh.brand.as_deref()), (Some("github.com"), None));
+        let pk = hit("Passkey");
+        assert_eq!(pk.site.as_deref(), Some("example.com"));
+        let visa = hit("Personal");
+        assert_eq!((visa.site.as_deref(), visa.brand.as_deref()), (None, Some("Visa")));
+
+        // Keeping the relying party must not keep the key that came with it.
+        let kept = serde_json::to_string(&snapshot()).unwrap();
+        assert!(!kept.contains("PRIVATE-KEY-BYTES"), "a passkey's key in the index: {kept}");
     }
 
     #[test]

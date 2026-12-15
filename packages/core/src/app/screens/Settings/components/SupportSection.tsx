@@ -80,6 +80,7 @@ const toggleBtn = (active: boolean) =>
 
 /** One coin: an optional method toggle, a QR (scan to pay), the address, and a non-clearing copy. */
 function WalletCard({ wallet }: { wallet: Wallet }) {
+	const { t } = useLingui();
 	const { clipboard } = usePlatform();
 	const [copied, setCopied] = useState(false);
 	const [selected, setSelected] = useState(0);
@@ -103,7 +104,13 @@ function WalletCard({ wallet }: { wallet: Wallet }) {
 
 			{/* White quiet-zone so the QR scans against the dark theme; scales to the column. */}
 			<div className="w-full max-w-[150px] rounded-lg bg-white p-2">
-				<QRCodeSVG value={method.qr} size={132} marginSize={0} className="h-auto w-full" />
+				<QRCodeSVG
+					value={method.qr}
+					size={132}
+					marginSize={0}
+					title={t`QR code`}
+					className="h-auto w-full"
+				/>
 			</div>
 
 			{wallet.methods.length > 1 && (

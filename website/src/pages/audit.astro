@@ -1,0 +1,122 @@
+---
+import Footer from "@/components/Footer.astro";
+import Header from "@/components/Header.astro";
+import { Button } from "@/components/starwind/button";
+import { SITE } from "@/consts";
+import Layout from "@/layouts/Layout.astro";
+
+// Updated by hand. Amounts in euros, the currency of Cure53's quote. Bramble's pledge is
+// US$10,000, converted at 0.927 on 2026-12-12. Raised so far: US$630 from users, same rate.
+const GOAL = 27_300;
+const PLEDGE = 9_270;
+const RAISED = 584;
+const UPDATED = "13 December 2026";
+
+const eur = (n: number) => `€${n.toLocaleString("en")}`;
+const pct = (n: number) => `${Math.min(100, (n / GOAL) * 100).toFixed(1)}%`;
+
+const SCOPE = [
+	{ name: "The encryption core and your vault file", days: 7 },
+	{ name: "Sync between your devices, and adding a device", days: 6 },
+	{ name: "The browser extension, including autofill", days: 6 },
+	{ name: "Writing the report and checking our fixes", days: 2 },
+];
+
+const tint = "bg-tint-ink text-background hover:bg-tint-ink/90 dark:text-on-tint";
+const label = "text-xs font-semibold tracking-[0.07em] text-tint-ink uppercase";
+---
+
+<Layout
+	title="Help us pay for a security audit"
+	description="We're raising money for an independent security audit of Bramble by Cure53. The full report will be public."
+	path="/audit"
+>
+	<Header />
+	<div class="wash">
+		<main id="main" tabindex="-1" class="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-10">
+			<section class="grid items-end gap-10 md:grid-cols-2 md:gap-14">
+				<div class="md:pb-7">
+					<p class={label}>Crowdfunding</p>
+					<h1 class="mt-3 text-4xl tracking-tight sm:text-5xl">Help us pay for a security audit</h1>
+					<p class="mt-5 max-w-xl text-lg text-muted-foreground">
+						Bramble holds the most of your sensitive data, so we want to have pros look at our code.
+						We'd like to hire Cure53 to vet the code.
+					</p>
+				</div>
+
+				<div class="tint-card p-7">
+					<h2 class="sr-only">So far</h2>
+					<p class="text-4xl font-semibold tracking-tight">
+						{eur(PLEDGE + RAISED)}
+						<span class="text-lg font-normal text-muted-foreground">of {eur(GOAL)}</span>
+					</p>
+					<div class="mt-4 flex h-2.5 overflow-hidden rounded-full bg-tint-ink/15" aria-hidden="true">
+						<div class="h-full bg-tint-ink" style={`width:${pct(PLEDGE)}`}></div>
+						<div class="h-full bg-(--audit-raised)" style={`width:${pct(RAISED)}`}></div>
+					</div>
+					<ul class="mt-4 grid gap-1.5 text-sm text-muted-foreground">
+						<li class="flex items-center gap-2">
+							<span class="size-2.5 rounded-full bg-tint-ink" aria-hidden="true"></span>
+							Bramble pledges US$10,000 (about {eur(PLEDGE)})
+						</li>
+						<li class="flex items-center gap-2">
+							<span class="size-2.5 rounded-full bg-(--audit-raised) ring-1 ring-tint-ink/40" aria-hidden="true"
+							></span>
+							{eur(RAISED)} from you
+						</li>
+					</ul>
+					<p class="mt-3 text-xs text-muted-foreground">Updated {UPDATED}</p>
+					<div class="mt-6 flex flex-wrap gap-3">
+						<Button href="/donate" class={tint}>Donate</Button>
+						<Button href="/mailbox" variant="outline">Get the Mailbox</Button>
+					</div>
+					<p class="mt-5 text-sm text-muted-foreground">
+						Mailbox earnings go towards this audit too
+					</p>
+				</div>
+			</section>
+
+			<div class="mt-16 grid items-start gap-12 md:grid-cols-2 md:gap-14">
+				<section aria-labelledby="audit-scope">
+					<h2 id="audit-scope" class="text-2xl tracking-tight">Audit scope</h2>
+					<p class="mt-2 text-muted-foreground">Starting off with the most security-critical pieces</p>
+					<ul class="mt-4 divide-y divide-tint-ink/15">
+						{
+							SCOPE.map((s) => (
+								<li class="flex justify-between gap-4 py-3">
+									<span>{s.name}</span>
+									<span class="shrink-0 text-muted-foreground">{s.days} days</span>
+								</li>
+							))
+						}
+					</ul>
+					<p class="mt-3 text-sm text-muted-foreground">
+						The phone apps, the desktop app and the servers are a follow up audit
+					</p>
+				</section>
+
+				<section aria-labelledby="audit-money">
+					<h2 id="audit-money" class="text-2xl tracking-tight">Results</h2>
+					<p class="mt-2 text-muted-foreground">Full transparency throughout</p>
+					<ul class="mt-4 grid list-disc gap-2.5 pl-5 text-muted-foreground marker:text-tint-ink">
+						<li>There's no end date. We book the audit as soon as we reach the goal.</li>
+						<li>Anything over the goal goes to the second audit.</li>
+						<li>Cure53's full report goes up on our website and GitHub.</li>
+					</ul>
+				</section>
+			</div>
+
+			<p class="mt-12 text-sm text-muted-foreground">
+				Bramble isn't a registered charity, so donations aren't tax-deductible. Questions? Email <a
+					href={`mailto:${SITE.contactEmail}`}
+					class="tint-link">{SITE.contactEmail}</a
+				>.
+			</p>
+			<p class="pt-12 pb-6 text-xl font-semibold text-balance text-foreground sm:text-2xl">
+				Thank you to the community for all the support so far. ❤️
+			</p>
+		</main>
+	</div>
+	<Footer />
+</Layout>
+

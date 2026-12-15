@@ -43,20 +43,24 @@ export function UpdatesSection() {
 		};
 	}, [shell]);
 
-	// Nothing to offer, but not always nothing to say: where a package manager owns this install
-	// the app cannot update itself and should not pretend otherwise, yet vanishing would read as
-	// having no update story at all. Everywhere else (the extension, mobile) there is genuinely
-	// nothing to report, because the store does it.
+	// Nothing to offer, but not always nothing to say: where a package manager or app store owns
+	// this install the app cannot update itself and should not pretend otherwise, yet vanishing
+	// would read as having no update story at all. The extension has genuinely nothing to report.
 	if (!shell.updates) {
-		if (UPDATE_MANIFEST_URL[target]) return <MobileUpdateCheck />;
-		if (!shell.updatesManagedExternally?.()) return null;
-		return (
-			<Section icon={<RefreshCw className="w-4 h-4 text-primary" />} title={t`Updates`}>
-				<p className="text-xs text-muted-foreground leading-snug">
-					<Trans>Bramble updates along with your system.</Trans>
-				</p>
-			</Section>
-		);
+		if (shell.updatesManagedExternally?.()) {
+			return (
+				<Section icon={<RefreshCw className="w-4 h-4 text-primary" />} title={t`Updates`}>
+					<p className="text-xs text-muted-foreground leading-snug">
+						{target === "desktop" ? (
+							<Trans>Bramble updates along with your system.</Trans>
+						) : (
+							<Trans>Your app store keeps Bramble up to date.</Trans>
+						)}
+					</p>
+				</Section>
+			);
+		}
+		return UPDATE_MANIFEST_URL[target] ? <MobileUpdateCheck /> : null;
 	}
 
 	// A download is running, whoever started it. The launch prompt sends people here mid-download,

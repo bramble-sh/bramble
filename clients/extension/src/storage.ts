@@ -94,12 +94,15 @@ async function writeRegistry(reg: VaultRegistry): Promise<void> {
 // identity sat at the un-suffixed keys; this COPIES them to `<key>:<id>` (never a move - the flat
 // data stays authoritative until the copy is done and the registry cut over), then deletes the flat
 // keys. Crash-safe (copy -> registry cutover -> delete: an interrupt before the cutover just re-runs;
-// after it, the flat keys are harmless orphans) and concurrency-safe (copyFlatVaultToNamespaced only
-// writes flat values that still exist, so a racing context can't clobber a namespaced key with null;
-// and every no-registry cutover write re-checks for a registry a racing context published first and
-// adopts it, so two UI documents migrating at once converge on one vault id).
+// after it, the flat keys are orphans, and a later run deletes the sync keys among them) and
+// concurrency-safe (copyFlatVaultToNamespaced only writes flat values that still exist, so a racing
+// context can't clobber a namespaced key with null; and every no-registry cutover write re-checks for
+// a registry a racing context published first and adopts it, so two UI documents migrating at once
+// converge on one vault id).
 // Memoised so it runs once per context. See docs/multiple-vaults.md.
 let migration: Promise<void> | null = null;
+// The flat records holding this device's sync private keys, plain as older versions wrote them.
+const FLAT_SYNC_KEY_RECORDS = ["sync.deviceKeypair", "sync.signingKey"];
 function ensureMigrated(): Promise<void> {
 	if (!migration) migration = runMigration();
 	return migration;
@@ -113,7 +116,7 @@ async function runMigration(): Promise<void> {
 // which is seconds on a slow device. ensureMigrated() is lazy, so the reap does NOT reliably run
 // before a create starts: any storage call can be the one that triggers it. A record younger than
 // this is therefore left for a later run rather than judged now.
-const CREATE_GRACE_MS = 5 * 60_000;
+export const CREATE_GRACE_MS = 5 * 60_000;
 
 // A record with neither a blob, a recovery snapshot, nor a sync group is an orphan from a
 // create/join that registered the vault but never wrote it. The picker still offers it, selecting
@@ -138,6 +141,11 @@ async function reapGhostRecords(): Promise<void> {
 	// Only consult the handle once something would actually be dropped, so the common startup
 	// never touches IndexedDB.
 	if ((await getLegacyHandle()) !== null) return;
+	// Their sync keys go first, as when a vault is deleted: an older version wrote a join's keys, in
+	// the clear, before the vault's file.
+	await api.storage.local.remove(
+		[...ghosts].flatMap((id) => PER_VAULT_SYNC_KEYS.map((k) => syncKeyFor(k, id))),
+	);
 	// Re-read rather than writing back the survey: createVault persists its record before its blob,
 	// so a vault registered while we were surveying is absent from `reg` entirely and a blind write
 	// would erase it. Drop only the ids actually confirmed dead. (Same discipline as the migration's
@@ -156,7 +164,13 @@ async function migrateNamespacing(): Promise<void> {
 		// A registry exists. The only thing left to do is finish namespacing a vault it still points
 		// at the flat keys via the retired `legacyBlobVaultId` (raw-read; parseRegistry strips it).
 		const flatId = typeof raw.legacyBlobVaultId === "string" ? raw.legacyBlobVaultId : null;
-		if (flatId == null) return; // already uniform
+		if (flatId == null) {
+			// Already uniform. A cutover cut short before its delete left the flat keys, and the sync
+			// keys among them are private keys in the clear.
+			const left = Object.keys(await api.storage.local.get(FLAT_SYNC_KEY_RECORDS));
+			if (left.length > 0) await api.storage.local.remove(left);
+			return;
+		}
 		await copyFlatVaultToNamespaced(flatId);
 		await writeRegistry(parseRegistry(raw)); // cutover: registry without legacyBlobVaultId
 		await deleteFlatVaultKeys();

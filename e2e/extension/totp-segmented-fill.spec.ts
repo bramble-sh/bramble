@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import type { Frame, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+	contentScriptCaughtUp,
 	createVault,
 	drawnMarks,
 	markCenter,
@@ -9,6 +10,7 @@ import {
 	openPopup,
 	seedTotpLogin,
 	waitOutPickerClickGuard,
+	watchContentScript,
 } from "./helpers";
 
 // A one-time code filled into a segmented widget, end to end: the real content script detects the
@@ -144,6 +146,7 @@ test("fills Cloudflare's six-box widget without blanking it on the hidden mirror
 	const row = frame.locator("[data-entry-id]");
 	await expect(row).toBeVisible({ timeout: 10_000 });
 	await waitOutPickerClickGuard(page);
+	await watchContentScript(page);
 	await row.click();
 
 	// One digit per box, and the assembled code in the mirror rather than the empty string
@@ -157,8 +160,9 @@ test("fills Cloudflare's six-box widget without blanking it on the hidden mirror
 	expect(await page.locator("#mirror").inputValue()).toBe(boxes.join(""));
 
 	// Filling focuses each box in turn, and focus() fires a trusted focusin: the dropdown must
-	// not answer its own fill by reopening on the box it just wrote to.
-	await page.waitForTimeout(1000);
+	// not answer its own fill by reopening on the box it just wrote to, once anything those focuses
+	// asked is answered.
+	await contentScriptCaughtUp(page);
 	expect(await hostDisplay(page)).toMatch(/none|gone/);
 });
 
@@ -224,10 +228,11 @@ test("icon mode marks a code's first box once, and a click at another box's end 
 	await expect(drawnMarks(page)).toHaveCount(1);
 
 	// The third box has no mark. A click where one would sit is the user fixing a digit.
+	await watchContentScript(page);
 	const third = await markCenter(page.locator("#t3"));
 	await page.mouse.click(third.x, third.y);
 	await expect(page.locator("#t3")).toBeFocused();
-	await page.waitForTimeout(600);
+	await contentScriptCaughtUp(page);
 	expect(await hostDisplay(page)).toMatch(/none|gone/);
 
 	// The first box's mark opens the code's list.

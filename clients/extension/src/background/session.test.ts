@@ -9,6 +9,7 @@ import {
 	setAutofillIndex,
 	TEST_ACTIVE_VAULT,
 	TEST_VEK_KEY,
+	TWO_VAULTS,
 } from "../test/test-harness";
 
 afterEach(() => {
@@ -88,10 +89,17 @@ describe("CRYPTO_ session state sync", () => {
 	});
 
 	it("CRYPTO_ROTATE_VEK caches the rotated VEK", async () => {
-		const bg = await loadBackground();
+		const bg = await loadBackground({ sessionSeed: { [VEK_KEY]: "SEED" } });
 		const { resp } = await bg.send({ type: "CRYPTO_ROTATE_VEK" });
 		expect(resp).toEqual({ ok: true, data: null });
 		expect(bg.state.session[VEK_KEY]).toBe("VEK_ROTATED");
+	});
+
+	it("CRYPTO_ROTATE_VEK on a locked vault is refused and caches nothing", async () => {
+		const bg = await loadBackground();
+		const { resp } = await bg.send({ type: "CRYPTO_ROTATE_VEK" });
+		expect(resp).toEqual({ ok: false, error: CRYPTO_SESSION_CHANGED });
+		expect(bg.state.session[VEK_KEY]).toBeUndefined();
 	});
 
 	it.each([
@@ -726,5 +734,24 @@ describe("sync waits for the vault to open", () => {
 		await bg.send({ type: "VAULT_OPENED", payload: { vaultId: TEST_ACTIVE_VAULT } });
 		await bg.send({ type: "CRYPTO_LOCK" });
 		expect(bg.state.session["sync.openedVault"]).toBeUndefined();
+	});
+});
+
+describe("an install or update", () => {
+	it("deletes the sync keys of vaults no longer on this device", async () => {
+		const plain = { publicKey: "pk", privateKey: "sk" };
+		const bg = await loadBackground({
+			localSeed: {
+				...TWO_VAULTS,
+				"sync.deviceKeypair:v1": plain,
+				"sync.deviceKeypair:gone": plain,
+				"sync.signingKey:gone": { publicKey: "pk", secretKey: "sk" },
+			},
+		});
+		bg.fireInstalled();
+		await bg.flush();
+		expect(bg.state.local["sync.deviceKeypair:v1"]).toEqual(plain);
+		expect(bg.state.local).not.toHaveProperty("sync.deviceKeypair:gone");
+		expect(bg.state.local).not.toHaveProperty("sync.signingKey:gone");
 	});
 });

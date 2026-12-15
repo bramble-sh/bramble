@@ -291,6 +291,7 @@ mod tests {
             password: password.into(),
             totp: totp.map(str::to_string),
             subdomain_match: Some("exact".into()),
+            ..Default::default()
         }
     }
 

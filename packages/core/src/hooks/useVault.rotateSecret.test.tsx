@@ -3,8 +3,12 @@ import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Platform } from "../context/PlatformContext";
 import { groupFingerprint } from "../sync/former-groups";
+import { compareHlc } from "../sync/hlc";
 import { mountVaultActions } from "../test/vault-harness";
+import { bytesToBase64 } from "../util/bytes";
+import { recordFor, unlockKeySetting } from "../vault/unlock-keys";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
+import { SLOT_KIND_WEBAUTHN, type WebauthnSlot } from "../vault-format";
 
 afterEach(cleanup);
 
@@ -117,7 +121,7 @@ function makePlatform(
 		}),
 	};
 	const crypto = {
-		isLocked: vi.fn(async () => false),
+		isLocked: vi.fn(async () => h.locks > 0),
 		onExternalLock: vi.fn(() => () => {}),
 		onExternalChange: vi.fn(() => () => {}),
 		// The same call verifies the password up front AND the slot after writing, so failing it
@@ -188,6 +192,9 @@ function makePlatform(
 			flushPendingCornerCapture: vi.fn(async () => {}),
 			stopSyncSpike: vi.fn(async () => {
 				h.steps.push("stop-sync");
+			}),
+			syncNow: vi.fn(async () => {
+				h.steps.push("sync-now");
 			}),
 		},
 		clipboard: {},
@@ -433,6 +440,43 @@ describe("rotateSecret", () => {
 		expect(sealed.settings).toBeUndefined();
 	});
 
+	// The keys that travel wrap the old key. Their records ride the settings into the new key's
+	// payload, so without a removal for each the next reconcile would put their slots back, and
+	// a device pairing again would get them (docs/security-key-sync.md).
+	it("removes every security key that travels, each above the add it replaces", async () => {
+		const add = { wall: Date.now() + 60_000, counter: 0, node: "zz-other" };
+		const slot: WebauthnSlot = {
+			kind: SLOT_KIND_WEBAUTHN,
+			slotId: new Uint8Array(16).fill(8),
+			credentialId: new Uint8Array(20).fill(9),
+			salt: new Uint8Array(32).fill(1),
+			verifier: new Uint8Array(32).fill(2),
+			wrapIv: new Uint8Array(12).fill(3),
+			wrappedVek: new Uint8Array(48).fill(4),
+		};
+		const k1 = unlockKeySetting(bytesToBase64(slot.slotId));
+		const h = makePlatform({
+			payload: {
+				entries: [],
+				tombstones: [],
+				settings: { [k1]: { hlc: add, value: recordFor(slot, { label: "YubiKey", addedAt: 1 }) } },
+			},
+		});
+		const get = await actions(h);
+		await act(async () => {
+			await get().rotateSecret("hunter2");
+		});
+		const sealed = JSON.parse(h.sealed.at(-1) as string) as {
+			settings?: Record<
+				string,
+				{ hlc: { wall: number; counter: number; node: string }; value: unknown }
+			>;
+		};
+		const removal = sealed.settings?.[k1];
+		expect(removal?.value).toEqual({ removed: true });
+		expect(compareHlc(removal!.hlc, add)).toBeGreaterThan(0);
+	});
+
 	// A failed rotation keeps the group: the vault on disk is the old one, still the group's.
 	it("keeps the group when the rotation rolls back", async () => {
 		const h = makePlatform({ group: "Z3JvdXAtYQ==", failVerify: true });
@@ -442,6 +486,63 @@ describe("rotateSecret", () => {
 		});
 		expect(h.steps.indexOf("restore")).toBeLessThan(h.steps.indexOf("set:sync.group:v1"));
 		expect(h.steps).toContain("set:sync.admission:v1");
+	});
+
+	/** The key change answers with an error, having put the new key in or not. */
+	function changeFails(h: Harness, keyChanged: boolean, error: string) {
+		const { crypto } = h.platform;
+		crypto.rotateVek = vi.fn(async () => {
+			if (keyChanged) h.rotated++;
+			h.steps.push("rotate");
+			throw new Error(error);
+		});
+		const decrypt = crypto.decryptWithVek;
+		// The old file opens only under the old key.
+		crypto.decryptWithVek = vi.fn(async (iv: string, ct: string) => {
+			if (h.rotated > 0) throw new Error("aead::Error");
+			return decrypt(iv, ct);
+		});
+	}
+
+	// Answered after the new key went in (a lock or unlock elsewhere meanwhile): with it loaded over
+	// the old file, the next save would seal entries that no slot's key opens.
+	it("locks when the key change fails after the new key went in", async () => {
+		const h = makePlatform({ group: "Z3JvdXAtYQ==" });
+		changeFails(h, true, "vek_session_changed");
+		const get = await actions(h);
+		await act(async () => {
+			await expect(get().rotateSecret("hunter2")).rejects.toThrow(/nothing was changed/i);
+		});
+		expect(h.locks).toBe(1);
+		expect(h.writes).toBe(0);
+		expect(h.steps).toContain("set:sync.group:v1");
+		expect(h.steps).not.toContain("sync-now");
+	});
+
+	// Given up on by the page while the background may still put the new key in: a lock refuses it.
+	it("locks when the key change fails without saying it was refused", async () => {
+		const h = makePlatform({ group: "Z3JvdXAtYQ==" });
+		changeFails(h, false, "CRYPTO_ROTATE_VEK timed out, try again");
+		const get = await actions(h);
+		await act(async () => {
+			await expect(get().rotateSecret("hunter2")).rejects.toThrow(/nothing was changed/i);
+		});
+		expect(h.locks).toBe(1);
+		expect(h.writes).toBe(0);
+		expect(h.steps).not.toContain("sync-now");
+	});
+
+	it("stays unlocked when the key change is refused before the new key goes in", async () => {
+		const h = makePlatform({ group: "Z3JvdXAtYQ==" });
+		changeFails(h, false, "vek_persistence_failed: keeping the sync keys failed");
+		const get = await actions(h);
+		await act(async () => {
+			await expect(get().rotateSecret("hunter2")).rejects.toThrow(/^vek_persistence_failed/);
+		});
+		expect(h.locks).toBe(0);
+		expect(h.writes).toBe(0);
+		expect(h.steps).toContain("set:sync.group:v1");
+		expect(h.steps).toContain("sync-now");
 	});
 });
 

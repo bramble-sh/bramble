@@ -23,10 +23,14 @@ const {
 // straight to them.
 const sandbox = import.meta.env.MODE === "sandbox";
 const gate = sandbox ? undefined : flag;
-// A part of a page marked `data-ff="name"` shows only while the tab has that flag.
+// A part of a page marked `data-ff="name"` shows only while the tab has that flag, and the part it
+// replaces, marked `data-ff-not="name"`, only while it doesn't.
 const hideFlagged = sandbox
-	? ""
-	: WEBSITE_FLAGS.map((f) => `html:not([data-ff-on~="${f}"]) [data-ff="${f}"]{display:none!important}`).join("");
+	? "[data-ff-not]{display:none!important}"
+	: WEBSITE_FLAGS.map(
+			(f) =>
+				`html:not([data-ff-on~="${f}"]) [data-ff="${f}"],html[data-ff-on~="${f}"] [data-ff-not="${f}"]{display:none!important}`,
+		).join("");
 const pageTitle = title ? `${title} · ${SITE.name}` : `${SITE.name} · ${SITE.tagline}`;
 const canonical = new URL(path, SITE.url).href;
 const ogImage = new URL("/icon-512.png", SITE.url).href;

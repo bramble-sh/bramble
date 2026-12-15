@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { createVault, openPopup, seedExampleLogin } from "./helpers";
+import { createVault, entryRow, openPopup, seedExampleLogin } from "./helpers";
 
 // Discussion #304: archive one entry from the list's ⋮ menu, without opening it or selecting it.
 test("archives a login from the list's menu, and gets it back", async ({
@@ -10,7 +10,7 @@ test("archives a login from the list's menu, and gets it back", async ({
 	const popup = await context.newPage();
 	await openPopup(popup, extensionId);
 	await seedExampleLogin(popup);
-	const row = popup.getByRole("button", { name: "Open Example Login" });
+	const row = entryRow(popup, "Example Login");
 	const menuItem = async (name: string) => {
 		await popup.getByRole("button", { name: "More options" }).click();
 		await popup.getByRole("button", { name, exact: true }).click();

@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, useState } from "react";
+
 interface SectionProps {
 	icon?: React.ReactNode;
 	title: string;
@@ -6,15 +8,30 @@ interface SectionProps {
 
 /**
  * A group of Settings rows under its name, in small italic type: no card around it, no icon. A
- * group whose rows all render themselves away (a platform without the feature) goes with them.
+ * group whose rows all render themselves away (a platform without the feature) goes with them,
+ * and is back when one arrives. Read from the rows rather than left to `:has(:empty)`, which
+ * WebKit before April 2026 never checks again (webkit.org/b/286403).
  */
 export function Section({ title, children }: SectionProps) {
+	const rows = useRef<HTMLDivElement>(null);
+	const [empty, setEmpty] = useState(false);
+	useLayoutEffect(() => {
+		const el = rows.current;
+		if (!el) return;
+		const read = () => setEmpty(!el.hasChildNodes());
+		read();
+		const observer = new MutationObserver(read);
+		observer.observe(el, { childList: true });
+		return () => observer.disconnect();
+	}, []);
 	return (
-		<section className="has-[>div:empty]:hidden">
+		<section hidden={empty}>
 			<h3 className="font-heading font-normal italic text-sm text-muted-foreground pt-5 pb-2">
 				{title}
 			</h3>
-			<div className="space-y-4">{children}</div>
+			<div ref={rows} className="space-y-4">
+				{children}
+			</div>
 		</section>
 	);
 }

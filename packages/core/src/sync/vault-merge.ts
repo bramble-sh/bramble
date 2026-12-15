@@ -22,6 +22,7 @@ import type {
 } from "./entries-payload";
 import { compareHlc, type Hlc } from "./hlc";
 import { liveRecords, mergeReplicas, type ReplicaState, replicaFrom } from "./merge";
+import { unlockKeyPrecedence } from "./unlock-key-merge";
 
 /** What a payload says about one entry beyond its displayed version. */
 export interface EntryConflict {
@@ -232,6 +233,9 @@ export function entryConflicts(payload: VersionIndex): Map<string, EntryConflict
  * predates this map strips it and writes the payload back without it, so "the other side said
  * nothing" has to mean exactly that. Clearing is a `value: null` record with its own stamp.
  * See docs/synced-settings.md.
+ *
+ * One exception to the stamps: a security key's removal beats its add whatever they say, so a key
+ * removed anywhere stays removed (docs/security-key-sync.md).
  */
 function mergeSyncedSettings(
 	a: SyncedSettings | undefined,
@@ -242,7 +246,12 @@ function mergeSyncedSettings(
 	const out: SyncedSettings = { ...a };
 	for (const [key, rec] of Object.entries(b)) {
 		const cur = out[key];
-		if (!cur || compareHlc(rec.hlc, cur.hlc) > 0) out[key] = rec;
+		if (!cur) {
+			out[key] = rec;
+			continue;
+		}
+		const wins = unlockKeyPrecedence(key, rec.value, cur.value) ?? compareHlc(rec.hlc, cur.hlc) > 0;
+		if (wins) out[key] = rec;
 	}
 	return out;
 }

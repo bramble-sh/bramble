@@ -1995,6 +1995,7 @@ mod tests {
             password: "hunter2".into(),
             totp: None,
             subdomain_match: None,
+            ..Default::default()
         }]);
 
         let answer = ask(
@@ -2026,6 +2027,7 @@ mod tests {
             password: "hunter2".into(),
             totp: None,
             subdomain_match: None,
+            ..Default::default()
         }]);
 
         std::thread::sleep(std::time::Duration::from_millis(2));
@@ -2056,6 +2058,7 @@ mod tests {
             password: "hunter2".into(),
             totp: None,
             subdomain_match: None,
+            ..Default::default()
         }]);
 
         let answer = ask(
@@ -2264,6 +2267,7 @@ mod tests {
             password: "hunter2".into(),
             totp: None,
             subdomain_match: None,
+            ..Default::default()
         }]);
     }
 
@@ -2446,6 +2450,7 @@ mod tests {
             password: "hunter2".into(),
             totp: Some("otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP".into()),
             subdomain_match: None,
+            ..Default::default()
         }]);
         let mut link = Linked::open(&dir);
         link.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
