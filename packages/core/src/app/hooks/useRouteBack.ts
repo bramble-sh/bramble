@@ -1,4 +1,5 @@
 import { useMatches, useNavigate, useParams, useRouter } from "@tanstack/react-router";
+import { tryFormBack } from "../form-back";
 
 /**
  * Leave the current route: back through real history (so Edit from the list returns to the
@@ -17,8 +18,15 @@ export function useRouteBack(): (() => void) | null {
 	const backData = matches.at(-1)?.staticData.back;
 	if (!backData) return null;
 	return () => {
+		if (tryFormBack(router.history)) return;
 		if (router.history.canGoBack()) {
 			router.history.back();
+			return;
+		}
+		// A popped-out category has no history: replace it with its dashboard before the vault list.
+		if (router.state.location.pathname === "/vault/health") {
+			const { category, ...sidebar } = router.state.location.search;
+			void navigate({ to: category ? "/vault/health" : "/vault", search: sidebar, replace: true });
 			return;
 		}
 		navigate({

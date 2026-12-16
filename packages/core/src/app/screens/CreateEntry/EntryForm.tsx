@@ -41,6 +41,7 @@ interface EntryFormProps {
 	/** Creating, even though `initialEntry` seeds the form (a duplicate, a captured login). */
 	isNew?: boolean;
 	initialBreach?: BreachStatus;
+	focusWebsite?: number;
 	// Restored pop-out snapshot; wins over initialEntry / defaultUrl when present.
 	draftValues?: EntryFormDraft;
 	registerDraft?: (getter: (() => EntryFormDraft) | null) => void;
@@ -58,6 +59,7 @@ export function EntryForm({
 	initialEntry,
 	isNew = false,
 	initialBreach,
+	focusWebsite,
 	draftValues,
 	registerDraft,
 	submitLabel,
@@ -189,7 +191,7 @@ export function EntryForm({
 						{/* Each mode's name field takes the icon at its left (NameRow). With the flag off
 						    there is none, and the icon field still carries a saved icon through. */}
 						<IconSlotProvider value={iconsOn ? <EntryIconButton mode={mode} /> : null}>
-							<Fields initialBreach={initialBreach} />
+							<Fields initialBreach={initialBreach} focusWebsite={focusWebsite} />
 						</IconSlotProvider>
 						<TagsEditor suggestions={tagSuggestions} />
 						<CustomFieldsEditor entryType={type} />

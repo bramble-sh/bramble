@@ -13,7 +13,8 @@ import { ScreenshotBlockedToast } from "./components/ScreenshotBlockedToast";
 import { SshAgentRequests } from "./components/SshAgentRequests";
 import { ToastProvider } from "./components/ui/toast";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { useBreachSweep } from "./hooks/useBreachSweep";
+import { PasswordFormContext, tryFormBack } from "./form-back";
+import { BreachSweepContext, useBreachSweep } from "./hooks/useBreachSweep";
 import { DisplayProvider } from "./hooks/useDisplay";
 import { useIconFetch } from "./hooks/useIconFetch";
 import { isEntryForm, type PendingLogin, usePendingLoginRoute } from "./hooks/usePendingLoginRoute";
@@ -84,9 +85,10 @@ function InnerApp({
 	const { prefs, loaded: prefsLoaded } = usePrefs();
 	useShowVaultPalette();
 	useShowVaultInProvider();
+	const [changingLogin, setChangingLogin] = useState<string>();
 	const vault = useMemo(
-		() => ({ isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway }),
-		[isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway],
+		() => ({ isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway, changingLogin }),
+		[isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway, changingLogin],
 	);
 	// Registry slice for the launch-time picker decision.
 	const registry = useMemo(
@@ -97,7 +99,7 @@ function InnerApp({
 	// Mobile: persist passkeys the native provider minted, and apply the associations
 	// a confirmed "fill and save" pick handed over.
 	usePendingHandoffs();
-	useBreachSweep();
+	const sweep = useBreachSweep();
 	useIconFetch();
 
 	// iOS: the AutoFill extension makes passwords the way this app's generator does.
@@ -147,6 +149,7 @@ function InnerApp({
 	// router when it can, else report "nowhere to go" so the host minimizes. No-op on the extension.
 	useEffect(() => {
 		setAppBackHandler(() => {
+			if (tryFormBack(router.history)) return true;
 			if (router.history.canGoBack()) {
 				router.history.back();
 				return true;
@@ -184,15 +187,22 @@ function InnerApp({
 			done: onPendingLoginDone,
 		};
 	}, [router, onPendingLoginTaken, onPendingLoginDone]);
-	usePendingLoginRoute(pendingLogin, ready && !isLocked, isEntryForm(path), loginHost);
+	const canHandoff = ready && !isLocked && changingLogin === undefined;
+	usePendingLoginRoute(pendingLogin, canHandoff, isEntryForm(path), loginHost);
 
 	const openTotpSetup = useCallback(
 		() => void router.navigate({ to: "/vault/totp-setup" }),
 		[router],
 	);
-	useTotpHandoffRoute(pendingTotp, ready && !isLocked, openTotpSetup, onPendingTotpTaken);
+	useTotpHandoffRoute(pendingTotp, canHandoff, openTotpSetup, onPendingTotpTaken);
 
-	return <RouterProvider router={router} context={{ vault, registry }} />;
+	return (
+		<BreachSweepContext.Provider value={sweep}>
+			<PasswordFormContext.Provider value={setChangingLogin}>
+				<RouterProvider router={router} context={{ vault, registry }} />
+			</PasswordFormContext.Provider>
+		</BreachSweepContext.Provider>
+	);
 }
 
 /** Root component: wires theme, vault, pop-out, and router providers around the app. */
