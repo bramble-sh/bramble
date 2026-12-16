@@ -4052,6 +4052,14 @@ msgstr "Accesso"
 msgid "Login ID"
 msgstr "ID di accesso"
 
+#: packages/core/src/app/components/CornerSavedToast.tsx
+msgid "Login not saved"
+msgstr "Accesso non salvato"
+
+#: packages/core/src/app/components/CornerSavedToast.tsx
+msgid "Login not updated. Check the saved login in Bramble."
+msgstr "Accesso non aggiornato. Controlla i dati di accesso salvati in Bramble."
+
 #. placeholder {0}: data.name
 #. placeholder {0}: info.hostname
 #: packages/core/src/app/components/CornerSavedToast.tsx

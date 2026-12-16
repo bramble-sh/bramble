@@ -515,6 +515,8 @@ export interface VaultState {
 	/** The last setup-flow join failure (e.g. password mismatch), or null. */
 	joinError: string | null;
 	entries: Entry[];
+	/** Version of each displayed entry, from the same snapshot as entries. */
+	entryStamps: ReadonlyMap<string, Hlc>;
 	/** The browser extension's Touch ID keys this device holds, which `entries` leaves out. */
 	unlockKeys: (UnlockKeyEntryData & { id: string })[];
 	/**
@@ -687,6 +689,12 @@ export interface VaultActions {
 	 * saves, that one becomes a sibling instead of being overwritten.
 	 */
 	updateEntry(id: string, data: EntryData, opened?: OpenedVersion): Promise<void>;
+	/** Save against a specific login revision, or verify a matching save made by another view. */
+	changeLoginPassword(
+		opened: OpenedVersion,
+		password: string,
+		check?: (value: string) => Promise<BreachStatus | undefined>,
+	): Promise<boolean>;
 	deleteEntry(id: string): Promise<void>;
 	/** Delete a bulk selection in one write. Each id is tombstoned, as with `deleteEntry`. */
 	deleteEntries(ids: string[]): Promise<void>;
@@ -935,7 +943,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	const [biometryType, setBiometryType] = useState<BiometryType>("biometric");
 	const [biometryEnrolled, setBiometryEnrolled] = useState(false);
 	const [ready, setReady] = useState(false);
-	const [entries, setEntries] = useState<Entry[]>([]);
+	// Publish stamps with the entries they describe, never with a later mutation's ref.
+	const [{ entries, entryStamps }, setEntrySnapshot] = useState<{
+		entries: Entry[];
+		entryStamps: ReadonlyMap<string, Hlc>;
+	}>(() => ({ entries: [], entryStamps: new Map() }));
 	// What every screen gets; the hidden unlock key stays in `entries` for mutations and the mirror.
 	const shownEntries = useMemo(() => visibleEntries(entries), [entries]);
 	const unlockKeys = useMemo(
@@ -1193,7 +1205,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				? (platformAutofill.withVault?.(vaultId) ?? platformAutofill)
 				: autofill;
 			try {
-				await publishToPlatform(target, entries, lease);
+				await publishToPlatform(target, entries, lease, vaultStateRef.current.stamps);
 			} catch (e) {
 				console.warn("[vault] autofill index not updated for this load:", e);
 			}
@@ -1366,7 +1378,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				setConflicts(NO_CONFLICTS);
 				setSyncedSettings(undefined);
 				setFiles([]);
-				setEntries([]);
+				setEntrySnapshot({ entries: [], entryStamps: vaultStateRef.current.stamps });
 				await publishIndex([], indexLease, targetId);
 				return;
 			}
@@ -1381,7 +1393,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			latestRef.current = { ...latestRef.current, entries: decrypted };
 			markLoaded(vaultKey(targetId));
 			setConflicts(conflictsOf(loaded));
-			setEntries(decrypted);
+			setEntrySnapshot({ entries: decrypted, entryStamps: loaded.stamps });
 			await publishIndex(decrypted, indexLease, targetId);
 		},
 		[openEntries, autofill, publishIndex, activeId, markLoaded],
@@ -1435,7 +1447,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		setConflicts(NO_CONFLICTS);
 		setSyncedSettings(undefined);
 		setFiles([]);
-		setEntries([]);
+		setEntrySnapshot({ entries: [], entryStamps: vaultStateRef.current.stamps });
 		setIsLocked(true);
 	}, [markLoaded]);
 
@@ -2052,7 +2064,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			setSyncedSettings(undefined);
 			setFiles([]);
 			setHasVault(true);
-			setEntries([]);
+			setEntrySnapshot({ entries: [], entryStamps: vaultStateRef.current.stamps });
 			setIsLocked(false);
 			// Slot metadata + entries are (re)loaded by the mount effect when it re-runs for the
 			// newly selected active id, reading via storage rebound to the new vault.
@@ -2218,14 +2230,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		const { entries: _entries, ...syncState } = next;
 		vaultStateRef.current = syncState;
 		setConflicts(conflictsOf(next));
-		// Advance the mirror ahead of the render setEntries schedules: a second mutation
+		// Advance the mirror ahead of the render setEntrySnapshot schedules: a second mutation
 		// before it lands must snapshot the first one's committed result.
 		latestRef.current = { ...latestRef.current, entries: next.entries };
 		setSyncedSettings(next.settings);
 		setFiles(
 			next.manifest ? shownFiles(next.manifest, new Set(next.entries.map((e) => e.id))) : [],
 		);
-		setEntries(next.entries);
+		setEntrySnapshot({ entries: next.entries, entryStamps: next.stamps });
 	}, []);
 
 	const addEntry = useCallback(
@@ -2364,6 +2376,56 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		},
 		[mutations, snapshotEntries, commitEntries, loadEntries, storage],
 	);
+	const changeLoginPassword = useCallback(
+		async (
+			opened: OpenedVersion,
+			password: string,
+			check?: (value: string) => Promise<BreachStatus | undefined>,
+		) => {
+			const before = opened.data;
+			if (before.type !== "login" || !password || before.password === password) return false;
+			const generation = openGenerationRef.current;
+			const current = () =>
+				generation === openGenerationRef.current &&
+				!latestRef.current.isLocked &&
+				latestRef.current.activeId === activeId &&
+				loadedVaultRef.current === vaultKey(activeId);
+			const cancelled = new Error("The password change's vault session ended");
+			const assertCurrent = () => {
+				if (!current()) throw cancelled;
+			};
+			if (!current()) return false;
+			const live = openVersion(before.id);
+			if (live?.data.type !== "login" || live.data.archivedAt !== undefined) return false;
+			try {
+				// Never hold the write lock across a network check; verify another window's save on disk instead.
+				const breach =
+					check && live.data.password === before.password && compareHlc(live.hlc, opened.hlc) === 0
+						? await check(password)
+						: undefined;
+				assertCurrent();
+				const result = await mutations.changePassword(
+					snapshotEntries(),
+					opened,
+					password,
+					breach,
+					assertCurrent,
+				);
+				assertCurrent();
+				if (result === "unchanged") return false;
+				// The under-lock result is the acknowledgement: a superseding reload may not publish yet.
+				await loadEntries(undefined, () => !current()).catch((e) => {
+					if (current()) console.warn("[vault] password saved, but reloading the vault failed:", e);
+				});
+				assertCurrent();
+				return result === "saved" || result === "already";
+			} catch (error) {
+				if (error === cancelled || !current()) return false;
+				throw error;
+			}
+		},
+		[activeId, loadEntries, mutations, openVersion, snapshotEntries],
+	);
 	const deleteEntry = useCallback(
 		async (id: string) => commitEntries(await mutations.remove(snapshotEntries(), id)),
 		[mutations, snapshotEntries, commitEntries],
@@ -2408,9 +2470,26 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		[mutations, snapshotEntries, commitEntries],
 	);
 	const setEntriesBreach = useCallback(
-		async (results: readonly BreachResult[]) =>
-			commitEntries(await mutations.setBreaches(snapshotEntries(), results)),
-		[mutations, snapshotEntries, commitEntries],
+		async (results: readonly BreachResult[]) => {
+			const generation = openGenerationRef.current;
+			const current = () =>
+				generation === openGenerationRef.current &&
+				latestRef.current.activeId === activeId &&
+				loadedVaultRef.current === vaultKey(activeId);
+			if (!current()) return;
+			// This write can span a lock and reopen, so guard disk, autofill and React separately.
+			const cancelled = new Error("The breach check's vault session ended");
+			const assertCurrent = () => {
+				if (!current()) throw cancelled;
+			};
+			try {
+				const next = await mutations.setBreaches(snapshotEntries(), results, assertCurrent);
+				if (current()) commitEntries(next);
+			} catch (error) {
+				if (error !== cancelled) throw error;
+			}
+		},
+		[activeId, mutations, snapshotEntries, commitEntries],
 	);
 	const setEntriesStrength = useCallback(
 		async (results: readonly StrengthResult[]) =>
@@ -3709,6 +3788,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			canSaveFiles,
 			canPickFiles,
 			entries: shownEntries,
+			entryStamps,
 			unlockKeys,
 			conflicts,
 			error,
@@ -3741,6 +3821,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			canSaveFiles,
 			canPickFiles,
 			shownEntries,
+			entryStamps,
 			unlockKeys,
 			conflicts,
 			error,
@@ -3949,6 +4030,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			openBrambleFile: openBramble,
 			openVersion,
 			updateEntry,
+			changeLoginPassword,
 			deleteEntry,
 			deleteEntries,
 			deleteEntriesIfUnchanged,
@@ -4020,6 +4102,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			openBramble,
 			openVersion,
 			updateEntry,
+			changeLoginPassword,
 			deleteEntry,
 			deleteEntries,
 			deleteEntriesIfUnchanged,

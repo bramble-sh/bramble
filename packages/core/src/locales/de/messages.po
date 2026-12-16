@@ -4052,6 +4052,14 @@ msgstr "Login"
 msgid "Login ID"
 msgstr "Anmelde-ID"
 
+#: packages/core/src/app/components/CornerSavedToast.tsx
+msgid "Login not saved"
+msgstr "Anmeldung nicht gespeichert"
+
+#: packages/core/src/app/components/CornerSavedToast.tsx
+msgid "Login not updated. Check the saved login in Bramble."
+msgstr "Anmeldung nicht aktualisiert. Prüfe die gespeicherte Anmeldung in Bramble."
+
 #. placeholder {0}: data.name
 #. placeholder {0}: info.hostname
 #: packages/core/src/app/components/CornerSavedToast.tsx

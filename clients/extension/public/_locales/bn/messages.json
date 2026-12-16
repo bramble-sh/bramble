@@ -67,6 +67,14 @@
 		"message": "আপডেট করুন",
 		"description": "Primary button: update the saved login with the new password."
 	},
+	"loginNotUpdated": {
+		"message": "লগইন আপডেট করা হয়নি। Bramble-এ সেভ করা লগইনটি দেখুন।",
+		"description": "An update was refused. Check the saved login in Bramble before trying again."
+	},
+	"loginNotSaved": {
+		"message": "লগইন সেভ করা হয়নি। Bramble-এ আপনার লগইনগুলো দেখুন।",
+		"description": "Saving a new login was refused or failed. Check the logins in Bramble before trying again."
+	},
 	"actionUnlockAndUpdate": {
 		"message": "আনলক করে আপডেট করুন",
 		"description": "Primary button when the vault is locked: unlock, then update."

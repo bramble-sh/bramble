@@ -3831,6 +3831,14 @@ msgstr "로그인"
 msgid "Login ID"
 msgstr "로그인 ID"
 
+#: packages/core/src/app/components/CornerSavedToast.tsx
+msgid "Login not saved"
+msgstr "로그인이 저장되지 않음"
+
+#: packages/core/src/app/components/CornerSavedToast.tsx
+msgid "Login not updated. Check the saved login in Bramble."
+msgstr "로그인을 업데이트하지 못했습니다. Bramble에 저장된 로그인을 확인하세요."
+
 #. placeholder {0}: data.name
 #. placeholder {0}: info.hostname
 #: packages/core/src/app/components/CornerSavedToast.tsx
