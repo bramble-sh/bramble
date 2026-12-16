@@ -6,7 +6,9 @@ website from the vault) and answers #156 (autofill on page load) with a narrower
 ## What it does
 
 Clicking "Open website" on a login in the extension, on its vault-list row or in its view, opens
-the site in a new tab and fills that login there once, with no pick from the dropdown.
+the site in a new tab. For HTTPS websites it fills that login there once, with no pick from the
+dropdown. HTTP websites and addresses with an embedded username or password open as plain links.
+Opening a website from Vault Health's password-change form also uses a plain link.
 
 Nothing else about filling changes. A page opened any other way still waits for a pick (see
 [autofill.md](autofill.md), "The fill model"). The desktop and mobile apps keep plain links: they
@@ -24,7 +26,8 @@ The tab is filled when all of these hold:
 - the page's host matches the login, by `authorizeFill`'s rule (subdomain policy and port
   included). For a frame, that is the frame's own host;
 - the page isn't `http:`, unless the launch itself was. Host matching ignores the scheme, and a
-  password must not go out over a downgrade;
+  password must not go out over a downgrade. The app only asks for HTTPS launches (see above),
+  so the exception is the background's own rule and nothing in the UI reaches it;
 - the grant is under 60 seconds old (`LAUNCH_FILL_TTL_MS`);
 - the session that made it is still the unlocked one, so a lock or a vault switch ends it;
 - the page has a rendered, empty password field on a form that isn't setting a password
