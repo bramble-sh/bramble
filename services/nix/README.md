@@ -1,0 +1,36 @@
+# Self-hosting on NixOS
+
+The files in this directory are meant to be imported into a host's
+configuration.nix. They provide the necessary data to run both a signaling
+relay and mailbox service locally, using the service implementations bundled
+with Bramble. Also included is the configuration for two matching virtual
+hosts, using NGINX as a HTTPS/WSS proxy.
+
+## Prepare flake.nix
+
+Add the following to your flake.nix file:
+
+```nix
+inputs.bramble = {
+  url = "github:bramble-sh/bramble";
+  inputs.nixpkgs.follows = "nixpkgs-unstable";
+};
+```
+
+## Expand configuration.nix
+
+Copy the files from `services/nix` to `/etc/nixos/bramble` and add them to your
+Git tree. Then, add imports to your configuration.nix file:
+
+```nix
+{ inputs, ... }
+{
+  imports = [
+    ./bramble/nginx.nix
+    ./bramble/systemd.nix
+    # ...
+  ];
+}
+```
+
+Now you can run `nix-rebuild`.
