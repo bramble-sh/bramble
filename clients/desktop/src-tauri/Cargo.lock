@@ -631,6 +631,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "vault-crypto",
+ "vault-store",
  "widestring",
  "window-vibrancy",
  "windows",
@@ -7480,6 +7481,13 @@ dependencies = [
  "tokio",
  "webrtc",
  "zeroize",
+]
+
+[[package]]
+name = "vault-store"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]
