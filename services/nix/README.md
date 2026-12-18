@@ -33,4 +33,9 @@ Git tree. Then, add imports to your configuration.nix file:
 }
 ```
 
+## Create service token file
+
+Create a token file `/etc/bramble/mailbox-token` for the mailbox service. See
+[../mailbox/README.md](../mailbox/README.md) for details.
+
 Now you can run `nix-rebuild`.
