@@ -87,7 +87,7 @@ export function CheckStatus({ report }: { report: VaultHealth }) {
 		complete: progress,
 	}[state];
 	return (
-		<footer className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-2.5 border-t border-border text-xs shrink-0">
+		<footer className="relative flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1.5 border-t border-border text-xs shrink-0">
 			<span role="status" className="inline-flex gap-1.5 items-center">
 				<span
 					aria-hidden
@@ -113,7 +113,7 @@ export function CheckStatus({ report }: { report: VaultHealth }) {
 			</span>
 			{state === "running" && (
 				<progress
-					className="w-full h-1 accent-tint-ink"
+					className="absolute inset-x-0 bottom-0 w-full h-1 accent-tint-ink"
 					aria-label={label}
 					max={total}
 					value={checked}

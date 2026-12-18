@@ -8,6 +8,7 @@ import {
 	createVault,
 	entryRow,
 	lock,
+	openExampleLogin,
 	openPopup,
 	toVaultList,
 	unlock,
@@ -53,6 +54,22 @@ async function detachedReview(context: BrowserContext) {
 	await page.setViewportSize({ width: 500, height: 600 });
 	return page;
 }
+
+test("Vault Health aligns its status bar with the vault list in two panes", async ({
+	context,
+	extensionId,
+}) => {
+	const page = await openExampleLogin(context, extensionId, { detached: true });
+	await page.setViewportSize({ width: 1060, height: 720 });
+	const sidebar = page.locator("aside footer");
+	await expect(sidebar).toBeVisible();
+	await page.getByRole("button", { name: "Vault Health", pressed: false }).click();
+	const health = page.locator('main[aria-label="Vault Health"] + footer');
+	await expect(health).toBeVisible();
+	const listBar = await sidebar.boundingBox();
+	expect(await health.boundingBox()).toMatchObject({ y: listBar!.y, height: listBar!.height });
+});
+
 test("a single weak login needs a second acceptance and Escape cancels confirmation", async ({
 	context,
 	extensionId,
