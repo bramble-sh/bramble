@@ -2,12 +2,7 @@
 # Also create a user "bramble" with home directory /var/lib/bramble.
 #
 # This file is meant to be included from your configuration.nix.
-{
-  pkgs,
-  config,
-  inputs,
-  ...
-}:
+{ pkgs, inputs, ... }:
 let
   user = "bramble";
   home = "/var/lib/${user}";
@@ -20,15 +15,20 @@ in
     enable = true;
     environment = {
       DATA_DIR = home;
-      # It is recommended to provide a token file via a secure mechanism like SOPS.
-      # The token file needs to be readable by the service's process owner.
-      MAILBOX_TOKEN_FILE = config.sops.secrets."bramble-mailbox-token".path;
+      # It is recommended to provide a token file via a secure mechanism like SOPS
+      # or age. The token file needs to be readable by the service's process owner:
+      # MAILBOX_TOKEN_FILE = config.sops.secrets."bramble-mailbox-token".path;
+      #
+      # A possible alternative shown here is to use systemd's LoadCredential feature.
+      MAILBOX_TOKEN_FILE = "/run/credentials/bramble-mailbox.service/token";
       PORT = "7401";
     };
     notSocketActivated = true;
     path = with inputs.bramble.packages.${system}; [ bramble-mailbox ];
     serviceConfig = {
+      LoadCredential = "token:/etc/bramble/mailbox-token";
       User = user;
+      Group = user;
       WorkingDirectory = home;
     };
     script = "bramble-mailbox";
@@ -50,6 +50,7 @@ in
     path = with inputs.bramble.packages.${system}; [ bramble-relay ];
     serviceConfig = {
       User = user;
+      Group = user;
       WorkingDirectory = home;
     };
     script = "bramble-relay";
