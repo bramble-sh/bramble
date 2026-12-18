@@ -56,8 +56,13 @@ in
     wantedBy = [ "multi-user.target" ];
   };
 
-  users.users.${user} = {
-    home = home;
-    isNormalUser = true;
+  users = {
+    groups.${user} = { };
+    users.${user} = {
+      createHome = true;
+      home = home;
+      group = user;
+      isSystemUser = true;
+    };
   };
 }
