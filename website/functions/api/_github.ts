@@ -1,11 +1,11 @@
-import { type CacheEnv, edgeCached } from "./_cache";
+import { type CacheContext, type CacheEnv, edgeCached } from "./_cache";
 
 // One cached view of every GitHub release, shared by the badge and redirect endpoints.
 // Underscore-prefixed, so Pages treats this as a module rather than a route.
 
 export type Env = CacheEnv & { GITHUB_TOKEN?: string };
 
-export type PagesContext = {
+export type PagesContext = CacheContext & {
 	request: Request;
 	env: Env;
 	params: Record<string, string | string[]>;
@@ -64,8 +64,8 @@ const TAGS: Record<ReleasePlatform, RegExp> = {
 };
 
 // v3: a cached v2 snapshot has no Windows count, so it is not read back as one.
-export const snapshot = (env: Env): Promise<Snapshot | null> =>
-	edgeCached(env, "releases-v3", () => readReleases(env));
+export const snapshot = (context: PagesContext): Promise<Snapshot | null> =>
+	edgeCached(context, "releases-v3", () => readReleases(context.env));
 
 export function githubHeaders(env: Env): Record<string, string> {
 	const headers: Record<string, string> = {

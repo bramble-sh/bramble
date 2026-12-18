@@ -16,7 +16,7 @@ export const onRequest = async (context: PagesContext): Promise<Response> => {
 		if (!response.ok) throw new Error(`github ${response.status}`);
 		return response.json();
 	};
-	const checks = await edgeCached(context.env, "checks-v1", () => readChecks(get), FRESH_MS);
+	const checks = await edgeCached(context, "checks-v1", () => readChecks(get), FRESH_MS);
 	if (!checks) return json({ error: "unavailable" }, 503, "no-store");
 	return json({ checks }, 200, "public, max-age=300");
 };

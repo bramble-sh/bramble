@@ -23,7 +23,7 @@ async function readListing(): Promise<Listing> {
 }
 
 export const onRequest = async (context: PagesContext): Promise<Response> => {
-	const listing = await edgeCached(context.env, "app-store", readListing);
+	const listing = await edgeCached(context, "app-store", readListing);
 	if (!listing) return json({ error: "unavailable" }, 503, "no-store");
 
 	return json(
