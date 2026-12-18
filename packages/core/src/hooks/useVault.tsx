@@ -1810,6 +1810,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				await finishWebauthnUnlock(used, attempt.hmacSecret);
 				await backfillKeyFacts(usedId, attempt);
 			} catch (e) {
+				if (!(e instanceof VerifierMismatchError)) throw e;
 				// An older security key read with its PIN, whose slot holds the no-PIN secret: its owner
 				// set a PIN after adding it. One more touch, without the PIN, on that key alone.
 				const label = storedLabels[usedId];
@@ -1817,17 +1818,19 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				// vault holds another key, and answers with its new PIN just the same.
 				const repairable =
 					REPAIR_WITHOUT_UV &&
-					e instanceof VerifierMismatchError &&
 					attempt.uv &&
 					label !== undefined &&
 					label.uv !== true &&
 					(label.kind ?? "securityKey") === "securityKey";
-				if (!repairable) throw e;
+				// A key takes one salt per request. Asked for several keys at once, iOS gave the one that
+				// answered another key's salt (#387); asked for that key alone, it can only use its own.
+				// The repair above asks it alone too.
+				if (!repairable && slots.length < 2) throw e;
 				const retry = await getPrfSecretAcrossRpIds(
 					[used],
 					used.salt,
 					[attempt.rpId],
-					"discouraged",
+					repairable ? "discouraged" : userVerification,
 					opts.pin,
 				);
 				await finishWebauthnUnlock(used, retry.hmacSecret);

@@ -1,14 +1,16 @@
 ---
-version: 0.27.0
+version: 0.28.0
 ---
 
-O Acesso Rápido não abre mais cortado, e no Windows adicionar uma chave de segurança funciona novamente.
+Logins mostram o ícone do site, e você pode aceitar o risco de uma senha que você não pode alterar.
 
-- O Acesso Rápido não abre mais cortado em tamanhos de texto maiores.
-- Atribua um nome ao destino do backup e cada cartão de backup indica para onde faz backup.
-- No Windows, adicionar uma chave de segurança funciona novamente, em uma única caixa de diálogo nas versões recentes, e o ícone da bandeja segue a configuração clara ou escura da barra de tarefas.
-- O Waterfox se vincula ao aplicativo para desktop sem o Firefox instalado.
-- Backups na nuvem aparecem novamente em Configurações, onde haviam desaparecido.
-- Uma exportação KeePass abre no KeePassXC mesmo quando um valor contém um caractere de controle.
-- O texto menos brilhante do modo escuro é mais fácil de ler, e os menus suspensos seguem o tema Escuro ou Claro que você escolheu.
-- Correções de segurança.
+- Logins mostram o ícone do site, cartões mostram o da bandeira, e você pode dar a qualquer item seu próprio ícone.
+- Você pode aceitar o risco em um login fraco, reutilizado ou vazado que você não pode alterar, e ele deixa de contar como em risco.
+- A opção Desbloquear ao abrir aguarda até que a janela do Bramble esteja em foco, para que o Windows Hello e o Touch ID não apareçam mais sobre outros apps.
+- No Mac, um bloqueio do Touch ID não mostra mais o Touch ID como desativado.
+- Zen, Floorp e LibreWolf conectam-se ao app para desktop sem o Firefox instalado.
+- Um relay auto-hospedado sem TLS funciona, e o endereço dos servidores ICE acompanha o seu relay, a menos que você o defina manualmente.
+- A caixa de correio funciona em todos os cofres que têm uma.
+- Cofres grandes desbloqueiam e salvam mais rápido.
+- Os métodos de entrada em coreano e de outros idiomas funcionam no campo de busca do cofre.
+- Diversas correções e melhorias na interface.

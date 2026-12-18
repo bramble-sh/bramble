@@ -1,11 +1,13 @@
 ---
-version: 1.46.0
+version: 1.47.0
 ---
 
-Dé un nombre a sus destinos de copia de seguridad, y el texto más tenue del modo oscuro es más fácil de leer.
+Los inicios de sesión muestran el icono de su sitio y puede aceptar el riesgo de una contraseña que no puede cambiar.
 
-- Dé un nombre al destino de la copia de seguridad y cada tarjeta de copia de seguridad indica dónde se realiza la copia.
-- Si Firefox no permite que Bramble registre una llave de seguridad, Bramble indica ahora qué ajuste de Firefox debe cambiar.
-- Una exportación de KeePass se abre en KeePassXC incluso cuando un valor contiene un carácter de control.
-- El texto más tenue del modo oscuro es más fácil de leer y los menús desplegables siguen el tema oscuro o claro que eligió.
-- Correcciones de seguridad.
+- Los inicios de sesión muestran el icono de su sitio y las tarjetas, el de su red, y puede dar a cualquier elemento su propio icono.
+- La opción Obtener iconos de sitios web en Ajustes obtiene el icono de un sitio del que Bramble no tiene ninguno. Está desactivada de forma predeterminada.
+- Puede aceptar el riesgo en un inicio de sesión débil, reutilizado o filtrado que no puede cambiar, y este deja de contarse como en riesgo.
+- El menú de autocompletado coincide con el aspecto claro u oscuro de la página y se abre centrado en un campo ancho.
+- Las cajas fuertes grandes se desbloquean y guardan más rápido.
+- Los métodos de entrada de coreano y de otros idiomas funcionan en el cuadro de búsqueda de la caja fuerte.
+- Diversas correcciones y mejoras de la interfaz.

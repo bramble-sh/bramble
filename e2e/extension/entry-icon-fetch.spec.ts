@@ -1,14 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import {
-	createVault,
-	enableEntryIcons,
-	entryRow,
-	openPopup,
-	rowTile,
-	seedExampleLogin,
-} from "./helpers";
+import { createVault, entryRow, openPopup, rowTile, seedExampleLogin } from "./helpers";
 
 // Fetching a site's icon from the site (docs/entry-icons.md, "Fetching icons from the site"),
 // through the real extension against a faked site: off until turned on, no redirect followed,
@@ -63,9 +56,7 @@ test("saving a login fetches its site's icon, without following the site's redir
 	extensionId,
 }) => {
 	const asked = await fakeShop(context);
-	const setup = await context.newPage();
-	await createVault(setup, extensionId);
-	await enableEntryIcons(setup);
+	await createVault(await context.newPage(), extensionId);
 	const popup = await context.newPage();
 	await openPopup(popup, extensionId);
 	await turnOnFetching(popup);
@@ -90,9 +81,7 @@ test("nothing is fetched until it's on, then existing logins get theirs", async 
 	extensionId,
 }) => {
 	const asked = await fakeShop(context);
-	const setup = await context.newPage();
-	await createVault(setup, extensionId);
-	await enableEntryIcons(setup);
+	await createVault(await context.newPage(), extensionId);
 	const popup = await context.newPage();
 	await openPopup(popup, extensionId);
 	await seedExampleLogin(popup, "https://tiny-shop.example/login", "Tiny Shop");

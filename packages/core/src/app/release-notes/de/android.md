@@ -1,10 +1,14 @@
 ---
-version: 0.40.0
+version: 0.41.0
 ---
 
-Mit Autofill können Sie zwischen Tresoren wechseln.
+Logins zeigen das Symbol ihrer Website, und Sie können das Risiko bei einem Passwort, das Sie nicht ändern können, akzeptieren.
 
-- Bei mehr als einem Tresor startet Autofill im zuletzt geöffneten Tresor, und Sie können über die Autofill-Ansichten den Tresor wechseln.
-- Geben Sie einem Backup-Ziel einen Namen, und jede Backup-Karte zeigt das Sicherungsziel an.
-- Ein KeePass-Export lässt sich auch dann in KeePassXC öffnen, wenn ein Wert ein Steuerzeichen enthält.
-- Der gedimmte Text im Dunkelmodus ist besser lesbar, und Dropdown-Menüs folgen dem von Ihnen gewählten dunklen oder hellen Design.
+- Logins zeigen das Symbol ihrer Website, Karten das ihres Netzwerks, und Sie können jedem Eintrag ein eigenes Symbol geben.
+- Sie können das Risiko bei einem schwachen, wiederverwendeten oder kompromittierten Login akzeptieren, den Sie nicht ändern können, und er zählt dann nicht mehr als gefährdet.
+- Bramble stürzt beim Start auf Smartphones mit 16-KB-Speicherseiten nicht mehr ab.
+- Das Hinzufügen eines Sicherheitsschlüssels sperrt den Tresor nicht mehr, wenn die automatische Sperre auf „Sofort“ eingestellt ist.
+- Das Postfach funktioniert in jedem Tresor, der eines hat.
+- Große Tresore lassen sich schneller entsperren und speichern.
+- Koreanische und andere Eingabemethoden funktionieren im Suchfeld des Tresors.
+- Verschiedene Fehlerbehebungen und Verbesserungen der Benutzeroberfläche.

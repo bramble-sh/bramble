@@ -65,7 +65,7 @@ Prefer not to run a server? The same relay also runs as a Cloudflare Worker. The
 
 1. Open <Since commit="62e3aa81">**Settings → Sync → Devices**</Since><Until commit="62e3aa81">**Settings → Sync**</Until> and expand **Advanced**.
 2. Set **Nostr relay URL** to `wss://relay.example.com`.
-3. Clear **TURN / ICE servers URL**, so it uses your relay too. Left as it is, your devices keep asking Bramble's server for connection help.
+3. <Until commit="f7067aa4">Clear **TURN / ICE servers URL**, so it uses your relay too. Left as it is, your devices keep asking Bramble's server for connection help.</Until><Since commit="f7067aa4">Check **TURN / ICE servers URL**. It changes to your relay's address along with it. If it still points at Bramble's server, clear it so it uses your relay too.</Since>
 4. Lock Bramble and unlock it again. The new relay is only used after that.
 
 **Setting up sync for the first time?** Do this on the device that creates the pairing code, before you create it. A device that joins with that code picks up the same settings.<Since commit="62709a1e"> The 16-digit code then ends in **@** and your relay's address, like `@ relay.example.com`: type all of it on the new device.</Since>

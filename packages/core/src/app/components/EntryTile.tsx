@@ -6,15 +6,13 @@ import {
 	packIcon,
 } from "../../entry-icons/builtin";
 import { entryIcon, iconDataUrl, isUserIcon } from "../../entry-icons/saved";
-import { useFlag } from "../../hooks/useFlag";
 import { entryIconStyle } from "./entry-icon";
 import { cn } from "./ui/utils";
 
 /**
  * An entry's tile. The first of these that exists wins (docs/entry-icons.md): an icon the user
  * picked, its site's icon from the built-in pack, an icon saved automatically, and the coloured
- * tile with `children` (its initials or type icon). With the entryIcons flag off it is always the
- * coloured tile. Decoration only, so hidden from screen
+ * tile with `children` (its initials or type icon). Decoration only, so hidden from screen
  * readers; `className` sizes and places it.
  */
 export function EntryTile({
@@ -31,9 +29,8 @@ export function EntryTile({
 	className?: string;
 	children: ReactNode;
 }) {
-	const iconsOn = useFlag("entryIcons");
-	const saved = iconsOn ? entryIcon(icon) : null;
-	const fromPack = iconsOn && site ? builtinIcon(site) : null;
+	const saved = entryIcon(icon);
+	const fromPack = site ? builtinIcon(site) : null;
 	const chosen = isUserIcon(saved) || !fromPack ? saved : null;
 	if (chosen?.source === "builtin") {
 		// A key this build's pack doesn't have (a newer build's) falls through.

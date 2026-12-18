@@ -239,7 +239,9 @@ class Mesh {
 		// expected, not a failure.
 		let settled = false;
 		const settle = (msg: string) => {
-			if (settled) return;
+			// Stopped, the mesh closed the socket itself. Every "Sync now" stops one, and these lines
+			// read like the relay dropping the device (#386).
+			if (settled || this.stopped) return;
 			settled = true;
 			this.opts.onStatus(msg);
 		};

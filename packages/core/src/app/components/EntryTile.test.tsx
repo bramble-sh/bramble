@@ -1,15 +1,10 @@
 /** @vitest-environment happy-dom */
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { clearOverrides, setOverride } from "../../dev-flags";
+import { afterEach, describe, expect, it } from "vitest";
 import canvasIcons from "../../entry-icons/canvas-icons.fixture.json";
 import { EntryTile } from "./EntryTile";
 
-beforeEach(() => setOverride("entryIcons", true));
-afterEach(() => {
-	cleanup();
-	clearOverrides();
-});
+afterEach(cleanup);
 
 const PNG = canvasIcons["chromium-png-opaque-32"].data;
 const WEBP = canvasIcons["firefox-webp-clear"].data;
@@ -70,18 +65,5 @@ describe("EntryTile", () => {
 		const forged = { source: "user", type: "image/png", data: "AAAA" };
 		expect(drawn({ site: "github.com", icon: forged })).toBe(pack("github.com"));
 		expect(drawn({ icon: forged })).toBe("letter C");
-	});
-});
-
-// The entryIcons flag ships off (docs/entry-icons.md): every tile is the coloured letter, whatever
-// the entry holds.
-describe("EntryTile with the entryIcons flag off", () => {
-	beforeEach(() => setOverride("entryIcons", false));
-
-	it("draws the letter tile for a site in the pack, an upload and a built-in pick", () => {
-		expect(drawn({ site: "github.com" })).toBe("letter C");
-		expect(drawn({ site: "github.com", icon: upload })).toBe("letter C");
-		expect(drawn({ icon: { source: "builtin", key: "gitlab.com" } })).toBe("letter C");
-		expect(drawn({ site: "intranet.example", icon: fetched })).toBe("letter C");
 	});
 });

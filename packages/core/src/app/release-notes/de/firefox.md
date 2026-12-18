@@ -1,11 +1,13 @@
 ---
-version: 1.46.0
+version: 1.47.0
 ---
 
-Geben Sie Ihren Backup-Zielen Namen, und der gedimmte Text im Dunkelmodus ist besser lesbar.
+Logins zeigen das Symbol ihrer Website, und Sie können das Risiko bei einem Passwort akzeptieren, das Sie nicht ändern können.
 
-- Geben Sie einem Backup-Ziel einen Namen, und jede Backup-Karte zeigt das Sicherungsziel an.
-- Wenn Firefox Bramble das Registrieren eines Sicherheitsschlüssels nicht erlaubt, teilt Bramble jetzt mit, welche Firefox-Einstellung geändert werden muss.
-- Ein KeePass-Export lässt sich auch dann in KeePassXC öffnen, wenn ein Wert ein Steuerzeichen enthält.
-- Der gedimmte Text im Dunkelmodus ist besser lesbar, und Dropdown-Menüs folgen dem von Ihnen gewählten dunklen oder hellen Design.
-- Sicherheitskorrekturen.
+- Logins zeigen das Symbol ihrer Website und Karten das Symbol ihres Netzwerks, und Sie können jedem Eintrag ein eigenes Symbol geben.
+- Die Option „Website-Icons abrufen“ in den Einstellungen lädt das Symbol von einer Website, für die Bramble keines hat. Sie ist standardmäßig deaktiviert.
+- Akzeptieren Sie das Risiko bei einem schwachen, wiederverwendeten oder kompromittierten Login, den Sie nicht ändern können, und er zählt nicht mehr als gefährdet.
+- Das Autofill-Menü passt sich dem hellen oder dunklen Erscheinungsbild der Seite an und öffnet sich bei breiten Feldern zentriert.
+- Große Tresore lassen sich schneller entsperren und speichern.
+- Koreanische und andere Eingabemethoden funktionieren im Suchfeld des Tresors.
+- Verschiedene Fehlerbehebungen und UI-Verbesserungen.

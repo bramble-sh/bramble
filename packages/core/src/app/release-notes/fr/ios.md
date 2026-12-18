@@ -1,12 +1,14 @@
 ---
-version: 1.35.0
+version: 1.36.0
 ---
 
-AutoFill suggère des mots de passe forts et enregistre les identifiants avec lesquels vous vous inscrivez.
+Les identifiants affichent l’icône de leur site, et vous pouvez accepter le risque pour un mot de passe que vous ne pouvez pas modifier.
 
-- Sur iOS 26.2 et versions ultérieures, AutoFill suggère un mot de passe fort dans les formulaires d’inscription et enregistre les identifiants que vous créez ou modifiez. Sur iOS 18 et versions ultérieures, il peut insérer du texte dans n’importe quel champ.
-- Avec plusieurs coffres-forts, AutoFill démarre sur le dernier coffre-fort ouvert, et vous pouvez en changer depuis ses écrans.
-- Donnez un nom à une destination de sauvegarde, et chaque carte de sauvegarde indique sa destination.
-- Un export KeePass s’ouvre dans KeePassXC même lorsqu’une valeur contient un caractère de contrôle.
-- Le texte atténué du mode sombre est plus lisible, et les menus déroulants suivent le thème Sombre ou Clair que vous avez choisi.
-- La section Sauvegardes dans le cloud s’affiche de nouveau dans Paramètres sur les versions antérieures d’iOS.
+- Les identifiants affichent l’icône de leur site, les cartes affichent celle de leur réseau, et vous pouvez attribuer sa propre icône à n’importe quel élément.
+- Acceptez le risque pour un identifiant faible, réutilisé ou compromis que vous ne pouvez pas modifier, et il cesse d’être considéré comme à risque.
+- L’ajout d’une clé de sécurité ne verrouille plus le coffre-fort lorsque le verrouillage automatique est réglé sur Immédiat.
+- Le déverrouillage avec l’une des clés de sécurité ne se solde plus par une erreur de non-correspondance.
+- La boîte aux lettres fonctionne dans tous les coffres-forts qui en sont dotés.
+- Les coffres-forts volumineux se déverrouillent et s’enregistrent plus rapidement.
+- Les méthodes de saisie coréennes et autres fonctionnent dans le champ de recherche du coffre-fort.
+- Diverses corrections et améliorations de l’interface utilisateur.

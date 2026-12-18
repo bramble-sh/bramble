@@ -1,11 +1,12 @@
 Novedades de esta versión:
 
-- En iOS 26.2 y versiones posteriores, Autorrelleno sugiere una contraseña segura en los formularios de registro y guarda los inicios de sesión con los que se registra o que cambia. En iOS 18 y versiones posteriores, Autorrelleno puede insertar texto en cualquier campo.
-- Con más de una caja fuerte, Autorrelleno se inicia en la última caja fuerte que abrió y se puede cambiar de caja fuerte desde sus pantallas.
-- Asigne un nombre a un destino de copia de seguridad y cada tarjeta de copia de seguridad indicará dónde se guarda.
-- Una exportación de KeePass se abre en KeePassXC incluso cuando un valor contiene un carácter de control.
-- El texto más tenue del modo oscuro se lee mejor y los menús desplegables siguen el tema oscuro o claro que eligió.
-- Las copias de seguridad en la nube vuelven a aparecer en Ajustes en versiones anteriores de iOS.
-- En el iPhone Duo, Bramble ahora llena la pantalla, plegado o abierto. Al abrirlo, su lista y el elemento abierto se sitúan uno al lado del otro.
+- Los inicios de sesión muestran el icono de su sitio y las tarjetas el de su red, y puede dar a cualquier elemento su propio icono.
+- Acepte el riesgo en un inicio de sesión débil, reutilizado o filtrado que no pueda cambiar y dejará de contarse como en riesgo.
+- Añadir una llave de seguridad ya no bloquea la caja fuerte cuando el bloqueo automático está configurado como Inmediato.
+- Desbloquear con una de varias llaves de seguridad ya no falla con un error de coincidencia.
+- El buzón funciona en todas las cajas fuertes que lo tienen.
+- Las cajas fuertes grandes se desbloquean y guardan más rápido.
+- El coreano y otros métodos de entrada funcionan en el cuadro de búsqueda de la caja fuerte.
+- Diversas correcciones y mejoras de la interfaz de usuario.
 
-No se necesita ninguna cuenta y todo lo que sale de su dispositivo está cifrado de extremo a extremo.
+No es necesario crear una cuenta y todo lo que sale de su dispositivo está cifrado de extremo a extremo.

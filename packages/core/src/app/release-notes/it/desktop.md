@@ -1,14 +1,16 @@
 ---
-version: 0.27.0
+version: 0.28.0
 ---
 
-Accesso rapido non si apre più tagliato e su Windows l'aggiunta di una chiave di sicurezza funziona di nuovo.
+Gli accessi mostrano l'icona del sito ed è possibile accettare il rischio per una password che non si può modificare.
 
-- Accesso rapido non si apre più tagliato con dimensioni del testo più grandi.
-- Assegnare un nome a una destinazione di backup: ogni scheda di backup indica dove viene eseguito il backup.
-- Su Windows, l'aggiunta di una chiave di sicurezza funziona di nuovo, in un'unica finestra di dialogo nelle versioni recenti, e l'icona nell'area di notifica segue l'impostazione chiara o scura della barra delle applicazioni.
-- Waterfox si collega all'app desktop anche senza Firefox installato.
-- La funzione Backup su cloud è di nuovo visibile in Impostazioni, dove era scomparsa.
-- Un'esportazione KeePass si apre in KeePassXC anche quando un valore contiene un carattere di controllo.
-- Il testo attenuato della modalità scura è più leggibile e i menu a discesa seguono il tema scuro o chiaro selezionato.
-- Correzioni di sicurezza.
+- Gli accessi mostrano l'icona del sito e le carte quella del circuito, ed è possibile assegnare a qualsiasi elemento un'icona personalizzata.
+- Accettare il rischio per un accesso debole, riutilizzato o violato che non è possibile modificare: non verrà più considerato a rischio.
+- L'opzione Sblocco all'apertura attende che la finestra di Bramble sia in primo piano, così Windows Hello e Touch ID non vengono più visualizzati sopra le altre app.
+- Su un Mac, un blocco di Touch ID non mostra più Touch ID come disattivato.
+- Zen, Floorp e LibreWolf si collegano all'app desktop senza che Firefox sia installato.
+- Un relay self-hosted senza TLS funziona e l'indirizzo dei server ICE segue il relay dell'utente, a meno che non venga impostato manualmente.
+- La casella funziona in ogni cassaforte che ne dispone.
+- Le casseforti di grandi dimensioni si sbloccano e si salvano più velocemente.
+- Il metodo di input coreano e gli altri metodi di input funzionano nella casella di ricerca della cassaforte.
+- Varie correzioni e miglioramenti all'interfaccia utente.

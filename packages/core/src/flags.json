@@ -3,7 +3,6 @@
 	"rosterRequireAdmission": true,
 	"rotateVaultSecret": true,
 	"identityEntries": false,
-	"entryIcons": false,
 	"securityKeySync": false,
 	"customFieldTypes": false
 }

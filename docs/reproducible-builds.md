@@ -84,10 +84,13 @@ contents depend on the platform the build runs on, through two things found by r
    different order, which points at symbol hashes: Cargo hashes the host into proc-macro and build
    script units, and those feed the hashes of the crates that use them. That cause is inferred, not
    traced; the platform dependence is measured.
-2. **wasm-bindgen must be the prebuilt binary.** wasm-pack 0.13.1 (what CI pins) downloads the
-   wasm-bindgen release binary for the version in `Cargo.lock`. Newer wasm-pack builds it from
-   source without a lockfile, which picks up newer dependencies (walrus 0.26.2 against 0.26.1) and
-   produces different bytes.
+2. **wasm-bindgen must be the same build.** wasm-pack 0.13.1 (what CI pins) downloads the
+   wasm-bindgen release binary for the version in `Cargo.lock`, and the extensions ship with that
+   one. Newer wasm-pack builds it from source without a lockfile, which picks up newer dependencies
+   (walrus 0.26.2 against 0.26.1) and produces different bytes. Android releases after 0.40.0 build
+   it from source with its lockfile (`scripts/install-wasm-bindgen.sh`), because F-Droid needs that
+   ([fdroid.md](fdroid.md)). That WASM differs from the prebuilt one's only in the version it
+   records, which leaves out the git commit. The Android check runs the script when the tag has it.
 
 The paths rustc would otherwise embed are already normalised by `scripts/rustflags-reproducible.sh`
 (which `wasm:build` uses), so where the repository is checked out does not matter.

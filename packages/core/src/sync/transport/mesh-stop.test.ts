@@ -95,7 +95,10 @@ function holdableSign() {
 	};
 }
 
-async function startMesh(sign: () => Promise<string> = async () => "cd".repeat(32)) {
+async function startMesh(
+	sign: () => Promise<string> = async () => "cd".repeat(32),
+	onStatus: (line: string) => void = () => {},
+) {
 	const m = await joinMesh({
 		relayUrl: "wss://relay.invalid",
 		groupKey: GROUP_KEY,
@@ -106,7 +109,7 @@ async function startMesh(sign: () => Promise<string> = async () => "cd".repeat(3
 			signer: { pubkeyHex: "ab".repeat(32), sign },
 			verifier: { verify: async () => true },
 		},
-		onStatus: () => {},
+		onStatus,
 		onPeer: (p) => peers.push(p),
 	});
 	const socket = sockets[0]!;
@@ -161,5 +164,25 @@ describe("stopping a mesh", () => {
 
 		expect(peers).toHaveLength(1);
 		expect((await socket.published()).filter((e) => e.kind === "hello")).toHaveLength(before);
+	});
+});
+
+// #386: every "Sync now" stops the session and starts another, and each socket it closed itself
+// logged "relay disconnected", so a log of taps read like the relay dropping the phone.
+describe("the sync log when a mesh closes its own socket", () => {
+	it("says nothing about a socket it closed itself", async () => {
+		const log: string[] = [];
+		const { m, socket } = await startMesh(undefined, (line) => log.push(line));
+		m.stop();
+		socket.onclose?.({ code: 1000 });
+		expect(log).not.toContain("relay disconnected");
+	});
+
+	it("still reports the relay dropping a live socket", async () => {
+		const log: string[] = [];
+		const { m, socket } = await startMesh(undefined, (line) => log.push(line));
+		socket.onclose?.({ code: 1006 });
+		expect(log).toContain("relay disconnected");
+		m.stop();
 	});
 });

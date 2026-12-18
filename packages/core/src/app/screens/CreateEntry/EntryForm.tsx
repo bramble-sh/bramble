@@ -2,7 +2,6 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useState } from "react";
 import { type FieldValues, FormProvider, useForm, useWatch } from "react-hook-form";
 import { usePlatform } from "../../../context/PlatformContext";
-import { useFlag } from "../../../hooks/useFlag";
 import type { BreachStatus, EntryData, EntryType } from "../../../hooks/useVault";
 import { useVaultState } from "../../../hooks/useVault";
 import { allTags } from "../../../vault/tags";
@@ -68,7 +67,6 @@ export function EntryForm({
 	onSave,
 }: EntryFormProps) {
 	const { t } = useLingui();
-	const iconsOn = useFlag("entryIcons");
 	const mode = getEntryMode(type);
 	const [busy, setBusy] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
@@ -188,9 +186,8 @@ export function EntryForm({
 					)}
 
 					<div className="flex-1 min-h-0 overflow-y-auto px-4 pt-1 pb-8 space-y-3">
-						{/* Each mode's name field takes the icon at its left (NameRow). With the flag off
-						    there is none, and the icon field still carries a saved icon through. */}
-						<IconSlotProvider value={iconsOn ? <EntryIconButton mode={mode} /> : null}>
+						{/* Each mode's name field takes the icon at its left (NameRow). */}
+						<IconSlotProvider value={<EntryIconButton mode={mode} />}>
 							<Fields initialBreach={initialBreach} focusWebsite={focusWebsite} />
 						</IconSlotProvider>
 						<TagsEditor suggestions={tagSuggestions} />

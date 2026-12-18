@@ -1,10 +1,14 @@
 ---
-version: 0.40.0
+version: 0.41.0
 ---
 
-Il riempimento automatico consente di passare da una cassaforte all'altra.
+Gli accessi mostrano l'icona del sito e si può accettare il rischio su una password che non è possibile modificare.
 
-- Con più di una cassaforte, il riempimento automatico si avvia sull'ultima cassaforte aperta e si può passare da una all'altra dalle relative schermate.
-- Assegnare un nome a una destinazione di backup: ogni scheda di backup indica dove viene eseguito il backup.
-- Un'esportazione KeePass si apre in KeePassXC anche quando un valore contiene un carattere di controllo.
-- Il testo attenuato della modalità scura è più leggibile e i menu a discesa seguono il tema scuro o chiaro selezionato.
+- Gli accessi mostrano l'icona del sito e le carte quella del circuito, e si può assegnare a qualsiasi elemento un'icona personalizzata.
+- Accettare il rischio su un accesso debole, riutilizzato o violato che non può essere modificato fa sì che non venga più considerato a rischio.
+- Bramble non si blocca più all'avvio sui telefoni con pagine di memoria da 16 KB.
+- L'aggiunta di una chiave di sicurezza non blocca più la cassaforte quando il blocco automatico è impostato su Immediato.
+- La casella funziona in ogni cassaforte che ne è dotata.
+- Le casseforti di grandi dimensioni si sbloccano e salvano più velocemente.
+- Il metodo di input coreano e gli altri metodi funzionano nel campo di ricerca della cassaforte.
+- Varie correzioni e miglioramenti all'interfaccia.

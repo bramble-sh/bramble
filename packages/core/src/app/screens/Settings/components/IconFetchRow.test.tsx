@@ -2,9 +2,8 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../../../context/PlatformContext";
-import { clearOverrides, setOverride } from "../../../../dev-flags";
 import { PREF_ICON_FETCH, queuedIconFetches } from "../../../../entry-icons/fetch-queue";
 import { IconFetchRow } from "./IconFetchRow";
 
@@ -24,11 +23,7 @@ beforeAll(() => {
 	i18n.load("en", {});
 	i18n.activate("en");
 });
-beforeEach(() => setOverride("entryIcons", true));
-afterEach(() => {
-	cleanup();
-	clearOverrides();
-});
+afterEach(cleanup);
 
 const shop = (id: string, over: object = {}) => ({
 	id,
@@ -67,12 +62,6 @@ describe("Fetch site icons", () => {
 		expect(screen.queryByRole("button", { name: "Fetch for existing logins" })).toBeNull();
 		cleanup();
 		mount("ios", false);
-		expect(screen.queryByText("Fetch site icons")).toBeNull();
-	});
-
-	it("isn't offered while the entryIcons flag is off", () => {
-		setOverride("entryIcons", false);
-		mount("chromium", false);
 		expect(screen.queryByText("Fetch site icons")).toBeNull();
 	});
 

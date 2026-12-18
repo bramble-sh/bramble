@@ -61,6 +61,13 @@ describe("shouldAutoPromptBiometric", () => {
 		expect(not({ appActive: false })).toBe(false);
 	});
 
+	// On desktop "active" is the window having focus, so an auto-lock behind other apps doesn't
+	// put the prompt up over them (#382). A terminal's request is asked for wherever the user is,
+	// and Windows may refuse the window focus when the request brings it forward.
+	it("fires for a terminal's request in a window without focus", () => {
+		expect(not({ appActive: false, requested: true })).toBe(true);
+	});
+
 	it("does not fire twice", () => {
 		expect(not({ attempted: true })).toBe(false);
 	});

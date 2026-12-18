@@ -8,7 +8,6 @@ import {
 	iconFetchSite,
 	queueIconFetch,
 } from "../../../../entry-icons/fetch-queue";
-import { useFlag } from "../../../../hooks/useFlag";
 import { usePrefs } from "../../../../hooks/usePrefs";
 import { useVaultActions } from "../../../../hooks/useVault";
 import { Button } from "../../../components/ui/button";
@@ -18,8 +17,7 @@ import { Row } from "./primitives";
 /** Fetching a site's icon from the site, off by default, and fetching them for logins saved
  *  before it was on. See docs/entry-icons.md, "Fetching icons from the site". */
 export function IconFetchRow() {
-	const iconsOn = useFlag("entryIcons");
-	const can = useCan("iconFetch") && iconsOn;
+	const can = useCan("iconFetch");
 	const { prefs, update } = usePrefs();
 	const { storage } = usePlatform();
 	const { readEntries } = useVaultActions();

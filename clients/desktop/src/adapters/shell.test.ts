@@ -8,6 +8,21 @@ const h = vi.hoisted(() => ({
 	calls: [] as { cmd: string; args: unknown }[],
 	replies: {} as Record<string, unknown>,
 	streamed: [] as unknown[],
+	focused: false,
+	onFocus: null as ((e: { payload: boolean }) => void) | null,
+	unlistened: 0,
+}));
+
+vi.mock("@tauri-apps/api/window", () => ({
+	getCurrentWindow: () => ({
+		isFocused: async () => h.focused,
+		onFocusChanged: async (cb: (e: { payload: boolean }) => void) => {
+			h.onFocus = cb;
+			return () => {
+				h.unlistened++;
+			};
+		},
+	}),
 }));
 
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.0.0" }));
@@ -130,5 +145,24 @@ describe("the desktop shell and the mailbox", () => {
 		expect(await desktopShell.mailboxMembers?.()).toEqual([
 			{ sigKey: "K", status: "active", lastCheckedDay: 1 },
 		]);
+	});
+});
+
+// #382: an auto-lock behind other apps put Windows Hello up over them, every 15 minutes. "Unlock
+// on open" waits for the app to be active, and on desktop that is the window having focus.
+describe("the desktop shell's app state", () => {
+	it("reports the window's focus, now and as it changes", async () => {
+		h.focused = false;
+		const seen: boolean[] = [];
+		const stop = desktopShell.onAppStateChange?.((active) => seen.push(active));
+		await vi.waitFor(() => expect(h.onFocus).not.toBeNull());
+		await vi.waitFor(() => expect(seen).toEqual([false]));
+
+		h.onFocus?.({ payload: true });
+		h.onFocus?.({ payload: false });
+		expect(seen).toEqual([false, true, false]);
+
+		stop?.();
+		await vi.waitFor(() => expect(h.unlistened).toBe(1));
 	});
 });

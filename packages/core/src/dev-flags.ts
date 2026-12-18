@@ -17,7 +17,6 @@ import { type Flags, flags } from "./flags";
 export const OVERRIDABLE = [
 	"rotateVaultSecret",
 	"identityEntries",
-	"entryIcons",
 	"securityKeySync",
 	"customFieldTypes",
 ] as const;

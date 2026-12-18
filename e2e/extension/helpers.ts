@@ -353,11 +353,9 @@ export async function seedExampleLogin(
 export async function openExampleLogin(
 	context: BrowserContext,
 	extensionId: string,
-	opts: { detached?: boolean; entryIcons?: boolean } = {},
+	opts: { detached?: boolean } = {},
 ): Promise<Page> {
-	const setup = await context.newPage();
-	await createVault(setup, extensionId);
-	if (opts.entryIcons) await enableEntryIcons(setup);
+	await createVault(await context.newPage(), extensionId);
 	const popup = await context.newPage();
 	if (opts.detached) await popup.setViewportSize(POPOUT_SIZE);
 	await popup.goto(`${popupUrl(extensionId)}${opts.detached ? "?detached=1" : ""}`);
@@ -416,14 +414,6 @@ export async function enableSecurityKeySync(page: Page) {
 		const held = ((await chrome.storage.local.get(key))[key] ?? {}) as Record<string, boolean>;
 		await chrome.storage.local.set({ [key]: { ...held, securityKeySync: true } });
 	});
-}
-
-/** Turn entry icons on for this install (the entryIcons flag ships off) from any extension page.
- *  Pages opened after this show them, and the autofill menu does at once. */
-export async function enableEntryIcons(page: Page) {
-	await page.evaluate(() =>
-		chrome.storage.local.set({ "dev.flagOverrides": { entryIcons: true } }),
-	);
 }
 
 /** Turn the custom field types and reordering on for this install (the customFieldTypes flag ships

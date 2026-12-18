@@ -1,10 +1,14 @@
 ---
-version: 0.40.0
+version: 0.41.0
 ---
 
-O preenchimento automático permite alternar entre os cofres.
+Os logins exibem o ícone do site, e é possível aceitar o risco de uma senha que não pode ser alterada.
 
-- Com mais de um cofre, o preenchimento automático inicia no cofre aberto por último, e você pode alternar a partir das telas dele.
-- Atribua um nome ao destino do backup e cada cartão de backup indica para onde faz backup.
-- Uma exportação KeePass abre no KeePassXC mesmo quando um valor contém um caractere de controle.
-- O texto menos brilhante do modo escuro é mais fácil de ler, e os menus suspensos seguem o tema Escuro ou Claro que você escolheu.
+- Os logins exibem o ícone do site, os cartões exibem o da bandeira, e é possível dar a qualquer item seu próprio ícone.
+- Aceitar o risco de um login fraco, reutilizado ou violado que não pode ser alterado faz com que ele deixe de contar como em risco.
+- O Bramble não trava mais ao iniciar em celulares com páginas de memória de 16 KB.
+- Adicionar uma chave de segurança não bloqueia mais o cofre quando o bloqueio automático está definido como Imediato.
+- A caixa de correio funciona em todos os cofres que a possuem.
+- Cofres grandes desbloqueiam e salvam mais rápido.
+- O coreano e outros métodos de entrada funcionam no campo de busca do cofre.
+- Diversas correções e melhorias na interface.

@@ -1,12 +1,14 @@
 ---
-version: 1.35.0
+version: 1.36.0
 ---
 
-Il riempimento automatico suggerisce password complesse e salva gli accessi con cui ci si registra.
+Gli accessi mostrano l'icona del sito e si può accettare il rischio su una password che non è possibile modificare.
 
-- Su iOS 26.2 e versioni successive, il riempimento automatico suggerisce una password complessa nei moduli di registrazione e salva gli accessi con cui ci si registra o che vengono modificati. Su iOS 18 e versioni successive può inserire testo in qualsiasi campo.
-- Con più di una cassaforte, il riempimento automatico si avvia sull'ultima cassaforte aperta e si può passare da una all'altra dalle relative schermate.
-- Assegnare un nome a una destinazione di backup: ogni scheda di backup indica dove viene eseguito il backup.
-- Un'esportazione KeePass si apre in KeePassXC anche quando un valore contiene un carattere di controllo.
-- Il testo attenuato della modalità scura è più leggibile e i menu a discesa seguono il tema scuro o chiaro selezionato.
-- La funzione Backup su cloud è di nuovo visibile in Impostazioni anche nelle versioni precedenti di iOS.
+- Gli accessi mostrano l'icona del sito e le carte quella del circuito, e si può assegnare a qualsiasi elemento un'icona personalizzata.
+- Accettare il rischio su un accesso debole, riutilizzato o violato che non può essere modificato fa sì che non venga più considerato a rischio.
+- L'aggiunta di una chiave di sicurezza non blocca più la cassaforte quando il blocco automatico è impostato su Immediato.
+- Lo sblocco con una delle diverse chiavi di sicurezza non fallisce più per una mancata corrispondenza.
+- La casella funziona in ogni cassaforte che ne è dotata.
+- Le casseforti di grandi dimensioni si sbloccano e salvano più velocemente.
+- Il metodo di input coreano e gli altri metodi funzionano nel campo di ricerca della cassaforte.
+- Varie correzioni e miglioramenti all'interfaccia.

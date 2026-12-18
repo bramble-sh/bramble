@@ -119,7 +119,7 @@ const yours = [
 ];
 
 const description = resolveGates(
-	`Bramble is a local-first password manager. It stores everything encrypted on your device. Its network use is limited to off-by-default features you control (a password breach check, peer-to-peer sync between your own devices, a mailbox that holds encrypted changes for devices that are never online together, encrypted backups to a storage provider you choose, and email aliases from a provider you already use), plus an update check in the desktop and mobile apps that you can turn off.`,
+	`Bramble is a local-first password manager. It stores everything encrypted on your device. Its network use is limited to off-by-default features you control (a password breach check, peer-to-peer sync between your own devices, a mailbox that holds encrypted changes for devices that are never online together, encrypted backups to a storage provider you choose, <Until commit="6c2f7e0b" on="chromium firefox">and </Until>email aliases from a provider you already use<Since commit="6c2f7e0b" on="chromium firefox">, and site icons in the browser extension</Since>), plus an update check in the desktop and mobile apps that you can turn off.`,
 	gateStatus,
 );
 // The policy changes when a release switches text that waits for it, so the date moves then.
@@ -142,8 +142,9 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		encrypted. Bramble makes network connections only for a few features that are off by
 		default and that you turn on yourself: a password breach check, peer-to-peer sync between your
 		own devices, a mailbox that holds encrypted changes for devices that are never online together,
-		encrypted backups to a storage provider you choose, and email aliases from a provider you
-		already use. The one exception is a check for updates in the desktop
+		encrypted backups to a storage provider you choose, <Until commit="6c2f7e0b" on="chromium firefox">and</Until> email aliases from a
+		provider you already use<Since commit="6c2f7e0b" on="chromium firefox">, and site icons in the browser extension</Since>. The one
+		exception is a check for updates in the desktop
 		and mobile apps; you can turn that off. None of these ever exposes your passwords or your
 		vault in a form that Bramble, a provider, or anyone else could read. The website, bramble.sh,
 		has no analytics, sets no cookies of its own (the card form on its donate page is Stripe's, and
@@ -262,9 +263,10 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 	<h2>Network connections, in full</h2>
 	<p>
 		The browser extension works entirely offline by default, and its updates come through the store
-		you installed it from. There are five features that make network connections, all
-		off until you turn them on: the password breach check, device sync, the mailbox, cloud
-		backups, and email aliases. The desktop and mobile apps add one more, on by default: a check for updates. They are
+		you installed it from. There are <Until commit="6c2f7e0b" on="chromium firefox">five</Until><Since commit="6c2f7e0b" on="chromium firefox">six</Since> features that
+		make network connections, all off until you turn them on: the password breach check, device
+		sync, the mailbox, cloud backups, <Until commit="6c2f7e0b" on="chromium firefox">and</Until> email
+		aliases<Since commit="6c2f7e0b" on="chromium firefox">, and site icons in the browser extension</Since>. The desktop and mobile apps add one more, on by default: a check for updates. They are
 		described next. Bramble makes no other network requests.
 	</p>
 
@@ -606,6 +608,38 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		</li>
 	</ul>
 
+	<Since commit="6c2f7e0b" on="chromium firefox">
+		<h2>Site icons (browser extension, optional)</h2>
+		<p>
+			Bramble has built-in icons for about 600 common sites. They ship inside the app, so showing
+			them sends nothing. For other sites, the browser extension can fetch the site's own icon. This
+			is off by default; you turn it on in Settings → General with "Fetch site icons".
+		</p>
+		<p>
+			When it is on, saving a login for a site without a built-in icon makes Bramble ask that site
+			for its icon. "Fetch for existing logins" does the same for the logins you already have.
+		</p>
+		<ul>
+			<li>
+				<strong>Who is asked.</strong> Only the login's own site, over HTTPS. No icon service or
+				proxy is involved, so no one else sees the list of sites you have logins for. Bramble
+				doesn't follow redirects to other sites, and skips sites given as an IP address or a local
+				network name.
+			</li>
+			<li>
+				<strong>What is sent.</strong> Ordinary web requests for the site's home page and its icon,
+				at most five per site, with no cookies. Nothing from your vault is included. Like any web
+				request, it shows your IP address to the site, which could guess from it that you have a
+				login there.
+			</li>
+			<li>
+				<strong>What is kept.</strong> Bramble checks the icon, shrinks and redraws it on your
+				device, then stores it in the login, encrypted with the rest of your vault. It syncs with
+				the login, so your other devices don't fetch it again.
+			</li>
+		</ul>
+	</Since>
+
 	<h2>Autofill</h2>
 	<p>
 		In the browser extension, Bramble's content script runs on web pages and looks at the structure
@@ -687,7 +721,10 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 
 	<h2>Browser extension permissions, in plain language</h2>
 	<ul>
-		<li>Access to websites: to detect login fields and offer autofill.</li>
+		<li>
+			Access to websites: to detect login fields and offer autofill.<Since commit="6c2f7e0b" on="chromium firefox">
+				If you turn on "Fetch site icons", also to fetch a site's icon.</Since>
+		</li>
 		<li>Storage: to keep your encrypted vault and preferences on your device.</li>
 		<li>Clipboard: to copy a password and clear it after a timeout.</li>
 		<li>

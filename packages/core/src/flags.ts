@@ -20,10 +20,6 @@ export interface Flags {
 	rotateVaultSecret: boolean;
 	/** Offer Identity entries: create, and import from other formats. See docs/identities.md. */
 	identityEntries: boolean;
-	/** Show entry icons: the built-in pack, card networks, the icon picker and Fetch site icons.
-	 * Off, every tile is the coloured letter, and a saved icon still syncs and survives an edit.
-	 * See docs/entry-icons.md. */
-	entryIcons: boolean;
 	/** A security key added once unlocks every device of the sync group, and Chrome adds security
 	 * keys under the shared rpID. Off, keys stay on the device that added them, as before, and
 	 * Chrome keeps its implicit rpID for new ones. See docs/security-key-sync.md. */

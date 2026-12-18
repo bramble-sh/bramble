@@ -14,6 +14,8 @@ import {
 	setWebauthnRpId,
 	type WebauthnBackend,
 } from "@core/vault/webauthn-ceremony";
+import { armFilePickGrace } from "../auto-lock";
+import { mobileCrypto } from "./crypto";
 import { onVaultStateChange } from "./vault-session";
 
 // The phones' webviews have no WebAuthn for security keys, so core's key ceremonies run through
@@ -54,10 +56,18 @@ async function call<T>(run: () => Promise<T>): Promise<T> {
 	}
 }
 
+/** iOS's sheet, and Android's USB permission prompt, take the app out of the foreground, which
+ * locked the vault under "Immediately" and ended the request with it (#387). Only while unlocked:
+ * a grace armed for an unlock would outlast it. */
+async function overTheApp<T>(run: () => Promise<T>): Promise<T> {
+	if (!(await mobileCrypto.isLocked())) armFilePickGrace();
+	return run();
+}
+
 export const mobileWebauthnBackend: WebauthnBackend = nativeWebauthnBackend(
 	{
-		create: (args) => call(() => Native.create(args)),
-		get: (args) => call(() => Native.get(args)),
+		create: (args) => overTheApp(() => call(() => Native.create(args))),
+		get: (args) => overTheApp(() => call(() => Native.get(args))),
 	},
 	"Bramble adds security keys only, with their PIN.",
 );

@@ -1,11 +1,13 @@
 ---
-version: 1.49.0
+version: 1.50.0
 ---
 
-Assegnare un nome alle destinazioni di backup, e il testo attenuato della modalità scura è più leggibile.
+Gli accessi mostrano l'icona del sito ed è possibile accettare il rischio per una password che non si può modificare.
 
-- Assegnare un nome a una destinazione di backup: ogni scheda di backup indica dove viene eseguito il backup.
-- Nel browser Search, il simbolo Bramble in un campo di accesso fa sbloccare nel popup della barra degli strumenti.
-- Un'esportazione KeePass si apre in KeePassXC anche quando un valore contiene un carattere di controllo.
-- Il testo attenuato della modalità scura è più leggibile e i menu a discesa seguono il tema scuro o chiaro selezionato.
-- Correzioni di sicurezza.
+- Gli accessi mostrano l'icona del sito e le carte quella del circuito, ed è possibile assegnare a qualsiasi elemento un'icona personalizzata.
+- L'opzione Recuperare le icone dei siti in Impostazioni recupera l'icona da un sito per cui Bramble non ne ha. È disattivata per impostazione predefinita.
+- Accettare il rischio per un accesso debole, riutilizzato o violato che non è possibile modificare: non verrà più considerato a rischio.
+- Il menu di riempimento automatico corrisponde all'aspetto chiaro o scuro della pagina e si apre centrato su un campo ampio.
+- Le casseforti di grandi dimensioni si sbloccano e si salvano più velocemente.
+- Il metodo di input coreano e gli altri metodi di input funzionano nella casella di ricerca della cassaforte.
+- Varie correzioni e miglioramenti all'interfaccia utente.

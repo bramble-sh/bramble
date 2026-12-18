@@ -1,14 +1,16 @@
 ---
-version: 0.27.0
+version: 0.28.0
 ---
 
-Quick Access no longer opens cut off, and adding a security key on Windows works again.
+Logins show their site's icon, and you can accept the risk on a password you can't change.
 
-- Quick Access no longer opens cut off at larger text sizes.
-- Give a backup destination a name, and each backup card says where it backs up to.
-- On Windows, adding a security key works again, in one dialog on recent versions, and the tray icon follows the taskbar's light or dark setting.
-- Waterfox links to the desktop app without Firefox installed.
-- Cloud backups shows in Settings again where it had gone missing.
-- A KeePass export opens in KeePassXC even when a value holds a control character.
-- Dark mode's dimmer text is easier to read, and dropdowns follow the Dark or Light theme you picked.
-- Security fixes.
+- Logins show their site's icon and cards their network's, and you can give any item its own icon.
+- Accept risk on a weak, reused or breached login you can't change, and it stops counting as at risk.
+- Unlock on open waits until Bramble's window has focus, so Windows Hello and Touch ID no longer pop up over other apps.
+- On a Mac, a Touch ID lockout no longer shows Touch ID as turned off.
+- Zen, Floorp and LibreWolf link to the desktop app without Firefox installed.
+- A self-hosted relay without TLS works, and the ICE servers address follows your relay unless you set it by hand.
+- The mailbox works in every vault that has one.
+- Large vaults unlock and save faster.
+- Korean and other input methods work in the vault search box.
+- Various fixes and UI improvements.

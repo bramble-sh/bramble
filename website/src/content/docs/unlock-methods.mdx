@@ -77,7 +77,7 @@ keywords:
   - Face ID stopped working
   - Touch ID not working
   - Too many failed attempts
-updatedDate: 2026-12-14
+updatedDate: 2026-12-17
 ---
 
 Every vault has a master password, and it unlocks your vault on any device. Each device can add a faster way in, and <Since commit="c579d420">an emergency code</Since><Until commit="c579d420">a recovery code</Until> gets you back in if you forget the password.
@@ -142,6 +142,7 @@ If Touch ID stops working, or Bramble says **Too many failed attempts. Unlock yo
 
 - **Allow passcode fallback** lets your Mac's login password unlock your vault too. It's off by default.<Since commit="2a11fa0e" on="desktop"> Turning it on asks for your master password.</Since>
 - On Windows, Windows Hello also accepts your Windows Hello PIN.
+- **Unlock on open** asks for Touch ID or Windows Hello as soon as Bramble opens.<Since commit="b8fa8237" on="desktop"> If Bramble locks while you're in another app, it asks when you come back to it.</Since>
 - Linux has no secure equivalent, so the desktop app on Linux unlocks with your master password.
 
 ## Security key

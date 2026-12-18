@@ -233,11 +233,11 @@ any other release that asked to publish is still going it does nothing, so the l
 drafts once for every such release published that week: "General updates" for what every platform
 got, then Desktop, Browser extensions and Mobile, merged by DeepSeek (without it each platform
 lists its own notes). The draft is in that run's summary, and the publish job waits for an approval
-in the `release-notes` environment. Approving it emails Buttondown subscribers and posts the same
-text on the blog (`src/content/blog/whats-new-<date>.md` in bramble-sh/website, the marketing
+in the `release-notes` environment. Approving it saves the email as a Buttondown draft, which you
+read and send from Buttondown, and posts the same text on the blog (`src/content/blog/whats-new-<date>.md` in bramble-sh/website, the marketing
 pages' repository, committed to its main by the release app, which deploys them). The post's `releases:` lists the tags it covers, which is where the
 apps' "Read more" lands (`/whats-new/<target>/<version>`, website/functions/whats-new). At most one email goes out every seven days, checked when drafting
-and again when publishing; hand-written emails count. iOS never takes part, since it publishes
+and again when publishing; hand-written emails count, and a draft counts once it is sent. iOS never takes part, since it publishes
 after App Store review. To draft again after rejecting one: `gh workflow run
 publish-release-notes.yml`.
 
@@ -247,8 +247,8 @@ run and weekly checks. It only reads GitHub releases and calls DeepSeek; nothing
 committed.
 
 Setup: environment `release-notes-draft` (no reviewer) holds `DEEPSEEK_API_KEY` and a read-only
-`BUTTONDOWN_API_KEY`; environment `release-notes` (required reviewer) holds the sending
-`BUTTONDOWN_API_KEY`, so it is out of reach until the approval.
+`BUTTONDOWN_API_KEY`; environment `release-notes` (required reviewer) holds a
+`BUTTONDOWN_API_KEY` that may write emails, so it is out of reach until the approval.
 
 ## Server images
 

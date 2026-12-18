@@ -11,37 +11,9 @@ desktop quick-access panel. Step 2 is built too: the `icon` field (`entry-icons/
 combine rule (rules version 2), and picking an icon from the tile beside the name (`entry-modes/icon.tsx`,
 `entry-icons/encode.ts`). Step 3 is dropped (see below). Step 4 is built in core and the
 extension; the desktop and mobile apps get it once their transports cap a reply's size and time.
-Since 2026-12-14 all of it is behind the `entryIcons` flag, built off: see "The flag" below.
-
-## The flag
-
-`entryIcons` in `packages/core/src/flags.json` turns the feature on. Off, which is how it builds:
-
-- Every tile is the coloured letter (`EntryTile`): the vault list, the entry screen, the overview,
-  the desktop quick-access panel.
-- The extension's autofill menu gets no icons (`menuIcon` in `background/autofill-index.ts`).
-- The edit form has no icon beside the name, and **Fetch site icons** isn't in Settings, so
-  nothing is fetched.
-
-What stays the same either way: the `icon` field, its combine rule and its golden vectors, the
-schema, and the form carrying a saved icon through an edit. An icon saved where the flag is on
-(iOS 1.35.0 build 219390450 has the feature without the flag) syncs and survives an edit on a
-device where it is off; it just isn't drawn.
-
-To try it, switch `entryIcons` on in the flags panel (Ctrl+Shift+Alt+F, Cmd+Shift+Option+F on a
-Mac). The extension's background follows the panel at once. The desktop quick-access panel is its
-own window and follows only the built value. The e2e specs turn it on with `enableEntryIcons`.
-
-Turning it on for a release, in the same commit or right after it:
-
-- `"entryIcons": true`, then drop the flag: its reads, the tests' `setOverride` calls and
-  `enableEntryIcons`.
-- Put back the help and privacy text that came out with the flag. It is in 9dcf29cdc:
-  `vault-security.mdx` (the icons send nothing; Fetch site icons is the exception),
-  `what-you-can-store.mdx` (picking an icon, Fetch site icons, their keywords) and
-  `privacy.astro` (the short version, "Network connections, in full", the "Site icons" section and
-  the permissions list). Gate it on the commit that turns the flag on, not on 92d187c9.
-- Add it to that release's notes.
+From 2026-12-14 to 2026-12-17 all of it waited behind an `entryIcons` flag, built off; the flag is
+gone and icons show in every app. A device on an older release keeps drawing the coloured letter,
+and an icon saved elsewhere still syncs to it and survives an edit there.
 
 ## Where an icon comes from
 

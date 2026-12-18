@@ -3,9 +3,8 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { KeyRound } from "lucide-react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../context/PlatformContext";
-import { clearOverrides, setOverride } from "../../dev-flags";
 import type { Target } from "../../flags";
 import { TEXT_SIZE_KEY } from "../display";
 import { DisplayProvider } from "../hooks/useDisplay";
@@ -443,8 +442,6 @@ describe("EntryRow without an edit action", () => {
 describe("EntryRow site icon", () => {
 	const tile = () =>
 		document.querySelector<HTMLElement>("[data-entry-row] [aria-hidden].icon-sized");
-	beforeEach(() => setOverride("entryIcons", true));
-	afterEach(clearOverrides);
 
 	it("shows the pack's icon for a known site", () => {
 		renderRow({ initials: "GI", site: "github.com" });

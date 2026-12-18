@@ -3,9 +3,8 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../../context/PlatformContext";
-import { clearOverrides, setOverride } from "../../../dev-flags";
 import type { EntryData } from "../../../hooks/useVault";
 import { EntryForm } from "./EntryForm";
 
@@ -121,8 +120,6 @@ describe("EntryForm: a card's brand", () => {
 
 describe("EntryForm: the entry's icon", () => {
 	const note = (icon?: unknown) => ({ type: "note", name: "Code", notes: "", icon }) as EntryData;
-	beforeEach(() => setOverride("entryIcons", true));
-	afterEach(clearOverrides);
 
 	async function save(initialEntry: EntryData, act: () => void | Promise<void> = () => {}) {
 		const onSave = vi.fn(async (_: EntryData) => {});
@@ -299,31 +296,5 @@ describe("EntryForm: the entry's icon", () => {
 			).toBeTruthy();
 			fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
 		});
-	});
-});
-
-// The entryIcons flag ships off: no picker, but an icon another device saved isn't lost to an edit.
-describe("EntryForm with the entryIcons flag off", () => {
-	it("offers no icon, and an edit keeps the one the entry has", async () => {
-		const icon = { source: "user", type: "image/png", data: "AAAA" };
-		const onSave = vi.fn(async (_: EntryData) => {});
-		render(
-			<I18nProvider i18n={i18n}>
-				<PlatformProvider platform={{ shell: {} } as unknown as Platform}>
-					<EntryForm
-						type="note"
-						initialEntry={{ type: "note", name: "Code", notes: "", icon } as EntryData}
-						submitLabel="Save note"
-						onBack={() => {}}
-						onSave={onSave}
-					/>
-				</PlatformProvider>
-			</I18nProvider>,
-		);
-		await act(async () => {});
-		expect(screen.queryByRole("button", { name: "Change icon" })).toBeNull();
-		fireEvent.click(screen.getByRole("button", { name: "Save note" }));
-		await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
-		expect(onSave.mock.calls[0]![0].icon).toEqual(icon);
 	});
 });

@@ -306,4 +306,72 @@ describe("a vault with more than one key", () => {
 		);
 		expect(state().isLocked).toBe(false);
 	});
+
+	// #387: iPhones with several keys failed every unlock with "verifier mismatch". A key takes one
+	// salt per request, and asked for several keys at once, iOS gave the answering key the request's
+	// shared salt rather than its own. Asked for that key alone, it gets its own.
+	describe("when the platform gives the answering key the wrong salt", () => {
+		const OTHER_CRED = new Uint8Array([8, 8, 8]);
+		const OTHER_SALT = 6;
+
+		function installSaltMixingKey() {
+			const get = vi.fn(async (req: { allow: { salt?: Uint8Array }[]; salt: Uint8Array }) => {
+				const salt = req.allow.length > 1 ? req.salt : (req.allow[0]?.salt ?? req.salt);
+				return { rawId: OTHER_CRED, prfFirst: new Uint8Array(32).fill(salt[0]!), uv: true };
+			});
+			setWebauthnBackend({ create: vi.fn(), get });
+			return get;
+		}
+
+		const twoKeys = () => {
+			extra.slots = [
+				{
+					kind: SLOT_KIND_WEBAUTHN,
+					slotId: OTHER_SLOT_ID,
+					credentialId: OTHER_CRED,
+					salt: new Uint8Array(LEN_HMAC_SECRET_SALT).fill(OTHER_SALT),
+					verifier: zeros(LEN_VERIFIER),
+					wrapIv: zeros(LEN_WRAP_IV),
+					wrappedVek: zeros(LEN_WRAPPED_VEK),
+				},
+			];
+		};
+
+		it("asks the key that answered once more, alone, and unlocks", async () => {
+			twoKeys();
+			const get = installSaltMixingKey();
+			const { actions, state } = await mountReady({
+				label: securityKey(true),
+				otherLabel: securityKey(true),
+				opens: new Uint8Array(32).fill(OTHER_SALT),
+			});
+
+			await act(() => actions().unlockWithWebauthnKey());
+
+			expect(state().isLocked).toBe(false);
+			expect(get).toHaveBeenCalledTimes(2);
+			expect(get).toHaveBeenLastCalledWith(
+				expect.objectContaining({
+					allow: [expect.objectContaining({ credentialId: OTHER_CRED })],
+					userVerification: "required",
+				}),
+			);
+		});
+
+		it("asks only once more, then reports the mismatch", async () => {
+			twoKeys();
+			const get = installSaltMixingKey();
+			const { actions, state } = await mountReady({
+				label: securityKey(true),
+				otherLabel: securityKey(true),
+				opens: WITHOUT_PIN,
+			});
+
+			await expect(act(() => actions().unlockWithWebauthnKey())).rejects.toThrow(
+				"Security-key unlock failed (verifier mismatch).",
+			);
+			expect(get).toHaveBeenCalledTimes(2);
+			expect(state().isLocked).toBe(true);
+		});
+	});
 });

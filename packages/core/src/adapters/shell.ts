@@ -193,7 +193,7 @@ export interface ShellAdapter {
 	 * "Active" is the OS's own notion (iOS didBecomeActive, Android onResume), which is later
 	 * than the webview painting and later than Capacitor's `resume` (willEnterForeground): iOS
 	 * refuses to present the biometric gate until it, with "Caller is not running foreground".
-	 * Absent on hosts with no app lifecycle (extension, desktop), where callers assume active.
+	 * On desktop, the window having focus. Absent where callers assume active (extension).
 	 */
 	onAppStateChange?(cb: (active: boolean) => void): () => void;
 	/** Open the current UI in a detached window so it doesn't dismiss on focus loss, closing the originating popup. `handoff` resumes the route + draft. */

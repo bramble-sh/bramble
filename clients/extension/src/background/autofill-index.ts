@@ -12,7 +12,6 @@ import type {
 type BrowserIndexEntry = Exclude<IndexEntry, { type: "unlock-key" }>;
 
 import { AliasError } from "@core/aliases";
-import { DEV_FLAGS_KEY, flagValue, hydrateOverrides } from "@core/dev-flags";
 import { builtinIcon, cardSite, type SiteIconVars, siteIconVars } from "@core/entry-icons/builtin";
 import { identityFillValues } from "@core/identity/fill-values";
 import { fullName } from "@core/identity/names";
@@ -421,20 +420,9 @@ function cardSecondary(entry: Extract<BrowserIndexEntry, { type: "card" }>): str
 	return [entry.brand, tail].filter(Boolean).join(" ");
 }
 
-// The flags panel's overrides reach the menu too: it reads entryIcons.
-void api.storage.local
-	.get(DEV_FLAGS_KEY)
-	.then((stored) => hydrateOverrides(stored[DEV_FLAGS_KEY]))
-	.catch(() => {});
-api.storage.onChanged.addListener((changes, area) => {
-	if (area === "local" && DEV_FLAGS_KEY in changes) {
-		hydrateOverrides(changes[DEV_FLAGS_KEY]?.newValue ?? {});
-	}
-});
-
 /** A row's built-in icon (docs/entry-icons.md), for a login's first site or a card's network. */
 function menuIcon(site: string | undefined): { icon: SiteIconVars } | Record<string, never> {
-	const icon = site && flagValue("entryIcons") ? builtinIcon(site) : null;
+	const icon = site ? builtinIcon(site) : null;
 	return icon ? { icon: siteIconVars(icon) } : {};
 }
 

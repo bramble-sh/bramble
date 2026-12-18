@@ -2,7 +2,6 @@ import type { Frame, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
 	createVault,
-	enableEntryIcons,
 	enableIdentities,
 	extensionSees,
 	lock,
@@ -321,7 +320,6 @@ test("shows a card's network icon, from a sheet the page can't load", async ({
 }) => {
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
-	await enableEntryIcons(popup);
 	await openPopup(popup, extensionId);
 	await seedExampleCard(popup);
 	await popup.close();

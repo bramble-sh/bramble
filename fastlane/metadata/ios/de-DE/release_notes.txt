@@ -1,11 +1,12 @@
 Neu in dieser Version:
 
-- Unter iOS 26.2 und neuer schlägt AutoFill bei Registrierungsformularen ein sicheres Passwort vor und speichert die Logins, mit denen Sie sich registrieren oder die Sie ändern. Unter iOS 18 und neuer kann es Text in beliebige Felder einfügen.
-- Bei mehr als einem Tresor startet AutoFill mit dem zuletzt geöffneten Tresor, und Sie können auf seinen Bildschirmen den Tresor wechseln.
-- Geben Sie einem Sicherungsziel einen Namen, und jede Sicherungskarte gibt an, wohin sie sichert.
-- Ein KeePass-Export lässt sich auch dann in KeePassXC öffnen, wenn ein Wert ein Steuerzeichen enthält.
-- Der dunklere Text im Dunkelmodus ist besser lesbar, und Dropdowns übernehmen das von Ihnen gewählte dunkle oder helle Theme.
-- Cloud-Backups werden in den Einstellungen auf älteren iOS-Versionen wieder angezeigt.
-- Auf dem iPhone Duo füllt Bramble jetzt den Bildschirm aus, zusammengeklappt oder aufgeklappt. Aufgeklappt werden Ihre Liste und der geöffnete Eintrag nebeneinander angezeigt.
+- Logins zeigen das Symbol ihrer Website und Karten das Symbol ihres Netzwerks, und Sie können jedem Element ein eigenes Symbol geben.
+- Sie können das Risiko bei einem schwachen, wiederverwendeten oder kompromittierten Login akzeptieren, den Sie nicht ändern können; er zählt dann nicht mehr als gefährdet.
+- Das Hinzufügen eines Sicherheitsschlüssels sperrt den Tresor nicht mehr, wenn die automatische Sperre auf „Sofort“ eingestellt ist.
+- Das Entsperren mit einem von mehreren Sicherheitsschlüsseln schlägt nicht mehr aufgrund einer Nichtübereinstimmung fehl.
+- Das Postfach funktioniert in jedem Tresor, der eines hat.
+- Große Tresore lassen sich schneller entsperren und speichern.
+- Koreanische und andere Eingabemethoden funktionieren im Tresor-Suchfeld.
+- Verschiedene Fehlerbehebungen und Verbesserungen der Benutzeroberfläche.
 
 Kein Konto erforderlich, und alles, was Ihr Gerät verlässt, ist Ende-zu-Ende-verschlüsselt.

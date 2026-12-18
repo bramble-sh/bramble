@@ -7,6 +7,7 @@ import { desktopDeviceLabel } from "@core/util/device-label";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { onSyncEvent, onSyncStatus } from "../sync/bus";
 import {
 	signRoster,
@@ -116,6 +117,25 @@ export const desktopShell: ShellAdapter = {
 	popOut: async () => {},
 	consumeHandoff: async () => null,
 	isDetached: () => false,
+
+	// "Active" is the window having focus. A window behind other apps still paints, so an
+	// auto-lock there put Windows Hello or Touch ID up over whatever the user was doing (#382).
+	onAppStateChange(cb) {
+		const window = getCurrentWindow();
+		let changed = false;
+		let stopped = false;
+		void window.isFocused().then((focused) => {
+			if (!changed && !stopped) cb(focused);
+		});
+		const off = window.onFocusChanged(({ payload }) => {
+			changed = true;
+			if (!stopped) cb(payload);
+		});
+		return () => {
+			stopped = true;
+			void off.then((stop) => stop());
+		};
+	},
 
 	// Updating the app itself. Only the desktop has this: a store-distributed extension is
 	// updated by the store. See ./updates.

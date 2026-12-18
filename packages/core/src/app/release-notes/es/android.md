@@ -1,10 +1,14 @@
 ---
-version: 0.40.0
+version: 0.41.0
 ---
 
-El autorrelleno le permite cambiar de caja fuerte.
+Los inicios de sesión muestran el icono de su sitio y puede aceptar el riesgo en una contraseña que no puede cambiar.
 
-- Con más de una caja fuerte, el autorrelleno se inicia en la última caja fuerte que abrió y puede cambiar desde sus pantallas.
-- Dé un nombre al destino de la copia de seguridad y cada tarjeta de copia de seguridad indica dónde se realiza la copia.
-- Una exportación de KeePass se abre en KeePassXC incluso cuando un valor contiene un carácter de control.
-- El texto más tenue del modo oscuro es más fácil de leer y los menús desplegables siguen el tema oscuro o claro que eligió.
+- Los inicios de sesión muestran el icono de su sitio y las tarjetas el de su red, y puede asignar a cualquier elemento su propio icono.
+- Acepte el riesgo en un inicio de sesión débil, reutilizado o filtrado que no puede cambiar y dejará de contarse como en riesgo.
+- Bramble ya no se cierra inesperadamente al iniciarse en teléfonos con páginas de memoria de 16 KB.
+- Añadir una llave de seguridad ya no bloquea la caja fuerte cuando el bloqueo automático está configurado como Inmediato.
+- El buzón funciona en todas las cajas fuertes que lo tienen.
+- Las cajas fuertes grandes se desbloquean y guardan más rápido.
+- El coreano y otros métodos de entrada funcionan en el cuadro de búsqueda de la caja fuerte.
+- Diversas correcciones y mejoras de la interfaz.

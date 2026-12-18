@@ -33,7 +33,7 @@ test("picks a built-in icon in the popup, which sends uploads to the window", as
 	context,
 	extensionId,
 }) => {
-	const popup = await openExampleLogin(context, extensionId, { entryIcons: true });
+	const popup = await openExampleLogin(context, extensionId);
 	await popup.setViewportSize(POPUP_SIZE);
 	await setIcon(popup, async (dialog) => {
 		// The attached popup closes under a file picker.
@@ -79,7 +79,7 @@ test("uploads an image, keeps it through a lock, and goes back to automatic", as
 	context,
 	extensionId,
 }) => {
-	const popup = await openExampleLogin(context, extensionId, { detached: true, entryIcons: true });
+	const popup = await openExampleLogin(context, extensionId, { detached: true });
 	await setIcon(popup, async (dialog) => {
 		expect(await axeViolations(popup)).toEqual([]);
 		// An SVG with no size of its own: it is drawn, and only the pixels are kept.
@@ -112,7 +112,7 @@ test("uploads an image, keeps it through a lock, and goes back to automatic", as
 });
 
 test("takes an image dropped on the box", async ({ context, extensionId }) => {
-	const popup = await openExampleLogin(context, extensionId, { detached: true, entryIcons: true });
+	const popup = await openExampleLogin(context, extensionId, { detached: true });
 	await setIcon(popup, async (dialog) => {
 		const files = await popup.evaluateHandle((svg) => {
 			const data = new DataTransfer();
@@ -129,7 +129,7 @@ test("takes an image dropped on the box", async ({ context, extensionId }) => {
 });
 
 test("says so when a file isn't an image", async ({ context, extensionId }) => {
-	const popup = await openExampleLogin(context, extensionId, { detached: true, entryIcons: true });
+	const popup = await openExampleLogin(context, extensionId, { detached: true });
 	await popup.getByRole("button", { name: "Edit entry" }).click();
 	await popup.getByRole("button", { name: "Change icon" }).click();
 	const dialog = popup.getByRole("dialog");

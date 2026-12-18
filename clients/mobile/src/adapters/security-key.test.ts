@@ -13,10 +13,13 @@ const h = vi.hoisted(() => ({
 	rejects: {} as Record<string, unknown>,
 	status: null as ((s: SecurityKeyStatus) => void) | null,
 	onState: null as ((locked: boolean) => void) | null,
+	locked: false,
+	order: [] as string[],
 }));
 
 const call = (method: string) => async (args?: unknown) => {
 	h.calls.push({ method, args });
+	h.order.push(method);
 	if (method in h.rejects) throw h.rejects[method];
 	return h.replies[method];
 };
@@ -40,6 +43,10 @@ vi.mock("./vault-session", () => ({
 		return () => {};
 	},
 }));
+vi.mock("./crypto", () => ({ mobileCrypto: { isLocked: async () => h.locked } }));
+vi.mock("../auto-lock", () => ({
+	armFilePickGrace: () => h.order.push("grace"),
+}));
 
 const { mobileWebauthnBackend, installSecurityKeys } = await import("./security-key");
 
@@ -59,7 +66,18 @@ beforeEach(() => {
 	h.rejects = {};
 	h.status = null;
 	h.onState = null;
+	h.locked = false;
+	h.order = [];
 });
+
+const addKey = () =>
+	mobileWebauthnBackend.create({
+		rpId: UNLOCK_RP_ID,
+		userName: "YubiKey",
+		userId: new Uint8Array([1]),
+		salt: new Uint8Array([2]),
+		selection: { residentKey: "discouraged", userVerification: "required" },
+	});
 
 describe("mobileWebauthnBackend", () => {
 	it("adds a key through the plugin and returns bytes", async () => {
@@ -134,6 +152,30 @@ describe("mobileWebauthnBackend", () => {
 		});
 		await expect(made).rejects.toThrow();
 		expect(h.calls).toEqual([]);
+	});
+
+	// #387: iOS's sheet (and Android's USB permission prompt) takes the app out of the
+	// foreground, and "Immediately" locked the vault, which ended the request mid-add.
+	describe("auto-lock while a key's sheet is up (#387)", () => {
+		it("keeps an unlocked vault open through adding a key", async () => {
+			h.replies.create = { rawIdB64: b64([9]), prfEnabled: true, prfFirstB64: null, uv: true };
+			await addKey();
+			expect(h.order).toEqual(["grace", "create"]);
+		});
+
+		it("and through a key read while unlocked (re-auth, the add's second tap)", async () => {
+			h.replies.get = { rawIdB64: b64([1]), prfFirstB64: b64([3]), uv: true };
+			await readKey();
+			expect(h.order).toEqual(["grace", "get"]);
+		});
+
+		// A grace armed for an unlock would outlast it: the next trip out would not lock.
+		it("arms nothing for an unlock", async () => {
+			h.locked = true;
+			h.replies.get = { rawIdB64: b64([1]), prfFirstB64: b64([3]), uv: true };
+			await readKey();
+			expect(h.order).toEqual(["get"]);
+		});
 	});
 });
 

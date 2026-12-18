@@ -1,7 +1,8 @@
 name: Publish release notes
 
 # Publishes a batch of releases' notes once: one Buttondown email to subscribers, at most one a
-# week, and the same text as a post on the website's blog, both only after an approval
+# week, saved as a Buttondown draft to send from there, and the same text as a post on the
+# website's blog, both only after an approval
 # (scripts/publish-release-notes.ts has the rules). Runs whenever a release run finishes; only
 # runs dispatched with `publish_release_notes: true`
 # (`pnpm release <target> <version> --publish-release-notes`) take part, which their "Publish
@@ -10,10 +11,10 @@ name: Publish release notes
 # `release-notes` environment. Dispatch by hand to draft again, after a rejected draft or a failed
 # publish.
 #
-# Secrets, each in its own environment so the sending key is only reachable after the approval:
+# Secrets, each in its own environment so the writing key is only reachable after the approval:
 # - release-notes-draft (no reviewer): BUTTONDOWN_API_KEY with read-only email access,
 #   DEEPSEEK_API_KEY
-# - release-notes (required reviewer): BUTTONDOWN_API_KEY with email write and sending access
+# - release-notes (required reviewer): BUTTONDOWN_API_KEY with email write access
 # The blog post is committed to bramble-sh/website, the marketing pages' repository, by the release
 # app (RELEASE_APP_ID, RELEASE_APP_PRIVATE_KEY); that push deploys the blog (docs/website-split.md).
 
@@ -26,7 +27,9 @@ on:
 permissions: {}
 
 # One at a time, so two releases finishing together cannot both draft. A run waiting for the
-# approval holds the line; whatever queues behind it finds the email sent and stops.
+# approval holds the line. Once the email is sent, whatever queues behind it finds that and stops;
+# while it is still a Buttondown draft, a run behind it drafts again, and its publish finds the post
+# and the draft already there.
 concurrency:
   group: publish-release-notes
   cancel-in-progress: false
@@ -96,7 +99,7 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           owner: bramble-sh
           repositories: website
-      - name: Post to the blog, then email, unless an email went out since the draft
+      - name: Post to the blog, then save the email as a Buttondown draft, unless an email went out since
         env:
           BUTTONDOWN_API_KEY: ${{ secrets.BUTTONDOWN_API_KEY }}
           BRAMBLE_COMMIT_TOKEN: ${{ steps.commit-token.outputs.token }}

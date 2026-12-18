@@ -1,14 +1,16 @@
 ---
-version: 0.27.0
+version: 0.28.0
 ---
 
-Der Schnellzugriff öffnet nicht mehr abgeschnitten, und unter Windows funktioniert das Hinzufügen eines Sicherheitsschlüssels wieder.
+Logins zeigen das Symbol ihrer Website, und Sie können das Risiko bei einem Passwort akzeptieren, das Sie nicht ändern können.
 
-- Der Schnellzugriff öffnet bei größeren Textgrößen nicht mehr abgeschnitten.
-- Geben Sie einem Backup-Ziel einen Namen, und jede Backup-Karte zeigt das Sicherungsziel an.
-- Unter Windows funktioniert das Hinzufügen eines Sicherheitsschlüssels wieder, auf neueren Versionen in einem einzigen Dialog, und das Infobereichssymbol richtet sich nach der hellen oder dunklen Einstellung der Taskleiste.
-- Waterfox verbindet sich mit der Desktop-App, ohne dass Firefox installiert ist.
-- Der Eintrag „Cloud-Backups“ wird in den Einstellungen wieder angezeigt, wo er zuvor fehlte.
-- Ein KeePass-Export lässt sich auch dann in KeePassXC öffnen, wenn ein Wert ein Steuerzeichen enthält.
-- Der gedimmte Text im Dunkelmodus ist besser lesbar, und Dropdown-Menüs folgen dem von Ihnen gewählten dunklen oder hellen Design.
-- Sicherheitskorrekturen.
+- Logins zeigen das Symbol ihrer Website und Karten das Symbol ihres Netzwerks, und Sie können jedem Eintrag ein eigenes Symbol geben.
+- Akzeptieren Sie das Risiko bei einem schwachen, wiederverwendeten oder kompromittierten Login, den Sie nicht ändern können, und er zählt nicht mehr als gefährdet.
+- „Beim Öffnen entsperren“ wartet, bis das Bramble-Fenster den Fokus hat, sodass Windows Hello und Touch ID nicht mehr über anderen Apps erscheinen.
+- Auf einem Mac zeigt eine Touch-ID-Sperre Touch ID nicht mehr als deaktiviert an.
+- Zen, Floorp und LibreWolf verknüpfen sich mit der Desktop-App, ohne dass Firefox installiert ist.
+- Ein selbst gehostetes Relay ohne TLS funktioniert, und die ICE-Server-Adresse folgt Ihrem Relay, es sei denn, Sie legen sie manuell fest.
+- Das Postfach funktioniert in jedem Tresor, der eines hat.
+- Große Tresore lassen sich schneller entsperren und speichern.
+- Koreanische und andere Eingabemethoden funktionieren im Suchfeld des Tresors.
+- Verschiedene Fehlerbehebungen und UI-Verbesserungen.

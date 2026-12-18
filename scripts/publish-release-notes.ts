@@ -3,7 +3,8 @@
 // pnpm release-notes:preview [tag...]   (read-only: prints what would be published)
 //
 // Publishes a batch of releases' notes once, read by a person first: one Buttondown email to
-// subscribers, at most one every seven days, and the same text as a blog post on the website.
+// subscribers, at most one every seven days, and the same text as a blog post on the website. The
+// email is saved as a Buttondown draft, which a person sends from Buttondown.
 // .github/workflows/publish-release-notes.yml runs `draft` whenever a release run finishes; only
 // runs dispatched with `--publish-release-notes` take part. Those run a no-op job, "Publish release
 // notes", that is skipped otherwise: the API does not show a run's inputs, but it does show its
@@ -19,9 +20,9 @@
 //
 // The draft goes to the run summary. `publish` runs only after an approval in the `release-notes`
 // environment, checks the week again, commits the text as a blog post (through the release app,
-// which may commit to main; the push deploys the site), then sends the email.
+// which may commit to main; the push deploys the site), then saves the email as a draft.
 //
-// Env: GH_TOKEN, GITHUB_REPOSITORY, BUTTONDOWN_API_KEY (read-only for draft, sending for publish),
+// Env: GH_TOKEN, GITHUB_REPOSITORY, BUTTONDOWN_API_KEY (read-only for draft, write for publish),
 // DEEPSEEK_API_KEY (draft, optional), BRAMBLE_COMMIT_TOKEN (publish), GITHUB_STEP_SUMMARY,
 // GITHUB_OUTPUT.
 
@@ -473,8 +474,9 @@ async function draft(out: string): Promise<void> {
 	if (summary)
 		appendFileSync(
 			summary,
-			`# ${email.subject}\n\nApprove the publish job to email this to every subscriber and ` +
-				`publish it as a blog post at ${url}.\n\n---\n\n${email.body}`,
+			`# ${email.subject}\n\nApprove the publish job to save this as a Buttondown draft, which ` +
+				`you send to subscribers from Buttondown, and publish it as a blog post at ${url}.` +
+				`\n\n---\n\n${email.body}`,
 		);
 	const output = process.env.GITHUB_OUTPUT;
 	if (output) appendFileSync(output, "ready=true\n");
@@ -528,20 +530,26 @@ async function publish(file: string): Promise<void> {
 		throw new Error(
 			`"${blocker.subject}" went out after this was drafted; not publishing a second`,
 		);
-	// The post first: a re-run after a failed send finds it there and goes straight to the email.
+	// The post first: a re-run after a failed save finds it there and goes straight to the email.
 	publishPost(email.post, email.subject);
+	// A draft, sent by hand from Buttondown; a re-run finds the one it saved and stops there.
+	const drafts = (await buttondown("/emails?status=draft&excluded_fields=body")) as {
+		results: Email[];
+	};
+	if (drafts.results.some((d) => d.subject === email.subject)) {
+		notice(`"${email.subject}" is already a Buttondown draft; send it from Buttondown`);
+		return;
+	}
 	await buttondown("/emails", {
 		method: "POST",
-		// Buttondown refuses an API key's first send without it.
-		headers: { "X-Buttondown-Live-Dangerously": "true" },
 		body: JSON.stringify({
 			subject: email.subject,
 			body: email.body,
-			status: "about_to_send",
+			status: "draft",
 			metadata: { bramble_release_tags: email.tags },
 		}),
 	});
-	notice(`Emailed subscribers "${email.subject}"`);
+	notice(`Saved "${email.subject}" as a Buttondown draft; send it from Buttondown`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

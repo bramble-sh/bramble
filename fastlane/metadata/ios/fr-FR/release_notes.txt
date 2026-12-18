@@ -1,11 +1,12 @@
-Quoi de neuf dans cette version :
+Nouveautés de cette version :
 
-- Sur iOS 26.2 et versions ultérieures, AutoFill suggère un mot de passe fort dans les formulaires d'inscription et enregistre les identifiants que vous créez ou modifiez. Sur iOS 18 et versions ultérieures, il peut insérer du texte dans n'importe quel champ.
-- Avec plusieurs coffres, AutoFill s'ouvre sur le coffre que vous avez ouvert en dernier, et vous pouvez en changer depuis ses écrans.
-- Donnez un nom à une destination de sauvegarde, et chaque carte de sauvegarde indique où elle sauvegarde.
-- Un export KeePass s'ouvre dans KeePassXC même lorsqu'une valeur contient un caractère de contrôle.
-- Le texte atténué du mode sombre est plus lisible, et les menus déroulants suivent le thème Sombre ou Clair que vous avez choisi.
-- La section Sauvegardes dans le cloud s’affiche de nouveau dans Réglages sur les versions antérieures d’iOS.
-- Sur iPhone Duo, Bramble occupe désormais tout l’écran, plié ou déplié. Une fois déplié, votre liste et l’élément ouvert s’affichent côte à côte.
+- Les identifiants affichent l’icône de leur site et les cartes affichent celle de leur réseau, et vous pouvez attribuer sa propre icône à n’importe quel élément.
+- Acceptez le risque pour un identifiant faible, réutilisé ou compromis que vous ne pouvez pas modifier ; il n’est plus considéré comme à risque.
+- L’ajout d’une clé de sécurité ne verrouille plus le coffre-fort lorsque le verrouillage automatique est réglé sur Immédiat.
+- Le déverrouillage avec l’une de plusieurs clés de sécurité n’échoue plus en raison d’une non-correspondance.
+- La boîte aux lettres fonctionne dans chaque coffre-fort qui en possède une.
+- Les coffres-forts volumineux se déverrouillent et s’enregistrent plus rapidement.
+- La saisie coréenne et les autres méthodes de saisie fonctionnent dans le champ de recherche du coffre-fort.
+- Divers correctifs et améliorations de l’interface.
 
-Aucun compte n’est requis, et tout ce qui quitte votre appareil est chiffré de bout en bout.
+Aucun compte n’est nécessaire, et tout ce qui quitte votre appareil est chiffré de bout en bout.

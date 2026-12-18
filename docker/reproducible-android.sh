@@ -59,7 +59,14 @@ rustup target add wasm32-unknown-unknown aarch64-linux-android armv7-linux-andro
 
 rm -rf /work/src && cp -a /src /work/src && cd /work/src
 pnpm install --frozen-lockfile >/dev/null
-# buildAndroidUnsigned in scripts/release.ts.
+# buildAndroidUnsigned in scripts/release.ts. Tags up to 0.40.0 have no install-wasm-bindgen.sh and
+# shipped with the prebuilt one wasm-pack downloads, so ours stays out of CARGO_HOME, which is kept
+# between runs, and off their PATH.
+if [ -f scripts/install-wasm-bindgen.sh ]; then
+	export CARGO_INSTALL_ROOT=/cache/wasm-bindgen
+	export PATH="$CARGO_INSTALL_ROOT/bin:$PATH"
+	bash scripts/install-wasm-bindgen.sh
+fi
 pnpm run core:build
 pnpm run ffi:build:android
 pnpm --filter @vault/platform-mobile exec cap sync android

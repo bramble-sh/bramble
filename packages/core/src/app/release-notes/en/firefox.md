@@ -1,11 +1,13 @@
 ---
-version: 1.46.0
+version: 1.47.0
 ---
 
-Name your backup destinations, and dark mode's dimmer text is easier to read.
+Logins show their site's icon, and you can accept the risk on a password you can't change.
 
-- Give a backup destination a name, and each backup card says where it backs up to.
-- If Firefox won't let Bramble register a security key, Bramble now says which Firefox setting to change.
-- A KeePass export opens in KeePassXC even when a value holds a control character.
-- Dark mode's dimmer text is easier to read, and dropdowns follow the Dark or Light theme you picked.
-- Security fixes.
+- Logins show their site's icon and cards their network's, and you can give any item its own icon.
+- Fetch site icons in Settings gets the icon from a site Bramble has none for. It's off by default.
+- Accept risk on a weak, reused or breached login you can't change, and it stops counting as at risk.
+- The autofill menu matches the page's light or dark look, and opens centred on a wide field.
+- Large vaults unlock and save faster.
+- Korean and other input methods work in the vault search box.
+- Various fixes and UI improvements.

@@ -796,6 +796,7 @@ function buildAndroidUnsigned(versionCode: number, java21: string): void {
 	// Stale-output guard: assembleRelease writing nothing (skipped task, wrong variant) would
 	// otherwise leave the previous run's apk in place and sign that instead.
 	rmSync(ANDROID_UNSIGNED, { force: true });
+	run("bash scripts/install-wasm-bindgen.sh");
 	run("pnpm run core:build");
 	run("pnpm run ffi:build:android");
 	run("pnpm --filter @vault/platform-mobile exec cap sync android");

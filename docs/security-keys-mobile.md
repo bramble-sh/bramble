@@ -143,7 +143,9 @@ as the desktop module (section 5 there), so the screens and core stay shared:
 - Errors: `NotAllowedError` for a cancel or timeout, `PinWrong` with `attemptsLeft`,
   `PinAuthBlocked`, `PinBlocked`, `PinNotSet`, `PinPolicy`, `AlreadyAdded`.
 
-A lock mid-request cancels it, as on desktop.
+A lock mid-request cancels it, as on desktop. The sheet itself must not cause one: iOS's sheet and
+Android's USB permission prompt take the app out of the foreground, which "Immediately" took for
+leaving, so a request made while unlocked arms the same one-trip grace as a file picker (#387).
 
 ### 3. iOS
 

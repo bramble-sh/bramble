@@ -1,11 +1,12 @@
-Novità di questa versione:
+Novità in questa versione:
 
-- Su iOS 26.2 e versioni successive, la Compilazione automatica suggerisce una password sicura nei moduli di registrazione e salva le credenziali create al momento della registrazione o modificate. Su iOS 18 e versioni successive può inserire testo in qualsiasi campo.
-- Con più di una cassaforte, la Compilazione automatica si avvia sull'ultima cassaforte aperta ed è possibile cambiare cassaforte dalle relative schermate.
-- È possibile assegnare un nome a una destinazione di backup e ogni scheda di backup indica dove viene eseguito il backup.
-- Un'esportazione KeePass si apre in KeePassXC anche quando un valore contiene un carattere di controllo.
-- Nella modalità scura, il testo attenuato è più leggibile e i menu a discesa seguono il tema scuro o chiaro scelto.
-- La voce Backup su cloud è di nuovo visibile in Impostazioni sulle versioni precedenti di iOS.
-- Su iPhone Duo, Bramble ora riempie lo schermo, piegato o aperto. Da aperto, l'elenco e l'elemento aperto sono affiancati.
+- Gli accessi mostrano l’icona del sito e le carte quella del proprio circuito; è possibile assegnare un’icona personalizzata a qualsiasi elemento.
+- Accettare il rischio per un accesso debole, riutilizzato o violato che non è possibile modificare: non viene più conteggiato come a rischio.
+- L’aggiunta di una chiave di sicurezza non blocca più la cassaforte quando il blocco automatico è impostato su Immediato.
+- Lo sblocco con una qualsiasi delle diverse chiavi di sicurezza non fallisce più a causa di una mancata corrispondenza.
+- La casella funziona in ogni cassaforte che ne è dotata.
+- Le casseforti di grandi dimensioni si sbloccano e vengono salvate più rapidamente.
+- Il metodo di input coreano e altri metodi di input funzionano nel campo di ricerca della cassaforte.
+- Varie correzioni e miglioramenti all’interfaccia.
 
-Non è necessario alcun account e tutto ciò che lascia il dispositivo è crittografato end-to-end.
+Non è necessario alcun account: tutto ciò che lascia il dispositivo è crittografato end-to-end.
