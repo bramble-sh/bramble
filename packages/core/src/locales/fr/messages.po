@@ -97,10 +97,27 @@ msgstr "{0, plural, one {# icône} other {# icônes}}"
 msgid "{0, plural, one {# item in this backup can't be read, so it's left out.} other {# items in this backup can't be read, so they're left out.}}"
 msgstr "{0, plural, one {# élément dans cette sauvegarde ne peut pas être lu, il est donc omis.} other {# éléments dans cette sauvegarde ne peuvent pas être lus, ils sont donc omis.}}"
 
+#. placeholder {0}: run.newCount
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "{0, plural, one {# new risk since this review started} other {# new risks since this review started}}"
+msgstr "{0, plural, one {# nouveau risque depuis le début de la vérification} other {# nouveaux risques depuis le début de la vérification}}"
+
+#. placeholder {0}: report.members.size
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+msgid "{0, plural, one {# password group} other {# password groups}}"
+msgstr "{0, plural, one {# groupe de mots de passe} other {# groupes de mots de passe}}"
+
 #. placeholder {0}: ids.length
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 #~ msgid "{0, plural, one {# selected entry goes into the file.} other {# selected entries go into the file.}}"
 #~ msgstr "{0, plural, one {# entrée sélectionnée sera exportée dans le fichier.} other {# entrées sélectionnées seront exportées dans le fichier.}}"
+
+#. placeholder {0}: count - 1
+#. placeholder {0}: count - 2
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+#: packages/core/src/app/screens/VaultHealth/Findings.tsx
+msgid "{0, plural, one {+# more} other {+# more}}"
+msgstr "{0, plural, one {+# autre} other {+# autres}}"
 
 #. placeholder {0}: decisions.length
 #: packages/core/src/app/bulk-actions/accept-risk.tsx
@@ -111,6 +128,11 @@ msgstr "{0, plural, one {Accepter le risque pour # identifiant ?} other {Accepte
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{0, plural, one {Add # attachment} other {Add # attachments}}"
 msgstr "{0, plural, one {Ajouter # pièce jointe} other {Ajouter # pièces jointes}}"
+
+#. placeholder {0}: members.length - 1
+#: packages/core/src/app/screens/VaultHealth/Findings.tsx
+msgid "{0, plural, one {Also used by # other login} other {Also used by # other logins}}"
+msgstr "{0, plural, one {Aussi utilisé pour # autre identifiant} other {Aussi utilisé pour # autres identifiants}}"
 
 #. placeholder {0}: ids.length
 #: packages/core/src/app/bulk-actions/delete.tsx
@@ -126,6 +148,11 @@ msgstr "{0, plural, one {Récupération d’une icône pour # identifiant.} othe
 #: packages/core/src/app/components/backup-blocked.tsx
 msgid "{0, plural, one {Not backed up: # attachment isn't on this device yet. Backups resume once it arrives.} other {Not backed up: # attachments aren't on this device yet. Backups resume once they arrive.}}"
 msgstr "{0, plural, one {Non sauvegardée : # pièce jointe n’est pas encore sur cet appareil. Les sauvegardes reprendront à son arrivée.} other {Non sauvegardées : # pièces jointes ne sont pas encore sur cet appareil. Les sauvegardes reprendront à leur arrivée.}}"
+
+#. placeholder {0}: target.ids.length
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+msgid "{0, plural, one {Stop warning that # login reuses this password.} other {Stop warning that these # logins reuse this password.}}"
+msgstr "{0, plural, one {Ne plus avertir que # identifiant réutilise ce mot de passe.} other {Ne plus avertir que ces # identifiants réutilisent ce mot de passe.}}"
 
 #. placeholder {0}: outcome.unstorable
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -200,6 +227,10 @@ msgstr "Code d'urgence {appName}"
 #~ msgid "{appName} recovery code"
 #~ msgstr "Code de récupération {appName}"
 
+#: packages/core/src/app/routes/VaultHealthRoute.tsx
+msgid "{atRisk, plural, one {# at risk} other {# at risk}}"
+msgstr "{atRisk, plural, one {# à risque} other {# à risque}}"
+
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
 #: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
 msgid "{atRisk} at risk"
@@ -269,6 +300,10 @@ msgstr "{conflicted, plural, one {# de ces entrées est en conflit de synchronis
 #~ msgid "{conflicted} entries have a sync conflict. Only the version shown came across."
 #~ msgstr "{conflicted} entrées présentent un conflit de synchronisation. Seule la version affichée a été transférée."
 
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+msgid "{count, plural, one {# accepted} other {# accepted}}"
+msgstr "{count, plural, one {# accepté} other {# acceptés}}"
+
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "{count, plural, one {# browser} other {# browsers}}"
 msgstr "{count, plural, one {# navigateur} other {# navigateurs}}"
@@ -282,9 +317,28 @@ msgstr "{count, plural, one {# appareil} other {# appareils}}"
 msgid "{count, plural, one {# item} other {# items}}"
 msgstr "{count, plural, one {# élément} other {# éléments}}"
 
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+msgid "{count, plural, one {# login shares a password} other {# logins share a password}}"
+msgstr "{count, plural, one {# identifiant partage un mot de passe} other {# identifiants partagent un mot de passe}}"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "{count, plural, one {# login still at risk} other {# logins still at risk}}"
+msgstr "{count, plural, one {# identifiant encore à risque} other {# identifiants encore à risque}}"
+
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
+msgid "{count, plural, one {# login} other {# logins}}"
+msgstr "{count, plural, one {# identifiant} other {# identifiants}}"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {# sélectionné} other {# sélectionnés}}"
+
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+msgid "{count, plural, one {# unsecured website} other {# unsecured websites}}"
+msgstr "{count, plural, one {# site non sécurisé} other {# sites non sécurisés}}"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
@@ -319,6 +373,10 @@ msgstr "{count} autres identifiants utilisent ce mot de passe"
 msgid "{days, plural, one {Ends in # day} other {Ends in # days}}"
 msgstr "{days, plural, one {Se termine dans # jour} other {Se termine dans # jours}}"
 
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "{done} of {total}"
+msgstr "{done} sur {total}"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{duplicates} more are already in your vault."
 msgstr "{duplicates} autres sont déjà dans votre coffre."
@@ -334,6 +392,10 @@ msgstr "{from} l’a. Arrive ensuite."
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "{from} has it. Trying again shortly."
 msgstr "{from} l’a. Nouvelle tentative bientôt."
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "{groups, plural, one {# group} other {# groups}}"
+msgstr "{groups, plural, one {# groupe} other {# groupes}}"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "{held, plural, one {# entry looked like one the desktop's vault already has, so it stayed in the old vault.} other {# entries looked like ones the desktop's vault already has, so they stayed in the old vault.}}"
@@ -384,6 +446,10 @@ msgstr "{importedFiles, plural, one {# pièce jointe les accompagnait.} other {#
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {Added # attachment} other {Added # attachments}}"
 msgstr "{importedFiles, plural, one {# pièce jointe ajoutée} other {# pièces jointes ajoutées}}"
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "{itemCount, plural, one {# item} other {# items}}"
+msgstr "{itemCount, plural, one {# élément} other {# éléments}}"
 
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
 msgid "{label} is waiting to sync with this device"
@@ -457,6 +523,10 @@ msgstr "{passkeys, plural, one {# passkey est stockée sur ces entrées et est s
 msgid "{passkeys, plural, one {# passkey} other {# passkeys}}"
 msgstr "{passkeys, plural, one {# clé d’accès} other {# clés d’accès}}"
 
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "{passwordCount, plural, one {{scored} of # scored} other {{scored} of # scored}}"
+msgstr "{passwordCount, plural, one {{scored} sur # évalué} other {{scored} sur # évalués}}"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{passwordDiffers} match an entry you already have, but with a different password. They will be added as new entries."
 msgstr "{passwordDiffers} correspondent à une entrée que vous avez déjà, mais avec un mot de passe différent. Elles seront ajoutées comme nouvelles entrées."
@@ -472,6 +542,14 @@ msgstr "{quarantined, plural, one {# entrée endommagée est restée dans l'anci
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "{quarantined} damaged entries stayed in the old vault."
 #~ msgstr "{quarantined} entrées endommagées sont restées dans l’ancien coffre."
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "{remaining, plural, one {# login still at risk} other {# logins still at risk}}"
+msgstr "{remaining, plural, one {# identifiant reste à risque} other {# identifiants restent à risque}}"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "{remaining, plural, one {# unsecured website} other {# unsecured websites}}"
+msgstr "{remaining, plural, one {# site non sécurisé} other {# sites non sécurisés}}"
 
 #: packages/core/src/app/components/TotpCode.tsx
 msgid "{remaining}s left"
@@ -489,6 +567,14 @@ msgstr "{rp} souhaite utiliser votre clé de passe. Confirmez votre identité po
 msgid "{server} wants to use <0>{keyName}</0>"
 msgstr "{server} souhaite utiliser <0>{keyName}</0>"
 
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "{sites, plural, one {# unsecured website} other {# unsecured websites}}"
+msgstr "{sites, plural, one {# site non sécurisé} other {# sites non sécurisés}}"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "{skipped, plural, one {# skipped} other {# skipped}}"
+msgstr "{skipped, plural, one {# ignoré} other {# ignorés}}"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #~ msgid "{skippedFiles, plural, one {# attachment in this file is left out: this browser can add files only once it's linked to the Bramble desktop app.} other {# attachments in this file are left out: this browser can add files only once it's linked to the Bramble desktop app.}}"
 #~ msgstr "{skippedFiles, plural, one {# pièce jointe dans ce fichier est omise : ce navigateur ne peut ajouter des fichiers qu’une fois connecté à l’application de bureau Bramble.} other {# pièces jointes dans ce fichier sont omises : ce navigateur ne peut ajouter des fichiers qu’une fois connecté à l’application de bureau Bramble.}}"
@@ -504,6 +590,14 @@ msgstr "{titleText}, choisir un autre coffre"
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{toExisting, plural, one {# attachment will be added to an entry you already have.} other {# attachments will be added to entries you already have.}}"
 msgstr "{toExisting, plural, one {# pièce jointe sera ajoutée à une entrée que vous avez déjà.} other {# pièces jointes seront ajoutées à des entrées que vous avez déjà.}}"
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "{total, plural, one {{checked} of # checked} other {{checked} of # checked}}"
+msgstr "{total, plural, one {{checked} sur # vérifié} other {{checked} sur # vérifiés}}"
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "{total, plural, one {of # login} other {of # logins}}"
+msgstr "{total, plural, one {sur # identifiant} other {sur # identifiants}}"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "{uncarried, plural, one {# file didn't copy. It is still in the old vault, which is kept until you delete it.} other {# files didn't copy. They are still in the old vault, which is kept until you delete it.}}"
@@ -533,6 +627,10 @@ msgstr "{who} souhaite utiliser vos clés SSH"
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "<0>{0}</0> items ready to import"
 msgstr "<0>{0}</0> éléments prêts à importer"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "<0>{position}</0> of {total}"
+msgstr "<0>{position}</0> sur {total}"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #~ msgid "$2 a month"
@@ -633,6 +731,10 @@ msgstr "Un appareil a utilisé votre code de jumelage. N'approuvez que s'il affi
 msgid "A new address needs its credentials entered again."
 msgstr "Une nouvelle adresse nécessite que ses identifiants soient saisis à nouveau."
 
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+msgid "A new password brings the warning back."
+msgstr "Un nouveau mot de passe rétablit l’avertissement."
+
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "A new vault alongside your others, with its own master password."
 msgstr "Un nouveau coffre qui s'ajoute aux vôtres, avec son propre mot de passe principal."
@@ -682,10 +784,48 @@ msgstr "Un code erroné a été saisi sur un autre appareil."
 msgid "About"
 msgstr "À propos"
 
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+msgid "Accept breach risk"
+msgstr "Accepter le risque de fuite"
+
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+msgid "Accept group risk"
+msgstr "Accepter le risque du groupe"
+
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+msgid "Accept reuse for this group?"
+msgstr "Accepter la réutilisation pour ce groupe ?"
+
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+msgid "Accept reuse for this login"
+msgstr "Accepter la réutilisation pour cet identifiant"
+
 #: packages/core/src/app/bulk-actions/accept-risk.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Accept risk"
 msgstr "Accepter le risque"
+
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+msgid "Accept weak password risk"
+msgstr "Accepter le risque lié à un mot de passe faible"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Accepted"
+msgstr "Acceptés"
+
+#. placeholder {0}: formatAgo(at)
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+msgid "Accepted {0}"
+msgstr "Accepté {0}"
+
+#: packages/core/src/app/routes/VaultHealthRoute.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Accepted risks"
+msgstr "Risques acceptés"
+
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+msgid "Accepted warnings no longer count toward your total. Other warnings for the same login still apply."
+msgstr "Les avertissements acceptés ne sont plus comptés dans votre total. Les autres avertissements pour le même identifiant s’appliquent toujours."
 
 #: packages/core/src/app/bulk-actions/accept-risk.tsx
 msgid "Accepting…"
@@ -757,6 +897,10 @@ msgstr "Ajoutez une clé en dehors de Bramble Desktop avant de pouvoir désactiv
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Add a key under Tap to unlock before you can turn off the master password."
 msgstr "Ajoutez une clé sous « Toucher pour déverrouiller » avant de pouvoir désactiver le mot de passe principal."
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Add a login to see password health."
+msgstr "Ajoutez un identifiant pour voir la sécurité des mots de passe."
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Add a new login"
@@ -998,6 +1142,10 @@ msgstr "Alias"
 msgid "All"
 msgstr "Tous"
 
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "All risks"
+msgstr "Tous les risques"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "all your devices"
 msgstr "tous vos appareils"
@@ -1209,6 +1357,10 @@ msgstr "Demande à macOS d’exclure Bramble des captures d’écran et du parta
 msgid "Asks once on the vault list."
 msgstr "Demande une fois sur la liste du coffre-fort."
 
+#: packages/core/src/app/routes/VaultHealthRoute.tsx
+msgid "At risk"
+msgstr "À risque"
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "At Risk"
 #~ msgstr "Risqué"
@@ -1302,6 +1454,7 @@ msgid "Avoid look-alike characters (0 O l 1)"
 msgstr "Éviter les caractères similaires (0 O l 1)"
 
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
 msgid "Back"
 msgstr "Retour"
 
@@ -1516,6 +1669,10 @@ msgstr "Bramble est à jour."
 #~ msgid "Bramble Mailbox"
 #~ msgstr "Bramble Mailbox"
 
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Bramble may lock while you're on the website and won't keep your new password, so copy it first."
+msgstr "Bramble peut se verrouiller pendant que vous êtes sur le site web et ne conservera pas votre nouveau mot de passe : copiez-le d’abord."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Bramble needs that permission to talk to the desktop app."
@@ -1553,10 +1710,36 @@ msgstr "Bramble se met à jour avec votre système."
 #~ msgid "Bramble will never delete anything here, so this can use a credential that isn't allowed to. One that's stolen then can't destroy your backup history."
 #~ msgstr "Bramble ne supprimera jamais rien ici, il est donc possible d'utiliser un identifiant qui n'est pas autorisé à le faire. Un identifiant volé ne pourrait alors pas détruire l'historique de vos sauvegardes."
 
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Breach checks disabled"
+msgstr "Recherche de fuites désactivée"
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Breach checks pending"
+msgstr "Recherche de fuites en attente"
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Breach checks stopped"
+msgstr "Recherche de fuites interrompue"
+
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+#: packages/core/src/app/screens/VaultHealth/HealthRow.tsx
 msgid "Breached"
 msgstr "Compromis"
+
+#: packages/core/src/app/screens/VaultHealth/Findings.tsx
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
+msgid "Breached password"
+msgstr "Mot de passe compromis"
+
+#: packages/core/src/app/routes/VaultHealthRoute.tsx
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Breached passwords"
+msgstr "Mots de passe compromis"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #~ msgid "Bring entries in from 1Password, Bitwarden, KeePass, Proton Pass, Apple or Google"
@@ -1649,6 +1832,8 @@ msgstr "Impossible d’utiliser {0} : {1}"
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
@@ -1700,6 +1885,12 @@ msgstr "Changer d'icône"
 msgid "Change it on the site."
 msgstr "Modifiez-le sur le site."
 
+#: packages/core/src/app/entry-modes/login.tsx
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Change password"
+msgstr "Modifier le mot de passe"
+
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "Change the Quick Access shortcut"
 msgstr "Modifier le raccourci d’Accès rapide"
@@ -1724,6 +1915,10 @@ msgstr "Caractères"
 msgid "Check"
 msgstr "Vérifier"
 
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+msgid "Check for HTTPS support before updating an address."
+msgstr "Vérifiez que le site prend en charge HTTPS avant de modifier son adresse."
+
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Check for updates"
 msgstr "Rechercher les mises à jour"
@@ -1739,6 +1934,10 @@ msgstr "Vérifier la clé"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Check passwords for breaches"
 msgstr "Vérifier les mots de passe pour des violations"
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Check that this is the password you used before saving it to Bramble."
+msgstr "Avant de l’enregistrer dans Bramble, vérifiez que c’est bien le mot de passe que vous avez utilisé."
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Check the digits; that isn't a valid card number."
@@ -1777,6 +1976,7 @@ msgid "Checked for breaches just now"
 msgstr "Vérification des fuites de données à l'instant"
 
 #: packages/core/src/app/entry-modes/login.tsx
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
 msgid "Checking for breaches…"
 msgstr "Vérification des fuites de données…"
 
@@ -1791,6 +1991,10 @@ msgstr "Liste de contrôle"
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checks bramble.sh for a new version"
 msgstr "Vérifie la présence d'une nouvelle version sur bramble.sh"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Checks pending"
+msgstr "Vérifications en attente"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -1813,6 +2017,10 @@ msgstr "Choisir un mot de passe maître"
 msgid "Choose a password for the exported file."
 msgstr "Choisissez un mot de passe pour le fichier exporté."
 
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Choose a secure website"
+msgstr "Choisir un site sécurisé"
+
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose a vault to delete"
 msgstr "Choisir un coffre à supprimer"
@@ -1829,6 +2037,10 @@ msgstr "Choisir un autre fichier"
 #: packages/core/src/app/entry-modes/icon.tsx
 #~ msgid "Choose built-in"
 #~ msgstr "Choisir une icône intégrée"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Choose the account to change"
+msgstr "Choisissez le compte à modifier"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Choose the vault these items should go into"
@@ -1967,6 +2179,10 @@ msgstr "Comparer les versions"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Confirm"
 msgstr "Confirmer"
+
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+msgid "Confirm acceptance"
+msgstr "Confirmer l’acceptation"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Confirm disconnect"
@@ -2139,6 +2355,10 @@ msgstr "Continuer"
 msgid "Continue in a window"
 msgstr "Continuer dans une fenêtre"
 
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Continue review"
+msgstr "Continuer la vérification"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Contrast"
 msgstr "Contraste"
@@ -2150,6 +2370,7 @@ msgstr "Détermine les URL pour lesquelles cette entrée fournira des identifian
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #: packages/core/src/app/screens/Settings/components/SupportSection.tsx
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
 msgid "Copied"
 msgstr "Copié"
 
@@ -2217,9 +2438,17 @@ msgstr "Copier l'adresse"
 msgid "Copy code {0}"
 msgstr "Copier le code {0}"
 
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Copy current password"
+msgstr "Copier le mot de passe actuel"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Copy log"
 msgstr "Copier le journal"
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Copy new password"
+msgstr "Copier le nouveau mot de passe"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Copy next"
@@ -2261,9 +2490,21 @@ msgstr "Copie du coffre de votre application de bureau…"
 msgid "Corn"
 msgstr "Maïs"
 
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Could not copy. Select the password and copy it manually."
+msgstr "Échec de la copie. Sélectionnez le mot de passe et copiez-le manuellement."
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Could not generate a password. Try again or enter one."
+msgstr "Impossible de générer un mot de passe. Réessayez ou saisissez-en un."
+
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "Could not reach the desktop app."
 msgstr "Impossible de joindre l'application de bureau."
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Could not save the password. Keep this window open and try again."
+msgstr "Impossible d’enregistrer le mot de passe. Gardez cette fenêtre ouverte et réessayez."
 
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "Could not sync with the desktop app."
@@ -2377,6 +2618,8 @@ msgstr "Impossible de vérifier votre clé. Réessayez."
 msgid "Couldn't write the file."
 msgstr "Impossible d’écrire le fichier."
 
+#: packages/core/src/app/hooks/useVaultHealth.tsx
+#: packages/core/src/app/routes/EntryDetailRoute.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Couldn't write to the vault."
 msgstr "Impossible d'écrire dans le coffre-fort."
@@ -2470,6 +2713,7 @@ msgid "Current emergency code"
 msgstr "Code d'urgence actuel"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
 msgid "Current password"
 msgstr "Mot de passe actuel"
 
@@ -2785,6 +3029,7 @@ msgid "Each vault has its own backup destinations."
 msgstr "Chaque coffre a ses propres destinations de sauvegarde."
 
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
 msgid "Easy to guess"
 msgstr "Facile à deviner"
 
@@ -3024,6 +3269,10 @@ msgstr "Nom d’hôte exact (et port, si l’URL en contient un)"
 msgid "Examples: quiet-fox-42@, k3fm9wab7q@, github@"
 msgstr "Exemples : quiet-fox-42@, k3fm9wab7q@, github@"
 
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Exceptions"
+msgstr "Exceptions"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Existing login"
 msgstr "Identifiant existant"
@@ -3106,6 +3355,8 @@ msgid "Failed"
 msgstr "Échec"
 
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+#: packages/core/src/app/screens/VaultHealth/Findings.tsx
 msgid "Fair"
 msgstr "Moyen"
 
@@ -3210,6 +3461,10 @@ msgstr "Dossier"
 msgid "Formatting"
 msgstr "Mise en forme"
 
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Found in known data breaches"
+msgstr "Trouvés dans des fuites de données connues"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Frequency"
 msgstr "Fréquence"
@@ -3253,6 +3508,7 @@ msgstr "Générer un alias e-mail"
 #: packages/core/src/app/components/PasswordGeneratorModal.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/routes/GeneratorRoute.tsx
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
 msgid "Generate password"
 msgstr "Générer un mot de passe"
 
@@ -3299,6 +3555,10 @@ msgstr "Retour"
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Go to vault"
 msgstr "Aller au coffre"
+
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
+msgid "Group risk accepted"
+msgstr "Risque du groupe accepté"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Guitar"
@@ -3364,9 +3624,17 @@ msgstr "Cacher le numéro de carte"
 msgid "Hide changes"
 msgstr "Masquer les modifications"
 
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Hide current password"
+msgstr "Masquer le mot de passe actuel"
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Hide CVV"
 msgstr "Cacher le CVV"
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Hide new password"
+msgstr "Masquer le nouveau mot de passe"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Hide passphrase"
@@ -3448,9 +3716,17 @@ msgstr "Sablier"
 #~ msgid "How will you unlock on this device?"
 #~ msgstr "Comment allez-vous déverrouiller sur cet appareil ?"
 
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "HTTP does not encrypt this connection. Check the address before editing it."
+msgstr "HTTP ne chiffre pas cette connexion. Vérifiez l’adresse avant de la modifier."
+
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Hyphen (-)"
 msgstr "Trait d’union (-)"
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "I changed it"
+msgstr "Je l’ai modifié"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "I've saved it"
@@ -3479,6 +3755,10 @@ msgstr "Si le site demande un code pour terminer la configuration, saisissez cel
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "If they differ, someone else is trying to join. Reject it there and start again with a new code."
 msgstr "S'ils diffèrent, quelqu'un d'autre essaie de se connecter. Rejetez la demande sur place et recommencez avec un nouveau code."
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "If you changed your password on the website, Bramble may still have the old one. Leaving discards your new password."
+msgstr "Si vous avez modifié le mot de passe sur le site, Bramble a peut-être encore l’ancien. Si vous quittez cet écran, le nouveau mot de passe sera perdu."
 
 #: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
 msgid "If you open it, change your master password and check your security keys."
@@ -3530,6 +3810,7 @@ msgid "Importing…"
 msgstr "Importation en cours..."
 
 #: packages/core/src/app/entry-modes/login.tsx
+#: packages/core/src/app/screens/VaultHealth/Findings.tsx
 msgid "In a known data breach"
 msgstr "Dans une fuite de données connue"
 
@@ -3841,10 +4122,19 @@ msgstr "5 dernières"
 msgid "Last backed up {0}"
 msgstr "Dernière sauvegarde {0}"
 
+#. placeholder {0}: formatAgo(lastChecked)
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Last breach check {0}"
+msgstr "Dernière recherche de fuites : {0}"
+
 #. placeholder {0}: formatWhen(target.lastBackupAt)
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Last complete backup {0}"
 msgstr "Dernière sauvegarde complète {0}"
+
+#: packages/core/src/app/screens/VaultHealth/Findings.tsx
+msgid "Last login to review"
+msgstr "Dernier identifiant à vérifier"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Last name"
@@ -3887,6 +4177,18 @@ msgstr "Laisser vide pour utiliser le domaine par défaut de votre compte, ou ch
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Leave unset to use your provider account's own default."
 msgstr "Laisser vide pour utiliser la valeur par défaut du compte de votre fournisseur."
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Leave without saving"
+msgstr "Quitter sans enregistrer"
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Leave without saving?"
+msgstr "Quitter sans enregistrer ?"
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Leaving…"
+msgstr "Fermeture…"
 
 #. placeholder {0}: l.host
 #. placeholder {1}: l.name
@@ -4002,6 +4304,10 @@ msgstr "La liaison n'a pas abouti. Veuillez lier à nouveau."
 msgid "Lion"
 msgstr "Lion"
 
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Local checks only"
+msgstr "Vérifications locales uniquement"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 #: packages/core/src/app/components/VaultFileCards.tsx
 msgid "Lock"
@@ -4052,6 +4358,14 @@ msgstr "Connexion"
 msgid "Login ID"
 msgstr "Identifiant"
 
+#: packages/core/src/app/components/CornerSavedToast.tsx
+msgid "Login not saved"
+msgstr "Identifiant non enregistré"
+
+#: packages/core/src/app/components/CornerSavedToast.tsx
+msgid "Login not updated. Check the saved login in Bramble."
+msgstr "Identifiant non mis à jour. Vérifiez l’identifiant enregistré dans Bramble."
+
 #. placeholder {0}: data.name
 #. placeholder {0}: info.hostname
 #: packages/core/src/app/components/CornerSavedToast.tsx
@@ -4062,6 +4376,10 @@ msgstr "Identifiant enregistré pour {0}"
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 #~ msgid "Logins"
 #~ msgstr "Identifiants"
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Logins whose warnings you accepted"
+msgstr "Identifiants dont vous avez accepté les avertissements"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Look up a site"
@@ -4311,6 +4629,7 @@ msgid "New login"
 msgstr "Nouvel identifiant"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
 msgid "New password"
 msgstr "Nouveau mot de passe"
 
@@ -4318,10 +4637,22 @@ msgstr "Nouveau mot de passe"
 msgid "New PIN"
 msgstr "Nouveau code PIN"
 
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
+msgid "Newer actions"
+msgstr "Actions plus récentes"
+
 #. placeholder {0}: formatIn(retryIn)
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Next attempt {0}"
 msgstr "Prochaine tentative {0}"
+
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+msgid "No accepted risks"
+msgstr "Aucun risque accepté"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "No active warnings"
+msgstr "Aucun avertissement actif"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "No answer. Is Bramble running on this computer?"
@@ -4372,6 +4703,7 @@ msgid "No logins at risk."
 msgstr "Aucun identifiant à risque."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
 msgid "No logins match."
 msgstr "Aucun identifiant ne correspond."
 
@@ -4383,6 +4715,11 @@ msgstr "Aucun identifiant n’a besoin d’une icône."
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 #~ msgid "No paid time yet"
 #~ msgstr "Aucun temps payé pour le moment"
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "No password alerts"
+msgstr "Aucune alerte de mot de passe"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "No QR code detected. Try again, or paste the code."
@@ -4412,6 +4749,14 @@ msgstr "Aucune proposition d’enregistrement sur ce site"
 #~ msgid "No save card on this site. Remove to start prompting again."
 #~ msgstr "Aucune carte sauvegardée sur ce site. Supprimer pour relancer la demande."
 
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "No saved passwords"
+msgstr "Aucun mot de passe enregistré"
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "No secure website saved. Change your password in the app or on a trusted HTTPS website."
+msgstr "Aucun site sécurisé enregistré. Modifiez votre mot de passe dans l’application ou sur un site HTTPS de confiance."
+
 #: packages/core/src/hooks/useVault.tsx
 msgid "No security key registered on this vault."
 msgstr "Aucune clé de sécurité n’est enregistrée sur ce coffre."
@@ -4428,6 +4773,11 @@ msgstr "Aucun transfert n’est en attente. Lancez-en un depuis l’autre applic
 #: packages/core/src/hooks/useVault.tsx
 msgid "No vault is selected."
 msgstr "Aucun coffre n’est sélectionné."
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "No weak or reused passwords"
+msgstr "Aucun mot de passe faible ou réutilisé"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 #: packages/core/src/app/entry-modes/identity.tsx
@@ -4488,6 +4838,7 @@ msgid "Not linked"
 msgstr "Non lié"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
 msgid "Not now"
 msgstr "Pas maintenant"
 
@@ -4590,6 +4941,7 @@ msgstr "Poulpe"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
 msgid "Off"
 msgstr "Désactivé"
 
@@ -4626,6 +4978,10 @@ msgstr "Proposer les identifiants enregistrés, les cartes et les mots de passe 
 msgid "Offer to save logins"
 msgstr "Proposer l'enregistrement des identifiants"
 
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
+msgid "Older actions"
+msgstr "Actions plus anciennes"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Older version on the other device? Compare this instead:"
 msgstr "Version plus ancienne sur l’autre appareil ? Comparez plutôt ceci :"
@@ -4659,6 +5015,11 @@ msgstr "Seul {brand} peut déverrouiller. L’ajout ou la suppression d’un vis
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Only {name} can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
 #~ msgstr "Seul {name} peut déverrouiller. L’ajout ou la suppression d’un visage ou d’une empreinte digitale désactive cette option, et vous devrez la réactiver avec votre mot de passe principal."
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Only accepted password risks remain"
+msgstr "Seuls les risques de mot de passe acceptés subsistent"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Only Face ID or a fingerprint can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
@@ -4796,6 +5157,7 @@ msgid "Open that vault"
 msgstr "Ouvrir ce coffre"
 
 #: packages/core/src/app/components/OpenWebsiteLink.tsx
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
 msgid "Open website"
 msgstr "Ouvrir le site web"
 
@@ -4976,6 +5338,12 @@ msgstr "Mot de passe"
 msgid "Password changed {0}"
 msgstr "Mot de passe modifié {0}"
 
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Password checks incomplete"
+msgstr "Vérification des mots de passe incomplète"
+
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Password for the file"
 msgstr "Mot de passe du fichier"
@@ -4991,6 +5359,10 @@ msgstr "Mot de passe trouvé dans une fuite de données connue"
 #: packages/core/src/app/layouts/AppLayout.tsx
 #~ msgid "Password generator"
 #~ msgstr "Générateur de mots de passe"
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Password health"
+msgstr "Sécurité des mots de passe"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 #: packages/core/src/app/entry-modes/login.tsx
@@ -5035,6 +5407,10 @@ msgstr "Coller vos codes"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Path prefix (optional)"
 msgstr "Préfixe du chemin (facultatif)"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Pause review"
+msgstr "Suspendre la vérification"
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
@@ -5150,6 +5526,10 @@ msgstr "Code postal"
 msgid "Posting is paused for this account"
 msgstr "La publication est en pause pour ce compte"
 
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+msgid "Press again to confirm"
+msgstr "Appuyez de nouveau pour confirmer"
+
 #: packages/core/src/app/entry-modes/login.tsx
 #~ msgid "Press Enter / submit the form right after the credentials are filled in."
 #~ msgstr "Appuyez sur Entrée / soumettez le formulaire une fois les identifiants saisis."
@@ -5240,6 +5620,10 @@ msgstr "En savoir plus"
 msgid "Reading file…"
 msgstr "Lecture du fichier..."
 
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
+msgid "Recent actions"
+msgstr "Actions récentes"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Recent activity"
 msgstr "Activité récente"
@@ -5302,6 +5686,10 @@ msgstr "Rejeter"
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Reload"
 msgstr "Recharger"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Remaining"
+msgstr "Restants"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Remember this password, then save the emergency code on the next screen. They're the only ways into your vault."
@@ -5554,26 +5942,73 @@ msgstr "Restaurée"
 msgid "Restoring…"
 msgstr "Restauration en cours…"
 
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Resume review"
+msgstr "Reprendre la vérification"
+
 #: packages/core/src/app/bulk-actions/archive.tsx
 msgid "Returns them to the list and autofill."
 msgstr "Les réaffiche dans la liste et le remplissage automatique."
 
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/screens/VaultHealth/HealthRow.tsx
 msgid "Reused"
 msgstr "Réutilisé"
 
+#: packages/core/src/app/screens/VaultHealth/Findings.tsx
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
+msgid "Reused password"
+msgstr "Mot de passe réutilisé"
+
+#: packages/core/src/app/routes/VaultHealthRoute.tsx
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Reused passwords"
+msgstr "Mots de passe réutilisés"
+
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
 msgid "Review"
 msgstr "Examiner"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Review address"
+msgstr "Vérifier l’adresse"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Review complete"
+msgstr "Vérification terminée"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Review progress"
+msgstr "Progression de la vérification"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Review remaining"
+msgstr "Vérifier le reste"
+
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Review risks"
+msgstr "Vérifier les risques"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Review skipped"
+msgstr "Vérifier les éléments ignorés"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Review websites"
+msgstr "Vérifier les sites"
 
 #. placeholder {0}: provider.label
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Review what we found in your {0} export"
 msgstr "Examinez ce que nous avons trouvé dans l'exportation {0}"
 
-#: packages/core/src/app/entry-modes/login.tsx
-#~ msgid "Risk accepted"
-#~ msgstr "Risque accepté"
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
+msgid "Risk accepted"
+msgstr "Risque accepté"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Robot"
@@ -5734,6 +6169,10 @@ msgstr "{0} enregistré dans {1}"
 msgid "Saved {name} with its 2FA code"
 msgstr "Enregistré {name} avec son code 2FA"
 
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Saved addresses that use HTTP"
+msgstr "Adresses enregistrées utilisant HTTP"
+
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Saved as text"
 msgstr "Enregistré comme texte"
@@ -5754,6 +6193,7 @@ msgstr "Enregistré. {0} ne peut être vérifié qu’en créant un alias."
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
 msgid "Saving…"
 msgstr "Sauvegarde en cours..."
 
@@ -6096,6 +6536,10 @@ msgstr "Afficher la clé d'authentification"
 msgid "Show card number"
 msgstr "Afficher le numéro de carte"
 
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Show current password"
+msgstr "Afficher le mot de passe actuel"
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Show CVV"
 msgstr "Afficher le CVV"
@@ -6123,6 +6567,10 @@ msgstr "Afficher les identifiants correspondants au-dessus du clavier"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Show matching logins above the keyboard for one-tap autofill."
 #~ msgstr "Afficher les identifiants correspondants au-dessus du clavier pour l'autocomplétion en un clic."
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Show new password"
+msgstr "Afficher le nouveau mot de passe"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Show passphrase"
@@ -6206,9 +6654,18 @@ msgstr "Sites mis en sourdine"
 msgid "Size"
 msgstr "Taille"
 
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Skip"
+msgstr "Ignorer"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Skip your password on this device with {name}."
 #~ msgstr "Ignorer le mot de passe sur cet appareil avec {name}."
+
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Skipped"
+msgstr "Ignorés"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
 msgid "Sky"
@@ -6316,6 +6773,10 @@ msgstr "Reste déverrouillé jusqu’à ce que vous le verrouilliez ou que l’a
 msgid "Still saving. This is taking longer than it should."
 msgstr "Enregistrement toujours en cours. Cela prend plus de temps que prévu."
 
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Still to review"
+msgstr "À vérifier"
+
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Stop"
@@ -6371,6 +6832,7 @@ msgid "Street address"
 msgstr "Adresse postale"
 
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
+#: packages/core/src/app/screens/VaultHealth/Findings.tsx
 msgid "Strength"
 msgstr "Force"
 
@@ -7195,6 +7657,10 @@ msgstr "Ce fichier contenait {0} {noun}, mais aucun n'a correspondu à un format
 msgid "This file is too large to import ({sizeMb} MB; max {MAX_IMPORT_FILE_MB} MB)."
 msgstr "Ce fichier est trop volumineux pour être importé ({sizeMb} Mo ; maximum {MAX_IMPORT_FILE_MB} Mo)."
 
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "This is the current password. Enter the new one."
+msgstr "C’est le mot de passe actuel. Saisissez le nouveau."
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "This key has a PIN now. Enter it to add the key."
 msgstr "Cette clé possède désormais un code PIN. Saisissez-le pour ajouter la clé."
@@ -7214,6 +7680,14 @@ msgstr "Cette clé est déjà ajoutée."
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 msgid "This key's PIN is blocked. Reset the key to use it again."
 msgstr "Le code PIN de cette clé est bloqué. Réinitialisez la clé pour l'utiliser à nouveau."
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "This login changed or is unavailable. Check the login before changing its password."
+msgstr "Cet identifiant a changé ou n’est pas disponible. Vérifiez-le avant de modifier le mot de passe."
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "This login changed or is unavailable. Copy your new password and check the login before editing it."
+msgstr "Cet identifiant a changé ou n’est pas disponible. Copiez votre nouveau mot de passe et vérifiez l’identifiant avant de le modifier."
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This login has a passkey"
@@ -7575,6 +8049,7 @@ msgid "Underscore (_)"
 msgstr "Tiret bas (_)"
 
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
 msgid "Undo"
 msgstr "Annuler"
 
@@ -7774,6 +8249,20 @@ msgstr "Appareil non nommé"
 #~ msgid "Unplug your key, plug it back in, and try again."
 #~ msgstr "Débranchez votre clé, rebranchez-la et réessayez."
 
+#: packages/core/src/app/screens/VaultHealth/HttpWarning.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Unsecured website"
+msgstr "Site web non sécurisé"
+
+#: packages/core/src/app/screens/VaultHealth/HttpWarning.tsx
+msgid "Unsecured website: {url}. Review address"
+msgstr "Site non sécurisé : {url}. Vérifier l’adresse"
+
+#: packages/core/src/app/routes/VaultHealthRoute.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Unsecured websites"
+msgstr "Sites web non sécurisés"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Unsigned"
 msgstr "Non signé"
@@ -7806,6 +8295,10 @@ msgstr "Mettre à jour Bramble pour ouvrir cet élément"
 msgid "Update failed: {error}"
 msgstr "Échec de la mise à jour : {error}"
 
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Update login"
+msgstr "Mettre à jour l’identifiant"
+
 #: packages/core/src/app/components/UpdateCard.tsx
 #: packages/core/src/app/update-prompt-copy.tsx
 msgid "Update now"
@@ -7814,6 +8307,14 @@ msgstr "Mettre à jour maintenant"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Update password"
 msgstr "Mettre à jour le mot de passe"
+
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Update saved password?"
+msgstr "Mettre à jour le mot de passe enregistré ?"
+
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Updated"
+msgstr "Mis à jour"
 
 #. placeholder {0}: formatDateTime(entry.updatedAt)
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -7944,6 +8445,10 @@ msgstr "Utiliser cette version"
 msgid "Use this password anyway"
 msgstr "Utiliser ce mot de passe malgré tout"
 
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+msgid "Use this password on the website. If the site rejects it, edit it here or generate another."
+msgstr "Utilisez ce mot de passe sur le site. Si le site le refuse, modifiez-le ici ou générez-en un autre."
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Use this server"
 msgstr "Utiliser ce serveur"
@@ -7985,6 +8490,10 @@ msgstr "Utiliser votre mot de passe principal à la place"
 msgid "Use your SSH keys in the terminal"
 msgstr "Utiliser vos clés SSH dans le terminal"
 
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+msgid "Used by multiple logins"
+msgstr "Utilisés pour plusieurs identifiants"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "username"
 msgstr "Nom d'utilisateur"
@@ -8019,6 +8528,14 @@ msgstr "Coffre ajouté"
 #: packages/core/src/app/components/VaultColorPicker.tsx
 msgid "Vault color"
 msgstr "Couleur du coffre-fort"
+
+#: packages/core/src/app/layouts/AppLayout.tsx
+#: packages/core/src/app/routes/VaultHealthRoute.tsx
+#: packages/core/src/app/screens/VaultHealth/Dashboard.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Vault Health"
+msgstr "Sécurité du coffre"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Vault name"
@@ -8080,6 +8597,8 @@ msgid "Very strong"
 msgstr "Très fort"
 
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+#: packages/core/src/app/screens/VaultHealth/Findings.tsx
 msgid "Very weak"
 msgstr "Très faible"
 
@@ -8120,29 +8639,58 @@ msgid "Waiting for your key…"
 msgstr "En attente de votre clé..."
 
 #: packages/core/src/app/entry-modes/login.tsx
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
 msgid "Warn me again"
 msgstr "M’avertir à nouveau"
 
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
+msgid "Warning restored"
+msgstr "Alerte rétablie"
+
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+#: packages/core/src/app/screens/VaultHealth/Findings.tsx
+#: packages/core/src/app/screens/VaultHealth/HealthRow.tsx
 msgid "Weak"
 msgstr "Faible"
 
+#: packages/core/src/app/screens/VaultHealth/AcceptRisk.tsx
+msgid "Weak and breached password warnings stay visible."
+msgstr "Les alertes concernant les mots de passe faibles ou compromis restent visibles."
+
 #: packages/core/src/app/entry-modes/login.tsx
+#: packages/core/src/app/screens/VaultHealth/Findings.tsx
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
 msgid "Weak password"
 msgstr "Mot de passe faible"
+
+#: packages/core/src/app/routes/VaultHealthRoute.tsx
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Weak passwords"
+msgstr "Mots de passe faibles"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "WebDAV URL"
 msgstr "URL WebDAV"
 
 #: packages/core/src/app/entry-modes/login.tsx
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
 msgid "Website"
 msgstr "Site web"
 
 #: packages/core/src/app/components/AliasGenerator.tsx
 msgid "Website (optional)"
 msgstr "Site web (facultatif)"
+
+#. placeholder {0}: index + 1
+#: packages/core/src/app/screens/VaultHealth/Category.tsx
+#: packages/core/src/app/screens/VaultHealth/HealthNotices.tsx
+#: packages/core/src/app/screens/VaultHealth/PasswordChange.tsx
+#: packages/core/src/app/screens/VaultHealth/ReviewScreen.tsx
+msgid "Website {0}"
+msgstr "Site web {0}"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Website URL"

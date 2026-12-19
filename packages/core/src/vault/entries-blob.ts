@@ -43,6 +43,8 @@ export interface EntriesBlobStore {
 		payload: EntriesPayload,
 		/** Handed the entries ciphertext once it is on disk. */
 		onWritten?: (entriesCiphertext: Uint8Array) => void,
+		/** A delayed write must still belong to the session which started it. */
+		assertCurrent?: () => void,
 	): Promise<void>;
 }
 
@@ -66,7 +68,7 @@ export function createEntriesBlobStore({
 		// did) meant the ciphertext was produced under whatever key was loaded at that moment, then
 		// married to a slot list read afterwards — two independent snapshots, and nothing checked
 		// they belonged together.
-		async writeEntriesBlob(payload, onWritten) {
+		async writeEntriesBlob(payload, onWritten, assertCurrent) {
 			const { blob } = await readDecodedBlob();
 			if (verifyVekBeforeWrite && blob.entriesCiphertext.length > 0) {
 				try {
@@ -84,6 +86,7 @@ export function createEntriesBlobStore({
 				}
 			}
 			const { iv, ciphertext } = await crypto.encryptWithVek(encodeEntriesPayload(payload));
+			assertCurrent?.();
 			const entriesCiphertext = base64ToBytes(ciphertext);
 			await storage.writeVaultBlob(
 				encodeVaultBlob({

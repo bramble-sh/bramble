@@ -11,8 +11,10 @@ import { type IconResult, iconFetchSite } from "../entry-icons/fetch-queue";
 import type { EntryIcon } from "../entry-icons/saved";
 import type {
 	BreachResult,
+	BreachStatus,
 	Entry,
 	EntryData,
+	LoginEntry,
 	RiskDecision,
 	StrengthResult,
 } from "../hooks/useVault";
@@ -28,8 +30,10 @@ import type {
 } from "../sync";
 import {
 	compareHlc,
+	containsHistory,
 	encodeEntriesPayload,
 	entryConflicts,
+	heldVersions,
 	isAncestor,
 	mergeEntriesPayload,
 	nextCausal,
@@ -46,7 +50,8 @@ import {
 	type SealedFile,
 	withSealedFiles,
 } from "./file-mutations";
-import { withPartStamps } from "./parts";
+import { mergeEdit } from "./merge-edit";
+import { credentialStamp, sameCredential, withPartStamps } from "./parts";
 import {
 	withCarriedPasswordChangelog,
 	withPasswordChangelog,
@@ -173,6 +178,14 @@ export interface EntryMutations {
 		data: EntryData,
 		opened?: OpenedVersion,
 	): Promise<VaultEntries>;
+	/** Change only a login password after checking the opened version against current disk. */
+	changePassword(
+		current: VaultEntries,
+		opened: OpenedVersion,
+		password: string,
+		breach: BreachStatus | undefined,
+		assertCurrent: () => void,
+	): Promise<"saved" | "already" | "unchanged" | "stale">;
 	remove(current: VaultEntries, id: string): Promise<VaultEntries>;
 	/** Delete a selection in one write (not N), each id getting its own tombstone. */
 	removeMany(current: VaultEntries, ids: string[]): Promise<VaultEntries>;
@@ -206,7 +219,11 @@ export interface EntryMutations {
 	 * Save breach check results in one write. Not restamped, like `touch`: it is derived, per-device
 	 * data. A result is skipped when its login is gone or no longer has the password it checked.
 	 */
-	setBreaches(current: VaultEntries, results: readonly BreachResult[]): Promise<VaultEntries>;
+	setBreaches(
+		current: VaultEntries,
+		results: readonly BreachResult[],
+		assertCurrent?: () => void,
+	): Promise<VaultEntries>;
 	/**
 	 * Remember strength scores in one write. Not restamped, like `setBreaches`: derived, per-device
 	 * data. A result is skipped when its login is gone, has another password now, or already
@@ -374,6 +391,56 @@ export function conflictsOf(s: VaultEntries): Map<string, EntryConflict> {
 	});
 }
 
+// A guarded password change never resolves a conflict or creates a sibling.
+function editedEntry(
+	id: string,
+	valid: EntryData,
+	prior: { data: Entry; version: Versioned } | undefined,
+	hlc: Hlc,
+) {
+	const prev = prior?.data;
+	return withPartStamps(
+		withPasswordChangelog(
+			{
+				id,
+				...valid,
+				// Unknown stays unknown: an old entry's first edit isn't the day it was added.
+				createdAt: prev?.createdAt ?? valid.createdAt,
+				updatedAt: hlc.wall,
+				lastUsedAt: valid.lastUsedAt ?? prev?.lastUsedAt,
+			},
+			prev,
+			hlc.wall,
+		),
+		prior,
+		hlc,
+	);
+}
+
+function sameAccount(login: EntryData | undefined, expected: LoginEntry) {
+	return (
+		login?.type === "login" &&
+		login.archivedAt === undefined &&
+		login.username === expected.username &&
+		login.urls.length === expected.urls.length &&
+		login.urls.every((url, index) => url === expected.urls[index])
+	);
+}
+
+function sameRevision(a: Versioned, b: Versioned) {
+	return compareHlc(a.hlc, b.hlc) === 0 && containsHistory(a, b) && containsHistory(b, a);
+}
+
+function sameLogin(data: EntryData, version: Versioned, opened: OpenedVersion) {
+	if (sameRevision(version, opened)) return true;
+	return (
+		sameCredential(data, version, opened, credentialStamp(opened.data, opened)) &&
+		data.type === "login" &&
+		opened.data.type === "login" &&
+		data.totp === opened.data.totp
+	);
+}
+
 const sameCiphertext = (a: Uint8Array | null, b: Uint8Array) => a !== null && sameBytes(a, b);
 
 export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
@@ -520,8 +587,9 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 	// merges into the disk and loses nothing; one that knows the disk hasn't moved skips the merge.
 	// Returns the state written only after the write succeeds, so a failed write leaves the caller's
 	// state untouched.
-	const persist = (next: VaultEntries): Promise<VaultEntries> =>
+	const persist = (next: VaultEntries, assertCurrent?: () => void): Promise<VaultEntries> =>
 		withVaultWriteLock(async () => {
+			assertCurrent?.();
 			const indexLease = await autofill.beginIndexUpdate?.();
 			const own = await buildPayload(next);
 			// After encrypting, which an attachment can make slow.
@@ -531,13 +599,20 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 			const { payload, state } = unmoved
 				? { payload: own, state: next }
 				: await mergeWithDisk(next, own);
+			assertCurrent?.();
 			let written: Uint8Array | null = null;
-			await writeEntriesBlob(payload, (bytes) => {
-				written = bytes;
-			});
+			await writeEntriesBlob(
+				payload,
+				(bytes) => {
+					written = bytes;
+				},
+				assertCurrent,
+			);
 			// It's on disk now, whatever the index does.
 			crypto.notifyExternalChange?.();
-			await publishToPlatform(autofill, state.entries, indexLease);
+			assertCurrent?.();
+			await publishToPlatform(autofill, state.entries, indexLease, state.stamps);
+			assertCurrent?.();
 			// Last, so the read this asks for comes after the caller has committed.
 			if (!unmoved && next.diskSeen !== undefined) onDiskMerged?.();
 			return next.diskSeen === undefined ? state : { ...state, diskSeen: written };
@@ -705,12 +780,95 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 		});
 		return persist({ ...current, entries, stamps, causal });
 	};
+	// Compare with disk, not the form's snapshot: a corner prompt can save before its broadcast lands.
+	const changePassword: EntryMutations["changePassword"] = (
+		current,
+		opened,
+		password,
+		breach,
+		assertCurrent,
+	) =>
+		withVaultWriteLock(async () => {
+			assertCurrent();
+			const before = opened.data;
+			if (
+				before.type !== "login" ||
+				before.archivedAt !== undefined ||
+				!password ||
+				password === before.password
+			)
+				return "unchanged";
+			const { id } = before;
+			const live = priorOf(current, id);
+			if (!live || !sameAccount(live.data, before) || conflictsOf(current).has(id)) return "stale";
+			const readTarget = async () => {
+				const payload = await readEntriesPayload();
+				assertCurrent();
+				const index = payload.entries.findIndex((e) => e.id === id);
+				const record = payload.entries[index];
+				if (!record || entryConflicts(payload).has(id)) return;
+				const { ciphertext, iv, wrappedDek, dekIv } = record;
+				const [plain] = await crypto.decryptEntries([{ ciphertext, iv, wrappedDek, dekIv }]);
+				assertCurrent();
+				if (!plain) throw new Error("Could not open the saved login");
+				const data = normalizeEntryData(JSON.parse(plain));
+				if (data.type !== "login" || !sameAccount(data, before)) return;
+				return { payload, index, record, data };
+			};
+			const disk = await readTarget();
+			if (!disk) return "stale";
+			const { payload, record, data } = disk;
+			if (!sameLogin(data, record, opened)) {
+				// Only credit a real change on the same account, never a rollback or unrelated version.
+				return data.password === password &&
+					isAncestor(opened, record) &&
+					compareHlc(record.hlc, opened.hlc) !== 0
+					? "already"
+					: "stale";
+			}
+			if (
+				!sameLogin(live.data, live.version, opened) ||
+				live.data.type !== "login" ||
+				live.data.password !== before.password ||
+				data.password !== before.password ||
+				data.name !== before.name
+			)
+				return "stale";
+			const c = await clock();
+			assertCurrent();
+			const version = nextVersion({
+				hlc: c.receive(record.hlc),
+				bases: [record],
+				held: heldVersions(payload, id),
+			});
+			// Accepted for the old password, as an ordinary edit drops it.
+			const { riskAccepted: _riskAccepted, ...kept } = data;
+			const valid = validate(mergeEdit(kept, { ...kept, password, breach }));
+			const { id: _id, ...updated } = editedEntry(
+				id,
+				valid,
+				{ data: { ...data, id }, version: record },
+				version.hlc,
+			);
+			const encrypted = await crypto.encryptEntry(JSON.stringify(updated));
+			assertCurrent();
+			const replacement = { id, ...encrypted, hlc: version.hlc, ...version.causal };
+			payload.entries[disk.index] = replacement;
+			await writeEntriesBlob(payload, undefined, assertCurrent);
+			crypto.notifyExternalChange?.();
+			assertCurrent();
+			const saved = await readTarget();
+			if (!saved || !sameRevision(saved.record, replacement) || saved.data.password !== password)
+				throw new Error("Could not verify the saved login");
+			return "saved";
+		});
 
 	return {
 		readEntriesPayload,
 		persist,
 		withDisk,
 		writeEntriesBlob,
+		changePassword,
 
 		add: async (current, data) => {
 			const valid = validate(data);
@@ -817,7 +975,6 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 			const displayed = displayedOf(current, id);
 			const from =
 				opened && displayed && compareHlc(opened.hlc, displayed.hlc) !== 0 ? opened : undefined;
-			const prev = from ? from.data : shown;
 			const version = from
 				? nextVersion({ hlc, bases: [from], held: heldFor(current, id) })
 				: editVersion(current, id, hlc);
@@ -832,25 +989,13 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 					{ id, ...enc, ...displayed },
 				];
 			}
+			const prior = from
+				? { data: from.data, version: from }
+				: shown && displayed
+					? { data: shown, version: displayed }
+					: undefined;
 			const entries = current.entries.map((e) =>
-				e.id === id
-					? withPartStamps(
-							withPasswordChangelog(
-								{
-									id,
-									...valid,
-									// Unknown stays unknown: an old entry's first edit isn't the day it was added.
-									createdAt: prev?.createdAt ?? valid.createdAt,
-									updatedAt: hlc.wall,
-									lastUsedAt: valid.lastUsedAt ?? prev?.lastUsedAt,
-								},
-								prev,
-								hlc.wall,
-							),
-							from ? { data: from.data, version: from } : priorOf(current, id),
-							version.hlc,
-						)
-					: e,
+				e.id === id ? editedEntry(id, valid, prior, version.hlc) : e,
 			);
 			const stamps = new Map(current.stamps);
 			stamps.set(id, version.hlc);
@@ -970,7 +1115,7 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 			return persist({ ...current, entries });
 		},
 
-		setBreaches: async (current, results) => {
+		setBreaches: async (current, results, assertCurrent) => {
 			const byId = new Map(results.map((r) => [r.id, r]));
 			let changed = false;
 			const entries = current.entries.map((e) => {
@@ -979,7 +1124,7 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 				changed = true;
 				return { ...e, breach: result.breach };
 			});
-			return changed ? persist({ ...current, entries }) : current;
+			return changed ? persist({ ...current, entries }, assertCurrent) : current;
 		},
 
 		setStrengths: async (current, results) => {

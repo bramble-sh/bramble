@@ -508,6 +508,29 @@ describe("createEntryMutations", () => {
 		expect(h.writes()).toBe(writes);
 	});
 
+	it("does not write or publish a breach result if the vault closes while sealing", async () => {
+		const h = harness();
+		const current = await h.mutations.add(empty(), login("a"));
+		const before = h.writes();
+		const published = h.indexCalls.length;
+		const session = new AbortController();
+		const encrypt = h.crypto.encryptWithVek;
+		vi.spyOn(h.crypto, "encryptWithVek").mockImplementationOnce(async (plaintext) => {
+			const result = await encrypt(plaintext);
+			session.abort();
+			return result;
+		});
+		await expect(
+			h.mutations.setBreaches(
+				current,
+				[{ id: current.entries[0]!.id, password: "p", breach: { leaked: true, checkedAt: 1 } }],
+				() => session.signal.throwIfAborted(),
+			),
+		).rejects.toMatchObject({ name: "AbortError" });
+		expect(h.writes()).toBe(before);
+		expect(h.indexCalls).toHaveLength(published);
+	});
+
 	it("setBreaches saves many results in one write", async () => {
 		const h = harness();
 		const a = await h.mutations.add(empty(), loginWith("a", { password: "pa" }));
@@ -1918,6 +1941,192 @@ describe("two writers on one vault", () => {
 		const payload = onDisk(disk);
 		expect(names(payload.entries)).toEqual(["e", "x"]);
 		expect(payload.conflicts ?? []).toHaveLength(0);
+	});
+});
+
+describe("guarded password changes", () => {
+	async function openedLogin() {
+		const { first, second } = twoWindows();
+		const added = await first.mutations.add(
+			await first.load(),
+			loginWith("Garden", { notes: "keep", urls: [SITE], breach: { leaked: true, checkedAt: 10 } }),
+		);
+		const snapshot = await second.load();
+		const data = snapshot.entries[0]!;
+		const opened: OpenedVersion = {
+			data,
+			hlc: snapshot.stamps.get(data.id)!,
+			...snapshot.causal.get(data.id),
+		};
+		const change = (password: string, assertCurrent = () => {}) =>
+			second.mutations.changePassword(snapshot, opened, password, undefined, assertCurrent);
+		return { first, second, added, snapshot, opened, id: data.id, change };
+	}
+	it("saves only the selected password, keeps an unrelated concurrent login and history, and clears its old check", async () => {
+		const { first, second, added, id, change } = await openedLogin();
+		await first.mutations.add(added, login("Friend"));
+		const saved = await change("rotated");
+		expect(saved).toBe("saved");
+		const read = await first.load();
+		const savedLogin = read.entries.find((e) => e.id === id);
+		expect(
+			savedLogin?.type === "login" &&
+				savedLogin.password === "rotated" &&
+				savedLogin.passwordChangelog?.[0]?.value === "p",
+		).toBe(true);
+		expect(
+			savedLogin?.type === "login" &&
+				savedLogin.breach === undefined &&
+				savedLogin.notes === "keep" &&
+				savedLogin.urls[0] === SITE,
+		).toBe(true);
+		expect(read.entries.some((e) => e.name === "Friend")).toBe(true);
+		expect(read.conflicts).toEqual([]);
+		expect(second.writes()).toBe(1);
+	});
+	it("doesn't write again when a corner prompt gets the write lock first", async () => {
+		const { first, second, added, id, change } = await openedLogin();
+		let release!: () => void;
+		let entered!: () => void;
+		const wait = new Promise<void>((resolve) => {
+			entered = resolve;
+		});
+		first.duringIndex.run = () =>
+			new Promise<void>((resolve) => {
+				release = resolve;
+				entered();
+			});
+		const other = first.mutations.update(
+			added,
+			id,
+			loginWith("Garden", { password: "rotated", urls: [SITE] }),
+		);
+		await wait;
+		const result = Promise.resolve().then(() => change("rotated"));
+		release();
+		await other;
+		expect(await result).toBe("already");
+		expect(second.writes()).toBe(0);
+		expect((await first.load()).conflicts).toEqual([]);
+	});
+	it.each(["username", "site", "password"])(
+		"refuses a different stored %s even if the stamp matches",
+		async (kind) => {
+			const { first, second, opened, change } = await openedLogin();
+			const payload = await first.mutations.readEntriesPayload();
+			const data = {
+				...opened.data,
+				...(kind === "username"
+					? { username: "someone" }
+					: kind === "site"
+						? { urls: [`${SITE}/different`] }
+						: { password: "other" }),
+			};
+			const sealed = await first.crypto.encryptEntry(JSON.stringify(data));
+			Object.assign(payload.entries[0]!, sealed);
+			await first.mutations.writeEntriesBlob(payload);
+			expect(await change("rotated")).toBe("stale");
+			expect(second.writes()).toBe(0);
+		},
+	);
+	it.each([
+		"renamed",
+		"another password",
+		"deleted",
+		"archived",
+		"conflicted",
+		"changed account",
+		"changed site",
+	])(
+		"doesn't fork, overwrite, revive or count a target after an outside edit: %s",
+		async (kind) => {
+			const { first, second, added, id, change } = await openedLogin();
+			if (kind === "deleted") await first.mutations.remove(added, id);
+			else if (kind === "archived") await first.mutations.setArchived(added, [id], true);
+			else if (kind === "conflicted") {
+				const payload = await first.mutations.readEntriesPayload();
+				await first.mutations.writeEntriesBlob({
+					...payload,
+					conflicts: [
+						{ ...payload.entries[0]!, hlc: { wall: 900, counter: 0, node: "elsewhere" } },
+					],
+				});
+			} else
+				await first.mutations.update(
+					added,
+					id,
+					loginWith(kind === "renamed" ? kind : "Garden", {
+						urls: [kind === "changed site" ? `${SITE}/other` : SITE],
+						username: kind === "changed account" ? "someone" : "u",
+						password:
+							kind === "changed account" || kind === "changed site"
+								? "rotated"
+								: kind === "renamed"
+									? "p"
+									: "different",
+					}),
+				);
+			expect(await change("rotated")).toBe("stale");
+			expect(second.writes()).toBe(0);
+		},
+	);
+	it.each(["icon", "tag", "accepted risk"])(
+		"saves over an edit that left the credential alone: %s",
+		async (kind) => {
+			const { first, added, id, change } = await openedLogin();
+			if (kind === "icon")
+				await first.mutations.setIcons(added, [{ id, site: "tiny-shop.example", icon: ICON }]);
+			else if (kind === "tag") await first.mutations.setTags(added, [id], { add: ["work"] });
+			else await first.mutations.setAcceptedRisks(added, [{ id, password: "p", kinds: ["weak"] }]);
+			expect(await change("rotated")).toBe("saved");
+			const saved = (await first.load()).entries.find((e) => e.id === id);
+			expect(saved?.type === "login" && saved.password === "rotated").toBe(true);
+			expect(saved?.type === "login" && saved.riskAccepted).toBeFalsy();
+			if (kind === "tag") expect(saved?.tags).toEqual(["work"]);
+		},
+	);
+	it.each(["password", "username"])(
+		"refuses after a %s change in between, even if it was then reverted elsewhere",
+		async (kind) => {
+			const { first, second, added, id, change } = await openedLogin();
+			const changed = await first.mutations.update(
+				added,
+				id,
+				loginWith("Garden", {
+					urls: [SITE],
+					...(kind === "password" ? { password: "other" } : { username: "someone" }),
+				}),
+			);
+			await first.mutations.update(changed, id, loginWith("Garden", { urls: [SITE] }));
+			expect(await change("rotated")).toBe("stale");
+			expect(second.writes()).toBe(0);
+		},
+	);
+	it("cancels before writing if the unlock ends during encryption, and lets the same change be retried", async () => {
+		const { second, change } = await openedLogin();
+		let live = true;
+		const encrypt = second.crypto.encryptWithVek;
+		vi.spyOn(second.crypto, "encryptWithVek").mockImplementationOnce(async (data) => {
+			live = false;
+			return encrypt(data);
+		});
+		await expect(
+			change("rotated", () => {
+				if (!live) throw new Error("closed");
+			}),
+		).rejects.toThrow("closed");
+		expect(second.writes()).toBe(0);
+		await change("rotated");
+		expect(second.writes()).toBe(1);
+	});
+	it("does not count a successful storage call if the written password isn't on disk", async () => {
+		const { second, change } = await openedLogin();
+		const decrypt = second.crypto.decryptEntries;
+		vi.spyOn(second.crypto, "decryptEntries").mockImplementation(async (encrypted) => {
+			const data = await decrypt(encrypted);
+			return second.writes() ? data.map(() => null) : data;
+		});
+		await expect(change("rotated")).rejects.toThrow();
 	});
 });
 

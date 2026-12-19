@@ -67,6 +67,14 @@
 		"message": "업데이트",
 		"description": "Primary button: update the saved login with the new password."
 	},
+	"loginNotUpdated": {
+		"message": "로그인을 업데이트하지 못했습니다. Bramble에 저장된 로그인을 확인하세요.",
+		"description": "An update was refused. Check the saved login in Bramble before trying again."
+	},
+	"loginNotSaved": {
+		"message": "로그인을 저장하지 못했습니다. Bramble에서 로그인을 확인하세요.",
+		"description": "Saving a new login was refused or failed. Check the logins in Bramble before trying again."
+	},
 	"actionUnlockAndUpdate": {
 		"message": "잠금 해제 및 업데이트",
 		"description": "Primary button when the vault is locked: unlock, then update."

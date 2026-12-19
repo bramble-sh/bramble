@@ -10,6 +10,8 @@ import {
 } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import type { UseVault } from "../hooks/useVault";
+import type { Hlc } from "../sync/hlc";
+import { z } from "../zod";
 import { RouteError } from "./ErrorBoundary";
 import { AppLayout } from "./layouts/AppLayout";
 import { VaultLayout } from "./layouts/VaultLayout";
@@ -63,7 +65,7 @@ const TotpSetupRoute = lazyRouteComponent(
 // Stays `undefined` until React fills it, so guards treat missing vault as
 // "not ready, don't decide".
 type VaultGuard = Pick<UseVault, "isLocked" | "ready" | "entries" | "unlockedWithRecoveryCode"> &
-	Partial<Pick<UseVault, "lockedAway">>;
+	Partial<Pick<UseVault, "lockedAway">> & { changingLogin?: string };
 
 // Registry slice for the launch-time picker decision: how many vaults exist and whether
 // one is chosen. Undefined until React injects it, like the vault slice.
@@ -165,6 +167,19 @@ const vaultIndexRoute = createRoute({
 	component: VaultOverviewRoute,
 });
 
+const healthRoute = createRoute({
+	getParentRoute: () => vaultRoute,
+	path: "health",
+	staticData: { back: { to: "/vault" } },
+	validateSearch: z.object({
+		category: z
+			.enum(["all", "breached", "reused", "weak", "http", "accepted"])
+			.optional()
+			.catch(undefined),
+	}),
+	component: lazyRouteComponent(() => import("./routes/VaultHealthRoute"), "VaultHealthRoute"),
+});
+
 const createEntryRoute = createRoute({
 	getParentRoute: () => vaultRoute,
 	path: "new/$type",
@@ -187,7 +202,12 @@ const entryDetailRoute = createRoute({
 	// Bail to the vault list on a stale id. Gated on `ready` so a detached
 	// window doesn't bounce before `entries` has hydrated.
 	beforeLoad: ({ context, params }) => {
-		if (context.vault?.ready && !context.vault.entries.find((e) => e.id === params.entryId)) {
+		// The site may already have the proposal, so keep it copyable after a delete; the lock guard wins.
+		if (
+			context.vault?.ready &&
+			context.vault.changingLogin !== params.entryId &&
+			!context.vault.entries.some((e) => e.id === params.entryId)
+		) {
 			throw redirect({ to: "/vault" });
 		}
 	},
@@ -237,6 +257,7 @@ const routeTree = rootRoute.addChildren([
 	appLayoutRoute.addChildren([
 		vaultRoute.addChildren([
 			vaultIndexRoute,
+			healthRoute,
 			createEntryRoute,
 			totpSetupRoute,
 			entryDetailRoute,
@@ -270,9 +291,9 @@ export function createAppRouter(initialPath = "/") {
 		context: { vault: undefined, registry: undefined },
 		defaultPendingComponent: RoutePending,
 		defaultErrorComponent: RouteError,
-		// The list only. Unrestricted, the router carries offsets between screens whose
-		// scrollers share a DOM path (record, Settings, Generator).
-		scrollRestoration: ({ location }) => location.pathname === "/vault",
+		// Named scrollers keep the router from carrying offsets between screens with the same DOM path.
+		scrollRestoration: ({ location }) =>
+			location.pathname === "/vault" || location.pathname === "/vault/health",
 	});
 }
 
@@ -295,6 +316,11 @@ function isOneShot(matches: readonly { staticData?: StaticDataRouteOption }[]): 
 declare module "@tanstack/react-router" {
 	interface Register {
 		router: AppRouter;
+	}
+
+	interface HistoryState {
+		fromHealth?: boolean;
+		website?: { index: number; stamp: Hlc };
 	}
 
 	// Fallback target for the header Back button when there's no history to pop

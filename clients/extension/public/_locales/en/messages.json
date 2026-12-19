@@ -67,6 +67,14 @@
 		"message": "Update",
 		"description": "Primary button: update the saved login with the new password."
 	},
+	"loginNotUpdated": {
+		"message": "Login not updated. Check the saved login in Bramble.",
+		"description": "An update was refused. Check the saved login in Bramble before trying again."
+	},
+	"loginNotSaved": {
+		"message": "Login not saved. Check your logins in Bramble.",
+		"description": "Saving a new login was refused or failed. Check the logins in Bramble before trying again."
+	},
 	"actionUnlockAndUpdate": {
 		"message": "Unlock & Update",
 		"description": "Primary button when the vault is locked: unlock, then update."
