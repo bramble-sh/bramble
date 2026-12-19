@@ -214,7 +214,7 @@ has near-zero direct browser-API use outside the adapters.
 |---|---|---|
 | `storage` | Rust-side files. Gets *better* than the extension: real atomic writes (temp + rename), and `readVaultBackup` snapshot semantics become natural rather than emulated | Low |
 | `crypto` | Direct `vault-crypto` rlib calls behind Tauri commands. The offscreen indirection collapses entirely | Low |
-| `clipboard` | `tauri-plugin-clipboard-manager` plus the existing timed-clear behaviour | Low |
+| `clipboard` | Rust-side timed clear via `src/clipboard.rs`: GTK3 `GtkClipboard` on Linux (works on Wayland via `wl_data_device` without privileged data-control protocols, advertises `x-kde-passwordManagerHint`, and tracks ownership loss), `tauri-plugin-clipboard-manager` on macOS and Windows | Low |
 | `shell` | Most of the interface is extension-shaped (`popOut`, `consumeHandoff`, `matchCurrentTab`, `getCurrentTabOrigin`, `scanQrFromActiveTab`). There is no current tab, so those go absent as they do on mobile; many are already optional | Low |
 | `biometric` | Touch ID via LocalAuthentication, Windows Hello via WinRT, nothing on Linux. Same OS-gated VEK-cache shape as mobile's BiometricVault | Medium |
 | `autofill` | Net-new: auto-type plus extension routing. See below | High |

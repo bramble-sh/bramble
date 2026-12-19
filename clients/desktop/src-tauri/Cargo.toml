@@ -27,7 +27,6 @@ tauri-build = { version = "2.7.4", features = [] }
 # the native blur behind its webview shows through. It rules out the Mac App Store; Bramble
 # ships direct downloads, so that is not a channel being given up. See docs/desktop-port.md.
 tauri = { version = "2.12.5", features = ["macos-private-api", "tray-icon", "image-png"] }
-tauri-plugin-clipboard-manager = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-log = "2"
@@ -207,6 +206,10 @@ windows-sys = { version = "0.61", features = [
     "Win32_Storage_FileSystem",
     "Win32_System_Threading",
 ] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# Linux uses GTK3's GtkClipboard directly (src/clipboard.rs) so Wayland works without data-control.
+tauri-plugin-clipboard-manager = "2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The native WebRTC engine, which only Linux needs: WebKitGTK is built without WebRTC, while

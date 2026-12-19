@@ -14,8 +14,6 @@
 		"allow-spotlight-open-entry",
 		"allow-spotlight-open-main",
 		"allow-autolock-touch",
-		"core:default",
-		"clipboard-manager:allow-write-text",
-		"clipboard-manager:allow-clear"
+		"core:default"
 	]
 }
