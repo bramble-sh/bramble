@@ -33,7 +33,16 @@ Git tree. Then, add imports to your configuration.nix file:
 ## Create service token file
 
 Create a token file `/etc/bramble/mailbox-token` for the mailbox service. See
-[../mailbox/README.md](../mailbox/README.md) for details.
+[../mailbox/README.md](../mailbox/README.md) for details. Here are two possible
+ways to do it:
+
+```sh
+umask 077
+# Method 1: Use OpenSSL
+openssl >/etc/bramble/mailbox-token rand -hex 17
+# Method 2: Use pwgen
+# pwgen >/etc/bramble/mailbox-token -s 17 1
+```
 
 ## Test the new configuration
 
