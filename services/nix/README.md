@@ -38,6 +38,7 @@ ways to do it:
 
 ```sh
 umask 077
+mkdir -p /etc/bramble
 # Method 1: Use OpenSSL
 openssl >/etc/bramble/mailbox-token rand -hex 17
 # Method 2: Use pwgen
