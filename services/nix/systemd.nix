@@ -29,6 +29,7 @@ in
       LoadCredential = "token:/etc/bramble/mailbox-token";
       User = user;
       Group = user;
+      Restart = "on-failure";
       WorkingDirectory = home;
     };
     script = "bramble-mailbox";
@@ -51,6 +52,7 @@ in
     serviceConfig = {
       User = user;
       Group = user;
+      Restart = "on-failure";
       WorkingDirectory = home;
     };
     script = "bramble-relay";
