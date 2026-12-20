@@ -7,9 +7,8 @@
 { config, ... }:
 let
   extraCfg = ''
-    access_log /var/log/nginx/bramble.log combined;
+    access_log off;
     gzip off;
-    proxy_buffering off;
   '';
   tlsCert = /path/to/fullchain.pem;
   tlsKey = /path/to/privkey.pem;
@@ -17,6 +16,7 @@ in
 {
   services.nginx = {
     enable = true;
+    clientMaxBodySize = "100m";
     # Upstream configurations use the ports defined in systemd service environments
     upstreams."brmbx".servers = {
       "localhost:${config.systemd.services."bramble-mailbox".environment.PORT}" = { };
@@ -31,7 +31,10 @@ in
       sslCertificateKey = tlsKey;
       forceSSL = true;
       extraConfig = extraCfg;
-      locations."/".proxyPass = "http://brmbx";
+      locations."/" = {
+        proxyPass = "http://brmbx";
+        recommendedProxySettings = true;
+      };
     };
 
     # Bramble signaling relay
@@ -43,6 +46,7 @@ in
       locations."/" = {
         proxyPass = "http://brrel";
         proxyWebsockets = true;
+        recommendedProxySettings = true;
       };
     };
   };
