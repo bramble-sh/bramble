@@ -11,10 +11,7 @@ hosts, using NGINX as a HTTPS/WSS proxy.
 Add the following to your flake.nix file:
 
 ```nix
-inputs.bramble = {
-  url = "github:bramble-sh/bramble";
-  inputs.nixpkgs.follows = "nixpkgs-unstable";
-};
+inputs.bramble.url = "github:bramble-sh/bramble";
 ```
 
 ## Expand configuration.nix
@@ -38,4 +35,6 @@ Git tree. Then, add imports to your configuration.nix file:
 Create a token file `/etc/bramble/mailbox-token` for the mailbox service. See
 [../mailbox/README.md](../mailbox/README.md) for details.
 
-Now you can run `nix-rebuild`.
+## Test the new configuration
+
+Now you can run `nixos-rebuild test`.
