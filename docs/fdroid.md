@@ -117,7 +117,7 @@ docker run --rm --platform linux/amd64 -v "$PWD":/work \
   bash /work/fdroid-build.sh app.bramble.mobile:<versionCode>
 ```
 
-F-Droid's unsigned APK lands in `fdroiddata/tmp/`. With `binary:` in the recipe, the build itself
+F-Droid's unsigned APK lands in `fdroiddata/tmp/`. With `Binaries:` in the recipe, the build itself
 compares it with the release and fails with "compared built binary to supplied reference binary but
 failed" when they differ.
 

@@ -12,6 +12,8 @@ AutoName: Bramble
 
 RepoType: git
 Repo: https://github.com/bramble-sh/bramble.git
+Binaries: 
+  https://github.com/bramble-sh/bramble/releases/download/%v-android/bramble_android_%v.apk
 
 Builds:
   - versionName: 0.42.0
@@ -28,8 +30,6 @@ Builds:
     gradle:
       - yes
     output: build/outputs/apk/release/*.apk
-    binary: 
-      https://github.com/bramble-sh/bramble/releases/download/%v-android/bramble_android_%v.apk
     prebuild:
       - cd ../../../..
       - pnpm install --frozen-lockfile
