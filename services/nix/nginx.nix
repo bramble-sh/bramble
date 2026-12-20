@@ -4,19 +4,18 @@
 # Make sure to change host names, log file and TLS certificate/key
 # to meet your own requirements, then include this file from your
 # configuration.nix.
-{ config, ... }:
+{ config, lib, ... }:
 let
   extraCfg = ''
     access_log off;
     gzip off;
   '';
-  tlsCert = /path/to/fullchain.pem;
-  tlsKey = /path/to/privkey.pem;
+  tlsCert = "/path/to/fullchain.pem";
+  tlsKey = "/path/to/privkey.pem";
 in
 {
   services.nginx = {
     enable = true;
-    clientMaxBodySize = "100m";
     # Upstream configurations use the ports defined in systemd service environments
     upstreams."brmbx".servers = {
       "localhost:${config.systemd.services."bramble-mailbox".environment.PORT}" = { };
@@ -30,7 +29,10 @@ in
       sslCertificate = tlsCert;
       sslCertificateKey = tlsKey;
       forceSSL = true;
-      extraConfig = extraCfg;
+      extraConfig = lib.concatLines [
+        extraCfg
+        "client_max_body_size 100m;"
+      ];
       locations."/" = {
         proxyPass = "http://brmbx";
         recommendedProxySettings = true;
