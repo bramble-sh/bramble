@@ -15,11 +15,10 @@ in
     enable = true;
     environment = {
       DATA_DIR = home;
-      # It is recommended to provide a token file via a secure mechanism like SOPS
-      # or age. The token file needs to be readable by the service's process owner:
-      # MAILBOX_TOKEN_FILE = config.sops.secrets."bramble-mailbox-token".path;
-      #
-      # A possible alternative shown here is to use systemd's LoadCredential feature.
+      # It is recommended to provide a token file via a secure mechanism like
+      # sops-nix or agenix. However, this is an advanced subject beyond the
+      # scope of this service file.
+      # The alternative shown here is to use systemd's LoadCredential feature.
       MAILBOX_TOKEN_FILE = "/run/credentials/bramble-mailbox.service/token";
       PORT = "7401";
     };
@@ -42,7 +41,7 @@ in
     enable = true;
     environment = {
       PORT = "7400";
-      # Trust NGINX WSS proxy to pass host information
+      # Trust NGINX to pass an X-Forwarded-For header
       TRUST_PROXY = "127.0.0.1,::1";
       # Optional: Enable relay debugging
       # RELAY_DEBUG = "1";
