@@ -5319,6 +5319,10 @@ msgstr "অঞ্চল"
 msgid "Reject"
 msgstr "প্রত্যাখ্যান করুন"
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Relay only"
+msgstr "শুধু রিলে"
+
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Reload"
 msgstr "রিলোড করুন"
@@ -6490,6 +6494,10 @@ msgstr "এই কম্পিউটারে Bramble অ্যাপের স�
 msgid "Sync this vault with your phone, computer or another browser."
 msgstr "আপনার ফোন, কম্পিউটার বা অন্য ব্রাউজারের সাথে এই ভল্টটি সিঙ্ক করুন।"
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+msgstr "রিলের মাধ্যমে সিঙ্ক করুন এবং কখনও সরাসরি আপনার ডিভাইসে সংযোগ করবেন না। ধীর, তবে অন্য কোনো নেটওয়ার্ক পথ ব্যবহার হয় না।"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "ডেস্কটপ অ্যাপের সাথে সিঙ্ক করুন"
@@ -7442,6 +7450,10 @@ msgstr "লগইন সেভ করার প্রস্তাব চাল�
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Toggle passcode fallback"
 msgstr "বিকল্প হিসেবে পাসকোড চালু বা বন্ধ করুন"
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Toggle relay only"
+msgstr "শুধু রিলে টগল করুন"
 
 #: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
 msgid "Toggle scrub metadata"

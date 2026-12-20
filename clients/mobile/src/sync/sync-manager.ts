@@ -16,12 +16,15 @@ import {
 } from "@core/sync/host/device-keys";
 import { createEnrollmentHost } from "@core/sync/host/enrollment-host";
 import { createRosterHost, GROUP_KEY } from "@core/sync/host/roster-host";
+import { setRelaySocketOpener } from "@core/sync/transport/mesh";
+import { RELAY_ONLY_PREF_KEY, setDeviceRelayOnly } from "@core/sync/transport/peer-session";
 import { mobileCrypto } from "../adapters/crypto";
 import { mobileFiles } from "../adapters/files";
 import { mobileSlotMarks } from "../adapters/slot-marks";
 import { mobileStorage } from "../adapters/storage";
 import { notifyExternalChange, onVaultStateChange } from "../adapters/vault-session";
 import { nativeSyncCrypto, type SyncCrypto } from "../native-crypto";
+import { openRelaySocket } from "../relay-socket";
 import { secureStorage } from "../secure-storage";
 import { loadWasm } from "../wasm-loader";
 
@@ -81,6 +84,13 @@ export const {
 
 const bus = createSyncBus();
 export const { onSyncStatus, onSyncEvent } = bus;
+
+// Settings → Sync → Advanced → Relay only, read at each session start.
+setDeviceRelayOnly(
+	async () => (await mobileStorage.getMeta<boolean>(RELAY_ONLY_PREF_KEY)) === true,
+);
+// The relay socket goes native where the webview's can't reach (relay-socket.ts).
+setRelaySocketOpener(openRelaySocket);
 
 const roster = createRosterHost({
 	storage: mobileStorage,

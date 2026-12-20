@@ -42,6 +42,7 @@ import { cn } from "../../../components/ui/utils";
 import { useDeviceNames } from "../../../hooks/useDeviceNames";
 import { MailboxCheckIn, useMailboxCheckIns } from "./MailboxSection";
 import { PairAgainButton, PairAgainDialog } from "./PairAgain";
+import { RelayOnlyRow } from "./RelayOnlyRow";
 import { deviceNamer, fingerprint, fullStamp, shortStamp } from "./sync-log";
 
 const inputClass =
@@ -114,7 +115,7 @@ function DeviceNameField({
  * (leave the group, go offline-only) and per-device remove. See docs/p2p-sync.md.
  */
 export function SyncConnectSection() {
-	const { shell, storage } = usePlatform();
+	const { shell, storage, target } = usePlatform();
 	const {
 		inviteDevice,
 		removeDevice,
@@ -1278,6 +1279,7 @@ export function SyncConnectSection() {
 						</Trans>
 					</p>
 				</div>
+				{target === "android" && <RelayOnlyRow />}
 				{inGroup && <PairAgainButton onOpen={() => setPairingAgain(true)} />}
 				{/* What sync and pairing did, for a bug report: copied without device names. */}
 				{log.length > 0 && (

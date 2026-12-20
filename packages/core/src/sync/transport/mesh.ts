@@ -82,6 +82,14 @@ export interface MeshOptions {
 	onPeerState?: (remote: string, state: "found" | "open" | "closed") => void;
 }
 
+/** Opens the relay socket. A host replaces it where the webview's own WebSocket can't reach a
+ * relay (Android, for a relay at a Yggdrasil address: see clients/mobile/src/relay-socket.ts). */
+export type RelaySocketOpener = (url: string) => SocketLike;
+let openRelaySocket: RelaySocketOpener = (url) => new WebSocket(url) as unknown as SocketLike;
+export function setRelaySocketOpener(open: RelaySocketOpener): void {
+	openRelaySocket = open;
+}
+
 /** First retry delay after a dropped relay socket; doubles up to the cap. */
 const RECONNECT_BASE_MS = 1000;
 /** The ceiling, so an offline machine retries about twice a minute rather than never. */
@@ -188,7 +196,7 @@ class Mesh {
 	 * the mesh's life, past a peer's close and stop: relayInstead hands over a session with no new
 	 * payload, and a handshake still under way reads it after stop. */
 	private readonly kk = new Map<string, number>();
-	private socket!: WebSocket;
+	private socket!: SocketLike;
 	private client!: SignalingClient;
 	private epoch = 0;
 	private rooms: string[] = [];
@@ -230,7 +238,7 @@ class Mesh {
 		if (!isRelayUrl(url)) throw new Error("the relay URL isn't valid: check it under Advanced");
 		await this.roll();
 		const host = relayHost(url);
-		this.socket = new WebSocket(url);
+		this.socket = openRelaySocket(url);
 		let opened = false;
 		// Report the outcome once: the close code distinguishes "couldn't reach the
 		// relay" (1006/immediate close — network access, VPN, firewall, or a relay URL
@@ -269,7 +277,7 @@ class Mesh {
 			this.scheduleReconnect();
 		};
 		this.client = connectSignaling(
-			this.socket as SocketLike,
+			this.socket,
 			this.rooms,
 			(ev) => this.onEvent(ev),
 			() => {

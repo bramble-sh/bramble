@@ -5026,6 +5026,10 @@ msgstr "지역"
 msgid "Reject"
 msgstr "거부"
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Relay only"
+msgstr "릴레이 전용"
+
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Reload"
 msgstr "다시 불러오기"
@@ -6177,6 +6181,10 @@ msgstr "이 컴퓨터의 Bramble 앱과 이 보관함을 동기화합니다."
 msgid "Sync this vault with your phone, computer or another browser."
 msgstr "이 보관함을 휴대폰, 컴퓨터 또는 다른 브라우저와 동기화합니다."
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+msgstr "릴레이를 통해서만 동기화하고 기기에 직접 연결하지 않습니다. 느리지만 다른 네트워크 경로는 사용하지 않습니다."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "데스크톱 앱과 동기화"
@@ -7048,6 +7056,10 @@ msgstr "로그인 저장 제안 켜기/끄기"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Toggle passcode fallback"
 msgstr "기기 암호로 대체 켜기/끄기"
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Toggle relay only"
+msgstr "릴레이 전용 전환"
 
 #: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
 msgid "Toggle scrub metadata"

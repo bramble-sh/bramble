@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { joinMesh } from "./mesh";
+import type { SocketLike } from "../signaling-client";
+import { joinMesh, setRelaySocketOpener } from "./mesh";
 
 // A dropped relay socket used to end sync silently. The session stayed alive but deaf: peers went
 // stale, nothing reconnected, and the next edit simply never arrived. Recovering meant locking and
@@ -149,5 +150,24 @@ describe("the relay connection", () => {
 		await tick(1100); // base delay again, not the doubled one
 
 		expect(reconnects()).toBe(2);
+	});
+
+	it("opens every socket, reconnects included, through the host's opener", async () => {
+		const opened: string[] = [];
+		setRelaySocketOpener((url) => {
+			opened.push(url);
+			return new FakeSocket(url) as unknown as SocketLike;
+		});
+		vi.stubGlobal("WebSocket", undefined);
+		try {
+			await mesh();
+			sockets[0]?.open();
+			sockets[0]?.drop();
+			await tick(1100);
+			expect(opened).toHaveLength(2);
+			expect(opened.every((u) => u.startsWith("wss://relay.invalid"))).toBe(true);
+		} finally {
+			setRelaySocketOpener((url) => new WebSocket(url) as unknown as SocketLike);
+		}
 	});
 });

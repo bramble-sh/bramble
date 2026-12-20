@@ -100,9 +100,15 @@ volumes:
 
 For phones and tablets, and devices off your network, put it behind a TLS reverse proxy and give
 the app `https://<host>`. The phone apps can't use a plain `http://` address: Android refuses
-cleartext to any host, and iOS to a host name. Use a publicly trusted certificate (Let's Encrypt,
-say): Android ignores certificate authorities you install yourself. The token goes in the app's
-mailbox settings, never in the URL, so it cannot end up in a proxy's access log.
+cleartext to any host but a Yggdrasil address (below), and iOS to a host name. Use a publicly
+trusted certificate (Let's Encrypt, say): Android ignores certificate authorities you install
+yourself. The token goes in the app's mailbox settings, never in the URL, so it cannot end up in a
+proxy's access log.
+
+The one exception is a server reached over [Yggdrasil](https://yggdrasil-network.github.io/): a
+`200::/7` address is derived from the node's key, so the overlay already authenticates the host
+and encrypts the link, and Android takes `http://[2xx:…]:7401` (and `ws://` for the relay) as it
+is. The check is on the address literal, never on a name that resolves to one.
 
 The app keeps the address and token as one synced setting of the vault, so every device in the vault
 gets both from whichever device set them, and a removed device keeps them. To shut a removed device

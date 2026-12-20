@@ -4,7 +4,7 @@ import { sha256Hex } from "../../util/hash";
 import type { Channel } from "./channel";
 import type { MeshOptions, PeerSession } from "./mesh";
 import type { NostrWasm } from "./nostr-signer";
-import { type Stoppable, startMeshSession } from "./peer-session";
+import { type Stoppable, setDeviceRelayOnly, startMeshSession } from "./peer-session";
 
 // makeNostr only touches these three; the values are placeholder base64.
 const fakeWasm: NostrWasm = {
@@ -87,6 +87,25 @@ describe("startMeshSession", () => {
 		expect(j.opts()?.relayOnly).toBe(true);
 		expect(j.opts()?.getIceServers).toBeUndefined();
 		expect(fetched).toBe(0);
+	});
+
+	it("this device's relay-only switch makes every session relay-only, read at each start", async () => {
+		let on = true;
+		setDeviceRelayOnly(async () => on);
+		try {
+			const a = fakeJoin();
+			await startMeshSession({ ...base, join: a.join });
+			expect(a.opts()?.relayOnly).toBe(true);
+			expect(a.opts()?.getIceServers).toBeUndefined();
+
+			on = false;
+			const b = fakeJoin();
+			await startMeshSession({ ...base, join: b.join });
+			expect(b.opts()?.relayOnly).toBeFalsy();
+			expect(b.opts()?.getIceServers).toBeTypeOf("function");
+		} finally {
+			setDeviceRelayOnly(() => false);
+		}
 	});
 
 	it("forwards each connected peer to onPeer", async () => {

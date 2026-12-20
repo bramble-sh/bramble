@@ -429,6 +429,22 @@ fails first, moves the pair to relay-forward for the rest of the session, and th
 see [firefox-port.md](firefox-port.md), "Firefox P2P transport". Connections the mesh closes itself
 (a newer offer, a skip, stopping) don't count. The blob session is WebRTC-only and keeps the 60 s.
 
+**A device can sync through the relay only.** On Android, Settings, Sync, Advanced has **Relay only**:
+this device never offers or answers WebRTC and relay-forwards every peer, the way a pairing on a
+short code does. It is a device setting, never synced, read at each session start
+(`setDeviceRelayOnly` in `peer-session.ts`), and **Sync now** applies it. It is for a phone whose
+only acceptable path is the relay's: a WebView may gather candidates on the default route alone, so
+a relay reached over an overlay such as Yggdrasil would otherwise be bypassed by a direct
+connection over the local network or the mobile one. The other devices need nothing: its hello says
+`rtc: false`, so they relay-forward it from the start.
+
+**A relay at a Yggdrasil address opens natively on Android.** Some WebViews (CalyxOS, after Bromite)
+refuse `new WebSocket` to an IP literal from the app's page. The mesh opens its socket through
+`setRelaySocketOpener` (`mesh.ts`), and the Android app hands a relay in `200::/7` to an OkHttp
+socket instead (`clients/mobile/src/relay-socket.ts`). Such an address is the node's key, so the
+overlay authenticates and encrypts the link and `ws://` is accepted there; cleartext to any other
+host is still refused (`YggdrasilCleartext.kt`, the mailbox's `https_required`).
+
 **A device turned away is left alone, and told so.** A device that isn't in the roster and isn't
 heard now (declined, revoked, a full line, a wait after its last hearing, or a session that holds no
 hearings) used to be closed plainly, so its next hello set the connection up again, with new TURN

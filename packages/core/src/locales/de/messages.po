@@ -5319,6 +5319,10 @@ msgstr "Region"
 msgid "Reject"
 msgstr "Ablehnen"
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Relay only"
+msgstr "Nur über Relay"
+
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Reload"
 msgstr "Neu laden"
@@ -6498,6 +6502,10 @@ msgstr "Diesen Tresor mit der Bramble-App auf diesem Computer synchronisieren."
 msgid "Sync this vault with your phone, computer or another browser."
 msgstr "Diesen Tresor mit Ihrem Telefon, Computer oder einem anderen Browser synchronisieren."
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+msgstr "Über das Relay synchronisieren und nie direkt mit deinen Geräten verbinden. Langsamer, aber kein anderer Netzwerkweg wird genutzt."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "Mit der Desktop-App synchronisieren"
@@ -7446,6 +7454,10 @@ msgstr "Angebot zum Speichern von Anmeldedaten umschalten"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Toggle passcode fallback"
 msgstr "Passcode-Fallback umschalten"
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Toggle relay only"
+msgstr "Nur über Relay umschalten"
 
 #: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
 msgid "Toggle scrub metadata"
