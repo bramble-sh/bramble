@@ -40,15 +40,38 @@ fn main() -> ExitCode {
         Command::Agent => run_agent(),
         Command::Selftest => run_selftest(),
         Command::Completions { shell } => run_completions(shell),
-        command => run_command(
-            command,
-            cli.json,
-            cli.vault,
-            cli.master_password,
-            cli.master_password_stdin,
-        ),
+        Command::Update { background } => run_update(cli.json, background),
+        command => {
+            let code = run_command(
+                command,
+                cli.json,
+                cli.vault,
+                cli.master_password,
+                cli.master_password_stdin,
+            );
+            after_command(cli.json);
+            code
+        }
     }
 }
+
+#[cfg(unix)]
+fn run_update(json: bool, background: bool) -> ExitCode {
+    bramble_cli::update::run(json, background)
+}
+
+#[cfg(not(unix))]
+fn run_update(json: bool, _: bool) -> ExitCode {
+    fail(json, "updates come to Windows through WSL (docs/cli.md)")
+}
+
+#[cfg(unix)]
+fn after_command(json: bool) {
+    bramble_cli::update::after_command(json);
+}
+
+#[cfg(not(unix))]
+fn after_command(_: bool) {}
 
 /// `bramble` on its own: the command menu at a terminal, as `vp` opens its own. Otherwise the help,
 /// as a usage error (or its JSON form), since a script that ran this meant something else.

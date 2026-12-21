@@ -20,8 +20,9 @@ export const PLATFORM_PATHS: Record<string, string[]> = {
 	// shared src/. Order matters to git: the exclude has to follow what it subtracts from.
 	ios: ["clients/mobile", ":(exclude)clients/mobile/android"],
 	android: ["clients/mobile", ":(exclude)clients/mobile/ios"],
-	// The vault files and the credential store it shares with the desktop app are its own code too.
-	cli: ["clients/cli", "packages/vault-store"],
+	// The vault files and the credential store it shares with the desktop app are its own code too,
+	// and so are the Sigsum keys its updates are checked against.
+	cli: ["clients/cli", "packages/vault-store", "clients/desktop/src-tauri/sigsum-keys.txt"],
 };
 
 /**
@@ -64,6 +65,11 @@ export const SECURITY_PATHS: { path: string; why: string }[] = [
 	{ path: "clients/cli/src-rust/src/commands", why: "what the CLI's engine may do on the system" },
 	{ path: "clients/cli/src-rust/src/engine", why: "the CLI's JavaScript engine and its limits" },
 	{ path: "clients/cli/src-rust/src/net", why: "the CLI's network: TLS and the relay" },
+	{
+		path: "clients/cli/src-rust/src/update",
+		why: "the CLI's updates: what it installs over itself",
+	},
+	{ path: "clients/cli/src-rust/update-keys.txt", why: "keys that may sign the CLI's updates" },
 	{ path: "clients/cli/src-rust/glibc-floor.h", why: "C compiled into the CLI" },
 	{ path: "clients/cli/src-rust/Cargo.lock", why: "the CLI's native dependencies" },
 	{ path: "clients/cli/src/session", why: "the CLI's unlock, lock and vault session" },

@@ -36,6 +36,7 @@ describe("site router", () => {
 			"/audit",
 			"/code-signing",
 			"/diagnose-linux.sh",
+			"/install-cli.sh",
 			"/desktop/latest.json",
 			"/ios/latest.json",
 			"/android/latest.json",
@@ -73,6 +74,7 @@ describe("site router", () => {
 			"/privacy-old",
 			"/accounts",
 			"/desktop",
+			"/install-cli.shx",
 			"/no-such-page",
 		]) {
 			assert.ok(!isAppPath(path), path);

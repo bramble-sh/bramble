@@ -10,6 +10,11 @@
 //
 // Touch ID can stand in for it on this Mac: a Secure Enclave age identity (age-plugin-se), which
 // `pnpm keys:touch-id` adds as a second recipient on a release secret. See docs/release-signing.md.
+//
+// Post-quantum from 2026-12-20: a new secret is wrapped for the YubiKey's hybrid slot (ML-KEM-768 +
+// P-256, `age1tagpq1…`) where it has one, and for Touch ID only when its key is hybrid too, since
+// a file can't mix the two kinds. Older files keep opening with the slot they were wrapped for:
+// every slot's identity is offered when decrypting.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -24,69 +29,79 @@ export const SE_IDENTITY =
 const SERIAL = process.env.AGE_YUBIKEY_SERIAL;
 const SLOT = process.env.AGE_YUBIKEY_SLOT;
 
-/** The slot these release keys live in, named explicitly when the YubiKey has more than one. */
-function chooseSlot(): { serial: string; slot: string; recipient: string } {
-	const slots = listSlots();
-	if (slots.length === 0)
+type Slot = { serial: string; slot: string; recipient: string };
+
+/** Whether a recipient is the post-quantum hybrid kind (ML-KEM-768 + P-256). */
+export const isHybrid = (recipient: string): boolean => recipient.startsWith("age1tagpq1");
+
+/** The age slots on the YubiKey, or the one AGE_YUBIKEY_SERIAL/SLOT name. */
+function slots(): Slot[] {
+	const all = parseSlots(
+		execFileSync("age-plugin-yubikey", ["--list"], {
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}),
+	);
+	if (all.length === 0)
 		throw new Error(
 			"no age identity found on the YubiKey. Is it plugged in? See docs/release-signing.md",
 		);
-
-	let chosen = slots[0];
-	if (SERIAL || SLOT)
-		chosen = slots.find((s) => (!SERIAL || s.serial === SERIAL) && (!SLOT || s.slot === SLOT));
+	if (!SERIAL && !SLOT) return all;
+	const named = all.filter((s) => (!SERIAL || s.serial === SERIAL) && (!SLOT || s.slot === SLOT));
 	// Guessing here would decrypt with the wrong key and report it as a corrupt file.
-	if (!chosen)
+	if (named.length === 0)
 		throw new Error(
-			`no YubiKey slot matches AGE_YUBIKEY_SERIAL/SLOT. Available:\n${slots
+			`no YubiKey slot matches AGE_YUBIKEY_SERIAL/SLOT. Available:\n${all
 				.map((s) => `  serial ${s.serial}, slot ${s.slot}`)
 				.join("\n")}`,
 		);
-	if (slots.length > 1 && !SERIAL && !SLOT)
-		console.error(
-			`note: ${slots.length} age slots on this YubiKey; using serial ${chosen.serial}, slot ${chosen.slot}.\n` +
-				"      Set AGE_YUBIKEY_SERIAL / AGE_YUBIKEY_SLOT to choose another.",
-		);
-	return chosen;
+	return named;
+}
+
+/** The slot a new secret is wrapped for: the first hybrid one, else the first. */
+export function chooseSlot(all: Slot[]): Slot {
+	return all.find((s) => isHybrid(s.recipient)) ?? (all[0] as Slot);
 }
 
 /**
- * The `age1yubikey1…` recipient to encrypt a new secret to, for the same slot that decrypts.
- * Encrypting needs neither PIN nor touch: it is a public key.
+ * The recipient to encrypt a new secret to, for the same slot that decrypts: the hybrid
+ * `age1tagpq1…` where the YubiKey has one. Encrypting needs neither PIN nor touch: it is a public
+ * key.
  */
 export function yubiKeyRecipient(): string {
-	const { serial, slot, recipient } = chooseSlot();
+	const { serial, slot, recipient } = chooseSlot(slots());
 	if (!recipient)
 		throw new Error(`age-plugin-yubikey listed no recipient for serial ${serial}, slot ${slot}`);
 	return recipient;
 }
 
+/** Every slot's identity stub, so a file opens whichever slot it was wrapped for. */
 export function yubiKeyIdentity(): string {
-	const chosen = chooseSlot();
-
-	const identity = execFileSync(
-		"age-plugin-yubikey",
-		["--identity", "--serial", chosen.serial, "--slot", chosen.slot],
-		// Progress goes to stderr; only stdout is the stub.
-		{ encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-	);
-	if (!identity.includes("AGE-PLUGIN-YUBIKEY-"))
-		throw new Error(`age-plugin-yubikey returned no identity for slot ${chosen.slot}`);
-	return identity;
+	return slots()
+		.map((chosen) => {
+			const identity = execFileSync(
+				"age-plugin-yubikey",
+				["--identity", "--serial", chosen.serial, "--slot", chosen.slot],
+				// Progress goes to stderr; only stdout is the stub.
+				{ encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+			);
+			if (!identity.includes("AGE-PLUGIN-YUBIKEY-"))
+				throw new Error(`age-plugin-yubikey returned no identity for slot ${chosen.slot}`);
+			return identity.endsWith("\n") ? identity : `${identity}\n`;
+		})
+		.join("");
 }
 
-function listSlots(): { serial: string; slot: string; recipient: string }[] {
-	const listed = execFileSync("age-plugin-yubikey", ["--list"], {
-		encoding: "utf8",
-		stdio: ["ignore", "pipe", "ignore"],
-	});
-	// Split on the slot headers first, then look inside each block, rather than matching both in
-	// one pass: a slot whose recipient line is missing would drop out of the list entirely, and the
-	// identity lookup would report a YubiKey with no age identity on it.
-	//
-	// The recipient is an unlabelled line of its own under the `#` comments (0.5.1), so it is
-	// matched by shape. The identity stub in the same block is uppercase AGE-PLUGIN-YUBIKEY-, so
-	// there is nothing else here an `age1…` pattern can hit.
+/**
+ * The slots in `age-plugin-yubikey --list`. Split on the slot headers first, then look inside each
+ * block, rather than matching both in one pass: a slot whose recipient line is missing would drop
+ * out of the list entirely, and the identity lookup would report a YubiKey with no age identity.
+ *
+ * The recipient is the unlabelled line under the `#` comments, matched by shape: `age1yubikey1…`
+ * up to 0.5.1; from 0.6.0 `age1tag1…`, or `age1tagpq1…` for a hybrid slot, with an older slot's
+ * `age1yubikey1…` only in a comment. The identity stub in the same block is uppercase.
+ */
+export function parseSlots(listed: string): Slot[] {
 	const blocks = listed.matchAll(
 		/Serial:\s*(\d+),\s*Slot:\s*(\d+)([\s\S]*?)(?=Serial:\s*\d+,\s*Slot:|$)/g,
 	);
@@ -132,10 +147,53 @@ export function releaseIdentity(): string {
 	return combineIdentities(touchIdIdentity(), yubiKeyIdentity);
 }
 
-/** The Touch ID recipient (`age1se1…`) for re-wrapping a secret, or undefined where not set up. */
-export function touchIdRecipient(): string | undefined {
+/**
+ * The Touch ID recipient for re-wrapping a secret, or undefined where not set up: with `hybrid`,
+ * its post-quantum `age1tagpq1…`, undefined when its key has none (made without `keygen --pq`).
+ */
+export function touchIdRecipient(hybrid = false): string | undefined {
 	if (!touchIdIdentity()) return undefined;
-	return execFileSync("age-plugin-se", ["recipients", "-i", SE_IDENTITY], {
-		encoding: "utf8",
-	}).trim();
+	try {
+		return execFileSync(
+			"age-plugin-se",
+			["recipients", ...(hybrid ? ["--pq"] : []), "-i", SE_IDENTITY],
+			{ encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+		).trim();
+	} catch (e) {
+		if (hybrid) return undefined;
+		throw e;
+	}
+}
+
+/**
+ * Whom to wrap a new release secret for, and what was left out: the YubiKey always, and Touch ID
+ * where its key is the same kind as the YubiKey's, since age refuses a file for both hybrid and
+ * non-hybrid recipients.
+ */
+export function pickRecipients(
+	yubiKey: string,
+	touchId: { classic?: string; hybrid?: string },
+): { recipients: string[]; notes: string[] } {
+	const notes: string[] = [];
+	if (!isHybrid(yubiKey))
+		notes.push(
+			"the YubiKey has no post-quantum age slot, so this file isn't post-quantum. Make one with " +
+				"`age-plugin-yubikey --generate --type tagpq` (docs/release-signing.md).",
+		);
+	const touch = isHybrid(yubiKey) ? touchId.hybrid : touchId.classic;
+	if (!touch && touchId.classic)
+		notes.push(
+			"Touch ID left out: its key isn't post-quantum. Make one with " +
+				"`age-plugin-se keygen --pq` (docs/release-signing.md).",
+		);
+	return { recipients: [yubiKey, ...(touch ? [touch] : [])], notes };
+}
+
+/** pickRecipients for this Mac and the YubiKey plugged in. */
+export function releaseRecipients(): { recipients: string[]; notes: string[] } {
+	const yubiKey = yubiKeyRecipient();
+	return pickRecipients(yubiKey, {
+		classic: touchIdRecipient(),
+		hybrid: isHybrid(yubiKey) ? touchIdRecipient(true) : undefined,
+	});
 }

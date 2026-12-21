@@ -50,6 +50,7 @@ things that keep it defensible:
 |---|---|---|---|
 | Android keystore + 2 passwords | `android-release-keystore.age` | base64 `.jks` + 2 secrets | **Permanent.** Android pins the cert; rotating forces uninstall, losing vaults |
 | Desktop updater key | `desktop-updater-key.age` | one secret | **Permanent.** Strands every install if rotated |
+| CLI update key | `cli-update-key.age` | `CLI_UPDATE_KEY` in `cli-release` | Rotated by a release signed with it; lost, installs update by reinstalling |
 | CWS RSA key | `cws-signing-key.age` | PEM secret | Support ticket, up to a week |
 | CWS service account | `cws-service-account.age` | JSON secret | Revoke in GCP, minutes |
 | AMO key + secret | `amo-api-credentials.age` | 2 secrets | Regenerate at will |

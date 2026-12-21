@@ -1,12 +1,11 @@
 ---
-version: 0.1.0
+version: 0.2.0
 ---
 
-O Bramble tem um aplicativo de linha de comando: seus cofres em um terminal e em scripts, no macOS e no Linux.
+O app de linha de comando agora é instalado com um único comando e se mantém atualizado sozinho.
 
-- Leia uma senha ou um código 2FA, pesquise e adicione, edite ou exclua entradas.
-- Um seletor solicita o que você não informar.
-- Importe de outros gerenciadores de senhas e exporte para o Bramble ou o KeePass.
-- Sincronize com seus outros dispositivos ou compartilhe os cofres do aplicativo de desktop.
-- Os cofres são bloqueados após ficarem inativos, 15 minutos por padrão.
-- Instale-o com apt ou dnf, no Linux ou no WSL no Windows, ou faça o download.
+- Instalar: curl -fsSL https://bramble.sh/install-cli.sh | sh
+- O bramble update instala uma nova versão assim que ela é assinada e registrada no log público.
+- Uma vez por dia, em um terminal, ele avisa quando há uma nova versão.
+- Instalou com apt ou dnf? Seu gerenciador de pacotes continua atualizando-o.
+- Baixou o 0.1.0? Execute o comando de instalação uma vez.

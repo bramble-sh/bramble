@@ -1,5 +1,5 @@
-// Watch the Sigsum logs for anything signed with Bramble's release keys that is not a published
-// desktop release. docs/update-transparency.md.
+// Watch the Sigsum logs for anything signed with Bramble's release keys that is not in a published
+// desktop or command-line release. docs/update-transparency.md.
 //
 //   node scripts/sigsum-monitor.ts                exit 0: every entry is a published release
 //   node scripts/sigsum-monitor.ts --grace 30     recheck the releases once after 30 minutes
@@ -8,7 +8,8 @@
 // state: the logs are small, and nothing stored between runs can be tampered with. For each log it
 // checks the tree head against the log's key and a quorum of witnesses (the view an installed app
 // accepts), recomputes the Merkle root from all the entries (so the log cannot have hidden one),
-// then matches every entry under Bramble's keys against the SHA256SUMS of the desktop releases.
+// then matches every entry under Bramble's keys against the SHA256SUMS of the desktop and
+// command-line releases.
 
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -184,7 +185,12 @@ async function readLog(log: { url: string; key: string }): Promise<Leaf[]> {
 	return leaves;
 }
 
-/** The checksums of every artifact of every published desktop release. */
+/** The releases whose files are logged: the desktop app's and the command-line app's. */
+export function isLoggedRelease(tag: string): boolean {
+	return /^\d+\.\d+\.\d+-(desktop|cli)$/.test(tag);
+}
+
+/** The checksums of every artifact of every published desktop and command-line release. */
 async function publishedChecksums(): Promise<Map<string, string>> {
 	const auth: Record<string, string> = process.env.GH_TOKEN
 		? { authorization: `Bearer ${process.env.GH_TOKEN}` }
@@ -194,7 +200,7 @@ async function publishedChecksums(): Promise<Map<string, string>> {
 		const releases = JSON.parse(
 			await get(`https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`, auth),
 		) as { tag_name: string; draft: boolean }[];
-		for (const r of releases.filter((r) => r.tag_name.endsWith("-desktop") && !r.draft)) {
+		for (const r of releases.filter((r) => isLoggedRelease(r.tag_name) && !r.draft)) {
 			let sums: string;
 			try {
 				sums = await get(`https://github.com/${REPO}/releases/download/${r.tag_name}/SHA256SUMS`);
@@ -247,7 +253,7 @@ async function main(argv: string[]): Promise<number> {
 	if (unexplained.length) {
 		console.log(
 			`\n${unexplained.length} entr${unexplained.length === 1 ? "y" : "ies"} signed with a Bramble release key` +
-				' match no published desktop release. See docs/update-transparency.md, "If the monitor fails".',
+				' match no published desktop or command-line release. See docs/update-transparency.md, "If the monitor fails".',
 		);
 		return 1;
 	}

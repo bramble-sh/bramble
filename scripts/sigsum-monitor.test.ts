@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
 	checksumOf,
+	isLoggedRelease,
 	leafHash,
 	merkleRoot,
 	parseLeaves,
@@ -142,5 +143,11 @@ describe("leaves", () => {
 
 	it("reads the release keys file", () => {
 		assert.deepEqual(releaseKeys("# comment\naa bb\n\ncc\n"), ["aa", "cc"]);
+	});
+
+	it("explains entries by the desktop's and the command-line app's releases, and no other", () => {
+		for (const tag of ["0.30.0-desktop", "0.2.0-cli"]) assert.ok(isLoggedRelease(tag), tag);
+		for (const tag of ["0.42.0-android", "1.40.0-chromium", "0.2.0-cli-extra", "x-cli"])
+			assert.ok(!isLoggedRelease(tag), tag);
 	});
 });

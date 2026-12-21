@@ -105,6 +105,7 @@ mod tests {
                 "mailbox off",
                 "mailbox stop",
                 "config",
+                "update",
             ]
         );
         let list = rows.iter().find(|c| c.label == "list").unwrap();

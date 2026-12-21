@@ -1,12 +1,11 @@
 ---
-version: 0.1.0
+version: 0.2.0
 ---
 
-Bramble ha un'app da riga di comando: le sue casseforti in un terminale e negli script, su macOS e Linux.
+L'app da riga di comando ora si installa con un solo comando e si aggiorna da sé.
 
-- Leggere una password o un codice 2FA, cercare e aggiungere, modificare o eliminare elementi.
-- Un selettore chiede ciò che non ha indicato.
-- Importare da altri gestori di password ed esportare in Bramble o KeePass.
-- Sincronizzare con gli altri dispositivi o condividere le casseforti dell'app desktop.
-- Le casseforti si bloccano dopo un periodo di inattività, 15 minuti per impostazione predefinita.
-- Installarlo con apt o dnf, su Linux o in WSL su Windows, oppure scaricarlo.
+- Installazione: curl -fsSL https://bramble.sh/install-cli.sh | sh
+- bramble update installa una nuova versione appena è firmata e presente nel registro pubblico.
+- Una volta al giorno, in un terminale, le segnala quando è disponibile una nuova versione.
+- Installata con apt o dnf? Il gestore dei pacchetti continua ad aggiornarla.
+- Ha scaricato la 0.1.0? Esegua una volta il comando di installazione.

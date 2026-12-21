@@ -767,6 +767,75 @@ Tip: run this directly with `bramble get GitHub`
     comparing (`macho-normalize.ts`), and the Windows build carries none. The `.deb`, `.rpm` and tarballs take their times from
     `SOURCE_DATE_EPOCH`, the commit's time (`deb-reproducible.ts`).
 
+## Install and updates
+
+Decided 2026-12-20: a one-line install, and `bramble update`, for every install no package manager
+owns. Like the desktop app's updates (docs/update-transparency.md), an update installs only if it's
+signed for its version and in the public Sigsum log, from a manifest everyone gets alike.
+
+- **Install:** `curl -fsSL https://bramble.sh/install-cli.sh | sh`. The script is
+  `website/public/install-cli.sh` in this repository, served at that path like
+  `diagnose-linux.sh` (one more path in the router's `APP_PATHS`). It reads the newest version from
+  the manifest below, downloads that release's tarball for this system (macOS universal, Linux
+  x86-64 or ARM) and its `SHA256SUMS` from this repository's releases, checks the one against the
+  other, and installs `bramble` into `~/.local/bin` (`/usr/local/bin` as root;
+  `BRAMBLE_INSTALL_DIR` overrides), no sudo, so the binary can replace itself later. If that folder
+  isn't on PATH it says how to add it. A first install is checked against `SHA256SUMS` only, as
+  the desktop app's downloads are: the script is what you trust.
+- **The manifest** is `updates/cli/latest.json` on `main`, read from raw.githubusercontent.com as
+  the desktop and Android apps read theirs (updates/README.md): the same file for everyone, changed
+  only by a public commit. Never `/releases/latest`, which knows nothing of the CLI's tags. Per
+  platform (`macos-universal`, `linux-amd64`, `linux-arm64`): the tarball's URL, SHA-256, size,
+  the update key's signature and the Sigsum proof. The release writes it as a release asset,
+  `update.json`, covered by `SHA256SUMS.asc`, and commits that file unchanged once the release is
+  public.
+- **`bramble update`** reads the manifest; with nothing newer, it says so. Otherwise it downloads
+  the tarball, only from this repository's `releases/download/`, and installs it only if all of
+  these hold:
+  - its SHA-256 matches the manifest;
+  - the CLI update key signed `bramble-cli update`, the version, the platform and that SHA-256
+    (one of the keys in `clients/cli/src-rust/update-keys.txt`, compiled in). The Sigsum log names a
+    file, not a version, so this is what stops an older release being offered as a newer one;
+  - a Sigsum proof for the tarball, checked offline against the desktop's pinned keys and policy
+    (`clients/desktop/src-tauri/sigsum-keys.txt`, `sigsum-generic-2025-1`);
+  - on macOS, the binary inside is signed with Bramble's Developer ID (team `BHGR3PP64J`,
+    identifier `app.bramble.cli`), checked with `codesign`.
+
+  Then it writes the new binary beside the old (`vault_store::create_beside`) and renames it over,
+  so a failure leaves the old one whole. A running agent is still the old program, so it locks it:
+  the next command starts the new one. Never a downgrade. With `--json` it reports `from`, `to`
+  and whether it `updated`.
+- **Package managers own their installs.** A binary under `/usr` (not `/usr/local`), `/bin`,
+  `/nix`, `/snap` or a Homebrew prefix (`Cellar`, `/opt/homebrew`, `linuxbrew`) isn't replaced:
+  `bramble update` names the command that updates it (`apt`, `dnf`, `zypper`, `brew`, or "your
+  package manager"). The daily check below runs for it too (user's call, 2026-12-20), and its
+  notice says to get the new version there instead of naming `bramble update`.
+- **The daily check.** At a terminal only (standard error a terminal, no `--json`), at most once a
+  day (an hour after a failure, as the desktop app), the command starts a detached `bramble update
+  --background` that fetches the manifest and records the newest version in
+  `update-check.json` in the CLI's own folder; it adds nothing to the command's time. When that
+  version is newer, a command at a terminal says so on standard error, at most once a day: "Bramble
+  X is out. Update with `bramble update`.", or for a package manager's install "Get it with `sudo
+  apt update && sudo apt upgrade`." (or "from your package manager"). Never in scripts. The
+  manifest is committed as the release publishes, so the apt and dnf repositories may trail the
+  notice by as long as their approval takes. `BRAMBLE_NO_UPDATE_CHECK=1` turns it
+  off. The privacy page lists it with the apps' update checks.
+- **At release.** The macOS signing job (approved in `cli-release`) also receives the Linux tarballs,
+  and once the macOS one is signed it signs each tarball's statement with the update key
+  (`CLI_UPDATE_KEY`) and logs each tarball to Sigsum (`scripts/sigsum-log.ts`, the desktop's), then
+  writes `update.json`; the three `.proof` files go on the release too, for anyone to check by hand.
+  A dry run signs and logs nothing. `cli-release` holds copies of the Sigsum signing and rate-limit
+  keys for this. The publish job commits `updates/cli/latest.json` with the release app's token
+  once the release is public, as Android's publish does. `scripts/sigsum-monitor.ts` accepts an
+  entry that matches a file in a CLI release's `SHA256SUMS`, as it does a desktop release's.
+- **The update key** is an Ed25519 key of its own, made once by `node scripts/cli-update-key.ts`:
+  the private half goes straight into `~/.config/bramble/cli-update-key.age` (Touch ID) and an
+  offline `age -p` copy, never to disk in the clear; the public half into `update-keys.txt`.
+  `pnpm run ci:secrets --only cli-release` sets it in CI. Rotating it is a release that lists the
+  new key, signed with the old.
+- **Releases before 0.2.0** have no `bramble update`: installed from a tarball, they move over by
+  running the install command once.
+
 ## Distribution (last)
 
 Package name `bramble-cli` everywhere, since `bramble` is the desktop app's package in apt, dnf,
@@ -775,8 +844,8 @@ Homebrew and Nix. The command is `bramble`.
 - Homebrew formula `bramble-cli` (in the tap), apt and dnf (above, which WSL uses too), a Nix
   package (darwin too), and an AUR package. Nothing for Windows' own package managers: the native
   build is unsigned, and WSL is the documented route.
-- No self-update; package managers update it. Maybe later: a quiet notice from
-  `updates/cli/latest.json`, never `/releases/latest`.
+- Installed any other way (the install command, a tarball), it updates itself ("Install and
+  updates").
 - Help articles at bramble.sh/docs.
 
 ## Dependencies added
@@ -784,6 +853,8 @@ Homebrew and Nix. The command is `bramble`.
 Rust (new crate only): rquickjs, tokio, clap, serde, serde_json, url, libc (Unix),
 crossterm (the interactive mode and password prompts), clap_complete (shell completions, from clap's maintainers), and
 the RustCrypto crates core-rust already uses (sha2, hmac, hkdf, aes-gcm, getrandom, base64).
+Updates add `sigsum` (the desktop's verifier, with the `ed25519-dalek` and `sha2` versions it
+brings) and name `ed25519-dalek` and `flate2` directly, at the versions core-rust already brings.
 Phase 3 adds a WebSocket client (tokio-tungstenite on rustls) and reqwest (already in the
 desktop), with rustls, rustls-platform-verifier and futures-util named directly at the versions
 those already bring. keyring comes in through `vault-store`'s `credentials` feature

@@ -16,6 +16,7 @@ export const APP_PATHS = [
 	"/audit",
 	"/code-signing",
 	"/diagnose-linux.sh",
+	"/install-cli.sh",
 	"/desktop/",
 	"/ios/",
 	"/android/",

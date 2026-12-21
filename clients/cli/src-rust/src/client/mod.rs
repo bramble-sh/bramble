@@ -212,13 +212,20 @@ async fn connect_or_start(socket: &Path) -> Result<UnixStream, String> {
 
 /// `bramble agent`, detached: its own session, so closing this terminal doesn't end it.
 fn start_agent() -> Result<(), String> {
-    use std::os::unix::process::CommandExt;
-    use std::process::{Command, Stdio};
     let exe = std::env::current_exe()
         .map_err(|e| failed(crate::en!("finding this program: {error}"), e))?;
+    spawn_detached(&exe, &["agent"])
+        .map_err(|e| failed(crate::en!("starting the agent: {error}"), e))
+}
+
+/// `exe` with `args`, in a session of its own with nothing of this process's: the agent, and the
+/// daily update check.
+pub(crate) fn spawn_detached(exe: &Path, args: &[&str]) -> std::io::Result<()> {
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
     let mut command = Command::new(exe);
     command
-        .arg("agent")
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -245,10 +252,7 @@ fn start_agent() -> Result<(), String> {
             Ok(())
         });
     }
-    command
-        .spawn()
-        .map_err(|e| failed(crate::en!("starting the agent: {error}"), e))?;
-    Ok(())
+    command.spawn().map(drop)
 }
 
 #[cfg(test)]

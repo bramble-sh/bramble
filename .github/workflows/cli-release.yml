@@ -13,11 +13,15 @@ name: CLI release
 #   its tarball, .deb and .rpm in the desktop's Debian image (scripts/build-cli.ts); macOS compiles
 #   both Apple slices at the CLI's fixed path.
 # - **sign-macos**, approved in `cli-release`, codesigns the macOS binary with Developer ID and has
-#   Apple notarize it, then packs its tarball. The desktop's updater and Sigsum keys are not here.
+#   Apple notarize it, then packs its tarball. Then it signs the update over all three tarballs with
+#   the CLI's update key and logs each to Sigsum, so `bramble update` takes them, and writes the
+#   update's manifest, update.json (docs/cli.md, "Install and updates"). The desktop's updater key
+#   is not here.
 # - **sign-linux**, approved in `apt-release`, signs the RPMs with the repository's key, writes
 #   SHA256SUMS over every file and signs it (SHA256SUMS.asc), each checked against the keyring
 #   Bramble ships.
-# - **publish** holds no signing key: it attests every file's provenance, tags, and publishes.
+# - **publish** holds no signing key: it attests every file's provenance, tags, and publishes, then
+#   commits update.json to updates/cli/latest.json with the release app's token.
 # - **apt** adds the packages to the APT and RPM repositories through apt-release.yml, approved in
 #   `apt-release` again. On Windows this is the route too: the Linux build in WSL (docs/cli.md).
 #
@@ -293,11 +297,11 @@ jobs:
           retention-days: 7
 
   sign-macos:
-    name: Sign and notarize macOS
-    needs: [bump, macos]
+    name: Sign macOS and the update
+    needs: [bump, macos, linux]
     runs-on: macos-26
-    # The approval gate, and the only job holding the Developer ID certificate and the App Store
-    # Connect key. First-party actions only.
+    # The approval gate, and the only job holding the Developer ID certificate, the App Store
+    # Connect key, the update key and the Sigsum keys. First-party actions only, and sigsum-submit.
     environment: cli-release
     permissions:
       contents: read
@@ -332,7 +336,30 @@ jobs:
           name: cli-macos-universal
           path: release-out/
 
-      - name: Sign, notarize and pack
+      # The update is signed over every platform's tarball, these two included.
+      - name: Receive the Linux tarballs
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: cli-linux-*
+          merge-multiple: true
+          path: release-out/cli-linux/
+
+      # Logs every tarball before it is published; `bramble update` refuses one that is not in the
+      # log. Built from source at a pinned version, which Go's checksum database checks, as in
+      # desktop-release.yml. docs/update-transparency.md.
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26"
+          cache: false
+
+      - name: Install sigsum-submit
+        run: |
+          set -euo pipefail
+          go install sigsum.org/sigsum-go/cmd/sigsum-submit@v0.14.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Sign, notarize and pack; sign and log the update
         env:
           VERSION: ${{ inputs.version }}
           DRY_RUN: ${{ inputs.dry_run }}
@@ -342,17 +369,21 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_CONTENT: ${{ secrets.ASC_KEY_CONTENT }}
+          CLI_UPDATE_KEY: ${{ secrets.CLI_UPDATE_KEY }}
+          SIGSUM_SIGNING_KEY: ${{ secrets.SIGSUM_SIGNING_KEY }}
+          SIGSUM_RATE_LIMIT_KEY: ${{ secrets.SIGSUM_RATE_LIMIT_KEY }}
         run: |
           set -euo pipefail
           flags=(--runner-sign)
           if [ "$DRY_RUN" = "true" ]; then flags+=(--dry-run); fi
           node scripts/release.ts cli "$VERSION" "${flags[@]}"
 
-      - name: Hand off the macOS tarball
+      # The macOS tarball, update.json, and on a real run the three tarballs' Sigsum proofs.
+      - name: Hand off the macOS tarball and the update
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: cli-macos-signed
-          path: release-out/cli-macos-signed/*.tar.gz
+          path: release-out/cli-macos-signed/*
           if-no-files-found: error
           retention-days: 7
 
@@ -397,7 +428,7 @@ jobs:
           merge-multiple: true
           path: dist-cli/release/
 
-      - name: Receive the macOS tarball
+      - name: Receive the macOS tarball and the update
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           name: cli-macos-signed
@@ -459,6 +490,15 @@ jobs:
         with:
           subject-path: dist-cli/release/*
 
+      # For the update manifest's commit, once the release is public: the ruleset on main refuses
+      # GITHUB_TOKEN; the release app is on its bypass list with contents:write and nothing else.
+      - name: Token that may commit to main
+        id: commit-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
       - name: Tag and publish
         env:
           BRAMBLE_RELEASE_NOTES: ${{ inputs.notes }}
@@ -466,6 +506,7 @@ jobs:
           VERSION: ${{ inputs.version }}
           DRY_RUN: ${{ inputs.dry_run }}
           GH_TOKEN: ${{ github.token }}
+          BRAMBLE_COMMIT_TOKEN: ${{ steps.commit-token.outputs.token }}
         run: |
           set -euo pipefail
           flags=(--runner-publish)

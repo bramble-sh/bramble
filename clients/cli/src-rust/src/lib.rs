@@ -13,6 +13,8 @@ pub mod i18n;
 pub mod net;
 pub mod paths;
 pub mod protocol;
+#[cfg(unix)]
+pub mod update;
 pub mod web;
 
 /// The TypeScript half (core included), bundled by `pnpm --filter @vault/platform-cli build`.

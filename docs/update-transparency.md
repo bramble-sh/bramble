@@ -1,7 +1,8 @@
 # Update transparency
 
 The desktop app installs an update only if that exact build is in a public, append-only log that
-independent witnesses cosign. So Bramble cannot quietly give one person a different build from
+independent witnesses cosign, and so does the command-line app (docs/cli.md, "Install and
+updates"). So Bramble cannot quietly give one person a different build from
 everyone else: every build an installed app will accept is a build anyone can see, and monitors
 check every logged build against the published releases.
 
@@ -54,10 +55,17 @@ and Mullvad's `ginkgo`, and three witnesses (Glasklar, Mullvad, Tillitis) of whi
 cosign. A witness only cosigns a tree that extends the last one it saw, so a log cannot show the
 app one history and the monitors another.
 
+**The command-line app** does the same with its release tarballs. `cli-release.yml`'s signing job
+logs each with the same keys (`sigsum-log.ts`), and the manifest, `updates/cli/latest.json`, carries
+each tarball's proof beside the CLI update key's signature, which names the version, as the
+desktop's updater signature does. `bramble update` checks the proof offline against the desktop's
+key list and policy (`clients/cli/src-rust/src/update/verify.rs`).
+
 **The monitor** (`scripts/sigsum-monitor.ts`, daily in `.github/workflows/verify-releases.yml`)
 reads every entry of both logs, checks each tree head against the log's key and the witness
 quorum, recomputes the Merkle root from all the entries so none can be withheld, and requires every
-entry signed with a Bramble key to match a file in some desktop release's `SHA256SUMS`. It keeps no
+entry signed with a Bramble key to match a file in some desktop or command-line release's
+`SHA256SUMS`. It keeps no
 state and needs only network:
 
 ```sh
@@ -111,12 +119,13 @@ does not compile without the key.
 
 | Key | Where | Purpose |
 |-----|-------|---------|
-| Signing key `79d10aca…` | `SIGSUM_SIGNING_KEY` in `desktop-release`; `~/.config/bramble/sigsum-signing-key.age` | Signs each release's leaves |
+| Signing key `79d10aca…` | `SIGSUM_SIGNING_KEY` in `desktop-release` and `cli-release`; `~/.config/bramble/sigsum-signing-key.age` | Signs each release's leaves |
 | Backup key `1a1d40ab…` | `~/.config/bramble/sigsum-backup-key.age` only | Pinned in the app too, so losing the signing key does not strand every install |
-| Rate-limit key `7e511464…` | `SIGSUM_RATE_LIMIT_KEY` in `desktop-release`; `~/.config/bramble/sigsum-rate-limit-key.age` | Proves submissions come from bramble.sh; its public half is a DNS record |
+| Rate-limit key `7e511464…` | `SIGSUM_RATE_LIMIT_KEY` in `desktop-release` and `cli-release`; `~/.config/bramble/sigsum-rate-limit-key.age` | Proves submissions come from bramble.sh; its public half is a DNS record |
 
-The `.age` files are encrypted to the Touch ID identity (`age-plugin-se`), like the other release
-secrets, and `pnpm run ci:secrets --only desktop-release` restores the two CI secrets from them.
+The `.age` files are encrypted to the Touch ID identity (`age-plugin-se`) and the YubiKey, like the
+other release secrets, and `pnpm run ci:secrets --only desktop-release` (and `--only cli-release`) restores the
+two CI secrets from them.
 The Secure Enclave key cannot leave this Mac, so all three also have an offline copy encrypted with
 a passphrase only (`age -p`), kept off this Mac and apart from the passphrase. The backup key is the
 one that matters if everything else is lost.
@@ -141,7 +150,7 @@ the secret, then delete the old record.
 ## If the monitor fails
 
 An unexplained entry is an entry signed with a Bramble key whose checksum is in no published
-desktop release. In order:
+desktop or command-line release. In order:
 
 1. A release logged its artifacts in the last half hour and has not published yet: the monitor
    waits 30 minutes and checks again, so this should clear on its own. A failed release that

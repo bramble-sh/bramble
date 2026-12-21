@@ -1,12 +1,11 @@
 ---
-version: 0.1.0
+version: 0.2.0
 ---
 
-Bramble tiene una aplicación de línea de comandos: sus cajas fuertes en un terminal y en scripts, en macOS y Linux.
+La aplicación de línea de comandos ahora se instala con un solo comando y se mantiene actualizada.
 
-- Leer una contraseña o un código 2FA, buscar, y agregar, editar o eliminar entradas.
-- Un selector pide cualquier dato que usted omita.
-- Importar desde otros administradores de contraseñas y exportar a Bramble o KeePass.
-- Sincronizar con sus otros dispositivos, o compartir las cajas fuertes de la aplicación de escritorio.
-- Las cajas fuertes se bloquean tras un periodo de inactividad, 15 minutos por defecto.
-- Instalarlo con apt o dnf, en Linux o en WSL en Windows, o descargarlo.
+- Instalación: curl -fsSL https://bramble.sh/install-cli.sh | sh
+- bramble update instala una nueva versión en cuanto está firmada y aparece en el registro público.
+- Una vez al día, en un terminal, le avisa cuando hay una disponible.
+- ¿La instaló con apt o dnf? Su gestor de paquetes seguirá actualizándola.
+- ¿Descargó 0.1.0? Ejecute una vez el comando de instalación.

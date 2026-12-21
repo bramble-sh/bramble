@@ -1,0 +1,5 @@
+# The command-line app's update keys, hex: `bramble update` installs a release only if one of them
+# signed it for its version and platform. Read by src/update/verify.rs (compiled into the binary)
+# and scripts/cli-update-key.ts. Made by `node scripts/cli-update-key.ts`. See docs/cli.md,
+# "Install and updates".
+a8e8c43645a1917691658e7f7011ec941b3a81763084ad6a09fea62347f43f3b update key, in CI (cli-release)

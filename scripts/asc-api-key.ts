@@ -28,7 +28,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { releaseIdentity, yubiKeyRecipient } from "./age-yubikey-identity.ts";
+import { releaseIdentity, releaseRecipients } from "./age-yubikey-identity.ts";
 import { notifyYubiKeyTouch } from "./yubikey-notify.ts";
 
 export const ASC_KEY_AGE =
@@ -121,7 +121,11 @@ function wrap(onError: (message: string) => never): void {
 
 	const blob = JSON.stringify({ keyId, issuerId, key: readFileSync(keyPath, "utf8") }, null, 2);
 	mkdirSync(dirname(ASC_KEY_AGE), { recursive: true });
-	execFileSync("age", ["-r", yubiKeyRecipient(), "-o", ASC_KEY_AGE], { input: blob });
+	const { recipients, notes } = releaseRecipients();
+	for (const note of notes) console.error(`note: ${note}`);
+	execFileSync("age", [...recipients.flatMap((r) => ["-r", r]), "-o", ASC_KEY_AGE], {
+		input: blob,
+	});
 	chmodSync(ASC_KEY_AGE, 0o600);
 
 	console.log(`wrapped ${keyPath} -> ${ASC_KEY_AGE}`);

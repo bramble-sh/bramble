@@ -1,12 +1,11 @@
 ---
-version: 0.1.0
+version: 0.2.0
 ---
 
-Bramble hat eine Befehlszeilen-App: Ihre Tresore im Terminal und in Skripten, unter macOS und Linux.
+Die Befehlszeilen-App wird jetzt mit einem einzigen Befehl installiert und hält sich selbst auf dem neuesten Stand.
 
-- Passwörter oder 2FA-Codes lesen, suchen und Einträge hinzufügen, bearbeiten oder löschen.
-- Ein Auswahlfenster fragt nach, was Sie weggelassen haben.
-- Aus anderen Passwortmanagern importieren und zu Bramble oder KeePass exportieren.
-- Mit Ihren anderen Geräten synchronisieren oder die Tresore der Desktop-App freigeben.
-- Tresore werden nach Inaktivität gesperrt, standardmäßig nach 15 Minuten.
-- Mit apt oder dnf installieren, unter Linux oder in WSL unter Windows, oder herunterladen.
+- Installation: curl -fsSL https://bramble.sh/install-cli.sh | sh
+- bramble update installiert eine neue Version, sobald sie signiert ist und im öffentlichen Protokoll steht.
+- Einmal täglich teilt es Ihnen in einem Terminal mit, wenn eine neue verfügbar ist.
+- Mit apt oder dnf installiert? Ihr Paketmanager aktualisiert sie weiterhin.
+- 0.1.0 heruntergeladen? Führen Sie den Installationsbefehl einmal aus.

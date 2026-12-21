@@ -710,6 +710,35 @@ pnpm keys:touch-id                                   # the desktop updater key
 pnpm keys:touch-id ~/.config/bramble/asc-api-key.age # any other, by path
 ```
 
+**A new Mac** has a Secure Enclave of its own, so the identity file copied from the old one opens
+nothing: make a new one with the `keygen` line above, then convert each secret again. A secret
+wrapped for the old Mac's Touch ID alone (the three Sigsum keys were, until 2026-12-20) comes back
+from its offline passphrase copy instead, wrapped for both:
+
+```sh
+pnpm keys:touch-id --from <offline copy> ~/.config/bramble/sigsum-signing-key.age
+```
+
+### Post-quantum, for new secrets
+
+From 2026-12-20 a new secret is wrapped post-quantum where the keys allow it: for the YubiKey's
+hybrid slot (ML-KEM-768 + P-256, an `age1tagpq1…` recipient), and for Touch ID only when its key is
+hybrid too, since age refuses a file for both kinds (`releaseRecipients` in
+`scripts/age-yubikey-identity.ts`). Older files keep opening with the slot they were wrapped for:
+every slot's identity is offered when decrypting. Each script says when it fell back to a classic
+recipient, and why.
+
+```sh
+age-plugin-yubikey --generate --type tagpq    # a hybrid slot beside the old one: PIN + touch
+age-plugin-se keygen --pq --access-control any-biometry -o ~/.config/bramble/age-se-identity.txt
+```
+
+The second is optional and replaces this Mac's Touch ID key, so files wrapped for the old one open
+with the YubiKey only. A YubiKey can't do ML-KEM yet: the hybrid slot keeps its P-256 key on the
+YubiKey and the ML-KEM seed in a PIV data object, sealed by the PIN and extractable with it; touch
+doesn't protect the seed (age-plugin-yubikey's README, "Hybrid key storage"). This guards a wrapped
+file against decryption later; a signing key whose public half is published is a separate matter.
+
 `keys:touch-id` decrypts the file with the YubiKey, encrypts it to both recipients, asks for Touch
 ID once to prove the new file opens to the same secret, and only then swaps it in, keeping the old
 one as `<file>.yubikey-only`. The plaintext stays in memory. `scripts/age-yubikey-identity.ts` then

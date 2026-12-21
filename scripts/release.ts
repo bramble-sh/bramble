@@ -79,6 +79,22 @@ import { AMO_API, amoJwt } from "./amo-auth.ts";
 import { ASC_KEY_AGE } from "./asc-api-key.ts";
 import { packageNames, writeCompletions } from "./cli-packages.ts";
 import {
+	CLI_MANIFEST,
+	CLI_PLATFORMS,
+	CLI_UPDATE_ASSET,
+	CLI_UPDATE_KEYS,
+	type CliManifest,
+	type CliPlatform,
+	cliManifest,
+	cliManifestProblems,
+	cliTarballs,
+	manifestText,
+	publicHex,
+	SIGSUM_KEYS,
+	updateKey,
+	updateKeys,
+} from "./cli-update.ts";
+import {
 	CLI_CARGO,
 	CLI_LOCK,
 	readCliStage,
@@ -123,8 +139,11 @@ const HANDOFF = "release-out";
 // The command-line app's, up here for the same reason as the android ones above.
 /** The macOS job's universal binary for the signing job, packed so it keeps its executable bit. */
 const CLI_MACOS_HANDOFF = join(HANDOFF, "cli-macos.tar");
-/** The signing job's macOS tarball, with the signed and notarized binary in it. */
+/** The signing job's macOS tarball, with the signed and notarized binary in it, and the update's
+ * manifest and Sigsum proofs (docs/cli.md, "Install and updates"). */
 const CLI_MACOS_SIGNED = join(HANDOFF, "cli-macos-signed");
+/** The Linux tarballs the signing job signs the update over, from the Linux jobs. */
+const CLI_LINUX_HANDOFF = join(HANDOFF, "cli-linux");
 /** Every file the release carries, gathered and summed in apt-release before publish sees them. */
 const CLI_RELEASE_DIR = "dist-cli/release";
 
@@ -166,6 +185,7 @@ const RELEASE_FILES = new Set([
 	DESKTOP_CASK,
 	CLI_CARGO,
 	CLI_LOCK,
+	CLI_MANIFEST,
 ]);
 const isReleaseFile = (path: string): boolean =>
 	RELEASE_FILES.has(path) ||
@@ -2492,6 +2512,12 @@ async function releaseCli(version: string): Promise<void> {
 	if (!/^\d+\.\d+\.\d+$/.test(version))
 		fail(`invalid version "${version}". want major.minor.patch`);
 	const tag = `${version}-cli`;
+	// Installed copies take only an update signed with a key they carry.
+	if (viaCi && !updateKeys(readFileSync(CLI_UPDATE_KEYS, "utf8")).length)
+		fail(
+			`${CLI_UPDATE_KEYS} lists no update key. Make it once with \`node scripts/cli-update-key.ts\`, ` +
+				"then `pnpm run ci:secrets --only cli-release`.",
+		);
 	if (viaCi) return await dispatchRelease("cli-release.yml", version, tag);
 	if (flags.has("--runner-gate")) return runnerGateCli(tag);
 	if (flags.has("--runner-bump")) return runnerBumpCli(version, tag);
@@ -2582,11 +2608,12 @@ function runnerCompileCli(version: string): void {
 }
 
 /**
- * `--runner-sign`, approved in cli-release, the only job with the Developer ID certificate and the
- * App Store Connect key. Signs the macOS binary (hardened runtime, no entitlements, a secure
- * timestamp), has Apple notarize it, a dry run included as the desktop's is, and packs its tarball
- * with the signed binary in it. A bare binary has nowhere to staple the ticket, so Gatekeeper asks
- * Apple for it the first time the binary runs.
+ * `--runner-sign`, approved in cli-release, the only job with the Developer ID certificate, the
+ * App Store Connect key and the update key. Signs the macOS binary (hardened runtime, no
+ * entitlements, a secure timestamp), has Apple notarize it, a dry run included as the desktop's is,
+ * and packs its tarball with the signed binary in it. A bare binary has nowhere to staple the
+ * ticket, so Gatekeeper asks Apple for it the first time the binary runs. Then signs the update
+ * over every tarball (signCliUpdate).
  */
 function runnerSignCliMacos(version: string): void {
 	runnerPrepareCli(version);
@@ -2597,6 +2624,9 @@ function runnerSignCliMacos(version: string): void {
 		"ASC_KEY_ID",
 		"ASC_ISSUER_ID",
 		"ASC_KEY_CONTENT",
+		"CLI_UPDATE_KEY",
+		"SIGSUM_SIGNING_KEY",
+		"SIGSUM_RATE_LIMIT_KEY",
 	];
 	for (const name of secrets) if (!process.env[name]) fail(`no ${name} in cli-release`);
 	const dir = "dist-cli/macos-universal";
@@ -2672,22 +2702,78 @@ function runnerSignCliMacos(version: string): void {
 		]),
 		{ env, stdio: "inherit" },
 	);
+	signCliUpdate(version);
+}
+
+/**
+ * The update over all three tarballs, the signed macOS one and the two Linux ones: each signed for
+ * its version and platform with the update key, and logged to Sigsum (scripts/sigsum-log.ts), so
+ * `bramble update` takes it. The manifest (update.json) and the proofs go beside the macOS tarball
+ * for the release. A dry run signs, and logs nothing: a build that never ships must not be in the
+ * log. docs/cli.md, "Install and updates".
+ */
+function signCliUpdate(version: string): void {
+	const dryRun = flags.has("--dry-run");
+	const key = updateKey(process.env.CLI_UPDATE_KEY as string);
+	const keys = updateKeys(readFileSync(CLI_UPDATE_KEYS, "utf8"));
+	if (!keys.includes(publicHex(key)))
+		fail(
+			`CLI_UPDATE_KEY isn't in ${CLI_UPDATE_KEYS}, so installed copies would refuse this update`,
+		);
+	const names = cliTarballs(version);
+	const paths = {} as Record<CliPlatform, string>;
+	for (const platform of Object.keys(CLI_PLATFORMS) as CliPlatform[]) {
+		const dir = platform === "macos-universal" ? CLI_MACOS_SIGNED : CLI_LINUX_HANDOFF;
+		paths[platform] = join(dir, names[platform]);
+		if (!existsSync(paths[platform])) fail(`no ${paths[platform]} to sign the update over`);
+	}
+	const logged = logToSigsum(Object.values(paths), dryRun);
+	const proofs = {} as Record<CliPlatform, string>;
+	for (const platform of Object.keys(paths) as CliPlatform[]) {
+		const proof = `${paths[platform]}.proof`;
+		proofs[platform] = logged.includes(proof) ? readFileSync(proof, "utf8") : "";
+		if (proofs[platform] && dirname(proof) !== CLI_MACOS_SIGNED)
+			copyFileSync(proof, join(CLI_MACOS_SIGNED, basename(proof)));
+	}
+	const tarballs = {} as Record<CliPlatform, Buffer>;
+	for (const platform of Object.keys(paths) as CliPlatform[])
+		tarballs[platform] = readFileSync(paths[platform]);
+	const manifest = cliManifest(version, tarballs, proofs, key);
+	const file = (name: string): Buffer | undefined => {
+		const at = [CLI_MACOS_SIGNED, CLI_LINUX_HANDOFF].map((d) => join(d, name)).find(existsSync);
+		return at ? readFileSync(at) : undefined;
+	};
+	const logKeys = dryRun ? undefined : updateKeys(readFileSync(SIGSUM_KEYS, "utf8"));
+	const problems = cliManifestProblems(manifest, version, file, keys, logKeys);
+	if (problems.length) fail(`the update manifest is wrong:\n  ${problems.join("\n  ")}`);
+	writeFileSync(join(CLI_MACOS_SIGNED, CLI_UPDATE_ASSET), manifestText(manifest));
+	console.log(
+		`update signed for ${Object.keys(paths).length} platforms` +
+			(dryRun ? " (dry run: nothing logged)" : ", logged to Sigsum"),
+	);
 }
 
 /**
  * `--runner-publish`, the last job, holding no signing key: everything arrived signed and summed
- * from apt-release. Checks the set is complete and matches its SHA256SUMS, then tags and publishes,
- * the draft checked again once uploaded. A dry run stops before the tag.
+ * from apt-release. Checks the set is complete and matches its SHA256SUMS, and that the update's
+ * manifest is the one `bramble update` will take, then tags and publishes, the draft checked again
+ * once uploaded, and commits the manifest to updates/cli/latest.json with the release app's token.
+ * A dry run stops before the tag.
  */
 async function runnerPublishCli(version: string, tag: string): Promise<void> {
 	if (!process.env.GITHUB_ACTIONS) fail("--runner-publish runs in cli-release.yml");
 	pageEvidence = releaseEvidence(tag);
 	runnerPrepareCli(version);
 	const sha = capture("git rev-parse HEAD");
+	const dryRun = flags.has("--dry-run");
+	const tarballs = Object.values(cliTarballs(version));
 	const expected = [
 		...Object.values(packageNames(version, "linux", "amd64")),
 		...Object.values(packageNames(version, "linux", "arm64")),
 		packageNames(version, "macos", "universal").tarball,
+		CLI_UPDATE_ASSET,
+		// A dry run logs nothing to Sigsum, so it has no proofs.
+		...(dryRun ? [] : tarballs.map((t) => `${t}.proof`)),
 		"SHA256SUMS",
 		"SHA256SUMS.asc",
 	].sort();
@@ -2705,13 +2791,22 @@ async function runnerPublishCli(version: string, tag: string): Promise<void> {
 			.digest("hex");
 		if (!sums.includes(`${hash}  ${name}\n`)) fail(`${name} does not match SHA256SUMS`);
 	}
+	const manifestBytes = readFileSync(join(CLI_RELEASE_DIR, CLI_UPDATE_ASSET));
+	const problems = cliManifestProblems(
+		JSON.parse(manifestBytes.toString("utf8")) as CliManifest,
+		version,
+		(name) => (expected.includes(name) ? readFileSync(join(CLI_RELEASE_DIR, name)) : undefined),
+		updateKeys(readFileSync(CLI_UPDATE_KEYS, "utf8")),
+		dryRun ? undefined : updateKeys(readFileSync(SIGSUM_KEYS, "utf8")),
+	);
+	if (problems.length) fail(`${CLI_UPDATE_ASSET} is wrong:\n  ${problems.join("\n  ")}`);
 	// A stage in the crate's Cargo.toml ("alpha") makes this a pre-release, titled and opened so.
 	const stage = readCliStage(readFileSync(CLI_CARGO, "utf8"));
 	const title = `Command-line app ${version}${stage ? ` (${stage})` : ""}`;
-	if (flags.has("--dry-run")) {
+	if (dryRun) {
 		console.log(
 			`\ndry run: ${tag} would publish ${expected.length} files from ${sha.slice(0, 9)}` +
-				` as "${title}"${stage ? ", a pre-release" : ""}.`,
+				` as "${title}"${stage ? ", a pre-release" : ""}, then commit ${CLI_MANIFEST}.`,
 		);
 		return;
 	}
@@ -2728,7 +2823,21 @@ async function runnerPublishCli(version: string, tag: string): Promise<void> {
 		() => verifyDraft(tag, "*"),
 		{ prerelease: Boolean(stage), lead },
 	);
-	console.log(`\nreleased ${tag}${stage ? `, a pre-release (${stage})` : ""}.`);
+	// Only once the release is public: before that, `bramble update` would fetch files that aren't
+	// there. Onto main as it is now, as Android's manifest is; the bytes the release carries.
+	mkdirSync(dirname(CLI_MANIFEST), { recursive: true });
+	writeFileSync(CLI_MANIFEST, manifestBytes);
+	commitOverReleases({
+		repo: REPO,
+		branch: WEBSITE_BRANCH,
+		base: capture(`gh api repos/${REPO}/git/ref/heads/${WEBSITE_BRANCH} --jq .object.sha`),
+		headline: `chore(release): cli ${version} update manifest`,
+		files: [CLI_MANIFEST],
+		isReleaseFile,
+	});
+	console.log(
+		`\nreleased ${tag}${stage ? `, a pre-release (${stage})` : ""}; ${CLI_MANIFEST} committed.`,
+	);
 }
 
 // ----- shared helpers -----

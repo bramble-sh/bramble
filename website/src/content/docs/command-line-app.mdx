@@ -27,6 +27,11 @@ keywords:
   - macOS
   - Linux
   - alpha
+  - install script
+  - curl
+  - update
+  - bramble update
+  - BRAMBLE_NO_UPDATE_CHECK
   - 2FA code
   - TOTP
   - json
@@ -44,7 +49,13 @@ The command-line app, `bramble`, opens your vaults in a terminal and in scripts.
 
 ### macOS
 
-Download it from [bramble.sh](/), unpack it and move `bramble` to a folder on your PATH. It's one file for both Apple silicon and Intel Macs.
+Run this in Terminal:
+
+```bash
+curl -fsSL https://bramble.sh/install-cli.sh | sh
+```
+
+It installs `bramble` in `~/.local/bin`, and if that folder isn't on your PATH yet, it says how to add it. One file works on both Apple silicon and Intel Macs.
 
 ### Debian and Ubuntu
 
@@ -74,11 +85,25 @@ sudo zypper install bramble-cli
 
 ### Other Linux distributions
 
-Download it for x86-64 or ARM from [bramble.sh](/), unpack it and move `bramble` to a folder on your PATH. It runs on any distribution with glibc 2.34 or later.
+Run the same command:
+
+```bash
+curl -fsSL https://bramble.sh/install-cli.sh | sh
+```
+
+It picks x86-64 or ARM, and runs on any distribution with glibc 2.34 or later.
 
 ### Windows
 
 Install it inside WSL with the Debian and Ubuntu commands above. There, it's a device of its own: to use the vault you have in the desktop app, [add it as a device](/docs/add-a-device).
+
+## Keep it up to date
+
+If you installed it with the command above, `bramble update` installs the newest version. It only installs a release Bramble signed that is also in a public log, the same check the desktop app makes.
+
+If you installed it with apt, dnf or zypper, your package manager updates it, for example with `sudo apt upgrade`.
+
+About once a day, when you use `bramble` in a terminal, it tells you when a newer version is out. Scripts never trigger this check. To turn it off, set `BRAMBLE_NO_UPDATE_CHECK=1`.
 
 ## Open a vault
 
@@ -116,4 +141,4 @@ The vault locks after 15 minutes without a command, or at once with `bramble loc
 
 ## Shell completions
 
-The apt and dnf packages install them. With a download, they're in its `completions` folder, or print the one for your shell with `bramble completions`.
+The apt and dnf packages install them. Otherwise, print the one for your shell with `bramble completions`.

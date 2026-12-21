@@ -93,6 +93,14 @@ export const CLI_APT_INSTALL = aptInstall("bramble-cli");
 export const CLI_DNF_INSTALL = dnfInstall("bramble-cli");
 export const CLI_ZYPPER_INSTALL = zypperInstall("bramble-cli");
 
+/** Git in the checkout this site builds from (`BRAMBLE_REPO_DIR` for the marketing pages). */
+const git = (...args: string[]) =>
+	execFileSync("git", args, {
+		cwd: process.env.BRAMBLE_REPO_DIR || undefined,
+		encoding: "utf8",
+		stdio: ["ignore", "pipe", "pipe"],
+	});
+
 /**
  * The command-line app's newest release, from its `X.Y.Z-cli` tags in the checkout this site
  * builds from (`BRAMBLE_REPO_DIR` for the marketing pages): undefined before the first, which
@@ -100,12 +108,6 @@ export const CLI_ZYPPER_INSTALL = zypperInstall("bramble-cli");
  * CLI release redeploys the site (deploy-website.yml), so the links follow on their own.
  */
 function newestCli(): { version: string; stage: string } | undefined {
-	const git = (...args: string[]) =>
-		execFileSync("git", args, {
-			cwd: process.env.BRAMBLE_REPO_DIR || undefined,
-			encoding: "utf8",
-			stdio: ["ignore", "pipe", "pipe"],
-		});
 	const versions = git("tag", "--list", "*-cli")
 		.split("\n")
 		.map((tag) => /^(\d+)\.(\d+)\.(\d+)-cli$/.exec(tag.trim()))
@@ -131,6 +133,20 @@ export const CLI_DOWNLOADS = CLI && {
 	linuxAmd64: `${REPO}/releases/download/${CLI.version}-cli/bramble-cli_${CLI.version}_linux_amd64.tar.gz`,
 	linuxArm64: `${REPO}/releases/download/${CLI.version}-cli/bramble-cli_${CLI.version}_linux_arm64.tar.gz`,
 };
+
+/**
+ * The one-line install (website/public/install-cli.sh), once the checkout has the update manifest it
+ * reads, updates/cli/latest.json, which a release commits as it publishes (docs/cli.md, "Install and
+ * updates"). Undefined before that, which keeps it out of the download box.
+ */
+export const CLI_INSTALL = (() => {
+	try {
+		git("cat-file", "-e", "HEAD:updates/cli/latest.json");
+		return "curl -fsSL https://bramble.sh/install-cli.sh | sh";
+	} catch {
+		return undefined;
+	}
+})();
 
 /** Built from source by the flake at the repository root. See docs/desktop-port.md. */
 export const NIX_INSTALL = "nix profile install github:bramble-sh/bramble";

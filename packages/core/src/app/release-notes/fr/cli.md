@@ -1,12 +1,11 @@
 ---
-version: 0.1.0
+version: 0.2.0
 ---
 
-Bramble dispose d'une application en ligne de commande : vos coffres-forts dans un terminal et dans des scripts, sur macOS et Linux.
+L'application en ligne de commande s'installe désormais avec une seule commande et se met à jour automatiquement.
 
-- Lire un mot de passe ou un code 2FA, rechercher, puis ajouter, modifier ou supprimer des entrées.
-- Un sélecteur demande tout ce que vous omettez.
-- Importer depuis d'autres gestionnaires de mots de passe et exporter vers Bramble ou KeePass.
-- Synchroniser avec vos autres appareils ou partager les coffres-forts de l'application de bureau.
-- Les coffres-forts se verrouillent après une période d'inactivité, 15 minutes par défaut.
-- L'installer avec apt ou dnf, sur Linux ou dans WSL sous Windows, ou le télécharger.
+- Installation : curl -fsSL https://bramble.sh/install-cli.sh | sh
+- bramble update installe une nouvelle version dès qu'elle est signée et présente dans le journal public.
+- Une fois par jour, dans un terminal, il vous indique quand une nouvelle version est disponible.
+- Installé avec apt ou dnf ? Votre gestionnaire de paquets continue de le mettre à jour.
+- Vous avez téléchargé la version 0.1.0 ? Exécutez une fois la commande d'installation.

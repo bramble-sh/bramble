@@ -1,7 +1,8 @@
-// Logging a desktop release's updater artifacts to Sigsum before anything is published, which the
-// installed app requires before it will install an update (clients/desktop/src-tauri/src/update_log.rs).
-// Each artifact gets a `<artifact>.proof` beside it: release-desktop.mjs copies the proofs into
-// latest.json, and they are attached to the GitHub release. See docs/update-transparency.md.
+// Logging a release's update artifacts to Sigsum before anything is published, which installed apps
+// require before they will install an update: the desktop app's updater artifacts
+// (clients/desktop/src-tauri/src/update_log.rs) and the command-line app's tarballs
+// (clients/cli/src-rust/src/update/verify.rs). Each artifact gets a `<artifact>.proof` beside it,
+// which goes into the update manifest and onto the GitHub release. See docs/update-transparency.md.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -30,7 +31,9 @@ function keys(): { signing: string; rateLimit: string } {
 	};
 	if (fromEnv.signing && fromEnv.rateLimit) return fromEnv;
 	if (process.env.GITHUB_ACTIONS)
-		throw new Error("SIGSUM_SIGNING_KEY and SIGSUM_RATE_LIMIT_KEY must be in desktop-release");
+		throw new Error(
+			"SIGSUM_SIGNING_KEY and SIGSUM_RATE_LIMIT_KEY must be in the release's environment",
+		);
 	const scratch = mkdtempSync(join(tmpdir(), "bramble-sigsum-id-"));
 	try {
 		const id = join(scratch, "id.txt");

@@ -170,7 +170,8 @@ const PLANS: Plan[] = [
 	{
 		// The command-line app's macOS signing and notarization (docs/cli.md, "Release and signing"):
 		// the desktop's Developer ID and App Store Connect key, in an environment of their own so its
-		// jobs never see the desktop's updater or Sigsum keys.
+		// jobs never see the desktop's updater key. Its own update key, and copies of the Sigsum keys
+		// its updates are logged with ("Install and updates").
 		env: "cli-release",
 		secrets: {
 			APPLE_SIGNING_IDENTITY: envVar("APPLE_SIGNING_IDENTITY"),
@@ -179,6 +180,9 @@ const PLANS: Plan[] = [
 			ASC_KEY_ID: ascField("keyId"),
 			ASC_ISSUER_ID: ascField("issuerId"),
 			ASC_KEY_CONTENT: ascField("key"),
+			CLI_UPDATE_KEY: wrapper("cli-update-key.age"),
+			SIGSUM_SIGNING_KEY: wrapper("sigsum-signing-key.age"),
+			SIGSUM_RATE_LIMIT_KEY: wrapper("sigsum-rate-limit-key.age"),
 		},
 	},
 	{
@@ -211,7 +215,7 @@ const PLANS: Plan[] = [
 // --p12 for desktop-release sets the certificate and nothing else. It comes from the login keychain
 // rather than a wrapper, so it needs no touch, and re-setting the rest of desktop-release alongside
 // it would decrypt the updater key again for no reason. With --only cli-release it sets that whole
-// environment, the certificate included: there is no updater key in it to spare a touch for.
+// environment, the certificate included; without --p12 the certificate is left as it is.
 const CERTIFICATE = ["APPLE_CERTIFICATE", "APPLE_CERTIFICATE_PASSWORD"];
 if (p12 && only && only !== "desktop-release" && only !== "cli-release")
 	fail("--p12 only applies to desktop-release and cli-release");
@@ -244,18 +248,47 @@ if (dryRun) {
 
 const me = execFileSync("gh", ["api", "user", "--jq", ".id"], { encoding: "utf8" }).trim();
 
+/** Whether `env` already waits for you, and lets you approve your own runs. */
+function guardedByMe(env: string): boolean {
+	try {
+		const current = JSON.parse(
+			execFileSync("gh", ["api", `repos/${REPO}/environments/${env}`], {
+				encoding: "utf8",
+				stdio: ["ignore", "pipe", "ignore"],
+			}),
+		) as {
+			protection_rules?: {
+				type: string;
+				prevent_self_review?: boolean;
+				reviewers?: { reviewer?: { id?: number } }[];
+			}[];
+		};
+		return (current.protection_rules ?? []).some(
+			(rule) =>
+				rule.type === "required_reviewers" &&
+				rule.prevent_self_review === false &&
+				(rule.reviewers ?? []).some((r) => String(r.reviewer?.id) === me),
+		);
+	} catch {
+		return false;
+	}
+}
+
 for (const { env, secrets } of plans) {
 	// Reviewers first, before any secret lands: an environment that holds a key and nobody has
-	// to approve is exactly the state this whole migration exists to avoid, even briefly.
-	execFileSync("gh", ["api", "-X", "PUT", `repos/${REPO}/environments/${env}`, "--input", "-"], {
-		input: JSON.stringify({
-			reviewers: [{ type: "User", id: Number(me) }],
-			// A solo maintainer approves their own dispatches; on, nothing could ever ship.
-			prevent_self_review: false,
-		}),
-		stdio: ["pipe", "ignore", "inherit"],
-	});
-	console.log(`${env}: reviewer set`);
+	// to approve is exactly the state this whole migration exists to avoid, even briefly. Set only
+	// when missing, since changing an environment takes a token with Administration permission.
+	const guarded = guardedByMe(env);
+	if (!guarded)
+		execFileSync("gh", ["api", "-X", "PUT", `repos/${REPO}/environments/${env}`, "--input", "-"], {
+			input: JSON.stringify({
+				reviewers: [{ type: "User", id: Number(me) }],
+				// A solo maintainer approves their own dispatches; on, nothing could ever ship.
+				prevent_self_review: false,
+			}),
+			stdio: ["pipe", "ignore", "inherit"],
+		});
+	console.log(`${env}: ${guarded ? "you are already its reviewer" : "reviewer set"}`);
 
 	for (const [name, source] of Object.entries(secrets)) {
 		const value = source.read();

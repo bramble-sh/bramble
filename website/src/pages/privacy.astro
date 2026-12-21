@@ -53,7 +53,7 @@ const vendors = [
 	{
 		name: "GitHub",
 		use: resolveGates(
-			`Bramble's code, its downloads (Android APKs, desktop installers and desktop updates), and the desktop and Android update checks`,
+			`Bramble's code, its downloads (Android APKs, desktop installers and desktop updates, and the command-line app), and the desktop, Android and command-line update checks`,
 			gateStatus,
 		),
 		limits:
@@ -120,11 +120,11 @@ const yours = [
 ];
 
 const description = resolveGates(
-	`Bramble is a local-first password manager. It stores everything encrypted on your device. Its network use is limited to off-by-default features you control (a password breach check, peer-to-peer sync between your own devices, a mailbox that holds encrypted changes for devices that are never online together, encrypted backups to a storage provider you choose, email aliases from a provider you already use, and site icons), plus an update check in the desktop and mobile apps that you can turn off.`,
+	`Bramble is a local-first password manager. It stores everything encrypted on your device. Its network use is limited to off-by-default features you control (a password breach check, peer-to-peer sync between your own devices, a mailbox that holds encrypted changes for devices that are never online together, encrypted backups to a storage provider you choose, email aliases from a provider you already use, and site icons), plus an update check in the desktop, mobile and command-line apps that you can turn off.`,
 	gateStatus,
 );
 // The policy changes when a release switches text that waits for it, so the date moves then.
-const POSTED = new Date("2026-12-19T00:00:00Z");
+const POSTED = new Date("2026-12-20T00:00:00Z");
 const switched = changedOn(source, gateStatus, "privacy.astro");
 const effective = switched && switched > POSTED ? switched : POSTED;
 ---
@@ -145,8 +145,8 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		own devices, a mailbox that holds encrypted changes for devices that are never online together,
 		encrypted backups to a storage provider you choose, email aliases from a
 		provider you already use, and site icons. The one
-		exception is a check for updates in the desktop
-		and mobile apps; you can turn that off. None of these ever exposes your passwords or your
+		exception is a check for updates in the desktop, mobile
+		and command-line apps; you can turn that off. None of these ever exposes your passwords or your
 		vault in a form that Bramble, a provider, or anyone else could read. The website, bramble.sh,
 		has no analytics, sets no cookies of its own (the card form on its donate page is Stripe's, and
 		sets two), and keeps an email address only if you subscribe to the newsletter. Details below.
@@ -267,11 +267,11 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		you installed it from. There are six features that
 		make network connections, all off until you turn them on: the password breach check, device
 		sync, the mailbox, cloud backups, email
-		aliases, and site icons. The desktop and mobile apps add one more, on by default: a check for updates. They are
+		aliases, and site icons. The desktop, mobile and command-line apps add one more, on by default: a check for updates. They are
 		described next. Bramble makes no other network requests.
 	</p>
 
-	<h2>Update checks (desktop and mobile apps)</h2>
+	<h2>Update checks (desktop, mobile and command-line apps)</h2>
 	<p>
 		The desktop app is installed directly rather than from a store, so it looks for new versions
 		itself. A few seconds after it opens, and then once a day for as long as it keeps running, it
@@ -286,11 +286,16 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		bramble.sh, which reads the version live on the App Store from Apple, so your phone does not
 		contact Apple for it. The same Settings switch turns it off.
 	</p>
+	<p>
+		The command-line app checks at most once a day, and only when you use it in a terminal, never
+		from a script. It reads its file from GitHub too. Set <code>BRAMBLE_NO_UPDATE_CHECK=1</code> to
+		turn it off.
+	</p>
 	<ul>
 		<li>
 			<strong>What is sent.</strong> An ordinary web request for that file, the same for everyone.
 			Nothing from your vault, your settings, or your device is included. Like any web request it
-			shows your IP address to the server: GitHub for the desktop and Android apps, and bramble.sh
+			shows your IP address to the server: GitHub for the desktop, Android and command-line apps, and bramble.sh
 			(hosted by Cloudflare) for the iPhone app. Older versions of the desktop and Android apps
 			still check bramble.sh.
 		</li>
@@ -300,12 +305,13 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			GitHub and checks it against a signature built into the app before applying it, so a tampered
 			download is refused. On iPhone, Bramble opens its App Store page. On Android, it opens the
 			update's download from GitHub in your browser, and Android installs it only if it is signed
-			with the same key as the Bramble you have.
+			with the same key as the Bramble you have. The command-line app installs an update only when
+			you run <code>bramble update</code>.
 		</li>
 		<li>
 			<strong>Not every install checks.</strong> On Linux, copies installed from a package (such as
 			the .deb or .rpm, or through Nix) never check, because your package manager updates them; the
-			AppImage does check.
+			AppImage does check. The command-line app checks however it was installed.
 		</li>
 	</ul>
 

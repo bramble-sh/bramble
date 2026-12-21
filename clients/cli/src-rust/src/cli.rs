@@ -75,7 +75,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
         ],
     ),
     (en!("Sync"), &["pair", "sync", "devices", "mailbox"]),
-    (en!("Setup"), &["config", "completions"]),
+    (en!("Setup"), &["config", "update", "completions"]),
 ];
 
 /// Old rose for headings, bold names, as `vp` styles its help; plain where colour is off.
@@ -421,6 +421,13 @@ pub enum Command {
     Mailbox {
         #[command(subcommand)]
         command: Option<MailboxCommand>,
+    },
+
+    /// Update bramble to its newest release
+    Update {
+        /// Only learn what the newest release is, saying nothing: the daily check
+        #[arg(long, hide = true)]
+        background: bool,
     },
 
     /// Print the script that completes `bramble` commands in a shell
@@ -876,9 +883,10 @@ pub fn request(command: Command) -> Result<(String, Value, Files), String> {
                 },
             )
         }
-        Command::Agent | Command::Selftest | Command::Completions { .. } => {
-            return Err("not a request".into())
-        }
+        Command::Agent
+        | Command::Selftest
+        | Command::Completions { .. }
+        | Command::Update { .. } => return Err("not a request".into()),
     })
 }
 
