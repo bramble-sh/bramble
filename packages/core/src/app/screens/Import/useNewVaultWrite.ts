@@ -32,7 +32,6 @@ export function useNewVaultWrite({
 	importEntries,
 	release,
 	failure,
-	fromFile,
 }: {
 	into: NewVaultImport | undefined;
 	vaultOpen: boolean;
@@ -40,7 +39,6 @@ export function useNewVaultWrite({
 	importEntries: (items: EntryData[], attachments: PlacedAttachment[]) => Promise<unknown>;
 	release: () => void;
 	failure: (err: unknown) => string;
-	fromFile: boolean;
 }) {
 	const [run, setRun] = useState<Run | null>(null);
 	const wrote = useRef(-1);
@@ -82,11 +80,10 @@ export function useNewVaultWrite({
 				recoveryCode: run.vault.recoveryCode,
 				vaults: made,
 				tag: importTag(run.at),
-				fromFile,
 				error,
 			});
 		})();
-	}, [into, run, vaultOpen, activeId, importEntries, release, failure, fromFile]);
+	}, [into, run, vaultOpen, activeId, importEntries, release, failure]);
 
 	/** Create the first vault. Rejects as createVault does, with nothing made. */
 	const start = async (

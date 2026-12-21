@@ -2446,8 +2446,8 @@ msgstr "삭제"
 
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "Delete the export file once you're done."
-msgstr "완료한 후 내보내기 파일을 삭제하세요."
+#~ msgid "Delete the export file once you're done."
+#~ msgstr "완료한 후 내보내기 파일을 삭제하세요."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Delete this account? The time left on it is lost, and your devices stop syncing through the mailbox. This can't be undone."

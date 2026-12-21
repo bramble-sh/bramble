@@ -148,7 +148,6 @@ it("writes into the vault it created only once the app has moved to it", async (
 	expect(into.onDone.mock.calls[0]?.[0]).toMatchObject({
 		recoveryCode: "CODE-1234",
 		vaults: [{ imported: 1, files: 0 }],
-		fromFile: true,
 	});
 });
 

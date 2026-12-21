@@ -2574,8 +2574,8 @@ msgstr "এটি মুছুন"
 
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "Delete the export file once you're done."
-msgstr "আপনার কাজ শেষ হলে এক্সপোর্ট ফাইলটি মুছে ফেলুন।"
+#~ msgid "Delete the export file once you're done."
+#~ msgstr "আপনার কাজ শেষ হলে এক্সপোর্ট ফাইলটি মুছে ফেলুন।"
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "Delete the old vault?"

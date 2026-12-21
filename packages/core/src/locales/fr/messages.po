@@ -2578,8 +2578,8 @@ msgstr "Supprimer"
 
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "Delete the export file once you're done."
-msgstr "Supprimez le fichier d'exportation une fois terminé."
+#~ msgid "Delete the export file once you're done."
+#~ msgstr "Supprimez le fichier d'exportation une fois terminé."
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "Delete the old vault?"

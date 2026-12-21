@@ -101,8 +101,6 @@ export interface NewVaultImported {
 	vaults: { name?: string; imported: number; files: number }[];
 	/** The tag the imported items carry, without its #. */
 	tag: string;
-	/** Came from a file, which is still on disk in the clear. */
-	fromFile: boolean;
 	/** Why the import stopped: the last vault made holds nothing, and any after it weren't made. */
 	error?: string;
 }
@@ -379,7 +377,6 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 		importEntries,
 		release,
 		failure: importFailure,
-		fromFile: !provider?.viaSystem,
 	});
 
 	// Wait for hydration before rendering, else we flash the wrong state.
@@ -931,9 +928,6 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 				</div>
 			)}
 			{error && <p className="text-sm text-destructive text-center mt-4">{error}</p>}
-			<p className="text-xs text-muted-foreground text-center mt-6">
-				<Trans>Delete the export file once you're done.</Trans>
-			</p>
 		</Shell>
 	);
 }

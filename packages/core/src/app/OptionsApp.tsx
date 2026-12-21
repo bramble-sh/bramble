@@ -264,11 +264,6 @@ function ImportedLines({ imported: done }: { imported: NewVaultImported }) {
 					/>
 				</p>
 			)}
-			{done.fromFile && (
-				<p className="text-sm text-muted-foreground">
-					<Trans>Delete the export file once you're done.</Trans>
-				</p>
-			)}
 		</>
 	);
 }
