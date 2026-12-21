@@ -46,7 +46,7 @@ const GUIDANCE =
 	`Face ID, Touch ID, Optic ID, AES-256-GCM, KeePass, TOTP). A vault has no user account: ` +
 	`"locked out" means unable to open the vault, so never add a word for account. In Spanish, "vault" is "caja fuerte", never "bóveda". ` +
 	`In Italian, a label with "me" ("Remind me") is an infinitive ("Ricordarmi"), never an informal imperative ("Ricordamelo"); ` +
-	`a sentence addressing the reader uses Lei, its possessive in lowercase ("ciò che non indica", "il suo dispositivo"), never the plural voi ("indicate", "vostro"), and tells them to do something in the Lei imperative ("la sblocchi di nuovo", "esegua", "lo scarichi"), never an infinitive ("sbloccarla di nuovo") or the voi imperative ("scaricatelo"). ` +
+	`a sentence addressing the reader uses Lei, its possessive in lowercase ("ciò che non indica", "il suo dispositivo"), never the plural voi ("indicate", "vostro"), and tells them to do something in the Lei imperative ("la sblocchi di nuovo", "esegua", "lo scarichi"), never an infinitive ("sbloccarla di nuovo"), the voi imperative ("scaricatelo"), or the tu imperative with its pronoun joined on ("aprila", "scaricalo"): in the Lei imperative the pronoun comes first ("la apra", "lo scarichi"). ` +
 	`In Bengali, an everyday verb stays Bengali ("মনে করিয়ে দিন"), never English in Bengali script ("রিমাইন্ড করুন"). ` +
 	`In German, a quotation opens with „ and closes with “, and "Remind me" is "erinnern" or "mich erinnern", never "an mich erinnern" (that is "remember me"). ` +
 	`In an ICU plural, a bare # stands for the count: keep it exactly as #, never {#} or {count}.`;

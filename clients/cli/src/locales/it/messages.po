@@ -156,7 +156,7 @@ msgstr "{value, plural, one {# minuto} other {# minuti}}"
 
 #: clients/cli/src/commands/sync.ts
 msgid "{vaultName} doesn't sync with any device yet. Add one with `bramble pair --invite`."
-msgstr "{vaultName} non è ancora sincronizzata con alcun dispositivo. Aggiungine uno con `bramble pair --invite`."
+msgstr "{vaultName} non è ancora sincronizzata con nessun dispositivo. Ne aggiunga uno con `bramble pair --invite`."
 
 #: clients/cli/src/commands/mailbox.ts
 msgid "{vaultName} doesn't use the mailbox."
@@ -168,7 +168,7 @@ msgstr "{vaultName} non utilizza la casella. Avvii la casella con `bramble mailb
 
 #: clients/cli/src/commands/export.ts
 msgid "{vaultName} has attachments ({attachmentCount}), which the command-line app can't read yet, so an export from here would be missing them. Export it from the desktop app."
-msgstr "{vaultName} contiene allegati ({attachmentCount}), che l'app a riga di comando non può ancora leggere, quindi un'esportazione da qui li ometterebbe. Esportala dall'app desktop."
+msgstr "{vaultName} contiene allegati ({attachmentCount}), che l'app da riga di comando non può ancora leggere, quindi un'esportazione da qui non li includerebbe. La esporti dall'app desktop."
 
 #: clients/cli/src/commands/vaults.ts
 msgid "{vaultName} is already unlocked."
