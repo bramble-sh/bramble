@@ -81,12 +81,18 @@ function SetupShell({
 	const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
 	useSetupFinished(done !== null);
 
+	const vaultCount = imported?.vaults.length ?? 0;
 	if (recoveryCode) {
 		return (
 			<div className="min-h-screen bg-background flex items-center justify-center p-6">
 				<div className="w-full max-w-md">
 					<RecoveryCodeDisplay
 						code={recoveryCode}
+						note={
+							vaultCount > 1 ? (
+								<Trans>This code opens all {vaultCount} vaults you just made.</Trans>
+							) : undefined
+						}
 						onContinue={() => {
 							setRecoveryCode(null);
 							// An import's finish says what came in, so it shows on every host.
@@ -105,7 +111,9 @@ function SetupShell({
 				<div className="w-full max-w-xl text-center space-y-3">
 					<DoneMark />
 					<h1 className="font-heading text-2xl leading-tight">
-						{done === "created" ? (
+						{done === "created" && vaultCount > 1 ? (
+							<Trans>Vaults ready</Trans>
+						) : done === "created" ? (
 							<Trans>Vault ready</Trans>
 						) : done === "added" ? (
 							<Trans>Vault added</Trans>
@@ -143,12 +151,14 @@ function SetupShell({
 	const into: NewVaultImport = {
 		adding,
 		newColor,
-		create: async (password, label, color) => {
-			setImporting({ adding });
+		create: async (password, label, color, recoveryCode) => {
+			setImporting((now) => now ?? { adding });
 			try {
-				return await createVault(password, label, color);
+				// A vault after the first takes a colour no other vault has, as one added by hand does.
+				const next = vaults.length > 0 ? nextFreeColor(vaults.map((v) => v.color)) : undefined;
+				return await createVault(password, label, color ?? next, recoveryCode);
 			} catch (e) {
-				setImporting(null);
+				if (!recoveryCode) setImporting(null);
 				throw e;
 			}
 		},
@@ -197,30 +207,54 @@ function SetupShell({
 	);
 }
 
-/** What a vault set up from an import holds, under its "Vault ready". */
+/** What the vaults set up from an import hold, under their "Vault ready". */
 function ImportedLines({ imported: done }: { imported: NewVaultImported }) {
-	if (done.error) {
-		return (
-			<>
-				<p className="text-sm text-warning">{done.error}</p>
-				<p className="text-sm text-muted-foreground">
-					<Trans>The vault is empty. Open it and import the file again.</Trans>
-				</p>
-			</>
-		);
-	}
 	// Named as on the import screen, so these are its messages.
-	const imported = done.imported;
 	const importedTag = done.tag;
-	const importedFiles = done.files;
+	const importedFiles = done.vaults.reduce((n, v) => n + v.files, 0);
+	const one = done.vaults.length === 1 ? done.vaults[0] : undefined;
+	const imported = one?.imported ?? 0;
 	return (
 		<>
-			<p className="text-sm">
-				<Trans>Imported {imported} items</Trans>
-			</p>
-			<p className="text-sm">
-				<Trans>Search #{importedTag} to find them.</Trans>
-			</p>
+			{done.error && <p className="text-sm text-warning">{done.error}</p>}
+			{one ? (
+				done.error ? (
+					<p className="text-sm text-muted-foreground">
+						<Trans>The vault is empty. Open it and import the file again.</Trans>
+					</p>
+				) : (
+					<p className="text-sm">
+						<Trans>Imported {imported} items</Trans>
+					</p>
+				)
+			) : (
+				<ul className="text-sm space-y-0.5">
+					{done.vaults.map((v, i) => {
+						const vaultName = v.name ?? "";
+						const itemCount = v.imported;
+						return (
+							// biome-ignore lint/suspicious/noArrayIndexKey: made in this order, once
+							<li key={i}>
+								<Plural
+									value={itemCount}
+									one={`${vaultName}: # item`}
+									other={`${vaultName}: # items`}
+								/>
+							</li>
+						);
+					})}
+				</ul>
+			)}
+			{done.error && !one && (
+				<p className="text-sm text-muted-foreground">
+					<Trans>Import the file again for what's missing.</Trans>
+				</p>
+			)}
+			{!done.error && (
+				<p className="text-sm">
+					<Trans>Search #{importedTag} to find them.</Trans>
+				</p>
+			)}
 			{importedFiles > 0 && (
 				<p className="text-sm">
 					<Plural

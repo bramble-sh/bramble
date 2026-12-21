@@ -22,6 +22,11 @@ msgstr "…এবং আরও {0}টি"
 msgid "(risk accepted)"
 msgstr "(ঝুঁকি গৃহীত)"
 
+#. placeholder {0}: v.imported
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "{0, plural, one {{vaultName}: # item} other {{vaultName}: # items}}"
+#~ msgstr ""
+
 #. placeholder {0}: done.files
 #: packages/core/src/app/OptionsApp.tsx
 #~ msgid "{0, plural, one {# attachment came with them.} other {# attachments came with them.}}"
@@ -112,7 +117,7 @@ msgstr "{0, plural, one {এই ব্যাকআপের #টি আইটে
 msgid "{0, plural, one {Accept risk for # login?} other {Accept risk for # logins?}}"
 msgstr "{0, plural, one {# টি লগইনের জন্য ঝুঁকি গ্রহণ করবেন?} other {# টি লগইনের জন্য ঝুঁকি গ্রহণ করবেন?}}"
 
-#. placeholder {0}: attachments.length
+#. placeholder {0}: placed.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{0, plural, one {Add # attachment} other {Add # attachments}}"
 msgstr "{0, plural, one {#টি সংযুক্তি যোগ করুন} other {#টি সংযুক্তি যোগ করুন}}"
@@ -282,6 +287,7 @@ msgstr "{count, plural, one {# ব্রাউজার} other {# ব্রা�
 msgid "{count, plural, one {# device} other {# devices}}"
 msgstr "{count, plural, one {# ডিভাইস} other {# ডিভাইস}}"
 
+#: packages/core/src/app/screens/Import/components/VaultChoices.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
 #: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
 msgid "{count, plural, one {# item} other {# items}}"
@@ -390,6 +396,10 @@ msgstr "{importedFiles, plural, one {সাথে #টি সংযুক্ত�
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {Added # attachment} other {Added # attachments}}"
 msgstr "{importedFiles, plural, one {#টি সংযুক্তি যোগ হয়েছে} other {#টি সংযুক্তি যোগ হয়েছে}}"
+
+#: packages/core/src/app/OptionsApp.tsx
+msgid "{itemCount, plural, one {{vaultName}: # item} other {{vaultName}: # items}}"
+msgstr "{itemCount, plural, one {{vaultName}: # আইটেম} other {{vaultName}: # আইটেম}}"
 
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
 msgid "{label} is waiting to sync with this device"
@@ -535,7 +545,7 @@ msgstr "{who} আপনার SSH কীগুলো ব্যবহার ক�
 #~ msgid "{withNew, plural, one {# attachment goes with them.} other {# attachments go with them.}}"
 #~ msgstr "{withNew, plural, one {# attachment goes with them.} other {# attachments go with them.}}"
 
-#. placeholder {0}: result.imported.length
+#. placeholder {0}: shown.imported.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "<0>{0}</0> items ready to import"
 msgstr "<0>{0}</0>টি আইটেম ইমপোর্টের জন্য প্রস্তুত"
@@ -1007,6 +1017,15 @@ msgstr "বিকল্প নাম"
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "All"
 msgstr "সব"
+
+#. placeholder {0}: plan.length
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "All {0} vaults get the master password you set here, and one emergency code."
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "All {vaultCount} vaults get the master password you set here, and one emergency code."
+msgstr "আপনি এখানে যে মাস্টার পাসওয়ার্ড সেট করেছেন, সব {vaultCount}টি ভল্টই সেটি পায়, এবং একটি জরুরি কোডও পায়।"
 
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "all your devices"
@@ -3520,7 +3539,7 @@ msgstr "সাথে সাথে"
 msgid "Import"
 msgstr "ইমপোর্ট"
 
-#. placeholder {0}: result.imported.length
+#. placeholder {0}: shown.imported.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Import {0} items"
 msgstr "{0}টি আইটেম ইমপোর্ট করুন"
@@ -3544,6 +3563,10 @@ msgstr "অন্য অ্যাপ থেকে ইমপোর্ট কর�
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Import from another manager"
 msgstr "অন্য পাসওয়ার্ড ম্যানেজার থেকে ইমপোর্ট করুন"
+
+#: packages/core/src/app/OptionsApp.tsx
+msgid "Import the file again for what's missing."
+msgstr "যা বাদ পড়েছে তার জন্য ফাইলটি আবার ইমপোর্ট করুন।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Import them anyway"
@@ -3665,6 +3688,15 @@ msgstr "এতে একটি পাসকি আছে যা অন্য ভ
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "It holds a passkey the version shown doesn't."
 msgstr "এতে একটি পাসকি আছে যা দেখানো ভার্সনে নেই।"
+
+#. placeholder {0}: imported.vaults.length
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "It opens all {0} vaults you just made."
+#~ msgstr ""
+
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "It opens all {vaultCount} vaults you just made."
+#~ msgstr "এটি আপনার এইমাত্র তৈরি করা সব {vaultCount}টি ভল্ট খুলে দেয়।"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "It stays under Devices until it's removed there."
@@ -7152,6 +7184,10 @@ msgstr "এটি পূর্বাবস্থায় ফেরানো য
 msgid "This code has expired."
 msgstr "এই কোডের মেয়াদ শেষ হয়ে গেছে।"
 
+#: packages/core/src/app/OptionsApp.tsx
+msgid "This code opens all {vaultCount} vaults you just made."
+msgstr "এই কোড আপনার সদ্য তৈরি করা সব {vaultCount}টি ভল্ট খুলে দেয়।"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "This computer keeps these credentials in its own keychain rather than inside the vault, so scheduled backups keep running while Bramble is locked. Your backups stay encrypted with your master password either way."
 #~ msgstr "This computer keeps these credentials in its own keychain rather than inside the vault, so scheduled backups keep running while Bramble is locked. Your backups stay encrypted with your master password either way."
@@ -7269,6 +7305,14 @@ msgstr "এই এন্ট্রি অন্য ডিভাইসে মু�
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "This entry was deleted on one device and changed on another before they synced."
 msgstr "সিঙ্ক হওয়ার আগে এই এন্ট্রি এক ডিভাইসে মুছে ফেলা হয়েছে আর অন্য ডিভাইসে বদলানো হয়েছে।"
+
+#: packages/core/src/app/screens/Import/components/VaultChoices.tsx
+msgid "This export has {vaultCount} vaults. Each one you keep becomes a vault of its own."
+msgstr "এই এক্সপোর্টে {vaultCount}টি ভল্ট আছে। আপনি যেটি রাখবেন, সেটি নিজস্ব একটি ভল্ট হয়ে যাবে।"
+
+#: packages/core/src/app/screens/Import/components/VaultChoices.tsx
+msgid "This export has {vaultCount} vaults. What you keep of them goes into this vault."
+msgstr "এই এক্সপোর্টে {vaultCount}টি ভল্ট আছে। আপনি যেগুলো রাখবেন, সেগুলো এই ভল্টটিতে যাবে।"
 
 #. placeholder {0}: res.skipped
 #: packages/core/src/app/screens/Import/ImportShell.tsx
@@ -8139,6 +8183,10 @@ msgstr "ভল্ট আনলক হয়েছে"
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "Vaults combined"
 msgstr "ভল্টগুলো একত্র করা হয়েছে"
+
+#: packages/core/src/app/OptionsApp.tsx
+msgid "Vaults ready"
+msgstr "ভল্ট প্রস্তুত"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "verification code"

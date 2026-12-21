@@ -147,8 +147,7 @@ it("writes into the vault it created only once the app has moved to it", async (
 	expect(vault.importEntries).toHaveBeenCalledTimes(1);
 	expect(into.onDone.mock.calls[0]?.[0]).toMatchObject({
 		recoveryCode: "CODE-1234",
-		imported: 1,
-		files: 0,
+		vaults: [{ imported: 1, files: 0 }],
 		fromFile: true,
 	});
 });
@@ -166,7 +165,90 @@ it("hands back the emergency code with the reason when the write fails", async (
 	await vi.waitFor(() => expect(into.onDone).toHaveBeenCalledTimes(1));
 	expect(into.onDone.mock.calls[0]?.[0]).toMatchObject({
 		recoveryCode: "CODE-1234",
-		imported: 0,
+		vaults: [{ imported: 0 }],
 		error: "disk full",
 	});
+});
+
+/** An export with two vaults: Personal holds Bank and Diary, Work holds VPN. */
+function twoVaults(): ImportResult {
+	const bank = { ...loginEntry("Bank"), tags: ["Personal"] };
+	const diary = { ...loginEntry("Diary"), tags: ["Personal"] };
+	const vpn = { ...loginEntry("VPN"), tags: ["Work"] };
+	return {
+		imported: [bank, diary, vpn],
+		byType: { login: 3 },
+		skipped: 0,
+		warnings: [],
+		vaults: [
+			{ name: "Personal", items: [bank, diary], tag: "Personal" },
+			{ name: "Work", items: [vpn], tag: "Work" },
+		],
+	};
+}
+
+it("makes a vault of each of the export's vaults, one after another, under one code", async () => {
+	const into = target();
+	into.create
+		.mockResolvedValueOnce({ vaultId: "B", recoveryCode: "CODE-1234" })
+		.mockResolvedValueOnce({ vaultId: "C", recoveryCode: "CODE-1234" });
+	const view = render(tree(into));
+	pick(view, twoVaults());
+	expect(await screen.findByText(/This export has 2 vaults/)).toBeTruthy();
+	// Several vaults keep the export's names: no name to type.
+	expect(screen.queryByLabelText(/Vault name/)).toBeNull();
+	fireEvent.change(screen.getByLabelText("Master password"), { target: { value: STRONG } });
+	fireEvent.change(screen.getByLabelText("Confirm master password"), { target: { value: STRONG } });
+	fireEvent.click(screen.getByRole("button", { name: "Create vault" }));
+	await vi.waitFor(() => expect(into.create).toHaveBeenCalledTimes(1));
+	expect(into.create.mock.calls[0]).toEqual([STRONG, "Personal", "leaf"]);
+
+	vault.activeId = "B";
+	view.rerender(tree(into));
+	await vi.waitFor(() => expect(into.create).toHaveBeenCalledTimes(2));
+	expect(into.create.mock.calls[1]).toEqual([STRONG, "Work", undefined, "CODE-1234"]);
+	const writes = (vault.importEntries as ReturnType<typeof vi.fn>).mock.calls;
+	expect(writes).toHaveLength(1);
+	// Personal's own tag comes off: the vault's name says it now.
+	const first = (writes[0]?.[0] ?? []) as { name: string; tags?: string[] }[];
+	expect(first.map((e) => e.name)).toEqual(["Bank", "Diary"]);
+	expect(first.flatMap((e) => e.tags ?? [])).not.toContain("Personal");
+
+	vault.activeId = "C";
+	view.rerender(tree(into));
+	await vi.waitFor(() => expect(into.onDone).toHaveBeenCalledTimes(1));
+	expect(writes).toHaveLength(2);
+	const second = (writes[1]?.[0] ?? []) as { name: string }[];
+	expect(second.map((e) => e.name)).toEqual(["VPN"]);
+	expect(into.onDone.mock.calls[0]?.[0]).toMatchObject({
+		recoveryCode: "CODE-1234",
+		vaults: [
+			{ name: "Personal", imported: 2 },
+			{ name: "Work", imported: 1 },
+		],
+	});
+});
+
+it("leaves a vault the user unticks out, and names a lone vault after the export's", async () => {
+	vault.activeId = "B";
+	const into = target();
+	pick(render(tree(into)), twoVaults());
+	fireEvent.click(await screen.findByRole("checkbox", { name: /Personal/ }));
+	expect(screen.getByText("1")).toBeTruthy();
+	// One vault left: its name can be typed, and is the export's until it is.
+	fireEvent.change(screen.getByLabelText("Master password"), { target: { value: STRONG } });
+	fireEvent.change(screen.getByLabelText("Confirm master password"), { target: { value: STRONG } });
+	fireEvent.click(screen.getByRole("button", { name: "Create vault" }));
+	await vi.waitFor(() => expect(into.onDone).toHaveBeenCalledTimes(1));
+	expect(into.create.mock.calls).toEqual([[STRONG, "Work", "leaf"]]);
+	expect(into.onDone.mock.calls[0]?.[0]).toMatchObject({ vaults: [{ name: "Work", imported: 1 }] });
+});
+
+it("has nothing to create with every vault left out", async () => {
+	pick(render(tree(target())), twoVaults());
+	fireEvent.click(await screen.findByRole("checkbox", { name: /Personal/ }));
+	fireEvent.click(screen.getByRole("checkbox", { name: /Work/ }));
+	expect((screen.getByRole("button", { name: "Create vault" }) as HTMLButtonElement).disabled).toBe(
+		true,
+	);
 });

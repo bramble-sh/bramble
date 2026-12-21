@@ -22,6 +22,8 @@ interface PasswordCardProps {
 	showName?: boolean;
 	/** The colour shown as picked until another is. */
 	defaultColor?: VaultColor;
+	/** Nothing to create yet (an import with every vault left out). */
+	disabled?: boolean;
 }
 
 /** The master-password form for creating a vault; gates weak passwords behind an explicit opt-in.
@@ -33,6 +35,7 @@ export function PasswordCard({
 	onSubmit,
 	showName,
 	defaultColor,
+	disabled,
 }: PasswordCardProps) {
 	const { t } = useLingui();
 	const {
@@ -116,7 +119,7 @@ export function PasswordCard({
 				variant="primary"
 				size="none"
 				fullWidth
-				disabled={busy || blockedByWeak}
+				disabled={busy || blockedByWeak || disabled}
 				className="mt-1 py-2.5 text-base font-semibold"
 			>
 				{busy ? <Trans>Creating…</Trans> : <Trans>Create vault</Trans>}

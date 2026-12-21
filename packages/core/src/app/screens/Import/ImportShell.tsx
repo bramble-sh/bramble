@@ -55,8 +55,11 @@ import { Header } from "./components/Header";
 import { KdbxUnlock } from "./components/KdbxUnlock";
 import { ImportEmbedded, Shell } from "./components/Shell";
 import { UnlockGate } from "./components/UnlockGate";
+import { VaultChoices } from "./components/VaultChoices";
+import { useNewVaultWrite } from "./useNewVaultWrite";
 import { countLine } from "./util/count-line";
 import { kdbxErrorMessage } from "./util/kdbx-error";
+import { keptVaults, plannedVaults } from "./util/source-vaults";
 
 // File-size ceiling for any import: above any realistic export, guards against
 // OOM from a hostile or corrupt file.
@@ -78,22 +81,29 @@ export interface NewVaultImport {
 	adding: boolean;
 	/** The colour an added vault starts in. */
 	newColor?: VaultColor;
-	/** Create the vault, from the master-password form under the preview. */
-	create: (password: string, label: string, color: VaultColor | undefined) => Promise<CreatedVault>;
-	/** The vault exists and the import ran. Called once, also when the write failed (`error`): the
-	 * vault is there either way, and its emergency code has to be shown. */
+	/** Create a vault, from the master-password form under the preview. An export with several
+	 * vaults makes one each, the later ones under the first one's `recoveryCode`. */
+	create: (
+		password: string,
+		label: string,
+		color: VaultColor | undefined,
+		recoveryCode?: string,
+	) => Promise<CreatedVault>;
+	/** The vaults exist and the import ran. Called once, also when a write failed (`error`): the
+	 * vaults made are there either way, and their emergency code has to be shown. */
 	onDone: (done: NewVaultImported) => void;
 }
 
 export interface NewVaultImported {
+	/** The one code every vault the import made opens with. */
 	recoveryCode: string;
-	imported: number;
-	files: number;
+	/** Each vault made, in order: the export's name for it, and what went in. */
+	vaults: { name?: string; imported: number; files: number }[];
 	/** The tag the imported items carry, without its #. */
 	tag: string;
 	/** Came from a file, which is still on disk in the clear. */
 	fromFile: boolean;
-	/** Why nothing came in, when the vault was created but the write failed. */
+	/** Why the import stopped: the last vault made holds nothing, and any after it weren't made. */
 	error?: string;
 }
 
@@ -226,10 +236,13 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 	const [passwordDiffers, setPasswordDiffers] = useState(0);
 	// The previewed file as parsed, before the split, so held-back entries can be placed again.
 	const source = useRef<ImportResult | null>(null);
+	// The export's vaults the user left out, by their place in `result.vaults`.
+	const [left, setLeft] = useState<ReadonlySet<number>>(() => new Set());
 	const showResult = useCallback(
 		(res: ImportResult, placed: PlacedAttachment[] = []) => {
 			const split = splitAlreadyImported(held, res.imported);
 			source.current = res;
+			setLeft(new Set());
 			setDuplicates(split.duplicates + (res.alreadyHere ?? 0));
 			setHeldBack(split.likelyDuplicates);
 			setPasswordDiffers(split.passwordDiffers);
@@ -348,51 +361,26 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 		[t],
 	);
 
-	// Setup's import: the master-password form under the preview creates the vault, and the write
-	// waits until the app has moved to it. createVault resolves a render before that, and a write
-	// made then goes into whichever vault was open (docs/multiple-vaults.md, the binding trap).
+	// What the preview offers, less the export's vaults the user left out.
+	const kept = useMemo(
+		() => (result ? keptVaults(result, attachments, left) : null),
+		[result, attachments, left],
+	);
+	// Setup's import: the master-password form under the preview creates the vaults it goes into.
 	const form = useForm<VaultSetupFormValues>({
 		defaultValues: { masterPassword: "", confirmPassword: "", label: "" },
 	});
 	const cryptoError = useCryptoErrorMessage();
-	const [created, setCreated] = useState<(CreatedVault & { adding: boolean }) | null>(null);
 	const [createError, setCreateError] = useState<string | null>(null);
-	const wrote = useRef(false);
-	useEffect(() => {
-		if (!into || !created || !result || wrote.current) return;
-		if (!vaultOpen || activeId !== created.vaultId) return;
-		wrote.current = true;
-		void (async () => {
-			const now = new Date();
-			let error: string | undefined;
-			try {
-				const tagged = tagImport(result.imported, attachments, now);
-				await importEntries(tagged.items, tagged.attachments);
-			} catch (err) {
-				error = importFailure(err);
-			}
-			release();
-			into.onDone({
-				recoveryCode: created.recoveryCode,
-				imported: error ? 0 : result.imported.length,
-				files: error ? 0 : attachments.length,
-				tag: importTag(now),
-				fromFile: !provider?.viaSystem,
-				error,
-			});
-		})();
-	}, [
+	const newVaults = useNewVaultWrite({
 		into,
-		created,
-		result,
-		attachments,
-		provider,
 		vaultOpen,
 		activeId,
 		importEntries,
-		importFailure,
 		release,
-	]);
+		failure: importFailure,
+		fromFile: !provider?.viaSystem,
+	});
 
 	// Wait for hydration before rendering, else we flash the wrong state.
 	if (!ready) {
@@ -636,16 +624,16 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 	};
 
 	const runImport = async () => {
-		if (!result) return;
+		if (!kept) return;
 		setBusy(true);
 		setError(null);
 		try {
 			const now = new Date();
-			const tagged = tagImport(result.imported, attachments, now);
+			const tagged = tagImport(kept.result.imported, kept.attachments, now);
 			await importEntries(tagged.items, tagged.attachments);
 			setImportedTag(importTag(now));
-			setImported(result.imported.length);
-			setImportedFiles(attachments.length);
+			setImported(kept.result.imported.length);
+			setImportedFiles(kept.attachments.length);
 			release();
 		} catch (err) {
 			setError(importFailure(err));
@@ -654,17 +642,20 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 		}
 	};
 
+	const plan = into && kept ? plannedVaults(kept.result, kept.attachments) : [];
 	const createAndImport = async ({ masterPassword, label, color }: VaultSetupFormValues) => {
-		if (!into) return;
+		if (!into || plan.length === 0) return;
 		setCreateError(null);
 		setBusy(true);
 		try {
-			const vault = await into.create(
+			// One vault takes the name typed for it, else the export's; several keep the export's.
+			const first = plan.length === 1 ? label.trim() || plan[0]?.name : plan[0]?.name;
+			await newVaults.start(
+				plan,
 				masterPassword,
-				label,
+				first ?? "",
 				into.adding ? (color ?? into.newColor) : undefined,
 			);
-			setCreated({ ...vault, adding: into.adding });
 		} catch (e) {
 			setCreateError(cryptoError(e));
 			setBusy(false);
@@ -678,9 +669,13 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 		setProvider(null);
 		setError(null);
 		setCreateError(null);
+		setLeft(new Set());
 	};
 
-	if (result && provider) {
+	if (result && provider && kept) {
+		const shown = kept.result;
+		const placed = kept.attachments;
+		const vaultCount = plan.length;
 		return (
 			<Shell onClose={onClose}>
 				<Header subtitle={t`Review what we found in your ${provider.label} export`} />
@@ -689,9 +684,9 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 						<div className="flex items-center gap-2.5">
 							<ShieldCheck className="w-5 h-5 text-tint-ink shrink-0" />
 							<p className="text-base">
-								{result.imported.length > 0 ? (
+								{shown.imported.length > 0 ? (
 									<Trans>
-										<span className="font-semibold">{result.imported.length}</span> items ready to
+										<span className="font-semibold">{shown.imported.length}</span> items ready to
 										import
 									</Trans>
 								) : (
@@ -699,12 +694,12 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 								)}
 							</p>
 						</div>
-						{result.imported.length > 0 && (
+						{shown.imported.length > 0 && (
 							<p className="text-xs text-muted-foreground">
-								{countLine(result, attachments.filter((p) => "item" in p.onto).length)}
+								{countLine(shown, placed.filter((p) => "item" in p.onto).length)}
 							</p>
 						)}
-						<AttachmentsLine placed={attachments} />
+						<AttachmentsLine placed={placed} />
 						{provider.viaSystem && (
 							// Apple's transfer has no kind for files (#321).
 							<p className="text-xs text-muted-foreground">
@@ -784,18 +779,37 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 								)}
 							</ul>
 						)}
+						{result.vaults && (
+							<VaultChoices
+								vaults={result.vaults}
+								offered={new Set(result.imported)}
+								left={left}
+								onChange={setLeft}
+								intoNew={!!into}
+								disabled={busy}
+							/>
+						)}
 						{error && <p className="text-xs text-destructive">{error}</p>}
 					</div>
 					{into ? (
-						// The preview's own action is creating the vault that holds it.
+						// The preview's own action is creating the vaults that hold it.
 						<div className="mt-5 pt-4 border-t border-border space-y-3">
+							{plan.length > 1 && (
+								<p className="text-xs text-muted-foreground">
+									<Trans>
+										All {vaultCount} vaults get the master password you set here, and one emergency
+										code.
+									</Trans>
+								</p>
+							)}
 							<PasswordCard
 								form={form}
 								busy={busy}
 								submitError={createError}
 								onSubmit={createAndImport}
-								showName={created ? created.adding : into.adding}
+								showName={into.adding && plan.length === 1}
 								defaultColor={into.newColor}
+								disabled={plan.length === 0}
 							/>
 							<Button
 								variant="text"
@@ -825,21 +839,17 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 								size="none"
 								className="px-4 py-2 text-sm font-semibold"
 								onClick={runImport}
-								disabled={busy || (result.imported.length === 0 && attachments.length === 0)}
+								disabled={busy || (shown.imported.length === 0 && placed.length === 0)}
 							>
 								{busy ? (
 									<>
 										<Loader2 className="w-3.5 h-3.5 animate-spin" />
 										<Trans>Importing…</Trans>
 									</>
-								) : result.imported.length > 0 ? (
-									<Trans>Import {result.imported.length} items</Trans>
+								) : shown.imported.length > 0 ? (
+									<Trans>Import {shown.imported.length} items</Trans>
 								) : (
-									<Plural
-										value={attachments.length}
-										one="Add # attachment"
-										other="Add # attachments"
-									/>
+									<Plural value={placed.length} one="Add # attachment" other="Add # attachments" />
 								)}
 							</Button>
 						</div>

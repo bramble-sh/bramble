@@ -663,3 +663,31 @@ describe("parseProtonPass identities", () => {
 		);
 	});
 });
+
+describe("parseProtonPass vaults", () => {
+	const note = (name: string) => ({
+		state: 1,
+		data: { type: "note", metadata: { name, note: "x" } },
+	});
+
+	it("says which vault each item was in, and the tag that named it", async () => {
+		const res = await parseProtonPass(
+			ppx({
+				vaults: {
+					a: { name: "Personal", items: [note("Diary")] },
+					b: { name: "Work Stuff", items: [note("VPN"), note("Payroll")] },
+				},
+			}),
+			testParserContext,
+		);
+		expect(res.vaults?.map((v) => [v.name, v.tag, v.items.map((e) => e.name)])).toEqual([
+			["Personal", "Personal", ["Diary"]],
+			["Work Stuff", "Work-Stuff", ["VPN", "Payroll"]],
+		]);
+	});
+
+	it("says nothing of vaults when everything was in one", async () => {
+		const res = await parseProtonPass(ppx(oneVault(note("A"), note("B"))), testParserContext);
+		expect(res.vaults).toBeUndefined();
+	});
+});

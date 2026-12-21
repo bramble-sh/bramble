@@ -34,6 +34,18 @@ export interface ImportResult {
 	leftOut?: { items: number; attachments: number };
 	/** Items a Bramble backup holds that the vault still has (by id), so they don't come in. */
 	alreadyHere?: number;
+	/** The vaults an export keeps its items in, when it has more than one (1Password, Proton
+	 * Pass): each one's name, and its items from `imported`. Every item is in exactly one. */
+	vaults?: SourceVault[];
+}
+
+/** One of the vaults in an export. */
+export interface SourceVault {
+	name: string;
+	items: EntryData[];
+	/** The tag the parser gave each of its items to name this vault (Proton has no tags of its
+	 * own), which says nothing once the vault is a vault of its own. */
+	tag?: string;
 }
 
 /** A file an import brings, on one of its entries (that entry object, from `imported`), or on

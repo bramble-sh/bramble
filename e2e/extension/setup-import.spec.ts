@@ -98,3 +98,50 @@ test("an export imported as an added vault lands in that vault, not the open one
 	await expect(added.getByText("Example Login")).toBeVisible();
 	await expect(added.getByText("GitHub")).toHaveCount(0);
 });
+
+// A 1Password export holds Personal, Shared and Work. Setup makes a vault of each one kept, all
+// under the one master password and the one emergency code it shows.
+test("an export with several vaults sets up a vault for each one kept, under one code", async ({
+	context,
+	extensionId,
+}) => {
+	const page = await context.newPage();
+	await page.goto(optionsUrl(extensionId));
+	await expect(page.locator("#root")).not.toBeEmpty();
+	await pickExport(page, /1Password/, "onepassword-vaults.1pux");
+	await expect(page.getByText(/This export has 3 vaults/)).toBeVisible();
+	// The box is drawn over a hidden input, so the click goes to its label, as a user's would.
+	await page.getByText("Shared", { exact: true }).click();
+	await expect(page.getByRole("checkbox", { name: /Shared/ })).not.toBeChecked();
+	await expect(page.getByText(/All 2 vaults get the master password/)).toBeVisible();
+	await page.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
+	await page.getByLabel("Confirm master password", { exact: true }).fill(STRONG_PW);
+	await page.getByRole("button", { name: "Create vault", exact: true }).click();
+	await expect(page.getByText("This code opens all 2 vaults you just made.")).toBeVisible();
+	const code = (await page.locator("code").textContent())?.trim() ?? "";
+	expect(code).not.toBe("");
+	await page.getByRole("button", { name: /I've saved it/i }).click();
+	await expect(page.getByRole("heading", { name: "Vaults ready" })).toBeVisible();
+	await expect(page.getByText("Personal: 3 items")).toBeVisible();
+	await expect(page.getByText("Work: 1 item")).toBeVisible();
+
+	// The last one made is open; Shared was never made.
+	const popup = await context.newPage();
+	await openPopup(popup, extensionId);
+	await expectUnlocked(popup);
+	await expect(popup.getByTestId("active-vault-label")).toHaveText("Work");
+	await expect(popup.getByText("Amazon").first()).toBeVisible();
+	await lockToPicker(popup);
+	await expect(popup.getByRole("button", { name: /Shared/ })).toHaveCount(0);
+
+	// The first one opens with the same code.
+	await popup.getByRole("button", { name: /Personal/ }).click();
+	await popup.getByRole("button", { name: "Unlock with emergency code" }).click();
+	await popup.getByLabel("Emergency code").fill(code);
+	await popup.getByRole("button", { name: "Unlock", exact: true }).click();
+	await expectUnlocked(popup);
+	// An emergency-code unlock opens on the master password, to change it; the list is a step away.
+	await popup.getByRole("button", { name: "Go to vault" }).click();
+	await expect(popup.getByText("GitHub").first()).toBeVisible();
+	await expect(popup.getByText("Amazon")).toHaveCount(0);
+});

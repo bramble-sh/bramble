@@ -428,3 +428,57 @@ describe("parseOnePassword at scale", () => {
 		]);
 	});
 });
+
+describe("parseOnePassword vaults", () => {
+	const note = (title: string) => ({
+		categoryUuid: "003",
+		overview: { title },
+		details: { notesPlain: "x" },
+	});
+
+	it("says which vault each item was in, when there are several", () => {
+		const res = parseOnePassword(
+			pux({
+				accounts: [
+					{
+						attrs: { accountName: "Family", name: "Ama Owusu" },
+						vaults: [
+							{ attrs: { name: "Personal" }, items: [note("Diary"), note("Recipes")] },
+							{ attrs: { name: "Shared" }, items: [note("Wi-Fi")] },
+							{ attrs: { name: "Empty" }, items: [] },
+						],
+					},
+				],
+			}),
+		);
+		expect(res.vaults?.map((v) => [v.name, v.items.map((e) => e.name)])).toEqual([
+			["Personal", ["Diary", "Recipes"]],
+			["Shared", ["Wi-Fi"]],
+		]);
+		// The items the vaults hold are the ones imported, not copies.
+		for (const v of res.vaults ?? []) for (const e of v.items) expect(res.imported).toContain(e);
+	});
+
+	it("names two accounts' vaults of the same name by their accounts", () => {
+		const res = parseOnePassword(
+			pux({
+				accounts: [
+					{
+						attrs: { accountName: "Family" },
+						vaults: [{ attrs: { name: "Personal" }, items: [note("A")] }],
+					},
+					{
+						attrs: { accountName: "Acme" },
+						vaults: [{ attrs: { name: "Personal" }, items: [note("B")] }],
+					},
+				],
+			}),
+		);
+		expect(res.vaults?.map((v) => v.name)).toEqual(["Personal (Family)", "Personal (Acme)"]);
+	});
+
+	it("says nothing of vaults when everything was in one", () => {
+		const res = parseOnePassword(pux(items(note("A"), note("B"))));
+		expect(res.vaults).toBeUndefined();
+	});
+});

@@ -585,8 +585,14 @@ export interface VaultActions {
 	 * first: one vault's key at a time. See docs/multiple-vaults.md "Switching from the header". */
 	switchVault(id: string): Promise<void>;
 	/** Creates a new vault (parallel to any existing ones): its id, and its initial plaintext
-	 * recovery code (shown once). */
-	createVault(password: string, label?: string, color?: VaultColor): Promise<CreatedVault>;
+	 * recovery code (shown once). `recoveryCode` reuses one another vault made in the same setup
+	 * got, so one code opens every vault an import made, as one master password does. */
+	createVault(
+		password: string,
+		label?: string,
+		color?: VaultColor,
+		recoveryCode?: string,
+	): Promise<CreatedVault>;
 	/**
 	 * Delete the active vault after re-auth (master password, or a security-key tap). This is the
 	 * only in-app path that erases a vault's blob: it re-verifies, then erases the bytes and forgets
@@ -1897,7 +1903,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
 	/** Create a new vault (parallel to any existing ones) with a password slot and an initial recovery slot. */
 	const createVault = useCallback(
-		async (password: string, label = "", color?: VaultColor): Promise<CreatedVault> => {
+		async (
+			password: string,
+			label = "",
+			color?: VaultColor,
+			recoveryCode?: string,
+		): Promise<CreatedVault> => {
 			setError(null);
 			const isFirst = vaults.length === 0;
 			// Register the new vault first so its blob is written under its own id, then selected.
@@ -1921,7 +1932,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			const bound = platformCrypto.withVault?.(newId) ?? platformCrypto;
 			await bound.generateVek();
 			const passwordSlot = await buildPasswordSlot(bound, password);
-			const code = makeRecoveryCode();
+			const code = recoveryCode ?? makeRecoveryCode();
 			const recoverySlot = await buildRecoverySlot(bound, normalizeRecoveryCode(code));
 			const bytes = await buildVaultBytes(
 				bound,

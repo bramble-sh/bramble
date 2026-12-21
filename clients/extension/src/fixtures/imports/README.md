@@ -74,6 +74,10 @@ Bank login, and `passport-scan.png`, the Passport Document item's own. Each sits
 `files/<documentId>__<fileName>`, the layout KeePassXC and Proton Pass read; neither file is
 really a PDF or PNG, just a line of text the e2e checks byte for byte.
 
+`onepassword-vaults.1pux` is `onepassword.1pux`'s five items spread over three vaults of one
+account: Personal (GitHub, Google, the Visa card), Shared (Home Wi-Fi) and Work (Amazon), for
+setting up a vault of each.
+
 `firefox.csv` is invented data in the exact shape of a real Firefox export (checked against one
 from Firefox on macOS): every value quoted, null cells bare, CRLF and no newline at the end. Its
 first row is Firefox's own account record, with a fake key in place of the Sync key a real export

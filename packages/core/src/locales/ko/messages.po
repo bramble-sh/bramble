@@ -22,6 +22,11 @@ msgstr "… 외 {0}개 더"
 msgid "(risk accepted)"
 msgstr "(위험 수락됨)"
 
+#. placeholder {0}: v.imported
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "{0, plural, one {{vaultName}: # item} other {{vaultName}: # items}}"
+#~ msgstr ""
+
 #. placeholder {0}: done.files
 #: packages/core/src/app/OptionsApp.tsx
 #~ msgid "{0, plural, one {# attachment came with them.} other {# attachments came with them.}}"
@@ -102,7 +107,7 @@ msgstr "{0, plural, one {이 백업의 항목 #개를 읽을 수 없어 제외�
 msgid "{0, plural, one {Accept risk for # login?} other {Accept risk for # logins?}}"
 msgstr "{0, plural, one {로그인 #개에 대한 위험을 수락하시겠습니까?} other {로그인 #개에 대한 위험을 수락하시겠습니까?}}"
 
-#. placeholder {0}: attachments.length
+#. placeholder {0}: placed.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{0, plural, one {Add # attachment} other {Add # attachments}}"
 msgstr "{0, plural, one {첨부 파일 #개 추가} other {첨부 파일 #개 추가}}"
@@ -255,6 +260,7 @@ msgstr "{count, plural, one {브라우저 #개} other {브라우저 #개}}"
 msgid "{count, plural, one {# device} other {# devices}}"
 msgstr "{count, plural, one {기기 #개} other {기기 #개}}"
 
+#: packages/core/src/app/screens/Import/components/VaultChoices.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
 #: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
 msgid "{count, plural, one {# item} other {# items}}"
@@ -343,6 +349,10 @@ msgstr "{importedFiles, plural, one {첨부 파일 #개가 함께 들어왔습�
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {Added # attachment} other {Added # attachments}}"
 msgstr "{importedFiles, plural, one {첨부 파일 #개 추가됨} other {첨부 파일 #개 추가됨}}"
+
+#: packages/core/src/app/OptionsApp.tsx
+msgid "{itemCount, plural, one {{vaultName}: # item} other {{vaultName}: # items}}"
+msgstr "{itemCount, plural, one {{vaultName}: # 항목} other {{vaultName}: # 항목}}"
 
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
 msgid "{label} is waiting to sync with this device"
@@ -460,7 +470,7 @@ msgstr "{used} / {quota} 사용됨"
 msgid "{who} wants to use your SSH keys"
 msgstr "{who}이(가) 사용자의 SSH 키를 이용하려고 합니다."
 
-#. placeholder {0}: result.imported.length
+#. placeholder {0}: shown.imported.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "<0>{0}</0> items ready to import"
 msgstr "<0>{0}</0>개 항목 가져오기 준비 완료"
@@ -928,6 +938,15 @@ msgstr "별칭"
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "All"
 msgstr "모두"
+
+#. placeholder {0}: plan.length
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "All {0} vaults get the master password you set here, and one emergency code."
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "All {vaultCount} vaults get the master password you set here, and one emergency code."
+msgstr "여기에서 설정한 마스터 비밀번호와 비상 코드가 {vaultCount}개의 모든 보관함에 적용됩니다."
 
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "all your devices"
@@ -3344,7 +3363,7 @@ msgstr "즉시"
 msgid "Import"
 msgstr "가져오기"
 
-#. placeholder {0}: result.imported.length
+#. placeholder {0}: shown.imported.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Import {0} items"
 msgstr "항목 {0}개 가져오기"
@@ -3368,6 +3387,10 @@ msgstr "다른 앱에서 가져오기"
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Import from another manager"
 msgstr "다른 관리자에서 가져오기"
+
+#: packages/core/src/app/OptionsApp.tsx
+msgid "Import the file again for what's missing."
+msgstr "누락된 항목을 가져오려면 파일을 다시 가져오십시오."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Import them anyway"
@@ -3480,6 +3503,15 @@ msgstr "다른 버전에는 없는 패스키를 하나 보유하고 있습니다
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "It holds a passkey the version shown doesn't."
 msgstr "표시된 버전에는 없는 패스키를 하나 보유하고 있습니다."
+
+#. placeholder {0}: imported.vaults.length
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "It opens all {0} vaults you just made."
+#~ msgstr ""
+
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "It opens all {vaultCount} vaults you just made."
+#~ msgstr "방금 만든 {vaultCount}개의 모든 보관함을 엽니다."
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "It stays under Devices until it's removed there."
@@ -6791,6 +6823,10 @@ msgstr "이 작업은 되돌릴 수 없습니다:"
 msgid "This code has expired."
 msgstr "이 코드는 만료되었습니다."
 
+#: packages/core/src/app/OptionsApp.tsx
+msgid "This code opens all {vaultCount} vaults you just made."
+msgstr "방금 만드신 {vaultCount}개의 보관함을 모두 여는 코드입니다."
+
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 #~ msgid "This copy of Bramble is kept up to date by your system's package manager. Updating your system updates Bramble with it."
 #~ msgstr "이 Bramble 사본은 시스템 패키지 관리자를 통해 최신 상태로 유지됩니다. 시스템을 업데이트하면 Bramble도 함께 업데이트됩니다."
@@ -6892,6 +6928,14 @@ msgstr "이 항목은 다른 기기에서 삭제되어 파일이 첨부되지 �
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "This entry was deleted on one device and changed on another before they synced."
 msgstr "이 항목은 동기화되기 전에 한 기기에서 삭제되고 다른 기기에서 변경되었습니다."
+
+#: packages/core/src/app/screens/Import/components/VaultChoices.tsx
+msgid "This export has {vaultCount} vaults. Each one you keep becomes a vault of its own."
+msgstr "이 내보내기에는 보관함이 {vaultCount}개 있습니다. 유지하는 각 보관함은 독립된 보관함이 됩니다."
+
+#: packages/core/src/app/screens/Import/components/VaultChoices.tsx
+msgid "This export has {vaultCount} vaults. What you keep of them goes into this vault."
+msgstr "이 내보내기에는 보관함이 {vaultCount}개 있습니다. 유지하는 보관함은 이 보관함에 들어갑니다."
 
 #. placeholder {0}: res.skipped
 #: packages/core/src/app/screens/Import/ImportShell.tsx
@@ -7725,6 +7769,10 @@ msgstr "보관함 잠금 해제됨"
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "Vaults combined"
 msgstr "보관함 병합됨"
+
+#: packages/core/src/app/OptionsApp.tsx
+msgid "Vaults ready"
+msgstr "보관함 준비 완료"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "verification code"
