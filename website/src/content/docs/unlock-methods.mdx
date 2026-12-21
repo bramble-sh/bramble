@@ -1,6 +1,6 @@
 ---
 title: Ways to unlock your vault
-description: Your master password works everywhere. Face ID, Touch ID, Windows Hello and security keys make unlocking faster, and the code you saved at setup gets you back in.
+description: Your master password works everywhere. Face ID, fingerprints, Touch ID, Windows Hello and security keys make unlocking faster, and the code you saved at setup gets you back in.
 section: unlock
 kind: guide
 order: 1
@@ -20,7 +20,13 @@ keywords:
   - Touch the fingerprint reader
   - Fingerprint not recognised. Try again.
   - Set up a fingerprint on this device to use this.
+  - Set up fingerprint or face unlock on this device to use this.
+  - fingerprint reader not found
+  - fingerprint not working Linux
+  - fprintd-enroll
+  - fprintd-verify
   - The key stays in memory while the vault is locked
+  - After a restart, use your master password
   - Windows Hello
   - Windows Hello on this PC can't unlock your vault
   - Windows 11 25H2
@@ -83,7 +89,7 @@ keywords:
   - Face ID stopped working
   - Touch ID not working
   - Too many failed attempts
-updatedDate: 2026-12-19
+updatedDate: 2026-12-21
 ---
 
 Every vault has a master password, and it unlocks your vault on any device. Each device can add a faster way in, and an emergency code gets you back in if you forget the password.
@@ -93,7 +99,7 @@ Every vault has a master password, and it unlocks your vault on any device. Each
 |  | Browser extension | Phone | Desktop app |
 | --- | --- | --- | --- |
 | Master password | Yes | Yes | Yes |
-| Face ID, Touch ID or fingerprint | No | Yes | Linux |
+| Face ID, Touch ID or fingerprint | No | Yes | [Linux](#fingerprint-on-linux) |
 | Touch ID or Windows Hello | Mac, Windows | No | Mac (also with an Apple Watch), Windows |
 | Security key | Chromium browsers, Firefox | iPhone (iOS 26.4 or later), Android | Mac, Linux, Windows |
 | Emergency code | Yes | Yes | Yes |
@@ -136,22 +142,46 @@ Turn on **Unlock on open** to get the prompt as soon as Bramble opens.
 ### In the desktop app
 
 1. Unlock with your master password.
-2. Open **Settings → Security** and turn on **Touch ID** on a Mac or **Windows Hello** on Windows. On a Mac without Touch ID it's called **Apple Watch**, and **Touch ID or Apple Watch** where both can unlock it. On Linux, turn on **Fingerprint**. Enter your **Master password** and choose **Confirm**.
+2. Open **Settings → Security** and turn on **Touch ID** on a Mac or **Windows Hello** on Windows. On a Mac without Touch ID it's called **Apple Watch**, and **Touch ID or Apple Watch** where both can unlock it. Enter your **Master password** and choose **Confirm**.
 
-It works on that computer only.
+It works on that computer only. On Linux, see [Fingerprint on Linux](#fingerprint-on-linux).
 
 To use your Apple Watch, turn it on in your Mac's System Settings first, under **Apple Watch**. See Apple's [Unlock your Mac and approve requests with Apple Watch](https://support.apple.com/guide/mac-help/unlock-your-mac-with-apple-watch-mchl4f800a42/mac). When Bramble asks, double-click the side button on your watch. Set up Touch ID before this update and your watch isn't asked? Turn **Touch ID** off and on again.
-
-On Linux, Bramble reads your fingerprint reader through [fprintd](https://fprint.freedesktop.org/). Add a finger first, in your desktop's settings or with `fprintd-enroll`, and plug in a USB reader before you open Bramble. Linux has no secure hardware to keep the key in, so Bramble keeps it in memory, and only after it locks itself at your **Auto-lock timeout**. While Bramble's window is in front, the unlock screen says **Touch the fingerprint reader**: touch it, or type your master password.
-
-The lock button, your screen locking, switching users, sleep, quitting Bramble and 8 hours locked all remove the key from memory. So does a third finger Bramble doesn't recognise, and then it says **Too many tries. Use your master password.** After your master password, the fingerprint works again at the next auto-lock.
 
 If Touch ID stops working, or Bramble says **Too many failed attempts. Unlock your device with its passcode first, or use your master password.**, macOS may want your Mac's password before Touch ID works again. Lock your Mac and log back in with your password.
 
 - **Allow passcode fallback** lets your Mac's login password unlock your vault too. It's off by default. Turning it on asks for your master password.
 - On Windows, Windows Hello also accepts your Windows Hello PIN.
 - **Unlock on open** asks for Touch ID or Windows Hello as soon as Bramble opens. If Bramble locks while you're in another app, it asks when you come back to it.
-- On Linux there's no **Unlock on open**: the unlock screen listens for your finger by itself.
+
+## Fingerprint on Linux
+
+The desktop app on Linux unlocks with your fingerprint through [fprintd](https://fprint.freedesktop.org/), but only after Bramble locks itself at your **Auto-lock timeout**.
+
+1. Add a finger in your desktop's settings, or with `fprintd-enroll` in a terminal. Plug in a USB reader before you open Bramble.
+2. Unlock Bramble with your master password.
+3. Open **Settings → Security** and turn on **Fingerprint**. Enter your **Master password** and choose **Confirm**.
+
+When your vault locks after inactivity, Bramble keeps its key in memory. While Bramble's window is in front, the unlock screen says **Touch the fingerprint reader**: touch it with any finger you added, or type your master password. The rest of the time, the reader stays free for your lock screen and `sudo`.
+
+These remove the key from memory, and then only your master password unlocks:
+
+- the lock button,
+- your screen locking, or another user taking the screen,
+- your computer going to sleep,
+- quitting Bramble,
+- 8 hours after the auto-lock,
+- three fingers Bramble doesn't recognise. It then says **Too many tries. Use your master password.**
+
+After your master password, your finger works again at the next auto-lock. So it helps when you come back before your screen locks: set Bramble's **Auto-lock timeout** shorter than your screen lock. With **Until Bramble quits**, Bramble never locks itself, so the fingerprint never comes up.
+
+This is weaker than Touch ID or Windows Hello. fprintd only says whether a finger matches and can't keep a key, so a locked vault's key stays in Bramble's memory. Other programs can't read it unless they run as root, and it's never saved to disk. On a Mac or Windows, a locked vault's key isn't in Bramble at all. Settings says so under **Fingerprint**: **The key stays in memory while the vault is locked. After a restart, use your master password.**
+
+If your finger doesn't unlock:
+
+- **Set up a fingerprint on this device to use this.** means fprintd found your reader but no finger. Add one, then open **Settings → Security** again.
+- **Biometric unlock** with **Set up fingerprint or face unlock on this device to use this.** means Bramble found no reader. Check that fprintd is installed and that `fprintd-verify` reads your finger. Bramble also needs logind, part of systemd, to know when your screen locks and your computer sleeps.
+- Plugged the reader in after Bramble opened? Quit Bramble and open it again. Until then, the switch turns on but your finger never unlocks.
 
 ## Security key
 
@@ -209,8 +239,8 @@ If you lose your master password, your emergency code and your keys, nobody can 
 
 ## When your vault locks
 
-Open **Settings → General** and set **Auto-lock timeout**: from **Immediate** to **1 hour**, or **Never**. The desktop app has no **Immediate**.
+Open **Settings → General** and set **Auto-lock timeout**: from **Immediate** to **1 hour**, or until you quit. The desktop app has no **Immediate**. See [How auto-lock works](/docs/auto-lock).
 
-- **Never** keeps your vault unlocked until you lock it or close Bramble.
-- In Chrome and other Chromium browsers, **Lock when the screen locks** also locks your vault when your computer's screen locks.
+- **Until browser closes**, **Until Bramble quits** or **Until app closes** keeps your vault unlocked until you lock it or quit.
+- In Chromium browsers and the desktop app, **Lock when the screen locks** also locks your vault when your computer's screen locks.
 - Lock any time with the lock button at the top of Bramble.
