@@ -37,8 +37,11 @@ android {
     // (and every plugin in its classpath) therefore never sees the key.
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // R8 drops the code and resources the app never uses (F-Droid asks for it, for the
+            // size). proguard-rules.pro keeps every name, and JNA and the uniffi bindings whole.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

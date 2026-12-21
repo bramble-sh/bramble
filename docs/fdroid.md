@@ -47,6 +47,12 @@ The recipe is [`fdroid/app.bramble.mobile.yml`](fdroid/app.bramble.mobile.yml). 
   ABIs, and `vault_crypto` is built for four. F-Droid reports an APK whose ABIs hold different
   libraries, so `build.gradle` keeps only the four in `abiFilters`. A new ABI goes in both
   `scripts/build-crypto-ffi.sh` and that list. 0.42.0 is the first release with the filter.
+- **R8 shrinks the release build but renames nothing.** F-Droid asked for R8, for the size, so
+  `build.gradle` sets `minifyEnabled` and `shrinkResources`, and `proguard-rules.pro` has
+  `-dontobfuscate` and keeps JNA and the uniffi bindings whole: JNA binds the Rust functions and
+  reads its structures by name. A new library that finds code by name needs a keep rule there. It
+  took the 0.42.0 tree's APK from 17.7 to 15.0 MB (`classes.dex` from 9.9 to 2.0 MB unpacked), and
+  two builds of the same tree came out byte-identical.
 - **No update card.** An install from F-Droid or Obtainium makes no update check and shows no card
   ([mobile-update-notice.md](mobile-update-notice.md)).
 
@@ -145,6 +151,3 @@ CPU). That's the emulator, not the recipe: stop the container and run it again.
 - `npm install -g pnpm`: pnpm isn't packaged in Debian. From pnpm 12 the npm package installs a
   prebuilt native binary (`@pnpm/exe.linux-x64`) rather than JavaScript.
 - `sdkmanager "platforms;android-37.0"`: yubikit 3.2+ needs API 37 to compile against.
-- R8 is off (`minifyEnabled false`), which the Reports tab lists as minor. JNA, the uniffi
-  bindings and Capacitor plugins look up classes by name at run time, so turning it on needs keep
-  rules for all of them and a full test on a phone.
