@@ -27,6 +27,8 @@ Bramble runs in:
 - Android: [Releases](https://github.com/bramble-sh/bramble/releases)
 - iOS: [App Store](https://apps.apple.com/us/app/bramble-password-manager/id6783071787)
 
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bramble-sh/bramble)
+
 ## Screenshots
 
 | <img src="docs/screenshots/main.png" width="260" alt="Your vault"><br>**Your vault** | <img src="docs/screenshots/login-view.png" width="260" alt="A login and its 2FA code"><br>**A login and its 2FA code** | <img src="docs/screenshots/generator.png" width="260" alt="Password generator"><br>**Password generator** |
