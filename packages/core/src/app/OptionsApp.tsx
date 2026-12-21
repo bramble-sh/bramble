@@ -1,4 +1,4 @@
-import { Trans } from "@lingui/react/macro";
+import { Plural, Trans } from "@lingui/react/macro";
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { OptionsScreen } from "../adapters/shell";
 import { usePlatform } from "../context/PlatformContext";
@@ -8,13 +8,14 @@ import { nextFreeColor } from "../vault/vault-colors";
 import { useHydrateDevFlags } from "./components/DevFlagsModal";
 import { DoneMark } from "./components/GlyphHeader";
 import { RecoveryCodeDisplay } from "./components/RecoveryCodeDisplay";
+import { Button } from "./components/ui/button";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { pendingFirstColor, setPendingFirstColor } from "./first-vault-color";
 import { DisplayProvider } from "./hooks/useDisplay";
 import { useSetupFinished } from "./hooks/useSetupFinished";
 import { ThemeProvider } from "./hooks/useTheme";
 import { LocaleGate } from "./LocaleGate";
-import { RestoreShell } from "./screens/Restore/RestoreShell";
+import type { NewVaultImport, NewVaultImported } from "./screens/Import/ImportShell";
 import { initialSetupMode } from "./screens/VaultSetup/types";
 import { VaultSetup, type VaultSetupMode } from "./screens/VaultSetup/VaultSetup";
 import { showTint } from "./tint";
@@ -36,13 +37,17 @@ function SetupShell({
 }: {
 	onComplete?: () => void;
 	mobile?: boolean;
-	/** The tab to open on: "join" from the welcome screen's link. */
+	/** The tab to open on: "join" or "restore" from the welcome screen's links. */
 	initialMode?: VaultSetupMode;
 }) {
 	const { shell } = usePlatform();
 	const { createVault, startJoin, joining, joinError } = useVault();
 	const { vaults } = useVaultRegistry();
-	const adding = vaults.length > 0;
+	// An import creating its vault: the screen stays as it was when it started (first vault or one
+	// more), with no way off it, until the write is done and the emergency code is up.
+	const [importing, setImporting] = useState<{ adding: boolean } | null>(null);
+	const [imported, setImported] = useState<NewVaultImported | null>(null);
+	const adding = importing ? importing.adding : vaults.length > 0;
 	const [mode, setMode] = useState<VaultSetupMode>(
 		() => initialMode ?? initialSetupMode(location.search),
 	);
@@ -71,7 +76,7 @@ function SetupShell({
 			}),
 		[shell],
 	);
-	// "added" = a backup was restored isnto a new, locked vault (vaults already existed).
+	// "added" = a backup was restored into a new, locked vault (vaults already existed).
 	const [done, setDone] = useState<null | "created" | "opened" | "added">(null);
 	const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
 	useSetupFinished(done !== null);
@@ -84,7 +89,8 @@ function SetupShell({
 						code={recoveryCode}
 						onContinue={() => {
 							setRecoveryCode(null);
-							if (onComplete) onComplete();
+							// An import's finish says what came in, so it shows on every host.
+							if (onComplete && !imported) onComplete();
 							else setDone("created");
 						}}
 					/>
@@ -107,19 +113,50 @@ function SetupShell({
 							<Trans>Vault unlocked</Trans>
 						)}
 					</h1>
-					<p className="text-sm text-muted-foreground">
-						{done === "added" ? (
-							<Trans>
-								Open it from the {shell.appName} popup and unlock it with its master password.
-							</Trans>
-						) : (
-							<Trans>You can close this tab and use the {shell.appName} popup.</Trans>
-						)}
-					</p>
+					{imported && <ImportedLines imported={imported} />}
+					{onComplete ? (
+						<Button
+							variant="primary"
+							size="none"
+							onClick={onComplete}
+							className="px-5 py-2.5 text-sm"
+						>
+							<Trans>Done</Trans>
+						</Button>
+					) : (
+						<p className="text-sm text-muted-foreground">
+							{done === "added" ? (
+								<Trans>
+									Open it from the {shell.appName} popup and unlock it with its master password.
+								</Trans>
+							) : (
+								<Trans>You can close this tab and use the {shell.appName} popup.</Trans>
+							)}
+						</p>
+					)}
 				</div>
 			</div>
 		);
 	}
+
+	const newColor = adding ? nextFreeColor(vaults.map((v) => v.color)) : undefined;
+	const into: NewVaultImport = {
+		adding,
+		newColor,
+		create: async (password, label, color) => {
+			setImporting({ adding });
+			try {
+				return await createVault(password, label, color);
+			} catch (e) {
+				setImporting(null);
+				throw e;
+			}
+		},
+		onDone: (done) => {
+			setImported(done);
+			setRecoveryCode(done.recoveryCode);
+		},
+	};
 
 	return (
 		<VaultSetup
@@ -128,12 +165,12 @@ function SetupShell({
 			onModeChange={setMode}
 			adding={adding}
 			vaultCount={vaults.length}
-			newColor={adding ? nextFreeColor(vaults.map((v) => v.color)) : undefined}
+			newColor={newColor}
 			// Back to the main app, but only when there's one to return to (adding a vault on a
 			// single-window host). First run has no back target; the extension closes the tab instead.
-			onBack={adding && onComplete ? onComplete : undefined}
+			onBack={adding && onComplete && !importing ? onComplete : undefined}
 			onCreate={async (password, label, color) => {
-				setRecoveryCode(await createVault(password, label, color));
+				setRecoveryCode((await createVault(password, label, color)).recoveryCode);
 			}}
 			onJoin={async (pairingCode, unlock) => {
 				await startJoin(pairingCode, unlock);
@@ -150,11 +187,55 @@ function SetupShell({
 				if (onComplete) onComplete();
 				else setDone(addedNew ? "added" : "opened");
 			}}
+			into={into}
+			importing={importing !== null}
 			onDesktopLinked={() => {
 				if (onComplete) onComplete();
 				else setDone("opened");
 			}}
 		/>
+	);
+}
+
+/** What a vault set up from an import holds, under its "Vault ready". */
+function ImportedLines({ imported: done }: { imported: NewVaultImported }) {
+	if (done.error) {
+		return (
+			<>
+				<p className="text-sm text-warning">{done.error}</p>
+				<p className="text-sm text-muted-foreground">
+					<Trans>The vault is empty. Open it and import the file again.</Trans>
+				</p>
+			</>
+		);
+	}
+	// Named as on the import screen, so these are its messages.
+	const imported = done.imported;
+	const importedTag = done.tag;
+	const importedFiles = done.files;
+	return (
+		<>
+			<p className="text-sm">
+				<Trans>Imported {imported} items</Trans>
+			</p>
+			<p className="text-sm">
+				<Trans>Search #{importedTag} to find them.</Trans>
+			</p>
+			{importedFiles > 0 && (
+				<p className="text-sm">
+					<Plural
+						value={importedFiles}
+						one="# attachment came with them."
+						other="# attachments came with them."
+					/>
+				</p>
+			)}
+			{done.fromFile && (
+				<p className="text-sm text-muted-foreground">
+					<Trans>Delete the export file once you're done.</Trans>
+				</p>
+			)}
+		</>
 	);
 }
 
@@ -185,13 +266,11 @@ export default function OptionsApp({
 									<Suspense fallback={null}>
 										<ImportShell onClose={onComplete} backupOnly={active === "import-backup"} />
 									</Suspense>
-								) : active === "restore" ? (
-									<RestoreShell onClose={onComplete} />
 								) : (
 									<SetupShell
 										onComplete={onComplete}
 										mobile={mobile}
-										initialMode={active === "join" ? "join" : undefined}
+										initialMode={active === "join" || active === "restore" ? active : undefined}
 									/>
 								)}
 							</VaultProvider>

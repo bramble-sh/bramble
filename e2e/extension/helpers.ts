@@ -226,6 +226,15 @@ export async function createVault(page: Page, extensionId: string, password = ST
 	await expect(page.getByRole("heading", { name: /Vault ready/i })).toBeVisible();
 }
 
+/** Hand a .bramble to the setup screen's "Restore or import" list, from its Bramble backup row. */
+export async function pickBackup(page: Page, file: string) {
+	await page
+		.locator("label")
+		.filter({ hasText: "Bramble backup" })
+		.locator('input[type="file"]')
+		.setInputFiles(file);
+}
+
 /** Open the popup UI and wait for the app to mount. `detached` opens it as the pop-out window. */
 /** The size the extension opens its pop-out window at (background/popout.ts). A test page is a
  * 1280px tab, and at that width the pop-out shows two panes, which is not where it starts. */

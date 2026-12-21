@@ -1,6 +1,6 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { ArchiveRestore, ArrowLeft, Loader2, LockIcon, Tag, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, Loader2, LockIcon, Tag } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import {
 	checkBackupPassword,
 	commitRestore,
@@ -14,63 +14,32 @@ import { usePlatform } from "../../../context/PlatformContext";
 import { useVault } from "../../../hooks/useVault";
 import { useVaultRegistry } from "../../../hooks/useVaultRegistry";
 import { CryptoErrorText } from "../../components/CryptoErrorText";
-import { FilePickerRow } from "../../components/FilePickerRow";
-import { DoneMark, GlyphHeader } from "../../components/GlyphHeader";
+import { DoneMark } from "../../components/GlyphHeader";
 import { Button } from "../../components/ui/button";
 import { PasswordField } from "../../components/ui/password-field";
 import { TextField } from "../../components/ui/text-field";
 import { useSetupFinished } from "../../hooks/useSetupFinished";
 
-function Wrapper({
-	children,
-	onClose,
-	embedded,
-}: {
-	children: React.ReactNode;
-	onClose?: () => void;
-	/** Setup-tab embedding: render bare so the parent's header + tabs stay visible. */
-	embedded?: boolean;
-}) {
-	const { t } = useLingui();
-	if (embedded) return <>{children}</>;
-	return (
-		<div className="relative min-h-screen bg-background flex items-center justify-center p-6">
-			{onClose && (
-				<Button
-					variant="ghost"
-					size="icon"
-					onClick={onClose}
-					aria-label={t`Close`}
-					className="absolute top-4 right-4 z-10 text-muted-foreground hover:text-foreground"
-				>
-					<X className="w-4 h-4" />
-				</Button>
-			)}
-			<div className="w-full max-w-xl">{children}</div>
-		</div>
-	);
-}
-
 /**
  * Restore a .bramble backup: validate the VLT1 blob and verify the backup's master password
  * (non-destructively). If no vault exists yet, it fills the first vault and unlocks it. If a vault
  * already exists, it is added as a NEW vault (never overwriting an existing one) and left locked to
- * open from the picker. Opened in the setup tab via shell.openSetup("restore"). See
- * docs/cloud-storage-backups.md and docs/multiple-vaults.md (Restore destination).
+ * open from the picker. A panel of the setup screen's "Restore or import" tab, whose list the file
+ * was picked from. See docs/cloud-storage-backups.md and docs/multiple-vaults.md (Restore
+ * destination).
  */
 export function RestoreShell({
-	onClose,
+	file,
+	onBack,
 	onRestored,
-	embedded,
 }: {
-	onClose?: () => void;
-	/** Called after a successful restore instead of showing the terminal "Vault restored/added"
-	 * screen. Used when embedded in the setup flow, which owns the post-restore screen. `addedNew`
+	/** The .bramble picked from the tab's list, read at once. */
+	file: File;
+	/** Back to that list, for another file. */
+	onBack: () => void;
+	/** After a successful restore: the setup flow owns the screen that follows. `addedNew`
 	 * distinguishes a new locked vault (vaults already existed) from the first vault unlocked in place. */
-	onRestored?: (result: { addedNew: boolean }) => void;
-	/** Render as an inline panel (no full-screen wrapper or own header) for the setup "Restore from
-	 * backup" tab, so clicking the tab keeps the tabs/header visible. Standalone otherwise. */
-	embedded?: boolean;
+	onRestored: (result: { addedNew: boolean }) => void;
 }) {
 	const { unlock } = useVault();
 	const { createRecord } = useVaultRegistry();
@@ -116,8 +85,7 @@ export function RestoreShell({
 		}
 	};
 
-	const onFile = async (file: File | undefined) => {
-		if (!file) return;
+	const onFile = async (file: File) => {
 		setError(null);
 		setBusy(true);
 		try {
@@ -136,6 +104,14 @@ export function RestoreShell({
 			setBusy(false);
 		}
 	};
+
+	const handed = useRef(false);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: read once, the file handed in
+	useEffect(() => {
+		if (handed.current) return;
+		handed.current = true;
+		void onFile(file);
+	}, [file]);
 
 	const restore = async () => {
 		if (!picked || !password) return;
@@ -176,11 +152,11 @@ export function RestoreShell({
 			);
 			const notCarried = checked.notCarried ?? 0;
 			setOutcome({ ...result, notCarried });
-			// Anything to say about the attachments is shown here even when embedded, because the
-			// embedding flow's own finish screen would drop it, and "keep the backup file" is not a
-			// message to lose. A clean restore hands straight back as before.
+			// Anything to say about the attachments is shown here, because the setup flow's own finish
+			// screen would drop it, and "keep the backup file" is not a message to lose. A clean
+			// restore hands straight back.
 			const needsNote = result.rejected > 0 || result.unstorable > 0 || notCarried > 0;
-			if (onRestored && !needsNote) onRestored({ addedNew: result.addedNew });
+			if (!needsNote) onRestored({ addedNew: result.addedNew });
 			else {
 				setAddedNew(result.addedNew);
 				setDone(true);
@@ -194,108 +170,96 @@ export function RestoreShell({
 	};
 
 	if (done) {
-		// Reached while embedded only when there is something to say about the attachments, so
-		// Done then hands back to the embedding flow instead of closing.
-		const finish = onClose ?? (onRestored ? () => onRestored({ addedNew }) : undefined);
+		// Reached only when there is something to say about the attachments; Done then hands back
+		// to the setup flow.
 		return (
-			<Wrapper onClose={onClose} embedded={embedded}>
-				<div className="text-center space-y-3">
-					<DoneMark />
-					<h1 className="font-heading text-2xl leading-tight">
-						{addedNew ? <Trans>Vault added</Trans> : <Trans>Vault restored</Trans>}
-					</h1>
+			<div className="text-center space-y-3">
+				<DoneMark />
+				<h1 className="font-heading text-2xl leading-tight">
+					{addedNew ? <Trans>Vault added</Trans> : <Trans>Vault restored</Trans>}
+				</h1>
+				<p className="text-sm text-muted-foreground">
+					{addedNew ? (
+						<Trans>Your backup was added as a new vault. Open it from the vault list.</Trans>
+					) : (
+						<Trans>Your backup is now the vault on this device.</Trans>
+					)}
+				</p>
+				{outcome && outcome.restored > 0 && (
 					<p className="text-sm text-muted-foreground">
-						{addedNew ? (
-							<Trans>Your backup was added as a new vault. Open it from the vault list.</Trans>
-						) : onClose ? (
-							<Trans>Your backup is now the vault on this device.</Trans>
-						) : (
-							<Trans>
-								Your backup is now the vault on this device. You can close this tab and use the{" "}
-								{shell.appName} popup.
-							</Trans>
-						)}
+						<Plural
+							value={outcome.restored}
+							one="# attachment restored with it."
+							other="# attachments restored with it."
+						/>
 					</p>
-					{outcome && outcome.restored > 0 && (
-						<p className="text-sm text-muted-foreground">
-							<Plural
-								value={outcome.restored}
-								one="# attachment restored with it."
-								other="# attachments restored with it."
-							/>
-						</p>
-					)}
-					{outcome && outcome.rejected > 0 && (
-						<p className="text-sm text-warning">
-							<Plural
-								value={outcome.rejected}
-								one="# attachment in the backup was damaged and wasn't restored."
-								other="# attachments in the backup were damaged and weren't restored."
-							/>
-						</p>
-					)}
-					{outcome && outcome.notCarried > 0 && (
-						<p className="text-sm text-warning">
-							<Plural
-								value={outcome.notCarried}
-								one="# attachment isn't in this backup. An older one may have it."
-								other="# attachments aren't in this backup. An older one may have them."
-							/>
-						</p>
-					)}
-					{outcome && outcome.unstorable > 0 && (
-						// The vault still lists them, but their files went nowhere: the backup file is where
-						// they are now, and deleting it would lose them.
-						<p className="text-sm text-warning">
-							<Plural
-								value={outcome.unstorable}
-								one="# attachment can't be stored on this device yet. Keep the backup file."
-								other="# attachments can't be stored on this device yet. Keep the backup file."
-							/>
-						</p>
-					)}
-					{finish && (
-						<Button variant="primary" size="none" onClick={finish} className="px-5 py-2.5 text-sm">
-							<Trans>Done</Trans>
-						</Button>
-					)}
-				</div>
-			</Wrapper>
+				)}
+				{outcome && outcome.rejected > 0 && (
+					<p className="text-sm text-warning">
+						<Plural
+							value={outcome.rejected}
+							one="# attachment in the backup was damaged and wasn't restored."
+							other="# attachments in the backup were damaged and weren't restored."
+						/>
+					</p>
+				)}
+				{outcome && outcome.notCarried > 0 && (
+					<p className="text-sm text-warning">
+						<Plural
+							value={outcome.notCarried}
+							one="# attachment isn't in this backup. An older one may have it."
+							other="# attachments aren't in this backup. An older one may have them."
+						/>
+					</p>
+				)}
+				{outcome && outcome.unstorable > 0 && (
+					// The vault still lists them, but their files went nowhere: the backup file is where
+					// they are now, and deleting it would lose them.
+					<p className="text-sm text-warning">
+						<Plural
+							value={outcome.unstorable}
+							one="# attachment can't be stored on this device yet. Keep the backup file."
+							other="# attachments can't be stored on this device yet. Keep the backup file."
+						/>
+					</p>
+				)}
+				<Button
+					variant="primary"
+					size="none"
+					onClick={() => onRestored({ addedNew })}
+					className="px-5 py-2.5 text-sm"
+				>
+					<Trans>Done</Trans>
+				</Button>
+			</div>
 		);
 	}
 
 	return (
-		<Wrapper onClose={onClose} embedded={embedded}>
-			{!embedded && (
-				<GlyphHeader
-					title={<Trans>Restore a backup</Trans>}
-					subtitle={
-						<Trans>Open an encrypted .bramble backup and make it the vault on this device.</Trans>
-					}
-				/>
-			)}
-
+		<>
 			{!picked ? (
 				<>
-					<div className="border-t border-border">
-						<FilePickerRow
-							accept=".bramble"
-							icon={<ArchiveRestore className="w-4 h-4" />}
-							title={<Trans>Choose a .bramble file</Trans>}
-							subtitle={<Trans>The one you saved with Export a backup, or a cloud backup.</Trans>}
-							onPick={onFile}
-						/>
-					</div>
 					{busy && (
-						<div className="flex items-center justify-center gap-2 mt-4 text-sm text-muted-foreground">
+						<div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
 							<Loader2 className="w-4 h-4 animate-spin" />
 							<Trans>Reading file…</Trans>
 						</div>
 					)}
 					{error && (
-						<p className="text-sm text-destructive text-center mt-4">
+						<p className="text-sm text-destructive text-center">
 							<CryptoErrorText message={error} />
 						</p>
+					)}
+					{!busy && (
+						<Button
+							variant="text"
+							size="none"
+							onClick={onBack}
+							className="mt-4 gap-1.5 px-2 py-1 text-sm"
+						>
+							<ArrowLeft className="w-3.5 h-3.5" />
+							<Trans>Choose another file</Trans>
+						</Button>
 					)}
 				</>
 			) : (
@@ -343,11 +307,7 @@ export function RestoreShell({
 						<Button
 							variant="text"
 							size="none"
-							onClick={() => {
-								setPicked(null);
-								setPassword("");
-								setError(null);
-							}}
+							onClick={onBack}
 							disabled={busy}
 							className="gap-1.5 px-2 py-1 text-sm"
 						>
@@ -373,6 +333,6 @@ export function RestoreShell({
 					</div>
 				</form>
 			)}
-		</Wrapper>
+		</>
 	);
 }

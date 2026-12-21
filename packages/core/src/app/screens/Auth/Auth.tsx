@@ -636,7 +636,7 @@ export function Auth() {
 											onClick={() => void handleOpenSetup("restore")}
 											disabled={busy}
 										>
-											{t`Restore a backup`}
+											{t`Restore or import`}
 										</Button>
 									</div>
 								</>

@@ -11,6 +11,7 @@ import {
 	openExampleLogin,
 	optionsUrl,
 	POPOUT_SIZE,
+	pickBackup,
 	popupUrl,
 	STRONG_PW,
 	seedExampleLogin,
@@ -167,7 +168,7 @@ test("an exported backup carries the attachment into the vault it restores", asy
 
 	const restore = await context.newPage();
 	await restore.goto(`${optionsUrl(extensionId)}?screen=restore`);
-	await restore.locator('input[type="file"]').setInputFiles(backup as string);
+	await pickBackup(restore, backup as string);
 	await expect(restore.getByText(/as a new vault/i)).toBeVisible();
 	await restore.locator('input[type="password"]').first().fill(STRONG_PW);
 	await restore.getByRole("button", { name: /Restore vault/i }).click();
@@ -212,7 +213,7 @@ test("restoring a backup without the attachments its vault lists says so", async
 	const note = "1 attachment isn't in this backup";
 	const restore = await context.newPage();
 	await restore.goto(`${optionsUrl(extensionId)}?screen=restore`);
-	await restore.locator('input[type="file"]').setInputFiles(bare);
+	await pickBackup(restore, bare);
 	await restore.locator('input[type="password"]').first().fill(STRONG_PW);
 	await restore.getByRole("button", { name: /Restore vault/i }).click();
 	await expect(restore.getByRole("heading", { name: /Vault added/i })).toBeVisible();
@@ -221,8 +222,8 @@ test("restoring a backup without the attachments its vault lists says so", async
 	// Restoring from Add a vault, which otherwise moves straight on, stops to say so too.
 	const adding = await context.newPage();
 	await adding.goto(optionsUrl(extensionId));
-	await adding.getByRole("button", { name: /Restore from backup/i }).click();
-	await adding.locator('input[type="file"]').setInputFiles(bare);
+	await adding.getByRole("button", { name: "Restore or import", exact: true }).click();
+	await pickBackup(adding, bare);
 	await adding.locator('input[type="password"]').first().fill(STRONG_PW);
 	await adding.getByRole("button", { name: /Restore vault/i }).click();
 	await expect(adding.getByText(note, { exact: false })).toBeVisible();

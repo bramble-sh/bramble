@@ -21,7 +21,7 @@ export function SetupHeader({ mode, mobile, adding, onCancel }: SetupHeaderProps
 			: mode === "join"
 				? t`Enter the pairing code from your other device to sync its vault onto this one.`
 				: mode === "restore"
-					? t`Open an encrypted .bramble backup and make it the vault on this device.`
+					? t`Open a Bramble backup, or bring your passwords from another app.`
 					: adding
 						? t`A new vault alongside your others, with its own master password.`
 						: t`Pick a master password to protect your vault.`;
@@ -43,7 +43,7 @@ export function SetupHeader({ mode, mobile, adding, onCancel }: SetupHeaderProps
 					) : mode === "join" ? (
 						<Trans>Join a device</Trans>
 					) : mode === "restore" ? (
-						<Trans>Restore a backup</Trans>
+						<Trans>Restore or import</Trans>
 					) : adding ? (
 						<Trans>Add a vault</Trans>
 					) : (

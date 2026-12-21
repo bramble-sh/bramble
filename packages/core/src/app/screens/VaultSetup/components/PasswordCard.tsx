@@ -25,7 +25,7 @@ interface PasswordCardProps {
 }
 
 /** The master-password form for creating a vault; gates weak passwords behind an explicit opt-in.
- * Opening an existing vault is the separate "Restore from backup" flow, not this form. */
+ * Opening an existing vault is the separate "Restore or import" flow, not this form. */
 export function PasswordCard({
 	form,
 	busy,

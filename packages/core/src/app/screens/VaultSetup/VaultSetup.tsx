@@ -9,12 +9,13 @@ import type { VaultColor } from "../../../vault/vault-colors";
 import { BrambleGlyph } from "../../components/BrambleGlyph";
 import { SasDisplay } from "../../components/SasDisplay";
 import { Kbd } from "../../components/ui/kbd";
-import { RestoreShell } from "../Restore/RestoreShell";
+import type { NewVaultImport } from "../Import/ImportShell";
 import { DesktopLinkBanner } from "./components/DesktopLinkBanner";
 import { DesktopLinkCard } from "./components/DesktopLinkCard";
 import { JoinCard } from "./components/JoinCard";
 import { ModeTabs } from "./components/ModeTabs";
 import { PasswordCard } from "./components/PasswordCard";
+import { RestoreOrImport } from "./components/RestoreOrImport";
 import { SetupHeader } from "./components/SetupHeader";
 import type { VaultSetupFormValues, VaultSetupMode } from "./types";
 
@@ -38,10 +39,14 @@ interface VaultSetupProps {
 	/** The same SAS as emoji indices, which is the form the user compares. Absent from a host that
 	 * predates the emoji SAS, leaving the digits as the only comparison. */
 	joinSasEmoji?: number[] | null;
-	/** Restore a .bramble backup (the "Restore from backup" tab; rendered inline like the others).
-	 * Called on success so the parent drives the terminal screen; `addedNew` marks a restored-into-new
-	 * locked vault vs the first vault unlocked in place. Absent where restore isn't supported (mobile). */
+	/** The "Restore or import" tab, rendered inline like the others. `onRestore` is a .bramble
+	 * backup restored: called on success so the parent drives the terminal screen, `addedNew`
+	 * marking a restored-into-new locked vault vs the first vault unlocked in place. `into` is
+	 * another app's export, imported into a vault created for it. No tab without both. */
 	onRestore?: (result: { addedNew: boolean }) => void;
+	into?: NewVaultImport;
+	/** That import is creating its vault and writing to it: nothing may leave the screen now. */
+	importing?: boolean;
 	/** The desktop app's vault has arrived over the link; the parent drives the terminal screen. */
 	onDesktopLinked?: () => void;
 	/** Compact presentation for the single-window mobile host. */
@@ -70,6 +75,8 @@ export function VaultSetup({
 	joinSas,
 	joinSasEmoji,
 	onRestore,
+	into,
+	importing,
 	onDesktopLinked,
 	mobile,
 	adding,
@@ -87,7 +94,7 @@ export function VaultSetup({
 	// Fall a tab back to create when its panel isn't available (no join / no restore / no link here).
 	const effectiveMode: VaultSetupMode =
 		(mode === "join" && !onJoin) ||
-		(mode === "restore" && !onRestore) ||
+		(mode === "restore" && !(onRestore && into)) ||
 		(mode === "desktop" && !desktopLink)
 			? "create"
 			: mode;
@@ -106,7 +113,7 @@ export function VaultSetup({
 	};
 
 	const handleModeChange = (next: VaultSetupMode) => {
-		if (next === mode) return;
+		if (next === mode || importing) return;
 		setSubmitError(null);
 		form.reset({ masterPassword: "", confirmPassword: "", label: "" });
 		onModeChange(next);
@@ -114,7 +121,7 @@ export function VaultSetup({
 
 	// Escape cancels, as Cancel does, unless it is closing a dialog on this screen.
 	useEffect(() => {
-		if (!onBack || busy || joining) return;
+		if (!onBack || busy || joining || importing) return;
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key !== "Escape" || e.defaultPrevented) return;
 			if (document.querySelector('[aria-modal="true"]')) return;
@@ -122,7 +129,7 @@ export function VaultSetup({
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [onBack, busy, joining]);
+	}, [onBack, busy, joining, importing]);
 
 	// While the join runs (a new empty vault is briefly active, which would otherwise flip the
 	// tabs), show a dedicated connecting state instead of the setup form. Not for the desktop link:
@@ -191,8 +198,8 @@ export function VaultSetup({
 					<ModeTabs
 						mode={effectiveMode}
 						onChange={handleModeChange}
-						disabled={busy}
-						showRestore={!!onRestore}
+						disabled={busy || importing}
+						showRestore={!!(onRestore && into)}
 						showJoin={!!onJoin}
 					/>
 				)}
@@ -203,8 +210,8 @@ export function VaultSetup({
 							onBack={() => handleModeChange("create")}
 							onLinked={onDesktopLinked}
 						/>
-					) : effectiveMode === "restore" && onRestore ? (
-						<RestoreShell embedded onRestored={onRestore} />
+					) : effectiveMode === "restore" && onRestore && into ? (
+						<RestoreOrImport onRestored={onRestore} into={into} />
 					) : effectiveMode === "join" && onJoin ? (
 						<JoinCard onJoin={onJoin} busy={!!joining} error={joinError ?? null} />
 					) : (

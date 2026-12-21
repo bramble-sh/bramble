@@ -1,16 +1,18 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { ArrowLeft, ArrowLeftRight, Loader2, ShieldCheck, Upload } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useForm } from "react-hook-form";
 import { MAX_ATTACHMENT_BYTES } from "../../../backup/archive";
 import { fileSource } from "../../../backup/restore";
 import { usePlatform } from "../../../context/PlatformContext";
 import { importFromOs } from "../../../exchange";
+import { useCryptoErrorMessage } from "../../../hooks/useCryptoErrorMessage";
 import {
 	exchangeBlockedReason,
 	useExchangeAvailability,
 } from "../../../hooks/useExchangeAvailability";
 import { useFlag } from "../../../hooks/useFlag";
-import { type EntryData, useVault } from "../../../hooks/useVault";
+import { type CreatedVault, type EntryData, useVault } from "../../../hooks/useVault";
 import { useVaultRegistry } from "../../../hooks/useVaultRegistry";
 import type {
 	ImportAttachment,
@@ -28,6 +30,7 @@ import {
 import { BrambleFileError, DamagedAttachmentError } from "../../../import/bramble";
 import { ParseCrashed, parseOffThread } from "../../../import/parse-off-thread";
 import { tagImport } from "../../../import/tag-import";
+import type { FileRecord } from "../../../sync/entries-payload";
 import { base64ToBytes } from "../../../util/bytes";
 import { splitAlreadyImported } from "../../../vault/entry-identity";
 import {
@@ -37,6 +40,7 @@ import {
 	plaintextSize,
 } from "../../../vault/file-mutations";
 import { importTag } from "../../../vault/tags";
+import type { VaultColor } from "../../../vault/vault-colors";
 import { FilePickerRow } from "../../components/FilePickerRow";
 import { DoneMark } from "../../components/GlyphHeader";
 import { LIST_ROW, RowTile } from "../../components/list-row";
@@ -45,9 +49,11 @@ import { cn } from "../../components/ui/utils";
 import { VaultChoiceList } from "../../components/VaultChoiceList";
 import { useCanAddFiles } from "../../hooks/useCanAddFiles";
 import { useSetupFinished } from "../../hooks/useSetupFinished";
+import { PasswordCard } from "../VaultSetup/components/PasswordCard";
+import type { VaultSetupFormValues } from "../VaultSetup/types";
 import { Header } from "./components/Header";
 import { KdbxUnlock } from "./components/KdbxUnlock";
-import { Shell } from "./components/Shell";
+import { ImportEmbedded, Shell } from "./components/Shell";
 import { UnlockGate } from "./components/UnlockGate";
 import { countLine } from "./util/count-line";
 import { kdbxErrorMessage } from "./util/kdbx-error";
@@ -62,17 +68,56 @@ const ATTACHMENT_LIMIT_MB = Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024));
 const fitsVault = (a: ImportAttachment) =>
 	a.source.kind === "sealed" || !overAttachmentLimit(a.source, a.size);
 
+/** A vault set up from an import is new and empty, whichever vault is open: nothing in it to match. */
+const NOTHING_HELD: EntryData[] = [];
+const NO_FILES: FileRecord[] = [];
+
+/** An import that creates the vault it goes into (vault setup's "Restore or import" tab). */
+export interface NewVaultImport {
+	/** Vaults exist already: the new one gets a name and a colour, as any added vault does. */
+	adding: boolean;
+	/** The colour an added vault starts in. */
+	newColor?: VaultColor;
+	/** Create the vault, from the master-password form under the preview. */
+	create: (password: string, label: string, color: VaultColor | undefined) => Promise<CreatedVault>;
+	/** The vault exists and the import ran. Called once, also when the write failed (`error`): the
+	 * vault is there either way, and its emergency code has to be shown. */
+	onDone: (done: NewVaultImported) => void;
+}
+
+export interface NewVaultImported {
+	recoveryCode: string;
+	imported: number;
+	files: number;
+	/** The tag the imported items carry, without its #. */
+	tag: string;
+	/** Came from a file, which is still on disk in the clear. */
+	fromFile: boolean;
+	/** Why nothing came in, when the vault was created but the write failed. */
+	error?: string;
+}
+
 /** Import wizard: pick a provider, parse/decrypt the file, preview, then write into the vault.
  * `onClose` (single-window hosts like mobile) returns to the app; the extension opens import
  * in its own tab and passes nothing. `backupOnly` is Settings' "Import a backup": the .bramble
- * route, which the plain import screen leaves out. */
-export function ImportShell({
-	onClose,
-	backupOnly = false,
-}: {
+ * route, which the plain import screen leaves out. `into` imports into a vault this creates,
+ * inside the setup screen, with `leading` as the list's first row. */
+export function ImportShell(props: ImportShellProps = {}) {
+	return (
+		<ImportEmbedded.Provider value={props.into !== undefined}>
+			<ImportFlow {...props} />
+		</ImportEmbedded.Provider>
+	);
+}
+
+interface ImportShellProps {
 	onClose?: () => void;
 	backupOnly?: boolean;
-} = {}) {
+	into?: NewVaultImport;
+	leading?: ReactNode;
+}
+
+function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellProps) {
 	const {
 		ready,
 		hasVault,
@@ -86,6 +131,9 @@ export function ImportShell({
 		files,
 		describeFile,
 	} = useVault();
+	// What the file is checked against: the vault it goes into.
+	const held = into ? NOTHING_HELD : entries;
+	const heldFiles = into ? NO_FILES : files;
 	const { shell, crypto, exchange } = usePlatform();
 	const { vaults, activeId } = useVaultRegistry();
 	const { t } = useLingui();
@@ -125,13 +173,14 @@ export function ImportShell({
 	// A lock clears what an import unpacked, so a preview that outlived one would offer files
 	// that are gone. Start over instead, and say why.
 	useEffect(() => {
-		if (!isLocked || !releaseRef.current) return;
+		// A new vault's import holds nothing a lock clears: there is no vault yet to lock.
+		if (into || !isLocked || !releaseRef.current) return;
 		release();
 		setResult(null);
 		setProvider(null);
 		setAttachments([]);
 		setError(t`The vault locked. Open the file again to import its attachments.`);
-	}, [isLocked, release, t]);
+	}, [into, isLocked, release, t]);
 
 	// The OS-transfer card shows wherever the build has the plugin; when this particular
 	// device can't transfer, the card says why instead of disappearing.
@@ -154,12 +203,13 @@ export function ImportShell({
 	const [chosenVault, setChosenVault] = useState<string | null>(null);
 	const needsVaultChoice = transferPending === true && vaults.length > 1 && chosenVault === null;
 	useEffect(() => {
-		if (!exchange) return;
+		// Setup picks its own source; a transfer waiting goes to a vault that exists.
+		if (!exchange || into) return;
 		void exchange
 			.hasPendingImport()
 			.then(setTransferPending)
 			.catch(() => setTransferPending(false));
-	}, [exchange]);
+	}, [exchange, into]);
 
 	// Crypto the importers may need: converting a foreign passkey key runs in the Rust core.
 	const identities = useFlag("identityEntries");
@@ -178,7 +228,7 @@ export function ImportShell({
 	const source = useRef<ImportResult | null>(null);
 	const showResult = useCallback(
 		(res: ImportResult, placed: PlacedAttachment[] = []) => {
-			const split = splitAlreadyImported(entries, res.imported);
+			const split = splitAlreadyImported(held, res.imported);
 			source.current = res;
 			setDuplicates(split.duplicates + (res.alreadyHere ?? 0));
 			setHeldBack(split.likelyDuplicates);
@@ -194,7 +244,7 @@ export function ImportShell({
 			}
 			return offered;
 		},
-		[entries, canAddFiles],
+		[held, canAddFiles],
 	);
 
 	// Each file follows its entry: onto the copy kept of an entry the file repeats, or, for one
@@ -204,7 +254,7 @@ export function ImportShell({
 	const placeAttachments = useCallback(
 		async (res: ImportResult, withHeldBack = false): Promise<PlacedAttachment[]> => {
 			if (!canAddFiles) return [];
-			const { sameAs, resembles } = splitAlreadyImported(entries, res.imported);
+			const { sameAs, resembles } = splitAlreadyImported(held, res.imported);
 			const placed: PlacedAttachment[] = [];
 			for (const { entry, ...as } of (res.attachments ?? []).filter(fitsVault)) {
 				// A name an attach would refuse is made one it takes, so one odd name can't stop the import.
@@ -216,9 +266,9 @@ export function ImportShell({
 					continue;
 				}
 				let present = false;
-				for (const held of files) {
-					if (held.entryId !== to || plaintextSize(held.size) !== file.size) continue;
-					if ((await describeFile(held).catch(() => null))?.name === file.name) {
+				for (const kept of heldFiles) {
+					if (kept.entryId !== to || plaintextSize(kept.size) !== file.size) continue;
+					if ((await describeFile(kept).catch(() => null))?.name === file.name) {
 						present = true;
 						break;
 					}
@@ -227,7 +277,7 @@ export function ImportShell({
 			}
 			return placed;
 		},
-		[entries, files, describeFile, canAddFiles],
+		[held, heldFiles, describeFile, canAddFiles],
 	);
 	// For a file that offers nothing new. Where files can't be added, its attachments may have
 	// been all that was new.
@@ -285,6 +335,65 @@ export function ImportShell({
 		showResult,
 	]);
 
+	// Said once for both writes: into the open vault, and into one setup just created.
+	const importFailure = useCallback(
+		(err: unknown) =>
+			err instanceof DamagedAttachmentError
+				? t`An attachment in this backup is damaged, so nothing was imported. You can still restore it as a separate vault.`
+				: err instanceof AttachmentEntryGoneError
+					? t`An entry these attachments go on was deleted on another device, so nothing was imported. Choose the file again.`
+					: err instanceof Error
+						? err.message
+						: t`Couldn't write to the vault.`,
+		[t],
+	);
+
+	// Setup's import: the master-password form under the preview creates the vault, and the write
+	// waits until the app has moved to it. createVault resolves a render before that, and a write
+	// made then goes into whichever vault was open (docs/multiple-vaults.md, the binding trap).
+	const form = useForm<VaultSetupFormValues>({
+		defaultValues: { masterPassword: "", confirmPassword: "", label: "" },
+	});
+	const cryptoError = useCryptoErrorMessage();
+	const [created, setCreated] = useState<(CreatedVault & { adding: boolean }) | null>(null);
+	const [createError, setCreateError] = useState<string | null>(null);
+	const wrote = useRef(false);
+	useEffect(() => {
+		if (!into || !created || !result || wrote.current) return;
+		if (!vaultOpen || activeId !== created.vaultId) return;
+		wrote.current = true;
+		void (async () => {
+			const now = new Date();
+			let error: string | undefined;
+			try {
+				const tagged = tagImport(result.imported, attachments, now);
+				await importEntries(tagged.items, tagged.attachments);
+			} catch (err) {
+				error = importFailure(err);
+			}
+			release();
+			into.onDone({
+				recoveryCode: created.recoveryCode,
+				imported: error ? 0 : result.imported.length,
+				files: error ? 0 : attachments.length,
+				tag: importTag(now),
+				fromFile: !provider?.viaSystem,
+				error,
+			});
+		})();
+	}, [
+		into,
+		created,
+		result,
+		attachments,
+		provider,
+		vaultOpen,
+		activeId,
+		importEntries,
+		importFailure,
+		release,
+	]);
+
 	// Wait for hydration before rendering, else we flash the wrong state.
 	if (!ready) {
 		return (
@@ -315,7 +424,7 @@ export function ImportShell({
 		);
 	}
 
-	if (!hasVault) {
+	if (!hasVault && !into) {
 		return (
 			<Shell onClose={onClose}>
 				<Header subtitle={t`You need a vault before you can import into it`} />
@@ -381,7 +490,7 @@ export function ImportShell({
 		);
 	}
 
-	if (isLocked) return <UnlockGate onUnlock={unlock} />;
+	if (isLocked && !into) return <UnlockGate onUnlock={unlock} />;
 
 	const onFile = async (p: ImportProviderInfo, file: File | undefined) => {
 		if (!file) return;
@@ -539,18 +648,36 @@ export function ImportShell({
 			setImportedFiles(attachments.length);
 			release();
 		} catch (err) {
-			setError(
-				err instanceof DamagedAttachmentError
-					? t`An attachment in this backup is damaged, so nothing was imported. You can still restore it as a separate vault.`
-					: err instanceof AttachmentEntryGoneError
-						? t`An entry these attachments go on was deleted on another device, so nothing was imported. Choose the file again.`
-						: err instanceof Error
-							? err.message
-							: t`Couldn't write to the vault.`,
-			);
+			setError(importFailure(err));
 		} finally {
 			setBusy(false);
 		}
+	};
+
+	const createAndImport = async ({ masterPassword, label, color }: VaultSetupFormValues) => {
+		if (!into) return;
+		setCreateError(null);
+		setBusy(true);
+		try {
+			const vault = await into.create(
+				masterPassword,
+				label,
+				into.adding ? (color ?? into.newColor) : undefined,
+			);
+			setCreated({ ...vault, adding: into.adding });
+		} catch (e) {
+			setCreateError(cryptoError(e));
+			setBusy(false);
+		}
+	};
+
+	const chooseAnother = () => {
+		release();
+		setResult(null);
+		setAttachments([]);
+		setProvider(null);
+		setError(null);
+		setCreateError(null);
 	};
 
 	if (result && provider) {
@@ -659,46 +786,64 @@ export function ImportShell({
 						)}
 						{error && <p className="text-xs text-destructive">{error}</p>}
 					</div>
-					<div className="mt-5 pt-4 border-t border-border flex items-center justify-between gap-3">
-						<Button
-							variant="text"
-							size="none"
-							onClick={() => {
-								release();
-								setResult(null);
-								setAttachments([]);
-								setProvider(null);
-								setError(null);
-							}}
-							disabled={busy}
-							className="gap-1.5 px-2 py-1 text-sm"
-						>
-							<ArrowLeft className="w-3.5 h-3.5" />
-							<Trans>Choose another file</Trans>
-						</Button>
-						<Button
-							variant="primary"
-							size="none"
-							className="px-4 py-2 text-sm font-semibold"
-							onClick={runImport}
-							disabled={busy || (result.imported.length === 0 && attachments.length === 0)}
-						>
-							{busy ? (
-								<>
-									<Loader2 className="w-3.5 h-3.5 animate-spin" />
-									<Trans>Importing…</Trans>
-								</>
-							) : result.imported.length > 0 ? (
-								<Trans>Import {result.imported.length} items</Trans>
-							) : (
-								<Plural
-									value={attachments.length}
-									one="Add # attachment"
-									other="Add # attachments"
-								/>
-							)}
-						</Button>
-					</div>
+					{into ? (
+						// The preview's own action is creating the vault that holds it.
+						<div className="mt-5 pt-4 border-t border-border space-y-3">
+							<PasswordCard
+								form={form}
+								busy={busy}
+								submitError={createError}
+								onSubmit={createAndImport}
+								showName={created ? created.adding : into.adding}
+								defaultColor={into.newColor}
+							/>
+							<Button
+								variant="text"
+								size="none"
+								onClick={chooseAnother}
+								disabled={busy}
+								className="gap-1.5 px-2 py-1 text-sm"
+							>
+								<ArrowLeft className="w-3.5 h-3.5" />
+								<Trans>Choose another file</Trans>
+							</Button>
+						</div>
+					) : (
+						<div className="mt-5 pt-4 border-t border-border flex items-center justify-between gap-3">
+							<Button
+								variant="text"
+								size="none"
+								onClick={chooseAnother}
+								disabled={busy}
+								className="gap-1.5 px-2 py-1 text-sm"
+							>
+								<ArrowLeft className="w-3.5 h-3.5" />
+								<Trans>Choose another file</Trans>
+							</Button>
+							<Button
+								variant="primary"
+								size="none"
+								className="px-4 py-2 text-sm font-semibold"
+								onClick={runImport}
+								disabled={busy || (result.imported.length === 0 && attachments.length === 0)}
+							>
+								{busy ? (
+									<>
+										<Loader2 className="w-3.5 h-3.5 animate-spin" />
+										<Trans>Importing…</Trans>
+									</>
+								) : result.imported.length > 0 ? (
+									<Trans>Import {result.imported.length} items</Trans>
+								) : (
+									<Plural
+										value={attachments.length}
+										one="Add # attachment"
+										other="Add # attachments"
+									/>
+								)}
+							</Button>
+						</div>
+					)}
 				</div>
 			</Shell>
 		);
@@ -725,14 +870,17 @@ export function ImportShell({
 
 	return (
 		<Shell onClose={onClose}>
-			<Header
-				subtitle={
-					backupOnly
-						? t`Add an encrypted .bramble backup or export to this vault. Does not replace on conflict.`
-						: t`Bring your logins, cards and notes over from another manager`
-				}
-			/>
+			{!into && (
+				<Header
+					subtitle={
+						backupOnly
+							? t`Add an encrypted .bramble backup or export to this vault. Does not replace on conflict.`
+							: t`Bring your logins, cards and notes over from another manager`
+					}
+				/>
+			)}
 			<div className="border-t border-border">
+				{leading}
 				{providers.map((p) =>
 					p.viaSystem ? (
 						<button

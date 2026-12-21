@@ -22,6 +22,11 @@ msgstr "...e mais {0}"
 msgid "(risk accepted)"
 msgstr "(risco aceito)"
 
+#. placeholder {0}: done.files
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "{0, plural, one {# attachment came with them.} other {# attachments came with them.}}"
+#~ msgstr ""
+
 #. placeholder {0}: outcome.unstorable
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "{0, plural, one {# attachment can't be stored on this device yet. Keep the backup file.} other {# attachments can't be stored on this device yet. Keep the backup file.}}"
@@ -377,6 +382,7 @@ msgstr "{hiddenCount, plural, one {# oculto pelo filtro atual} other {# ocultos 
 msgid "{hiddenCount, plural, one {# of them is hidden by the current filter.} other {# of them are hidden by the current filter.}}"
 msgstr "{hiddenCount, plural, one {# delas está oculta pelo filtro atual.} other {# delas estão ocultas pelo filtro atual.}}"
 
+#: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {# attachment came with them.} other {# attachments came with them.}}"
 msgstr "{importedFiles, plural, one {# anexo veio com eles.} other {# anexos vieram com eles.}}"
@@ -1427,6 +1433,10 @@ msgstr "O Bramble {version} está disponível. A atualização reinicia o aplica
 msgid "Bramble asks every time a key is used, even while unlocked."
 msgstr "O Bramble pergunta sempre que uma chave é usada, mesmo quando desbloqueado."
 
+#: packages/core/src/app/screens/VaultSetup/components/RestoreOrImport.tsx
+msgid "Bramble backup"
+msgstr "Backup do Bramble"
+
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 msgid "Bramble can't open your security key. See Security keys on Linux in the help."
 msgstr "O Bramble não consegue abrir sua chave de segurança. Veja \"Security keys on Linux\" na ajuda."
@@ -1801,8 +1811,8 @@ msgid "Choose"
 msgstr "Escolher"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Choose a .bramble file"
-msgstr "Escolha um arquivo .bramble"
+#~ msgid "Choose a .bramble file"
+#~ msgstr "Escolha um arquivo .bramble"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Choose a different vault"
@@ -1880,7 +1890,6 @@ msgstr "Relógio"
 
 #: packages/core/src/app/components/ui/modal.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
-#: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Close"
@@ -2548,6 +2557,7 @@ msgstr "Excluir"
 #~ msgid "Delete old vault"
 #~ msgstr "Excluir o cofre antigo"
 
+#: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Delete the export file once you're done."
 msgstr "Exclua o arquivo de exportação quando terminar."
@@ -2694,6 +2704,7 @@ msgstr "Doar"
 
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 #: packages/core/src/app/entry-modes/DetailField.tsx
+#: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
@@ -3538,6 +3549,7 @@ msgstr "Importar de outro gerenciador"
 msgid "Import them anyway"
 msgstr "Importar mesmo assim"
 
+#: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Imported {imported} items"
 msgstr "{imported} itens importados"
@@ -4744,10 +4756,14 @@ msgstr "Abrir {vaultName}?"
 msgid "Open <0>{0}</0> as the vault on this device. Enter its master password."
 msgstr "Abra <0>{0}</0> como o cofre neste dispositivo. Insira sua senha mestra."
 
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+msgid "Open a Bramble backup, or bring your passwords from another app."
+msgstr "Abra um backup do Bramble ou traga suas senhas de outro aplicativo."
+
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
-msgid "Open an encrypted .bramble backup and make it the vault on this device."
-msgstr "Abra um backup .bramble criptografado e torne-o o cofre neste dispositivo."
+#~ msgid "Open an encrypted .bramble backup and make it the vault on this device."
+#~ msgstr "Abra um backup .bramble criptografado e torne-o o cofre neste dispositivo."
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Open attachment"
@@ -5541,8 +5557,8 @@ msgstr "Restaure <0>{0}</0> como um novo cofre. Digite a senha mestra dele."
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
-msgid "Restore a backup"
-msgstr "Restaurar um backup"
+#~ msgid "Restore a backup"
+#~ msgstr "Restaurar um backup"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #~ msgid "Restore an encrypted .bramble backup. It's added as a new vault, so nothing here is replaced."
@@ -5557,8 +5573,14 @@ msgid "Restore entry"
 msgstr "Restaurar item"
 
 #: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
-msgid "Restore from backup"
-msgstr "Restaurar a partir do backup"
+#~ msgid "Restore from backup"
+#~ msgstr "Restaurar a partir do backup"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+msgid "Restore or import"
+msgstr "Restaurar ou importar"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Restore purchase"
@@ -5861,6 +5883,7 @@ msgstr "Rolar para a direita"
 msgid "Scrub metadata"
 msgstr "Remover metadados"
 
+#: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Search #{importedTag} to find them."
 msgstr "Pesquise #{importedTag} para encontrá-los."
@@ -6874,7 +6897,7 @@ msgstr "A caixa de correio só entrega no momento"
 msgid "The old vault stays"
 msgstr "Manter o cofre antigo"
 
-#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+#: packages/core/src/app/screens/VaultSetup/components/RestoreOrImport.tsx
 msgid "The one you saved with Export a backup, or a cloud backup."
 msgstr "Aquele que você salvou com Exportar um backup, ou um backup na nuvem."
 
@@ -6921,6 +6944,14 @@ msgstr "A configuração não foi alterada. Tente novamente."
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "The SSH agent couldn't start. Restart Bramble to try again."
 msgstr "Não foi possível iniciar o agente SSH. Reinicie o Bramble para tentar novamente."
+
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "The vault is empty. Import the file again from it."
+#~ msgstr "O cofre está vazio. Importe o arquivo novamente a partir dele."
+
+#: packages/core/src/app/OptionsApp.tsx
+msgid "The vault is empty. Open it and import the file again."
+msgstr "O cofre está vazio. Abra-o e importe o arquivo novamente."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #~ msgid "The vault locked, so the attachments read from that file were cleared. Open it again to import them."
@@ -8401,8 +8432,8 @@ msgstr "Seu backup agora é o cofre neste dispositivo."
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Your backup is now the vault on this device. You can close this tab and use the {0} popup."
-msgstr "Seu backup agora é o cofre neste dispositivo. Você pode fechar esta guia e usar o pop-up do {0}."
+#~ msgid "Your backup is now the vault on this device. You can close this tab and use the {0} popup."
+#~ msgstr "Seu backup agora é o cofre neste dispositivo. Você pode fechar esta guia e usar o pop-up do {0}."
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #~ msgid "Your backup was added as a new vault. Open it from the vault list and unlock it with its master password."
