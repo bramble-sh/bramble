@@ -23,8 +23,11 @@ RUN npm install -g corepack@0.37.0 && corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/core/package.json packages/core/
 COPY services/mailbox/package.json services/mailbox/
+# pnpm's own state files record when it ran, and nothing reads them at run time: gone, so the same
+# commit builds the same image.
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter bramble-mailbox-server \
-		--config.public-hoist-pattern=zod
+		--config.public-hoist-pattern=zod \
+	&& rm -f node_modules/.modules.yaml node_modules/.pnpm-workspace-state-v1.json
 
 FROM ${NODE_IMAGE}
 ENV NODE_ENV=production DATA_DIR=/data

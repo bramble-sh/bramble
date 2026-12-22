@@ -12,7 +12,9 @@ WORKDIR /app
 # Install the single dependency (ws) before copying the app, so it stays cached.
 # npm ci + the committed lockfile keep the image reproducible.
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# npm's logs and Node's compile cache would carry the build's time: gone, so the same commit
+# builds the same image.
+RUN npm ci --omit=dev && npm cache clean --force && rm -rf /root/.npm /tmp/node-compile-cache
 
 COPY LICENSE ./
 COPY --chown=node:node relay.mjs ./
