@@ -40,7 +40,13 @@ export interface AppDeps {
 	bodies: BodyStore;
 	entitlement: Entitlement;
 	now: () => number;
-	config: { retentionMaxDays: number; token: string | null };
+	config: {
+		retentionMaxDays: number;
+		token: string | null;
+		/** Read-only while the data moves to another server (FROZEN): writes are refused with 503,
+		 * and nothing scheduled runs. Read on each request. */
+		frozen?: boolean;
+	};
 	/** false: refuse with 429 rate_limited. Absent on the self-hosted server. */
 	limit?(key: string): Promise<boolean>;
 	/** Hosted only. false: refuse a request carrying an account number from this address with 429,
@@ -84,6 +90,13 @@ export function createApp(deps: AppDeps) {
 			maxAge: 600,
 		}),
 	);
+	// While the data moves, nothing may land in the copy being left behind; the apps try again
+	// later. After CORS, so a browser can read the refusal.
+	app.use("/v1/*", async (c, next) => {
+		if (!deps.config.frozen || ["GET", "HEAD", "OPTIONS"].includes(c.req.method)) return next();
+		c.header("Retry-After", "300");
+		throw new HttpError(503, "try_again");
+	});
 	// The last entry is the one the proxy in front added; any before it came from the requester.
 	const addressOf = (c: Context<Env>) =>
 		(c.req.header(deps.addressHeader ?? "cf-connecting-ip") ?? "").split(",").at(-1)?.trim() ?? "";

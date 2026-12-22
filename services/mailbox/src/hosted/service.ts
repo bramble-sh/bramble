@@ -52,21 +52,25 @@ export interface AccountsRpc {
 	stats(from: number, to: number): Promise<AccountCounts>;
 }
 
-/** The contract over one database, its bodies and the account key. */
+/** The contract over one database, its bodies and the account key. While `moving()` (FROZEN),
+ * what changes an account is refused: billing's call fails, and it tries again later. */
 export function accountsService(
 	db: Db,
 	key: () => Promise<AccountKey>,
 	bodies: BodyStore,
 	now: () => number = Date.now,
+	moving: () => boolean = () => false,
 ): AccountsRpc {
+	const writes = <T>(run: () => Promise<T>): Promise<T> =>
+		moving() ? Promise.reject(new Error("frozen: the data is moving; try again")) : run();
 	return {
-		open: async () => openAccount(db, await key(), now()),
+		open: () => writes(async () => openAccount(db, await key(), now())),
 		resolve: async (number) => resolveAccount(db, await key(), number),
-		credit: (accountId, days, op) => credit(db, accountId, days, op, now()),
-		freeze: (accountId, frozen) => freeze(db, accountId, frozen),
-		remove: (accountId) => deleteAccount(db, bodies, accountId),
+		credit: (accountId, days, op) => writes(() => credit(db, accountId, days, op, now())),
+		freeze: (accountId, frozen) => writes(() => freeze(db, accountId, frozen)),
+		remove: (accountId) => writes(() => deleteAccount(db, bodies, accountId)),
 		status: (accountId) => accountStanding(db, accountId),
-		setRenewal: (accountId, renewal) => setRenewal(db, accountId, renewal),
+		setRenewal: (accountId, renewal) => writes(() => setRenewal(db, accountId, renewal)),
 		list: (after, limit = 100) => listAccounts(db, after, limit),
 		summary: (accountId) => accountDetail(db, accountId),
 		stats: (from, to) => accountCounts(db, from, to, now()),

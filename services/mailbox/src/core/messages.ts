@@ -231,10 +231,11 @@ export function messageRoutes(deps: AppDeps) {
 		const caller = c.var.sigKey;
 		const { retentionDays } = await requireMember(deps, mailboxId, caller, "active");
 		const now = deps.now();
-		await db
-			.update(members)
-			.set({ lastCheckedDay: dayOf(now) })
-			.where(and(eq(members.mailboxId, mailboxId), eq(members.sigKey, caller)));
+		if (!deps.config.frozen)
+			await db
+				.update(members)
+				.set({ lastCheckedDay: dayOf(now) })
+				.where(and(eq(members.mailboxId, mailboxId), eq(members.sigKey, caller)));
 		const rows = await db
 			.select({
 				id: messages.id,

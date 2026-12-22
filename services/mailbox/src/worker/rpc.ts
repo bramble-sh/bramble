@@ -30,6 +30,8 @@ const service = (env: Env) =>
 		drizzle(env.DB, { schema }),
 		() => accountKey(env.ACCOUNT_KEY),
 		r2Bodies(env.BODIES),
+		Date.now,
+		() => env.FROZEN === "1",
 	);
 
 export class Accounts extends WorkerEntrypoint<Env> implements AccountsRpc {

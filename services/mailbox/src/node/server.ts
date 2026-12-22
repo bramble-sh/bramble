@@ -76,6 +76,7 @@ export async function startServer(env: Record<string, string | undefined>): Prom
 		config: {
 			retentionMaxDays: config.retentionMaxDays,
 			token: config.token,
+			frozen: config.frozen,
 		},
 	};
 	if (hosted && key) {
@@ -124,7 +125,10 @@ export async function startServer(env: Record<string, string | undefined>): Prom
 	const internal =
 		hosted && key
 			? await listen(
-					accountsApi(accountsService(db, key, bodies), hosted.accountsToken).fetch,
+					accountsApi(
+						accountsService(db, key, bodies, Date.now, () => config.frozen),
+						hosted.accountsToken,
+					).fetch,
 					hosted.accountsPort,
 					hosted.accountsHost,
 				)

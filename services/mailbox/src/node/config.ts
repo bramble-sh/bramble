@@ -13,6 +13,8 @@ export const ConfigSchema = z.object({
 		.regex(/^[A-Za-z0-9_-]{16,}$/)
 		.optional(),
 	RETENTION_MAX_DAYS: z.coerce.number().int().min(1).max(3650).default(365),
+	/** "1" while the data moves to another server: read-only, and no sweep. */
+	FROZEN: z.enum(["0", "1"]).default("0"),
 	QUOTA_BYTES: z.coerce.number().int().positive().optional(),
 	// Hosted mode, set by ACCOUNT_KEY: mailboxes belong to paid accounts (src/hosted), and billing
 	// reaches them through the accounts API on ACCOUNTS_PORT with ACCOUNTS_TOKEN.
@@ -43,6 +45,7 @@ export interface Config {
 	dataDir: string;
 	token: string | null;
 	retentionMaxDays: number;
+	frozen: boolean;
 	quotaBytes: number | null;
 	/** Hosted mode: accounts, their limits, and billing's API. Null on a self-hosted server. */
 	hosted: {
@@ -118,6 +121,7 @@ export function parseConfig(
 		dataDir: c.DATA_DIR,
 		token: c.MAILBOX_TOKEN ?? null,
 		retentionMaxDays: c.RETENTION_MAX_DAYS,
+		frozen: c.FROZEN === "1",
 		quotaBytes: c.QUOTA_BYTES ?? null,
 		hosted:
 			c.ACCOUNT_KEY && c.ACCOUNTS_TOKEN

@@ -28,6 +28,7 @@ app.
 | `MAILBOX_TOKEN` | unset | When set (at least 16 of `A-Z a-z 0-9 _ -`), every `/v1` request must carry it, which makes the mailbox private to whoever has the token. A request without it gets `403 token_required`, which the app shows as "The server didn't accept the access token". `/health` stays open. |
 | `MAILBOX_TOKEN_FILE` | unset | A file holding `MAILBOX_TOKEN` instead (one final newline is ignored), so the token stays out of the environment and the service file. Set one or the other, not both. Read once at start: restart to change it. |
 | `RETENTION_MAX_DAYS` | `365` | The longest anything is held for a device that never collects it. Clients can ask for less, never more. |
+| `FROZEN` | `0` | `1` while the data moves to another server: reads are answered, anything that writes gets 503 with `Retry-After` (the apps try again later), and the sweep waits. The hosted Worker reads it from `wrangler.jsonc`, so a freeze is a commit. |
 | `QUOTA_BYTES` | unset | The most one mailbox may hold at once. Unset means no limit. |
 
 An invalid value stops the server before it listens, naming the variable (never its value).
