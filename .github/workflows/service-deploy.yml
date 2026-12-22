@@ -156,15 +156,26 @@ jobs:
           D1: ${{ needs.build.outputs.d1 }}
         run: pnpm exec wrangler d1 migrations apply "$D1" --remote --env=""
 
+      # The relay's forwarder (wrangler.forwarder.jsonc, once the relay is on app1) needs the key
+      # app1 believes its requester header with: RELAY_FORWARDER_KEY, set only for that switch.
       - name: Deploy
         working-directory: ${{ needs.build.outputs.project }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.SERVICE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: >-
-          pnpm exec wrangler deploy --env=""
-          --tag "$GITHUB_SHA"
-          --message "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          FORWARDER_KEY: ${{ inputs.service == 'relay' && secrets.RELAY_FORWARDER_KEY || '' }}
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ -n "$FORWARDER_KEY" ]; then
+            jq -n --arg key "$FORWARDER_KEY" '{FORWARDER_KEY: $key}' > "$RUNNER_TEMP/secrets.json"
+            extra=(--secrets-file "$RUNNER_TEMP/secrets.json")
+          fi
+          pnpm exec wrangler deploy --env="" \
+            --tag "$GITHUB_SHA" \
+            --message "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            "${extra[@]}"
+          rm -f "$RUNNER_TEMP/secrets.json"
 
       # The watch's read-only token: the deploy token's rights stop at the two Workers, so it can't
       # list the account's custom domains.
