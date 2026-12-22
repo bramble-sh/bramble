@@ -99,8 +99,8 @@ Every vault has a master password, and it unlocks your vault on any device. Each
 |  | Browser extension | Phone | Desktop app |
 | --- | --- | --- | --- |
 | Master password | Yes | Yes | Yes |
-| Face ID, Touch ID or fingerprint | No | Yes | [Linux](#fingerprint-on-linux) |
-| Touch ID or Windows Hello | Mac, Windows | No | Mac (also with an Apple Watch), Windows |
+| Face ID, Touch ID or fingerprint | No | Yes | No |
+| Touch ID, Windows Hello or fingerprint | Mac, Windows | No | Mac (also with an Apple Watch), Windows, Linux |
 | Security key | Chromium browsers, Firefox | iPhone (iOS 26.4 or later), Android | Mac, Linux, Windows |
 | Emergency code | Yes | Yes | Yes |
 
@@ -125,7 +125,7 @@ Your phone's secure hardware keeps the key, so this works on that phone only. Yo
 - **Unlock on open** asks for Face ID or your fingerprint as soon as Bramble opens.
 - Adding or removing a face or fingerprint on the phone turns biometric unlock off. Unlock with your master password and turn it back on.
 
-## Touch ID or Windows Hello (computer)
+## Touch ID, Windows Hello or fingerprint (computer)
 
 ### In the browser extension
 
@@ -139,12 +139,12 @@ It works in that browser only. Set it up in each browser you use.
 
 Turn on **Unlock on open** to get the prompt as soon as Bramble opens.
 
-### In the desktop app
+### In the desktop app on a Mac or Windows
 
 1. Unlock with your master password.
 2. Open **Settings → Security** and turn on **Touch ID** on a Mac or **Windows Hello** on Windows. On a Mac without Touch ID it's called **Apple Watch**, and **Touch ID or Apple Watch** where both can unlock it. Enter your **Master password** and choose **Confirm**.
 
-It works on that computer only. On Linux, see [Fingerprint on Linux](#fingerprint-on-linux).
+It works on that computer only.
 
 To use your Apple Watch, turn it on in your Mac's System Settings first, under **Apple Watch**. See Apple's [Unlock your Mac and approve requests with Apple Watch](https://support.apple.com/guide/mac-help/unlock-your-mac-with-apple-watch-mchl4f800a42/mac). When Bramble asks, double-click the side button on your watch. Set up Touch ID before this update and your watch isn't asked? Turn **Touch ID** off and on again.
 
@@ -154,9 +154,9 @@ If Touch ID stops working, or Bramble says **Too many failed attempts. Unlock yo
 - On Windows, Windows Hello also accepts your Windows Hello PIN.
 - **Unlock on open** asks for Touch ID or Windows Hello as soon as Bramble opens. If Bramble locks while you're in another app, it asks when you come back to it.
 
-## Fingerprint on Linux
+### In the desktop app on Linux
 
-The desktop app on Linux unlocks with your fingerprint through [fprintd](https://fprint.freedesktop.org/), but only after Bramble locks itself at your **Auto-lock timeout**.
+Bramble unlocks with your fingerprint through [fprintd](https://fprint.freedesktop.org/), but only after it locks itself at your **Auto-lock timeout**.
 
 1. Add a finger in your desktop's settings, or with `fprintd-enroll` in a terminal. Plug in a USB reader before you open Bramble.
 2. Unlock Bramble with your master password.
@@ -216,7 +216,7 @@ In the browser extension, once a key is under **Tap to unlock**, you can turn of
 Adding a device, connecting a browser and restoring a backup all need a master password. Turn it back on before you do any of them.
 </Callout>
 
-## Security keys on Linux
+### Security keys on Linux
 
 Your browser and the desktop app can only use a key that Linux lets you open. Most current distributions allow this out of the box. If your key isn't found, or Bramble says **Bramble can't open your security key**, install your distribution's rules for FIDO keys, then unplug the key and plug it back in. On Debian and Ubuntu that's the `libu2f-udev` package.
 
