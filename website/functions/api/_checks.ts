@@ -1,6 +1,6 @@
 // The public checks bramble.sh/transparency shows, read from the runs of two workflows: the daily
 // rebuild of every release (verify-releases.yml) and the hourly check of the hosted services
-// (service-watch.yml). Underscore-prefixed, so Pages treats this as a module rather than a route.
+// (server-watch.yml). Underscore-prefixed, so Pages treats this as a module rather than a route.
 
 export type CheckId =
 	| "chromium"
@@ -20,8 +20,8 @@ export const CHECKS: { id: CheckId; workflow: string; job: string }[] = [
 	{ id: "desktop-amd64", workflow: "verify-releases.yml", job: "Rebuild desktop (Linux amd64)" },
 	{ id: "desktop-arm64", workflow: "verify-releases.yml", job: "Rebuild desktop (Linux arm64)" },
 	{ id: "sigsum", workflow: "verify-releases.yml", job: "Monitor the Sigsum logs" },
-	{ id: "mailbox", workflow: "service-watch.yml", job: "Check the hosted mailbox" },
-	{ id: "relay", workflow: "service-watch.yml", job: "Check the hosted relay" },
+	{ id: "mailbox", workflow: "server-watch.yml", job: "Check the hosted mailbox" },
+	{ id: "relay", workflow: "server-watch.yml", job: "Check the hosted relay" },
 ];
 
 /** `none`: the check has no finished run yet. */
