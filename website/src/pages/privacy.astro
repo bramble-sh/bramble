@@ -40,14 +40,14 @@ const vendors = [
 		name: "Stripe",
 		use: "Card payments for the mailbox and for donations, and working out sales tax",
 		limits:
-			"It is never given your account number: a payment carries a random reference, deleted once the payment arrives. We never see your card, and don't keep your email. With auto-renew on, Stripe keeps your card until you turn it off. For a Bitcoin or Monero payment, it gets only your country (and province in Canada) and the amount. A monthly donation keeps your email and card at Stripe until you stop it.",
+			"It is never given your account number: a payment carries a random reference, deleted once the payment arrives. We never see your card, and don't keep your email. With auto-renew on, Stripe keeps your card until you turn it off. For a Monero payment, it gets only your country (and province in Canada) and the amount. A monthly donation keeps your email and card at Stripe until you stop it.",
 		policy: "https://stripe.com/privacy",
 	},
 	{
 		name: "netcup",
-		use: "The server in Germany that runs our own Bitcoin and Monero payment server, pay.bramble.sh",
+		use: "The server in Germany that runs our support desk, where emails to support@bramble.sh are answered",
 		limits:
-			"The payment server asks for no email, name, or address, keeps no log of visitors' addresses, and can't spend what it receives: the keys that spend aren't on it.",
+			"Only we can sign in to it. It holds your messages and email address, and nothing from your vault or your account number.",
 		policy: "https://www.netcup.com/en/contact/data-privacy",
 	},
 	{
@@ -77,7 +77,7 @@ const vendors = [
 	{
 		name: "Ko-fi",
 		use: "Donations by card or PayPal, if you give there",
-		limits: "You can also give on bramble.sh/donate, where Bitcoin and Monero involve no third party.",
+		limits: "You can also give on bramble.sh/donate, where Monero involves no third party.",
 		policy: "https://more.ko-fi.com/privacy",
 	},
 ];
@@ -124,7 +124,7 @@ const description = resolveGates(
 	gateStatus,
 );
 // The policy changes when a release switches text that waits for it, so the date moves then.
-const POSTED = new Date("2026-12-20T00:00:00Z");
+const POSTED = new Date("2026-12-22T00:00:00Z");
 const switched = changedOn(source, gateStatus, "privacy.astro");
 const effective = switched && switched > POSTED ? switched : POSTED;
 ---
@@ -456,20 +456,16 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			address.
 		</li>
 		<li>
-			<strong>Bitcoin and Monero go through our own payment server.</strong> They are handled by
-			BTCPay Server, which we run ourselves on a server we rent in Germany, at pay.bramble.sh, with
-			no payment company involved. It asks for no email, name, or address. For tax, the account page
-			asks which country you live in, and your province in Canada, and guesses nothing from your
-			connection. Bramble sends only those and the amount to Stripe to work out the tax, and reports
-			a taxed sale to Stripe for its tax records; nothing else about you reaches Stripe. Its invoice
-			holds the
-			amount, the coin, a payment address made for that invoice, the transaction that paid it, and
-			the same random reference a card payment carries, never your account number. Its web server
-			keeps no log of visitors' network addresses. The server can see payments arrive but cannot spend them: the keys that
-			spend are not on it. To convert prices, it fetches exchange rates on its own, so the rate
-			provider never sees you. On the Bitcoin blockchain, a payment's amount and addresses are
-			public to anyone, as with any Bitcoin payment; Monero hides them. Crypto payments can't be
-			refunded, so no return address is ever asked for.
+			<strong>Monero is paid by email.</strong> You write to support@bramble.sh with how many months
+			you want and the country you live in, and your province in Canada, which the tax needs. We reply
+			with the amount and a Monero address made for your order, and once your payment arrives, a code
+			you enter on the account page. Your account number is never asked for. Bramble sends only your
+			country, province and the amount to Stripe to work out the tax, and reports the sale to Stripe
+			for its tax records; nothing else about you reaches Stripe. Billing keeps only a scrambled form
+			of the code, and its record of the sale holds the date, the amount, the tax and where you live,
+			never your email. Your email stays in our support inbox [RETENTION: how long?]. Monero hides a
+			payment's amount and addresses from everyone else. A Monero payment can't be refunded, so no
+			return address is asked for.
 		</li>
 		<li>
 			<strong>What Bramble keeps about a payment.</strong> To handle refunds and disputes, a record
@@ -479,9 +475,8 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			These are deleted after 120 days, after which nothing on our side connects a payment to an
 			account. For our accounts and tax returns, Bramble keeps a record of each sale, refund, and
 			lost dispute with its date, country, currency, amount, tax, and how it was paid, and no
-			account. These records are stored, like the mailbox's, in Cloudflare's EU jurisdiction. The
-			payment server keeps its invoices for the same purpose; once a payment arrives, nothing there
-			names an account.
+			account. These records are stored, like the mailbox's, in Cloudflare's EU jurisdiction. A
+			Monero sale's code is kept, scrambled, until 120 days after it's entered.
 		</li>
 		<li>
 			<strong>Auto-renew, if you turn it on.</strong> It's off unless you switch it on for an
@@ -795,14 +790,13 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		</li>
 		<li>
 			<strong>Donations.</strong> On the donate page you can give by card through Stripe, once or
-			monthly, or in Bitcoin or Monero through our own payment server, pay.bramble.sh. A donation
+			monthly, or in Monero, sent to the address on the page. A donation
 			needs no account and is never linked to a vault or a mailbox account. Choosing how to give asks
 			billing.bramble.sh for a small puzzle your browser solves, to keep bots out, rate-limited as
 			the mailbox's billing is, with no network address stored. A card donation stays at Stripe,
 			with your email if you give one: for the receipt, and for a monthly donation the link to
-			change the card or stop it. A Bitcoin or Monero donation is an invoice on our payment server
-			with the amount, the coin, a payment address made for it, and the transaction that paid it,
-			and no name, email, or address. For our accounts, Bramble keeps each donation's date, amount,
+			change the card or stop it. A Monero donation reaches our wallet with no name, email, or
+			address, and Monero hides it from everyone else. For our accounts, Bramble keeps each donation's date, amount,
 			and currency, and nothing about who gave it.
 		</li>
 		<li>
