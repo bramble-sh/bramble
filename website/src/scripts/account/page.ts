@@ -498,7 +498,7 @@ export function start(
 			const dollars = money(quote.total, quote.currency);
 			// Without today's rate there's no amount to send, so no address either.
 			const said = quote.xmr
-				? `${dollars} with tax, about ${quote.xmr} XMR at today's rate.`
+				? `${dollars} with tax, at least ${quote.xmr} XMR at today's rate.`
 				: `${dollars} with tax. Today's Monero rate isn't available right now: try again shortly.`;
 			// Shown empty first, then filled, so a screen reader hears the status change.
 			priceLine.textContent = "";
@@ -516,7 +516,7 @@ export function start(
 				.join(", ");
 			const order = [
 				`${chosen} months, ${place}`,
-				quote.xmr ? `Quoted: ${dollars}, about ${quote.xmr} XMR` : null,
+				quote.xmr ? `Quoted: ${dollars}, at least ${quote.xmr} XMR` : null,
 				"Transaction ID: ",
 			].filter(Boolean);
 			supportLink.href = `mailto:support@bramble.sh?subject=${encodeURIComponent("Monero order")}&body=${encodeURIComponent(order.join("\n"))}`;

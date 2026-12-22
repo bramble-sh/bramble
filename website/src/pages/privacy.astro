@@ -449,8 +449,8 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			appears in a web address a server sees, or in a cookie.
 		</li>
 		<li>
-			<strong>No CAPTCHA.</strong> Opening an account or starting a payment asks your browser to
-			solve a small puzzle, so no third party is involved. To limit abuse, those requests are also
+			<strong>No CAPTCHA.</strong> Opening an account, starting a payment, seeing a Monero price or
+			redeeming a code asks your browser to solve a small puzzle, so no third party is involved. To limit abuse, those requests are also
 			rate-limited using a hash of your network address keyed with a secret and the day; neither
 			the address nor the hash is stored.
 		</li>
@@ -468,8 +468,9 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			Stripe, for the tax. The Monero price comes from Kraken's public rate, which Bramble fetches
 			itself, so Kraken never sees you. After paying, you email support@bramble.sh the transaction
 			ID, and we send you a code to enter on the account page. Your account number is never asked
-			for. Billing keeps only scrambled forms of the code and transaction ID, plus the sale's date,
-			amount, tax and country. Your email stays in our support inbox, so a throwaway address is
+			for. For 120 days after you enter the code, our records can link your email, the transaction
+			ID and your account; after that, billing keeps only a scrambled transaction ID, so it can't
+			pay twice. Your email stays in our support inbox, so a throwaway address is
 			fine. Monero payments can't be refunded.
 		</li>
 		<li>
@@ -796,13 +797,14 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		<li>
 			<strong>Donations.</strong> On the donate page you can give by card through Stripe, once or
 			monthly, or in Monero, sent to the address on the page. A donation
-			needs no account and is never linked to a vault or a mailbox account. Choosing how to give asks
-			billing.bramble.sh for a small puzzle your browser solves, to keep bots out, rate-limited as
-			the mailbox's billing is, with no network address stored. A card donation stays at Stripe,
+			needs no account and is never linked to a vault or a mailbox account. Choosing a card asks
+			billing.bramble.sh for a small puzzle your browser solves; choosing Monero asks it for today's
+			rate. Neither stores your network address. A card donation stays at Stripe,
 			with your email if you give one: for the receipt, and for a monthly donation the link to
 			change the card or stop it. A Monero donation reaches our wallet with no name, email, or
-			address, and Monero hides it from everyone else. For our accounts, Bramble keeps each donation's date, amount,
-			and currency, and nothing about who gave it.
+			address, and Monero hides it from everyone else. For our accounts, Bramble keeps each card
+			donation's date, amount and currency, and nothing about who gave it; a Monero gift isn't
+			recorded at all.
 		</li>
 		<li>
 			<strong>Hosting.</strong> Our own server serves the site. It sees your network address, as any
