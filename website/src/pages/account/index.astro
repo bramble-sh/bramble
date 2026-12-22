@@ -2,9 +2,6 @@
 import Footer from "@site/components/Footer.astro";
 import Header from "@site/components/Header.astro";
 import Switch from "@/components/Switch.astro";
-import CreditCard from "@tabler/icons/outline/credit-card.svg";
-import CurrencyBitcoin from "@tabler/icons/outline/currency-bitcoin.svg";
-import CurrencyMonero from "@tabler/icons/outline/currency-monero.svg";
 import { Button } from "@site/components/starwind/button";
 import Layout from "@site/layouts/Layout.astro";
 import { MAX_MONTHS, MIN_MONTHS, PRICE_PER_MONTH } from "@site/pricing";
@@ -217,28 +214,7 @@ const MONTHS = [6, 12, 24, 36];
 								</p>
 							</div>
 
-							<!-- Three ways to pay, each the same weight. -->
-							<fieldset class="grid grid-cols-3 gap-2">
-								<legend class="sr-only">Pay with</legend>
-								<label class="choice relative gap-2 py-3">
-									<input type="radio" name="method" value="card" checked class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
-									<CreditCard aria-hidden="true" class="size-5" /><span class="font-semibold">Card</span>
-								</label>
-								<label class="choice relative gap-2 py-3">
-									<input type="radio" name="method" value="bitcoin" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
-									<CurrencyBitcoin aria-hidden="true" class="size-5" /><span class="font-semibold"
-										>Bitcoin</span
-									>
-								</label>
-								<label class="choice relative gap-2 py-3">
-									<input type="radio" name="method" value="monero" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
-									<CurrencyMonero aria-hidden="true" class="size-5" /><span class="font-semibold"
-										>Monero</span
-									>
-								</label>
-							</fieldset>
-
-							<!-- Cards only, and only while auto-renew is off: it's managed above once it's on. -->
+							<!-- Only while auto-renew is off: it's managed above once it's on. -->
 							<label data-account="renew-row" class="flex w-fit items-center gap-2.5 text-sm">
 								<input
 									type="checkbox"
@@ -248,32 +224,35 @@ const MONTHS = [6, 12, 24, 36];
 								Renew automatically
 							</label>
 
-							<!-- A coin's checkout can't ask for an address, so the tax comes from where the buyer
-							     says they live. -->
-							<div data-account="where" hidden class="grid gap-2 sm:grid-cols-2">
-								<div class="space-y-1">
-									<label for="country" class="block text-sm font-medium">Country</label>
-									<select id="country" data-account="country" class={field}>
-										<option value="">Choose your country</option>
-									</select>
-								</div>
-								<div data-account="province-field" hidden class="space-y-1">
-									<label for="province" class="block text-sm font-medium">Province or territory</label>
-									<select id="province" data-account="province" class={field}>
-										<option value="">Choose your province or territory</option>
-									</select>
-								</div>
-							</div>
-
 							<Button data-account="pay" type="button" class:list={[tint, "w-full"]}>Pay $12</Button>
-							<p data-account="card-note" class="text-sm text-muted-foreground">
+							<p class="text-sm text-muted-foreground">
 								Plus tax where it applies. A card purchase can be refunded within 14 days, less the days
 								since you bought it.
 							</p>
-							<p data-account="coin-note" hidden class="text-sm text-muted-foreground">
-								Your country decides the tax. A Bitcoin or Monero payment can't be refunded.
-							</p>
 						</div>
+
+						<form data-account="redeem-form" class="space-y-3" novalidate>
+							<h2 class="text-2xl">Pay with Monero</h2>
+							<p class="text-sm text-muted-foreground">
+								Write to <a href="mailto:support@bramble.sh" class="underline">support@bramble.sh</a>
+								with how many months and where you live. We'll reply with the amount and an address, and
+								once your Monero arrives, a code to enter here. A Monero payment can't be refunded.
+							</p>
+							<label for="redeem-code" class="block text-sm font-medium">Code</label>
+							<div class="flex gap-2">
+								<input
+									id="redeem-code"
+									data-account="code-input"
+									autocomplete="off"
+									autocapitalize="characters"
+									spellcheck="false"
+									placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
+									class:list={[field, "font-mono"]}
+								/>
+								<Button data-account="redeem" type="submit" variant="outline">Redeem</Button>
+							</div>
+							<p data-account="redeemed" role="status" hidden class="text-sm"></p>
+						</form>
 
 						<div class="space-y-4">
 							<h2 class="text-2xl">Purchases</h2>

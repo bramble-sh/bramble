@@ -18,18 +18,12 @@ const BILLING_CODES = [
 	"bad_request",
 	"payment_provider",
 	"nothing_to_refund",
-	"method_unavailable",
 	"renewal_off",
 	"app_store_renews",
+	"account_held",
+	"code_unknown",
+	"try_again",
 ] as const;
-/** A card through Stripe, or Bitcoin or Monero through BTCPay. */
-export type PaymentMethod = "card" | "bitcoin" | "monero";
-
-/** Where a crypto buyer says they live: a country, and a province where one is needed. */
-export interface Where {
-	country: string;
-	province?: string;
-}
 
 export type AccountErrorCode = (typeof BILLING_CODES)[number] | "network" | "unexpected";
 
@@ -99,38 +93,31 @@ export function accountApi(opts: { billing: string; mailbox: string; fetch?: typ
 		return value;
 	};
 	const isString = (v: unknown): v is string => typeof v === "string";
+	const isNumber = (v: unknown): v is number => typeof v === "number";
 
 	return {
 		challenge: async () => (await call(`${opts.billing}/v1/challenge`)) as Challenge,
 		openAccount: async (altcha: string) =>
 			field(await post("/v1/accounts", { altcha }), "number", isString),
-		/** `where` is a crypto buyer's own answer, for tax; a card's comes from Stripe's checkout.
-		 * `renew` saves the card with the purchase, for auto-renew; absent where it isn't offered. */
-		checkout: async (
-			number: string,
-			months: number,
-			altcha: string,
-			method: PaymentMethod = "card",
-			where?: Where,
-			renew?: boolean,
-		) =>
+		/** `renew` saves the card with the purchase, for auto-renew; absent where it isn't offered. */
+		checkout: async (number: string, months: number, altcha: string, renew?: boolean) =>
 			field(
 				await post("/v1/checkout", {
 					number,
 					months,
 					altcha,
-					method,
-					...where,
 					...(renew === undefined ? {} : { renew }),
 				}),
 				"url",
 				isString,
 			),
+		/** A code from a Monero payment by hand: its days land on the account. */
+		redeem: async (number: string, code: string, altcha: string) =>
+			field(await post("/v1/redeem", { number, code, altcha }), "days", isNumber),
 		purchases: async (number: string) =>
 			field(await post("/v1/purchases", { number }), "purchases", Array.isArray) as Purchase[],
 		refund: async (number: string, purchase: string): Promise<Refunded> => {
 			const body = await post("/v1/refunds", { number, purchase });
-			const isNumber = (v: unknown): v is number => typeof v === "number";
 			return {
 				days: field(body, "days", isNumber),
 				amount: field(body, "amount", isNumber),

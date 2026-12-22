@@ -38,6 +38,8 @@ export interface Services {
 	purchases: () => Reply | Promise<Reply>;
 	refund: () => Reply | Promise<Reply>;
 	remove: () => Reply | Promise<Reply>;
+	/** A code from a Monero payment made by hand. */
+	redeem: () => Reply | Promise<Reply>;
 	/** Auto-renew: where it stands, switching it on (a setup Checkout), the months, off. */
 	renewal: () => Reply | Promise<Reply>;
 	renewalStart: () => Reply | Promise<Reply>;
@@ -57,6 +59,7 @@ export async function mockServices(context: BrowserContext, number: string): Pro
 		purchases: () => ({ code: 200, body: { purchases: [] } }),
 		refund: () => ({ code: 404, body: { error: "nothing_to_refund" } }),
 		remove: () => ({ code: 200, body: { deleted: true } }),
+		redeem: () => ({ code: 404, body: { error: "code_unknown" } }),
 		renewal: () => ({ code: 200, body: { state: "off" } }),
 		renewalStart: () => ({ code: 200, body: { url: STRIPE } }),
 		renewalMonths: () => ({ code: 200, body: { months: 12 } }),
@@ -97,26 +100,25 @@ export async function mockServices(context: BrowserContext, number: string): Pro
 						? await services.remove()
 						: pathname === "/v1/checkout"
 							? await services.checkout()
-							: pathname === "/v1/purchases"
-								? await services.purchases()
-								: pathname === "/v1/refunds"
-									? await services.refund()
-									: pathname === "/v1/renewal"
-										? await services.renewal()
-										: pathname === "/v1/renewal/start"
-											? await services.renewalStart()
-											: pathname === "/v1/renewal/months"
-												? await services.renewalMonths()
-												: pathname === "/v1/renewal/stop"
-													? await services.renewalStop()
-													: { code: 404, body: { error: "not_found" } };
+							: pathname === "/v1/redeem"
+								? await services.redeem()
+								: pathname === "/v1/purchases"
+									? await services.purchases()
+									: pathname === "/v1/refunds"
+										? await services.refund()
+										: pathname === "/v1/renewal"
+											? await services.renewal()
+											: pathname === "/v1/renewal/start"
+												? await services.renewalStart()
+												: pathname === "/v1/renewal/months"
+													? await services.renewalMonths()
+													: pathname === "/v1/renewal/stop"
+														? await services.renewalStop()
+														: { code: 404, body: { error: "not_found" } };
 		await reply(route, req, out);
 	});
 	await context.route("https://mailbox-sandbox.bramble.sh/**", async (route, req) =>
 		reply(route, req, await services.status()),
-	);
-	await context.route("https://pay.bramble.sh/**", (route) =>
-		route.fulfill({ status: 200, contentType: "text/html", body: "<h1>BTCPay test invoice</h1>" }),
 	);
 	await context.route("https://checkout.stripe.com/**", (route) =>
 		route.fulfill({ status: 200, contentType: "text/html", body: "<h1>Stripe test checkout</h1>" }),
