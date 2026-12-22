@@ -39,11 +39,7 @@ export async function waitForTime(
 		if (Date.now() + POLL_MS > deadline) break;
 		await sleep(POLL_MS);
 	}
-	// A crypto payment returns here once it's seen, and its time lands when it confirms.
-	message.textContent =
-		new URLSearchParams(location.search).get("via") === "crypto"
-			? "Payment received. Your account will update within an hour."
-			: "Payment received. Your account will update in a few minutes.";
+	message.textContent = "Payment received. Your account will update in a few minutes.";
 }
 
 /** The number and what to do with it: on a first payment, how to add it in Bramble. */

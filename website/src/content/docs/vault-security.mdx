@@ -47,7 +47,7 @@ keywords:
   - Have I Been Pwned
   - breach check
   - site icons
-updatedDate: 2026-12-19
+updatedDate: 2026-12-21
 ---
 
 Bramble encrypts your vault on your device, and only your devices hold the key to open it. There's no Bramble account, and no Bramble server stores your vault.
@@ -57,11 +57,11 @@ Bramble encrypts your vault on your device, and only your devices hold the key t
 - **One random key per vault.** Each vault has its own random 256-bit key, made on your device when you create the vault. Everything in the vault is encrypted with AES-256-GCM. Each entry has its own key, and the vault key protects them all.
 - **Your master password unlocks that key.** Bramble runs your master password through Argon2id (64 MiB of memory, 3 passes) to make the key that unlocks your vault's key. That makes every guess slow and expensive for anyone trying to crack it.
 - **Other ways in work the same way.** Your emergency code goes through Argon2id too. Security keys, and Touch ID or Windows Hello in the browser extension, unlock with a secret that only your key or passkey can produce.
-- **Quick unlock in the apps stays on the device.** In the phone and desktop apps, Face ID, fingerprint and Touch ID keep your vault's key behind your device's own lock, on that device only.
+- **Quick unlock in the apps stays on the device.** In the phone apps, and the desktop app on a Mac or Windows, Face ID, fingerprint and Touch ID keep your vault's key behind your device's own lock, on that device only.
 
 Your master password is never stored and never sent anywhere. That's why nobody can reset it for you: see [I forgot my master password](/docs/forgot-master-password).
 
-While your vault is unlocked, its key is held in memory. Locking clears it from Bramble's memory.
+While your vault is unlocked, its key is held in memory. Locking clears it from Bramble's memory, with one exception: with **Fingerprint** on in the desktop app on Linux, an auto-lock keeps the key in memory for your finger. See [Fingerprint on Linux](/docs/unlock-methods#in-the-desktop-app-on-linux).
 
 ## Where your data is stored
 
@@ -69,6 +69,7 @@ While your vault is unlocked, its key is held in memory. Locking clears it from 
 | --- | --- |
 | Your encrypted vault | On your devices only: in the browser's extension storage, the phone app's private storage, or the desktop app's data folder. |
 | Face ID, fingerprint and Touch ID unlock in the apps | Your device's secure storage, like the Keychain on Apple devices. |
+| Fingerprint unlock in the desktop app on Linux | Nowhere on disk. After an auto-lock, the key stays in Bramble's memory until something [removes it](/docs/unlock-methods#in-the-desktop-app-on-linux). |
 | The desktop app's sync identity and cloud backup sign-ins | Your computer's credential store, like the macOS Keychain. |
 | Backups | Where you put them. A cloud backup is your encrypted vault, so the storage provider can't read it. See [Back up your vault](/docs/back-up-your-vault). |
 | Your master password | Nowhere. |

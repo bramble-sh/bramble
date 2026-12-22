@@ -406,6 +406,11 @@ struct LoginListView: View {
 	let onCancel: () -> Void
 	let others: [(id: String, name: String)]
 	let onSwitch: (String) -> Void
+	/// The site's passkeys, above its logins, when a page's passkey request opened the sheet.
+	let passkeys: [Passkey]
+	let onPasskey: (Passkey) -> Void
+	/// Offered under logins the app supplied: its passkeys need an unlock here to be seen at all.
+	let onUsePasskey: (() -> Void)?
 	@State private var showAll = false
 	@State private var query = ""
 	// Search text per login, lowercased once rather than on every keystroke.
@@ -416,9 +421,14 @@ struct LoginListView: View {
 	init(
 		vault: String?, matches: [Cred], all: [Cred], requestedHost: String?,
 		onSelect: @escaping (Cred) -> Void, onCancel: @escaping () -> Void,
-		others: [(id: String, name: String)] = [], onSwitch: @escaping (String) -> Void = { _ in }
+		others: [(id: String, name: String)] = [], onSwitch: @escaping (String) -> Void = { _ in },
+		passkeys: [Passkey] = [], onPasskey: @escaping (Passkey) -> Void = { _ in },
+		onUsePasskey: (() -> Void)? = nil
 	) {
 		self.vault = vault
+		self.passkeys = passkeys
+		self.onPasskey = onPasskey
+		self.onUsePasskey = onUsePasskey
 		self.others = others
 		self.onSwitch = onSwitch
 		self.matches = matches
@@ -429,20 +439,25 @@ struct LoginListView: View {
 		haystacks = all.map { "\($0.name) \($0.username) \($0.services.joined(separator: " "))".lowercased() }
 		// A section label, the rows shown, and the "show all" line when there is one; never so
 		// short that the rest of the vault is a cramped scroll once "show all" opens it.
-		let rows = matches.isEmpty ? all.count : matches.count
-		let more: CGFloat = matches.isEmpty || matches.count == all.count ? 0 : 26
+		let site = !matches.isEmpty || !passkeys.isEmpty
+		let rows = site ? matches.count + passkeys.count + (onUsePasskey == nil ? 0 : 1) : all.count
+		let more: CGFloat = site && matches.count < all.count ? 26 : 0
 		listHeight = min(max(28 + CGFloat(rows) * 54 + more + 14, all.count > 3 ? 320 : 0), 460)
 	}
 
 	private enum Item: Identifiable {
 		case label(String)
+		case passkey(Passkey)
 		case login(Cred)
+		case usePasskey
 		case showAll(Int)
 
 		var id: String {
 			switch self {
 			case .label(let text): return "label:\(text)"
+			case .passkey(let pk): return "passkey:\(pk.credentialId)"
 			case .login(let cred): return "login:\(cred.recordId)"
+			case .usePasskey: return "usePasskey"
 			case .showAll: return "showAll"
 			}
 		}
@@ -456,7 +471,7 @@ struct LoginListView: View {
 			if found.isEmpty { return [.label(String(localized: "No logins matching \(query)"))] }
 			return [.label(String(localized: "Results (\(found.count))"))] + found.map(Item.login)
 		}
-		if matches.isEmpty {
+		if matches.isEmpty && passkeys.isEmpty {
 			let title =
 				requestedHost.map { String(localized: "No matches for \($0)") }
 				?? String(localized: "Items (\(all.count))")
@@ -464,7 +479,7 @@ struct LoginListView: View {
 		}
 		var rows =
 			[Item.label(requestedHost.map { String(localized: "For \($0)") } ?? String(localized: "Matches"))]
-			+ matches.map(Item.login)
+			+ passkeys.map(Item.passkey) + matches.map(Item.login) + (onUsePasskey == nil ? [] : [.usePasskey])
 		let matched = Set(matches.map(\.recordId))
 		let others = all.filter { !matched.contains($0.recordId) }
 		if !others.isEmpty {
@@ -503,6 +518,15 @@ struct LoginListView: View {
 		case .label(let text):
 			Text(text).font(.app(12)).foregroundColor(Theme.muted)
 				.padding(.top, 10).padding(.bottom, 2).padding(.leading, 8)
+		case .passkey(let pk):
+			Button { onPasskey(pk) } label: { PasskeyRow(passkey: pk) }.buttonStyle(.plain)
+		case .usePasskey:
+			Button { onUsePasskey?() } label: {
+				Row(
+					badge: AnyView(Image(systemName: "person.badge.key.fill").font(.app(13))),
+					title: String(localized: "Use a passkey"), subtitle: "")
+			}
+			.buttonStyle(.plain)
 		case .login(let cred):
 			Button { onSelect(cred) } label: {
 				Row(
@@ -546,6 +570,16 @@ private struct SearchField: View {
 
 // MARK: Passkeys
 
+/// A passkey as the picker and the login list show it: who it signs in, and where.
+private struct PasskeyRow: View {
+	let passkey: Passkey
+	var body: some View {
+		Row(
+			badge: AnyView(Image(systemName: "person.badge.key.fill").font(.app(13))),
+			title: passkey.userName.isEmpty ? passkey.rpId : passkey.userName, subtitle: passkey.rpId)
+	}
+}
+
 struct PasskeyPickerView: View {
 	let choices: [Passkey]
 	let onSelect: (Passkey) -> Void
@@ -557,12 +591,7 @@ struct PasskeyPickerView: View {
 			ScrollView {
 				VStack(spacing: 0) {
 					ForEach(choices, id: \.credentialId) { pk in
-						Button { onSelect(pk) } label: {
-							Row(
-								badge: AnyView(Image(systemName: "person.badge.key.fill").font(.app(13))),
-								title: pk.userName.isEmpty ? pk.rpId : pk.userName, subtitle: pk.rpId)
-						}
-						.buttonStyle(.plain)
+						Button { onSelect(pk) } label: { PasskeyRow(passkey: pk) }.buttonStyle(.plain)
 					}
 				}
 				.padding(18)

@@ -1,5 +1,6 @@
 // The account page (src/pages/account/index.astro): open an account behind ALTCHA, or take a
-// number from an app's fragment or the field; then its status, and buying time through Stripe.
+// number from an app's fragment or the field; then its status, buying time through Stripe, and
+// redeeming a code from a Monero payment made by hand.
 
 import { MAX_MONTHS, MIN_MONTHS, PRICE_PER_MONTH } from "@site/pricing";
 import {
@@ -12,7 +13,6 @@ import {
 	AccountError,
 	type AccountErrorCode,
 	accountApi,
-	type PaymentMethod,
 	type Purchase,
 	type RenewalStatus,
 	solveAltcha,
@@ -27,11 +27,12 @@ const MESSAGES: Record<AccountErrorCode, string> = {
 	challenge_failed: "The browser check didn't go through. Try again.",
 	account_unknown: "That account number isn't recognized.",
 	payment_provider: "The payment provider didn't answer. Try again shortly.",
-	method_unavailable:
-		"Paying with Bitcoin or Monero isn't available right now. You can pay by card.",
 	nothing_to_refund: "That purchase can't be refunded.",
 	renewal_off: "Auto-renew is off.",
 	app_store_renews: "Your App Store subscription already renews this account.",
+	account_held: "This account can't take more time. Write to support@bramble.sh.",
+	code_unknown: "That code isn't recognized, or it was used already.",
+	try_again: "That didn't go through. Try again.",
 	network: "Can't reach Bramble right now.",
 	bad_request: "Something went wrong. Try again.",
 	unexpected: "Something went wrong. Try again.",
@@ -144,18 +145,23 @@ export function start(
 	const otherMonths = () => monthTiles.find((tile) => tile.checked)?.value === "other";
 	const monthsValue = () =>
 		otherMonths() ? months.value : (monthTiles.find((tile) => tile.checked)?.value ?? "");
-	/** Card, Bitcoin or Monero, the same weight each; a card while the coins are behind their flag. */
-	const methodTiles = [...document.querySelectorAll<HTMLInputElement>('input[name="method"]')];
-	const method = () => (methodTiles.find((tile) => tile.checked)?.value ?? "card") as PaymentMethod;
 	const pay = part<HTMLButtonElement>("pay");
 	// Offered with a card while auto-renew is off; once it's on, it's managed under Mailbox.
 	const renewRow = part("renew-row");
 	const renew = part<HTMLInputElement>("renew");
-	// A coin asks where the buyer lives, for tax; a card's checkout asks for its address.
-	const where = part("where");
+	const redeem = part<HTMLButtonElement>("redeem");
+	const codeInput = part<HTMLInputElement>("code-input");
+	// Monero's price: the months above, and where the buyer lives, for the tax.
 	const countrySelect = part<HTMLSelectElement>("country");
 	const provinceField = part("province-field");
 	const provinceSelect = part<HTMLSelectElement>("province");
+	const priceButton = part<HTMLButtonElement>("monero-price");
+	const priceLine = part("monero-quote");
+	const supportLink = part<HTMLAnchorElement>("monero-email");
+	const payPart = part("monero-pay");
+	part("monero-copy").addEventListener("click", () => {
+		void navigator.clipboard.writeText(part("monero-address").textContent ?? "");
+	});
 	for (const { code, name } of countries()) countrySelect.add(new Option(name, code));
 	let number: string | null = null;
 	let shown = false;
@@ -446,45 +452,85 @@ export function start(
 		part("months-error").hidden = !other || chosen !== null;
 		pay.textContent = chosen === null ? "Pay" : `Pay $${chosen * PRICE_PER_MONTH}`;
 		paintPay();
+		paintMonero();
 	}
-	months.addEventListener("input", paintMonths);
-	for (const tile of monthTiles) tile.addEventListener("change", paintMonths);
+	/** Where the buyer said they live, once it's enough for the tax; null until then. */
+	function where(): Where | null {
+		const country = countrySelect.value;
+		if (!country) return null;
+		if (!PROVINCES[country]) return { country };
+		return provinceSelect.value ? { country, province: provinceSelect.value } : null;
+	}
 
-	/** What the way of paying brings: auto-renew with a card, where the buyer lives with a coin. */
-	function paintPay() {
-		const coin = method() !== "card";
-		renewRow.hidden = coin || renewal.state !== "off" || renewal.appStore === true;
-		where.hidden = !coin;
-		part("card-note").hidden = coin;
-		part("coin-note").hidden = !coin;
-		const provinces = PROVINCES[countrySelect.value];
-		provinceField.hidden = !provinces;
-		const answered = !!countrySelect.value && (!provinces || !!provinceSelect.value);
-		pay.disabled = busy || chosenMonths(monthsValue()) === null || (coin && !answered);
+	/** A changed answer takes the old price away; the email names the order once it's priced. */
+	function paintMonero() {
+		provinceField.hidden = !PROVINCES[countrySelect.value];
+		priceLine.hidden = true;
+		payPart.hidden = true;
+		supportLink.href = "mailto:support@bramble.sh";
+		priceButton.disabled = busy || chosenMonths(monthsValue()) === null || !where();
 	}
-	for (const tile of methodTiles) tile.addEventListener("change", paintPay);
 	countrySelect.addEventListener("change", () => {
 		provinceSelect.length = 1;
 		for (const { code, name } of PROVINCES[countrySelect.value] ?? [])
 			provinceSelect.add(new Option(name, code));
-		paintPay();
+		paintMonero();
 	});
-	provinceSelect.addEventListener("change", paintPay);
+	provinceSelect.addEventListener("change", paintMonero);
 
-	/** Checkout by card or crypto: the processor's page, with the paid time remembered for the paid
-	 * page to tell when the new time lands. */
+	priceButton.addEventListener("click", async () => {
+		const chosen = chosenMonths(monthsValue());
+		const at = where();
+		if (busy || chosen === null || !at) return;
+		busy = true;
+		working(priceButton, true);
+		showError(null);
+		try {
+			const quote = await api.moneroQuote(chosen, at, await solveAltcha(await api.challenge()));
+			const dollars = money(quote.total, quote.currency);
+			// Without today's rate there's no amount to send, so no address either.
+			priceLine.textContent = quote.xmr
+				? `${dollars} with tax, about ${quote.xmr} XMR at today's rate.`
+				: `${dollars} with tax. Today's Monero rate isn't available right now: try again shortly.`;
+			priceLine.hidden = false;
+			payPart.hidden = !quote.xmr;
+			part("monero-xmr").textContent = `${quote.xmr} XMR`;
+			const place = [
+				countrySelect.selectedOptions[0]?.text,
+				at.province ? provinceSelect.selectedOptions[0]?.text : null,
+			]
+				.filter(Boolean)
+				.join(", ");
+			const order = [
+				`${chosen} months, ${place}`,
+				quote.xmr ? `Quoted: ${dollars}, about ${quote.xmr} XMR` : null,
+				"Transaction ID: ",
+			].filter(Boolean);
+			supportLink.href = `mailto:support@bramble.sh?subject=${encodeURIComponent("Monero order")}&body=${encodeURIComponent(order.join("\n"))}`;
+		} catch (err) {
+			showError(messageFor(err));
+		} finally {
+			busy = false;
+			working(priceButton, false);
+			priceButton.disabled = chosenMonths(monthsValue()) === null || !where();
+		}
+	});
+
+	months.addEventListener("input", paintMonths);
+	for (const tile of monthTiles) tile.addEventListener("change", paintMonths);
+
+	/** Auto-renew is offered while it's off; Pay waits for a number of months it can buy. */
+	function paintPay() {
+		renewRow.hidden = renewal.state !== "off" || renewal.appStore === true;
+		pay.disabled = busy || chosenMonths(monthsValue()) === null;
+	}
+
+	/** Checkout by card: Stripe's page, with the paid time remembered for the paid page to tell when
+	 * the new time lands. */
 	async function checkout() {
 		const chosen = chosenMonths(monthsValue());
 		if (busy || !number || chosen === null) return;
-		const how = method();
-		const at: Where | undefined =
-			how === "card"
-				? undefined
-				: {
-						country: countrySelect.value,
-						province: PROVINCES[countrySelect.value] ? provinceSelect.value : undefined,
-					};
-		const renewing = how === "card" && renewal.state === "off" && renew.checked;
+		const renewing = renewal.state === "off" && renew.checked;
 		busy = true;
 		working(pay, true);
 		paintPay();
@@ -494,8 +540,6 @@ export function start(
 				number,
 				chosen,
 				await solveAltcha(await api.challenge()),
-				how,
-				at,
 				renewing,
 			);
 			if (!url.startsWith("https://")) throw new AccountError("unexpected");
@@ -509,6 +553,29 @@ export function start(
 		}
 	}
 	pay.addEventListener("click", () => void checkout());
+
+	/** A code from a Monero payment: its days land, and the status shows them. */
+	part<HTMLFormElement>("redeem-form").addEventListener("submit", async (event) => {
+		event.preventDefault();
+		const code = codeInput.value.trim();
+		if (busy || !number || !code) return;
+		busy = true;
+		working(redeem, true);
+		showError(null);
+		part("redeemed").hidden = true;
+		try {
+			const days = await api.redeem(number, code, await solveAltcha(await api.challenge()));
+			part("redeemed").textContent = `Added ${days} days.`;
+			part("redeemed").hidden = false;
+			codeInput.value = "";
+			await refresh();
+		} catch (err) {
+			showError(messageFor(err));
+		} finally {
+			busy = false;
+			working(redeem, false);
+		}
+	});
 
 	part("show").addEventListener("click", () => {
 		shown = !shown;
@@ -558,6 +625,8 @@ export function start(
 		working(renewalSwitch, false);
 		working(renewalSave, false);
 		working(renewalReplace, false);
+		working(redeem, false);
+		working(priceButton, false);
 		checking.hidden = true;
 		void refresh();
 		void loadPurchases();

@@ -346,6 +346,43 @@ export async function useLocalRelay(page: Page): Promise<void> {
 	await page.getByLabel(/TURN \/ ICE servers URL/i).fill("");
 }
 
+const HOSTED_HOST = "bramble-relay.flythenimbus.workers.dev";
+export const HOSTED_RELAY = `wss://${HOSTED_HOST}`;
+
+/**
+ * Answer for the hosted relay from the local one, so a device can be seen going to the hosted
+ * address and still reach its peer, without a byte reaching production. Covers the ICE endpoint
+ * too, which derives from the relay. Reloads, because Playwright only swaps WebSocket when a page
+ * loads, so call it before anything else. Returns how many sockets asked for the hosted address.
+ */
+export async function answerForHostedRelay(peer: Peer): Promise<() => number> {
+	let sockets = 0;
+	await peer.context.route(`https://${HOSTED_HOST}/**`, (route) =>
+		route.fulfill({
+			json: { iceServers: [] },
+			headers: { "Access-Control-Allow-Origin": "*" },
+		}),
+	);
+	await peer.context.routeWebSocket(new RegExp(`^${HOSTED_RELAY}/?$`), (app) => {
+		sockets++;
+		const local = new WebSocket(RELAY_URL);
+		const early: (string | Buffer)[] = [];
+		local.onopen = () => {
+			for (const message of early.splice(0)) local.send(message);
+		};
+		local.onmessage = (e) => app.send(e.data as string);
+		local.onclose = () => void app.close().catch(() => {});
+		app.onMessage((message) => {
+			if (local.readyState === WebSocket.OPEN) local.send(message);
+			else early.push(message);
+		});
+		app.onClose(() => local.close());
+	});
+	await peer.page.reload({ waitUntil: "domcontentloaded" });
+	await peer.page.locator("#root").waitFor();
+	return () => sockets;
+}
+
 /** The pairing code an inviter shows: a textarea in this build, an input in released ones. */
 export function pairingCodeField(page: Page) {
 	return page.locator('textarea[readonly], input[readonly][value^="bramble-pair-"]');
@@ -371,7 +408,7 @@ export async function fullCode(page: Page): Promise<string> {
 
 /** Open an invite from the Sync panel. Re-auth included: adding a device is authorised by the
  * master password, not just an unlocked session. */
-async function openInvite(page: Page): Promise<void> {
+export async function openInvite(page: Page): Promise<void> {
 	await page
 		.getByRole("button", { name: /^Add a device$/i })
 		.last()
@@ -403,7 +440,7 @@ export async function inviteShort(page: Page): Promise<string> {
 	await openInvite(page);
 	const field = shortCodeField(page);
 	await expect(field).toBeVisible();
-	const code = await field.inputValue();
+	const code = (await field.textContent()) ?? "";
 	expect(code).toMatch(/^\d{4}-\d{4}-\d{4}-\d{4} @ /);
 	expect(code, "the short code must name the local relay").toContain(LOCAL_RELAY_HOST);
 	return code;

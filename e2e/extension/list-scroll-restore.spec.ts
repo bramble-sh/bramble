@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from "@playwright/test";
+import { TEXT_SIZE_STEPS } from "../../packages/core/src/app/display";
 import { expect, test } from "./fixtures";
 import {
 	autoLock,
@@ -9,6 +10,7 @@ import {
 	lock,
 	openPopup,
 	optionsUrl,
+	POPUP_SIZE,
 	STRONG_PW,
 	unlock,
 } from "./helpers";
@@ -110,6 +112,18 @@ const settledList = (page: Page): Promise<void> =>
 			}),
 	);
 
+/** Scroll the list to its very end. Rows measured on the way in can leave it taller than it was
+ *  when the scroll landed, so scroll again until the end holds once the list is still. */
+async function scrollToEnd(page: Page): Promise<void> {
+	await expect
+		.poll(async () => {
+			await list(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+			await settledList(page);
+			return list(page).evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+		})
+		.toBeLessThanOrEqual(1);
+}
+
 /** Wheel down like a user, a step at a time, until the list is `depth` deep. Each step lands
  *  before the next, so the virtualizer measures every row on the way. */
 async function wheelTo(page: Page, depth: number): Promise<void> {
@@ -166,6 +180,66 @@ test("at a large text size, where rows differ in height, back returns to the sam
 	await popup.getByRole("button", { name: "Go back" }).click();
 
 	await expect.poll(() => topRow(popup)).toBe(rows[0]);
+});
+
+test("the status bar stays in view as text grows, until it would crowd out the rows", async ({
+	context,
+	extensionId,
+}) => {
+	test.setTimeout(180_000);
+	const popup = await popupWithLongList(context, extensionId);
+	const bar = popup.locator("footer").filter({ hasText: `${ENTRY_COUNT} items` });
+	const scrollTo = (at: "top" | "half") =>
+		list(popup).evaluate((el, at) => el.scrollTo(0, at === "top" ? 0 : el.scrollHeight / 2), at);
+	// The popup, a pop-out the size of an iPad held sideways (the list is the left of two panes),
+	// and one the size of the smallest iPhone.
+	for (const [where, size] of [
+		["popup", POPUP_SIZE],
+		["iPad-sized pop-out", { width: 1194, height: 834 }],
+		["phone-sized pop-out", { width: 375, height: 667 }],
+	] as const) {
+		if (where !== "popup") await openPopup(popup, extensionId, { detached: true });
+		await popup.setViewportSize(size);
+		for (const step of TEXT_SIZE_STEPS) {
+			await setTextSize(popup, step);
+			const at = `${where} at ${Math.round(step * 100)}%`;
+			if (step <= 1.5) {
+				await scrollTo("top");
+				await expect(bar, at).toBeInViewport({ ratio: 1 });
+				await scrollTo("half");
+				await expect(bar, `${at}, scrolled halfway`).toBeInViewport({ ratio: 1 });
+			}
+			await scrollToEnd(popup);
+			// All but a sliver: scrollHeight rounds a height in fractions of a pixel, so the end of
+			// the list can sit a fifth of a pixel short of it.
+			await expect(bar, `${at}, scrolled to the end`).toBeInViewport({ ratio: 0.9 });
+		}
+	}
+	// At the largest size on a phone, the search and the bar would leave no room for a whole row.
+	await scrollTo("top");
+	await expect(bar).not.toBeInViewport();
+
+	// A row the pinned bar hides comes up clear of it when it takes focus, as Tab gives it.
+	await setTextSize(popup, 1.5);
+	await settledList(popup);
+	const focused = await list(popup).evaluate((main) => {
+		const barTop = main.querySelector("footer")?.getBoundingClientRect().top ?? 0;
+		const row = [...main.querySelectorAll<HTMLElement>("[data-row-open]")].find(
+			(r) => r.getBoundingClientRect().bottom > barTop,
+		);
+		row?.focus();
+		return row !== undefined;
+	});
+	expect(focused).toBe(true);
+	await expect
+		.poll(() =>
+			list(popup).evaluate((main) => {
+				const barTop = main.querySelector("footer")?.getBoundingClientRect().top ?? 0;
+				return (document.activeElement?.getBoundingClientRect().bottom ?? 0) - barTop;
+			}),
+		)
+		.toBeLessThanOrEqual(1);
+	await setTextSize(popup, 1);
 });
 
 test("deleting a record returns to the row the list was on", async ({ context, extensionId }) => {

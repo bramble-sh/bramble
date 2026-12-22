@@ -9,8 +9,9 @@
 		"worker-configuration.d.ts",
 		"src/env.d.ts",
 		"src/worker/**/*",
+		"src/hosted/**/*",
 		"src/core/**/*",
 		"src/test/device.ts"
 	],
-	"exclude": ["src/core/**/*.test.ts"]
+	"exclude": ["src/core/**/*.test.ts", "src/hosted/**/*.test.ts"]
 }

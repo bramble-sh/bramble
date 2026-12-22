@@ -3,7 +3,8 @@
 //
 // Two layers, because the Cache API is per Cloudflare location: a location that had never served
 // the route, and whose one upstream call failed, had nothing to fall back on and answered 503.
-// KV is global, so any location that ever succeeded covers the rest.
+// KV is global, so any location that ever succeeded covers the rest. Off Cloudflare
+// (services/site-fns) there is no Cache API and one location, and KV is a file.
 
 /** The slice of a KV binding this uses, so the functions need no workers-types. */
 type Kv = {
@@ -26,9 +27,10 @@ export async function edgeCached<T>(
 	freshMs = FRESH_MS,
 ): Promise<T | null> {
 	const isFresh = (e: Entry<unknown> | null): boolean => !!e && Date.now() - e.stored < freshMs;
-	const cache = (caches as any).default as Cache;
+	const cache = ((globalThis as { caches?: { default?: Cache } }).caches?.default ??
+		null) as Cache | null;
 	const request = new Request(`https://bramble.sh/__cache/${key}`);
-	const hit = await cache.match(request);
+	const hit = cache ? await cache.match(request) : undefined;
 	const local = hit ? ((await hit.json()) as Entry<T>) : null;
 	if (local && isFresh(local)) return local.value;
 
@@ -55,7 +57,8 @@ export async function edgeCached<T>(
 	}
 }
 
-function keepLocally(cache: Cache, request: Request, entry: Entry<unknown>): Promise<void> {
+function keepLocally(cache: Cache | null, request: Request, entry: Entry<unknown>): Promise<void> {
+	if (!cache) return Promise.resolve();
 	return cache.put(
 		request,
 		new Response(JSON.stringify(entry), {

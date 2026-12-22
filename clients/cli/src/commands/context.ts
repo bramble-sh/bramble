@@ -3,6 +3,7 @@
 import type { StorageAdapter } from "@core/adapters/storage";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import { CliError } from "../i18n";
 import { type VaultSession, WrongPasswordError } from "../session/session";
 import { findVault, readVaults, selectedVault } from "../session/vaults";
 import type { CliSync } from "../sync/host";
@@ -31,12 +32,34 @@ export interface Context {
 export interface Result {
 	data: Record<string, unknown>;
 	text: string;
+	/** `text` is one value to paste or capture (a password, a code): into a pipe or a file it goes
+	 * with no newline after it, so `| pbcopy` copies the value alone. */
+	bare?: true;
 }
 
 export const PASSWORD_FLAG = "--master-password";
 
 /** How many times a terminal is asked for the master password before giving up, as sudo does. */
 const TRIES = 3;
+
+/** A new vault's master password: from the flags, or typed twice on the terminal. */
+export async function newMasterPassword(ctx: Context): Promise<string> {
+	let password = ctx.password;
+	if (password === undefined) {
+		password = await ctx.ui.secret(ctx.i18n._(msg`New master password:`), PASSWORD_FLAG);
+		const again = await ctx.ui.secret(
+			ctx.i18n._(
+				msg({ message: "Type it again:", comment: "Asks for the new password a second time" }),
+			),
+			PASSWORD_FLAG,
+		);
+		if (again !== password) {
+			throw new CliError(msg`The passwords didn't match. Nothing was created.`);
+		}
+	}
+	if (password.length === 0) throw new CliError(msg`The master password can't be empty.`);
+	return password;
+}
 
 /** The master password from the flags, or asked for on the terminal. */
 export async function masterPassword(ctx: Context, prompt: string): Promise<string> {

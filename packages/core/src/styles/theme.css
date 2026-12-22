@@ -252,8 +252,8 @@ html[data-reduce-motion] :is(*, ::before, ::after) {
   content: "";
   position: absolute;
   top: 0;
-  left: calc(var(--spacing) * 5.5 + 28px * var(--icon-scale));
-  right: calc(var(--spacing) * 2.5);
+  inset-inline-start: calc(var(--spacing) * 5.5 + 28px * var(--icon-scale));
+  inset-inline-end: calc(var(--spacing) * 2.5);
   height: 1px;
   background: var(--border);
   pointer-events: none;
@@ -275,4 +275,19 @@ html[data-reduce-motion] :is(*, ::before, ::after) {
 .list-row:has([data-filled]):not(:hover) + .list-row:has([data-filled]):not(:hover)::before {
   opacity: 1;
   z-index: 1;
+}
+
+/* An arrow or chevron that means back, forward or "opens" points the other way in a right-to-left
+   language (activateLocale sets <html dir>). `keep-direction` is for one that names a side of the
+   screen, such as a strip's "Scroll left". */
+[dir="rtl"] :is(.lucide-arrow-left, .lucide-arrow-right, .lucide-chevron-left, .lucide-chevron-right):not(.keep-direction) {
+  transform: scaleX(-1);
+}
+
+/* In a right-to-left page, a value takes its direction from its own text: a password, code, address
+   or link read in the page's direction would have its trailing symbols moved to the front
+   ("abc!@#" shown as "!@#abc"), and someone copying it by eye would type it wrong. A name typed in
+   Arabic still reads right to left. */
+[dir="rtl"] :is(input, textarea, .font-mono) {
+  unicode-bidi: plaintext;
 }

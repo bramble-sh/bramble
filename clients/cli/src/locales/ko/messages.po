@@ -25,6 +25,11 @@ msgstr "\"{address}\"는 중계 주소가 아닙니다."
 msgid "\"{typed}\" isn't field=value."
 msgstr "\"{typed}\"는 field=value 형식이 아닙니다."
 
+#. placeholder {0}: last?.imported ?? 0
+#: clients/cli/src/commands/create-from-export.ts
+#~ msgid "{0, plural, one {Created {lastName} with # entry, tagged {importTag}. It's selected and unlocked.} other {Created {lastName} with # entries, tagged {importTag}. It's selected and unlocked.}}"
+#~ msgstr "{0, plural, one {{lastName}을(를) 만들어 항목 #개를 추가하고 {importTag}로 태그했습니다. 선택 및 잠금 해제되었습니다.} other {{lastName}을(를) 만들어 항목 #개를 추가하고 {importTag}로 태그했습니다. 선택 및 잠금 해제되었습니다.}}"
+
 #: clients/cli/src/commands/config.ts
 msgid "{about} ({range})"
 msgstr "{about} ({range})"
@@ -53,6 +58,14 @@ msgstr "{count, plural, one {{vaultName}의 항목 #개를 {file}로 내보냈�
 #: clients/cli/src/commands/sync.ts
 msgid "{deviceName} is asking to join. It shows:"
 msgstr "{deviceName} 님이 참가를 요청합니다. 다음 심볼이 표시됩니다:"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{entries, plural, one {# entry} other {# entries}}"
+msgstr "{entries, plural, one {항목 #개} other {항목 #개}}"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{entries, plural, one {Created {lastName} with # entry, tagged {importTag}. It's selected and unlocked.} other {Created {lastName} with # entries, tagged {importTag}. It's selected and unlocked.}}"
+msgstr "{entries, plural, one {{lastName}을(를) 만들어 항목 #개를 추가하고 {importTag}로 태그했습니다. 선택 및 잠금 해제되었습니다.} other {{lastName}을(를) 만들어 항목 #개를 추가하고 {importTag}로 태그했습니다. 선택 및 잠금 해제되었습니다.}}"
 
 #: clients/cli/src/entries.ts
 msgid "{entryName} has no 2FA code."
@@ -86,6 +99,10 @@ msgstr "{field} (숨김)"
 msgid "{file} already exists. Replace it?"
 msgstr "{file}이(가) 이미 있습니다. 교체하시겠습니까?"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{lastName} is selected and unlocked."
+msgstr "{lastName}이(가) 선택 및 잠금 해제되었습니다."
+
 #: clients/cli/src/commands/sync.ts
 msgid "{left, plural, one {A wrong code was tried; # try left.} other {A wrong code was tried; # tries left.}}"
 msgstr "{left, plural, one {잘못된 코드를 한 번 시도했습니다. 남은 시도 횟수: #회.} other {잘못된 코드를 시도했습니다. 남은 시도 횟수: #회.}}"
@@ -105,6 +122,10 @@ msgstr "{min}~{max}"
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {# 카드} other {# 카드}}"
+
+#: clients/cli/src/commands/create-from-export.ts
+#~ msgid "{n, plural, one {# entry} other {# entries}}"
+#~ msgstr "{n, plural, one {항목 #개} other {항목 #개}}"
 
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# identity} other {# identities}}"
@@ -213,6 +234,10 @@ msgstr "{vaultName}: {count, plural, one {#개 일치 항목} other {#개 일치
 #: clients/cli/src/entries.ts
 msgid "2FA code"
 msgstr "2FA 코드"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "A Bramble file makes a vault with `bramble vault create --backup-file {file}`."
+msgstr "Bramble 파일은 `bramble vault create --backup-file {file}`로 보관함을 만듭니다."
 
 #: clients/cli/src/commands/sync.ts
 msgid "A device"
@@ -388,6 +413,10 @@ msgstr "다른 기기에 연결 중..."
 msgid "Corn"
 msgstr "옥수수"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Created {vaultCount} vaults from the export, tagged {importTag}:"
+msgstr "내보내기에서 보관함 {vaultCount}개를 만들어 {importTag}로 태그했습니다:"
+
 #: clients/cli/src/commands/vaults.ts
 msgid "Created {vaultName} from the backup. It's selected and unlocked."
 msgstr "백업에서 {vaultName}을(를) 만들었습니다. 선택되었고 잠금이 해제되었습니다."
@@ -432,6 +461,10 @@ msgstr "{date}에 종료됨"
 #: clients/cli/src/commands/mailbox.ts
 msgid "Enter just the server's address, like https://mailbox.example.com"
 msgstr "서버 주소만 입력하십시오(예: https://mailbox.example.com)"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Every vault in the export was left out, so nothing was created."
+msgstr "내보내기의 모든 보관함이 제외되어 아무것도 만들어지지 않았습니다."
 
 #: clients/cli/src/entries.ts
 msgid "Expiry"
@@ -581,6 +614,14 @@ msgstr "메일함"
 msgid "Mailbox: {mailbox}"
 msgstr "메일함: {mailbox}"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Make a vault of {vaultName} ({entries})?"
+msgstr "{vaultName}({entries})의 보관함을 만드시겠습니까?"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Make a vault of each?"
+msgstr "각각 보관함을 만드시겠습니까?"
+
 #: clients/cli/src/commands/sync.ts
 msgid "Master password for {vaultName}, to add a device:"
 msgstr "기기를 추가하려면 {vaultName}의 마스터 비밀번호:"
@@ -662,7 +703,7 @@ msgstr "새 {field}:"
 msgid "New custom field"
 msgstr "새 사용자 지정 필드"
 
-#: clients/cli/src/commands/vaults.ts
+#: clients/cli/src/commands/context.ts
 msgid "New master password:"
 msgstr "새 마스터 비밀번호:"
 
@@ -889,8 +930,12 @@ msgid "Saved a backup of {vaultName} to {file}. It opens with the master passwor
 msgstr "{vaultName}의 백업을 {file}에 저장했습니다. 모든 Bramble 앱이나 `bramble vault create --backup-file`에서 {vaultName}의 마스터 비밀번호로 엽니다."
 
 #: clients/cli/src/commands/import.ts
-msgid "Say which app the file is from: `bramble import <file> --from <app>` ({names})."
-msgstr "파일이 어떤 앱에서 온 것인지 지정하세요: `bramble import <file> --from <app>` ({names})."
+msgid "Say which app the file is from: `{usage}` ({names})."
+msgstr "파일이 어느 앱에서 온 것인지 알려주세요: `{usage}` ({names})."
+
+#: clients/cli/src/commands/import.ts
+#~ msgid "Say which app the file is from: `bramble import <file> --from <app>` ({names})."
+#~ msgstr "파일이 어떤 앱에서 온 것인지 지정하세요: `bramble import <file> --from <app>` ({names})."
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Scissors"
@@ -948,6 +993,10 @@ msgstr "상태"
 #: clients/cli/src/commands/mailbox.ts
 msgid "Stop using the mailbox for {vaultName}? Every device stops syncing through it."
 msgstr "{vaultName}의 메일함 사용을 중단할까요? 모든 기기가 메일함을 통한 동기화를 중단합니다."
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Stopped at {vaultName}, vault {step} of {vaultCount}: {reason} The vaults made so far are under the master password you set, and this emergency code opens each of them. It is shown only now: write it down. {code}"
+msgstr "{vaultName}에서 중단했습니다. {vaultCount}개 중 {step}번째 보관함: {reason} 지금까지 만든 보관함은 설정하신 마스터 비밀번호로 보호되며, 이 비상 코드로 각각을 열 수 있습니다. 지금은 한 번만 표시됩니다: 적어 두십시오. {code}"
 
 #: clients/cli/src/commands/sync.ts
 msgid "Stopped: the terminal closed."
@@ -1020,6 +1069,10 @@ msgstr "기기"
 msgid "The entry wasn't saved."
 msgstr "항목이 저장되지 않았습니다."
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "The export has no vault called {vaultName}. Its vaults: {names}."
+msgstr "내보내기에는 {vaultName}이라는 보관함이 없습니다. 이 내보내기의 보관함: {names}."
+
 #: clients/cli/src/commands/entries.ts
 msgid "The field needs a name. Nothing was changed."
 msgstr "필드에 이름이 필요합니다. 변경된 내용은 없습니다."
@@ -1044,7 +1097,7 @@ msgstr "메일함이 가득 찼습니다"
 msgid "The mailbox only delivers right now"
 msgstr "메일함은 지금 전달만 합니다"
 
-#: clients/cli/src/commands/vaults.ts
+#: clients/cli/src/commands/context.ts
 msgid "The master password can't be empty."
 msgstr "마스터 비밀번호는 비워둘 수 없습니다."
 
@@ -1056,7 +1109,7 @@ msgstr "이름은 비워둘 수 없습니다. 추가된 항목이 없습니다."
 msgid "The name didn't match. Nothing was removed."
 msgstr "이름이 일치하지 않습니다. 삭제된 항목이 없습니다."
 
-#: clients/cli/src/commands/vaults.ts
+#: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."
 msgstr "비밀번호가 일치하지 않습니다. 생성된 항목이 없습니다."
 
@@ -1150,6 +1203,14 @@ msgstr "이 기기의 서명 키를 읽을 수 없습니다"
 msgid "this device's sync key can't be read"
 msgstr "이 기기의 동기화 키를 읽을 수 없습니다"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "This export has {vaultCount} vaults, each named as it is in the export: leave out --name."
+msgstr "이 내보내기에는 보관함이 {vaultCount}개 있으며, 각각 내보내기에 적힌 이름이 그대로 사용되므로 --name을 생략하세요."
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "This export has {vaultCount} vaults:"
+msgstr "이 내보내기에는 보관함이 {vaultCount}개 있습니다:"
+
 #: clients/cli/src/commands/import.ts
 msgid "This file can't be read. It may be damaged, or not a Bramble file."
 msgstr "이 파일을 읽을 수 없습니다. 손상되었거나 Bramble 파일이 아닐 수 있습니다."
@@ -1200,8 +1261,8 @@ msgstr "거북이"
 
 #. Asks for the new password a second time
 #. Asks for the new password a second time
+#: clients/cli/src/commands/context.ts
 #: clients/cli/src/commands/export.ts
-#: clients/cli/src/commands/vaults.ts
 msgid "Type it again:"
 msgstr "다시 입력하세요:"
 
@@ -1247,6 +1308,7 @@ msgstr "사용자 이름(선택 사항):"
 msgid "Using the desktop app's vaults."
 msgstr "데스크톱 앱의 보관함을 사용합니다."
 
+#: clients/cli/src/commands/create-from-export.ts
 #: clients/cli/src/commands/vaults.ts
 msgid "Vault name (optional):"
 msgstr "보관함 이름(선택 사항):"
@@ -1284,6 +1346,11 @@ msgstr "어떤 앱에서 온 것입니까?"
 msgid "yes"
 msgstr "예"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Your emergency code. It opens each of these vaults if you forget the master password, and it is shown only now: write it down and keep it somewhere safe."
+msgstr "비상 코드입니다. 마스터 비밀번호를 잊어버리면 이 보관함들을 여는 데 사용할 수 있고, 지금 한 번만 표시됩니다. 적어 두고 안전한 곳에 보관하세요."
+
+#: clients/cli/src/commands/create-from-export.ts
 #: clients/cli/src/commands/vaults.ts
 msgid "Your emergency code. It opens this vault if you forget the master password, and it is shown only now: write it down and keep it somewhere safe."
 msgstr "비상 코드입니다. 마스터 비밀번호를 잊어버려도 이 보관함을 엽니다. 지금 이 순간에만 표시되므로 적어 두고 안전한 곳에 보관하십시오."

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { axeViolations } from "./a11y";
+import { axeViolations, OPEN_NEW_MENU } from "./a11y";
 import { expect, test } from "./fixtures";
 import { createVault, entryRow, optionsUrl, popupUrl } from "./helpers";
 import { layoutProblems } from "./text-size-walk";
@@ -44,9 +44,9 @@ async function fits(page: Page, where: string) {
 	expect.soft(await squeezedNames(page), `names ${where}`).toEqual([]);
 }
 
-async function audit(page: Page, screen: string) {
+async function audit(page: Page, screen: string, within?: string) {
 	await test.step(screen, async () => {
-		expect.soft(await axeViolations(page), `axe on ${screen}`).toEqual([]);
+		expect.soft(await axeViolations(page, within), `axe on ${screen}`).toEqual([]);
 		await fits(page, `on ${screen}`);
 	});
 }
@@ -111,7 +111,7 @@ test("the popup's screens pass axe in German", async ({ context, extensionId }) 
 	await popup.getByRole("button", { name: "Zurück" }).click();
 
 	await popup.getByRole("button", { name: "Neu hinzufügen" }).click();
-	await audit(popup, "new item menu");
+	await audit(popup, "new item menu", OPEN_NEW_MENU);
 	await popup.keyboard.press("Escape");
 
 	await popup.getByRole("button", { name: "Einstellungen" }).click();

@@ -90,6 +90,49 @@ describe("view-lock: Immediate mode locks when the last view closes", () => {
 		expect(bg.state.session[VEK_KEY]).toBe("VEK_GENERATED");
 	});
 
+	// "Vault ready" going on to Import: the new page can take longer to load than the debounce.
+	it("waits for a tab that is loading its next page to connect it", async () => {
+		const bg = await unlocked(-1);
+		const setup = bg.fireConnect("tp-view", 5);
+		setup.post("finished");
+		bg.state.tabStatus[5] = "loading";
+		setup.disconnect();
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(bg.state.session[VEK_KEY]).toBe("VEK_GENERATED");
+		bg.fireConnect("tp-view", 5);
+		bg.state.tabStatus[5] = "complete";
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(bg.state.session[VEK_KEY]).toBe("VEK_GENERATED");
+	});
+
+	it("locks once a tab's next page loads without a view", async () => {
+		const bg = await unlocked(-1);
+		bg.state.tabStatus[5] = "loading";
+		bg.fireConnect("tp-view", 5).disconnect();
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(bg.state.session[VEK_KEY]).toBe("VEK_GENERATED");
+		bg.state.tabStatus[5] = "complete";
+		await vi.advanceTimersByTimeAsync(300);
+		expect(bg.state.session[VEK_KEY]).toBeUndefined();
+	});
+
+	it("waits for a loading tab no longer than its grace", async () => {
+		const bg = await unlocked(-1);
+		bg.state.tabStatus[5] = "loading";
+		bg.fireConnect("tp-view", 5).disconnect();
+		await vi.advanceTimersByTimeAsync(7_500);
+		expect(bg.state.session[VEK_KEY]).toBe("VEK_GENERATED");
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(bg.state.session[VEK_KEY]).toBeUndefined();
+	});
+
+	it("locks at once for a tab that closed", async () => {
+		const bg = await unlocked(-1);
+		bg.fireConnect("tp-view", 5).disconnect();
+		await vi.advanceTimersByTimeAsync(300);
+		expect(bg.state.session[VEK_KEY]).toBeUndefined();
+	});
+
 	it("a view reopening before the debounce cancels the pending lock", async () => {
 		const bg = await unlocked(-1);
 		bg.fireConnect().disconnect();

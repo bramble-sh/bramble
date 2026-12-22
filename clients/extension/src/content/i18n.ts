@@ -7,3 +7,8 @@ import { api } from "./content-api";
 export function t(key: string, substitutions?: string | string[]): string {
 	return api.i18n.getMessage(key, substitutions);
 }
+
+/** Which way the UI's language runs ("rtl" in Arabic, Persian, Hebrew), for a card's `dir`. */
+export function uiDir(): "rtl" | "ltr" {
+	return t("@@bidi_dir") === "rtl" ? "rtl" : "ltr";
+}

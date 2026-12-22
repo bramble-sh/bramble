@@ -51,11 +51,11 @@ const SIZES: Record<FieldSize, SizeClasses> = {
 	md: {
 		plain: "px-3.5 pt-[1.1rem] pb-[0.3rem] text-sm",
 		adorned: "px-3.5 py-[0.7rem] text-sm",
-		startPad: "pl-[calc(26px_+_16px*var(--icon-scale))]",
-		startPos: "left-3.5",
-		endPad: "pr-[calc(24px_+_16px*var(--icon-scale))]",
-		label: "text-sm left-3.5",
-		labelStart: "left-[calc(26px_+_16px*var(--icon-scale))]",
+		startPad: "ps-[calc(26px_+_16px*var(--icon-scale))]",
+		startPos: "inset-s-3.5",
+		endPad: "pe-[calc(24px_+_16px*var(--icon-scale))]",
+		label: "text-sm inset-s-3.5",
+		labelStart: "inset-s-[calc(26px_+_16px*var(--icon-scale))]",
 		float:
 			"peer-focus:top-[0.25rem] peer-focus:translate-y-0 peer-focus:scale-[0.72] peer-[:not(:placeholder-shown)]:top-[0.25rem] peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:scale-[0.72]",
 		inset: "16px",
@@ -64,11 +64,11 @@ const SIZES: Record<FieldSize, SizeClasses> = {
 	sm: {
 		plain: "px-2.5 pt-[0.95rem] pb-[0.2rem] text-xs",
 		adorned: "px-2.5 py-2 text-xs",
-		startPad: "pl-[calc(18px_+_14px*var(--icon-scale))]",
-		startPos: "left-2.5",
-		endPad: "pr-[calc(18px_+_14px*var(--icon-scale))]",
-		label: "text-xs left-2.5",
-		labelStart: "left-[calc(18px_+_14px*var(--icon-scale))]",
+		startPad: "ps-[calc(18px_+_14px*var(--icon-scale))]",
+		startPos: "inset-s-2.5",
+		endPad: "pe-[calc(18px_+_14px*var(--icon-scale))]",
+		label: "text-xs inset-s-2.5",
+		labelStart: "inset-s-[calc(18px_+_14px*var(--icon-scale))]",
 		float:
 			"peer-focus:top-[0.2rem] peer-focus:translate-y-0 peer-focus:scale-[0.75] peer-[:not(:placeholder-shown)]:top-[0.2rem] peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:scale-[0.75]",
 		inset: "12px",
@@ -78,11 +78,11 @@ const SIZES: Record<FieldSize, SizeClasses> = {
 	search: {
 		plain: "px-3 py-1 pointer-coarse:py-2 text-sm",
 		adorned: "px-3 py-1 pointer-coarse:py-2 text-sm",
-		startPad: "pl-[calc(19px_+_16px*var(--icon-scale))]",
-		startPos: "left-3",
-		endPad: "pr-[calc(18px_+_16px*var(--icon-scale))]",
-		label: "text-sm left-3",
-		labelStart: "left-[calc(19px_+_16px*var(--icon-scale))]",
+		startPad: "ps-[calc(19px_+_16px*var(--icon-scale))]",
+		startPos: "inset-s-3",
+		endPad: "pe-[calc(18px_+_16px*var(--icon-scale))]",
+		label: "text-sm inset-s-3",
+		labelStart: "inset-s-[calc(19px_+_16px*var(--icon-scale))]",
 		float: "",
 		inset: "12px",
 		adornedInset: "(19px + 16px * var(--icon-scale))",
@@ -96,7 +96,7 @@ function useEndRoom(enabled: boolean) {
 	useLayoutEffect(() => {
 		const el = ref.current;
 		if (!enabled || !el || typeof ResizeObserver === "undefined") return;
-		// Its right inset (right-2), its width, and a gap before the text.
+		// Its end inset (inset-e-2), its width, and a gap before the text.
 		const measure = () => setRoom(el.offsetWidth ? el.offsetWidth + 12 : undefined);
 		const observer = new ResizeObserver(measure);
 		observer.observe(el);
@@ -158,7 +158,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 						className,
 					)}
 					{...props}
-					style={endRoom ? { paddingRight: endRoom, ...props.style } : props.style}
+					style={endRoom ? { paddingInlineEnd: endRoom, ...props.style } : props.style}
 				/>
 				<FieldOutline
 					invalid={invalid}
@@ -168,7 +168,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 					htmlFor={id}
 					style={labelRoom}
 					className={cn(
-						"pointer-events-none absolute top-1/2 -translate-y-1/2 origin-[0]",
+						"pointer-events-none absolute top-1/2 -translate-y-1/2 origin-left rtl:origin-right",
 						"whitespace-nowrap truncate max-w-(--label-room)",
 						"text-muted-foreground transition-all duration-150",
 						sized.label,
@@ -186,7 +186,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 				{endAdornment && (
 					<div
 						ref={endRef}
-						className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 z-10"
+						className="absolute inset-e-2 top-1/2 -translate-y-1/2 flex items-center gap-1 z-10"
 					>
 						{endAdornment}
 					</div>

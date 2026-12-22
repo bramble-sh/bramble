@@ -1933,6 +1933,9 @@ function switchToSwallowedField(): boolean {
 	silenceAutoOpen = true;
 	removePicker();
 	openMenuFor(next);
+	// The menu kept focus where it was, as it does for every click on it. The mark's own click
+	// puts the caret in its field, and this one stands in for it.
+	next.focus({ preventScroll: true });
 	return true;
 }
 picker.onPointer((x, y) => {
@@ -2442,12 +2445,18 @@ function bootstrap(): void {
 				queryAutofill();
 				return;
 			}
-			if (target.value && !cachedResult.locked) {
+			if (target.value) {
 				// User is typing their own value: get out of the way unless there are
 				// multiple matches of this field's kind to disambiguate.
-				const kind = fieldKind(getPageFields(), target);
+				const model = getPageFields();
+				const kind = fieldKind(model, target);
+				// Only the username box narrows the list. In a password box nothing on it answers
+				// to the typing, and it lies over the next box or the submit button.
+				const unnarrowed = kind === "login" && target !== model.login.username;
 				const count = entriesForKind(cachedResult, kind).length;
-				if (count <= 1 && kind !== "login") {
+				if (unnarrowed || (count <= 1 && kind !== "login" && !cachedResult.locked)) {
+					// Held away like a dismissal: a re-query landing between keys would put it back.
+					if (unnarrowed) silenceAutoOpen = true;
 					removePicker();
 					updateMarkFor(target);
 					return;

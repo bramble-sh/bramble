@@ -37,12 +37,12 @@ export function MailboxExpiryCard({
 						size="none"
 						onClick={expiry.onClose}
 						aria-label={t`Dismiss`}
-						className="absolute top-1.5 right-1.5 p-1.5 text-muted-foreground"
+						className="absolute top-1.5 inset-e-1.5 p-1.5 text-muted-foreground"
 					>
 						<X className="w-3.5 h-3.5" />
 					</Button>
 				)}
-				<p className="flex items-center gap-1.5 pr-6 text-sm">
+				<p className="flex items-center gap-1.5 pe-6 text-sm">
 					<CalendarClock className="w-4 h-4 shrink-0 text-primary" />
 					<Trans>
 						Renews on {on} for {amount} plus tax
@@ -70,31 +70,31 @@ export function MailboxExpiryCard({
 					size="none"
 					onClick={expiry.onClose}
 					aria-label={t`Dismiss`}
-					className="absolute top-1.5 right-1.5 p-1.5 text-muted-foreground"
+					className="absolute top-1.5 inset-e-1.5 p-1.5 text-muted-foreground"
 				>
 					<X className="w-3.5 h-3.5" />
 				</Button>
 			)}
 			{renewal?.state === "needs_card" && (
-				<p className="pr-6 text-sm font-medium">
+				<p className="pe-6 text-sm font-medium">
 					<Trans>Your card needs attention</Trans>
 				</p>
 			)}
 			{renewal?.state === "retrying" && (
-				<p className="pr-6 text-sm">
+				<p className="pe-6 text-sm">
 					<Trans>Your card couldn't be charged. Trying again before the mailbox ends.</Trans>
 				</p>
 			)}
 			{renewal?.state === "stopped" && (
-				<p className="pr-6 text-sm">
+				<p className="pe-6 text-sm">
 					<Trans>Auto-renew stopped: your card was declined</Trans>
 				</p>
 			)}
-			<p className="flex items-center gap-1.5 pr-6 text-sm">
+			<p className="flex items-center gap-1.5 pe-6 text-sm">
 				<CalendarClock className="w-4 h-4 shrink-0 text-primary" />
 				{ended ? <Trans>Mailbox ended {date}</Trans> : <Trans>Mailbox active until {date}</Trans>}
 			</p>
-			<p className="pr-6 text-xs text-muted-foreground">
+			<p className="pe-6 text-xs text-muted-foreground">
 				{ended ? (
 					<Trans>Your devices sync only when they're online together.</Trans>
 				) : (

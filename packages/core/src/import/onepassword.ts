@@ -15,7 +15,7 @@ import {
 	toCustomFields,
 	unzipCapped,
 } from "./shared";
-import type { ImportAttachment, ImportParserContext, ImportResult } from "./types";
+import type { ImportAttachment, ImportParserContext, ImportResult, SourceVault } from "./types";
 
 // 1Password .1pux = a zip whose export.data is JSON (accounts > vaults > items), with each file
 // under files/, named by the documentId export.data refers to it by.
@@ -85,7 +85,18 @@ const itemSchema = z.object({
 });
 const exportSchema = z.object({
 	accounts: z.array(
-		z.object({ vaults: z.array(z.object({ items: z.array(itemSchema).nullish() })).nullish() }),
+		z.object({
+			// accountName is the account's (a company's, a family's); name is its owner's.
+			attrs: z.object({ accountName: z.string().nullish(), name: z.string().nullish() }).nullish(),
+			vaults: z
+				.array(
+					z.object({
+						attrs: z.object({ name: z.string().nullish() }).nullish(),
+						items: z.array(itemSchema).nullish(),
+					}),
+				)
+				.nullish(),
+		}),
 	),
 });
 
@@ -379,6 +390,34 @@ function filesById(files: Record<string, Uint8Array>): Map<string, Uint8Array> {
 const isZip = (raw: string | Uint8Array): raw is Uint8Array =>
 	typeof raw !== "string" && raw[0] === 0x50 && raw[1] === 0x4b;
 
+/** Each vault in the export by account and position, named as 1Password names it. Two
+ * accounts can each have a "Personal": those take their account's name too. Two of one
+ * account's vaults can share a name as well, and keep it. */
+function sourceVaults(
+	accounts: z.infer<typeof exportSchema>["accounts"],
+): Map<string, SourceVault> {
+	const named = accounts.flatMap((account, a) =>
+		(account.vaults ?? []).map((vault, v) => ({
+			key: `${a}/${v}`,
+			name: vault.attrs?.name?.trim() || "1Password",
+			account: (account.attrs?.accountName || account.attrs?.name)?.trim(),
+		})),
+	);
+	const accountsOf = new Map<string, Set<string | undefined>>();
+	for (const { name, account } of named) {
+		accountsOf.set(name, (accountsOf.get(name) ?? new Set()).add(account));
+	}
+	return new Map(
+		named.map(({ key, name, account }) => [
+			key,
+			{
+				name: (accountsOf.get(name)?.size ?? 0) > 1 && account ? `${name} (${account})` : name,
+				items: [],
+			},
+		]),
+	);
+}
+
 /**
  * Parse a 1Password export: a .1pux (1Password 8), or 1Password 7's .1pif, picked as its
  * data.1pif or as the export folder zipped up, which brings its attachments too.
@@ -409,9 +448,11 @@ export function parseOnePassword(
 	const importedAt = Date.now();
 	const imported: EntryData[] = [];
 	const attachments: ImportAttachment[] = [];
+	const vaults = sourceVaults(parsed.accounts);
 	let missing = 0;
-	for (const account of parsed.accounts) {
-		for (const vault of account.vaults ?? []) {
+	for (const [a, account] of parsed.accounts.entries()) {
+		for (const [v, vault] of (account.vaults ?? []).entries()) {
+			const into = vaults.get(`${a}/${v}`);
 			for (const item of vault.items ?? []) {
 				const name = item.overview?.title ?? "";
 				const notes = item.details?.notesPlain || undefined;
@@ -445,6 +486,7 @@ export function parseOnePassword(
 					entry = { ...entry, archivedAt: item.updatedAt ? item.updatedAt * 1000 : importedAt };
 				}
 				imported.push(entry);
+				into?.items.push(entry);
 				for (const { documentId, name } of fileRefs(item)) {
 					const bytes = stored.get(documentId);
 					if (!bytes) {
@@ -467,5 +509,5 @@ export function parseOnePassword(
 	if (missing > 0) {
 		warnings.push(missingFilesWarning(missing));
 	}
-	return summarize(imported, 0, warnings, attachments);
+	return summarize(imported, 0, warnings, attachments, [...vaults.values()]);
 }

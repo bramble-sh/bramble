@@ -1,0 +1,83 @@
+# With Auto-lock timeout at "Until app closes", AutoFill asks once. Unlocked on one site's sign-in in
+# Safari, Bramble's sheet fills another site's without asking again: the unlock starts the sheet's
+# own keep-unlocked session, which only a lock in the app ends (docs/mobile-port.md). localhost and
+# 127.0.0.1 are the two sites, served by the same server.
+#
+# Needs the pages in site/ served, Bramble turned on for AutoFill, and an app with no vault yet:
+# e2e/README.md says how. It deletes the vault it made at the end.
+#
+# Maestro can't see inside Bramble's sheet over Safari. It types into the sheet's focused password
+# field (common/unlock-sheet.yaml) and taps the login by its place on an iPhone 17.
+appId: app.bramble.mobile
+env:
+  PASSWORD: "Zx9-mQ2-vLp7-wK4-tR8"
+  SITE: "http://localhost:8770"
+  OTHER_SITE: "http://127.0.0.1:8770"
+---
+- runFlow: common/create-vault.yaml
+- runFlow:
+    file: common/add-login.yaml
+    env:
+      NAME: "First"
+      URL: ${SITE}
+      USERNAME: "ada@example.com"
+      LOGIN_PASSWORD: "first-c0rrect-h0rse"
+- assertVisible: "1 item"
+- runFlow:
+    file: common/add-login.yaml
+    env:
+      NAME: "Second"
+      URL: ${OTHER_SITE}
+      USERNAME: "grace@example.com"
+      LOGIN_PASSWORD: "second-c0rrect-h0rse"
+- assertVisible: "2 items"
+
+- tapOn: "Settings"
+- tapOn: "General"
+- tapOn: "Timeout"
+- tapOn: "Until app closes"
+- assertVisible: "Stays unlocked until you lock it or the app is closed."
+- tapOn: "Go back"
+
+# The first site asks: unlock the sheet, then take its login.
+- openLink: ${SITE}/signin.html
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- tapOn: "Email"
+- tapOn: "Passwords"
+- runFlow:
+    file: common/unlock-sheet.yaml
+    env:
+      COVERS: "Sign in"
+# The first login the sheet lists for the site, under its search field and New login.
+- tapOn:
+    point: "201,306"
+- extendedWaitUntil:
+    visible: "ada@example.com"
+    timeout: 10000
+- assertVisible: "•{19}"
+
+# The second site must not: the login is taken with nothing typed. Had the sheet asked, the tap
+# lands on its unlock screen and the page stays empty.
+- openLink: ${OTHER_SITE}/signin.html
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- tapOn: "Email"
+- tapOn: "Passwords"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- tapOn:
+    point: "201,306"
+- extendedWaitUntil:
+    visible: "grace@example.com"
+    timeout: 10000
+- assertVisible: "•{20}"
+
+- launchApp
+- tapOn: "Master password"
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- runFlow: common/delete-vault.yaml

@@ -26,13 +26,18 @@ const EN: &str = include_str!("../locales/en.json");
 
 /// Every locale we ship, keyed by the same codes as `packages/core/src/i18n.ts`.
 const CATALOGS: &[(&str, &str)] = &[
+    ("ar", include_str!("../locales/ar.json")),
     ("bn", include_str!("../locales/bn.json")),
     ("de", include_str!("../locales/de.json")),
     ("es", include_str!("../locales/es.json")),
+    ("fa", include_str!("../locales/fa.json")),
     ("fr", include_str!("../locales/fr.json")),
+    ("he", include_str!("../locales/he.json")),
     ("it", include_str!("../locales/it.json")),
     ("ko", include_str!("../locales/ko.json")),
     ("pt-BR", include_str!("../locales/pt-BR.json")),
+    ("ru", include_str!("../locales/ru.json")),
+    ("zh-Hans", include_str!("../locales/zh-Hans.json")),
 ];
 
 /// A translated string, with `{app}` and `{author}` filled in.
@@ -169,6 +174,8 @@ mod tests {
         assert_eq!(resolve(Some("de-AT")), Some("de"));
         assert_eq!(resolve(Some("es-419")), Some("es"));
         assert_eq!(resolve(Some("pt")), Some("pt-BR"));
+        assert_eq!(resolve(Some("zh-CN")), Some("zh-Hans"));
+        assert_eq!(resolve(Some("zh-Hans-CN")), Some("zh-Hans"));
     }
 
     #[test]

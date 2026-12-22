@@ -1,10 +1,9 @@
 Neu in dieser Version:
 
-- Benutzerdefinierte Felder können ein Link, Wiederherstellungscodes oder eine Anmelde-ID sein, und Sie können sie in eine beliebige Reihenfolge ziehen.
-- Große Tresore lassen sich schneller öffnen und speichern.
-- „Website-Icons abrufen“ in den Einstellungen ruft das Icon einer Website ab, wenn Bramble keines hat. Standardmäßig ist es deaktiviert.
-- Das Hochladen eines Bildes für das Icon eines Elements funktioniert jetzt.
-- Ein aus einem Backup wiederhergestelltes Telefon kann die Synchronisierung erneut einrichten.
+- Bramble ist jetzt auf Russisch, Vereinfachtem Chinesisch, Arabisch, Persisch und Hebräisch verfügbar.
+- Die Einrichtung kann Ihren Tresor aus einem Export einer anderen App anlegen, einen Tresor für jeden Tresor darin.
+- Tippen Sie auf ein Detail in einem Element, um es zu kopieren.
+- Wenn eine Anmeldeseite nach einem Passkey fragt, listet AutoFill auch Ihre Logins für diese Website auf.
 - Verschiedene Fehlerbehebungen und Verbesserungen der Benutzeroberfläche.
 
 Kein Konto erforderlich, und alles, was Ihr Gerät verlässt, ist Ende-zu-Ende-verschlüsselt.

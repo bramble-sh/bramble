@@ -1,7 +1,8 @@
-// The account page (docs/mailbox-service.md): opening an account,
-// reading its status, and buying time, with billing, the mailbox and Stripe faked in mocks.ts.
+// The account page (docs/mailbox-service.md): opening an account, reading its status, buying time,
+// and redeeming a code from a Monero payment, with billing, the mailbox and Stripe faked in mocks.ts.
 
 import { expect, type Page, test } from "@playwright/test";
+import { MONERO_ORDERS_ADDRESS } from "../../website/src/scripts/account/monero-address";
 import { mockServices, type Services } from "./mocks";
 
 const NUMBER = "11111 22222 33333 44444 55555";
@@ -32,16 +33,13 @@ async function fromApp(page: Page) {
 	await page.getByRole("button", { name: "Yes, it's mine" }).click();
 }
 
-const card = (page: Page) => page.getByRole("radio", { name: "Card" });
-const coin = (page: Page, name: string) => page.getByRole("radio", { name, exact: true });
 const months = (page: Page, n: number) =>
 	page.getByRole("radio", { name: `${n} months $${n * 2}`, exact: true });
 /** The one Pay button, which names the total. */
 const pay = (page: Page) => page.getByRole("button", { name: /^Pay/ });
 
-/** Pay by card, the way picked to start with, with Renew automatically (auto-renew.spec.ts) left off. */
+/** Pay by card, with Renew automatically (auto-renew.spec.ts) left off. */
 async function payByCard(page: Page) {
-	await card(page).check();
 	await pay(page).click();
 }
 
@@ -173,16 +171,15 @@ test("one day reads as one day", async ({ page }) => {
 	await expect(page.getByText(/You pay for 1 day, and the other 183 come off/)).toBeVisible();
 });
 
-test("the page says card refunds take off the days since buying, and crypto has none", async ({
+test("the page says card refunds take off the days since buying, and Monero has none", async ({
 	page,
 }) => {
 	await fromApp(page);
 	await expect(
 		page.getByText(/can be refunded within 14\s+days, less the days\s+since you bought it/),
 	).toBeVisible();
-	await coin(page, "Monero").check();
-	await expect(page.getByText(/A Bitcoin or Monero payment can't be refunded/)).toBeVisible();
-	await expect(page.getByText(/can be refunded within 14\s+days/)).toBeHidden();
+	await expect(page.getByText(/A Monero payment can't be refunded/)).toBeVisible();
+	await expect(page.getByText(/a\s+code to enter here within 48 hours/)).toBeVisible();
 });
 
 test("a purchase past its window can't be refunded", async ({ page }) => {
@@ -466,97 +463,134 @@ test("a valid number clears the message", async ({ page }) => {
 	await expect(pay(page)).toBeEnabled();
 });
 
-for (const [name, method] of [
-	["Bitcoin", "bitcoin"],
-	["Monero", "monero"],
-] as const) {
-	test(`${name} asks where the buyer lives, then for an invoice in ${name}`, async ({ page }) => {
-		services.checkout = () => ({ code: 200, body: { url: "https://pay.bramble.sh/i/test" } });
-		await fromApp(page);
-		await months(page, 12).check();
-		await coin(page, name).check();
-		// Auto-renew is for cards only.
-		await expect(page.getByRole("checkbox", { name: "Renew automatically" })).toBeHidden();
-		const go = pay(page);
-		await expect(go).toBeDisabled();
-		expect(callsTo("/v1/checkout")).toHaveLength(0);
-		await page.getByLabel("Country").selectOption({ label: "Germany" });
-		await expect(page.getByLabel("Province or territory")).toBeHidden();
-		await go.click();
-		await expect(page.getByText("BTCPay test invoice")).toBeVisible();
-		const body = JSON.parse(callsTo("/v1/checkout")[0]?.body ?? "{}");
-		expect(body).toMatchObject({ months: 12, method, country: "DE" });
-		expect(body).not.toHaveProperty("province");
-	});
-}
-
-test("in Canada, the province is asked for too", async ({ page }) => {
-	services.checkout = () => ({ code: 200, body: { url: "https://pay.bramble.sh/i/test" } });
+test("checkout asks for a card and nothing else", async ({ page }) => {
 	await fromApp(page);
-	await coin(page, "Monero").check();
+	await payByCard(page);
+	await expect(page.getByText("Stripe test checkout")).toBeVisible();
+	const body = JSON.parse(callsTo("/v1/checkout")[0]?.body ?? "{}");
+	expect(body).toMatchObject({ months: 6 });
+	expect(Object.keys(body).sort()).toEqual(["altcha", "months", "number", "renew"]);
+});
+
+test("Monero is asked for by email, and its code redeemed here", async ({ page }) => {
+	await fromApp(page);
+	await expect(page.getByRole("link", { name: "support@bramble.sh" })).toHaveAttribute(
+		"href",
+		"mailto:support@bramble.sh",
+	);
+	// Noon UTC: the same day wherever the browser is.
+	const later = { ...PAID, paidThrough: Date.UTC(2027, 10, 2, 12) };
+	services.redeem = () => {
+		services.status = () => ({ code: 200, body: later });
+		return { code: 200, body: { days: 184, paidThrough: later.paidThrough } };
+	};
+	const field = page.getByLabel("Code", { exact: true });
+	await field.fill("abcde-fghjk-mnpqr-stvwx");
+	await page.getByRole("button", { name: "Redeem" }).click();
+	await expect(page.getByText("Added 184 days.")).toBeVisible();
+	await expect(field).toHaveValue("");
+	await expect(page.getByText(/Nov 2, 2027|2 Nov 2027/)).toBeVisible();
+	const [call] = callsTo("/v1/redeem");
+	const body = JSON.parse(call?.body ?? "{}");
+	expect(body).toMatchObject({ number: NUMBER, code: "abcde-fghjk-mnpqr-stvwx" });
+	expect(body.altcha).toEqual(expect.any(String));
+});
+
+test("Monero's price waits for where the buyer lives, then shows the XMR", async ({ page }) => {
+	await fromApp(page);
+	await months(page, 12).check();
+	const price = page.getByRole("button", { name: "See the price" });
+	await expect(price).toBeDisabled();
+	await page.getByLabel("Country").selectOption({ label: "Germany" });
+	await expect(page.getByLabel("Province or territory")).toBeHidden();
+	services.moneroQuote = () => ({
+		code: 200,
+		body: { amount: 2400, tax: 456, total: 2856, currency: "usd", rate: 375.42, xmr: "0.0761" },
+	});
+	await price.click();
+	await expect(page.getByText("$28.56 with tax, about 0.0761 XMR at today's rate.")).toBeVisible();
+	// The address to pay comes with the price, so what's sent matches it.
+	await expect(page.getByText("Send at least 0.0761 XMR to:")).toBeVisible();
+	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeVisible();
+	const body = JSON.parse(callsTo("/v1/monero/quote")[0]?.body ?? "{}");
+	expect(body).toMatchObject({ months: 12, country: "DE" });
+	expect(body).not.toHaveProperty("province");
+	expect(body).not.toHaveProperty("number");
+	// The email names the order and the quote, and asks for the transaction ID.
+	await expect(page.getByRole("link", { name: "support@bramble.sh" })).toHaveAttribute(
+		"href",
+		`mailto:support@bramble.sh?subject=${encodeURIComponent("Monero order")}&body=${encodeURIComponent("12 months, Germany\nQuoted: $28.56, about 0.0761 XMR\nTransaction ID: ")}`,
+	);
+	// Another answer takes the old price, and the address with it, away.
+	await months(page, 6).check();
+	await expect(page.getByText(/with tax, about/)).toBeHidden();
+	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeHidden();
+});
+
+test("in Canada, Monero's price needs the province too", async ({ page }) => {
+	await fromApp(page);
 	await page.getByLabel("Country").selectOption({ label: "Canada" });
-	const go = pay(page);
-	await expect(go).toBeDisabled();
+	const price = page.getByRole("button", { name: "See the price" });
+	await expect(price).toBeDisabled();
 	await page.getByLabel("Province or territory").selectOption({ label: "Ontario" });
-	await go.click();
-	await expect(page.getByText("BTCPay test invoice")).toBeVisible();
-	expect(JSON.parse(callsTo("/v1/checkout")[0]?.body ?? "{}")).toMatchObject({
-		method: "monero",
+	await price.click();
+	await expect(page.getByText(/with tax/)).toBeVisible();
+	expect(JSON.parse(callsTo("/v1/monero/quote")[0]?.body ?? "{}")).toMatchObject({
+		months: 6,
 		country: "CA",
 		province: "ON",
 	});
-});
-
-test("going back to a card drops the question, and a card never asks it", async ({ page }) => {
-	await fromApp(page);
-	await coin(page, "Bitcoin").check();
-	await expect(page.getByLabel("Country")).toBeVisible();
-	await expect(page.getByText("A Bitcoin or Monero payment can't be refunded.")).toBeVisible();
-	await card(page).check();
-	await expect(page.getByLabel("Country")).toBeHidden();
-	await payByCard(page);
-	await expect(page.getByText("Stripe test checkout")).toBeVisible();
-	expect(JSON.parse(callsTo("/v1/checkout")[0]?.body ?? "{}")).not.toHaveProperty("country");
-});
-
-test("a card is picked to start with, and its checkout asks for a card", async ({ page }) => {
-	await fromApp(page);
-	await payByCard(page);
-	await expect(page.getByText("Stripe test checkout")).toBeVisible();
-	expect(JSON.parse(callsTo("/v1/checkout")[0]?.body ?? "{}")).toMatchObject({ method: "card" });
-});
-
-test("where crypto isn't offered, the page says so and Pay works again", async ({ page }) => {
-	services.checkout = () => ({ code: 404, body: { error: "method_unavailable" } });
-	await fromApp(page);
-	await coin(page, "Monero").check();
-	await page.getByLabel("Country").selectOption({ label: "Germany" });
-	const go = pay(page);
-	await go.click();
-	await expect(
-		page.getByText(/Paying with Bitcoin or Monero isn't available right now/),
-	).toBeVisible();
-	await expect(go).toBeEnabled();
-	await expect(go).not.toHaveAttribute("aria-busy");
-	await card(page).check();
-	await expect(pay(page)).toBeEnabled();
-});
-
-test("back from a crypto payment, the page says the time lands once it confirms", async ({
-	page,
-}) => {
-	await page.clock.install();
-	await page.addInitScript(
-		([number, paidThrough]) => {
-			sessionStorage.setItem("bramble.account", number);
-			sessionStorage.setItem("bramble.paidThrough", paidThrough);
-		},
-		[NUMBER, String(PAID.paidThrough)],
+	await expect(page.getByRole("link", { name: "support@bramble.sh" })).toHaveAttribute(
+		"href",
+		/body=6%20months%2C%20Canada%2C%20Ontario%0A/,
 	);
-	// The payment is seen, but its time hasn't landed yet.
-	services.status = () => ({ code: 200, body: PAID });
-	await page.goto("/account/paid?via=crypto");
-	await page.clock.runFor(35_000);
-	await expect(page.getByText(/Your account will update within an hour/)).toBeVisible();
-	await expect(page.getByText(NUMBER, { exact: true })).toBeVisible();
+});
+
+test("without a rate, Monero's price is in dollars, with no address to pay", async ({ page }) => {
+	services.moneroQuote = () => ({
+		code: 200,
+		body: { amount: 1200, tax: 0, total: 1200, currency: "usd", rate: null, xmr: null },
+	});
+	await fromApp(page);
+	await page.getByLabel("Country").selectOption({ label: "Germany" });
+	await page.getByRole("button", { name: "See the price" }).click();
+	await expect(
+		page.getByText(
+			"$12.00 with tax. Today's Monero rate isn't available right now: try again shortly.",
+		),
+	).toBeVisible();
+	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeHidden();
+});
+
+test("the orders address is a Monero address, and its QR code says the same", async ({ page }) => {
+	// A main address starts with 4, a subaddress with 8; both are 95 characters of base58.
+	expect(MONERO_ORDERS_ADDRESS).toMatch(/^[48][1-9A-HJ-NP-Za-km-z]{94}$/);
+	services.moneroQuote = () => ({
+		code: 200,
+		body: { amount: 1200, tax: 0, total: 1200, currency: "usd", rate: 375.42, xmr: "0.0320" },
+	});
+	await fromApp(page);
+	await page.getByLabel("Country").selectOption({ label: "Germany" });
+	await page.getByRole("button", { name: "See the price" }).click();
+	const qr = page.getByRole("img", { name: "QR code of the address" });
+	await expect(qr).toBeVisible();
+	const svg = await (await page.request.get(String(await qr.getAttribute("src")))).text();
+	expect(svg).toMatch(/^<svg /);
+});
+
+test("a code that's unknown or used says so, and Redeem works again", async ({ page }) => {
+	services.redeem = () => ({ code: 404, body: { error: "code_unknown" } });
+	await fromApp(page);
+	await page.getByLabel("Code", { exact: true }).fill("ABCDE-FGHJK-MNPQR-STVWX");
+	const redeem = page.getByRole("button", { name: "Redeem" });
+	await redeem.click();
+	await expect(page.getByText("That code isn't recognized, or it was used already.")).toBeVisible();
+	await expect(redeem).toBeEnabled();
+	await expect(page.getByText(/^Added/)).toBeHidden();
+});
+
+test("an empty code asks billing nothing", async ({ page }) => {
+	await fromApp(page);
+	await page.getByRole("button", { name: "Redeem" }).click();
+	expect(callsTo("/v1/redeem")).toHaveLength(0);
 });

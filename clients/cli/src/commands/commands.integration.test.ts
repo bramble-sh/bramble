@@ -18,6 +18,9 @@ import {
 } from "@core/sync/mailbox";
 import { accountKeyOf, parseAccountNumber } from "@core/sync/mailbox/protocol";
 import { syncKeyFor } from "@core/sync/sync-keys";
+import { bytesToBase64 } from "@core/util/bytes";
+import { normalizeRecoveryCode } from "@core/vault/recovery-code";
+import { decodeVaultBlob, findRecoverySlots, verifierPrefix } from "@core/vault-format";
 import type { VaultCrypto } from "@core/wasm";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type Host, setHost } from "../host";
@@ -461,7 +464,7 @@ describe("config", () => {
 			expect(await storage.getMeta("cli.language")).toBe(stored);
 		}
 		await expect(run("config", { key: "language", value: "ja" })).rejects.toThrow(
-			'There\'s no language called "ja". Languages: auto, en, de, es, fr, pt-BR, it, ko, bn.',
+			'There\'s no language called "ja". Languages: auto, en, de, es, fr, pt-BR, it, ko, bn, ru, zh-Hans, ar, fa, he.',
 		);
 		// Edited by hand to something it doesn't take: read as auto, not obeyed.
 		await storage.setMeta("cli.language", "klingon");
@@ -473,7 +476,7 @@ describe("config", () => {
 		const { text } = await runCommand("config", {}, ctx());
 		expect(text.split("\n")).toEqual([
 			"idle-lock  15 minutes  How long an unlocked vault stays open with nothing asked of it (1 to 1440)",
-			"language   auto        The language bramble speaks; auto follows the terminal's (auto, en, de, es, fr, pt-BR, it, ko, bn)",
+			"language   auto        The language bramble speaks; auto follows the terminal's (auto, en, de, es, fr, pt-BR, it, ko, bn, ru, zh-Hans, ar, fa, he)",
 		]);
 	});
 });
@@ -665,6 +668,156 @@ describe("import and export", () => {
 		};
 		expect(call.password).toBe("fp");
 		expect(call.entries[0]?.strings.some((f) => f.value === "secret")).toBe(true);
+	});
+});
+
+describe("vault create --import", () => {
+	const FIXTURES = `${process.cwd()}/../extension/src/fixtures/imports`;
+	const proton = "/in/Proton Pass_export.zip";
+	afterEach(() => setHost(undefined));
+
+	/** Whether `code` opens the vault `id` holds: its emergency-code slot's verifier, as the apps'
+	 * verifyRecoveryCode checks one. */
+	async function codeOpens(storage: { vaults: Map<string, Uint8Array> }, id: string, code: string) {
+		const blob = decodeVaultBlob(storage.vaults.get(id) as Uint8Array);
+		const [slot] = findRecoverySlots(blob);
+		if (!slot) return { opens: false, salt: "" };
+		const opens = await crypto.verifyPasswordSlot({
+			password: normalizeRecoveryCode(code),
+			saltB64: bytesToBase64(slot.salt),
+			slotIdB64: bytesToBase64(slot.slotId),
+			verifierB64: bytesToBase64(slot.verifier),
+			magicVersion: verifierPrefix(),
+		});
+		return { opens, salt: bytesToBase64(slot.salt) };
+	}
+
+	it("makes a vault of each of an export's vaults, under one master password and one code", async () => {
+		fakeFiles(new Map([[proton, readFileSync(`${FIXTURES}/protonpass-vaults.zip`)]]));
+		const { run, storage } = setup(scriptedUi(), { password: PW });
+		const made = (await run("vault.create", { importFile: proton, from: "protonpass" })) as {
+			vaults: { vault: { id: string; name: string }; imported: number }[];
+			emergencyCode: string;
+			tag: string;
+			attachmentsNotKept: number;
+			vault: { name: string };
+		};
+		// The export's empty vault and its vault of trash make nothing.
+		expect(made.vaults.map((v) => [v.vault.name, v.imported])).toEqual([
+			["Personal", 1],
+			["Work", 1],
+			["家族", 1],
+			["Personal", 2],
+		]);
+		expect(made.attachmentsNotKept).toBe(3);
+		const salts = new Set<string>();
+		for (const { vault } of made.vaults) {
+			const { opens, salt } = await codeOpens(storage, vault.id, made.emergencyCode);
+			expect(opens).toBe(true);
+			salts.add(salt);
+		}
+		// One code, a slot of its own in each vault.
+		expect(salts.size).toBe(4);
+
+		// The last one made is selected and open, holding its own entries under the import's tag.
+		expect(await run("search", { query: `#${made.tag}` })).toMatchObject({
+			entries: [{ name: "Forum" }, { name: "Library" }],
+		});
+		const [personal, work] = made.vaults;
+		await run("unlock", { vault: work?.vault.id });
+		expect(await run("list")).toMatchObject({ entries: [{ name: "youtube.com" }] });
+		await run("unlock", { vault: personal?.vault.id });
+		expect(await run("list")).toMatchObject({ entries: [{ name: "Test" }] });
+	});
+
+	it("leaves out the vaults --skip-vault names, every one of a repeated name", async () => {
+		fakeFiles(new Map([[proton, readFileSync(`${FIXTURES}/protonpass-vaults.zip`)]]));
+		const { run } = setup(scriptedUi(), { password: PW });
+		await expect(
+			run("vault.create", { importFile: proton, from: "protonpass", skipVault: ["Shared"] }),
+		).rejects.toThrow(
+			"The export has no vault called Shared. Its vaults: Personal, Work, 家族, Personal.",
+		);
+		const made = await run("vault.create", {
+			importFile: proton,
+			from: "protonpass",
+			skipVault: ["personal", "家族"],
+		});
+		// One left: it keeps the export's name, and its files are the only ones counted.
+		expect(made).toMatchObject({
+			vaults: [{ vault: { name: "Work" }, imported: 1 }],
+			attachmentsNotKept: 1,
+		});
+		await expect(
+			run("vault.create", {
+				importFile: proton,
+				from: "protonpass",
+				skipVault: ["Personal", "Work", "家族"],
+			}),
+		).rejects.toThrow("Every vault in the export was left out, so nothing was created.");
+	});
+
+	it("asks a terminal which vaults to make, then the master password twice", async () => {
+		fakeFiles(new Map([[proton, readFileSync(`${FIXTURES}/protonpass-vaults.zip`)]]));
+		const ui = scriptedUi(["Proton Pass", "n", "y", "n", "y", "n", PW, PW]);
+		const { run } = setup(ui);
+		const made = await run("vault.create", { importFile: proton }, { ui });
+		expect(made).toMatchObject({
+			from: "proton-pass",
+			vaults: [
+				{ vault: { name: "Personal" }, imported: 1 },
+				{ vault: { name: "家族" }, imported: 1 },
+			],
+		});
+		expect(ui.asked).toEqual([
+			"Which app is it from?",
+			"Make a vault of each? [y/N]",
+			"Make a vault of Personal (1 entry)? [y/N]",
+			"Make a vault of Work (1 entry)? [y/N]",
+			"Make a vault of 家族 (1 entry)? [y/N]",
+			"Make a vault of Personal (2 entries)? [y/N]",
+			"New master password:",
+			"Type it again:",
+		]);
+		expect(ui.said[0]).toBe(
+			"Tip: run this directly with `bramble vault create --import '/in/Proton Pass_export.zip' --from proton-pass`",
+		);
+		expect(ui.said[1]).toBe(
+			"This export has 4 vaults:\n  Personal  1 entry\n  Work  1 entry\n  家族  1 entry\n  Personal  2 entries",
+		);
+	});
+
+	it("names a vault from an export without vaults by --name, and refuses --name for several", async () => {
+		const bw = new TextEncoder().encode(
+			JSON.stringify({
+				encrypted: false,
+				items: [{ type: 1, name: "GitHub", login: { uris: [{ uri: "https://github.com" }] } }],
+			}),
+		);
+		fakeFiles(
+			new Map([
+				["/in/bw.json", bw],
+				[proton, readFileSync(`${FIXTURES}/protonpass-vaults.zip`)],
+			]),
+		);
+		const { run } = setup(scriptedUi(), { password: PW });
+		await expect(run("vault.create", { importFile: "/in/bw.json" })).rejects.toThrow(
+			"`bramble vault create --import <file> --from <app>`",
+		);
+		const made = await run("vault.create", {
+			importFile: "/in/bw.json",
+			from: "bitwarden",
+			name: "Moved",
+		});
+		expect(made).toMatchObject({ vault: { name: "Moved" }, vaults: [{ imported: 1 }] });
+		await expect(
+			run("vault.create", { importFile: proton, from: "protonpass", name: "One" }),
+		).rejects.toThrow(
+			"This export has 4 vaults, each named as it is in the export: leave out --name.",
+		);
+		await expect(
+			run("vault.create", { importFile: "/in/backup.bramble", from: "bramble" }),
+		).rejects.toThrow("bramble vault create --backup-file /in/backup.bramble");
 	});
 });
 

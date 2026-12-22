@@ -19,15 +19,15 @@ export function DefaultManagerCard({
 				size="none"
 				onClick={onDismiss}
 				aria-label={t`Dismiss`}
-				className="absolute top-1.5 right-1.5 p-1.5 text-muted-foreground"
+				className="absolute top-1.5 inset-e-1.5 p-1.5 text-muted-foreground"
 			>
 				<X className="w-3.5 h-3.5" />
 			</Button>
-			<p className="flex items-center gap-1.5 pr-6 text-sm">
+			<p className="flex items-center gap-1.5 pe-6 text-sm">
 				<BadgeCheck className="w-4 h-4 shrink-0 text-primary" />
 				<Trans>Make Bramble your default password manager</Trans>
 			</p>
-			<p className="pr-6 text-xs text-muted-foreground">
+			<p className="pe-6 text-xs text-muted-foreground">
 				<Trans>Turns off the browser's built-in password manager</Trans>
 			</p>
 			<Button variant="primary" size="sm" onClick={onAccept}>

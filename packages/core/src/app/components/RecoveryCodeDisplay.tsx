@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, Copy, Download } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { usePlatform } from "../../context/PlatformContext";
 import { Button } from "./ui/button";
 import { Notice } from "./ui/notice";
@@ -9,6 +9,8 @@ interface RecoveryCodeDisplayProps {
 	code: string;
 	title?: string;
 	continueLabel?: string;
+	/** A line under the warning: what else the code opens. */
+	note?: ReactNode;
 	onContinue: () => void;
 }
 
@@ -21,6 +23,7 @@ export function RecoveryCodeDisplay({
 	code,
 	title,
 	continueLabel,
+	note,
 	onContinue,
 }: RecoveryCodeDisplayProps) {
 	const { t } = useLingui();
@@ -82,6 +85,7 @@ export function RecoveryCodeDisplay({
 					Save it somewhere safe and offline now. It's the only way back in if you're locked out.
 				</Trans>
 			</Notice>
+			{note && <p className="text-sm text-muted-foreground text-center">{note}</p>}
 
 			<div className="rounded-lg bg-input-background px-4 py-6 forced-colors:border">
 				{/* Wraps after a hyphen, never inside a group of five. */}

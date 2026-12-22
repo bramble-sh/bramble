@@ -67,7 +67,7 @@ export function VaultPicker() {
 									size="none"
 									fullWidth
 									onClick={() => void shell.openSetup()}
-									className="group flex gap-3 rounded-none border-b border-border px-2 py-2.5 text-left text-foreground hover:text-foreground hover:bg-muted"
+									className="group flex gap-3 rounded-none border-b border-border px-2 py-2.5 text-start text-foreground hover:text-foreground hover:bg-muted"
 								>
 									<span className="icon-sized flex-none w-[38px] h-[38px] rounded-full border border-dashed border-input-border text-muted-foreground flex items-center justify-center">
 										<Plus className="w-4 h-4" />
@@ -98,7 +98,7 @@ export function VaultPicker() {
 				{!deleting && (
 					<span
 						aria-hidden
-						className="ml-auto inline-flex items-center gap-3 pointer-coarse:hidden"
+						className="ms-auto inline-flex items-center gap-3 pointer-coarse:hidden"
 					>
 						<span className="inline-flex items-center gap-1.5">
 							<Kbd>↑</Kbd>

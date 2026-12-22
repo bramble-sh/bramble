@@ -93,7 +93,7 @@ export function QuickAccessShortcutRow() {
 						label={t`Toggle the Quick Access shortcut`}
 					/>
 				</div>
-				{error && <span className="text-xs text-destructive text-right">{error}</span>}
+				{error && <span className="text-xs text-destructive text-end">{error}</span>}
 			</div>
 		</Row>
 	);

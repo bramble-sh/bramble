@@ -68,6 +68,8 @@ export function ListSplitter({
 	const current = () => list.current?.getBoundingClientRect().width ?? bounds.now;
 	const resize = (width: number) =>
 		onResize(Math.round(Math.min(bounds.max, Math.max(LIST_MIN_WIDTH, width))));
+	// With the list on the right (a right-to-left language), moving left widens it.
+	const towardEntry = (el: HTMLElement) => (getComputedStyle(el).direction === "rtl" ? -1 : 1);
 	const stop = () => {
 		drag.current = null;
 		setDragging(false);
@@ -94,15 +96,18 @@ export function ListSplitter({
 				setDragging(true);
 			}}
 			onPointerMove={(e) => {
-				if (drag.current) resize(drag.current.width + e.clientX - drag.current.x);
+				if (drag.current) {
+					resize(drag.current.width + (e.clientX - drag.current.x) * towardEntry(e.currentTarget));
+				}
 			}}
 			onPointerUp={stop}
 			onPointerCancel={stop}
 			onDoubleClick={() => onResize(null)}
 			onKeyDown={(e) => {
 				const by = e.shiftKey ? STEP * 4 : STEP;
-				if (e.key === "ArrowLeft") resize(current() - by);
-				else if (e.key === "ArrowRight") resize(current() + by);
+				const step = by * towardEntry(e.currentTarget);
+				if (e.key === "ArrowLeft") resize(current() - step);
+				else if (e.key === "ArrowRight") resize(current() + step);
 				else if (e.key === "Home") resize(LIST_MIN_WIDTH);
 				else if (e.key === "End") resize(bounds.max);
 				else return;

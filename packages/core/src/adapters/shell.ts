@@ -57,7 +57,7 @@ export interface PopOutHandoff {
 
 /** Full-tab screens the options page can boot into, via `?screen=`. Default (omitted) is the vault
  * setup flow. "import-backup" is the import flow for a .bramble alone, which merges into the open
- * vault; "restore" adds a backup as a vault of its own. */
+ * vault; "restore" opens setup on its "Restore or import" tab, and "join" on its join tab. */
 export type OptionsScreen = "import" | "import-backup" | "restore" | "join";
 
 /** Who saves passwords in this browser. "locked": a policy or another extension holds the setting. */

@@ -29,7 +29,6 @@ test.afterEach(() => {
 
 const autoRenew = (page: Page) => page.getByRole("switch", { name: "Auto-renew" });
 const renewWithCard = (page: Page) => page.getByRole("checkbox", { name: "Renew automatically" });
-const card = (page: Page) => page.getByRole("radio", { name: "Card" });
 const pay = (page: Page) => page.getByRole("button", { name: /^Pay/ });
 const callsTo = (path: string) => services.calls.filter((c) => new URL(c.url).pathname === path);
 const bodyOf = (path: string) => JSON.parse(callsTo(path).at(-1)?.body ?? "{}");
@@ -82,20 +81,7 @@ test("with Renew automatically on, the purchase saves the card", async ({ page }
 	const body = bodyOf("/v1/checkout");
 	expect(body.renew).toBe(true);
 	expect(body.months).toBe(12);
-	expect(body.method).toBe("card");
 	expect(callsTo("/v1/renewal/start")).toEqual([]);
-});
-
-test("a coin hides it, and a card brings it back", async ({ page }) => {
-	await open(page);
-	await expect(renewWithCard(page)).toBeVisible();
-	await page.getByRole("radio", { name: "Bitcoin" }).check();
-	await expect(renewWithCard(page)).toBeHidden();
-	await page.getByRole("radio", { name: "Monero" }).check();
-	await expect(renewWithCard(page)).toBeHidden();
-	await card(page).check();
-	await expect(renewWithCard(page)).toBeVisible();
-	expect(callsTo("/v1/checkout")).toEqual([]);
 });
 
 test("on, it says when and for how much it renews, and the months can change", async ({ page }) => {

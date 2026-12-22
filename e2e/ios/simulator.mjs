@@ -105,8 +105,8 @@ export async function connectApp() {
 			return null;
 		},
 		shortCode() {
-			const input = [...document.querySelectorAll("input[readonly][aria-label='Short code']")].find((i) => i.offsetParent);
-			return input ? input.value : null;
+			const code = [...document.querySelectorAll("[role=textbox][aria-label='Short code']")].find((i) => i.offsetParent);
+			return code ? code.textContent : null;
 		},
 		text() { return document.body.innerText; },
 	}; true`;
@@ -124,7 +124,7 @@ export async function connectApp() {
 		throw new Error(`timed out waiting for ${what}; the app shows: ${(await call("text")).slice(0, 400)}`);
 	};
 	const clickWhenThere = async (re, timeoutMs) => until(`a button /${re}/`, () => call("click", re), timeoutMs);
-	return { call, until, clickWhenThere, close: () => ws.close() };
+	return { call, until, clickWhenThere, evaluate, close: () => ws.close() };
 }
 
 // --- the extension ---
@@ -146,7 +146,7 @@ export async function launchExtension(extension) {
 export async function shortCode(page) {
 	const field = page.getByRole("textbox", { name: "Short code" });
 	await field.waitFor();
-	return field.inputValue();
+	return field.textContent();
 }
 
 /** The full pairing code on an extension page's open invite, opening "Show full code" first. */

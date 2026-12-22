@@ -21,6 +21,7 @@ import {
 	parsePageFields,
 	resetDomScanForTest,
 	sectionOf,
+	usernameFieldFor,
 } from "./detection";
 import { identitySections } from "./identity-detect";
 import { isOnAccountCreationForm } from "./signup-detect";
@@ -104,6 +105,26 @@ describe("detectLoginFields — happy path", () => {
 		expect(username?.getAttribute("name")).toBe("user");
 		expect(password).toBeNull();
 	});
+
+	// Firefox and Chromium read a token list they won't parse as "" through the property; jsdom
+	// hands back the attribute, so the property is set to what they give.
+	it.each(["email username", "username email"])(
+		"takes a box whose autocomplete=%s no browser parses as the username",
+		(tokens) => {
+			loadHTML(`
+				<form>
+					<input type="text" name="login" placeholder="Email or member code" autocomplete="${tokens}" />
+					<input type="password" name="password" />
+				</form>
+			`);
+			const box = document.querySelector<HTMLInputElement>('input[name="login"]');
+			const password = document.querySelector<HTMLInputElement>('input[name="password"]');
+			if (!box || !password) throw new Error("form not built");
+			Object.defineProperty(box, "autocomplete", { get: () => "" });
+			expect(detectLoginFields().username).toBe(box);
+			expect(usernameFieldFor(password)).toBe(box);
+		},
+	);
 });
 
 describe("detectLoginFields — skips noise", () => {

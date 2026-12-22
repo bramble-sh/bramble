@@ -58,7 +58,7 @@ export function AddDropdown({ onCreate, first = false }: AddDropdownProps) {
 					aria-label={t`Add New`}
 					aria-expanded={isOpen}
 					// As tall as the search beside it. "New" is the visible word, in the accessible name too.
-					className="flex items-center gap-1 h-full pl-2.5 pr-3.5 py-1 pointer-coarse:py-2 text-sm font-semibold"
+					className="flex items-center gap-1 h-full ps-2.5 pe-3.5 py-1 pointer-coarse:py-2 text-sm font-semibold"
 				>
 					<Plus className="w-4 h-4" strokeWidth={2.4} />
 					<span>
@@ -72,7 +72,7 @@ export function AddDropdown({ onCreate, first = false }: AddDropdownProps) {
 				// as its button.
 				<div
 					ref={menuRef}
-					className={`absolute ${side} ${first ? "inset-x-0" : "right-0 w-[16rem]"} max-w-[calc(100vw_-_2rem)] rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50 text-left`}
+					className={`absolute ${side} ${first ? "inset-x-0" : "inset-e-0 w-[16rem]"} max-w-[calc(100vw_-_2rem)] rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50 text-start`}
 				>
 					{modes.map((mode) => {
 						const Icon = mode.icon;
@@ -82,7 +82,7 @@ export function AddDropdown({ onCreate, first = false }: AddDropdownProps) {
 								key={mode.type}
 								onClick={() => handleItemClick(mode.type)}
 								// Tighter under the first item's button, so it and its menu fit the popup together.
-								className={`w-full flex items-start gap-3 px-4 ${first ? "py-2" : "py-3"} hover:bg-muted transition-colors text-left rounded-lg focus-visible:-outline-offset-2`}
+								className={`w-full flex items-start gap-3 px-4 ${first ? "py-2" : "py-3"} hover:bg-muted transition-colors text-start rounded-lg focus-visible:-outline-offset-2`}
 							>
 								<div className="icon-sized flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 mt-0.5 shrink-0">
 									<Icon className="w-4 h-4 text-primary" />

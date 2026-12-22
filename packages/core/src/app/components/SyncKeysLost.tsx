@@ -57,7 +57,7 @@ export function SyncKeysLost({ vaultIds, onDone }: SyncKeysLostProps) {
 					<p>
 						<Trans>This device stops syncing these vaults, and keeps everything in them:</Trans>
 					</p>
-					<ul className="list-disc pl-5">
+					<ul className="list-disc ps-5">
 						{named.map((v) => (
 							<li key={v.id}>{v.name}</li>
 						))}

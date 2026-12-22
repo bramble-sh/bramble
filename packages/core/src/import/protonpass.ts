@@ -13,7 +13,7 @@ import {
 	summarize,
 	toCustomFields,
 } from "./shared";
-import type { ImportAttachment, ImportParserContext, ImportResult } from "./types";
+import type { ImportAttachment, ImportParserContext, ImportResult, SourceVault } from "./types";
 
 // Proton Pass export: a zip holding data.json with a `vaults` map. Schema lenient except `vaults`.
 // `content` is loose so the identity/unknown fold keeps unmodelled keys. State: 1 active, 2 trashed.
@@ -275,9 +275,16 @@ export async function parseProtonPass(
 	let ruledUrls = 0;
 	let neverUrls = 0;
 
+	const vaults: SourceVault[] = [];
 	for (const vault of Object.values(parsed.vaults)) {
 		// Proton organises by vault, which is the closest thing its export has to a tag.
 		const tags = normalizeTags([vault.name]);
+		const into: SourceVault = {
+			name: vault.name?.trim() || "Proton Pass",
+			items: [],
+			...(tags?.[0] && { tag: tags[0] }),
+		};
+		vaults.push(into);
 		for (const item of vault.items ?? []) {
 			if (item.state === STATE_TRASHED) continue;
 			const d = item.data ?? {};
@@ -372,6 +379,7 @@ export async function parseProtonPass(
 					entry = foldedNote(content, name, notes, tags, extra);
 			}
 			imported.push(entry);
+			into.items.push(entry);
 
 			for (const listed of item.files ?? []) {
 				const stored = typeof listed === "string" ? sanitize(listed) : "";
@@ -407,5 +415,5 @@ export async function parseProtonPass(
 	const systemic = systemicFailureWarning(tally, "export");
 	if (systemic) warnings.push(systemic);
 
-	return summarize(imported, 0, warnings, attachments);
+	return summarize(imported, 0, warnings, attachments, vaults);
 }

@@ -37,6 +37,7 @@ vi.mock("./lifecycle", () => ({
 }));
 
 const { picker } = await import("./picker");
+const { getPageFields, invalidatePageFields } = await import("./field-model");
 
 // jsdom has no layout; the shadow keyboard path scrolls its active row into view.
 Element.prototype.scrollIntoView = () => {};
@@ -227,6 +228,28 @@ describe("the browser's own dropdown", () => {
 		await frame();
 		expect(user.getAttribute("autocomplete")).toBe("off");
 		picker.remove();
+	});
+
+	it("is quieted without changing what the page says the field is", async () => {
+		// A library's card box: its name ends in "code", which rules a box out as a username, so only
+		// its autocomplete token says it is one. The pick re-reads the page; reading "off" there, it
+		// finds no username box and fills nothing.
+		document.body.innerHTML =
+			'<form><input id="card" name="barcode" autocomplete="username">' +
+			'<input id="pin" type="password" name="pin"></form>';
+		const card = document.getElementById("card") as HTMLInputElement;
+		stubRect(card, BOX);
+		invalidatePageFields();
+		expect(getPageFields().login.username).toBe(card);
+
+		picker.showMatches([MATCH], card);
+		await frame();
+		expect(card.getAttribute("autocomplete")).toBe("off");
+		invalidatePageFields();
+		expect(getPageFields().login.username).toBe(card);
+
+		picker.remove();
+		expect(card.getAttribute("autocomplete")).toBe("username");
 	});
 });
 

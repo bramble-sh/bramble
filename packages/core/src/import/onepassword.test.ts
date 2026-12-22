@@ -428,3 +428,110 @@ describe("parseOnePassword at scale", () => {
 		]);
 	});
 });
+
+describe("parseOnePassword vaults", () => {
+	const note = (title: string) => ({
+		categoryUuid: "003",
+		overview: { title },
+		details: { notesPlain: "x" },
+	});
+
+	it("says which vault each item was in, when there are several", () => {
+		const res = parseOnePassword(
+			pux({
+				accounts: [
+					{
+						attrs: { accountName: "Family", name: "Ama Owusu" },
+						vaults: [
+							{ attrs: { name: "Personal" }, items: [note("Diary"), note("Recipes")] },
+							{ attrs: { name: "Shared" }, items: [note("Wi-Fi")] },
+							{ attrs: { name: "Empty" }, items: [] },
+						],
+					},
+				],
+			}),
+		);
+		expect(res.vaults?.map((v) => [v.name, v.items.map((e) => e.name)])).toEqual([
+			["Personal", ["Diary", "Recipes"]],
+			["Shared", ["Wi-Fi"]],
+		]);
+		// The items the vaults hold are the ones imported, not copies.
+		for (const v of res.vaults ?? []) for (const e of v.items) expect(res.imported).toContain(e);
+	});
+
+	it("names two accounts' vaults of the same name by their accounts", () => {
+		const res = parseOnePassword(
+			pux({
+				accounts: [
+					{
+						attrs: { accountName: "Family" },
+						vaults: [{ attrs: { name: "Personal" }, items: [note("A")] }],
+					},
+					{
+						attrs: { accountName: "Acme" },
+						vaults: [{ attrs: { name: "Personal" }, items: [note("B")] }],
+					},
+				],
+			}),
+		);
+		expect(res.vaults?.map((v) => v.name)).toEqual(["Personal (Family)", "Personal (Acme)"]);
+	});
+
+	it("keeps the name two of one account's vaults share, in any script", () => {
+		const res = parseOnePassword(
+			pux({
+				accounts: [
+					{
+						attrs: { accountName: "Owusu Family" },
+						vaults: [
+							{ attrs: { name: "家族" }, items: [note("School")] },
+							{ attrs: { name: "家族" }, items: [note("Forum"), note("Library")] },
+						],
+					},
+				],
+			}),
+		);
+		expect(res.vaults?.map((v) => [v.name, v.items.map((e) => e.name)])).toEqual([
+			["家族", ["School"]],
+			["家族", ["Forum", "Library"]],
+		]);
+	});
+
+	it("calls a vault with no name 1Password", () => {
+		const res = parseOnePassword(
+			pux({
+				accounts: [
+					{ vaults: [{ items: [note("A")] }, { attrs: { name: " " }, items: [note("B")] }] },
+				],
+			}),
+		);
+		expect(res.vaults?.map((v) => v.name)).toEqual(["1Password", "1Password"]);
+	});
+
+	it("keeps a vault holding only archived items, archived as they were", () => {
+		const res = parseOnePassword(
+			pux({
+				accounts: [
+					{
+						vaults: [
+							{ attrs: { name: "Personal" }, items: [note("Diary")] },
+							{
+								attrs: { name: "Old" },
+								items: [{ ...note("Closed bank"), state: "archived", updatedAt: 1_700_000_000 }],
+							},
+						],
+					},
+				],
+			}),
+		);
+		expect(res.vaults?.map((v) => [v.name, v.items.map((e) => [e.name, e.archivedAt])])).toEqual([
+			["Personal", [["Diary", undefined]]],
+			["Old", [["Closed bank", 1_700_000_000_000]]],
+		]);
+	});
+
+	it("says nothing of vaults when everything was in one", () => {
+		const res = parseOnePassword(pux(items(note("A"), note("B"))));
+		expect(res.vaults).toBeUndefined();
+	});
+});

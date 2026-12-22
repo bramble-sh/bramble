@@ -1,0 +1,304 @@
+{
+	"extDescription": {
+		"message": "מנהל סיסמאות מוצפן, מקומי קודם. ללא מסד נתונים בענן.",
+		"description": "Chrome Web Store / extension description shown under the name."
+	},
+	"cmdLockVault": {
+		"message": "נעילת Bramble",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
+	},
+	"cmdFillLogin": {
+		"message": "מילוי פרטי כניסה",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts. Fills the saved login for the page."
+	},
+	"notNow": {
+		"message": "לא עכשיו",
+		"description": "Dismiss button on the save / passkey corner prompt."
+	},
+	"toggleShow": {
+		"message": "הצגה",
+		"description": "Reveal the captured password in the save-login card."
+	},
+	"toggleHide": {
+		"message": "הסתרה",
+		"description": "Hide the revealed password in the save-login card."
+	},
+	"menuUpdateExisting": {
+		"message": "עדכון פרטי כניסה קיימים",
+		"description": "Overflow-menu action on the save card: update one of the site's saved logins instead of saving a new one."
+	},
+	"menuNeverForSite": {
+		"message": "אף פעם לא באתר הזה",
+		"description": "Overflow-menu action: stop offering to save logins on this site."
+	},
+	"fieldUsername": {
+		"message": "שם משתמש",
+		"description": "Field label in the save-login card."
+	},
+	"fieldPassword": {
+		"message": "סיסמה",
+		"description": "Field label in the save-login card."
+	},
+	"fieldAccount": {
+		"message": "חשבון",
+		"description": "Field label showing the account name in the update / passkey card."
+	},
+	"saveNewLogin": {
+		"message": "שמירת פרטי כניסה חדשים",
+		"description": "Title of the card offering to save a newly captured login."
+	},
+	"actionSave": {
+		"message": "שמירה",
+		"description": "Primary button: save the captured login."
+	},
+	"actionUnlockAndSave": {
+		"message": "פתיחה ושמירה",
+		"description": "Primary button when the vault is locked: unlock, then save."
+	},
+	"updateExistingTitle": {
+		"message": "לעדכן פרטי כניסה קיימים?",
+		"description": "Card title when several saved logins could be updated."
+	},
+	"updateSavedTitle": {
+		"message": "לעדכן את פרטי הכניסה השמורים?",
+		"description": "Card title when one saved login could be updated."
+	},
+	"actionUpdate": {
+		"message": "עדכון",
+		"description": "Primary button: update the saved login with the new password."
+	},
+	"actionUnlockAndUpdate": {
+		"message": "פתיחה ועדכון",
+		"description": "Primary button when the vault is locked: unlock, then update."
+	},
+	"saveAsNew": {
+		"message": "שמירה כפריט חדש",
+		"description": "Secondary button: save as a separate login instead of updating."
+	},
+	"saveAsNewHint": {
+		"message": "שמירה כפרטי כניסה נפרדים במקום עדכון",
+		"description": "Tooltip for the 'Save as new' button."
+	},
+	"passkeySignInWhich": {
+		"message": "באיזה מפתח גישה להיכנס?",
+		"description": "Passkey card title when the site offers a choice of passkeys."
+	},
+	"passkeyUseTitle": {
+		"message": "להשתמש במפתח הגישה?",
+		"description": "Passkey card title when signing in with a single passkey."
+	},
+	"passkeyAddToTitle": {
+		"message": "להוסיף את מפתח הגישה הזה ל…",
+		"description": "Passkey card title: choose which saved login to attach a new passkey to."
+	},
+	"passkeyAddTitle": {
+		"message": "להוסיף מפתח גישה?",
+		"description": "Passkey card title when adding a passkey to an existing login."
+	},
+	"passkeySaveTitle": {
+		"message": "לשמור מפתח גישה?",
+		"description": "Passkey card title when saving a brand-new passkey."
+	},
+	"passkeyUnlockUseNote": {
+		"message": "יש לפתוח את Bramble כדי להשתמש במפתחות הגישה לאתר זה.",
+		"description": "Explains the locked passkey sign-in prompt."
+	},
+	"passkeyUnlockSaveNote": {
+		"message": "יש לפתוח את Bramble כדי לשמור מפתח גישה לאתר זה.",
+		"description": "Explains the locked passkey save prompt."
+	},
+	"passkeyRequestedBy": {
+		"message": "התבקש על ידי",
+		"description": "Label in the passkey card naming the site that asked, when it isn't the page the card is shown on (an embedded frame)."
+	},
+	"passkeyAddsTo": {
+		"message": "נוסף ל",
+		"description": "Label showing which login a new passkey will be attached to."
+	},
+	"passkeyCreateNewLogin": {
+		"message": "יצירת פרטי כניסה חדשים",
+		"description": "Option to attach the passkey to a brand-new login instead of an existing one."
+	},
+	"passkeyUse": {
+		"message": "שימוש במפתח גישה",
+		"description": "Primary button: sign in with the passkey."
+	},
+	"passkeyAdd": {
+		"message": "הוספת מפתח גישה",
+		"description": "Primary button: attach the passkey to a login."
+	},
+	"passkeySave": {
+		"message": "שמירת מפתח גישה",
+		"description": "Primary button: save the new passkey."
+	},
+	"passkeyUnlockUse": {
+		"message": "פתיחה ושימוש",
+		"description": "Primary button when locked: unlock, then sign in with the passkey."
+	},
+	"passkeyUnlockAdd": {
+		"message": "פתיחה והוספה",
+		"description": "Primary button when locked: unlock, then attach the passkey."
+	},
+	"vaultLocked": {
+		"message": "הכספת נעולה",
+		"description": "Autofill dropdown row shown when the vault is locked."
+	},
+	"vaultLockedUnlockHint": {
+		"message": "לחיצה לפתיחה בחלון",
+		"description": "Sub-text under 'Vault locked' in the autofill dropdown."
+	},
+	"newLoginTitle": {
+		"message": "פרטי כניסה חדשים",
+		"description": "Last row of the autofill dropdown under a site's saved logins. Opens Bramble's form to save another login for this site."
+	},
+	"suggestPasswordUse": {
+		"message": "שימוש בסיסמה המוצעת",
+		"description": "Sub-text under the generated password in the autofill dropdown; the row fills a strong password on signup forms."
+	},
+	"suggestPasswordRegenerate": {
+		"message": "יצירת סיסמה אחרת",
+		"description": "Accessible label for the regenerate button on the suggested-password row."
+	},
+	"cardUseKeyboard": {
+		"message": "יש להשתמש ב-Tab וב-Enter בדף הזה",
+		"description": "Shown on the save or passkey card when a click was refused because the browser could not confirm the card is fully visible (something on the page covers or filters it). Tabbing to a button and pressing Enter still works."
+	},
+	"pickerUseKeyboard": {
+		"message": "יש להשתמש ב-↓ וב-Enter כדי למלא בדף הזה",
+		"description": "Shown in the autofill dropdown when a click was refused because the browser could not confirm the list is fully visible (something on the page covers or filters it). The arrow-key and Enter path still works."
+	},
+	"aliasUse": {
+		"message": "שימוש בכינוי דוא״ל חדש",
+		"description": "Sub-text on the email-alias row in the autofill dropdown; the row creates a fresh forwarding address at the user's alias provider and fills it into a signup form."
+	},
+	"aliasTitle": {
+		"message": "כינוי דוא״ל",
+		"description": "Title of the email-alias row in the autofill dropdown."
+	},
+	"aliasWorking": {
+		"message": "יצירת כינוי...",
+		"description": "Shown on the email-alias row while the request to the alias provider is in flight."
+	},
+	"aliasFailed": {
+		"message": "לא ניתן ליצור כינוי",
+		"description": "Shown on the email-alias row when the alias provider rejected the request. The provider's own explanation is shown beneath as plain text."
+	},
+	"aliasRetry": {
+		"message": "ניסיון נוסף",
+		"description": "Accessible label for the retry button on a failed email-alias row."
+	},
+	"cardUsedHere": {
+		"message": "בשימוש כאן",
+		"description": "Badge on the autofill dropdown row for the card already filled elsewhere on this page (a hosted-fields checkout asks once per frame)."
+	},
+	"autofillOpenMenu": {
+		"message": "Bramble: מילוי מהכספת",
+		"description": "Accessible name for Bramble's autofill list on a page."
+	},
+	"autofillShowMenu": {
+		"message": "Bramble: הצגת תפריט המילוי האוטומטי",
+		"description": "Accessible name for the Bramble icon inside a field. A click opens the autofill menu; it never fills."
+	},
+	"savedLogin": {
+		"message": "פרטי כניסה שמורים",
+		"description": "Primary label for an entry with no name and no username, e.g. from an import."
+	},
+	"menuMore": {
+		"message": "יש להמשיך להקליד כדי לצמצם את הרשימה",
+		"description": "Note at the end of the picker when only the first 50 matches are rendered."
+	},
+	"openEntryDetails": {
+		"message": "פתיחה ב-Bramble",
+		"description": "Row action that opens the entry's details in a Bramble window."
+	},
+	"usedHere": {
+		"message": "בשימוש כאן",
+		"description": "Badge on the picker row for the card or login already used on this site. A card carry is per tab; a login carry is per registrable domain."
+	},
+	"hintLogins": {
+		"message": "פרטי כניסה שמורים לאתר זה",
+		"description": "One-time hint beside the in-field Bramble mark when the site has saved logins."
+	},
+	"hintLocked": {
+		"message": "נעול: יש להקיש לפתיחה ולמילוי",
+		"description": "One-time hint beside the in-field Bramble mark while the vault is locked."
+	},
+	"hintCards": {
+		"message": "כרטיסים שמורים לתשלום",
+		"description": "One-time hint beside the in-field Bramble mark on a payment form."
+	},
+	"hintOtp": {
+		"message": "קודים חד-פעמיים שמורים",
+		"description": "One-time hint beside the in-field Bramble mark on a one-time-code field."
+	},
+	"hintGeneratedPassword": {
+		"message": "סיסמה חזקה מוכנה",
+		"description": "One-time hint beside the in-field Bramble mark on a signup password field."
+	},
+	"hintAlias": {
+		"message": "יצירת כינוי דוא״ל",
+		"description": "One-time hint beside the in-field Bramble mark on a signup email field."
+	},
+	"hudFillRefused": {
+		"message": "לא ניתן למלא",
+		"description": "HUD shown when a keyboard pick cannot fill, such as when the vault is locked or the site no longer matches."
+	},
+	"hintIdentities": {
+		"message": "זהויות שמורות",
+		"description": "One-time hint beside the in-field Bramble mark on a form asking for a name, an address or other personal details."
+	},
+	"identityFills": {
+		"message": "מילוי $LIST$",
+		"description": "Last line of the identity menu: which kinds of detail a pick sends to the page. LIST is a list like \"name, email and address\".",
+		"placeholders": {
+			"list": {
+				"content": "$1",
+				"example": "name, email and address"
+			}
+		}
+	},
+	"identityPartName": {
+		"message": "שם",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartEmail": {
+		"message": "דוא״ל",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartPhone": {
+		"message": "טלפון",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartCompany": {
+		"message": "חברה",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartAddress": {
+		"message": "כתובת",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartBirthday": {
+		"message": "תאריך לידה",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityNotFilledOne": {
+		"message": "השדה $FIELD$ לא מולא",
+		"description": "Second line of the chip after an identity pick when one field couldn't be filled. FIELD is the field's own label on the page, like \"Province\".",
+		"placeholders": {
+			"field": {
+				"content": "$1",
+				"example": "Province"
+			}
+		}
+	},
+	"identityNotFilledMany": {
+		"message": "$COUNT$ שדות לא מולאו",
+		"description": "Second line of the chip after an identity pick when several fields couldn't be filled.",
+		"placeholders": {
+			"count": {
+				"content": "$1",
+				"example": "2"
+			}
+		}
+	}
+}

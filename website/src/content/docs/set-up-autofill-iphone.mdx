@@ -31,6 +31,7 @@ keywords:
   - Save to Bramble?
   - Show all items
   - Unlock Vault
+  - asks to unlock every time
   - AutoFill not working iPhone
   - Bramble not in AutoFill list
   - This vault has no master password, or it hasn't synced
@@ -89,7 +90,7 @@ On iOS 18 and later, Bramble fills the current code from a login's **Authenticat
 
 ## Passkeys
 
-On iOS 17 and later, when a site offers to create a passkey, you can save it in Bramble. When you sign in, iOS offers Bramble's passkey for that site. If you have several, Bramble asks **Choose a passkey**.
+On iOS 17 and later, when a site offers to create a passkey, you can save it in Bramble. When you sign in, iOS offers Bramble's passkey for that site. If you have several, Bramble asks **Choose a passkey**.<Since commit="2bedfbc1" on="ios"> If the sign-in page also asks for a passkey, Bramble lists the site's logins beside its passkeys. Picking a login fills it, and doesn't ask again while AutoFill is unlocked. Picking a passkey there asks you to unlock first.</Since>
 
 ## Keep AutoFill up to date
 

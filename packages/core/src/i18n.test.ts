@@ -45,4 +45,13 @@ describe("the page language", () => {
 		await activateLocale("de");
 		expect(document.documentElement.lang).toBe("de");
 	});
+
+	it("runs right to left in Arabic, Persian and Hebrew, and back to left to right after", async () => {
+		for (const locale of ["ar", "fa", "he"] as const) {
+			await activateLocale(locale);
+			expect(document.documentElement.dir).toBe("rtl");
+		}
+		await activateLocale("zh-Hans");
+		expect(document.documentElement.dir).toBe("ltr");
+	});
 });

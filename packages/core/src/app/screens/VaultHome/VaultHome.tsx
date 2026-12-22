@@ -260,7 +260,10 @@ export function VaultHome({
 	const large = useTextLarge();
 	const mainRef = useRef<HTMLElement>(null);
 	const rowsRef = useRef<HTMLDivElement>(null);
+	const headerRef = useRef<HTMLDivElement>(null);
+	const statusRef = useRef<HTMLElement>(null);
 	const [scrollMargin, setScrollMargin] = useState(0);
+	const [statusPinned, setStatusPinned] = useState(true);
 	const hasRows = filtered.length > 0;
 	useLayoutEffect(() => {
 		const main = mainRef.current;
@@ -270,17 +273,32 @@ export function VaultHome({
 			setScrollMargin(0);
 			return;
 		}
-		const measure = () =>
+		const measure = () => {
 			setScrollMargin(
 				Math.round(
 					rows.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop,
 				),
 			);
+			const header = headerRef.current?.offsetHeight ?? 0;
+			const status = statusRef.current?.offsetHeight ?? 0;
+			// The status bar stays in view while the rows keep half the screen. Past that (the largest
+			// sizes on a small screen) the two bars would leave no room for a whole row, so it waits
+			// at the end of the list.
+			const pinned = header + status <= main.clientHeight / 2;
+			setStatusPinned(pinned);
+			// A row Tab brings into view stops clear of what is pinned over the rows, not under it.
+			main.style.scrollPaddingTop = `${header}px`;
+			main.style.scrollPaddingBottom = `${pinned ? status : 0}px`;
+		};
 		measure();
 		// Anything above the rows that changes height moves them (the overview folding, a card).
 		const observer = new ResizeObserver(measure);
 		for (const child of main.children) observer.observe(child);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			main.style.scrollPaddingTop = "";
+			main.style.scrollPaddingBottom = "";
+		};
 	}, [large, hasRows]);
 	const rowVirtualizer = useVirtualizer({
 		count: filtered.length,
@@ -339,7 +357,10 @@ export function VaultHome({
 		>
 			{/* Stays in view while the screen scrolls as one (large text), with the selection
 			    actions in it. */}
-			<div className="shrink-0 px-4 pt-1.5 text-large:sticky text-large:top-0 text-large:z-20 text-large:bg-background">
+			<div
+				ref={headerRef}
+				className="shrink-0 px-4 pt-1.5 text-large:sticky text-large:top-0 text-large:z-20 text-large:bg-background"
+			>
 				<VaultSearchBar
 					search={search}
 					onChange={onSearchChange}
@@ -407,7 +428,7 @@ export function VaultHome({
 									// has-[[data-menu-open]]:z-10 lifts the row whose dropdown is open above the
 									// rows below it. Each row is transform-positioned (its own stacking
 									// context), so a z-index inside the row can't clear its neighbours.
-									className="list-row absolute top-0 left-0 w-full has-[[data-menu-open]]:z-10"
+									className="list-row absolute top-0 inset-s-0 w-full has-[[data-menu-open]]:z-10"
 									style={{ transform: `translateY(${row.start - scrollMargin}px)` }}
 								>
 									<EntryRow
@@ -469,6 +490,8 @@ export function VaultHome({
 			    the card would push the selection bar's targets around under the cursor. */}
 			{!selectMode && nudge && <div className="shrink-0 px-4 pb-3">{nudge}</div>}
 			<StatusBar
+				ref={statusRef}
+				pinned={statusPinned}
 				count={filtered.length}
 				atRisk={atRisk}
 				showingAtRisk={showingAtRisk}

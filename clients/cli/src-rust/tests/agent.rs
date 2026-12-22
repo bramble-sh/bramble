@@ -46,9 +46,15 @@ impl Home {
 
     /// The same command, run by another copy of the program: an older build left running.
     fn command_from(&self, program: &Path, args: &[&str]) -> Command {
+        let mut c = self.plain_from(program, args);
+        c.arg("--json");
+        c
+    }
+
+    /// The command as a person or a pipe runs it, without `--json`.
+    fn plain_from(&self, program: &Path, args: &[&str]) -> Command {
         let mut c = Command::new(program);
         c.args(args)
-            .arg("--json")
             .current_dir(self.dir.path())
             .env("BRAMBLE_CLI_HOME", self.data())
             .env_remove("BRAMBLE_MASTER_PASSWORD")
@@ -91,6 +97,20 @@ impl Home {
             )
         });
         (out.status.code().unwrap_or(-1), value)
+    }
+
+    /// What a command prints into a pipe, byte for byte, without `--json`.
+    fn piped(&self, args: &[&str]) -> String {
+        let out = self
+            .plain_from(Path::new(env!("CARGO_BIN_EXE_bramble")), args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
     }
 
     /// Succeeds, or fails the test with the command's error.
@@ -215,6 +235,39 @@ fn a_vault_is_made_used_and_changed_without_a_terminal() {
     assert_eq!(h.ok(&["lock"])["vault"]["name"], "Personal");
 }
 
+/// A single value goes into a pipe as it is, with nothing after it, so `| pbcopy` copies the
+/// password and no newline with it. Lines of output keep their last newline, which tools that read
+/// lines expect.
+#[test]
+fn a_value_goes_into_a_pipe_with_no_newline_after_it() {
+    let h = Home::new();
+    h.ok(&["init", "--name", "Personal", "--master-password", PW]);
+    h.ok(&[
+        "add",
+        "login",
+        "GitHub",
+        "-u",
+        "me@example.com",
+        "-p",
+        "hunter2",
+        "--totp",
+        "JBSWY3DPEHPK3PXP",
+    ]);
+    assert_eq!(h.piped(&["get", "GitHub", "--password"]), "hunter2");
+    assert_eq!(h.piped(&["get", "GitHub", "-u"]), "me@example.com");
+    let code = h.piped(&["totp", "GitHub"]);
+    assert!(
+        code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()),
+        "{code:?}"
+    );
+    let generated = h.piped(&["generate"]);
+    assert!(
+        !generated.is_empty() && !generated.ends_with('\n'),
+        "{generated:?}"
+    );
+    assert!(h.piped(&["ls"]).ends_with("\n"));
+}
+
 #[test]
 fn a_locked_vault_opens_with_the_password_from_a_flag_stdin_or_the_environment() {
     let h = Home::new();
@@ -323,6 +376,56 @@ fn a_vault_is_created_from_a_backup_file_named_relative_to_the_working_directory
         h.ok(&["get", "kept", "--notes"])["value"],
         "from the backup"
     );
+}
+
+#[test]
+fn an_export_with_several_vaults_makes_one_of_each_under_one_code() {
+    let h = Home::new();
+    let export = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../extension/src/fixtures/imports/protonpass-vaults.zip");
+    std::fs::copy(&export, h.dir.path().join("Proton Pass export.zip")).unwrap();
+    let made = h.ok(&[
+        "vault",
+        "create",
+        "--import",
+        "Proton Pass export.zip",
+        "--from",
+        "proton-pass",
+        "--skip-vault",
+        "work",
+        "--master-password",
+        PW,
+    ]);
+    let names: Vec<_> = made["vaults"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| (v["vault"]["name"].clone(), v["imported"].clone()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            (Value::from("Personal"), Value::from(1)),
+            (Value::from("家族"), Value::from(1)),
+            (Value::from("Personal"), Value::from(2)),
+        ]
+    );
+    assert!(made["emergencyCode"].as_str().unwrap().len() > 10);
+    assert_eq!(made["attachmentsNotKept"], 2);
+    let listed = h.ok(&["vaults"]);
+    assert_eq!(listed["vaults"].as_array().unwrap().len(), 3);
+    assert_eq!(h.ok(&["get", "Library", "--username"])["value"], "amaowusu");
+    h.ok(&["unlock", "家族", "--master-password", PW]);
+    assert_eq!(
+        h.ok(&["get", "Kenji", "--username"])["value"],
+        "kenji.morimoto"
+    );
+    // A plain import of an export with files reads them too: the agent's JavaScript has a Blob.
+    let files = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../extension/src/fixtures/imports/protonpass-files.zip");
+    let imported = h.ok(&["import", files.to_str().unwrap(), "--from", "proton-pass"]);
+    assert_eq!(imported["imported"], 2);
+    assert_eq!(imported["attachmentsNotKept"], 2);
 }
 
 #[test]

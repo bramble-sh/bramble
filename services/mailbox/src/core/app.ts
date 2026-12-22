@@ -52,6 +52,9 @@ export interface AppDeps {
 	limitRequests?(address: string): Promise<boolean>;
 	/** Hosted only: an account's status by its number, or null for none. */
 	accounts?: { status(number: string): Promise<AccountStatusResponse | null> };
+	/** The header naming the requester's address, for the limits above: `cf-connecting-ip` on the
+	 * Worker, `x-forwarded-for` behind the Node server's reverse proxy (its first entry). */
+	addressHeader?: string;
 }
 
 export type Env = { Variables: { sigKey: string; contentSha256: string } };
@@ -81,10 +84,12 @@ export function createApp(deps: AppDeps) {
 			maxAge: 600,
 		}),
 	);
+	const addressOf = (c: Context<Env>) =>
+		(c.req.header(deps.addressHeader ?? "cf-connecting-ip") ?? "").split(",")[0]?.trim() ?? "";
 	const { limitRequests } = deps;
 	if (limitRequests) {
 		const perAddress = async (c: Context<Env>, next: Next) => {
-			if (!(await limitRequests(c.req.header("cf-connecting-ip") ?? ""))) {
+			if (!(await limitRequests(addressOf(c)))) {
 				throw new HttpError(429, "rate_limited");
 			}
 			await next();
@@ -96,7 +101,7 @@ export function createApp(deps: AppDeps) {
 	if (limitAddress) {
 		// Guessing account numbers costs a lookup each, so it is limited before one, by address.
 		app.use("/v1/*", async (c, next) => {
-			const address = c.req.header("cf-connecting-ip") ?? "";
+			const address = addressOf(c);
 			if (c.req.header(HEADERS.account) && !(await limitAddress(address))) {
 				throw new HttpError(429, "rate_limited");
 			}

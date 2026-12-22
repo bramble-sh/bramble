@@ -133,7 +133,7 @@ export function RotateSecretSection() {
 					<p className="text-xs text-muted-foreground">
 						<Trans>This can't be undone:</Trans>
 					</p>
-					<ul className="text-xs text-muted-foreground space-y-1.5 list-disc pl-5">
+					<ul className="text-xs text-muted-foreground space-y-1.5 list-disc ps-5">
 						<li>
 							<Trans>This device leaves sync. Pair your other devices again afterwards.</Trans>
 						</li>

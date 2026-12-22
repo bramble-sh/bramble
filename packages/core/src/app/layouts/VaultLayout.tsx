@@ -41,7 +41,7 @@ export function VaultLayout() {
 						? undefined
 						: ({ "--list-w": listWidthCss(listWidth) } as CSSProperties)
 				}
-				className="w-[var(--list-w,clamp(300px,45%,400px))] fold:w-[clamp(300px,var(--fold-x),calc(100%-360px))] shrink-0 min-h-0 flex flex-col border-r border-border"
+				className="w-[var(--list-w,clamp(300px,45%,400px))] fold:w-[clamp(300px,var(--fold-x),calc(100%-360px))] shrink-0 min-h-0 flex flex-col border-e border-border"
 			>
 				<AppHeader withBack={false} />
 				<VaultHomeRoute currentId={entryId} />

@@ -36,6 +36,8 @@ keywords:
   - Export a backup
   - Import a backup
   - Restore from backup
+  - Restore or import
+  - Bramble backup
   - merge a backup
   - That's a full vault backup
   - Back up now
@@ -115,7 +117,7 @@ An unchanged vault isn't uploaded again. Set up cloud backups on the desktop app
 Restoring adds the backup as a new vault. Nothing on your device is replaced. To add what's in a backup to the vault you have open instead, open **Settings → Backups** and choose **Import** next to **Import a backup**. Choose the file and enter the backup's master password. Entries you already have aren't added twice, and attachments come too.
 
 1. Get the .bramble file: one you saved, or one downloaded from your cloud storage.
-2. On a new device, choose **Restore from backup** when you set up Bramble. If you already have a vault, lock it, choose **Create another vault**, then the **Restore from backup** tab.
+2. <Since commit="ba7ed892">On a new device, choose **Restore or import** when you set up Bramble, then **Bramble backup**. If you already have a vault, lock it, choose **Create another vault**, then the **Restore or import** tab and **Bramble backup**.</Since><Until commit="ba7ed892">On a new device, choose **Restore from backup** when you set up Bramble. If you already have a vault, lock it, choose **Create another vault**, then the **Restore from backup** tab.</Until>
 3. Choose the file, enter the backup's master password, and choose **Restore vault**. If the backup is missing attachments its vault lists, Bramble says how many. An older backup may have them.
 
 <Callout type="note" title="Backups need a master password">

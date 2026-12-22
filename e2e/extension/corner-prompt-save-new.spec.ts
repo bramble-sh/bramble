@@ -180,17 +180,18 @@ test("a click on a card the page just relaid or slid under the cursor changes no
 		y: b.y + b.height / 2,
 	});
 
-	// The page's direction, inherited through the shadow boundary, swaps the buttons' places while
-	// the card's own box stays put.
+	// The page's font settings, inherited through the shadow boundary (the buttons' font is
+	// `inherit`), change the buttons' widths and so their places while the card's own box stays put.
 	const before = await cornerBox(page, '[data-tp-action="update"]');
 	await page.evaluate(() => {
-		(document.getElementById("bramble-corner-prompt") as HTMLElement).style.direction = "rtl";
+		(document.getElementById("bramble-corner-prompt") as HTMLElement).style.fontVariantCaps =
+			"all-small-caps";
 	});
 	await expect
 		.poll(async () => (await cornerBox(page, '[data-tp-action="update"]')).x)
 		.not.toBe(before.x);
-	const flipped = centre(await cornerBox(page, '[data-tp-action="update"]'));
-	await page.mouse.click(flipped.x, flipped.y);
+	const moved = centre(await cornerBox(page, '[data-tp-action="update"]'));
+	await page.mouse.click(moved.x, moved.y);
 	// The click is handled by now, and a taken one removes the card at once.
 	await expect(page.locator(PROMPT)).toHaveCount(1);
 

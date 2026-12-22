@@ -27,6 +27,8 @@ Bramble runs in:
 - Android: [Releases](https://github.com/bramble-sh/bramble/releases)
 - iOS: [App Store](https://apps.apple.com/us/app/bramble-password-manager/id6783071787)
 
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bramble-sh/bramble)
+
 ## Screenshots
 
 | <img src="docs/screenshots/main.png" width="260" alt="Your vault"><br>**Your vault** | <img src="docs/screenshots/login-view.png" width="260" alt="A login and its 2FA code"><br>**A login and its 2FA code** | <img src="docs/screenshots/generator.png" width="260" alt="Password generator"><br>**Password generator** |
@@ -88,7 +90,7 @@ Bramble is on macOS, Linux and Windows, built with Tauri, again, leveraging the 
 - **Emergency codes.** Every vault gets an emergency code at setup.
 - **TOTP / 2FA codes.** Paste an `otpauth://` URI or bare secret and Bramble generates the six-digit codes.
 - **Peer-to-peer sync.** Your vault syncs peer-to-peer over E2EE. Intelligent merging by field and overwrite protections baked in.
-- **Password breach checking.** Opt-in [Have I Been Pwned check using k-anonymity](https://haveibeenpwned.com/Passwords). 
+- **Password breach checking.** Opt-in [Have I Been Pwned check using k-anonymity](https://haveibeenpwned.com/Passwords).
 - **Auto-lock.** Locks after configured idle time.
 - **Import from the others.** Works with: 1Password (1Password 7 included), Bitwarden, Proton Pass, LastPass, Dashlane, Enpass, AliasVault, RoboForm, mSecure, KeePass (KDBX4 key files included), Firefox, Apple Passwords, or Google Password Manager.
 - **[Credential Exchange Protocol](https://bramble.sh/blog/credential-exchange).** Seamless data migration to (and from) Bramble.
@@ -149,7 +151,7 @@ Maintainers and contributors use LLMs to help write code, alongside code written
 
 ## Contributing
 
-Open source and contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md) and [code of conduct](CODE_OF_CONDUCT.md) before opening a PR. 
+Open source and contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md) and [code of conduct](CODE_OF_CONDUCT.md) before opening a PR.
 
 See what's planned on the [roadmap](https://github.com/orgs/bramble-sh/projects/1/views/2).
 

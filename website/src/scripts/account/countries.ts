@@ -1,5 +1,5 @@
-// Where a crypto buyer says they live, for tax: the account page asks, and guesses nothing from the
-// connection. Billing hands the country, and a province in Canada, to Stripe Tax.
+// Where a Monero buyer says they live, for the tax in the price: the account page asks, and guesses
+// nothing from the connection. Billing hands the country, and a province in Canada, to Stripe Tax.
 
 /** ISO 3166-1 alpha-2 codes; the browser names them. */
 const COUNTRY_CODES = (

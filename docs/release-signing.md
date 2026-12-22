@@ -455,12 +455,13 @@ desktop updater key, and worth remembering before treating them alike.
 
 ```sh
 pnpm run release ios 1.2.0           # from GitHub: dispatch, approve, done (see below)
+pnpm run release ios 1.2.0 --submit  # the same, then the listing and App Store submission
 pnpm run release ios 1.2.0 --local   # builds here: one touch to decrypt the key, then TestFlight
 ```
 
 `fastlane beta`, `fastlane metadata` and `fastlane subscriptions` all go through the same unlock, so
 each is one touch.
-App Store submission stays manual in App Store Connect either way.
+Without `--submit`, you attach the build and submit for review in App Store Connect by hand.
 
 ### Releasing from a runner
 
@@ -480,6 +481,22 @@ fixed rather than cutting a second version:
 
 ```sh
 gh workflow run ios-testflight.yml --ref 1.2.0-build214000000-ios -f build=214000000
+```
+
+**Submitting for review (`--submit`).** The script also dispatches a second run from the same tag,
+`metadata_only` + `submit` + the build number. The workflow's concurrency group queues it behind
+the build, and it asks for its own `ios-release` approval: approving it sends the version to
+Apple. It waits up to an hour for App Store Connect to finish processing the build and fails
+unless the build came out valid, then uploads the listing (release notes in every locale,
+description, keywords, screenshots), attaches the build and submits the version for review, set to
+**release as soon as Apple approves it**. Export compliance needs no answer: the app's Info.plist
+declares `ITSAppUsesNonExemptEncryption` false. If the build run failed, reject the submit run.
+It also fails, submitting nothing, while an earlier version is still in review; it never pulls
+that one back. Dispatching any other iOS run while it is queued cancels it (a concurrency group
+keeps one pending run), so dispatch it again by hand:
+
+```sh
+gh workflow run ios-testflight.yml --ref 1.2.0-build214000000-ios -f metadata_only=true -f submit=true -f build=214000000
 ```
 
 **What approving actually approves.** The job targets the `ios-release` environment, so it parks

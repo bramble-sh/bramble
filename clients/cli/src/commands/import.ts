@@ -65,18 +65,31 @@ export const importArgs = z.object({
 	similar: z.boolean().optional(),
 });
 type Args = z.infer<typeof importArgs>;
+/** What reading an export takes, for `import` and for `vault create --import`. */
+export type ExportFile = Pick<Args, "file" | "from" | "keyFile" | "filePassword">;
+export { FROM };
 
-async function which(ctx: Context, args: Args): Promise<From> {
+/** `line` starts the command that names the file, as `bramble import <file>`; `except` is an app
+ * that command doesn't take. */
+export async function which(
+	ctx: Context,
+	args: ExportFile,
+	line: (file: string) => string,
+	except?: From,
+): Promise<From> {
 	if (args.from) return args.from;
 	const named = BY_NAME.find(([pattern]) => pattern.test(args.file))?.[1];
 	if (named) return named;
+	const taken = (id: string) => id in CLI_NAMES && id !== except;
 	if (!ctx.ui.pickers) {
-		const names = Object.values(CLI_NAMES).join(", ");
-		throw new CliError(
-			msg`Say which app the file is from: \`bramble import <file> --from <app>\` (${names}).`,
-		);
+		const names = Object.entries(CLI_NAMES)
+			.filter(([id]) => taken(id))
+			.map(([, name]) => name)
+			.join(", ");
+		const usage = `${line("<file>")} --from <app>`;
+		throw new CliError(msg`Say which app the file is from: \`${usage}\` (${names}).`);
 	}
-	const choices = IMPORT_PROVIDERS.filter((p) => p.id in CLI_NAMES).map((p) => ({
+	const choices = IMPORT_PROVIDERS.filter((p) => taken(p.id)).map((p) => ({
 		label: p.label,
 		detail: p.blurb,
 		value: p.id,
@@ -86,15 +99,22 @@ async function which(ctx: Context, args: Args): Promise<From> {
 		choices,
 		"--from",
 	)) as From;
-	await tip(ctx, `bramble import ${shellWord(args.file)} --from ${CLI_NAMES[from]}`);
+	await tip(ctx, `${line(shellWord(args.file))} --from ${CLI_NAMES[from]}`);
 	return from;
 }
 
-async function filePassword(ctx: Context, args: Args, prompt: MessageDescriptor): Promise<string> {
+/** The name the command line gives an app. */
+export const cliName = (from: From) => CLI_NAMES[from];
+
+async function filePassword(
+	ctx: Context,
+	args: ExportFile,
+	prompt: MessageDescriptor,
+): Promise<string> {
 	return args.filePassword ?? (await ctx.ui.secret(ctx.i18n._(prompt), "--file-password"));
 }
 
-async function parse(ctx: Context, args: Args, from: From): Promise<ImportResult> {
+export async function parse(ctx: Context, args: ExportFile, from: From): Promise<ImportResult> {
 	const source = await openFile(args.file);
 	if (from === "bramble") {
 		const password = await filePassword(ctx, args, msg`Password for the .bramble file:`);
@@ -143,6 +163,54 @@ async function parse(ctx: Context, args: Args, from: From): Promise<ImportResult
 	return parseImport(from as ImportProvider, raw, context);
 }
 
+/** A file with nothing in it to import. */
+export function refuseEmpty(result: ImportResult): void {
+	if (result.imported.length > 0 || result.alreadyHere || result.attachments?.length) return;
+	const skipped = result.skipped;
+	throw new CliError(
+		skipped > 0
+			? msg`${plural(skipped, {
+					one: "This file held # item, but it didn't match a supported format.",
+					other: "This file held # items, but none matched a supported format.",
+				})}`
+			: msg`No importable items were found in this file.`,
+	);
+}
+
+/** What an import says after what it added: files and items it couldn't keep, and the parser's
+ * own warnings. */
+export function leftBehind(
+	i18n: I18n,
+	attachments: number,
+	unreadable: number,
+	warnings: string[],
+): string[] {
+	return [
+		...(attachments > 0
+			? [
+					i18n._(
+						msg`${plural(attachments, {
+							one: "# attachment wasn't kept: the command-line app doesn't store attachments yet. Import the file in the desktop app to keep it.",
+							other:
+								"# attachments weren't kept: the command-line app doesn't store attachments yet. Import the file in the desktop app to keep them.",
+						})}`,
+					),
+				]
+			: []),
+		...(unreadable > 0
+			? [
+					i18n._(
+						msg`${plural(unreadable, {
+							one: "# item in the file couldn't be opened.",
+							other: "# items in the file couldn't be opened.",
+						})}`,
+					),
+				]
+			: []),
+		...warnings,
+	];
+}
+
 /** How many of a type, as "3 logins". */
 function ofType(i18n: I18n, type: string, n: number): string {
 	switch (type) {
@@ -165,19 +233,9 @@ export async function importFile(ctx: Context, args: Args): Promise<Result> {
 	const t = (m: MessageDescriptor) => ctx.i18n._(m);
 	const vault = await openVault(ctx);
 	const vaultName = vault.name;
-	const from = await which(ctx, args);
+	const from = await which(ctx, args, (file) => `bramble import ${file}`);
 	const result = await parse(ctx, args, from);
-	if (result.imported.length === 0 && !result.alreadyHere && !result.attachments?.length) {
-		const skipped = result.skipped;
-		throw new CliError(
-			skipped > 0
-				? msg`${plural(skipped, {
-						one: "This file held # item, but it didn't match a supported format.",
-						other: "This file held # items, but none matched a supported format.",
-					})}`
-				: msg`No importable items were found in this file.`,
-		);
-	}
+	refuseEmpty(result);
 	const split = splitAlreadyImported(ctx.session.entries(), result.imported);
 	let similar = args.similar ?? false;
 	const lookAlike = split.likelyDuplicates.length;
@@ -238,28 +296,7 @@ export async function importFile(ctx: Context, args: Args): Promise<Result> {
 					),
 				]
 			: []),
-		...(attachments > 0
-			? [
-					t(
-						msg`${plural(attachments, {
-							one: "# attachment wasn't kept: the command-line app doesn't store attachments yet. Import the file in the desktop app to keep it.",
-							other:
-								"# attachments weren't kept: the command-line app doesn't store attachments yet. Import the file in the desktop app to keep them.",
-						})}`,
-					),
-				]
-			: []),
-		...(unreadable > 0
-			? [
-					t(
-						msg`${plural(unreadable, {
-							one: "# item in the file couldn't be opened.",
-							other: "# items in the file couldn't be opened.",
-						})}`,
-					),
-				]
-			: []),
-		...result.warnings,
+		...leftBehind(ctx.i18n, attachments, unreadable, result.warnings),
 	];
 	return {
 		data: {

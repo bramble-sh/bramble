@@ -529,7 +529,7 @@ export function Auth() {
 					variant="ghost"
 					size="none"
 					onClick={onPopOut}
-					className="absolute top-2.5 right-2.5 z-10 p-[7px] text-muted-foreground hover:text-foreground"
+					className="absolute top-2.5 inset-e-2.5 z-10 p-[7px] text-muted-foreground hover:text-foreground"
 					aria-label={t`Open in window`}
 					title={t`Open in window`}
 				>
@@ -569,7 +569,7 @@ export function Auth() {
 										disabled={busy}
 										aria-label={t`${titleText}, choose a different vault`}
 										title={t`Choose a different vault`}
-										className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted/60 py-0.5 pl-3.5 pr-2.5 transition-colors hover:bg-muted"
+										className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted/60 py-0.5 ps-3.5 pe-2.5 transition-colors hover:bg-muted"
 									>
 										<span data-testid="active-vault-label" className="truncate">
 											{titleText}
@@ -636,7 +636,7 @@ export function Auth() {
 											onClick={() => void handleOpenSetup("restore")}
 											disabled={busy}
 										>
-											{t`Restore a backup`}
+											{t`Restore or import`}
 										</Button>
 									</div>
 								</>
@@ -860,7 +860,7 @@ export function Auth() {
 						// Where there is a keyboard: Return unlocks.
 						<span
 							aria-hidden
-							className="ml-auto inline-flex items-center gap-1.5 pointer-coarse:hidden"
+							className="ms-auto inline-flex items-center gap-1.5 pointer-coarse:hidden"
 						>
 							<Kbd>↵</Kbd>
 							<Trans>Unlock</Trans>

@@ -33,7 +33,21 @@ export interface IdentityFieldMap {
 }
 
 /** The languages the app speaks: a country typed as a name in any of them is read as its code. */
-export const IMPORT_LANGS: readonly string[] = ["en", "de", "es", "fr", "pt-BR", "it", "ko", "bn"];
+export const IMPORT_LANGS: readonly string[] = [
+	"en",
+	"de",
+	"es",
+	"fr",
+	"pt-BR",
+	"it",
+	"ko",
+	"bn",
+	"ru",
+	"zh-Hans",
+	"ar",
+	"fa",
+	"he",
+];
 
 /** Titles written in capitals or lower case by an export, and how people write them. */
 const HONORIFICS: Readonly<Record<string, string>> = {

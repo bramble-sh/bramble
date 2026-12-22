@@ -7,7 +7,7 @@ import {
 	entryDataSchema,
 } from "../hooks/useVault";
 import { loginHosts } from "../vault/autofill-index";
-import type { ImportAttachment, ImportResult } from "./types";
+import type { ImportAttachment, ImportResult, SourceVault } from "./types";
 
 /** Raw key/value pairs collected by a parser before they become CustomFields. */
 export interface RawField {
@@ -54,9 +54,10 @@ export function summarize(
 	skipped: number,
 	warnings: string[],
 	attachments: ImportAttachment[] = [],
+	vaults: SourceVault[] = [],
 ): ImportResult {
 	const imported: EntryData[] = [];
-	const kept = new Map<EntryData, EntryData>();
+	const keptAs = new Map<EntryData, EntryData>();
 	let dropped = 0;
 	for (const c of candidates) {
 		if (!entryDataSchema.safeParse(c).success) {
@@ -65,20 +66,37 @@ export function summarize(
 		}
 		const entry = pinPortedLogin(c);
 		imported.push(entry);
-		kept.set(c, entry);
+		keptAs.set(c, entry);
 	}
 	if (dropped > 0) warnings.push(shapeWarning(dropped));
 	const placed: ImportAttachment[] = [];
 	for (const a of attachments) {
-		const entry = typeof a.entry === "string" ? undefined : kept.get(a.entry);
+		const entry = typeof a.entry === "string" ? undefined : keptAs.get(a.entry);
 		if (entry) placed.push({ ...a, entry });
 	}
 	if (placed.length < attachments.length) {
 		const lost = attachments.length - placed.length;
 		warnings.push(`${lost} attachment(s) belonged to items that couldn't be imported.`);
 	}
-	const result = { imported, byType: tallyByType(imported), skipped: skipped + dropped, warnings };
-	return placed.length > 0 ? { ...result, attachments: placed } : result;
+	const result: ImportResult = {
+		imported,
+		byType: tallyByType(imported),
+		skipped: skipped + dropped,
+		warnings,
+	};
+	if (placed.length > 0) result.attachments = placed;
+	// Vaults said only where there are two or more left with something in them.
+	const held = vaults
+		.map((v) => ({
+			...v,
+			items: v.items.flatMap((c) => {
+				const kept = keptAs.get(c);
+				return kept ? [kept] : [];
+			}),
+		}))
+		.filter((v) => v.items.length > 0);
+	if (held.length > 1) result.vaults = held;
+	return result;
 }
 
 /** For items an import left out because they didn't have an entry's shape. */

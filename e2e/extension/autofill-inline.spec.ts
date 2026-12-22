@@ -1204,6 +1204,13 @@ test("clicking the password mark switches the open username menu", async ({
 			),
 		)
 		.toBe("true");
+	// And the caret goes with it, as the mark's own click takes it: what is typed next is for the
+	// password, not the username the menu was open on.
+	await expect(page.locator("#pass")).toBeFocused();
+	await page.keyboard.press("End");
+	await page.keyboard.type("x");
+	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01x");
+	await expect(page.locator("#user")).toHaveValue("alice@example.com");
 });
 
 test("the password mark switches an above-opening username menu", async ({

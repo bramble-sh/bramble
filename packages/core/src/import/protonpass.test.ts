@@ -663,3 +663,104 @@ describe("parseProtonPass identities", () => {
 		);
 	});
 });
+
+describe("parseProtonPass vaults", () => {
+	const note = (name: string) => ({
+		state: 1,
+		data: { type: "note", metadata: { name, note: "x" } },
+	});
+
+	it("says which vault each item was in, and the tag that named it", async () => {
+		const res = await parseProtonPass(
+			ppx({
+				vaults: {
+					a: { name: "Personal", items: [note("Diary")] },
+					b: { name: "Work Stuff", items: [note("VPN"), note("Payroll")] },
+				},
+			}),
+			testParserContext,
+		);
+		expect(res.vaults?.map((v) => [v.name, v.tag, v.items.map((e) => e.name)])).toEqual([
+			["Personal", "Personal", ["Diary"]],
+			["Work Stuff", "Work-Stuff", ["VPN", "Payroll"]],
+		]);
+	});
+
+	// Proton writes every vault the user owns, an empty one and one whose items are all in the
+	// trash included.
+	it("leaves out a vault with nothing in it, and one holding only trash", async () => {
+		const res = await parseProtonPass(
+			ppx({
+				vaults: {
+					a: { name: "Personal", items: [note("Diary")] },
+					b: { name: "Travel", items: [] },
+					c: { name: "Old", items: [{ ...note("Closed bank"), state: 2 }] },
+					d: { name: "Work", items: [note("VPN")] },
+				},
+			}),
+			testParserContext,
+		);
+		expect(res.vaults?.map((v) => v.name)).toEqual(["Personal", "Work"]);
+		expect(res.imported.map((e) => e.name)).toEqual(["Diary", "VPN"]);
+	});
+
+	it("keeps two vaults of the same name apart, and a name in any script", async () => {
+		const res = await parseProtonPass(
+			ppx({
+				vaults: {
+					a: { name: "Personal", items: [note("Diary")] },
+					b: { name: "家族", items: [note("School")] },
+					c: { name: "Personal", items: [note("Forum"), note("Library")] },
+				},
+			}),
+			testParserContext,
+		);
+		expect(res.vaults?.map((v) => [v.name, v.tag, v.items.map((e) => e.name)])).toEqual([
+			["Personal", "Personal", ["Diary"]],
+			["家族", "家族", ["School"]],
+			["Personal", "Personal", ["Forum", "Library"]],
+		]);
+	});
+
+	// "hello" hashes to 5e918d2, "world" to 6c11b92.
+	it("undoes each file's name with its own vault's share id", async () => {
+		const res = await parseProtonPass(
+			ppxWith(
+				{
+					vaults: {
+						hello: {
+							name: "Personal",
+							items: [{ ...note("Test"), shareId: "hello", files: ["sample.5e918d2ab.pdf"] }],
+						},
+						world: {
+							name: "Work",
+							items: [
+								{ ...note("Forum"), shareId: "world", files: ["sample.6c11b92cd.pdf"] },
+								// A name carrying another vault's hash stays as it is.
+								{ ...note("Odd"), shareId: "world", files: ["scan.5e918d2ef.png"] },
+							],
+						},
+					},
+				},
+				{
+					"sample.5e918d2ab.pdf": "personal pdf",
+					"sample.6c11b92cd.pdf": "work pdf",
+					"scan.5e918d2ef.png": "png",
+				},
+			),
+			testParserContext,
+		);
+		const [personal, work] = res.vaults ?? [];
+		expect(res.attachments?.map((a) => [a.entry, a.name])).toEqual([
+			[personal?.items[0], "sample.pdf"],
+			[work?.items[0], "sample.pdf"],
+			[work?.items[1], "scan.5e918d2ef.png"],
+		]);
+		expect(await text(res.attachments?.[1])).toBe("work pdf");
+	});
+
+	it("says nothing of vaults when everything was in one", async () => {
+		const res = await parseProtonPass(ppx(oneVault(note("A"), note("B"))), testParserContext);
+		expect(res.vaults).toBeUndefined();
+	});
+});

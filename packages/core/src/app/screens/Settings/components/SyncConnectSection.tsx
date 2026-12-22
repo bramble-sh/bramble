@@ -2,7 +2,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, ChevronDown, ChevronRight, Copy, MoreHorizontal, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCan, usePlatform } from "../../../../context/PlatformContext";
 import { usePendingEnrollApproval } from "../../../../hooks/usePendingEnrollApproval";
 import { useVault, useVaultActions } from "../../../../hooks/useVault";
@@ -32,6 +32,7 @@ import { formatAgo, formatDate } from "../../../../util/format-date";
 import { SasDisplay } from "../../../components/SasDisplay";
 import { SyncKeysLost } from "../../../components/SyncKeysLost";
 import { AdvancedDisclosure } from "../../../components/ui/advanced-disclosure";
+import { breakable } from "../../../components/ui/breakable";
 import { Button } from "../../../components/ui/button";
 import { DropdownMenu, DropdownMenuItem } from "../../../components/ui/dropdown-menu";
 import { InlineConfirm } from "../../../components/ui/inline-confirm";
@@ -59,6 +60,29 @@ interface LogLine {
 	text: string;
 }
 const logLine = (text: string): LogLine => ({ at: Date.now(), text });
+
+/** A short code with a soft break after each hyphen, as digits either side of one don't break on
+ * their own; a relay after "@" breaks like an address. */
+function shortCodeWithBreaks(code: string): ReactNode {
+	const [digits = "", relay] = code.split(" @ ");
+	const groups = digits.split("-");
+	return (
+		<>
+			{groups.map((group, i) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a group can repeat; its place is its identity
+				<Fragment key={i}>
+					{group}
+					{i < groups.length - 1 && (
+						<>
+							-<wbr />
+						</>
+					)}
+				</Fragment>
+			))}
+			{relay !== undefined && <> @ {breakable(relay)}</>}
+		</>
+	);
+}
 
 /** A device's key, and when it was added when that's a date. */
 function KeyAndDate({ publicKey, addedAt }: { publicKey: string; addedAt?: number }) {
@@ -1117,29 +1141,36 @@ export function SyncConnectSection() {
 											<p className="text-xs text-muted-foreground">
 												<Trans>Or type this code on your other device:</Trans>
 											</p>
-											{/* The code centred with its button after it: the field is the code's width, and
-											    its type shrinks to fit (a monospace character is about 0.65em, tracked). */}
+											{/* The code centred with its button after it, in the middle of three columns: the
+											    empty first one gives way before the code does. Its type shrinks to fit one line
+											    (a monospace character is 0.65 to 0.67em, tracked), down to 1rem; past that it
+											    wraps after a hyphen, and only shrinks further to keep a group of four and its
+											    hyphen whole beside the button. A one-line input ran off a phone's edge (#423). */}
 											<div className="@container">
-												<div className="flex items-center justify-center">
-													<span aria-hidden className="w-8 shrink-[1000]" />
-													<input
-														readOnly
+												<div className="grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center">
+													{/* biome-ignore lint/a11y/useSemanticElements: an input can't wrap */}
+													{/* biome-ignore lint/a11y/useKeyWithClickEvents: the Copy button is the keyboard's way to copy */}
+													<div
+														role="textbox"
+														aria-readonly
 														aria-label={t`Short code`}
-														value={shortCode}
-														spellCheck={false}
-														onFocus={(e) => e.currentTarget.select()}
+														tabIndex={0}
+														onFocus={(e) =>
+															window.getSelection()?.selectAllChildren(e.currentTarget)
+														}
 														onClick={() => void copyShortCode(shortCode)}
 														style={{
-															width: `calc(${shortCode.length}ch + ${shortCode.length * 0.05}em)`,
-															fontSize: `max(1rem, min(1.5rem, calc((100cqi - 4rem) / ${shortCode.length * 0.65})))`,
+															fontSize: `min(max(1rem, min(1.5rem, calc((100cqi - 4rem) / ${shortCode.length * 0.65}))), calc((100cqi - 20px - 16px * var(--icon-scale)) / 3.4))`,
 														}}
-														className="min-w-0 cursor-pointer bg-transparent text-center font-mono text-2xl tracking-wider focus:outline-none"
-													/>
+														className="col-start-2 cursor-pointer text-center font-mono text-2xl tracking-wider text-balance wrap-break-word select-all focus:outline-none"
+													>
+														{shortCodeWithBreaks(shortCode)}
+													</div>
 													<Button
 														variant="ghost"
 														size="none"
 														onClick={() => void copyShortCode(shortCode)}
-														className="ml-1 shrink-0 p-1.5"
+														className="ms-1 justify-self-start p-1.5"
 														aria-label={t`Copy short code`}
 													>
 														{shortCopied ? (
@@ -1287,7 +1318,7 @@ export function SyncConnectSection() {
 						<div
 							ref={logRef}
 							data-selectable
-							className="max-h-40 overflow-y-auto rounded-lg border border-border bg-background/50 p-2 pr-9 text-xs font-mono space-y-0.5"
+							className="max-h-40 overflow-y-auto rounded-lg border border-border bg-background/50 p-2 pe-9 text-xs font-mono space-y-0.5"
 						>
 							{log.map((line, i) => (
 								// biome-ignore lint/suspicious/noArrayIndexKey: append-only status log
@@ -1301,7 +1332,7 @@ export function SyncConnectSection() {
 							variant="ghost"
 							size="none"
 							onClick={copyLog}
-							className="absolute top-1 right-1 p-1.5 rounded-md"
+							className="absolute top-1 inset-e-1 p-1.5 rounded-md"
 							aria-label={t`Copy log`}
 						>
 							{logCopied ? (

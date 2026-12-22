@@ -199,8 +199,12 @@ export interface EnrollOptions {
 	admission?: InviteAdmission;
 	/** Inviter: refuse to serve a joiner it can't check. Defaults to the flag. */
 	requireAdmission?: boolean;
-	/** Inviter: the joiner's introduction (`introduce`), with the record it was let in on, to add to
-	 * our roster. */
+	/** Inviter: add the approved joiner (its introduction, `introduce`, with the record it was let in
+	 * on) to our roster. Awaited before the vault is sent: the joiner connects for sync as soon as it
+	 * has the vault, and one that arrives before our roster lists it is heard out as a stranger and
+	 * sent nothing, so it sits on an empty vault until it gives up on us (20 s). Must not throw. */
+	addToRoster?: (entryJson: string) => Promise<void>;
+	/** Inviter: the vault went to the joiner, with its introduction as `addToRoster` had it. */
 	onEnrolled?: (entryJson: string) => void;
 	/** Inviter: show the SAS + the joiner's label, resolving with the user's answer. REQUIRED (no
 	 * "approved" fallback). `label` is joiner-chosen, so it is context, never proof. */
@@ -676,8 +680,10 @@ async function serveJoiner(opts: EnrollOptions, channel: Channel, sess: Session)
 		revoked: [],
 		...(record ? { records: [record] } : {}),
 	});
+	const introduction = introduce(entry, record);
+	await opts.addToRoster?.(introduction);
 	await sendBundle({ ...opts, roster }, channel, sess);
-	opts.onEnrolled?.(introduce(entry, record));
+	opts.onEnrolled?.(introduction);
 	opts.report("device enrolled ✅");
 	// Last, and never gating the roster add above: this only holds the transport open long enough
 	// for the bundle to actually leave.

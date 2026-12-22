@@ -6,7 +6,6 @@ import {
 } from "@vault/core/src/sync/mailbox/protocol.ts";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { ROW_BYTES } from "../core/messages.ts";
-import { inbox, newMailboxId, postMessage } from "../test/device.ts";
 import {
 	accountKey,
 	accountStatus,
@@ -15,8 +14,9 @@ import {
 	freeze,
 	openAccount,
 	resolveAccount,
-} from "./accounts.ts";
-import { accountEntitlement } from "./entitlement.ts";
+} from "../hosted/accounts.ts";
+import { accountEntitlement } from "../hosted/entitlement.ts";
+import { inbox, newMailboxId, postMessage } from "../test/device.ts";
 import { r2Bodies } from "./r2-bodies.ts";
 import { Accounts, type AccountsRpc } from "./rpc.ts";
 import { account, db, device, failing, pair, withAccount } from "./test-accounts.ts";

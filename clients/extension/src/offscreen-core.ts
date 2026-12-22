@@ -1146,12 +1146,12 @@ export async function handleHostMessage(type: string, payload: unknown): Promise
 					onShortCodeEnded: () => broadcastSyncEvent({ kind: "short-code-ended" }),
 					onJoined: (result) => broadcastSyncEvent({ kind: "joined", ...result }),
 					onJoinError: (msg) => broadcastSyncEvent({ kind: "join-error", message: msg }),
-					onEnrolled: (entryJson) => {
-						// Add to the roster in the host (reliable) AND notify the popup (updates its UI).
-						// See addEnrolledToLocalRoster.
-						if (inviteVaultId) void addEnrolledToLocalRoster(bridge, inviteVaultId, entryJson);
-						broadcastSyncEvent({ kind: "enrolled", entryJson });
+					// Add to the roster in the host (reliable), before the vault goes, AND notify the popup
+					// once it has (updates its UI). See addEnrolledToLocalRoster.
+					addToRoster: async (entryJson) => {
+						if (inviteVaultId) await addEnrolledToLocalRoster(bridge, inviteVaultId, entryJson);
 					},
+					onEnrolled: (entryJson) => broadcastSyncEvent({ kind: "enrolled", entryJson }),
 				});
 				return { ok: true };
 			}

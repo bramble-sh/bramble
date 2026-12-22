@@ -6,8 +6,8 @@ interface ModeTabsProps {
 	mode: VaultSetupMode;
 	onChange: (mode: VaultSetupMode) => void;
 	disabled?: boolean;
-	/** Show the "Restore from backup" tab; its panel is the .bramble restore flow rendered inline
-	 * (not a page swap), so the tabs stay put. Same experience in first-run and adding views. */
+	/** Show the "Restore or import" tab: a .bramble backup, or another app's export, rendered
+	 * inline (not a page swap), so the tabs stay put. Same in first-run and adding views. */
 	showRestore?: boolean;
 	/** Show the "Join a device" tab. */
 	showJoin?: boolean;
@@ -26,7 +26,7 @@ export function ModeTabs({ mode, onChange, disabled, showRestore, showJoin }: Mo
 			)}
 			{showRestore && (
 				<Tab active={mode === "restore"} disabled={disabled} onClick={() => onChange("restore")}>
-					<Trans>Restore from backup</Trans>
+					<Trans>Restore or import</Trans>
 				</Tab>
 			)}
 		</Segmented>

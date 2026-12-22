@@ -24,7 +24,7 @@ ${themeTokens(".tp-card")}
 				color: var(--tp-foreground);
 				/* Inherited through the shadow boundary, and it beats color: a page could blank the text. */
 				-webkit-text-fill-color: currentcolor;
-				text-align: left;
+				text-align: start;
 				letter-spacing: normal;
 				text-transform: none;
 				font-style: normal;
@@ -103,7 +103,7 @@ ${themeTokens(".tp-card")}
 				border-radius: 14px;
 				color: inherit;
 				font: inherit;
-				text-align: left;
+				text-align: start;
 				cursor: pointer;
 				transition:
 					background 0.1s ease,
@@ -127,9 +127,12 @@ ${themeTokens(".tp-card")}
 			.tp-chevron {
 				width: 18px;
 				height: 18px;
-				margin-left: auto;
+				margin-inline-start: auto;
 				flex-shrink: 0;
 				color: var(--tp-muted);
+			}
+			[dir="rtl"] .tp-chevron {
+				transform: scaleX(-1);
 			}
 			.tp-choice:hover .tp-chevron {
 				color: var(--tp-foreground);
@@ -251,7 +254,7 @@ ${themeTokens(".tp-card")}
 			}
 			.tp-password-toggle {
 				position: absolute;
-				right: 6px;
+				inset-inline-end: 6px;
 				top: 50%;
 				transform: translateY(-50%);
 				background: transparent;
@@ -356,7 +359,7 @@ ${themeTokens(".tp-card")}
 				outline-offset: 2px;
 			}
 			.tp-overflow {
-				margin-right: auto;
+				margin-inline-end: auto;
 				display: flex;
 				align-items: center;
 				justify-content: center;
@@ -377,7 +380,7 @@ ${themeTokens(".tp-card")}
 			}
 			.tp-menu {
 				position: absolute;
-				left: 0;
+				inset-inline-start: 0;
 				bottom: 44px;
 				background: var(--tp-surface);
 				border: 1px solid var(--tp-border);
@@ -397,7 +400,7 @@ ${themeTokens(".tp-card")}
 				cursor: pointer;
 				border-radius: 11px;
 				width: 100%;
-				text-align: left;
+				text-align: start;
 			}
 			.tp-menu button:hover {
 				background: var(--tp-fill);

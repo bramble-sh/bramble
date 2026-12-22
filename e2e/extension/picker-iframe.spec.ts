@@ -749,3 +749,95 @@ test("a click through a decoy fills no identity; the keyboard still does", async
 	await expect(page.locator("#e")).toHaveValue("jane@example.com", { timeout: 10_000 });
 	await expect(page.locator("#f")).toHaveValue("Jane");
 });
+
+// A card account's password change, the boxes stacked as most sites stack them: each one's menu
+// opens over the box below it, and over the button below the last.
+const CHANGE_PASSWORD = `<!doctype html><html><head><title>Change password</title></head><body>
+	<form id="change">
+		<label for="cur">Current password</label><br>
+		<input id="cur" name="current" type="password" autocomplete="current-password" /><br>
+		<label for="new">New password</label><br>
+		<input id="new" name="newpw" type="password" autocomplete="new-password" /><br>
+		<label for="conf">Confirm new password</label><br>
+		<input id="conf" name="confirm" type="password" autocomplete="new-password" /><br>
+		<button type="submit">Change password</button>
+	</form>
+	<script>
+		document.getElementById("change").addEventListener("submit", (e) => {
+			e.preventDefault();
+			document.body.dataset.submitted = "yes";
+		});
+	</script>
+</body></html>`;
+
+test("a password typed by hand puts the menu away, so the box and button under it take clicks", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+
+	const page = await context.newPage();
+	await serve(page, CHANGE_PASSWORD);
+	await page.goto("https://example.com/");
+	const frame = await openPickerIframe(page, "#cur");
+	await expect(frame.locator("[data-entry-id]")).toBeVisible({ timeout: 10_000 });
+
+	// Clicks that land on the menu instead of the page would pick the saved login into #cur, or
+	// leave the caret where it was and the next box empty.
+	await page.keyboard.type("Old-pass-11");
+	await expect.poll(() => hostDisplay(page)).toBe("none");
+	await page.locator("#new").click();
+	await page.keyboard.type("New-pass-22x");
+	await page.locator("#conf").click();
+	await page.keyboard.type("New-pass-22x");
+	await page.getByRole("button", { name: "Change password" }).click();
+
+	await expect(page.locator("body")).toHaveAttribute("data-submitted", "yes");
+	await expect(page.locator("#cur")).toHaveValue("Old-pass-11");
+	await expect(page.locator("#new")).toHaveValue("New-pass-22x");
+	await expect(page.locator("#conf")).toHaveValue("New-pass-22x");
+});
+
+// A library sign-in of the kind library catalogues serve: the card box is named for its barcode,
+// and a name with "code" in it never reads as a username, so only its autocomplete token makes
+// it one. The menu writes autocomplete="off" over that token to keep the browser's own list away.
+// A list the browser won't parse, like "email username", reads as "" through the property.
+const library = (
+	token: string,
+) => `<!doctype html><html><head><title>My account</title></head><body>
+	<form>
+		<label for="card">Library card number</label><br>
+		<input id="card" name="barcode" type="text" autocomplete="${token}" /><br>
+		<label for="pin">PIN</label><br>
+		<input id="pin" name="pin" type="password" /><br>
+		<button type="submit">Log in</button>
+	</form>
+</body></html>`;
+
+for (const token of ["username", "email username"]) {
+	test(`fills from a card box that only autocomplete="${token}" calls the username`, async ({
+		context,
+		extensionId,
+	}) => {
+		const popup = await context.newPage();
+		await createVault(popup, extensionId);
+		await openPopup(popup, extensionId);
+		await seedExampleLogin(popup);
+
+		const page = await context.newPage();
+		await serve(page, library(token));
+		await page.goto("https://example.com/");
+		const frame = await openPickerIframe(page, "#card");
+		const row = frame.locator("[data-entry-id]");
+		await expect(row).toBeVisible({ timeout: 10_000 });
+
+		await waitOutPickerClickGuard(page, frame);
+		await row.click();
+		await expect(page.locator("#card")).toHaveValue("alice@example.com", { timeout: 10_000 });
+		await expect(page.locator("#pin")).toHaveValue("s3cr3t-pw-01");
+		await expect(page.locator("#card")).toHaveAttribute("autocomplete", token);
+	});
+}

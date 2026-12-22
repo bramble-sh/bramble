@@ -4,7 +4,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PO_CATALOG, SUBSCRIPTIONS_DIR, subscriptionLimit } from "./locales.mjs";
+import { APP_STORE_LOCALES, PO_CATALOG, SUBSCRIPTIONS_DIR, subscriptionLimit } from "./locales.mjs";
 import { fitToLimit, forEachLocale, translateText } from "./ollama.mjs";
 import { flushSources, recordSource, sourceChanged } from "./source-hash.mjs";
 
@@ -41,7 +41,7 @@ export async function run() {
 			wrote++;
 		}
 		console.log(`  ${appStore}: ${wrote ? `wrote ${wrote} file(s)` : "up to date"}`);
-	});
+	}, APP_STORE_LOCALES);
 	flushSources();
 }
 

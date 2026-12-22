@@ -29,7 +29,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
 					aria-invalid={invalid || undefined}
 					className={cn(
 						"peer relative block w-full appearance-none bg-transparent",
-						"px-3.5 pt-[1.1rem] pb-[0.3rem] pr-[calc(8px_+_28px*var(--icon-scale))] text-sm text-foreground cursor-pointer",
+						"px-3.5 pt-[1.1rem] pb-[0.3rem] pe-[calc(8px_+_28px*var(--icon-scale))] text-sm text-foreground cursor-pointer",
 						"outline-none",
 						"disabled:opacity-50 disabled:cursor-not-allowed",
 						className,
@@ -42,7 +42,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
 				<label
 					htmlFor={id}
 					className={cn(
-						"pointer-events-none absolute left-3.5 top-[0.25rem] origin-[0]",
+						"pointer-events-none absolute inset-s-3.5 top-[0.25rem] origin-left rtl:origin-right",
 						"whitespace-nowrap truncate max-w-[calc((100%_-_56px)/0.72)]",
 						"text-sm scale-[0.72]",
 						invalid ? "text-destructive" : "text-muted-foreground",
@@ -50,7 +50,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
 				>
 					{label}
 				</label>
-				<ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+				<ChevronDown className="pointer-events-none absolute inset-e-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
 			</div>
 			{error && <p className="text-xs text-destructive mt-1">{error}</p>}
 		</div>

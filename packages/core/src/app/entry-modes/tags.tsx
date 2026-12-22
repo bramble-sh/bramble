@@ -229,7 +229,7 @@ export function TagsEditor({ suggestions }: TagsEditorProps) {
 					{tags.map((tag, index) => (
 						<span
 							key={tagKey(tag)}
-							className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background py-0.5 pl-2.5 pr-1 text-xs text-foreground shadow-xs"
+							className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background py-0.5 ps-2.5 pe-1 text-xs text-foreground shadow-xs"
 						>
 							{tag}
 							<Button
@@ -303,7 +303,7 @@ export function TagsEditor({ suggestions }: TagsEditorProps) {
 						id={menuId}
 						role="menu"
 						aria-label={t`Existing tags`}
-						className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15"
+						className="absolute inset-s-0 inset-e-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15"
 					>
 						{/* Capped and scrolled on the inner element so the panel keeps its
 						    rounded corners while the list clips. */}
@@ -327,7 +327,7 @@ export function TagsEditor({ suggestions }: TagsEditorProps) {
 									onKeyDown={(e) => onSuggestionKeyDown(e, index)}
 									onFocus={onEnter}
 									onBlur={onLeave}
-									className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:-outline-offset-2"
+									className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:-outline-offset-2"
 								>
 									<Tag className="w-3 h-3 shrink-0 text-muted-foreground" />
 									{tag}

@@ -9,6 +9,7 @@ import {
 	lockToPicker,
 	openPopup,
 	optionsUrl,
+	pickBackup,
 	STRONG_PW,
 	seedExampleLogin,
 	selectVault,
@@ -16,7 +17,7 @@ import {
 
 // Restoring a .bramble backup when a vault already exists must ADD a new vault, never overwrite the
 // vault on this device (the old code did an id-less write straight over the primary - a data-loss
-// footgun reachable from Settings -> Data -> Restore from backup).
+// footgun reachable from Settings -> Data -> Restore from backup, now the "Restore or import" tab).
 test("restoring a backup when a vault exists adds a new vault, never overwrites", async ({
 	context,
 	extensionId,
@@ -40,7 +41,7 @@ test("restoring a backup when a vault exists adds a new vault, never overwrites"
 
 	const page = await context.newPage();
 	await page.goto(`${optionsUrl(extensionId)}?screen=restore`);
-	await page.locator('input[type="file"]').setInputFiles(file);
+	await pickBackup(page, file);
 	// The "add as a new vault" copy only shows once the existing-vault check resolved (hasVault).
 	await expect(page.getByText(/as a new vault/i)).toBeVisible();
 	await page.locator('input[type="password"]').first().fill(STRONG_PW);
@@ -87,13 +88,13 @@ test("restoring a backup with no vault on the device fills the first vault and u
 
 	const page = await context.newPage();
 	await page.goto(`${optionsUrl(extensionId)}?screen=restore`);
-	await page.locator('input[type="file"]').setInputFiles(file);
+	await pickBackup(page, file);
 	// The first-vault copy, not the "as a new vault" copy: this is the branch under test.
 	await expect(page.getByText(/as the vault on this device/i)).toBeVisible();
 	await page.locator('input[type="password"]').first().fill(STRONG_PW);
 	await page.getByRole("button", { name: /Restore vault/i }).click();
 
-	await expect(page.getByRole("heading", { name: /Vault restored/i })).toBeVisible();
+	await expect(page.getByRole("heading", { name: /Vault unlocked/i })).toBeVisible();
 	// One vault, registered AND written: a record without a blob is the ghost the startup reaper
 	// exists to clean up, so assert the pair rather than just the count.
 	const state = await sw.evaluate(async () => {
@@ -111,7 +112,7 @@ test("restoring a backup with no vault on the device fills the first vault and u
 });
 
 // The "Add a vault" screen (shown once a vault exists) offers restoring a .bramble backup as a
-// new vault, via a tab that opens the restore flow.
+// new vault, from the first row of its "Restore or import" tab.
 test("the Add-a-vault screen offers restoring a backup", async ({ context, extensionId }) => {
 	const setup = await context.newPage();
 	await createVault(setup, extensionId);
@@ -119,9 +120,10 @@ test("the Add-a-vault screen offers restoring a backup", async ({ context, exten
 	const page = await context.newPage();
 	await page.goto(optionsUrl(extensionId));
 	await expect(page.getByRole("heading", { name: /Add a vault/i })).toBeVisible();
-	await page.getByRole("button", { name: /Restore from backup/i }).click();
-	// The restore flow opened (its file picker is present).
-	await expect(page.locator('input[type="file"]')).toBeAttached();
+	await page.getByRole("button", { name: "Restore or import", exact: true }).click();
+	await expect(
+		page.locator("label").filter({ hasText: "Bramble backup" }).locator('input[type="file"]'),
+	).toBeAttached();
 });
 
 // The way back for a user whose vault won't decrypt at all: from the lock screen, restore a
@@ -188,8 +190,8 @@ test("a vault that won't decrypt can be replaced from its lock screen", async ({
 		context.waitForEvent("page"),
 		popup.getByRole("button", { name: /Create new vault/i }).click(),
 	]);
-	await restoreTab.getByRole("button", { name: /Restore from backup/i }).click();
-	await restoreTab.locator('input[type="file"]').setInputFiles(file);
+	await restoreTab.getByRole("button", { name: "Restore or import", exact: true }).click();
+	await pickBackup(restoreTab, file);
 	await restoreTab.getByLabel("Vault name").fill("Recovered");
 	await restoreTab.locator('input[type="password"]').first().fill(STRONG_PW);
 	await restoreTab.getByRole("button", { name: /Restore vault/i }).click();

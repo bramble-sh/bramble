@@ -406,7 +406,7 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 						{passkeys.map((pk) => (
 							<div
 								key={pk.credentialId}
-								className="flex items-center gap-2.5 pl-3 pr-1 py-1.5 rounded-xl bg-muted"
+								className="flex items-center gap-2.5 ps-3 pe-1 py-1.5 rounded-xl bg-muted"
 							>
 								<KeyRound className="w-4 h-4 text-muted-foreground shrink-0" />
 								<div className="min-w-0 flex-1">
@@ -670,7 +670,7 @@ function PasswordWarnings({
 			variant="link"
 			size="none"
 			onClick={() => onSet(allAccepted ? [] : current)}
-			className="ml-auto shrink-0 text-2xs underline"
+			className="ms-auto shrink-0 text-2xs underline"
 		>
 			{allAccepted ? t`Warn me again` : t`Accept risk`}
 		</Button>
@@ -761,7 +761,7 @@ function ReusedBy({
 			variant="link"
 			size="none"
 			onClick={onShow}
-			className={cn("gap-1.5 text-left text-xs", tone)}
+			className={cn("gap-1.5 text-start text-xs", tone)}
 		>
 			<ListFilter className="w-3 h-3 shrink-0" />
 			<span>

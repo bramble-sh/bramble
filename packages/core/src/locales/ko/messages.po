@@ -22,6 +22,16 @@ msgstr "… 외 {0}개 더"
 msgid "(risk accepted)"
 msgstr "(위험 수락됨)"
 
+#. placeholder {0}: v.imported
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "{0, plural, one {{vaultName}: # item} other {{vaultName}: # items}}"
+#~ msgstr ""
+
+#. placeholder {0}: done.files
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "{0, plural, one {# attachment came with them.} other {# attachments came with them.}}"
+#~ msgstr ""
+
 #. placeholder {0}: outcome.unstorable
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "{0, plural, one {# attachment can't be stored on this device yet. Keep the backup file.} other {# attachments can't be stored on this device yet. Keep the backup file.}}"
@@ -97,7 +107,7 @@ msgstr "{0, plural, one {이 백업의 항목 #개를 읽을 수 없어 제외�
 msgid "{0, plural, one {Accept risk for # login?} other {Accept risk for # logins?}}"
 msgstr "{0, plural, one {로그인 #개에 대한 위험을 수락하시겠습니까?} other {로그인 #개에 대한 위험을 수락하시겠습니까?}}"
 
-#. placeholder {0}: attachments.length
+#. placeholder {0}: placed.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{0, plural, one {Add # attachment} other {Add # attachments}}"
 msgstr "{0, plural, one {첨부 파일 #개 추가} other {첨부 파일 #개 추가}}"
@@ -250,6 +260,7 @@ msgstr "{count, plural, one {브라우저 #개} other {브라우저 #개}}"
 msgid "{count, plural, one {# device} other {# devices}}"
 msgstr "{count, plural, one {기기 #개} other {기기 #개}}"
 
+#: packages/core/src/app/screens/Import/components/VaultChoices.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
 #: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
 msgid "{count, plural, one {# item} other {# items}}"
@@ -330,6 +341,7 @@ msgstr "{hiddenCount, plural, one {현재 필터로 숨김 #개} other {현재 �
 msgid "{hiddenCount, plural, one {# of them is hidden by the current filter.} other {# of them are hidden by the current filter.}}"
 msgstr "{hiddenCount, plural, one {그중 #개는 현재 필터로 숨겨져 있습니다.} other {그중 #개는 현재 필터로 숨겨져 있습니다.}}"
 
+#: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {# attachment came with them.} other {# attachments came with them.}}"
 msgstr "{importedFiles, plural, one {첨부 파일 #개가 함께 들어왔습니다.} other {첨부 파일 #개가 함께 들어왔습니다.}}"
@@ -337,6 +349,10 @@ msgstr "{importedFiles, plural, one {첨부 파일 #개가 함께 들어왔습�
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {Added # attachment} other {Added # attachments}}"
 msgstr "{importedFiles, plural, one {첨부 파일 #개 추가됨} other {첨부 파일 #개 추가됨}}"
+
+#: packages/core/src/app/OptionsApp.tsx
+msgid "{itemCount, plural, one {{vaultName}: # item} other {{vaultName}: # items}}"
+msgstr "{itemCount, plural, one {{vaultName}: # 항목} other {{vaultName}: # 항목}}"
 
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
 msgid "{label} is waiting to sync with this device"
@@ -454,7 +470,7 @@ msgstr "{used} / {quota} 사용됨"
 msgid "{who} wants to use your SSH keys"
 msgstr "{who}이(가) 사용자의 SSH 키를 이용하려고 합니다."
 
-#. placeholder {0}: result.imported.length
+#. placeholder {0}: shown.imported.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "<0>{0}</0> items ready to import"
 msgstr "<0>{0}</0>개 항목 가져오기 준비 완료"
@@ -923,6 +939,15 @@ msgstr "별칭"
 msgid "All"
 msgstr "모두"
 
+#. placeholder {0}: plan.length
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "All {0} vaults get the master password you set here, and one emergency code."
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "All {vaultCount} vaults get the master password you set here, and one emergency code."
+msgstr "여기에서 설정한 마스터 비밀번호와 비상 코드가 {vaultCount}개의 모든 보관함에 적용됩니다."
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "all your devices"
 msgstr "모든 기기"
@@ -1335,6 +1360,10 @@ msgstr "Bramble {version} 업데이트가 있습니다. 업데이트하면 앱�
 msgid "Bramble asks every time a key is used, even while unlocked."
 msgstr "Bramble은 잠금 해제 상태에서도 키를 사용할 때마다 확인을 요청합니다."
 
+#: packages/core/src/app/screens/VaultSetup/components/RestoreOrImport.tsx
+msgid "Bramble backup"
+msgstr "Bramble 백업"
+
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 msgid "Bramble can't open your security key. See Security keys on Linux in the help."
 msgstr "Bramble이 보안 키를 열 수 없습니다. 도움말에서 \"Security keys on Linux\"를 참조하세요."
@@ -1697,8 +1726,8 @@ msgid "Choose"
 msgstr "선택"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Choose a .bramble file"
-msgstr ".bramble 파일 선택"
+#~ msgid "Choose a .bramble file"
+#~ msgstr ".bramble 파일 선택"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Choose a different vault"
@@ -1772,7 +1801,6 @@ msgstr "시계"
 
 #: packages/core/src/app/components/ui/modal.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
-#: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Close"
@@ -2416,9 +2444,10 @@ msgstr "항목 삭제"
 msgid "Delete it"
 msgstr "삭제"
 
+#: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "Delete the export file once you're done."
-msgstr "완료한 후 내보내기 파일을 삭제하세요."
+#~ msgid "Delete the export file once you're done."
+#~ msgstr "완료한 후 내보내기 파일을 삭제하세요."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Delete this account? The time left on it is lost, and your devices stop syncing through the mailbox. This can't be undone."
@@ -2554,6 +2583,7 @@ msgstr "후원하기"
 
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 #: packages/core/src/app/entry-modes/DetailField.tsx
+#: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
@@ -3027,7 +3057,11 @@ msgid "Filter by type"
 msgstr "유형별 필터"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
+msgid "Fingerprint"
+msgstr "지문"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgctxt "biometric unlock"
 msgid "Fingerprint"
 msgstr "지문"
 
@@ -3333,7 +3367,7 @@ msgstr "즉시"
 msgid "Import"
 msgstr "가져오기"
 
-#. placeholder {0}: result.imported.length
+#. placeholder {0}: shown.imported.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Import {0} items"
 msgstr "항목 {0}개 가져오기"
@@ -3358,10 +3392,15 @@ msgstr "다른 앱에서 가져오기"
 msgid "Import from another manager"
 msgstr "다른 관리자에서 가져오기"
 
+#: packages/core/src/app/OptionsApp.tsx
+msgid "Import the file again for what's missing."
+msgstr "누락된 항목을 가져오려면 파일을 다시 가져오십시오."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Import them anyway"
 msgstr "그래도 가져오기"
 
+#: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Imported {imported} items"
 msgstr "가져온 항목 {imported}개"
@@ -3468,6 +3507,15 @@ msgstr "다른 버전에는 없는 패스키를 하나 보유하고 있습니다
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "It holds a passkey the version shown doesn't."
 msgstr "표시된 버전에는 없는 패스키를 하나 보유하고 있습니다."
+
+#. placeholder {0}: imported.vaults.length
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "It opens all {0} vaults you just made."
+#~ msgstr ""
+
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "It opens all {vaultCount} vaults you just made."
+#~ msgstr "방금 만든 {vaultCount}개의 모든 보관함을 엽니다."
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "It stays under Devices until it's removed there."
@@ -3740,7 +3788,6 @@ msgstr "전구"
 msgid "Limit the key to this bucket and leave out delete."
 msgstr "키를 이 버킷으로 제한하고 삭제 권한은 제외하세요."
 
-#: packages/core/src/app/components/ui/notes-field.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -3749,6 +3796,11 @@ msgstr "연결"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgctxt "custom field type"
+msgid "Link"
+msgstr "링크"
+
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgctxt "formatting: insert a link"
 msgid "Link"
 msgstr "링크"
 
@@ -4479,10 +4531,14 @@ msgstr "{vaultName}을(를) 여시겠습니까?"
 msgid "Open <0>{0}</0> as the vault on this device. Enter its master password."
 msgstr "이 기기에서 <0>{0}</0>을(를) 보관함으로 여세요. 해당 마스터 비밀번호를 입력하세요."
 
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+msgid "Open a Bramble backup, or bring your passwords from another app."
+msgstr "Bramble 백업을 열거나 다른 앱에서 비밀번호를 가져오세요."
+
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
-msgid "Open an encrypted .bramble backup and make it the vault on this device."
-msgstr "암호화된 .bramble 백업을 열어 이 기기의 보관함으로 만드세요."
+#~ msgid "Open an encrypted .bramble backup and make it the vault on this device."
+#~ msgstr "암호화된 .bramble 백업을 열어 이 기기의 보관함으로 만드세요."
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Open attachment"
@@ -5248,8 +5304,8 @@ msgstr "<0>{0}</0>을(를) 새 보관함으로 복원합니다. 해당 보관함
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
-msgid "Restore a backup"
-msgstr "백업 복원"
+#~ msgid "Restore a backup"
+#~ msgstr "백업 복원"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #~ msgid "Restore an encrypted .bramble backup. It's added as a new vault, so nothing here is replaced."
@@ -5260,8 +5316,14 @@ msgid "Restore entry"
 msgstr "항목 복원"
 
 #: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
-msgid "Restore from backup"
-msgstr "백업에서 복원"
+#~ msgid "Restore from backup"
+#~ msgstr "백업에서 복원"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+msgid "Restore or import"
+msgstr "복원 또는 가져오기"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Restore purchase"
@@ -5560,6 +5622,7 @@ msgstr "오른쪽으로 스크롤"
 msgid "Scrub metadata"
 msgstr "메타데이터 제거"
 
+#: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Search #{importedTag} to find them."
 msgstr "가져온 항목을 찾으려면 #{importedTag} 태그를 검색하세요."
@@ -6533,7 +6596,7 @@ msgstr "메일함은 지금 전달만 합니다"
 msgid "The old vault stays"
 msgstr "이전 볼트 유지"
 
-#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+#: packages/core/src/app/screens/VaultSetup/components/RestoreOrImport.tsx
 msgid "The one you saved with Export a backup, or a cloud backup."
 msgstr "백업 내보내기 또는 클라우드 백업으로 저장한 버전입니다."
 
@@ -6580,6 +6643,14 @@ msgstr "설정이 변경되지 않았습니다. 다시 시도하십시오."
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "The SSH agent couldn't start. Restart Bramble to try again."
 msgstr "SSH 에이전트를 시작할 수 없습니다. 다시 시도하려면 Bramble을 다시 시작하세요."
+
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "The vault is empty. Import the file again from it."
+#~ msgstr "보관함이 비어 있습니다. 해당 파일에서 다시 가져오세요."
+
+#: packages/core/src/app/OptionsApp.tsx
+msgid "The vault is empty. Open it and import the file again."
+msgstr "보관함이 비어 있습니다. 보관함을 열고 파일을 다시 가져오세요."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #~ msgid "The vault locked, so the attachments read from that file were cleared. Open it again to import them."
@@ -6768,6 +6839,10 @@ msgstr "이 작업은 되돌릴 수 없습니다:"
 msgid "This code has expired."
 msgstr "이 코드는 만료되었습니다."
 
+#: packages/core/src/app/OptionsApp.tsx
+msgid "This code opens all {vaultCount} vaults you just made."
+msgstr "방금 만드신 {vaultCount}개의 보관함을 모두 여는 코드입니다."
+
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 #~ msgid "This copy of Bramble is kept up to date by your system's package manager. Updating your system updates Bramble with it."
 #~ msgstr "이 Bramble 사본은 시스템 패키지 관리자를 통해 최신 상태로 유지됩니다. 시스템을 업데이트하면 Bramble도 함께 업데이트됩니다."
@@ -6869,6 +6944,14 @@ msgstr "이 항목은 다른 기기에서 삭제되어 파일이 첨부되지 �
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "This entry was deleted on one device and changed on another before they synced."
 msgstr "이 항목은 동기화되기 전에 한 기기에서 삭제되고 다른 기기에서 변경되었습니다."
+
+#: packages/core/src/app/screens/Import/components/VaultChoices.tsx
+msgid "This export has {vaultCount} vaults. Each one you keep becomes a vault of its own."
+msgstr "이 내보내기에는 보관함이 {vaultCount}개 있습니다. 유지하는 각 보관함은 독립된 보관함이 됩니다."
+
+#: packages/core/src/app/screens/Import/components/VaultChoices.tsx
+msgid "This export has {vaultCount} vaults. What you keep of them goes into this vault."
+msgstr "이 내보내기에는 보관함이 {vaultCount}개 있습니다. 유지하는 보관함은 이 보관함에 들어갑니다."
 
 #. placeholder {0}: res.skipped
 #: packages/core/src/app/screens/Import/ImportShell.tsx
@@ -7707,6 +7790,10 @@ msgstr "보관함 잠금 해제됨"
 msgid "Vaults combined"
 msgstr "보관함 병합됨"
 
+#: packages/core/src/app/OptionsApp.tsx
+msgid "Vaults ready"
+msgstr "보관함 준비 완료"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "verification code"
 msgstr "인증 코드"
@@ -7983,8 +8070,8 @@ msgstr "이제 백업이 이 기기의 보관함입니다."
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Your backup is now the vault on this device. You can close this tab and use the {0} popup."
-msgstr "이제 백업이 이 기기의 보관함입니다. 이 탭을 닫고 {0} 팝업을 사용할 수 있습니다."
+#~ msgid "Your backup is now the vault on this device. You can close this tab and use the {0} popup."
+#~ msgstr "이제 백업이 이 기기의 보관함입니다. 이 탭을 닫고 {0} 팝업을 사용할 수 있습니다."
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #~ msgid "Your backup was added as a new vault. Open it from the vault list and unlock it with its master password."

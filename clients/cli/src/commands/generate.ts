@@ -25,5 +25,5 @@ export async function generate(_ctx: Context, args: z.infer<typeof generateArgs>
 		...(args.avoidAmbiguous !== undefined && { avoidAmbiguous: args.avoidAmbiguous }),
 	});
 	const password = await make(settings);
-	return { data: { password }, text: password };
+	return { data: { password }, text: password, bare: true };
 }

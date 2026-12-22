@@ -4,17 +4,36 @@
 
 import { type Locale, resolveLocale } from "@core/i18n";
 import { type I18n, type MessageDescriptor, type Messages, setupI18n } from "@lingui/core";
+import { messages as ar } from "./locales/ar/messages";
 import { messages as bn } from "./locales/bn/messages";
 import { messages as de } from "./locales/de/messages";
 import { messages as en } from "./locales/en/messages";
 import { messages as es } from "./locales/es/messages";
+import { messages as fa } from "./locales/fa/messages";
 import { messages as fr } from "./locales/fr/messages";
+import { messages as he } from "./locales/he/messages";
 import { messages as it } from "./locales/it/messages";
 import { messages as ko } from "./locales/ko/messages";
 import { messages as ptBR } from "./locales/pt-BR/messages";
+import { messages as ru } from "./locales/ru/messages";
+import { messages as zhHans } from "./locales/zh-Hans/messages";
 
 /** Every language the apps ship, each with the CLI's catalog (compiled by `pnpm i18n:compile`). */
-const CATALOGS: Record<Locale, Messages> = { en, de, es, fr, "pt-BR": ptBR, it, ko, bn };
+const CATALOGS: Record<Locale, Messages> = {
+	en,
+	de,
+	es,
+	fr,
+	"pt-BR": ptBR,
+	it,
+	ko,
+	bn,
+	ru,
+	"zh-Hans": zhHans,
+	ar,
+	fa,
+	he,
+};
 
 const made = new Map<Locale, I18n>();
 

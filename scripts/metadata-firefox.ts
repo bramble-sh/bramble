@@ -48,6 +48,11 @@ const AMO_LOCALE: Record<string, string> = {
 	it: "it",
 	ko: "ko",
 	bn: "bn",
+	ru: "ru",
+	"zh-Hans": "zh-CN",
+	ar: "ar",
+	fa: "fa",
+	he: "he",
 	"pt-BR": "pt-BR",
 };
 // store filename -> AMO listing field.

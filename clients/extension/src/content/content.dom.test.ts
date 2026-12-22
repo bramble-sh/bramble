@@ -50,6 +50,7 @@ let regenerateCb: (() => void) | null = null;
 let aliasRowCb: (() => void) | null = null;
 let unlockCb: ((field: HTMLInputElement | null) => void) | null = null;
 let pickCb: ((entryId: string, otpOnly: boolean) => void) | null = null;
+let pointerCb: ((x: number, y: number) => void) | null = null;
 let newLoginCb: (() => void) | null = null;
 // Models picker.removeDropdown()'s real behavior: on a normal (iframe-mode) site it is a
 // no-op against the visible row, it only clears the anchor. A call site that relies on this
@@ -89,7 +90,9 @@ vi.mock("./picker", () => ({
 			aliasRowCb = cb;
 		},
 		onOpenEntry: vi.fn(),
-		onPointer: vi.fn(),
+		onPointer: (cb: (x: number, y: number) => void) => {
+			pointerCb = cb;
+		},
 		onNewLogin: (cb: () => void) => {
 			newLoginCb = cb;
 		},
@@ -699,6 +702,42 @@ describe("content: strong-password suggestion on signup", () => {
 		expect(showLocked.mock.calls.at(-1)?.[0]).toBe(pass);
 	});
 
+	it("puts the suggestion away once the person types a password of their own", () => {
+		const pass = document.getElementById("pass") as HTMLInputElement;
+		pass.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins: [] }) });
+		expect(lastSuggest()?.password).toEqual(expect.any(String));
+
+		typeInto(pass, "m");
+		expect(pickerState.host).toBeNull();
+	});
+
+	it("leaves the submit button of a change-password form uncovered as each box is typed", () => {
+		document.body.innerHTML = `
+			<form>
+				<input id="cur" type="password" name="current" autocomplete="current-password" />
+				<input id="new" type="password" name="newpw" autocomplete="new-password" />
+				<input id="conf" type="password" name="confirm" autocomplete="new-password" />
+				<button type="submit">Submit</button>
+			</form>`;
+		invalidatePageFields();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		for (const id of ["cur", "new", "conf"]) {
+			const box = document.getElementById(id) as HTMLInputElement;
+			box.focus();
+			if (id === "cur") {
+				send({
+					type: "AUTOFILL_MATCHES",
+					payload: result({ logins: [{ id: "1", name: "Card", secondary: "ama" }] }),
+				});
+			}
+			expect(pickerState.anchor).toBe(box);
+			typeInto(box, "x");
+			expect(pickerState.host).toBeNull();
+		}
+	});
+
 	it("keeps the suggestion across re-renders even after the anchor autocomplete is suppressed", () => {
 		const pass = document.getElementById("pass") as HTMLInputElement;
 		pass.focus();
@@ -1094,16 +1133,83 @@ describe("content: username filter on login picker", () => {
 		expect(pickerState.host).toBeNull();
 	});
 
-	it("does not filter logins while typing in the password field", () => {
+	// Nothing on the list answers to a password being typed, and the list lies over whatever is
+	// below the box: the next box or the submit button, which a click then never reaches.
+	it("puts the list away while the person types their own password", () => {
 		const pass = document.getElementById("pass") as HTMLInputElement;
 		pass.focus();
 		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
 		send({ type: "AUTOFILL_MATCHES", payload: result({ logins }) });
+		expect(pickerState.host).not.toBeNull();
 		showMatches.mockClear();
 
-		pass.value = "alice";
-		dispatchTrustedInteraction("input", pass);
+		typeInto(pass, "h");
+		expect(pickerState.host).toBeNull();
+		typeInto(pass, "hu");
+		expect(showMatches).not.toHaveBeenCalled();
+	});
+
+	it("keeps the list away when a re-query lands while the person types", () => {
+		// A page that redraws its form as the person types sets off a re-query; its answer must not
+		// put the list back over the next box.
+		const pass = document.getElementById("pass") as HTMLInputElement;
+		pass.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins }) });
+		typeInto(pass, "h");
+		expect(pickerState.host).toBeNull();
+
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins }) });
+		expect(pickerState.host).toBeNull();
+	});
+
+	it("puts a site's one login away too", () => {
+		const pass = document.getElementById("pass") as HTMLInputElement;
+		pass.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins: [logins[0]] }) });
+		expect(pickerState.host).not.toBeNull();
+
+		typeInto(pass, "h");
+		expect(pickerState.host).toBeNull();
+	});
+
+	it("puts the unlock row away while the person types their own password", () => {
+		showLocked.mockClear();
+		const pass = document.getElementById("pass") as HTMLInputElement;
+		pass.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true }) });
+		expect(showLocked.mock.calls.at(-1)?.[0]).toBe(pass);
+
+		typeInto(pass, "h");
+		expect(pickerState.host).toBeNull();
+	});
+
+	it("offers the list again on a password box the person emptied", () => {
+		const pass = document.getElementById("pass") as HTMLInputElement;
+		pass.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins }) });
+		typeInto(pass, "h");
+		expect(pickerState.host).toBeNull();
+
+		pass.value = "";
+		dispatchTrustedInteraction("input", pass, { inputType: "deleteContentBackward" });
 		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual(logins);
+		expect(pickerState.anchor).toBe(pass);
+	});
+
+	it("does not put the list away for page script's typing in the password box", () => {
+		const pass = document.getElementById("pass") as HTMLInputElement;
+		pass.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins }) });
+
+		pass.value = "alice";
+		dispatchTrustedInteraction("input", pass, { untyped: true });
+		expect(pickerState.anchor).toBe(pass);
 	});
 
 	it("does not filter a value the browser autofilled", () => {
@@ -2828,6 +2934,53 @@ describe("content: icon mode marks every field with something to offer", () => {
 		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "shortcut" } });
 		expect(field("user").hasAttribute("aria-haspopup")).toBe(false);
 		expect(field("pass").hasAttribute("aria-haspopup")).toBe(false);
+	});
+});
+
+describe("content: a click on a mark under the open menu", () => {
+	const logins = [{ id: "1", name: "Library", secondary: "29999000123456" }];
+	const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+	const nativeElementsFromPoint = document.elementsFromPoint;
+
+	beforeEach(() => {
+		pendingQueryResponses.length = 0;
+		pendingSelectResponses.length = 0;
+		document.body.innerHTML = `<form>
+			<input id="user" name="username" autocomplete="username" />
+			<input id="pin" type="password" name="pin" autocomplete="current-password" />
+		</form>`;
+		invalidatePageFields();
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: false } });
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: true } });
+		pendingQueryResponses.pop()?.({ ok: true, data: result({ trigger: "icon", logins }) });
+	});
+
+	afterEach(() => {
+		document.elementsFromPoint = nativeElementsFromPoint;
+		vi.restoreAllMocks();
+		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "focus" } });
+	});
+
+	it("moves the caret into the field it switches the menu to", () => {
+		// The username's menu covers the PIN box below it, mark and all. A click there switches the
+		// menu to the PIN; the person then types the PIN, so the caret has to be in it too.
+		const user = field("user");
+		user.focus();
+		dispatchTrustedInteraction("keydown", user, { key: "ArrowDown", altKey: true });
+		expect(pickerState.anchor).toBe(user);
+
+		const pin = field("pin");
+		document.elementsFromPoint = () => [pin];
+		vi.spyOn(affordance, "isMarkSwitchZone").mockReturnValue(true);
+		safeRequest.mockClear();
+		pointerCb?.(40, 60);
+		pickCb?.("1", false);
+
+		expect(document.activeElement).toBe(pin);
+		expect(pickerState.anchor).toBe(pin);
+		expect(
+			safeRequest.mock.calls.some(([m]) => (m as { type?: string }).type === "AUTOFILL_SELECT"),
+		).toBe(false);
 	});
 });
 

@@ -5,16 +5,25 @@ import { msg, plural } from "@lingui/core/macro";
 import { CliError } from "../i18n";
 import { WrongPasswordError } from "../session/session";
 import { chooseVault, readVaults, selectVault, type VaultSummary } from "../session/vaults";
-import { type Context, masterPassword, PASSWORD_FLAG, type Result, vaultFor } from "./context";
+import { type Context, masterPassword, newMasterPassword, type Result, vaultFor } from "./context";
+import { createFromExport } from "./create-from-export";
 import { openFile } from "./files";
+import { FROM } from "./import";
 import { pickVault } from "./pick";
 
 export const createArgs = z.object({
 	name: z.string().optional(),
 	backupFile: z.string().optional(),
+	/** Absolute, as `import`'s file: another app's export to make the vault (or vaults) from. */
+	importFile: z.string().optional(),
+	from: z.enum(FROM).optional(),
+	keyFile: z.string().optional(),
+	filePassword: z.string().optional(),
+	skipVault: z.array(z.string()).optional(),
 });
 
 export async function create(ctx: Context, args: z.infer<typeof createArgs>): Promise<Result> {
+	if (args.importFile) return createFromExport(ctx, { ...args, file: args.importFile });
 	// In the interactive mode a name left out is asked for; empty keeps the apps' "Vault N".
 	const name =
 		args.name ??
@@ -46,20 +55,7 @@ export async function create(ctx: Context, args: z.infer<typeof createArgs>): Pr
 		}
 		return { data: { vault, attachmentsNotKept: notKept }, text: lines.join("\n") };
 	}
-	let password = ctx.password;
-	if (password === undefined) {
-		password = await ctx.ui.secret(ctx.i18n._(msg`New master password:`), PASSWORD_FLAG);
-		const again = await ctx.ui.secret(
-			ctx.i18n._(
-				msg({ message: "Type it again:", comment: "Asks for the new password a second time" }),
-			),
-			PASSWORD_FLAG,
-		);
-		if (again !== password) {
-			throw new CliError(msg`The passwords didn't match. Nothing was created.`);
-		}
-	}
-	if (password.length === 0) throw new CliError(msg`The master password can't be empty.`);
+	const password = await newMasterPassword(ctx);
 	const { vault, emergencyCode } = await ctx.session.create(name, password);
 	const vaultName = vault.name;
 	return {

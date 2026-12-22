@@ -2,6 +2,7 @@
 // main.ts, so these exist before any core module's top-level code runs. See docs/cli.md.
 
 import { atob, btoa } from "./base64";
+import { CliBlob } from "./blob";
 import { cliConsole } from "./console";
 import { cliCrypto } from "./crypto";
 import { CliTextDecoder, CliTextEncoder } from "./encoding";
@@ -16,6 +17,7 @@ const web: Record<string, unknown> = {
 	crypto: cliCrypto,
 	TextEncoder: CliTextEncoder,
 	TextDecoder: CliTextDecoder,
+	Blob: CliBlob,
 	URL: CliURL,
 	URLSearchParams: CliURLSearchParams,
 	Event: CliEvent,

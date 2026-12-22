@@ -36,7 +36,7 @@ export function RangeField({
 				className="flex-1 min-w-32 h-5 cursor-pointer accent-tint-ink bg-transparent rounded-full"
 				{...props}
 			/>
-			<span className="w-7 text-right text-sm font-semibold tabular-nums">{value}</span>
+			<span className="w-7 text-end text-sm font-semibold tabular-nums">{value}</span>
 		</div>
 	);
 }

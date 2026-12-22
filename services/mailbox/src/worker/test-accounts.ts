@@ -3,8 +3,8 @@
 import { env, exports } from "cloudflare:workers";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "../core/schema.ts";
+import { accountKey, credit, openAccount } from "../hosted/accounts.ts";
 import { activate, createMailbox, deviceWith, type TestDevice } from "../test/device.ts";
-import { accountKey, credit, openAccount } from "./accounts.ts";
 
 export const db = () => drizzle(env.DB, { schema });
 

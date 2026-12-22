@@ -269,7 +269,7 @@ export const EntryRow = memo(function EntryRow({
 					"has-[[data-row-open]:focus-visible]:outline-2 has-[[data-row-open]:focus-visible]:outline-ring",
 					selected || (current && !selectMode)
 						? // The fill, and a bar in the tint: a fill alone is too faint to see (1.2:1).
-							"bg-muted before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-[3px] before:rounded-full before:bg-tint-ink"
+							"bg-muted before:absolute before:inset-s-0 before:top-2.5 before:bottom-2.5 before:w-[3px] before:rounded-full before:bg-tint-ink"
 						: highlighted
 							? "bg-tint/15 hover:bg-tint/25"
 							: "hover:bg-muted",
@@ -295,7 +295,7 @@ export const EntryRow = memo(function EntryRow({
 					type="button"
 					{...press}
 					data-row-open=""
-					className="flex-1 min-w-0 flex items-center gap-3 text-left rounded-md focus:outline-none cursor-pointer @max-[15rem]:basis-full"
+					className="flex-1 min-w-0 flex items-center gap-3 text-start rounded-md focus:outline-none cursor-pointer @max-[15rem]:basis-full"
 					// In selection mode this duplicates the checkbox beside it (tapping anywhere
 					// on the row toggles, which pointers and thumbs both expect). Hidden from the
 					// a11y tree so screen readers get one control per row, not two identical ones.
@@ -361,7 +361,7 @@ export const EntryRow = memo(function EntryRow({
 				one grid cell, swapping on hover, so the row's right edge never shifts.
 				Touch has no hover to swap on, so it shows the actions only. */}
 				<div
-					className={`${touch ? "shrink-0 flex items-center gap-1.5" : "relative shrink-0 grid"} @max-[15rem]:ml-auto`}
+					className={`${touch ? "shrink-0 flex items-center gap-1.5" : "relative shrink-0 grid"} @max-[15rem]:ms-auto`}
 				>
 					{!touch && !textLarge && ago && (
 						<time className="row-start-1 col-start-1 justify-self-end self-center text-xs text-muted-foreground whitespace-nowrap tabular-nums opacity-100 group-hover:opacity-0 group-focus-within:opacity-0 transition-opacity">
@@ -403,7 +403,7 @@ export const EntryRow = memo(function EntryRow({
 										<div
 											ref={copyMenuRef}
 											className={cn(
-												"absolute right-0 min-w-44 rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50",
+												"absolute inset-e-0 min-w-44 rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50",
 												copyMenuSide,
 											)}
 										>
@@ -439,7 +439,7 @@ export const EntryRow = memo(function EntryRow({
 									<div
 										ref={moreMenuRef}
 										className={cn(
-											"absolute right-0 min-w-44 rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50",
+											"absolute inset-e-0 min-w-44 rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50",
 											moreMenuSide,
 										)}
 									>
@@ -536,7 +536,7 @@ function MenuItem({
 		<button
 			type="button"
 			onClick={onClick}
-			className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left transition-colors rounded-lg focus-visible:-outline-offset-2 ${
+			className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm text-start transition-colors rounded-lg focus-visible:-outline-offset-2 ${
 				destructive ? "text-destructive hover:bg-destructive/5" : "hover:bg-muted"
 			}`}
 		>

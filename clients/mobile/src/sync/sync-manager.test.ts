@@ -771,14 +771,17 @@ describe("the first device to join", () => {
 		});
 		expect(h.rosterOpts).toBeNull();
 
-		// The enroll host judged the joiner before the vault went out, and hands it and its record on.
+		// The enroll host judged the joiner, has it rostered before the vault goes out, then says it
+		// enrolled.
 		const record = {
 			kind: "admit",
 			key: "K",
 			devices: [{ id: JOINER.id, publicKey: JOINER.publicKey, addedAt: JOINER.addedAt }],
 			sig: "s",
 		};
-		h.enrollOpts?.onEnrolled?.(JSON.stringify({ ...JOINER, record }) as never);
+		const joiner = JSON.stringify({ ...JOINER, record });
+		await h.enrollOpts?.addToRoster?.(joiner as never);
+		h.enrollOpts?.onEnrolled?.(joiner as never);
 
 		await vi.waitFor(() => expect(h.rosterOpts).not.toBeNull());
 		const group = h.meta.get(`sync.group:${VAULT_A}`) as {

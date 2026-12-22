@@ -370,6 +370,9 @@ private struct CredentialListView: View {
 	/// Nil where a new login has nothing to fill (a one-time-code field).
 	let onNew: (() -> Void)?
 	let onCancel: () -> Void
+	/// The site's passkeys, above its logins, when a page's passkey request opened the sheet.
+	let passkeys: [Passkey]
+	let onPasskey: (Passkey) -> Void
 	let title: LocalizedStringKey
 	let newLabel: LocalizedStringKey
 	@State private var showAll = false
@@ -379,9 +382,12 @@ private struct CredentialListView: View {
 
 	init(
 		matches: [Cred], all: [Cred], requestedHost: String?, onSelect: @escaping (Cred) -> Void,
-		onNew: (() -> Void)?, onCancel: @escaping () -> Void, title: LocalizedStringKey = "Bramble",
+		onNew: (() -> Void)?, onCancel: @escaping () -> Void, passkeys: [Passkey] = [],
+		onPasskey: @escaping (Passkey) -> Void = { _ in }, title: LocalizedStringKey = "Bramble",
 		newLabel: LocalizedStringKey = "New login"
 	) {
+		self.passkeys = passkeys
+		self.onPasskey = onPasskey
 		self.title = title
 		self.newLabel = newLabel
 		self.matches = matches
@@ -399,6 +405,7 @@ private struct CredentialListView: View {
 	// got the extension killed at its memory cap (220 MB) on a vault of ~1,800 logins.
 	private enum Item: Identifiable {
 		case label(String)
+		case passkey(Passkey)
 		case login(Cred)
 		case showAll(Int)
 		case newLogin
@@ -406,6 +413,7 @@ private struct CredentialListView: View {
 		var id: String {
 			switch self {
 			case .label(let text): return "label:\(text)"
+			case .passkey(let pk): return "passkey:\(pk.credentialId)"
 			case .login(let cred): return "login:\(cred.recordId)"
 			case .showAll: return "showAll"
 			case .newLogin: return "newLogin"
@@ -432,13 +440,15 @@ private struct CredentialListView: View {
 			if found.isEmpty { return [.label(loc("No logins matching \(query)"))] }
 			return [.label(loc("Results (\(found.count))"))] + found.map(Item.login)
 		}
-		if matches.isEmpty {
+		if matches.isEmpty && passkeys.isEmpty {
 			// No domain match for this page: show the whole vault.
 			let title = requestedHost.map { loc("No matches for \($0)") } ?? loc("Items (\(all.count))")
 			return [.label(title)] + all.map(Item.login)
 		}
 		// Filter to the page's logins; the rest are one tap away.
-		var rows = [Item.label(requestedHost.map { loc("For \($0)") } ?? loc("Matches"))] + matches.map(Item.login)
+		var rows =
+			[Item.label(requestedHost.map { loc("For \($0)") } ?? loc("Matches"))] + passkeys.map(Item.passkey)
+			+ matches.map(Item.login)
 		let matched = Set(matches.map(\.recordId))
 		let others = all.filter { !matched.contains($0.recordId) }
 		if !others.isEmpty {
@@ -473,6 +483,8 @@ private struct CredentialListView: View {
 		switch item {
 		case .label(let text):
 			SectionLabel(text: text)
+		case .passkey(let pk):
+			Button { onPasskey(pk) } label: { PasskeyRowView(passkey: pk) }.buttonStyle(.plain)
 		case .login(let cred):
 			Button { onSelect(cred) } label: { RowView(name: cred.name, detail: cred.username) }.buttonStyle(.plain)
 		case .newLogin:
@@ -848,9 +860,34 @@ private struct FieldRow: View {
 
 // --- passkey picker (only when several stored passkeys match one get() request) ---
 
-private struct PasskeyPickerView: View {
+/// A passkey as the picker and the login list show it: who it signs in, and where.
+private struct PasskeyRowView: View {
+	let passkey: Passkey
 	@ScaledMetric private var avatar: CGFloat = 38
 	@Environment(\.dynamicTypeSize) private var typeSize
+	var body: some View {
+		HStack(spacing: 12) {
+			Image(systemName: "person.badge.key.fill").font(.app(.body))
+				.foregroundColor(Theme.foreground)
+				.frame(width: avatar, height: avatar).background(Theme.fill)
+				.clipShape(Circle())
+			VStack(alignment: .leading, spacing: 2) {
+				Text(passkey.userName.isEmpty ? passkey.rpId : passkey.userName)
+					.font(.app(.callout, weight: 600)).foregroundColor(Theme.foreground)
+				Text(breakable(passkey.rpId)).font(.app(.subheadline)).foregroundColor(Theme.muted)
+					.lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+			}
+			Spacer(minLength: 0)
+		}
+		.padding(.vertical, 10)
+		.contentShape(Rectangle())
+		.overlay(alignment: .bottom) {
+			Rectangle().fill(Theme.border).frame(height: 1).padding(.leading, avatar + 12)
+		}
+	}
+}
+
+private struct PasskeyPickerView: View {
 	let choices: [Passkey]
 	let onSelect: (Passkey) -> Void
 	let onCancel: () -> Void
@@ -861,27 +898,7 @@ private struct PasskeyPickerView: View {
 			ScrollView {
 				VStack(alignment: .leading, spacing: 0) {
 					ForEach(choices, id: \.credentialId) { pk in
-						Button { onSelect(pk) } label: {
-							HStack(spacing: 12) {
-								Image(systemName: "person.badge.key.fill").font(.app(.body))
-									.foregroundColor(Theme.foreground)
-									.frame(width: avatar, height: avatar).background(Theme.fill)
-									.clipShape(Circle())
-								VStack(alignment: .leading, spacing: 2) {
-									Text(pk.userName.isEmpty ? pk.rpId : pk.userName)
-										.font(.app(.callout, weight: 600)).foregroundColor(Theme.foreground)
-									Text(breakable(pk.rpId)).font(.app(.subheadline)).foregroundColor(Theme.muted)
-										.lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-								}
-								Spacer(minLength: 0)
-							}
-							.padding(.vertical, 10)
-							.contentShape(Rectangle())
-							.overlay(alignment: .bottom) {
-								Rectangle().fill(Theme.border).frame(height: 1).padding(.leading, avatar + 12)
-							}
-						}
-						.buttonStyle(.plain)
+						Button { onSelect(pk) } label: { PasskeyRowView(passkey: pk) }.buttonStyle(.plain)
 					}
 				}
 				.padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 24)
@@ -1105,6 +1122,9 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 	private var pendingOneTimeCode = false
 	// Set while satisfying a passkey get(); onUnlocked() branches to the assertion path.
 	private var pendingPasskey: PasskeyGet?
+	// The key came from an unlock on this sheet, not the keep-unlocked session: only then may a
+	// passkey sign in, since its assertion says the user was verified.
+	private var unlockedHere = false
 	// Set while satisfying a passkey create(); onUnlocked() branches to the registration path.
 	private var pendingPasskeyCreate: PasskeyCreate?
 	// Set while answering a save (iOS 26.2): onUnlocked() decides against the open vault.
@@ -1161,6 +1181,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 		if let vek = loadSession() {
 			do {
 				try unlockWithVek(vekB64: vek)
+				unlockedHere = false
 				onUnlocked()
 				return
 			} catch { clearSession() }
@@ -1272,14 +1293,16 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 		showUnlock()
 	}
 
-	// The user opened Bramble for a passkey sign-in (no specific credential pre-chosen): unlock,
-	// then match by rpId + allow-list and assert (picking when several match).
+	// Bramble opened from a page with a passkey request waiting (no credential pre-chosen). Some
+	// browsers send one with every sign-in form, so this lists the site's logins beside its passkeys
+	// (PasskeyList) and opens from the keep-unlocked session like the password list.
 	@available(iOS 17.0, *)
 	override func prepareCredentialList(
 		for serviceIdentifiers: [ASCredentialServiceIdentifier],
 		requestParameters: ASPasskeyCredentialRequestParameters
 	) {
-		pendingHosts = []
+		pendingHosts = PasskeyList.hosts(
+			AutofillMatch.hosts(serviceIdentifiers), rpId: requestParameters.relyingPartyIdentifier)
 		pendingRecordId = nil
 		pendingOneTimeCode = false
 		var prf: PrfGet?
@@ -1290,33 +1313,55 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 			clientDataHash: requestParameters.clientDataHash,
 			allowed: allowed, chosen: nil, prf: prf)
 		openCopy(credentialIds: allowed)
-		showUnlock()
+		resume()
 	}
 
-	// Reached only after a fresh unlock (the passkey UI paths never use the cached session),
-	// so the assertion is always user-verified here.
+	// A passkey request with the vault open. A passkey signs in only after an unlock on this sheet,
+	// so its assertion is user-verified; the keep-unlocked session can fill a login, nothing more.
 	@available(iOS 17.0, *)
 	private func handlePasskeyUnlocked() {
 		guard let req = pendingPasskey else { return }
 		let all = loadPasskeyBundle()
-		let matches =
-			req.chosen.map { id in all.filter { $0.credentialId == id && $0.rpId == req.rpId } }
-			?? all.filter { $0.rpId == req.rpId && (req.allowed.isEmpty || req.allowed.contains($0.credentialId)) }
-		if matches.count == 1 {
-			assertPasskey(matches[0], clientDataHash: req.clientDataHash, userVerified: true, prf: req.prf)
-		} else if matches.isEmpty {
-			showError(
-				String(localized: "No passkey found"),
-				String(localized: "Bramble has no passkey for this site."))
-		} else {
+		if let chosen = req.chosen {
+			guard unlockedHere else { return showUnlock() }
+			guard let pk = all.first(where: { $0.credentialId == chosen && $0.rpId == req.rpId }) else {
+				return showError(
+					String(localized: "No passkey found"),
+					String(localized: "Bramble has no passkey for this site."))
+			}
+			return assertPasskey(pk, clientDataHash: req.clientDataHash, userVerified: true, prf: req.prf)
+		}
+		let passkeys = all.filter {
+			$0.rpId == req.rpId && (req.allowed.isEmpty || req.allowed.contains($0.credentialId))
+		}
+		guard let creds = loadLogins() else { return retireStaleKey() }
+		let logins = closestFirst(creds.filter { matchesRequested($0) })
+		switch PasskeyList.step(passkeys: passkeys.count, logins: logins.count, unlocked: unlockedHere) {
+		case .unlock:
+			showUnlock()
+		case .signIn:
+			assertPasskey(passkeys[0], clientDataHash: req.clientDataHash, userVerified: true, prf: req.prf)
+		case .pickPasskey:
 			host(
 				PasskeyPickerView(
-					choices: matches,
+					choices: passkeys,
 					onSelect: { [weak self] in
 						self?.assertPasskey($0, clientDataHash: req.clientDataHash, userVerified: true, prf: req.prf)
 					},
 					onCancel: { [weak self] in self?.cancel(.userCanceled) }))
+		case .list:
+			showList(matches: logins, all: creds, requestedHost: pendingHosts.first, passkeys: passkeys)
 		}
+	}
+
+	/// A passkey picked from the list: signs in now after an unlock here, else once one is done.
+	@available(iOS 17.0, *)
+	private func signIn(with pk: Passkey) {
+		guard let req = pendingPasskey else { return }
+		pendingPasskey = PasskeyGet(
+			rpId: req.rpId, clientDataHash: req.clientDataHash, allowed: req.allowed, chosen: pk.credentialId,
+			prf: req.prf)
+		handlePasskeyUnlocked()
 	}
 
 	// Sign authData || clientDataHash with the stored key (native Rust core) and hand the OS a
@@ -1600,6 +1645,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 				case .ok(let vek):
 					do {
 						try unlockWithVek(vekB64: vek)
+						self.unlockedHere = true
 						self.onUnlocked()
 					} catch {
 						self.model?.busy = false
@@ -1633,6 +1679,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 					magicVersion: slot.magicVersion)
 				DispatchQueue.main.async {
 					if ok {
+						self?.unlockedHere = true
 						self?.onUnlocked()
 					} else {
 						self?.model?.busy = false
@@ -1666,16 +1713,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 			if #available(iOS 17.0, *) { handlePasskeyCreateUnlocked() } else { cancel(.failed) }
 			return
 		}
-		guard var creds = loadLogins() else {
-			// The gate opened but its VEK does not decrypt this bundle: the cache belongs to another
-			// vault, or to an install before this one. The underlying error is a Rust aead failure
-			// and means nothing to anyone, so retire the cache and ask for the master password.
-			discardCachedVek()
-			showUnlock(
-				message: String(
-					localized: "This device's saved key is out of date. Enter your master password."))
-			return
-		}
+		guard var creds = loadLogins() else { return retireStaleKey() }
 		if let save = pendingSave {
 			if #available(iOS 26.2, *) { decideSave(save, logins: creds, interactive: true) } else { cancel(.failed) }
 			return
@@ -1695,27 +1733,45 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 		}
 	}
 
-	private func showList(matches: [Cred], all: [Cred], requestedHost: String?) {
+	/// The gate opened but its VEK does not decrypt this bundle: the cache belongs to another vault, or
+	/// to an install before this one. The underlying error is a Rust aead failure and means nothing to
+	/// anyone, so retire the cache and ask for the master password.
+	private func retireStaleKey() {
+		discardCachedVek()
+		showUnlock(
+			message: String(localized: "This device's saved key is out of date. Enter your master password."))
+	}
+
+	/// `passkeys` are the site's, listed above its logins when a page's passkey request opened the sheet.
+	private func showList(matches: [Cred], all: [Cred], requestedHost: String?, passkeys: [Passkey] = []) {
 		host(
 			CredentialListView(
 				matches: matches, all: all, requestedHost: requestedHost,
 				onSelect: { [weak self] in self?.select($0) },
 				onNew: pendingOneTimeCode
 					? nil
-					: { [weak self] in self?.showNewLogin(matches: matches, all: all, requestedHost: requestedHost) },
-				onCancel: { [weak self] in self?.cancel(.userCanceled) }))
+					: { [weak self] in
+						self?.showNewLogin(matches: matches, all: all, requestedHost: requestedHost, passkeys: passkeys)
+					},
+				onCancel: { [weak self] in self?.cancel(.userCanceled) },
+				passkeys: passkeys,
+				onPasskey: { [weak self] pk in
+					if #available(iOS 17.0, *) { self?.signIn(with: pk) }
+				}))
 	}
 
 	// --- new login ---
 
-	private func showNewLogin(matches: [Cred], all: [Cred], requestedHost: String?) {
+	private func showNewLogin(matches: [Cred], all: [Cred], requestedHost: String?, passkeys: [Passkey]) {
 		host(
 			NewLoginView(
 				name: requestedHost ?? "",
 				onSave: { [weak self] name, username, password in
 					self?.saveNewLogin(name: name, username: username, password: password) ?? false
 				},
-				onCancel: { [weak self] in self?.showList(matches: matches, all: all, requestedHost: requestedHost) }))
+				onCancel: { [weak self] in
+					self?.showList(matches: matches, all: all, requestedHost: requestedHost, passkeys: passkeys)
+				}))
 	}
 
 	// Queue it for the app before filling: a password on the site but saved nowhere would lock the

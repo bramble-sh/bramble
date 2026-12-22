@@ -199,7 +199,7 @@ function ProviderTile({ def, onClick }: { def: ProviderDef; onClick: () => void 
 			variant="secondary"
 			size="none"
 			onClick={onClick}
-			className="flex items-start justify-start gap-2.5 p-3 text-left rounded-xl"
+			className="flex items-start justify-start gap-2.5 p-3 text-start rounded-xl"
 		>
 			<div className="icon-sized flex items-center justify-center w-9 h-9 rounded-[11px] bg-muted shrink-0">
 				<Icon className={cn("w-4 h-4", def.accent)} />
@@ -253,7 +253,7 @@ function ProviderModalHeader({ def, onClose }: { def: ProviderDef; onClose: () =
 				size="none"
 				onClick={onClose}
 				aria-label={t`Close`}
-				className="ml-auto transition-colors"
+				className="ms-auto transition-colors"
 			>
 				<X className="w-4 h-4" />
 			</Button>

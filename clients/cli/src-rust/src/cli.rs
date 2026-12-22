@@ -449,7 +449,7 @@ pub enum Command {
 #[derive(Subcommand)]
 #[command(disable_help_subcommand = true)]
 pub enum VaultCommand {
-    /// Create a vault, or one from a backup file
+    /// Create a vault, or one from a backup or another app's export
     Create(CreateArgs),
     /// Remove a vault from this device (other devices keep it)
     #[command(visible_alias = "rm")]
@@ -496,8 +496,36 @@ pub struct CreateArgs {
     #[arg(long)]
     pub name: Option<String>,
     /// Create it from this backup, opened with the master password it was backed up with
-    #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath)]
+    #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath, conflicts_with = "import")]
     pub backup_file: Option<PathBuf>,
+    /// Create it holding another app's export, as `import` reads one. An export with several
+    /// vaults makes one of each, under one master password and one emergency code
+    #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath)]
+    pub import: Option<PathBuf>,
+    /// The app it came from; told by the file's name where it can be (.1pux, .kdbx, .bramble),
+    /// picked from a list in a terminal otherwise
+    #[arg(long, value_enum, requires = "import")]
+    pub from: Option<ImportFrom>,
+    /// A KeePass database's key file
+    #[arg(
+        long,
+        value_name = "FILE",
+        value_hint = ValueHint::FilePath,
+        requires = "import"
+    )]
+    pub key_file: Option<PathBuf>,
+    /// The password a KeePass or Bramble file was saved with. Shows in `ps`: prefer being asked,
+    /// or BRAMBLE_FILE_PASSWORD
+    #[arg(
+        long,
+        value_name = "PASSWORD",
+        env = "BRAMBLE_FILE_PASSWORD",
+        hide_env_values = true
+    )]
+    pub file_password: Option<String>,
+    /// Leave out the export's vault of this name; repeat for more than one
+    #[arg(long, value_name = "NAME", requires = "import")]
+    pub skip_vault: Vec<String>,
 }
 
 #[derive(Args)]
@@ -686,16 +714,25 @@ pub fn request(command: Command) -> Result<(String, Value, Files), String> {
         | Command::Vault {
             command: Some(VaultCommand::Create(args)),
         } => {
-            let backup = match args.backup_file {
-                Some(path) => Some(
-                    std::path::absolute(&path).map_err(|e| format!("{}: {e}", path.display()))?,
-                ),
+            let backup = args.backup_file.as_deref().map(absolute).transpose()?;
+            let export = args.import.as_deref().map(absolute).transpose()?;
+            // A key file goes only with an export: a backup opens with its master password alone.
+            let key = match &export {
+                Some(_) => args.key_file.as_deref().map(absolute).transpose()?,
                 None => None,
             };
-            let reads = backup.iter().cloned().collect();
+            let reads = backup.iter().chain(&export).chain(&key).cloned().collect();
+            let mut request = json!({ "name": args.name, "backupFile": backup });
+            if let Some(export) = export {
+                request["importFile"] = json!(export);
+                request["from"] = json!(args.from.map(ImportFrom::name));
+                request["keyFile"] = json!(key);
+                request["filePassword"] = json!(args.file_password);
+                request["skipVault"] = json!(args.skip_vault);
+            }
             (
                 "vault.create".into(),
-                json!({ "name": args.name, "backupFile": backup }),
+                request,
                 Files {
                     reads,
                     ..Files::default()
@@ -1075,6 +1112,49 @@ mod tests {
         }
         assert!(script(clap_complete::Shell::Bash).contains("complete -F"));
         assert!(script(clap_complete::Shell::Fish).contains("complete -c bramble"));
+    }
+
+    #[test]
+    fn create_takes_an_export_with_its_app_and_the_vaults_to_skip_and_grants_its_files() {
+        let parsed =
+            |line: &[&str]| parse_from(std::iter::once("bramble").chain(line.iter().copied()));
+        let cli = parsed(&[
+            "vault",
+            "create",
+            "--import",
+            "export.zip",
+            "--from",
+            "proton-pass",
+            "--key-file",
+            "db.keyx",
+            "--skip-vault",
+            "Work",
+            "--skip-vault",
+            "家族",
+        ])
+        .unwrap();
+        let (name, args, files) = request(cli.command.unwrap()).unwrap();
+        assert_eq!(name, "vault.create");
+        assert!(args["importFile"].as_str().unwrap().ends_with("export.zip"));
+        assert_eq!(args["from"], "protonpass");
+        assert_eq!(args["skipVault"], json!(["Work", "家族"]));
+        assert_eq!(files.reads.len(), 2);
+        assert!(parsed(&["vault", "create", "--from", "proton-pass"]).is_err());
+        assert!(parsed(&["init", "--skip-vault", "Work"]).is_err());
+        assert!(parsed(&[
+            "vault",
+            "create",
+            "--import",
+            "e.zip",
+            "--backup-file",
+            "b.vlt"
+        ])
+        .is_err());
+        // A backup alone sends nothing of an export, and grants only itself.
+        let cli = parsed(&["init", "--backup-file", "b.vlt"]).unwrap();
+        let (_, args, files) = request(cli.command.unwrap()).unwrap();
+        assert!(args.get("importFile").is_none());
+        assert_eq!(files.reads.len(), 1);
     }
 
     #[test]

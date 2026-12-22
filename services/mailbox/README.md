@@ -134,6 +134,23 @@ It checks the copy on Docker Hub the same way (`oci://docker.io/bramblepass/mail
 fails if the image wasn't built by that workflow in this repository, or was changed after it was
 built. It doesn't vouch for the code itself, and `docker pull` doesn't run it for you.
 
+## Hosted, on Node
+
+The same server runs the hosted service when `ACCOUNT_KEY` is set: mailboxes belong to paid
+accounts as on the Worker (`src/hosted`), and billing reaches the accounts on a second port.
+
+| Variable | |
+|---|---|
+| `ACCOUNT_KEY` (or `_FILE`) | 32 random bytes, base64: keys the hash an account number is stored as. |
+| `ACCOUNTS_TOKEN` (or `_FILE`) | At least 32 of A-Z a-z 0-9 _ -: billing's bearer token for the accounts API. |
+| `ACCOUNTS_PORT` | The accounts API, default 7402. Reachable from billing's network only; never publish it. |
+| `ACCOUNT_QUOTA_BYTES`, `ACCOUNT_MAX_MAILBOXES` | Per account, default 1 GB and 20. |
+| `ADDRESS_HEADER` | Where the reverse proxy names the requester, default `x-forwarded-for`. |
+
+The accounts API is `POST /v1/accounts/<method>` with `{"args": [...]}`, the methods of
+`AccountsRpc` (`src/hosted/service.ts`), answering `{"result": ...}` or `{"error": "<message>"}`.
+Rate limits are the Worker's thresholds, counted in the process.
+
 ## Hosted (Cloudflare)
 
 The hosted mailbox is the same app as a Worker (`src/worker`): D1 holds the metadata, R2 every

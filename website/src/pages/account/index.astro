@@ -2,12 +2,10 @@
 import Footer from "@site/components/Footer.astro";
 import Header from "@site/components/Header.astro";
 import Switch from "@/components/Switch.astro";
-import CreditCard from "@tabler/icons/outline/credit-card.svg";
-import CurrencyBitcoin from "@tabler/icons/outline/currency-bitcoin.svg";
-import CurrencyMonero from "@tabler/icons/outline/currency-monero.svg";
 import { Button } from "@site/components/starwind/button";
 import Layout from "@site/layouts/Layout.astro";
 import { MAX_MONTHS, MIN_MONTHS, PRICE_PER_MONTH } from "@site/pricing";
+import { MONERO_ORDERS_ADDRESS } from "@/scripts/account/monero-address";
 import { box, field, tint } from "@site/styles/classes";
 
 // The account is its number; the mailbox is one thing it pays for, in a section of its own.
@@ -217,28 +215,7 @@ const MONTHS = [6, 12, 24, 36];
 								</p>
 							</div>
 
-							<!-- Three ways to pay, each the same weight. -->
-							<fieldset class="grid grid-cols-3 gap-2">
-								<legend class="sr-only">Pay with</legend>
-								<label class="choice relative gap-2 py-3">
-									<input type="radio" name="method" value="card" checked class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
-									<CreditCard aria-hidden="true" class="size-5" /><span class="font-semibold">Card</span>
-								</label>
-								<label class="choice relative gap-2 py-3">
-									<input type="radio" name="method" value="bitcoin" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
-									<CurrencyBitcoin aria-hidden="true" class="size-5" /><span class="font-semibold"
-										>Bitcoin</span
-									>
-								</label>
-								<label class="choice relative gap-2 py-3">
-									<input type="radio" name="method" value="monero" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-[1.1rem] border-0 bg-transparent opacity-0" />
-									<CurrencyMonero aria-hidden="true" class="size-5" /><span class="font-semibold"
-										>Monero</span
-									>
-								</label>
-							</fieldset>
-
-							<!-- Cards only, and only while auto-renew is off: it's managed above once it's on. -->
+							<!-- Only while auto-renew is off: it's managed above once it's on. -->
 							<label data-account="renew-row" class="flex w-fit items-center gap-2.5 text-sm">
 								<input
 									type="checkbox"
@@ -248,9 +225,20 @@ const MONTHS = [6, 12, 24, 36];
 								Renew automatically
 							</label>
 
-							<!-- A coin's checkout can't ask for an address, so the tax comes from where the buyer
-							     says they live. -->
-							<div data-account="where" hidden class="grid gap-2 sm:grid-cols-2">
+							<Button data-account="pay" type="button" class:list={[tint, "w-full"]}>Pay $12</Button>
+							<p class="text-sm text-muted-foreground">
+								Plus tax where it applies. A card purchase can be refunded within 14 days, less the days
+								since you bought it.
+							</p>
+						</div>
+
+						<form data-account="redeem-form" class="space-y-3" novalidate>
+							<h2 class="text-2xl">Pay with Monero</h2>
+							<p class="text-sm text-muted-foreground">
+								Pick the months above and where you live, for the tax.
+							</p>
+							<!-- Asked, never guessed from the connection: billing hands it to Stripe Tax. -->
+							<div class="grid gap-2 sm:grid-cols-2">
 								<div class="space-y-1">
 									<label for="country" class="block text-sm font-medium">Country</label>
 									<select id="country" data-account="country" class={field}>
@@ -264,16 +252,54 @@ const MONTHS = [6, 12, 24, 36];
 									</select>
 								</div>
 							</div>
-
-							<Button data-account="pay" type="button" class:list={[tint, "w-full"]}>Pay $12</Button>
-							<p data-account="card-note" class="text-sm text-muted-foreground">
-								Plus tax where it applies. A card purchase can be refunded within 14 days, less the days
-								since you bought it.
+							<Button data-account="monero-price" type="button" variant="outline" disabled>
+								See the price
+							</Button>
+							<p data-account="monero-quote" role="status" hidden class="text-sm font-medium"></p>
+							<!-- Shown with a price, so what's sent matches it. -->
+							<div data-account="monero-pay" hidden class="space-y-2">
+								<p class="text-sm">
+									Send at least <strong data-account="monero-xmr"></strong> to:
+								</p>
+								<img
+									src="/monero-orders.svg"
+									alt="QR code of the address"
+									width="160"
+									height="160"
+									class="rounded-xl border"
+								/>
+								<div class="flex items-start gap-2">
+									<code
+										data-account="monero-address"
+										class="min-w-0 grow rounded-xl bg-muted px-3 py-2 font-mono text-sm break-all"
+										>{MONERO_ORDERS_ADDRESS}</code
+									>
+									<Button data-account="monero-copy" type="button" size="sm" variant="outline">Copy</Button>
+								</div>
+							</div>
+							<p class="text-sm text-muted-foreground">
+								Then email <a
+									data-account="monero-email"
+									href="mailto:support@bramble.sh"
+									class="underline">support@bramble.sh</a
+								> the transaction ID from your wallet, with the months and where you live. We'll reply with a
+								code to enter here within 48 hours. A Monero payment can't be refunded.
 							</p>
-							<p data-account="coin-note" hidden class="text-sm text-muted-foreground">
-								Your country decides the tax. A Bitcoin or Monero payment can't be refunded.
-							</p>
-						</div>
+							<label for="redeem-code" class="block text-sm font-medium">Code</label>
+							<div class="flex gap-2">
+								<input
+									id="redeem-code"
+									data-account="code-input"
+									autocomplete="off"
+									autocapitalize="characters"
+									spellcheck="false"
+									placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
+									class:list={[field, "font-mono"]}
+								/>
+								<Button data-account="redeem" type="submit" variant="outline">Redeem</Button>
+							</div>
+							<p data-account="redeemed" role="status" hidden class="text-sm"></p>
+						</form>
 
 						<div class="space-y-4">
 							<h2 class="text-2xl">Purchases</h2>

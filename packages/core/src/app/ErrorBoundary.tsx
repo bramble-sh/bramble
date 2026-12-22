@@ -52,7 +52,7 @@ function CrashScreen({
 					{i18n._(msg`Reload`)}
 				</Button>
 				{message && (
-					<pre className="mt-4 text-left text-xs text-muted-foreground bg-card/50 border border-border/50 rounded-lg p-3 overflow-auto max-h-32 whitespace-pre-wrap break-words">
+					<pre className="mt-4 text-start text-xs text-muted-foreground bg-card/50 border border-border/50 rounded-lg p-3 overflow-auto max-h-32 whitespace-pre-wrap break-words">
 						{message}
 					</pre>
 				)}

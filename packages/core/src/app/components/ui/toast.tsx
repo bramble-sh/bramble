@@ -135,7 +135,7 @@ function ToastRow({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => voi
 				type="button"
 				onClick={onDismiss}
 				aria-label="Dismiss"
-				className="ml-1 -mr-1 px-1 leading-none opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current rounded"
+				className="ms-1 -me-1 px-1 leading-none opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current rounded"
 			>
 				×
 			</button>

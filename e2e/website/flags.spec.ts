@@ -1,16 +1,11 @@
 // Website feature flags (website/src/flags.ts): `?ff=` turns names on for one browser tab, which
 // the page marks on <html> as data-ff-on, and CSS hides the parts flagged with a name not on. None
-// is in use on this site now, so these follow the marking. Bitcoin and Monero launched on the
-// account page from behind `crypto`: they show for everyone.
+// is in use on this site now, so these follow the marking.
 
 import { expect, type Page, test } from "@playwright/test";
 import { mockServices } from "./mocks";
 
 const pay = (page: Page) => page.getByRole("button", { name: /^Pay/ });
-const coins = (page: Page) => [
-	page.getByRole("radio", { name: "Bitcoin", exact: true }),
-	page.getByRole("radio", { name: "Monero", exact: true }),
-];
 
 const NUMBER = "11111 22222 33333 44444 55555";
 
@@ -33,15 +28,6 @@ async function openAccount(page: Page, query = "") {
 }
 
 const html = (page: Page) => page.locator("html");
-
-test("the account page pays by card, Bitcoin or Monero, with no flag", async ({ page }) => {
-	await openAccount(page);
-	await expect(page.getByRole("radio", { name: "Card", exact: true })).toBeVisible();
-	for (const coin of coins(page)) await expect(coin).toBeVisible();
-	// The old flag's name changes nothing.
-	await openAccount(page, "?ff=crypto");
-	for (const coin of coins(page)) await expect(coin).toBeVisible();
-});
 
 test("a flag is on for the tab that asked, which keeps it, and no other", async ({
 	context,

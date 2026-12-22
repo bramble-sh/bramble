@@ -27,12 +27,12 @@ keywords:
   - pull request
   - new language
   - add a language
-updatedDate: 2026-12-15
+updatedDate: 2026-12-21
 ---
 
 Bramble's translations start out machine translated. A native speaker reading them over is the best way to get them right, and you don't need to know how to code.
 
-Bramble is in English, German, Spanish, French, Italian, Brazilian Portuguese, Korean and Bengali.
+<Since commit="5dc81a04">Bramble is in English, German, Spanish, French, Italian, Brazilian Portuguese, Korean, Bengali, Russian, Simplified Chinese, Arabic, Persian and Hebrew.</Since><Until commit="5dc81a04">Bramble is in English, German, Spanish, French, Italian, Brazilian Portuguese, Korean and Bengali.</Until>
 
 ## Report a wrong word
 
@@ -50,7 +50,7 @@ Almost everything is in one file per language, which holds the app's screens on 
 
 `packages/core/src/locales/<language>/messages.po`
 
-`<language>` is `de`, `es`, `fr`, `it`, `pt-BR`, `ko` or `bn`. For example, Spanish is [packages/core/src/locales/es/messages.po](https://github.com/bramble-sh/bramble/blob/main/packages/core/src/locales/es/messages.po).
+`<language>` is `de`, `es`, `fr`, `it`, `pt-BR`, `ko`, `bn`, `ru`, `zh-Hans`, `ar`, `fa` or `he`. For example, Spanish is [packages/core/src/locales/es/messages.po](https://github.com/bramble-sh/bramble/blob/main/packages/core/src/locales/es/messages.po).
 
 The rest is in smaller files, shown here for Spanish:
 
@@ -63,7 +63,13 @@ The rest is in smaller files, shown here for Spanish:
 | App Store and Google Play listings | `fastlane/metadata/ios/es-ES/` and `fastlane/metadata/android/es-ES/` |
 | Chrome Web Store and Firefox Add-ons listings | `clients/extension/store/chrome/es/` and `clients/extension/store/firefox/es/` |
 
-Brazilian Portuguese is `pt_BR` in the extension's folder and `values-pt-rBR` on Android.
+Some folders use the platform's own code:
+
+- Brazilian Portuguese is `pt_BR` in the extension's folder and `values-pt-rBR` on Android.
+- Simplified Chinese is `zh_CN` in the extension's folder, `values-b+zh+Hans` on Android and `zh-CN` in the Google Play listing.
+- Hebrew is `values-iw` on Android.
+- Arabic is `ar-SA` in the App Store and Google Play listings.
+- Persian has no App Store listing.
 
 ### Edit a .po file
 
@@ -104,6 +110,7 @@ pnpm i18n:check
 
 - Buttons and labels read the way other apps in your language write them, usually the infinitive: "Crear una cuenta", not "Cree una cuenta".
 - Full sentences address the person formally: Sie, usted, vous, Lei. If apps in your language usually don't, tell us in your pull request.
+- In Hebrew, text addresses no one by gender: "יש להזין" and "שמירה", not "הזן" or "הזיני".
 - Brand names and standard terms stay in English: Bramble, Face ID, Touch ID, TOTP, KeePass.
 - In Spanish, "vault" is "caja fuerte".
 

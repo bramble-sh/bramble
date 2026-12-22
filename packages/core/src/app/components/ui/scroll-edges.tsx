@@ -22,11 +22,13 @@ export function useScrollEdges<T extends HTMLElement>(): {
 	useEffect(() => {
 		const el = ref.current;
 		if (!el) return;
-		const measure = () =>
-			setEdges({
-				left: el.scrollLeft > 1,
-				right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
-			});
+		// In a right-to-left strip scrollLeft runs from 0 (the start, at the right) down to -max.
+		const rtl = () => getComputedStyle(el).direction === "rtl";
+		const measure = () => {
+			const max = el.scrollWidth - el.clientWidth;
+			const fromLeft = rtl() ? el.scrollLeft + max : el.scrollLeft;
+			setEdges({ left: fromLeft > 1, right: fromLeft < max - 1 });
+		};
 		measure();
 		const onWheel = (event: WheelEvent) => {
 			if (event.defaultPrevented || !event.cancelable || event.ctrlKey || event.metaKey) {
@@ -46,11 +48,14 @@ export function useScrollEdges<T extends HTMLElement>(): {
 					: event.deltaMode === WheelEvent.DOM_DELTA_PAGE
 						? el.clientWidth
 						: 1;
-			const next = Math.max(0, Math.min(maxScroll, el.scrollLeft + delta * unit));
+			// The wheel moves toward the strip's end, which is leftward in a right-to-left strip.
+			const sign = rtl() ? -1 : 1;
+			const at = el.scrollLeft * sign;
+			const next = Math.max(0, Math.min(maxScroll, at + delta * unit));
 			// At either end, let the surrounding page continue scrolling normally.
-			if (next === el.scrollLeft) return;
+			if (next === at) return;
 			event.preventDefault();
-			el.scrollLeft = next;
+			el.scrollLeft = next * sign;
 		};
 		el.addEventListener("scroll", measure, { passive: true });
 		// React's delegated wheel listener is passive, so attach directly to cancel page scroll.
@@ -94,7 +99,7 @@ export function ScrollEdgeFades({ strip }: { strip: ReturnType<typeof useScrollE
 						aria-label={t`Scroll left`}
 						title={t`Scroll left`}
 					>
-						<ChevronLeft className="h-4 w-4" aria-hidden="true" />
+						<ChevronLeft className="keep-direction h-4 w-4" aria-hidden="true" />
 					</button>
 				</div>
 			)}
@@ -108,7 +113,7 @@ export function ScrollEdgeFades({ strip }: { strip: ReturnType<typeof useScrollE
 						aria-label={t`Scroll right`}
 						title={t`Scroll right`}
 					>
-						<ChevronRight className="h-4 w-4" aria-hidden="true" />
+						<ChevronRight className="keep-direction h-4 w-4" aria-hidden="true" />
 					</button>
 				</div>
 			)}

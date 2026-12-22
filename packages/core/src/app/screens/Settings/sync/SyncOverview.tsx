@@ -55,7 +55,7 @@ export function SyncOverview() {
 						<button
 							type="button"
 							onClick={() => open(row.page)}
-							className="flex w-full items-center gap-3 py-3 text-left rounded-lg focus-visible:-outline-offset-2"
+							className="flex w-full items-center gap-3 py-3 text-start rounded-lg focus-visible:-outline-offset-2"
 						>
 							<span
 								aria-hidden

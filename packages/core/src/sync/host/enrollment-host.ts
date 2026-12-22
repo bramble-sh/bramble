@@ -217,12 +217,15 @@ export function createEnrollmentHost(deps: EnrollmentHostDeps) {
 				onShortCodeWrongTry: (triesLeft) => emit({ kind: "short-code-wrong-try", triesLeft }),
 				onShortCodeWithdrawn: () => emit({ kind: "short-code-withdrawn" }),
 				onShortCodeEnded: () => emit({ kind: "short-code-ended" }),
-				// Write the roster here FIRST, then tell the UI. It does the same write, so ordering
-				// the two makes its read see this one rather than racing it.
+				// Write the roster here FIRST, before the vault goes and before the UI hears. The UI
+				// does the same write, so ordering the two makes its read see this one rather than
+				// racing it.
+				addToRoster: async (entryJson) => {
+					if (vaultId) await addJoiner(vaultId, entryJson);
+				},
 				onEnrolled: (entryJson) => {
 					invite = null;
 					void (async () => {
-						if (vaultId) await addJoiner(vaultId, entryJson);
 						emit({ kind: "enrolled", entryJson });
 						// Sync starts on unlock, and only for a vault already in a group. A first
 						// pairing makes the group, so start it now that the new device is in the roster.
