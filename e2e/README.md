@@ -488,8 +488,10 @@ The `autofill-*.yaml` flows use Bramble from Safari as its AutoFill provider
 rules, and checks both logins were saved, in the generator's style and to the site's rules.
 `autofill-update-password.yaml` signs up, changes the password on another form, answers **Update
 password** and checks the login has the new one. `autofill-insert.yaml` puts a login's password and
-a card's number into a plain text field from the field's AutoFill menu. Saving and generating need
-iOS 26.2 or later, inserting iOS 18.
+a card's number into a plain text field from the field's AutoFill menu.
+`autofill-keep-unlocked.yaml` sets **Auto-lock timeout** to **Until app closes**, unlocks Bramble's
+sheet on one site's sign-in, then fills another site's without asking again. Saving and generating
+need iOS 26.2 or later, inserting iOS 18.
 
 ```sh
 brew tap mobile-dev-inc/tap

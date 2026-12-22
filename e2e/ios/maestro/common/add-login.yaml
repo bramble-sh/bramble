@@ -1,0 +1,15 @@
+# Adds a login named NAME for the website URL, with USERNAME and LOGIN_PASSWORD, to the open vault.
+appId: app.bramble.mobile
+---
+- tapOn: "Add New"
+- tapOn: "Login Add a new login"
+- tapOn: "Name"
+- inputText: ${NAME}
+- tapOn: "Add URL"
+- tapOn: "Website URL"
+- inputText: ${URL}
+- tapOn: "Username or email"
+- inputText: ${USERNAME}
+- tapOn: "Password"
+- inputText: ${LOGIN_PASSWORD}
+- pressKey: Enter
