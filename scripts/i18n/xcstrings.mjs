@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { SOURCE, XCSTRINGS } from "./locales.mjs";
 import { forEachLocale, translateBatch } from "./ollama.mjs";
+import { termsFor } from "./po.mjs";
 
 const unit = (value) => ({ stringUnit: { state: "translated", value } });
 
@@ -38,7 +39,8 @@ async function runOne(catalog) {
 			(k) => cat.strings[k].localizations?.[src]?.stringUnit?.value ?? k,
 		);
 		console.log(`  ${code}: translating ${pending.length}…`);
-		const translated = await translateBatch(name, sources);
+		// Core's words too, or a sheet calls a passkey what the app never does ("Usar una passkey").
+		const translated = await translateBatch([name, termsFor(code)].filter(Boolean).join(". "), sources);
 		pending.forEach((k, i) => {
 			const entry = cat.strings[k];
 			entry.localizations = entry.localizations ?? {};
