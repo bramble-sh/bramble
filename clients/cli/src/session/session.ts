@@ -107,16 +107,17 @@ export class VaultSession {
 		return found;
 	}
 
-	/** A new vault, as the apps make one: a password slot and an emergency-code slot. Left open. */
+	/** A new vault, as the apps make one: a password slot and an emergency-code slot. Left open.
+	 * `emergencyCode` is one another vault already has, for vaults made together from one export. */
 	async create(
 		label: string,
 		password: string,
+		emergencyCode = generateRecoveryCode(),
 	): Promise<{ vault: VaultSummary; emergencyCode: string }> {
 		await this.lock();
 		const id = await addVaultRecord(this.storage, label.trim());
 		try {
 			await this.crypto.generateVek();
-			const emergencyCode = generateRecoveryCode();
 			const slots = [
 				await wrapPasswordSlot(this.crypto, password),
 				await wrapRecoverySlot(this.crypto, normalizeRecoveryCode(emergencyCode)),

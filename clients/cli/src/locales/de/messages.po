@@ -25,6 +25,11 @@ msgstr "»{address}« ist keine Relay-Adresse."
 msgid "\"{typed}\" isn't field=value."
 msgstr "»{typed}« ist kein field=value."
 
+#. placeholder {0}: last?.imported ?? 0
+#: clients/cli/src/commands/create-from-export.ts
+#~ msgid "{0, plural, one {Created {lastName} with # entry, tagged {importTag}. It's selected and unlocked.} other {Created {lastName} with # entries, tagged {importTag}. It's selected and unlocked.}}"
+#~ msgstr "{0, plural, one {{lastName} mit # Eintrag erstellt, markiert mit {importTag}. Ausgewählt und entsperrt.} other {{lastName} mit # Einträgen erstellt, markiert mit {importTag}. Ausgewählt und entsperrt.}}"
+
 #: clients/cli/src/commands/config.ts
 msgid "{about} ({range})"
 msgstr "{about} ({range})"
@@ -53,6 +58,14 @@ msgstr "{count, plural, one {# Eintrag aus {vaultName} nach {file} exportiert. J
 #: clients/cli/src/commands/sync.ts
 msgid "{deviceName} is asking to join. It shows:"
 msgstr "{deviceName} möchte beitreten. Es zeigt:"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{entries, plural, one {# entry} other {# entries}}"
+msgstr "{entries, plural, one {# Eintrag} other {# Einträge}}"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{entries, plural, one {Created {lastName} with # entry, tagged {importTag}. It's selected and unlocked.} other {Created {lastName} with # entries, tagged {importTag}. It's selected and unlocked.}}"
+msgstr "{entries, plural, one {{lastName} mit # Eintrag erstellt, markiert mit {importTag}. Ausgewählt und entsperrt.} other {{lastName} mit # Einträgen erstellt, markiert mit {importTag}. Ausgewählt und entsperrt.}}"
 
 #: clients/cli/src/entries.ts
 msgid "{entryName} has no 2FA code."
@@ -86,6 +99,10 @@ msgstr "{field} (ausgeblendet)"
 msgid "{file} already exists. Replace it?"
 msgstr "{file} existiert bereits. Soll es ersetzt werden?"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{lastName} is selected and unlocked."
+msgstr "{lastName} ist ausgewählt und entsperrt."
+
 #: clients/cli/src/commands/sync.ts
 msgid "{left, plural, one {A wrong code was tried; # try left.} other {A wrong code was tried; # tries left.}}"
 msgstr "{left, plural, one {Ein falscher Code wurde eingegeben; noch # Versuch übrig.} other {Ein falscher Code wurde eingegeben; noch # Versuche übrig.}}"
@@ -105,6 +122,10 @@ msgstr "{min} bis {max}"
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {# Karte} other {# Karten}}"
+
+#: clients/cli/src/commands/create-from-export.ts
+#~ msgid "{n, plural, one {# entry} other {# entries}}"
+#~ msgstr "{n, plural, one {# Eintrag} other {# Einträge}}"
 
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# identity} other {# identities}}"
@@ -213,6 +234,10 @@ msgstr "{vaultName}: {count, plural, one {# Treffer} other {# Treffer}}"
 #: clients/cli/src/entries.ts
 msgid "2FA code"
 msgstr "2FA-Code"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "A Bramble file makes a vault with `bramble vault create --backup-file {file}`."
+msgstr "Eine Bramble-Datei erstellt einen Tresor mit `bramble vault create --backup-file {file}`."
 
 #: clients/cli/src/commands/sync.ts
 msgid "A device"
@@ -388,6 +413,10 @@ msgstr "Verbindung zu Ihrem anderen Gerät wird hergestellt ..."
 msgid "Corn"
 msgstr "Mais"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Created {vaultCount} vaults from the export, tagged {importTag}:"
+msgstr "{vaultCount} Tresore aus dem Export erstellt, markiert mit {importTag}:"
+
 #: clients/cli/src/commands/vaults.ts
 msgid "Created {vaultName} from the backup. It's selected and unlocked."
 msgstr "{vaultName} aus dem Backup erstellt. Es ist ausgewählt und entsperrt."
@@ -432,6 +461,10 @@ msgstr "Abgelaufen am {date}"
 #: clients/cli/src/commands/mailbox.ts
 msgid "Enter just the server's address, like https://mailbox.example.com"
 msgstr "Geben Sie nur die Serveradresse ein, z. B. https://mailbox.example.com"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Every vault in the export was left out, so nothing was created."
+msgstr "Jeder Tresor im Export wurde übersprungen, daher wurde nichts erstellt."
 
 #: clients/cli/src/entries.ts
 msgid "Expiry"
@@ -581,6 +614,14 @@ msgstr "Postfach"
 msgid "Mailbox: {mailbox}"
 msgstr "Postfach: {mailbox}"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Make a vault of {vaultName} ({entries})?"
+msgstr "Tresor aus {vaultName} ({entries}) erstellen?"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Make a vault of each?"
+msgstr "Aus jedem einen Tresor erstellen?"
+
 #: clients/cli/src/commands/sync.ts
 msgid "Master password for {vaultName}, to add a device:"
 msgstr "Master-Passwort für {vaultName}, um ein Gerät hinzuzufügen:"
@@ -662,7 +703,7 @@ msgstr "Neu {field}:"
 msgid "New custom field"
 msgstr "Neues benutzerdefiniertes Feld"
 
-#: clients/cli/src/commands/vaults.ts
+#: clients/cli/src/commands/context.ts
 msgid "New master password:"
 msgstr "Neues Master-Passwort:"
 
@@ -889,8 +930,12 @@ msgid "Saved a backup of {vaultName} to {file}. It opens with the master passwor
 msgstr "Ein Backup von {vaultName} wurde in {file} gespeichert. Es lässt sich mit dem Master-Passwort von {vaultName} in jeder Bramble-App oder mit `bramble vault create --backup-file` öffnen."
 
 #: clients/cli/src/commands/import.ts
-msgid "Say which app the file is from: `bramble import <file> --from <app>` ({names})."
-msgstr "Geben Sie an, aus welcher App die Datei stammt: `bramble import <file> --from <app>` ({names})."
+msgid "Say which app the file is from: `{usage}` ({names})."
+msgstr "Geben Sie an, aus welcher App die Datei stammt: `{usage}` ({names})."
+
+#: clients/cli/src/commands/import.ts
+#~ msgid "Say which app the file is from: `bramble import <file> --from <app>` ({names})."
+#~ msgstr "Geben Sie an, aus welcher App die Datei stammt: `bramble import <file> --from <app>` ({names})."
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Scissors"
@@ -948,6 +993,10 @@ msgstr "Status"
 #: clients/cli/src/commands/mailbox.ts
 msgid "Stop using the mailbox for {vaultName}? Every device stops syncing through it."
 msgstr "Postfach für {vaultName} nicht mehr verwenden? Alle Geräte synchronisieren nicht mehr darüber."
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Stopped at {vaultName}, vault {step} of {vaultCount}: {reason} The vaults made so far are under the master password you set, and this emergency code opens each of them. It is shown only now: write it down. {code}"
+msgstr "Bei {vaultName} gestoppt, Tresor {step} von {vaultCount}: {reason} Die bisher erstellten Tresore sind mit dem Master-Passwort geschützt, das Sie festgelegt haben, und dieser Notfallcode öffnet jeden von ihnen. Er wird nur jetzt angezeigt: Notieren Sie ihn. {code}"
 
 #: clients/cli/src/commands/sync.ts
 msgid "Stopped: the terminal closed."
@@ -1020,6 +1069,10 @@ msgstr "das Gerät"
 msgid "The entry wasn't saved."
 msgstr "Der Eintrag wurde nicht gespeichert."
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "The export has no vault called {vaultName}. Its vaults: {names}."
+msgstr "Der Export enthält keinen Tresor namens {vaultName}. Die Tresore darin: {names}."
+
 #: clients/cli/src/commands/entries.ts
 msgid "The field needs a name. Nothing was changed."
 msgstr "Das Feld benötigt einen Namen. Nichts wurde geändert."
@@ -1044,7 +1097,7 @@ msgstr "Das Postfach ist voll"
 msgid "The mailbox only delivers right now"
 msgstr "Das Postfach kann derzeit nur zustellen"
 
-#: clients/cli/src/commands/vaults.ts
+#: clients/cli/src/commands/context.ts
 msgid "The master password can't be empty."
 msgstr "Das Master-Passwort darf nicht leer sein."
 
@@ -1056,7 +1109,7 @@ msgstr "Der Name darf nicht leer sein. Nichts wurde hinzugefügt."
 msgid "The name didn't match. Nothing was removed."
 msgstr "Der Name stimmte nicht überein. Nichts wurde entfernt."
 
-#: clients/cli/src/commands/vaults.ts
+#: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."
 msgstr "Die Passwörter stimmten nicht überein. Nichts wurde erstellt."
 
@@ -1150,6 +1203,14 @@ msgstr "Der Signaturschlüssel dieses Geräts kann nicht gelesen werden"
 msgid "this device's sync key can't be read"
 msgstr "Der Synchronisierungsschlüssel dieses Geräts kann nicht gelesen werden"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "This export has {vaultCount} vaults, each named as it is in the export: leave out --name."
+msgstr "Dieser Export enthält {vaultCount} Tresore, jeder mit dem Namen aus dem Export: lassen Sie --name weg."
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "This export has {vaultCount} vaults:"
+msgstr "Dieser Export enthält {vaultCount} Tresore:"
+
 #: clients/cli/src/commands/import.ts
 msgid "This file can't be read. It may be damaged, or not a Bramble file."
 msgstr "Diese Datei kann nicht gelesen werden. Sie ist möglicherweise beschädigt oder keine Bramble-Datei."
@@ -1200,8 +1261,8 @@ msgstr "Schildkröte"
 
 #. Asks for the new password a second time
 #. Asks for the new password a second time
+#: clients/cli/src/commands/context.ts
 #: clients/cli/src/commands/export.ts
-#: clients/cli/src/commands/vaults.ts
 msgid "Type it again:"
 msgstr "Geben Sie es erneut ein:"
 
@@ -1247,6 +1308,7 @@ msgstr "Benutzername (optional):"
 msgid "Using the desktop app's vaults."
 msgstr "Es werden die Tresore der Desktop-App verwendet."
 
+#: clients/cli/src/commands/create-from-export.ts
 #: clients/cli/src/commands/vaults.ts
 msgid "Vault name (optional):"
 msgstr "Tresor-Name (optional):"
@@ -1284,6 +1346,11 @@ msgstr "Aus welcher App stammt der Eintrag?"
 msgid "yes"
 msgstr "ja"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Your emergency code. It opens each of these vaults if you forget the master password, and it is shown only now: write it down and keep it somewhere safe."
+msgstr "Ihr Notfallcode. Er öffnet jeden dieser Tresore, wenn Sie das Master-Passwort vergessen, und er wird nur jetzt angezeigt: notieren Sie ihn und bewahren Sie ihn an einem sicheren Ort auf."
+
+#: clients/cli/src/commands/create-from-export.ts
 #: clients/cli/src/commands/vaults.ts
 msgid "Your emergency code. It opens this vault if you forget the master password, and it is shown only now: write it down and keep it somewhere safe."
 msgstr "Ihr Notfallcode. Er öffnet diesen Tresor, falls Sie das Master-Passwort vergessen, und wird nur jetzt angezeigt: Notieren Sie ihn und bewahren Sie ihn an einem sicheren Ort auf."

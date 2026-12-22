@@ -52,6 +52,17 @@ trash. Proton exports only the vaults the user owns, so one shared with them isn
   vault's name. In a vault of its own that tag only repeats the vault's name, so setup removes it.
   1Password's tags are the user's own and stay.
 
+## Every app, and the command line
+
+The tab is the shared setup screen (`OptionsApp`'s `SetupShell`), so the extension, the desktop
+app, iOS and Android all have it. The command-line app does the same with `bramble vault create
+--import <file>` (docs/cli.md, "Vaults"), through the same `splitEachVault`, `keptVaults` and
+`plannedVaults`: a vault of each kept vault, one master password and one emergency code, and a
+terminal asked which vaults to make (`--skip-vault` without one).
+
+The split is per vault in setup (`splitEachVault`): the same login in Personal and in Work goes
+into both vaults it makes, where an import into one open vault keeps one copy.
+
 ## Not covered
 
 - Bitwarden's organisation collections, LastPass shared folders and KeePass groups stay tags or

@@ -326,6 +326,56 @@ fn a_vault_is_created_from_a_backup_file_named_relative_to_the_working_directory
 }
 
 #[test]
+fn an_export_with_several_vaults_makes_one_of_each_under_one_code() {
+    let h = Home::new();
+    let export = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../extension/src/fixtures/imports/protonpass-vaults.zip");
+    std::fs::copy(&export, h.dir.path().join("Proton Pass export.zip")).unwrap();
+    let made = h.ok(&[
+        "vault",
+        "create",
+        "--import",
+        "Proton Pass export.zip",
+        "--from",
+        "proton-pass",
+        "--skip-vault",
+        "work",
+        "--master-password",
+        PW,
+    ]);
+    let names: Vec<_> = made["vaults"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| (v["vault"]["name"].clone(), v["imported"].clone()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            (Value::from("Personal"), Value::from(1)),
+            (Value::from("家族"), Value::from(1)),
+            (Value::from("Personal"), Value::from(2)),
+        ]
+    );
+    assert!(made["emergencyCode"].as_str().unwrap().len() > 10);
+    assert_eq!(made["attachmentsNotKept"], 2);
+    let listed = h.ok(&["vaults"]);
+    assert_eq!(listed["vaults"].as_array().unwrap().len(), 3);
+    assert_eq!(h.ok(&["get", "Library", "--username"])["value"], "amaowusu");
+    h.ok(&["unlock", "家族", "--master-password", PW]);
+    assert_eq!(
+        h.ok(&["get", "Kenji", "--username"])["value"],
+        "kenji.morimoto"
+    );
+    // A plain import of an export with files reads them too: the agent's JavaScript has a Blob.
+    let files = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../extension/src/fixtures/imports/protonpass-files.zip");
+    let imported = h.ok(&["import", files.to_str().unwrap(), "--from", "proton-pass"]);
+    assert_eq!(imported["imported"], 2);
+    assert_eq!(imported["attachmentsNotKept"], 2);
+}
+
+#[test]
 fn an_idle_vault_locks_and_a_locked_agent_exits() {
     let h = Home::with(&[
         ("BRAMBLE_CLI_IDLE_LOCK_SECONDS", "1"),

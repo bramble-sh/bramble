@@ -25,6 +25,11 @@ msgstr "\"{address}\" não é um endereço de relay."
 msgid "\"{typed}\" isn't field=value."
 msgstr "\"{typed}\" não está no formato campo=valor."
 
+#. placeholder {0}: last?.imported ?? 0
+#: clients/cli/src/commands/create-from-export.ts
+#~ msgid "{0, plural, one {Created {lastName} with # entry, tagged {importTag}. It's selected and unlocked.} other {Created {lastName} with # entries, tagged {importTag}. It's selected and unlocked.}}"
+#~ msgstr "{0, plural, one {Criado {lastName} com # entrada, com a tag {importTag}. Está selecionado e desbloqueado.} other {Criado {lastName} com # entradas, com a tag {importTag}. Está selecionado e desbloqueado.}}"
+
 #: clients/cli/src/commands/config.ts
 msgid "{about} ({range})"
 msgstr "{about} ({range})"
@@ -53,6 +58,14 @@ msgstr "{count, plural, one {# entrada exportada de {vaultName} para {file}. Qua
 #: clients/cli/src/commands/sync.ts
 msgid "{deviceName} is asking to join. It shows:"
 msgstr "{deviceName} está solicitando entrar. Ele mostra:"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{entries, plural, one {# entry} other {# entries}}"
+msgstr "{entries, plural, one {# entrada} other {# entradas}}"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{entries, plural, one {Created {lastName} with # entry, tagged {importTag}. It's selected and unlocked.} other {Created {lastName} with # entries, tagged {importTag}. It's selected and unlocked.}}"
+msgstr "{entries, plural, one {Criado {lastName} com # entrada, com a tag {importTag}. Está selecionado e desbloqueado.} other {Criado {lastName} com # entradas, com a tag {importTag}. Está selecionado e desbloqueado.}}"
 
 #: clients/cli/src/entries.ts
 msgid "{entryName} has no 2FA code."
@@ -86,6 +99,10 @@ msgstr "{field} (oculto)"
 msgid "{file} already exists. Replace it?"
 msgstr "{file} já existe. Substituí-lo?"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{lastName} is selected and unlocked."
+msgstr "{lastName} está selecionado e desbloqueado."
+
 #: clients/cli/src/commands/sync.ts
 msgid "{left, plural, one {A wrong code was tried; # try left.} other {A wrong code was tried; # tries left.}}"
 msgstr "{left, plural, one {Um código incorreto foi tentado; # tentativa restante.} other {Um código incorreto foi tentado; # tentativas restantes.}}"
@@ -105,6 +122,10 @@ msgstr "{min} a {max}"
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {# cartão} other {# cartões}}"
+
+#: clients/cli/src/commands/create-from-export.ts
+#~ msgid "{n, plural, one {# entry} other {# entries}}"
+#~ msgstr "{n, plural, one {# entrada} other {# entradas}}"
 
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# identity} other {# identities}}"
@@ -213,6 +234,10 @@ msgstr "{vaultName}: {count, plural, one {# correspondência} other {# correspon
 #: clients/cli/src/entries.ts
 msgid "2FA code"
 msgstr "Código 2FA"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "A Bramble file makes a vault with `bramble vault create --backup-file {file}`."
+msgstr "Um arquivo Bramble cria um cofre com `bramble vault create --backup-file {file}`."
 
 #: clients/cli/src/commands/sync.ts
 msgid "A device"
@@ -388,6 +413,10 @@ msgstr "Conectando ao seu outro dispositivo..."
 msgid "Corn"
 msgstr "Milho"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Created {vaultCount} vaults from the export, tagged {importTag}:"
+msgstr "Criados {vaultCount} cofres a partir da exportação, com a tag {importTag}:"
+
 #: clients/cli/src/commands/vaults.ts
 msgid "Created {vaultName} from the backup. It's selected and unlocked."
 msgstr "{vaultName} criado a partir do backup. Ele está selecionado e desbloqueado."
@@ -432,6 +461,10 @@ msgstr "Encerrado em {date}"
 #: clients/cli/src/commands/mailbox.ts
 msgid "Enter just the server's address, like https://mailbox.example.com"
 msgstr "Digite apenas o endereço do servidor, como https://mailbox.example.com"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Every vault in the export was left out, so nothing was created."
+msgstr "Todos os cofres da exportação foram deixados de fora, portanto nada foi criado."
 
 #: clients/cli/src/entries.ts
 msgid "Expiry"
@@ -581,6 +614,14 @@ msgstr "Caixa de correio"
 msgid "Mailbox: {mailbox}"
 msgstr "Caixa de correio: {mailbox}"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Make a vault of {vaultName} ({entries})?"
+msgstr "Criar um cofre de {vaultName} ({entries})?"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Make a vault of each?"
+msgstr "Criar um cofre de cada?"
+
 #: clients/cli/src/commands/sync.ts
 msgid "Master password for {vaultName}, to add a device:"
 msgstr "Senha Mestra de {vaultName}, para adicionar um dispositivo:"
@@ -662,7 +703,7 @@ msgstr "Novo(a) {field}:"
 msgid "New custom field"
 msgstr "Novo campo personalizado"
 
-#: clients/cli/src/commands/vaults.ts
+#: clients/cli/src/commands/context.ts
 msgid "New master password:"
 msgstr "Nova senha mestra:"
 
@@ -889,8 +930,12 @@ msgid "Saved a backup of {vaultName} to {file}. It opens with the master passwor
 msgstr "Um backup de {vaultName} foi salvo em {file}. Ele abre com a senha mestra de {vaultName}, em qualquer aplicativo Bramble ou com `bramble vault create --backup-file`."
 
 #: clients/cli/src/commands/import.ts
-msgid "Say which app the file is from: `bramble import <file> --from <app>` ({names})."
-msgstr "Informe de qual app é o arquivo: `bramble import <file> --from <app>` ({names})."
+msgid "Say which app the file is from: `{usage}` ({names})."
+msgstr "Informe de qual app o arquivo é: `{usage}` ({names})."
+
+#: clients/cli/src/commands/import.ts
+#~ msgid "Say which app the file is from: `bramble import <file> --from <app>` ({names})."
+#~ msgstr "Informe de qual app é o arquivo: `bramble import <file> --from <app>` ({names})."
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Scissors"
@@ -948,6 +993,10 @@ msgstr "Status"
 #: clients/cli/src/commands/mailbox.ts
 msgid "Stop using the mailbox for {vaultName}? Every device stops syncing through it."
 msgstr "Interromper o uso da caixa de correio para {vaultName}? Todos os dispositivos deixarão de sincronizar por meio dela."
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Stopped at {vaultName}, vault {step} of {vaultCount}: {reason} The vaults made so far are under the master password you set, and this emergency code opens each of them. It is shown only now: write it down. {code}"
+msgstr "Parou em {vaultName}, cofre {step} de {vaultCount}: {reason} Os cofres criados até agora estão protegidos pela senha mestra que você definiu, e este código de emergência abre cada um deles. Ele é mostrado apenas agora: anote-o. {code}"
 
 #: clients/cli/src/commands/sync.ts
 msgid "Stopped: the terminal closed."
@@ -1020,6 +1069,10 @@ msgstr "o dispositivo"
 msgid "The entry wasn't saved."
 msgstr "A entrada não foi salva."
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "The export has no vault called {vaultName}. Its vaults: {names}."
+msgstr "A exportação não tem nenhum cofre chamado {vaultName}. Seus cofres: {names}."
+
 #: clients/cli/src/commands/entries.ts
 msgid "The field needs a name. Nothing was changed."
 msgstr "O campo precisa de um nome. Nada foi alterado."
@@ -1044,7 +1097,7 @@ msgstr "A caixa de correio está cheia"
 msgid "The mailbox only delivers right now"
 msgstr "A caixa de correio só entrega no momento"
 
-#: clients/cli/src/commands/vaults.ts
+#: clients/cli/src/commands/context.ts
 msgid "The master password can't be empty."
 msgstr "A Senha Mestra não pode ficar vazia."
 
@@ -1056,7 +1109,7 @@ msgstr "O nome não pode ficar vazio. Nada foi adicionado."
 msgid "The name didn't match. Nothing was removed."
 msgstr "O nome não correspondeu. Nada foi removido."
 
-#: clients/cli/src/commands/vaults.ts
+#: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."
 msgstr "As senhas não coincidem. Nada foi criado."
 
@@ -1150,6 +1203,14 @@ msgstr "não foi possível ler a chave de assinatura deste dispositivo"
 msgid "this device's sync key can't be read"
 msgstr "não foi possível ler a chave de sincronização deste dispositivo"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "This export has {vaultCount} vaults, each named as it is in the export: leave out --name."
+msgstr "Esta exportação tem {vaultCount} cofres, cada um com o nome que tem na exportação: não informe --name."
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "This export has {vaultCount} vaults:"
+msgstr "Esta exportação tem {vaultCount} cofres:"
+
 #: clients/cli/src/commands/import.ts
 msgid "This file can't be read. It may be damaged, or not a Bramble file."
 msgstr "Não foi possível ler este arquivo. Ele pode estar danificado ou não ser um arquivo Bramble."
@@ -1200,8 +1261,8 @@ msgstr "Tartaruga"
 
 #. Asks for the new password a second time
 #. Asks for the new password a second time
+#: clients/cli/src/commands/context.ts
 #: clients/cli/src/commands/export.ts
-#: clients/cli/src/commands/vaults.ts
 msgid "Type it again:"
 msgstr "Digite novamente:"
 
@@ -1247,6 +1308,7 @@ msgstr "Nome de usuário (opcional):"
 msgid "Using the desktop app's vaults."
 msgstr "Usando os cofres do aplicativo desktop."
 
+#: clients/cli/src/commands/create-from-export.ts
 #: clients/cli/src/commands/vaults.ts
 msgid "Vault name (optional):"
 msgstr "Nome do cofre (opcional):"
@@ -1284,6 +1346,11 @@ msgstr "De qual aplicativo é?"
 msgid "yes"
 msgstr "sim"
 
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Your emergency code. It opens each of these vaults if you forget the master password, and it is shown only now: write it down and keep it somewhere safe."
+msgstr "Seu código de emergência. Ele abre cada um desses cofres se você esquecer a senha mestra e é exibido apenas agora: anote-o e guarde-o em um local seguro."
+
+#: clients/cli/src/commands/create-from-export.ts
 #: clients/cli/src/commands/vaults.ts
 msgid "Your emergency code. It opens this vault if you forget the master password, and it is shown only now: write it down and keep it somewhere safe."
 msgstr "Seu código de emergência. Ele abre este cofre se você esquecer a senha mestra e é mostrado apenas agora: anote-o e guarde-o em um local seguro."

@@ -204,6 +204,7 @@ bramble pair 4821-0937-5562-1847 [@ relay.example.org] [--master-password P] [--
 
 ```
 bramble vault create [--name N] [--master-password P] [--backup-file F]   also: bramble init
+bramble vault create --import F [--from APP] [--skip-vault NAME]... [--file-password P] [--key-file K]
 bramble vaults                                                         also: bramble vault
 bramble vault remove <vault> [--yes]                                   also: vault rm
 bramble select <vault>                                 the vault later commands use
@@ -218,6 +219,18 @@ bramble unlock [vault] [--master-password P]           the selected vault when n
   file or an archive, opened with the master password it had when it was backed up. Attachments in
   an archive are counted but not kept in v1 (the CLI has no attachment store); the vault still
   lists them.
+- `--import` creates it holding another app's export instead, as the apps' setup does on its
+  "Restore or import" tab (docs/setup-import.md): read as `import` reads it (`--from`,
+  `--file-password`, `--key-file` as there), split by core's `splitEachVault`, `keptVaults` and
+  `plannedVaults`, so the CLI makes the vaults the apps would. An export with several vaults
+  (1Password, Proton Pass) makes one of each, named as the export names it, under one master
+  password and one emergency code; an empty vault, or one holding only trash, makes nothing. A
+  terminal is shown the list and asked `Make a vault of each?`, then about each one if not;
+  `--skip-vault <name>` (any case, repeatable) leaves vaults out without asking, every one of a
+  repeated name. `--name` names a lone vault and is refused for several. Attachments are counted
+  and left out, as `import` leaves them. A Bramble file is refused with the `--backup-file` line
+  to use instead. If making a vault fails after the first, the error names where it stopped and
+  carries the emergency code, since the vaults already made need it.
 - The agent reads only the file named on that command: the client sends the absolute path, the
   agent grants it for that one request, as the desktop's path grants do. JavaScript gets no other
   file access.
