@@ -158,6 +158,10 @@ export function start(
 	const priceButton = part<HTMLButtonElement>("monero-price");
 	const priceLine = part("monero-quote");
 	const supportLink = part<HTMLAnchorElement>("monero-email");
+	const payPart = part("monero-pay");
+	part("monero-copy").addEventListener("click", () => {
+		void navigator.clipboard.writeText(part("monero-address").textContent ?? "");
+	});
 	for (const { code, name } of countries()) countrySelect.add(new Option(name, code));
 	let number: string | null = null;
 	let shown = false;
@@ -462,6 +466,7 @@ export function start(
 	function paintMonero() {
 		provinceField.hidden = !PROVINCES[countrySelect.value];
 		priceLine.hidden = true;
+		payPart.hidden = true;
 		supportLink.href = "mailto:support@bramble.sh";
 		priceButton.disabled = busy || chosenMonths(monthsValue()) === null || !where();
 	}
@@ -483,17 +488,25 @@ export function start(
 		try {
 			const quote = await api.moneroQuote(chosen, at, await solveAltcha(await api.challenge()));
 			const dollars = money(quote.total, quote.currency);
+			// Without today's rate there's no amount to send, so no address either.
 			priceLine.textContent = quote.xmr
 				? `${dollars} with tax, about ${quote.xmr} XMR at today's rate.`
-				: `${dollars} with tax. Our reply gives it in XMR.`;
+				: `${dollars} with tax. Today's Monero rate isn't available right now: try again shortly.`;
 			priceLine.hidden = false;
+			payPart.hidden = !quote.xmr;
+			part("monero-xmr").textContent = `${quote.xmr} XMR`;
 			const place = [
 				countrySelect.selectedOptions[0]?.text,
 				at.province ? provinceSelect.selectedOptions[0]?.text : null,
 			]
 				.filter(Boolean)
 				.join(", ");
-			supportLink.href = `mailto:support@bramble.sh?subject=${encodeURIComponent("Monero order")}&body=${encodeURIComponent(`${chosen} months, ${place}`)}`;
+			const order = [
+				`${chosen} months, ${place}`,
+				quote.xmr ? `Quoted: ${dollars}, about ${quote.xmr} XMR` : null,
+				"Transaction ID: ",
+			].filter(Boolean);
+			supportLink.href = `mailto:support@bramble.sh?subject=${encodeURIComponent("Monero order")}&body=${encodeURIComponent(order.join("\n"))}`;
 		} catch (err) {
 			showError(messageFor(err));
 		} finally {

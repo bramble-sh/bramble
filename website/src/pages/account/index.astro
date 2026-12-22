@@ -5,6 +5,7 @@ import Switch from "@/components/Switch.astro";
 import { Button } from "@site/components/starwind/button";
 import Layout from "@site/layouts/Layout.astro";
 import { MAX_MONTHS, MIN_MONTHS, PRICE_PER_MONTH } from "@site/pricing";
+import { MONERO_ORDERS_ADDRESS } from "@/scripts/account/monero-address";
 import { box, field, tint } from "@site/styles/classes";
 
 // The account is its number; the mailbox is one thing it pays for, in a section of its own.
@@ -255,13 +256,27 @@ const MONTHS = [6, 12, 24, 36];
 								See the price
 							</Button>
 							<p data-account="monero-quote" role="status" hidden class="text-sm font-medium"></p>
+							<!-- Shown with a price, so what's sent matches it. -->
+							<div data-account="monero-pay" hidden class="space-y-2">
+								<p class="text-sm">
+									Send at least <strong data-account="monero-xmr"></strong> to:
+								</p>
+								<div class="flex items-start gap-2">
+									<code
+										data-account="monero-address"
+										class="min-w-0 grow rounded-xl bg-muted px-3 py-2 font-mono text-sm break-all"
+										>{MONERO_ORDERS_ADDRESS}</code
+									>
+									<Button data-account="monero-copy" type="button" size="sm" variant="outline">Copy</Button>
+								</div>
+							</div>
 							<p class="text-sm text-muted-foreground">
-								Then write to <a
+								Then email <a
 									data-account="monero-email"
 									href="mailto:support@bramble.sh"
 									class="underline">support@bramble.sh</a
-								> with the months and where you live. We'll reply with the exact amount and an address, and
-								once your Monero arrives, a code to enter here. A Monero payment can't be refunded.
+								> the transaction ID from your wallet, with the months and where you live. Once it has
+								arrived, we'll send you a code to enter here. A Monero payment can't be refunded.
 							</p>
 							<label for="redeem-code" class="block text-sm font-medium">Code</label>
 							<div class="flex gap-2">

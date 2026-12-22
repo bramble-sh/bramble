@@ -2,6 +2,7 @@
 // and redeeming a code from a Monero payment, with billing, the mailbox and Stripe faked in mocks.ts.
 
 import { expect, type Page, test } from "@playwright/test";
+import { MONERO_ORDERS_ADDRESS } from "../../website/src/scripts/account/monero-address";
 import { mockServices, type Services } from "./mocks";
 
 const NUMBER = "11111 22222 33333 44444 55555";
@@ -507,18 +508,22 @@ test("Monero's price waits for where the buyer lives, then shows the XMR", async
 	});
 	await price.click();
 	await expect(page.getByText("$28.56 with tax, about 0.0761 XMR at today's rate.")).toBeVisible();
+	// The address to pay comes with the price, so what's sent matches it.
+	await expect(page.getByText("Send at least 0.0761 XMR to:")).toBeVisible();
+	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeVisible();
 	const body = JSON.parse(callsTo("/v1/monero/quote")[0]?.body ?? "{}");
 	expect(body).toMatchObject({ months: 12, country: "DE" });
 	expect(body).not.toHaveProperty("province");
 	expect(body).not.toHaveProperty("number");
-	// The email names the order, so the reply can give the amount and an address.
+	// The email names the order and the quote, and asks for the transaction ID.
 	await expect(page.getByRole("link", { name: "support@bramble.sh" })).toHaveAttribute(
 		"href",
-		`mailto:support@bramble.sh?subject=${encodeURIComponent("Monero order")}&body=${encodeURIComponent("12 months, Germany")}`,
+		`mailto:support@bramble.sh?subject=${encodeURIComponent("Monero order")}&body=${encodeURIComponent("12 months, Germany\nQuoted: $28.56, about 0.0761 XMR\nTransaction ID: ")}`,
 	);
-	// Another answer takes the old price away.
+	// Another answer takes the old price, and the address with it, away.
 	await months(page, 6).check();
 	await expect(page.getByText(/with tax, about/)).toBeHidden();
+	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeHidden();
 });
 
 test("in Canada, Monero's price needs the province too", async ({ page }) => {
@@ -536,13 +541,11 @@ test("in Canada, Monero's price needs the province too", async ({ page }) => {
 	});
 	await expect(page.getByRole("link", { name: "support@bramble.sh" })).toHaveAttribute(
 		"href",
-		/body=6%20months%2C%20Canada%2C%20Ontario$/,
+		/body=6%20months%2C%20Canada%2C%20Ontario%0A/,
 	);
 });
 
-test("without a rate, Monero's price is in dollars and the reply gives the XMR", async ({
-	page,
-}) => {
+test("without a rate, Monero's price is in dollars, with no address to pay", async ({ page }) => {
 	services.moneroQuote = () => ({
 		code: 200,
 		body: { amount: 1200, tax: 0, total: 1200, currency: "usd", rate: null, xmr: null },
@@ -550,7 +553,17 @@ test("without a rate, Monero's price is in dollars and the reply gives the XMR",
 	await fromApp(page);
 	await page.getByLabel("Country").selectOption({ label: "Germany" });
 	await page.getByRole("button", { name: "See the price" }).click();
-	await expect(page.getByText("$12.00 with tax. Our reply gives it in XMR.")).toBeVisible();
+	await expect(
+		page.getByText(
+			"$12.00 with tax. Today's Monero rate isn't available right now: try again shortly.",
+		),
+	).toBeVisible();
+	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeHidden();
+});
+
+test("the orders address is a Monero subaddress", () => {
+	// Fails until the placeholder is replaced: a subaddress is 95 characters starting with 8.
+	expect(MONERO_ORDERS_ADDRESS).toMatch(/^8[1-9A-HJ-NP-Za-km-z]{94}$/);
 });
 
 test("a code that's unknown or used says so, and Redeem works again", async ({ page }) => {
