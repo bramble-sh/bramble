@@ -135,8 +135,9 @@ with the same result. Checked 2026-12-18 on 0.41.0, the first release built with
 `scripts/install-wasm-bindgen.sh` and pnpm 12: the scan passed, and its build matched the release
 with our signer. Checked 2026-12-19 on 0.42.0, the first release with `abiFilters`: the same 45
 scanner removals, and its build matched the release with our signer, in 18 minutes from an
-empty cache. Before that, 0.39.1 matched byte for byte only once padded the way
-`apksigner` padded it.
+empty cache. Checked 2026-12-22 on 0.42.1: one more removal, its new import fixture, and a match
+in 14 minutes with the tools cached. Before that, 0.39.1 matched byte for byte only once padded
+the way `apksigner` padded it.
 
 The replay keeps `home-vagrant/` between runs for its caches, so `cargo install` skips a tool
 already there ("Ignored package ... is already installed"). After changing how the recipe builds a
