@@ -53,6 +53,13 @@ function requireDevice(): void {
 	const lines = adb(["devices"]).split("\n").slice(1).filter(Boolean);
 	const ready = lines.filter((l) => l.endsWith("\tdevice"));
 	if (ready.length === 0) throw new Error("no Android device attached (check `adb devices`)");
+	// adb itself goes to the one ANDROID_SERIAL names, however many are attached.
+	const serial = process.env.ANDROID_SERIAL;
+	if (serial) {
+		if (!ready.some((l) => l.startsWith(`${serial}\t`)))
+			throw new Error(`${serial} isn't attached`);
+		return;
+	}
 	if (ready.length > 1) {
 		throw new Error("several devices attached; set ANDROID_SERIAL to pick one");
 	}
