@@ -306,7 +306,9 @@ The spike ran in Chromium only. Before calling each phase done:
 - **The vault list:** rows are measured as they render, and the measurements outlive a remount,
   keyed by entry and text scale, so a restored offset lands on the same row whatever the rows'
   heights. Above the default size the whole screen scrolls as one, with the list's header pinned,
-  because the search, filters and overview left the list no room in a popup.
+  because the search, filters and overview left the list no room in a popup. The status bar stays
+  pinned at the bottom while the two bars leave the rows half the screen (175% in the popup, 250%
+  on an iPad held sideways), and waits at the end of the list past that.
 - **Contrast values:** muted text at oklch 38% (light) and 86% (dark), borders and field edges
   at 3:1 or better against the page. Not yet measured with the visual round's pixel method.
 - **Breakpoints:** container queries at 15rem (entry rows, filter pills), 17rem (the entry
