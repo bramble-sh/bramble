@@ -53,7 +53,7 @@ export interface AppDeps {
 	/** Hosted only: an account's status by its number, or null for none. */
 	accounts?: { status(number: string): Promise<AccountStatusResponse | null> };
 	/** The header naming the requester's address, for the limits above: `cf-connecting-ip` on the
-	 * Worker, `x-forwarded-for` behind the Node server's reverse proxy (its first entry). */
+	 * Worker, `x-forwarded-for` behind the Node server's reverse proxy (its last entry, which the proxy added). */
 	addressHeader?: string;
 }
 
@@ -84,8 +84,9 @@ export function createApp(deps: AppDeps) {
 			maxAge: 600,
 		}),
 	);
+	// The last entry is the one the proxy in front added; any before it came from the requester.
 	const addressOf = (c: Context<Env>) =>
-		(c.req.header(deps.addressHeader ?? "cf-connecting-ip") ?? "").split(",")[0]?.trim() ?? "";
+		(c.req.header(deps.addressHeader ?? "cf-connecting-ip") ?? "").split(",").at(-1)?.trim() ?? "";
 	const { limitRequests } = deps;
 	if (limitRequests) {
 		const perAddress = async (c: Context<Env>, next: Next) => {

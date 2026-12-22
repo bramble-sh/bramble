@@ -26,6 +26,9 @@ export const ConfigSchema = z.object({
 		.regex(/^[A-Za-z0-9_-]{32,}$/)
 		.optional(),
 	ACCOUNTS_PORT: z.coerce.number().int().min(0).max(65535).default(7402),
+	/** The address the accounts API listens on: every interface unless set, e.g. to the address on
+	 * the network only billing shares. */
+	ACCOUNTS_HOST: z.string().min(1).optional(),
 	ACCOUNT_QUOTA_BYTES: z.coerce.number().int().positive().default(1_000_000_000),
 	ACCOUNT_MAX_MAILBOXES: z.coerce.number().int().positive().default(20),
 	/** The header the reverse proxy names the requester's address in. */
@@ -46,6 +49,7 @@ export interface Config {
 		accountKey: string;
 		accountsToken: string;
 		accountsPort: number;
+		accountsHost: string | undefined;
 		quotaBytes: number;
 		maxMailboxes: number;
 		addressHeader: string;
@@ -104,6 +108,11 @@ export function parseConfig(
 	if (c.ACCOUNT_KEY && !c.ACCOUNTS_TOKEN)
 		throw new ConfigError("ACCOUNTS_TOKEN", "Hosted mode needs");
 	if (c.ACCOUNTS_TOKEN && !c.ACCOUNT_KEY) throw new ConfigError("ACCOUNT_KEY", "Hosted mode needs");
+	// Hosted, mailboxes are paid for by accounts, and a shared token would let anyone past that.
+	if (c.ACCOUNT_KEY && c.MAILBOX_TOKEN)
+		throw new ConfigError("MAILBOX_TOKEN", "Hosted mode takes no");
+	if (c.ACCOUNT_KEY && c.ACCOUNTS_PORT !== 0 && c.ACCOUNTS_PORT === c.PORT)
+		throw new ConfigError("ACCOUNTS_PORT", "Same as PORT:");
 	return {
 		port: c.PORT,
 		dataDir: c.DATA_DIR,
@@ -116,6 +125,7 @@ export function parseConfig(
 						accountKey: c.ACCOUNT_KEY,
 						accountsToken: c.ACCOUNTS_TOKEN,
 						accountsPort: c.ACCOUNTS_PORT,
+						accountsHost: c.ACCOUNTS_HOST,
 						quotaBytes: c.ACCOUNT_QUOTA_BYTES,
 						maxMailboxes: c.ACCOUNT_MAX_MAILBOXES,
 						addressHeader: c.ADDRESS_HEADER,

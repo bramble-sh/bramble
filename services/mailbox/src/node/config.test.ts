@@ -128,10 +128,24 @@ describe("hosted mode", () => {
 			accountKey: KEY,
 			accountsToken: TOKEN,
 			accountsPort: 7402,
+			accountsHost: undefined,
 			quotaBytes: 1_000_000_000,
 			maxMailboxes: 20,
 			addressHeader: "x-forwarded-for",
 		});
+	});
+
+	it("takes no mailbox token, and an accounts port of its own", () => {
+		expect(() =>
+			parseConfig({ ACCOUNT_KEY: KEY, ACCOUNTS_TOKEN: TOKEN, MAILBOX_TOKEN: "m".repeat(20) }),
+		).toThrow(/Hosted mode takes no MAILBOX_TOKEN/);
+		expect(() =>
+			parseConfig({ ACCOUNT_KEY: KEY, ACCOUNTS_TOKEN: TOKEN, PORT: "7401", ACCOUNTS_PORT: "7401" }),
+		).toThrow(/ACCOUNTS_PORT/);
+		expect(
+			parseConfig({ ACCOUNT_KEY: KEY, ACCOUNTS_TOKEN: TOKEN, ACCOUNTS_HOST: "172.31.0.10" }).hosted
+				?.accountsHost,
+		).toBe("172.31.0.10");
 	});
 
 	it("needs both, and names what's missing", () => {
