@@ -6,8 +6,8 @@ import {
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../core/app.ts";
+import { accountKey, addressHash } from "../hosted/accounts.ts";
 import { activate, createMailbox, deviceWith, newMailboxId } from "../test/device.ts";
-import { accountKey, addressHash } from "./accounts.ts";
 import { workerDeps } from "./deps.ts";
 import worker from "./index.ts";
 import { account, failing, withAccount } from "./test-accounts.ts";

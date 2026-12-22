@@ -14,10 +14,26 @@ export const ConfigSchema = z.object({
 		.optional(),
 	RETENTION_MAX_DAYS: z.coerce.number().int().min(1).max(3650).default(365),
 	QUOTA_BYTES: z.coerce.number().int().positive().optional(),
+	// Hosted mode, set by ACCOUNT_KEY: mailboxes belong to paid accounts (src/hosted), and billing
+	// reaches them through the accounts API on ACCOUNTS_PORT with ACCOUNTS_TOKEN.
+	/** 32 random bytes, base64: keys the hash an account number is stored as. */
+	ACCOUNT_KEY: z
+		.string()
+		.regex(/^[A-Za-z0-9+/]{43}=$/)
+		.optional(),
+	ACCOUNTS_TOKEN: z
+		.string()
+		.regex(/^[A-Za-z0-9_-]{32,}$/)
+		.optional(),
+	ACCOUNTS_PORT: z.coerce.number().int().min(0).max(65535).default(7402),
+	ACCOUNT_QUOTA_BYTES: z.coerce.number().int().positive().default(1_000_000_000),
+	ACCOUNT_MAX_MAILBOXES: z.coerce.number().int().positive().default(20),
+	/** The header the reverse proxy names the requester's address in. */
+	ADDRESS_HEADER: z.string().min(1).default("x-forwarded-for"),
 });
 
 /** Secrets that can also come from a file, `<NAME>_FILE`, so they stay out of the environment. */
-const FILE_SECRETS = ["MAILBOX_TOKEN"] as const;
+const FILE_SECRETS = ["MAILBOX_TOKEN", "ACCOUNT_KEY", "ACCOUNTS_TOKEN"] as const;
 
 export interface Config {
 	port: number;
@@ -25,6 +41,15 @@ export interface Config {
 	token: string | null;
 	retentionMaxDays: number;
 	quotaBytes: number | null;
+	/** Hosted mode: accounts, their limits, and billing's API. Null on a self-hosted server. */
+	hosted: {
+		accountKey: string;
+		accountsToken: string;
+		accountsPort: number;
+		quotaBytes: number;
+		maxMailboxes: number;
+		addressHeader: string;
+	} | null;
 }
 
 export class ConfigError extends Error {
@@ -66,18 +91,35 @@ export function parseConfig(
 		// The newline `echo` and most editors end a file with.
 		const value = contents.replace(/\r?\n$/, "");
 		if (!ConfigSchema.shape[name].safeParse(value).success)
-			throw new ConfigError(`${name}_FILE`, "Invalid token in");
+			throw new ConfigError(
+				`${name}_FILE`,
+				name === "ACCOUNT_KEY" ? "Invalid key in" : "Invalid token in",
+			);
 		present[name] = value;
 	}
 	const parsed = ConfigSchema.safeParse(present);
 	if (!parsed.success)
 		throw new ConfigError(String(parsed.error.issues[0]?.path[0] ?? "configuration"));
 	const c = parsed.data;
+	if (c.ACCOUNT_KEY && !c.ACCOUNTS_TOKEN)
+		throw new ConfigError("ACCOUNTS_TOKEN", "Hosted mode needs");
+	if (c.ACCOUNTS_TOKEN && !c.ACCOUNT_KEY) throw new ConfigError("ACCOUNT_KEY", "Hosted mode needs");
 	return {
 		port: c.PORT,
 		dataDir: c.DATA_DIR,
 		token: c.MAILBOX_TOKEN ?? null,
 		retentionMaxDays: c.RETENTION_MAX_DAYS,
 		quotaBytes: c.QUOTA_BYTES ?? null,
+		hosted:
+			c.ACCOUNT_KEY && c.ACCOUNTS_TOKEN
+				? {
+						accountKey: c.ACCOUNT_KEY,
+						accountsToken: c.ACCOUNTS_TOKEN,
+						accountsPort: c.ACCOUNTS_PORT,
+						quotaBytes: c.ACCOUNT_QUOTA_BYTES,
+						maxMailboxes: c.ACCOUNT_MAX_MAILBOXES,
+						addressHeader: c.ADDRESS_HEADER,
+					}
+				: null,
 	};
 }

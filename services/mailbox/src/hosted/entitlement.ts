@@ -6,7 +6,7 @@ import { and, count, eq, ne } from "drizzle-orm";
 import type { Db, Entitlement } from "../core/app.ts";
 import { HttpError } from "../core/auth.ts";
 import { mailboxes } from "../core/schema.ts";
-import { accountActive, accountUsedBytes, resolveAccount } from "./accounts.ts";
+import { type AccountKey, accountActive, accountUsedBytes, resolveAccount } from "./accounts.ts";
 
 export interface AccountLimits {
 	quotaBytes: number;
@@ -19,7 +19,7 @@ export interface AccountLimits {
 
 export function accountEntitlement(
 	db: Db,
-	key: () => Promise<CryptoKey>,
+	key: () => Promise<AccountKey>,
 	limits: AccountLimits,
 	now: () => number,
 ): Entitlement {

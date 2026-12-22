@@ -5,8 +5,8 @@ import { drizzle } from "drizzle-orm/d1";
 import type { AppDeps } from "../core/app.ts";
 import { HttpError } from "../core/auth.ts";
 import * as schema from "../core/schema.ts";
-import { accountKey, accountStatus, addressHash, resolveAccount } from "./accounts.ts";
-import { accountEntitlement } from "./entitlement.ts";
+import { accountKey, accountStatus, addressHash, resolveAccount } from "../hosted/accounts.ts";
+import { accountEntitlement } from "../hosted/entitlement.ts";
 import { r2Bodies } from "./r2-bodies.ts";
 
 export function workerDeps(env: Env, now: () => number = Date.now): AppDeps {

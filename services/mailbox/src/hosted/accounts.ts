@@ -20,6 +20,10 @@ import type * as schema from "../core/schema.ts";
 import { accountCredits, accounts, mailboxes } from "../core/schema.ts";
 import { DAY_MS } from "../core/time.ts";
 
+/** The account key, typed from WebCrypto itself: Node and Workers both have it, under different
+ * global type names. */
+export type AccountKey = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
+
 const hex = (bytes: ArrayBuffer) =>
 	Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 const base64url = (bytes: Uint8Array) =>
@@ -29,7 +33,7 @@ const base64url = (bytes: Uint8Array) =>
 		.replace(/=+$/, "");
 
 /** The HMAC key a number's stored hash is made with, from the ACCOUNT_KEY secret. */
-export function accountKey(secret: string): Promise<CryptoKey> {
+export function accountKey(secret: string): Promise<AccountKey> {
 	return crypto.subtle.importKey(
 		"raw",
 		new TextEncoder().encode(secret),
@@ -50,19 +54,19 @@ function randomDigits(n: number): string {
 	return out;
 }
 
-async function keyHash(key: CryptoKey, digits: string): Promise<string> {
+async function keyHash(key: AccountKey, digits: string): Promise<string> {
 	return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(digits)));
 }
 
 /** An address as the rate limiter keys it: keyed-hashed, so no address leaves the Worker. */
-export async function addressHash(key: CryptoKey, address: string): Promise<string> {
+export async function addressHash(key: AccountKey, address: string): Promise<string> {
 	return keyHash(key, `address:${address}`);
 }
 
 /** A new account, collect-only until credited. The number is returned once and never stored. */
 export async function openAccount(
 	db: Db,
-	key: CryptoKey,
+	key: AccountKey,
 	now: number,
 ): Promise<{ number: string; accountId: string }> {
 	const digits = randomDigits(ACCOUNT_DIGITS);
@@ -81,7 +85,7 @@ export async function openAccount(
  * hash through the unique index, so no secret is compared in code. */
 export async function resolveAccount(
 	db: Db,
-	key: CryptoKey,
+	key: AccountKey,
 	input: string,
 ): Promise<string | null> {
 	const parsed = parseAccountNumber(input);
@@ -98,7 +102,7 @@ export async function resolveAccount(
 /** Add paid days, from the later of now and paid-through, once per `op`: a repeated op adds
  * nothing and says so. Negative days remove time, never further back than now. */
 export async function credit(
-	db: DrizzleD1Database<typeof schema>,
+	db: Db,
 	accountId: string,
 	days: number,
 	op: string,
@@ -111,30 +115,40 @@ export async function credit(
 		days >= 0
 			? sql`max(${now}, ${accounts.paidThrough}) + ${ms}`
 			: sql`max(${now}, ${accounts.paidThrough} + ${ms})`;
-	// One batch, which D1 runs as a transaction: the op is recorded with this call's token, and the
-	// time moves only where the record carries it, so a repeat of the op moves nothing.
+	// Together, as one transaction (D1's batch, or a SQLite transaction on the Node server): the op
+	// is recorded with this call's token, and the time moves only where the record carries it, so a
+	// repeat of the op moves nothing.
 	const token = base64url(crypto.getRandomValues(new Uint8Array(16)));
-	const [, moved] = await db.batch([
-		db.insert(accountCredits).values({ op, accountId, days, token, at: now }).onConflictDoNothing(),
-		db
-			.update(accounts)
-			.set({
-				paidThrough,
-				// A purchase ends "auto-renew stopped": it's news only until time is bought again.
-				...(days > 0
-					? {
-							renewal: sql`case when json_extract(${accounts.renewal}, '$.state') = 'stopped' then null else ${accounts.renewal} end`,
-						}
-					: {}),
-			})
-			.where(
-				and(
-					eq(accounts.id, accountId),
-					sql`(select ${accountCredits.token} from ${accountCredits} where ${accountCredits.op} = ${op}) = ${token}`,
-				),
-			)
-			.returning({ paidThrough: accounts.paidThrough }),
-	]);
+	const record = db
+		.insert(accountCredits)
+		.values({ op, accountId, days, token, at: now })
+		.onConflictDoNothing();
+	const move = db
+		.update(accounts)
+		.set({
+			paidThrough,
+			// A purchase ends "auto-renew stopped": it's news only until time is bought again.
+			...(days > 0
+				? {
+						renewal: sql`case when json_extract(${accounts.renewal}, '$.state') = 'stopped' then null else ${accounts.renewal} end`,
+					}
+				: {}),
+		})
+		.where(
+			and(
+				eq(accounts.id, accountId),
+				sql`(select ${accountCredits.token} from ${accountCredits} where ${accountCredits.op} = ${op}) = ${token}`,
+			),
+		)
+		.returning({ paidThrough: accounts.paidThrough });
+	const d1 = db as unknown as Partial<DrizzleD1Database<typeof schema>>;
+	const moved: { paidThrough: number }[] = d1.batch
+		? (await d1.batch([record, move] as never))[1]
+		: // better-sqlite3 runs a transaction synchronously, so each statement runs, not awaits.
+			db.transaction(() => {
+				record.run();
+				return move.all();
+			});
 	const [applied] = moved;
 	if (applied) return { paidThrough: applied.paidThrough, applied: true };
 	const row = await db

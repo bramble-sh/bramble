@@ -1,22 +1,43 @@
-// The self-hosted mailbox: the shared app over SQLite and a directory of bodies, with the sweep
-// once at start and hourly after.
+// The mailbox on Node: the shared app over SQLite and a directory of bodies, with the sweep once at
+// start and hourly after. Self-hosted, every mailbox may post; hosted (ACCOUNT_KEY set), mailboxes
+// belong to paid accounts as on the Worker, and billing reaches them on a second, internal port.
 
 import { constants } from "node:fs";
 import { access, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { type AppDeps, createApp } from "../core/app.ts";
+import { HttpError } from "../core/auth.ts";
 import { selfHostedEntitlement } from "../core/entitlement.ts";
 import { sweep } from "../core/sweep.ts";
+import { accountKey, accountStatus, addressHash, resolveAccount } from "../hosted/accounts.ts";
+import { accountEntitlement } from "../hosted/entitlement.ts";
+import { accountsService } from "../hosted/service.ts";
+import { accountsApi } from "./accounts-api.ts";
 import { ConfigError, errorCode, parseConfig } from "./config.ts";
 import { openDb } from "./db.ts";
 import { diskBodies } from "./disk-bodies.ts";
+import { windowLimiter } from "./limits.ts";
 
 const SWEEP_EVERY_MS = 3_600_000;
 
-export async function startServer(
-	env: Record<string, string | undefined>,
-): Promise<{ url: string; close(): Promise<void> }> {
+/** The Worker's thresholds (services/mailbox/wrangler.jsonc), per minute. */
+const MAILBOX_PER_MINUTE = 600;
+const ACCOUNT_PER_MINUTE = 60;
+const ADDRESS_PER_MINUTE = 1200;
+
+function listen(fetch: (request: Request) => Response | Promise<Response>, port: number) {
+	return new Promise<{ server: ReturnType<typeof serve>; port: number }>((resolve) => {
+		const s = serve({ fetch, port }, (info) => resolve({ server: s, port: info.port }));
+	});
+}
+
+export async function startServer(env: Record<string, string | undefined>): Promise<{
+	url: string;
+	/** Hosted only: billing's accounts API. */
+	accountsUrl: string | null;
+	close(): Promise<void>;
+}> {
 	const config = parseConfig(env);
 	try {
 		await mkdir(config.dataDir, { recursive: true });
@@ -27,9 +48,12 @@ export async function startServer(
 		throw new ConfigError("DATA_DIR", "Can't write to", errorCode(err));
 	}
 	const { db, close: closeDb } = openDb(join(config.dataDir, "mailbox.db"));
+	const bodies = diskBodies(join(config.dataDir, "bodies"));
+	const { hosted } = config;
+	const key = hosted ? () => accountKey(hosted.accountKey) : null;
 	const deps: AppDeps = {
 		db,
-		bodies: diskBodies(join(config.dataDir, "bodies")),
+		bodies,
 		// A self-hosted mailbox has no billing: posting is never gated.
 		entitlement: selfHostedEntitlement(db, config.quotaBytes),
 		now: Date.now,
@@ -38,6 +62,33 @@ export async function startServer(
 			token: config.token,
 		},
 	};
+	if (hosted && key) {
+		const perAccount = windowLimiter(ACCOUNT_PER_MINUTE, 60_000);
+		const perMailbox = windowLimiter(MAILBOX_PER_MINUTE, 60_000);
+		const perAddress = windowLimiter(ADDRESS_PER_MINUTE, 60_000);
+		Object.assign(deps, {
+			entitlement: accountEntitlement(
+				db,
+				key,
+				{ quotaBytes: hosted.quotaBytes, maxMailboxes: hosted.maxMailboxes, limit: perAccount },
+				Date.now,
+			),
+			accounts: {
+				async status(number: string) {
+					const accountId = await resolveAccount(db, await key(), number);
+					if (!accountId) return null;
+					// Keyed by the id: the number is a secret and goes nowhere it isn't needed.
+					if (!(await perAccount(accountId))) throw new HttpError(429, "rate_limited");
+					return accountStatus(db, accountId, hosted.quotaBytes);
+				},
+			},
+			limit: perMailbox,
+			limitAddress: async (address: string) =>
+				perAccount(`address:${await addressHash(await key(), address)}`),
+			limitRequests: async (address: string) => perAddress(await addressHash(await key(), address)),
+			addressHeader: hosted.addressHeader,
+		} satisfies Partial<AppDeps>);
+	}
 
 	const runSweep = () =>
 		sweep(deps).catch((err: unknown) => {
@@ -48,23 +99,28 @@ export async function startServer(
 	timer.unref();
 
 	const app = createApp(deps);
-	const { server, port } = await new Promise<{ server: ReturnType<typeof serve>; port: number }>(
-		(resolve) => {
-			const s = serve({ fetch: app.fetch, port: config.port }, (info) =>
-				resolve({ server: s, port: info.port }),
-			);
-		},
-	);
+	const { server, port } = await listen(app.fetch, config.port);
 	const url = `http://localhost:${port}`;
 	console.log(`mailbox listening on ${url}`);
+	const internal =
+		hosted && key
+			? await listen(
+					accountsApi(accountsService(db, key, bodies), hosted.accountsToken).fetch,
+					hosted.accountsPort,
+				)
+			: null;
+	const accountsUrl = internal ? `http://localhost:${internal.port}` : null;
+	if (accountsUrl) console.log(`accounts API listening on ${accountsUrl}`);
 
+	const stop = (s: ReturnType<typeof serve>) =>
+		new Promise<void>((resolve, reject) => s.close((err) => (err ? reject(err) : resolve())));
 	return {
 		url,
+		accountsUrl,
 		async close() {
 			clearInterval(timer);
-			await new Promise<void>((resolve, reject) =>
-				server.close((err) => (err ? reject(err) : resolve())),
-			);
+			await stop(server);
+			if (internal) await stop(internal.server);
 			closeDb();
 		},
 	};

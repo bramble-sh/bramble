@@ -1,5 +1,5 @@
 // A self-hosted server's entitlement: every mailbox may post, its own bytes count against
-// QUOTA_BYTES, and there are no accounts. The hosted one is in src/worker/entitlement.ts.
+// QUOTA_BYTES, and there are no accounts. The hosted one is in src/hosted/entitlement.ts.
 
 import type { Db, Entitlement } from "./app.ts";
 import { usedBytes } from "./messages.ts";

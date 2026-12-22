@@ -12,6 +12,7 @@ describe("parseConfig", () => {
 			token: null,
 			retentionMaxDays: 365,
 			quotaBytes: null,
+			hosted: null,
 		});
 	});
 
@@ -30,6 +31,7 @@ describe("parseConfig", () => {
 			token: "a-private-token-0123",
 			retentionMaxDays: 30,
 			quotaBytes: 1073741824,
+			hosted: null,
 		});
 	});
 
@@ -114,5 +116,53 @@ describe("parseConfig", () => {
 		it("treats an empty MAILBOX_TOKEN_FILE as unset", () => {
 			expect(parseConfig({ MAILBOX_TOKEN_FILE: "" }, files({})).token).toBeNull();
 		});
+	});
+});
+
+describe("hosted mode", () => {
+	const KEY = Buffer.from(new Uint8Array(32).fill(1)).toString("base64");
+	const TOKEN = "a".repeat(32);
+
+	it("is on with an account key and an accounts token, with the Worker's defaults", () => {
+		expect(parseConfig({ ACCOUNT_KEY: KEY, ACCOUNTS_TOKEN: TOKEN }).hosted).toEqual({
+			accountKey: KEY,
+			accountsToken: TOKEN,
+			accountsPort: 7402,
+			quotaBytes: 1_000_000_000,
+			maxMailboxes: 20,
+			addressHeader: "x-forwarded-for",
+		});
+	});
+
+	it("needs both, and names what's missing", () => {
+		expect(() => parseConfig({ ACCOUNT_KEY: KEY })).toThrow(/Hosted mode needs ACCOUNTS_TOKEN/);
+		expect(() => parseConfig({ ACCOUNTS_TOKEN: TOKEN })).toThrow(/Hosted mode needs ACCOUNT_KEY/);
+	});
+
+	it("refuses a key that isn't 32 bytes of base64, without saying the key", () => {
+		let message = "";
+		try {
+			parseConfig({ ACCOUNT_KEY: "short", ACCOUNTS_TOKEN: TOKEN });
+		} catch (err) {
+			message = (err as Error).message;
+		}
+		expect(message).toMatch(/Invalid ACCOUNT_KEY/);
+		expect(message).not.toContain("short");
+	});
+
+	it("reads the key and token from files", () => {
+		const dir = mkdtempSync(join(tmpdir(), "mailbox-config-"));
+		try {
+			writeFileSync(join(dir, "key"), `${KEY}\n`);
+			writeFileSync(join(dir, "token"), TOKEN);
+			const hosted = parseConfig({
+				ACCOUNT_KEY_FILE: join(dir, "key"),
+				ACCOUNTS_TOKEN_FILE: join(dir, "token"),
+			}).hosted;
+			expect(hosted?.accountKey).toBe(KEY);
+			expect(hosted?.accountsToken).toBe(TOKEN);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

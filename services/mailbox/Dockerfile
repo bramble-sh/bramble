@@ -48,5 +48,7 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
 	CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT || 7401}/health`).then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 
 EXPOSE 7401
+# Hosted mode only: billing's accounts API, for the internal network.
+EXPOSE 7402
 # Node runs the TypeScript directly, and closes the server on SIGTERM as PID 1.
 CMD ["node", "services/mailbox/src/node/bin.ts"]
