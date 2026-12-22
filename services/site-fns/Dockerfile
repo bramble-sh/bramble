@@ -11,6 +11,6 @@ RUN mkdir /data && chown node:node /data
 USER node
 ENV PORT=8080 DATA_DIR=/data
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-	CMD wget -qO /dev/null http://127.0.0.1:8080/healthz || exit 1
+	CMD wget -qO /dev/null "http://127.0.0.1:${PORT}/healthz" || exit 1
 EXPOSE 8080
 CMD ["node", "--import", "./services/site-fns/src/hooks.mjs", "services/site-fns/src/server.ts"]

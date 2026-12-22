@@ -8,7 +8,7 @@ const BLOG_INDEX = "https://bramble.sh/blog/releases.json";
 /** The blog's tag-to-post index, or none: a missing index still has somewhere to send people. */
 async function posts(): Promise<Record<string, string>> {
 	try {
-		const res = await fetch(BLOG_INDEX);
+		const res = await fetch(BLOG_INDEX, { signal: AbortSignal.timeout(10_000) });
 		return res.ok ? ((await res.json()) as Record<string, string>) : {};
 	} catch {
 		return {};

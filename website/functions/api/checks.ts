@@ -11,7 +11,10 @@ const FRESH_MS = 15 * 60 * 1000;
 export const onRequest = async (context: PagesContext): Promise<Response> => {
 	const headers = githubHeaders(context.env);
 	const get = async (path: string): Promise<unknown> => {
-		const response = await fetch(`https://api.github.com/repos/${REPO}${path}`, { headers });
+		const response = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
+			headers,
+			signal: AbortSignal.timeout(10_000),
+		});
 		if (response.status === 404) return null;
 		if (!response.ok) throw new Error(`github ${response.status}`);
 		return response.json();

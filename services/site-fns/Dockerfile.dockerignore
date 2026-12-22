@@ -1,0 +1,5 @@
+# Built from the repository root: only what the image copies.
+*
+!website/functions
+!services/site-fns/src
+!services/site-fns/LICENSE
