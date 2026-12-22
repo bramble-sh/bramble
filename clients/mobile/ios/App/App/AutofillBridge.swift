@@ -277,7 +277,11 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 	private static func readStore() -> (kind: AutofillCopies.Read, items: [ASCredentialIdentity]) {
 		guard #available(iOS 17.4, *) else { return (.unsupported, []) }
 		let store = ASCredentialIdentityStore.shared
-		guard let items = wait({ done in Task { done(await store.credentialIdentities()) } }) else { return (.slow, []) }
+		// NSArray because iOS before 27.2 returns private objects here, and a typed array traps on them.
+		guard let read = wait({ done in Task { done(await store.credentialIdentities() as NSArray) } }) else {
+			return (.slow, [])
+		}
+		guard let items = read as? [ASCredentialIdentity] else { return (.unsupported, []) }
 		return (.got, items)
 	}
 
