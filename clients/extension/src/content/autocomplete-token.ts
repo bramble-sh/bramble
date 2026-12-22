@@ -91,3 +91,30 @@ export function parseAutocomplete(attr: string | null | undefined): Autocomplete
 	}
 	return tokens.length === 0 ? out : null;
 }
+
+// The picker writes autocomplete="off" over the field it opens on, so the browser's own dropdown
+// stays out from under the menu (picker.ts). What the page declared is kept here, and the field
+// model reads that: reading "off" took a box that only its token makes the username out of the
+// model, and the pick from its own menu then filled nothing.
+const declared = new WeakMap<HTMLInputElement, { attribute: string | null; value: string }>();
+
+/** Write "off" over the page's own autocomplete, keeping what it declared. */
+export function quietAutocomplete(el: HTMLInputElement): void {
+	if (declared.has(el)) return;
+	declared.set(el, { attribute: el.getAttribute("autocomplete"), value: el.autocomplete });
+	el.setAttribute("autocomplete", "off");
+}
+
+/** Put the page's own autocomplete back on a field `quietAutocomplete` wrote over. */
+export function restoreAutocomplete(el: HTMLInputElement): void {
+	const was = declared.get(el);
+	if (!was) return;
+	declared.delete(el);
+	if (was.attribute === null) el.removeAttribute("autocomplete");
+	else el.setAttribute("autocomplete", was.attribute);
+}
+
+/** The field's `autocomplete` property as the page declared it, whatever Bramble wrote since. */
+export function declaredAutocomplete(el: HTMLInputElement): string {
+	return declared.get(el)?.value ?? el.autocomplete ?? "";
+}

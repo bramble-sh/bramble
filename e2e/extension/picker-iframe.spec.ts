@@ -800,3 +800,39 @@ test("a password typed by hand puts the menu away, so the box and button under i
 	await expect(page.locator("#new")).toHaveValue("New-pass-22x");
 	await expect(page.locator("#conf")).toHaveValue("New-pass-22x");
 });
+
+// A library sign-in of the kind library catalogues serve: the card box is named for its barcode,
+// and a name with "code" in it never reads as a username, so only its autocomplete token makes
+// it one. The menu writes autocomplete="off" over that token to keep the browser's own list away.
+const LIBRARY = `<!doctype html><html><head><title>My account</title></head><body>
+	<form>
+		<label for="card">Library card number</label><br>
+		<input id="card" name="barcode" type="text" autocomplete="username" /><br>
+		<label for="pin">PIN</label><br>
+		<input id="pin" name="pin" type="password" /><br>
+		<button type="submit">Log in</button>
+	</form>
+</body></html>`;
+
+test("fills from a card box that only its autocomplete token calls the username", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+
+	const page = await context.newPage();
+	await serve(page, LIBRARY);
+	await page.goto("https://example.com/");
+	const frame = await openPickerIframe(page, "#card");
+	const row = frame.locator("[data-entry-id]");
+	await expect(row).toBeVisible({ timeout: 10_000 });
+
+	await waitOutPickerClickGuard(page, frame);
+	await row.click();
+	await expect(page.locator("#card")).toHaveValue("alice@example.com", { timeout: 10_000 });
+	await expect(page.locator("#pin")).toHaveValue("s3cr3t-pw-01");
+	await expect(page.locator("#card")).toHaveAttribute("autocomplete", "username");
+});

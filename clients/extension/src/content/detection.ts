@@ -1,3 +1,4 @@
+import { declaredAutocomplete } from "./autocomplete-token";
 import type { IdentitySection } from "./identity-detect";
 
 export interface LoginFields {
@@ -179,7 +180,7 @@ const EMAIL_HINT_RE = alternation([
 export function looksLikeEmail(el: HTMLInputElement, doc: Document = document): boolean {
 	if (el.type === "password" || el.type === "hidden") return false;
 	if (el.type === "email") return true;
-	const autocomplete = el.autocomplete?.toLowerCase() ?? "";
+	const autocomplete = declaredAutocomplete(el).toLowerCase();
 	if (autocomplete.split(/\s+/).includes("email")) return true;
 	// A search box called "mail" is still a search box.
 	const hint = `${attrHint(el)} ${labelText(el, doc)}`;
@@ -221,7 +222,7 @@ export const NAME_HINT_RE = /first.?name|last.?name|full.?name|given.?name|famil
 
 /** True if `el` asks for a person's name, by its autocomplete token, its attributes or `label`. */
 export function isPersonNameField(el: HTMLInputElement, label: string): boolean {
-	const tokens = el.autocomplete?.toLowerCase().split(/\s+/) ?? [];
+	const tokens = declaredAutocomplete(el).toLowerCase().split(/\s+/);
 	if (tokens.some((t) => t === "given-name" || t === "family-name" || t === "name")) return true;
 	return NAME_HINT_RE.test(`${attrHint(el)} ${label}`);
 }
@@ -416,9 +417,9 @@ function pick(list: HTMLInputElement[], selector: string): HTMLInputElement[] {
 function pickOneShown(
 	scan: PageScan,
 	list: HTMLInputElement[],
-	selector: string,
+	match: string | ((el: HTMLInputElement) => boolean),
 ): HTMLInputElement | null {
-	const matches = pick(list, selector);
+	const matches = typeof match === "string" ? pick(list, match) : list.filter(match);
 	return matches.find((el) => scan.shown(el)) ?? matches[0] ?? null;
 }
 
@@ -501,7 +502,7 @@ export function findPasswordField(
 
 /** Concatenated attribute hint (name, id, placeholder, autocomplete, aria-label) for regex matching. */
 export function attrHint(el: HTMLInputElement): string {
-	return `${el.name} ${el.id} ${el.placeholder} ${el.autocomplete} ${el.getAttribute("aria-label") ?? ""}`;
+	return `${el.name} ${el.id} ${el.placeholder} ${declaredAutocomplete(el)} ${el.getAttribute("aria-label") ?? ""}`;
 }
 
 /**
@@ -542,11 +543,18 @@ export function labelText(
 	return parts.join(" ");
 }
 
+/** The page declares `el` the account's username or its email, as `autocomplete~="username"` or
+ *  `autocomplete="email"` say. */
+function declaresLogin(el: HTMLInputElement): boolean {
+	const autocomplete = declaredAutocomplete(el).toLowerCase();
+	return autocomplete.split(/\s+/).includes("username") || autocomplete === "email";
+}
+
 function looksLikeUsername(el: HTMLInputElement): boolean {
 	const hint = attrHint(el);
 	if (NEGATIVE_HINT_RE.test(hint)) return false;
 	if (el.type === "email") return true;
-	const autocomplete = el.autocomplete?.toLowerCase() ?? "";
+	const autocomplete = declaredAutocomplete(el).toLowerCase();
 	if (autocomplete.includes("username") || autocomplete === "email") return true;
 	return USERNAME_HINT_RE.test(hint);
 }
@@ -588,10 +596,7 @@ export function usernameFieldFor(password: HTMLInputElement): HTMLInputElement |
 	const near = findUsernameNearPassword(password);
 	if (near) return near;
 	const scope = closestAcrossShadow(password, "form") ?? password.ownerDocument;
-	const explicit = deepQuery<HTMLInputElement>(
-		'input[autocomplete~="username"], input[autocomplete="email"]',
-		scope,
-	);
+	const explicit = deepQueryAll<HTMLInputElement>("input", scope).find(declaresLogin);
 	if (explicit) return explicit;
 	const emails = deepQueryAll<HTMLInputElement>('input[type="email"]', scope);
 	return emails.length === 1 ? (emails[0] ?? null) : null;
@@ -1210,7 +1215,7 @@ export function getFillableInputs(
 
 /** True if `el` matches the custom field via autocomplete token, attributes, or label text. */
 export function matchesField(el: HTMLInputElement, m: FieldMatcher): boolean {
-	const ac = el.autocomplete?.toLowerCase().trim();
+	const ac = declaredAutocomplete(el).toLowerCase().trim();
 	if (ac) {
 		for (const token of ac.split(/\s+/)) {
 			if (token === m.hyphen) return true;
@@ -1391,11 +1396,7 @@ export function detectLoginFields(
 	}
 
 	// 2. Explicit autocomplete tokens.
-	const explicit = pickOneShown(
-		scan,
-		scan.editable,
-		'input[autocomplete~="username"], input[autocomplete="email"]',
-	);
+	const explicit = pickOneShown(scan, scan.editable, declaresLogin);
 	if (explicit) return { username: explicit, password };
 
 	// 3. A single visible email input.
@@ -1444,9 +1445,9 @@ export function findNewPasswordOnChangeForm(doc: Document = document): HTMLInput
 	const OLD_OR_CONFIRM_RE = /old|current|confirm|verify|repeat|re.?type|again/i;
 	let candidate: HTMLInputElement | null = null;
 	for (const el of fields) {
-		const hint = `${el.autocomplete ?? ""} ${attrHint(el)} ${labelText(el, doc) ?? ""}`;
+		const hint = `${declaredAutocomplete(el)} ${attrHint(el)} ${labelText(el, doc) ?? ""}`;
 		if (OLD_OR_CONFIRM_RE.test(hint)) continue;
-		if (el.autocomplete?.toLowerCase().includes("new-password") || NEW_RE.test(hint)) {
+		if (declaredAutocomplete(el).toLowerCase().includes("new-password") || NEW_RE.test(hint)) {
 			candidate = el;
 			break;
 		}

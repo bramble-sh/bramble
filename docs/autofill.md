@@ -967,9 +967,16 @@ Bramble's, which is why the Default password manager switch also turns the brows
 autofill off once identities are in use ([default-password-manager.md](default-password-manager.md)).
 
 The general rule the incident leaves behind: **do not write over an attribute
-detection reads**. The same hazard sits under `autocomplete="username"` on an
-identifier-first page, where the token can be the only signal; that one still
-suppresses, and would need the same treatment if it ever bites.
+detection reads**. The same hazard sat under `autocomplete="username"`, and it bit
+on a library's sign-in: the card box is named `barcode`, a name with "code" in it
+never reads as a username, so only the token made it one. With "off" written over
+it the pick found no username box and filled nothing, and the menu stayed open over
+the PIN box. The login tokens still suppress, because that box is exactly where a
+browser's own login list opens, but the picker now keeps what the page declared
+(`quietAutocomplete` in `content/autocomplete-token.ts`) and the field model's
+property reads go through `declaredAutocomplete`, so they see the page's token and
+not ours. The selector-driven rungs (`one-time-code`, `cc-*`) read the live
+attribute, which is why their tokens are still never written over.
 
 It bit a second time in a different shape: not detection reading the attribute,
 but a **decision re-read after the write**. `new-password` is the token that

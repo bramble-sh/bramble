@@ -1,6 +1,7 @@
 /// <reference types="chrome" />
 
 import { affordance } from "./affordance";
+import { quietAutocomplete, restoreAutocomplete } from "./autocomplete-token";
 import { api } from "./content-api";
 import { anchorIsLive } from "./detection";
 import { extensionOrigins } from "./ext-origin";
@@ -117,19 +118,16 @@ function renderKey(matches: MatchSummary[], opts?: RowOpts): string {
 // Anchor field shared by both renderers (the page input the picker sits under).
 let anchorField: HTMLInputElement | null = null;
 
-// The field whose native autocomplete we overrode while taking it over, plus its original
-// value, so we can put it back when we let go.
+// The field whose native autocomplete we overrode while taking it over, so we can put it back when
+// we let go.
 let suppressedField: HTMLInputElement | null = null;
-let suppressedAutocomplete: string | null = null;
 
 /** Put the anchor's own autocomplete back. Called when the picker lets go of the field, and as
  *  soon as a pick starts collapsing, so the next mark click sees the field the page declared. */
 function releaseAutocomplete(): void {
 	if (!suppressedField) return;
-	if (suppressedAutocomplete === null) suppressedField.removeAttribute("autocomplete");
-	else suppressedField.setAttribute("autocomplete", suppressedAutocomplete);
+	restoreAutocomplete(suppressedField);
 	suppressedField = null;
-	suppressedAutocomplete = null;
 }
 
 // Tokens we would blind ourselves by overwriting. `one-time-code` is the strongest rung of OTP
@@ -147,8 +145,8 @@ function releaseAutocomplete(): void {
 //
 // The cost is that a browser's own card / code dropdown may render over ours on these fields.
 // That is the right way round: an overlapping suggestion is a nuisance, a fill that silently
-// does nothing is a broken feature. Password tokens are still suppressed, because no rung of
-// login detection depends on them (the password's nearest preceding text input carries it).
+// does nothing is a broken feature. Login tokens are still suppressed: the login rungs read them
+// through declaredAutocomplete, which these selector-driven rungs do not.
 const LOAD_BEARING_TOKEN_RE = /\bone-time-code\b|\bcc-[a-z]+(-[a-z]+)*\b/i;
 // Under an identity menu its tokens are read the same way: a section's slots come from them. Every
 // one but `email`, which a login's username box carries too and whose identity reading survives on
@@ -160,9 +158,10 @@ const IDENTITY_TOKEN_RE =
 // suppressed on exactly the field Bramble is handling and restored the moment we release
 // it - otherwise the native dropdown renders on top of ours. The MutationObserver watches
 // childList/subtree only (not attributes), so this write never invalidates the field-model
-// cache directly; our own host insertion does, and the re-parse that follows reads whatever
-// is on the field then. Best-effort: autocomplete="off" reliably suppresses Firefox and
-// generic Chrome autofill; Chrome's own password UI on a recognized login field may persist.
+// cache directly; our own host insertion does, and the re-parse that follows reads the token
+// the page declared (declaredAutocomplete), not this "off". Best-effort: autocomplete="off"
+// reliably suppresses Firefox and generic Chrome autofill; Chrome's own password UI on a
+// recognized login field may persist.
 function setAnchorField(field: HTMLInputElement | null, identity = false): void {
 	anchorField = field;
 	// A new anchor is reachable until its own hit test says otherwise.
@@ -179,8 +178,7 @@ function setAnchorField(field: HTMLInputElement | null, identity = false): void 
 		)
 			return;
 		suppressedField = field;
-		suppressedAutocomplete = declared;
-		field.setAttribute("autocomplete", "off");
+		quietAutocomplete(field);
 	}
 }
 
