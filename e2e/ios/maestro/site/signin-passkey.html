@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in, passkeys offered</title>
+</head>
+<body>
+<h1>Sign in</h1>
+<p id="state">Starting</p>
+<form method="post" action="done.html">
+	<label for="email">Email</label>
+	<input id="email" name="email" type="email" autocomplete="username webauthn">
+	<label for="password">Password</label>
+	<input id="password" name="password" type="password" autocomplete="current-password webauthn">
+	<button type="submit">Sign in</button>
+</form>
+<script>
+	// As many sign-in pages do: a passkey request waits in the background for the field's AutoFill.
+	const state = document.getElementById("state");
+	async function offerPasskeys() {
+		if (!(await window.PublicKeyCredential?.isConditionalMediationAvailable?.())) {
+			state.textContent = "Passkeys not offered";
+			return;
+		}
+		state.textContent = "Passkey request waiting";
+		try {
+			await navigator.credentials.get({
+				mediation: "conditional",
+				publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname },
+			});
+			state.textContent = "Signed in with a passkey";
+		} catch (e) {
+			state.textContent = `Passkey request ended: ${e.name}`;
+		}
+	}
+	offerPasskeys();
+</script>
+</body>
+</html>

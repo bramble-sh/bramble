@@ -26,6 +26,7 @@ try {
 		[join(shared, "VaultCopies.swift"), "VaultCopiesTests.swift"],
 		[join(src, "AppSession.swift"), "AppSessionTests.swift"],
 		[join(shared, "AutofillMatch.swift"), "AutofillMatchTests.swift"],
+		[[join(shared, "PasskeyList.swift"), join(shared, "AutofillMatch.swift")], "PasskeyListTests.swift"],
 		[join(shared, "AutofillTheme.swift"), "AutofillThemeTests.swift"],
 		[join(shared, "Totp.swift"), "TotpTests.swift"],
 		[join(shared, "PasswordRules.swift"), "PasswordRulesTests.swift"],

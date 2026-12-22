@@ -16,6 +16,7 @@
 		B100000000000000000D0003 /* AppGroupHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000D0001 /* AppGroupHandoff.swift */; };
 		B100000000000000000F0002 /* VaultCopies.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000F0001 /* VaultCopies.swift */; };
 		B100000000000000000F0003 /* VaultCopies.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000F0001 /* VaultCopies.swift */; };
+		B100000000000000000F0008 /* PasskeyList.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000F0007 /* PasskeyList.swift */; };
 		B100000000000000000F0005 /* AutofillCopies.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000F0004 /* AutofillCopies.swift */; };
 		B100000000000000000F0006 /* AutofillCopies.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000F0004 /* AutofillCopies.swift */; };
 		4499CD105B570A875660CF47 /* VaultCrypto.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8768B92E0984CF34C27632BF /* VaultCrypto.xcframework */; };
@@ -90,6 +91,7 @@
 		364AE8F9F5FF147BF36A0FDE /* BrambleConstants.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BrambleConstants.swift; sourceTree = "<group>"; };
 		B100000000000000000D0001 /* AppGroupHandoff.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppGroupHandoff.swift; sourceTree = "<group>"; };
 		B100000000000000000F0001 /* VaultCopies.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VaultCopies.swift; sourceTree = "<group>"; };
+		B100000000000000000F0007 /* PasskeyList.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PasskeyList.swift; sourceTree = "<group>"; };
 		B100000000000000000F0004 /* AutofillCopies.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillCopies.swift; sourceTree = "<group>"; };
 		3AE14515F7A8E1BEEA894346 /* AutoFillProbe.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = AutoFillProbe.entitlements; sourceTree = "<group>"; };
 		4614635B51FECD0041526CBB /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
@@ -182,6 +184,7 @@
 				B100000000000000000C0010 /* Totp.swift */,
 				B100000000000000000C0020 /* AutofillCore.swift */,
 				B100000000000000000C0040 /* AutofillMatch.swift */,
+				B100000000000000000F0007 /* PasskeyList.swift */,
 				B100000000000000000E0001 /* PasswordRules.swift */,
 				B100000000000000000E0003 /* AutofillSave.swift */,
 				B100000000000000000E0005 /* AutofillInsert.swift */,
@@ -428,6 +431,7 @@
 				B100000000000000000C0011 /* Totp.swift in Sources */,
 				B100000000000000000C0021 /* AutofillCore.swift in Sources */,
 				B100000000000000000C0041 /* AutofillMatch.swift in Sources */,
+				B100000000000000000F0008 /* PasskeyList.swift in Sources */,
 				B100000000000000000C0031 /* AutofillStyle.swift in Sources */,
 				B100000000000000000C0051 /* AutofillTheme.swift in Sources */,
 				B100000000000000000B0006 /* vault_crypto.autofill.swift in Sources */,

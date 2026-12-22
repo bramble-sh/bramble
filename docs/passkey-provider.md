@@ -127,10 +127,18 @@ The extension already decrypts the vault natively via App Group + uniffi. What w
 - **Assertion (sign-in).** `provideCredentialWithoutUserInteraction(for: ASCredentialRequest)`
   (silent only when a keep-unlocked session is live AND the RP didn't demand UV; non-passkey
   requests delegate to the existing password handler), `prepareInterfaceToProvideCredential(for:
-  ASCredentialRequest)`, and `prepareCredentialList(for:requestParameters:)`. The UI paths always
-  force a fresh unlock so the assertion is genuinely user-verified; a picker disambiguates when
-  several stored passkeys match. We sign authData||clientDataHash with the native core and return
-  an `ASPasskeyAssertionCredential`.
+  ASCredentialRequest)`, and `prepareCredentialList(for:requestParameters:)`. The UI paths
+  sign in with a passkey only after a fresh unlock on that sheet, so the assertion is genuinely
+  user-verified; a picker disambiguates when several stored passkeys match. We sign
+  authData||clientDataHash with the native core and return an `ASPasskeyAssertionCredential`.
+- **A page's passkey request lists logins too.** Apple calls
+  `prepareCredentialList(for:requestParameters:)` whenever a page has a passkey request waiting,
+  and asks the provider to list passkeys AND passwords there. Some browsers (Orion on iOS) send one
+  with every sign-in form, so a passkey-only list dead-ended at "No passkey found" and asked for an
+  unlock on every fill. `PasskeyList` (shared with macOS) decides: the site's logins beside its
+  passkeys, opened from the keep-unlocked session (macOS: from the desktop app's open vault, with
+  **Use a passkey** to unlock); a passkey still unlocks first; a site with neither shows the whole
+  vault. A login picked there completes as a password.
 - **Registration (create).** `prepareInterface(forPasskeyRegistration:)` forces a fresh unlock,
   mints ES256 (`passkeyMakeCredential`), hands back an `ASPasskeyRegistrationCredential`, and
   stashes the new credential VEK-encrypted in App Group `autofill.pendingPasskeys` — because the
