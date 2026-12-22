@@ -1,6 +1,6 @@
 // The /audit page's "from you": what Bramble kept from donations and mailbox sales, after fees and
-// sales tax, as the admin dashboard publishes it once a day, in whole euros rounded down to tens.
-// The page is built with the figure of its day, and the browser asks for a newer one.
+// sales tax, as the admin dashboard publishes it once every five days, in whole euros rounded down
+// to tens. The page is built with the figure of its day, and the browser asks for a newer one.
 
 import { formatPostDate } from "@site/post-date";
 
