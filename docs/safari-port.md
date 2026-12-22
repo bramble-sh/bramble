@@ -119,6 +119,13 @@ Then by hand, by the user:
   before the offscreen document reports. Checked live: black in light mode, white in dark,
   swapping as the appearance changes.
 
+- **Safari's AutoFill key:** with "User names and passwords" on, Safari draws its key (with a
+  menu chevron) at the end of the focused field only. The mark used to leave room for it on every
+  login field, as for Orion. Nothing shows the key to the page: `getComputedStyle` with
+  `::-webkit-credentials-auto-fill-button` answers empty, as for a made-up pseudo-element, and
+  hit tests and scroll widths are the same with and without it. Leaving room only in the focused
+  field moved the mark from under a click on it. So on Safari the mark keeps the edge.
+
 Not yet checked: whether sync ran over WebRTC or the relay, the page being suspended and woken,
 and the fill shortcut.
 
@@ -154,9 +161,14 @@ Roughly in order. Sizes are a guess.
    `packages/core/src/flags.ts` and give each capability a value: `lockOnScreenLock` off,
    `webauthnNeedsWindow` probably on, like Firefox. Check every `extensionTarget` branch
    (`popout.ts`, `shell.ts`, `popup.tsx`).
-2. **Site access onboarding** (small). Safari asks site by site unless the user picks "Always
-   allow on every website". Setup should show that step, and the popup should say so when the
-   page has no content script.
+2. **Setup steps** (small). Safari asks site by site unless the user picks "Always allow on
+   every website". Setup should show that step, and the popup should say so when the page has no
+   content script. Setup should also ask for Safari > Settings > AutoFill > "User names and
+   passwords" off, as other password managers' Safari extensions do: Safari draws its AutoFill
+   key in the focused field only with that on, and neither a page nor an extension can read the
+   setting, so on Safari the mark keeps the field's edge and would sit over the key. That setting
+   is also what the desktop app's macOS AutoFill needs in Safari, so in Safari people pick one:
+   the extension, or the desktop app's AutoFill (which keeps working in other apps).
 3. **Cloud backups** (small). Send every provider through the tab capture, or hide them on
    Safari until each provider accepts a loopback redirect.
 4. **Packaging in the desktop app** (medium). A second appex,
