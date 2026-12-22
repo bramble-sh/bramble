@@ -33,6 +33,12 @@ name: iOS TestFlight
 # no signing identity: the same `fastlane metadata` lane a Mac runs, but with the upload key that
 # lives here. Run it from main after a release's notes land, before submitting for review.
 #
+# `submit` (with `metadata_only` and `build`) then submits that version for App Store review with
+# that TestFlight build, released as soon as Apple approves it. It first waits, up to an hour, for
+# App Store Connect to finish processing the build, so it can be dispatched straight after the
+# build's own run: the concurrency group below queues it. `pnpm run release ios <v> --submit`
+# dispatches both. Approving it is approving the submission.
+#
 # `version` exists because App Store Connect closes a marketing version once it ships: uploading
 # another build to it is rejected with "Invalid Pre-Release Train ... is closed for new build
 # submissions". A one-off build off a branch whose version has already been released has nowhere
@@ -61,6 +67,11 @@ on:
         type: boolean
       metadata_only:
         description: "Only upload the App Store listing (fastlane/metadata/ios); build nothing"
+        required: false
+        default: false
+        type: boolean
+      submit:
+        description: "With metadata_only: submit the version for review with TestFlight build `build`, released once approved"
         required: false
         default: false
         type: boolean
@@ -98,6 +109,12 @@ jobs:
     environment: ios-release
     timeout-minutes: 90
     steps:
+      - name: Check the inputs
+        if: ${{ inputs.submit && (!inputs.metadata_only || inputs.build == '') }}
+        run: |
+          echo "::error::submit goes with metadata_only and the build number to submit"
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Nothing here pushes, and a checkout that leaves a usable token in .git/config is a
@@ -210,6 +227,8 @@ jobs:
       - name: Upload the App Store listing
         if: ${{ inputs.metadata_only && !inputs.check_only }}
         env:
+          # Set only for a submit: the lane waits for this build, attaches it and submits.
+          BRAMBLE_IOS_SUBMIT_BUILD: ${{ inputs.submit && inputs.build || '' }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_CONTENT: ${{ secrets.ASC_KEY_CONTENT }}

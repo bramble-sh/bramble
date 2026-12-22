@@ -14,8 +14,11 @@
 //                    most once a week (scripts/publish-release-notes.ts)
 //        --local     the fallback: build, sign and publish on this machine, with the YubiKey
 //        --resume    (android, local) sign the apk the last local run already built
-//   pnpm run release ios      <version|patch|minor|major> [--ipa]
+//   pnpm run release ios      <version|patch|minor|major> [--ipa] [--submit]
 //                                       (--ipa = dry-run IPA on this machine, no upload or tag)
+//        --submit    also dispatch the listing upload, which then submits this build for App
+//                    Store review, released as soon as Apple approves it. It queues behind the
+//                    build and asks for its own ios-release approval.
 //   pnpm run release browser  <patch|minor|major>   chromium, then firefox
 //   pnpm run release mobile   <patch|minor|major>   ios, then android
 //        Each target keeps its own version, so these take a bump keyword, never a version.
@@ -46,7 +49,8 @@
 // .github/workflows/release.yml, which only verifies the artifact made it onto the release (CI
 // never builds or signs). chromium packs a locally-signed .crx; firefox uploads to AMO and
 // attaches the Mozilla-signed .xpi it returns. ios has no GitHub release: the binary goes to
-// TestFlight via fastlane, and you submit for App Store review manually in App Store Connect.
+// TestFlight via fastlane, and you submit for App Store review in App Store Connect, or with
+// --submit.
 // ios builds and uploads in .github/workflows/ios-testflight.yml, which waits for an approval in
 // the `ios-release` environment before it can reach any credential.
 // android builds here on macOS (web bundle + Rust FFI + gradle assembleRelease) and signs the
@@ -272,6 +276,9 @@ const GROUPS: Record<string, string[]> = {
 	mobile: ["ios", "android"],
 };
 
+if (flags.has("--submit") && platform !== "ios" && platform !== "mobile")
+	fail("--submit is for iOS releases");
+
 if (GROUPS[platform]) {
 	const targets = GROUPS[platform] as string[];
 	// A keyword, never a version: these targets version independently, so one number cannot mean
@@ -293,7 +300,8 @@ ${"=".repeat(60)}
 ${target} ${rawVersion}
 ${"=".repeat(60)}`);
 		try {
-			execFileSync(process.execPath, [self, target, rawVersion, ...passed, "--no-watch"], {
+			const own = target === "ios" ? passed : passed.filter((f) => f !== "--submit");
+			execFileSync(process.execPath, [self, target, rawVersion, ...own, "--no-watch"], {
 				stdio: "inherit",
 			});
 			return { target, ok: true };
@@ -2121,6 +2129,9 @@ async function releaseIos(version: string, ipaOnly: boolean, ci = false) {
 			);
 	}
 
+	if (flags.has("--submit") && !ci)
+		fail("--submit is for a release from GitHub; submit a local build in App Store Connect");
+
 	if (!ipaOnly) gate(); // a dry run only tests build + signing, so skip the slow CI gate
 	if (!ipaOnly) {
 		let md: string | undefined;
@@ -2222,9 +2233,25 @@ async function releaseIos(version: string, ipaOnly: boolean, ci = false) {
 		console.log(
 			`\ndispatched iOS ${version} (build ${build}) from ${tag}.` +
 				"\nIt waits for your approval before it can read any credential:" +
-				"\n  gh run watch  (or the Actions tab, iOS TestFlight)" +
-				"\nThis clone is now a commit behind main; `git pull` when convenient.",
+				"\n  gh run watch  (or the Actions tab, iOS TestFlight)",
 		);
+		// Its own run, dispatched now: the workflow's concurrency group queues it behind the build,
+		// and it waits there for App Store Connect to finish processing that build before it
+		// uploads the listing and submits.
+		if (flags.has("--submit")) {
+			const submit = `gh workflow run ios-testflight.yml --repo ${REPO} --ref ${tag} -f metadata_only=true -f submit=true -f build=${build}`;
+			try {
+				run(submit);
+			} catch {
+				fail(`the build is dispatched, but the listing and submit run is not. Retry:\n  ${submit}`);
+			}
+			console.log(
+				`\ndispatched the listing upload and App Store submission of build ${build}. It runs after` +
+					"\nthe build, asks for its own ios-release approval, and submits the version for review," +
+					"\nreleased as soon as Apple approves it. Reject it if the build failed.",
+			);
+		}
+		console.log("\nThis clone is now a commit behind main; `git pull` when convenient.");
 		return;
 	}
 
