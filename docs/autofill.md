@@ -975,7 +975,9 @@ the PIN box. The login tokens still suppress, because that box is exactly where 
 browser's own login list opens, but the picker now keeps what the page declared
 (`quietAutocomplete` in `content/autocomplete-token.ts`) and the field model's
 property reads go through `declaredAutocomplete`, so they see the page's token and
-not ours. The selector-driven rungs (`one-time-code`, `cc-*`) read the live
+not ours. The username rung reads the attribute (`declaredAutocompleteAttribute`), as
+its old selector did: browsers read a token list they won't parse, like
+`"email username"`, as "" through the property. The selector-driven rungs (`one-time-code`, `cc-*`) read the live
 attribute, which is why their tokens are still never written over.
 
 It bit a second time in a different shape: not detection reading the attribute,

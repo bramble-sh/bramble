@@ -118,3 +118,10 @@ export function restoreAutocomplete(el: HTMLInputElement): void {
 export function declaredAutocomplete(el: HTMLInputElement): string {
 	return declared.get(el)?.value ?? el.autocomplete ?? "";
 }
+
+/** The field's `autocomplete` attribute as the page wrote it, whatever Bramble wrote since. A
+ *  browser reads a token list it won't parse, like "email username", as "" through the property. */
+export function declaredAutocompleteAttribute(el: HTMLInputElement): string {
+	const was = declared.get(el);
+	return (was ? was.attribute : el.getAttribute("autocomplete")) ?? "";
+}

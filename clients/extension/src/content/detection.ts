@@ -1,4 +1,4 @@
-import { declaredAutocomplete } from "./autocomplete-token";
+import { declaredAutocomplete, declaredAutocompleteAttribute } from "./autocomplete-token";
 import type { IdentitySection } from "./identity-detect";
 
 export interface LoginFields {
@@ -544,9 +544,10 @@ export function labelText(
 }
 
 /** The page declares `el` the account's username or its email, as `autocomplete~="username"` or
- *  `autocomplete="email"` say. */
+ *  `autocomplete="email"` say. Read off the attribute, as those selectors did: "email username"
+ *  says so too, and the property gives it as "". */
 function declaresLogin(el: HTMLInputElement): boolean {
-	const autocomplete = declaredAutocomplete(el).toLowerCase();
+	const autocomplete = declaredAutocompleteAttribute(el).trim().toLowerCase();
 	return autocomplete.split(/\s+/).includes("username") || autocomplete === "email";
 }
 
