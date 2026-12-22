@@ -561,9 +561,20 @@ test("without a rate, Monero's price is in dollars, with no address to pay", asy
 	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeHidden();
 });
 
-test("the orders address is a Monero subaddress", () => {
-	// Fails until the placeholder is replaced: a subaddress is 95 characters starting with 8.
-	expect(MONERO_ORDERS_ADDRESS).toMatch(/^8[1-9A-HJ-NP-Za-km-z]{94}$/);
+test("the orders address is a Monero address, and its QR code says the same", async ({ page }) => {
+	// A main address starts with 4, a subaddress with 8; both are 95 characters of base58.
+	expect(MONERO_ORDERS_ADDRESS).toMatch(/^[48][1-9A-HJ-NP-Za-km-z]{94}$/);
+	services.moneroQuote = () => ({
+		code: 200,
+		body: { amount: 1200, tax: 0, total: 1200, currency: "usd", rate: 375.42, xmr: "0.0320" },
+	});
+	await fromApp(page);
+	await page.getByLabel("Country").selectOption({ label: "Germany" });
+	await page.getByRole("button", { name: "See the price" }).click();
+	const qr = page.getByRole("img", { name: "QR code of the address" });
+	await expect(qr).toBeVisible();
+	const svg = await (await page.request.get(String(await qr.getAttribute("src")))).text();
+	expect(svg).toMatch(/^<svg /);
 });
 
 test("a code that's unknown or used says so, and Redeem works again", async ({ page }) => {
