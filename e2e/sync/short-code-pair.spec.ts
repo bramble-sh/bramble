@@ -81,7 +81,7 @@ test("a wrong code, then the right one", async ({ ext, ext2 }) => {
 
 	await enterWrongCode(ext2.page, oneDigitOff(short));
 	await expect(ext.page.getByText(WRONG_TRY)).toBeVisible();
-	await expect(shortCodeField(ext.page)).toHaveValue(short);
+	await expect(shortCodeField(ext.page)).toHaveText(short);
 
 	await enterCode(ext2.page, short);
 	await approve(ext.page, ext2.page);

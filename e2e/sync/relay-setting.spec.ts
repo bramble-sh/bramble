@@ -1,12 +1,13 @@
 import { lock, unlock } from "../extension/helpers";
 import {
 	addLogin,
+	answerForHostedRelay,
 	expect,
 	gotoSync,
+	HOSTED_RELAY,
 	type Peer,
 	PW,
 	pairWithPhone,
-	RELAY_URL,
 	test,
 } from "./fixtures";
 
@@ -16,45 +17,8 @@ import {
 // capacitor:// origins, which Playwright can't serve, so these pin what has to be true on any
 // origin: blank means the hosted relay, and an unusable address is refused in words.
 
-const HOSTED_HOST = "bramble-relay.flythenimbus.workers.dev";
-const HOSTED_RELAY = `wss://${HOSTED_HOST}`;
-
 /** Long enough for a restarted session to find its peer again (the mesh re-announces every 30 s). */
 const RECONNECT_WITHIN_MS = 90_000;
-
-/**
- * Answer for the hosted relay from the local one, so a device can be seen going to the hosted
- * address and still reach its peer, without a byte reaching production. Covers the ICE endpoint
- * too, which derives from the relay. Reloads, because Playwright only swaps WebSocket when a page
- * loads, so call it before anything else. Returns how many sockets asked for the hosted address.
- */
-async function answerForHostedRelay(peer: Peer): Promise<() => number> {
-	let sockets = 0;
-	await peer.context.route(`https://${HOSTED_HOST}/**`, (route) =>
-		route.fulfill({
-			json: { iceServers: [] },
-			headers: { "Access-Control-Allow-Origin": "*" },
-		}),
-	);
-	await peer.context.routeWebSocket(new RegExp(`^${HOSTED_RELAY}/?$`), (app) => {
-		sockets++;
-		const local = new WebSocket(RELAY_URL);
-		const early: (string | Buffer)[] = [];
-		local.onopen = () => {
-			for (const message of early.splice(0)) local.send(message);
-		};
-		local.onmessage = (e) => app.send(e.data as string);
-		local.onclose = () => void app.close().catch(() => {});
-		app.onMessage((message) => {
-			if (local.readyState === WebSocket.OPEN) local.send(message);
-			else early.push(message);
-		});
-		app.onClose(() => local.close());
-	});
-	await peer.page.reload({ waitUntil: "domcontentloaded" });
-	await peer.page.locator("#root").waitFor();
-	return () => sockets;
-}
 
 /** What the phone has saved for the relay, as stored: JSON text, or null when nothing is. */
 const savedRelay = (phone: Peer) =>

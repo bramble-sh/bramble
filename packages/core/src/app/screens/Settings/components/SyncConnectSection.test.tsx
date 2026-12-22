@@ -640,8 +640,7 @@ describe("the short code", () => {
 		return mounted;
 	}
 	const fullCode = () => screen.queryByRole("textbox", { name: "Pairing code" });
-	const shortCode = () =>
-		screen.queryByRole("textbox", { name: "Short code" }) as HTMLInputElement | null;
+	const shortCode = () => screen.queryByRole("textbox", { name: "Short code" });
 	const showFull = () =>
 		screen.getByRole("button", { name: "Show full code (for older versions)" });
 
@@ -656,8 +655,8 @@ describe("the short code", () => {
 
 	it("shows the short code under the QR and the full code behind a disclosure", async () => {
 		await openInvite(SHORT);
-		expect(((await screen.findByLabelText("Short code")) as HTMLInputElement).value).toBe(SHORT);
-		expect(shortCode()?.readOnly).toBe(true);
+		expect((await screen.findByLabelText("Short code")).textContent).toBe(SHORT);
+		expect(shortCode()?.getAttribute("aria-readonly")).toBe("true");
 		expect(screen.getByText("Or type this code on your other device:")).toBeTruthy();
 		expect(fullCode()).toBeNull();
 		expect(showFull().getAttribute("aria-expanded")).toBe("false");
@@ -688,7 +687,17 @@ describe("the short code", () => {
 		await screen.findByLabelText("Short code");
 		emit({ kind: "short-code-wrong-try", triesLeft: 4 });
 		expect(screen.getByText("A wrong code was entered on another device.")).toBeTruthy();
-		expect(shortCode()?.value).toBe(SHORT);
+		expect(shortCode()?.textContent).toBe(SHORT);
+	});
+
+	// Issue #423: a one-line field ran off a phone's edge above 100% text size.
+	it("lets the code wrap only after a hyphen, and a relay after @ like an address", async () => {
+		await openInvite(`${SHORT} @ relay.example.com`);
+		const code = await screen.findByLabelText("Short code");
+		expect(code.textContent).toBe(`${SHORT} @ relay.example.com`);
+		const breaks = code.cloneNode(true) as HTMLElement;
+		for (const wbr of breaks.querySelectorAll("wbr")) wbr.replaceWith("|");
+		expect(breaks.textContent).toBe("4821-|0937-|5562-|1847 @ relay|.example|.com");
 	});
 
 	it("takes the short code down after too many wrong tries, keeping the QR and the full code", async () => {
@@ -696,7 +705,7 @@ describe("the short code", () => {
 		await screen.findByLabelText("Short code");
 		emit({ kind: "short-code-withdrawn" });
 		expect(shortCode()).toBeNull();
-		expect(screen.queryByDisplayValue(SHORT)).toBeNull();
+		expect(screen.queryByText(SHORT)).toBeNull();
 		expect(
 			screen.getByText("Too many wrong tries. Scan the QR code, or generate a new code."),
 		).toBeTruthy();
