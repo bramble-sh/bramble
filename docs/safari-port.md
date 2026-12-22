@@ -23,8 +23,8 @@ them again before building.
   extension's own containing app, through a short-lived app extension. It can't spawn the proxy
   binary Chrome and Firefox use. The extension works without the link (its own vault, P2P sync),
   so the link can come in a second step.
-- **It runs in Safari 27.2 (2026-12-22).** The background page loads, the content script marks
-  login fields, and the MAIN-world passkey script runs in the page. The live run found one
+- **It runs in Safari 27.2 (2026-12-22).** Creating a vault, saving a login, filling it, and
+  registering and using a passkey on webauthn.io all worked. The live run found one
   WebKit bug, now fixed for every WebKit browser: see "Live run".
 
 ## What the spike built
@@ -90,9 +90,21 @@ On a local login page, driven through AppleScript:
   `CredentialsContainer.prototype`: 6 of 6, and still there 20 s later. Orion runs the Firefox
   build on WebKit, so it likely had the same bug (not checked there).
 
-Not yet checked: the popup (create a vault there), the WASM crypto host in the background page,
-whether `RTCPeerConnection` exists there (if not, sync takes the relay path Firefox uses),
-filling, and a passkey on webauthn.io.
+Then by hand, by the user:
+
+- **Popup and vault:** a new vault was created in the toolbar popup, so the WASM crypto host
+  works in Safari's background page.
+- **Save:** typing a login and submitting the form brought up the save card, and Save stored it.
+  The fields then carried marks for it.
+- **Fill:** picking the login from the in-page menu filled it.
+- **Passkeys on webauthn.io:** register and authenticate both worked through Bramble's card,
+  once the passkey provider setting was on. It's off by default (as everywhere): with it off,
+  the request went to macOS, which offered the desktop app's AutoFill provider instead. Setup
+  on a Mac with the desktop app should say which of the two will answer.
+
+Not yet checked: whether `RTCPeerConnection` exists in the background page (if not, sync takes
+the relay path Firefox uses), sync with a phone, the page being suspended and woken, and the fill
+shortcut.
 
 ## Safari's API surface against ours
 
@@ -153,8 +165,7 @@ Roughly in order. Sizes are a guess.
 
 ## Open questions
 
-- Does the WASM crypto host start in Safari's background page, and does it survive the page
-  being suspended?
+- Does the WASM crypto host survive Safari suspending the background page?
 - Is `RTCPeerConnection` there in the background page?
 - How do the in-page dropdown and Safari's own AutoFill dropdown sit together on one field?
   People with both on would see two menus; setup may need to suggest turning one off.
