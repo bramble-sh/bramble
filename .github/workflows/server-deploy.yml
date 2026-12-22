@@ -135,7 +135,8 @@ jobs:
           password: ${{ github.token }}
 
       # Built again rather than carried over: a release build takes no cache, as server-images.yml
-      # explains. By digest, with no tag; buildx's own attestations off, GitHub's below instead.
+      # explains. By digest, with no tag, in OCI's media types as a rebuild's (server-watch.ts) are;
+      # buildx's own attestations off, GitHub's below instead.
       - name: Build and push
         id: push
         if: ${{ needs.build.outputs.published == 'true' }}
@@ -146,7 +147,7 @@ jobs:
           platforms: linux/amd64
           provenance: false
           sbom: false
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true,rewrite-timestamp=true
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true,oci-mediatypes=true,rewrite-timestamp=true
 
       - name: Attest provenance
         if: ${{ needs.build.outputs.published == 'true' }}
