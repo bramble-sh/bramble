@@ -32,6 +32,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import { app1 } from "./app1.ts";
 import { REPOSITORY_RELEASE } from "./apt-index.ts";
 import { primaryPackages, repomdData } from "./dnf-index.ts";
 import { importEnvGpgKey } from "./gpg-env-key.ts";
@@ -246,6 +247,18 @@ for (const file of ["repomd.xml", "repomd.xml.asc"]) {
 }
 rclone(["sync", REPODATA, `${remote}/repodata`]);
 rclone(["copyto", join(REPO, "bramble.repo"), `${remote}/bramble.repo`, ...noCache]);
+// app1 too, once it's configured, in the same order.
+const server = app1(process.env);
+if (server) {
+	console.log("copying to app1…");
+	server.sync(PACKAGES, "rpm/packages", { remove: true });
+	server.sync(REPODATA, "rpm/repodata", { exclude: ["repomd.xml*"] });
+	for (const file of ["repomd.xml", "repomd.xml.asc"])
+		server.put(join(REPODATA, file), `rpm/repodata/${file}`);
+	server.sync(REPODATA, "rpm/repodata", { remove: true });
+	server.put(join(REPO, "bramble.repo"), "rpm/bramble.repo");
+	server.done();
+}
 
 await purgeEdge([
 	...added.map((name) => `${LIVE}/rpm/packages/${name}`),

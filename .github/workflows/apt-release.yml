@@ -87,6 +87,10 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
           CF_CACHE_PURGE_TOKEN: ${{ secrets.CF_CACHE_PURGE_TOKEN }}
+          # app1 as well as R2, once its rsync-only key is here (scripts/app1.ts).
+          APP1_HOST: ${{ vars.APP1_HOST }}
+          APP1_APT_KEY: ${{ secrets.APP1_APT_KEY }}
+          APP1_KNOWN_HOSTS: ${{ secrets.APP1_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
           flags=(--release "$RELEASE")
@@ -118,6 +122,10 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
           CF_CACHE_PURGE_TOKEN: ${{ secrets.CF_CACHE_PURGE_TOKEN }}
+          # app1 as well as R2, once its rsync-only key is here (scripts/app1.ts).
+          APP1_HOST: ${{ vars.APP1_HOST }}
+          APP1_APT_KEY: ${{ secrets.APP1_APT_KEY }}
+          APP1_KNOWN_HOSTS: ${{ secrets.APP1_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
           flags=(--release "$RELEASE")
