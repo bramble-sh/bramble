@@ -527,6 +527,31 @@ test("Monero's price waits for where the buyer lives, then shows the XMR", async
 	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeHidden();
 });
 
+test("a price that arrives after the order changed isn't shown, and Pay works again", async ({
+	page,
+}) => {
+	await fromApp(page);
+	await months(page, 12).check();
+	await page.getByLabel("Country").selectOption({ label: "Germany" });
+	let answer: ((reply: { code: number; body: unknown }) => void) | null = null;
+	services.moneroQuote = () => new Promise((resolve) => (answer = resolve));
+	const price = page.getByRole("button", { name: "See the price" });
+	await price.click();
+	// Billing has the question (the puzzle solved first), and holds the answer.
+	await expect.poll(() => answer !== null).toBe(true);
+	// Asked for 12 months; the buyer moves to 6 before the answer comes.
+	await months(page, 6).check();
+	answer?.({
+		code: 200,
+		body: { amount: 2400, tax: 456, total: 2856, currency: "usd", rate: 375.42, xmr: "0.0761" },
+	});
+	await expect(price).toBeEnabled();
+	await expect(page.getByText(/with tax, about/)).toBeHidden();
+	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeHidden();
+	await expect(pay(page)).toHaveText("Pay $12");
+	await expect(pay(page)).toBeEnabled();
+});
+
 test("in Canada, Monero's price needs the province too", async ({ page }) => {
 	await fromApp(page);
 	await page.getByLabel("Country").selectOption({ label: "Canada" });

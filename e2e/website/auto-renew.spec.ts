@@ -1,6 +1,6 @@
 // Auto-renew on the account page (docs/mailbox-service.md, "Auto-renew"): offered with a card, the
-// way to pay picked to start with, as a box left unticked, so the purchase saves the card; never with
-// Bitcoin or Monero; and, with over 7 days of paid time left, as its own section's switch, which saves a card
+// way to pay picked to start with, as a box left unticked, so the purchase saves the card (never for
+// Monero, sold by hand as a code); and, with over 7 days of paid time left, as its own section's switch, which saves a card
 // without buying. Once it's on, that section says when and for how much it renews, with the months,
 // another card, and the switch to turn it off. A refund turns it off. Billing and Stripe are faked in
 // mocks.ts.
@@ -47,7 +47,7 @@ test("off, with time to spare, its section offers it, and so does paying by card
 	await expect(autoRenew(page)).not.toBeChecked();
 	await expect(page.getByText("Auto-renew is off.", { exact: true })).toBeVisible();
 	await expect(page.getByLabel("Each renewal buys")).toBeHidden();
-	// A card, the only way to pay here: Bitcoin and Monero are behind their flag.
+	// A card, the only way to pay here: Monero is sold by hand, as a code.
 	await expect(renewWithCard(page)).not.toBeChecked();
 	await pay(page).click();
 	await page.waitForURL(/checkout\.stripe\.com/);

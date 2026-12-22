@@ -468,8 +468,13 @@ export function start(
 		priceLine.hidden = true;
 		payPart.hidden = true;
 		supportLink.href = "mailto:support@bramble.sh";
+		paintPriceButton();
+	}
+	function paintPriceButton() {
 		priceButton.disabled = busy || chosenMonths(monthsValue()) === null || !where();
 	}
+	/** What a price is for, so an answer for an order since changed is dropped. */
+	const moneroOrder = () => JSON.stringify([chosenMonths(monthsValue()), where()]);
 	countrySelect.addEventListener("change", () => {
 		provinceSelect.length = 1;
 		for (const { code, name } of PROVINCES[countrySelect.value] ?? [])
@@ -482,17 +487,25 @@ export function start(
 		const chosen = chosenMonths(monthsValue());
 		const at = where();
 		if (busy || chosen === null || !at) return;
+		const asked = moneroOrder();
 		busy = true;
 		working(priceButton, true);
+		paintPay();
 		showError(null);
 		try {
 			const quote = await api.moneroQuote(chosen, at, await solveAltcha(await api.challenge()));
+			if (moneroOrder() !== asked) return;
 			const dollars = money(quote.total, quote.currency);
 			// Without today's rate there's no amount to send, so no address either.
-			priceLine.textContent = quote.xmr
+			const said = quote.xmr
 				? `${dollars} with tax, about ${quote.xmr} XMR at today's rate.`
 				: `${dollars} with tax. Today's Monero rate isn't available right now: try again shortly.`;
+			// Shown empty first, then filled, so a screen reader hears the status change.
+			priceLine.textContent = "";
 			priceLine.hidden = false;
+			requestAnimationFrame(() => {
+				if (moneroOrder() === asked) priceLine.textContent = said;
+			});
 			payPart.hidden = !quote.xmr;
 			part("monero-xmr").textContent = `${quote.xmr} XMR`;
 			const place = [
@@ -512,7 +525,8 @@ export function start(
 		} finally {
 			busy = false;
 			working(priceButton, false);
-			priceButton.disabled = chosenMonths(monthsValue()) === null || !where();
+			paintPriceButton();
+			paintPay();
 		}
 	});
 
@@ -523,6 +537,7 @@ export function start(
 	function paintPay() {
 		renewRow.hidden = renewal.state !== "off" || renewal.appStore === true;
 		pay.disabled = busy || chosenMonths(monthsValue()) === null;
+		paintPriceButton();
 	}
 
 	/** Checkout by card: Stripe's page, with the paid time remembered for the paid page to tell when
@@ -620,13 +635,14 @@ export function start(
 		if (!event.persisted) return;
 		busy = false;
 		working(pay, false);
-		paintMonths();
 		working(create, false);
 		working(renewalSwitch, false);
 		working(renewalSave, false);
 		working(renewalReplace, false);
 		working(redeem, false);
 		working(priceButton, false);
+		// After the spinners go, so Pay and the price wait again for what they need.
+		paintMonths();
 		checking.hidden = true;
 		void refresh();
 		void loadPurchases();
