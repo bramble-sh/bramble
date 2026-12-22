@@ -124,7 +124,7 @@ export async function connectApp() {
 		throw new Error(`timed out waiting for ${what}; the app shows: ${(await call("text")).slice(0, 400)}`);
 	};
 	const clickWhenThere = async (re, timeoutMs) => until(`a button /${re}/`, () => call("click", re), timeoutMs);
-	return { call, until, clickWhenThere, close: () => ws.close() };
+	return { call, until, clickWhenThere, evaluate, close: () => ws.close() };
 }
 
 // --- the extension ---

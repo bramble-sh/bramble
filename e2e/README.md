@@ -412,7 +412,7 @@ Attaches to the app's WebView over its devtools socket, so the code under test i
 ships: the uniffi Rust core, Capacitor's native Filesystem/Preferences, real `.bak` rotation.
 
 ```sh
-adb devices                    # exactly one, state "device"
+adb devices                    # one, state "device", or ANDROID_SERIAL naming one
 pnpm test:e2e:android
 ```
 
@@ -420,7 +420,7 @@ Requires a **debuggable** build installed — Capacitor only opens the devtools 
 release build fails with `did not start (is it installed and debuggable?)`.
 
 Overrides: `ADB`, `ANDROID_HOME`, `ANDROID_CDP_PORT` (default 9222), `ANDROID_APP_ID`,
-`ANDROID_SERIAL` (the fixture refuses to guess between several devices).
+`ANDROID_SERIAL` (the device to use; without it the fixture refuses to guess between several).
 
 Running part of it:
 
@@ -506,6 +506,18 @@ pnpm --filter @vault/platform-mobile build
   PROVISIONING_PROFILE_SPECIFIER=)
 xcrun simctl install booted /tmp/bramble-ios/Build/Products/Debug-iphonesimulator/App.app
 maestro --device <simulator udid> test e2e/ios/maestro/rotate-secret.yaml
+```
+
+`setup-import-on-simulator.mjs` is a Node script, not a flow: it sets a file on the "Restore or
+import" tab's Proton Pass card, which Maestro can't, through the WebView's inspector
+(`simulator.mjs`). A six-vault export makes three vaults under one emergency code, and the code
+opens one of the others. Build it signed (`DEVELOPMENT_TEAM=BHGR3PP64J CODE_SIGN_IDENTITY=-`, not
+the Manual line above): unsigned, the app has no keychain group. Then serve the simulator's pages:
+
+```sh
+ios_webkit_debug_proxy -s unix:$(lsof -U | grep -o '/private/var/tmp/[^ ]*webinspectord_sim.socket' | head -1) \
+  -c null:9321,:9322-9420 --no-frontend &
+IOS_INSPECT_PORT=9322 node e2e/ios/setup-import-on-simulator.mjs
 ```
 
 `face-id-unlock.yaml` needs a simulator with a face enrolled, and one to show it. Maestro can't do
