@@ -2260,7 +2260,7 @@ msgstr "创建副本"
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Duplicate entry"
-msgstr "创建条目副本"
+msgstr "为条目创建副本"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Each has its own master password."
@@ -3489,7 +3489,7 @@ msgstr "将此行移到 ~/.ssh/config 的顶部"
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Move to another vault"
-msgstr "移到另一个保险库"
+msgstr "移动到另一个保险库"
 
 #: packages/core/src/app/bulk-actions/move.tsx
 msgid "Move to vault"

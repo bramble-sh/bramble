@@ -656,7 +656,7 @@ msgstr "Добавить ключ"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "Add New"
-msgstr "Добавить"
+msgstr "Создать запись"
 
 #: packages/core/src/app/bulk-actions/tags.tsx
 msgid "Add tag"

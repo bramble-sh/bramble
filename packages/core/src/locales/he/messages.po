@@ -2059,7 +2059,7 @@ msgstr "מחיקת חשבון"
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Delete entry"
-msgstr "מחיקת פריט"
+msgstr "מחיקה של הפריט"
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Delete it"
@@ -2286,7 +2286,7 @@ msgstr "עריכת {modeLabel}"
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Edit entry"
-msgstr "עריכת פריט"
+msgstr "עריכה של הפריט"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Elephant"

@@ -2816,7 +2816,7 @@ msgstr "Duplicar"
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Duplicate entry"
-msgstr "Item duplicado"
+msgstr "Duplicar entrada"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Each has its own master password."

@@ -2816,7 +2816,7 @@ msgstr "Dupliquer"
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Duplicate entry"
-msgstr "Entrée en double"
+msgstr "Dupliquer l'entrée"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Each has its own master password."
@@ -3095,7 +3095,7 @@ msgstr "Expiration"
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 msgid "Export"
-msgstr "Exportation"
+msgstr "Exporter"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Export a backup"

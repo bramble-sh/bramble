@@ -58,6 +58,8 @@ const decode = (raw) =>
 		: "";
 /** A .po string's escapes undone, as Lingui reads it: \\n, \\t, \\" and \\\\. */
 const unescapePo = (s) => s.replace(/\\(.)/g, (_, c) => (c === "n" ? "\n" : c === "t" ? "\t" : c));
+// Each core locale's context-free translations, for the spoken-name check below.
+const coreStrings = new Map();
 for (const { name: catalog, path: pathFor } of PO_CATALOGS) {
 	for (const { code } of LOCALES) {
 		const path = pathFor(code);
@@ -71,7 +73,10 @@ for (const { name: catalog, path: pathFor } of PO_CATALOGS) {
 			.map((b) => ({
 				id: decode(b.match(field("msgid"))?.[1]),
 				str: decode(b.match(field("msgstr"))?.[1]),
+				context: /^msgctxt /m.test(b),
 			}));
+		if (catalog === "core")
+			coreStrings.set(code, new Map(blocks.filter((b) => b.id && !b.context).map((b) => [b.id, b.str])));
 		const missing = blocks.filter((b) => b.id && !b.str).length;
 		if (missing) note(`po[${where}]: ${missing} untranslated string(s)`);
 		// A msgstr ending in a backslash was cut mid-escape: the translator emitted a quote it did not
@@ -91,6 +96,40 @@ for (const { name: catalog, path: pathFor } of PO_CATALOGS) {
 					broken.map((b) => JSON.stringify(b.str.slice(0, 70))).slice(0, 3).join(", "),
 			);
 	}
+}
+
+// --- A button's spoken name keeps its visible label, in every language ---
+// `aria-label={t`Duplicate entry`}` on a button that shows "Duplicate": screen readers say the
+// name, and someone using voice control says what they see, so the name has to contain the label
+// (WCAG 2.5.3). English does; a translation can lose it ("Dupliquer" / "Entrée en double"), and axe
+// only catches that when an e2e run has the button on screen in that language.
+const CORE_SRC = "packages/core/src";
+const labelPairs = [];
+for (const file of readdirSync(CORE_SRC, { recursive: true }).filter((f) => f.endsWith(".tsx"))) {
+	const src = readFileSync(join(CORE_SRC, file), "utf8");
+	for (const m of src.matchAll(/aria-label=\{t`([^`$]+)`\}/g)) {
+		const rest = src.slice(m.index + m[0].length, m.index + m[0].length + 900);
+		const body = rest.slice(rest.indexOf(">") + 1);
+		const end = body.search(/<\/(Button|button|a|Link|label)>/);
+		if (end < 0) continue;
+		for (const [, shown] of body.slice(0, end).matchAll(/<Trans>([^<{]+)<\/Trans>/g)) {
+			const label = shown.trim();
+			if (label !== m[1] && m[1].toLowerCase().includes(label.toLowerCase()))
+				labelPairs.push({ name: m[1], label });
+		}
+	}
+}
+for (const [code, strings] of coreStrings) {
+	const lost = labelPairs.filter(({ name, label }) => {
+		const n = strings.get(name);
+		const l = strings.get(label);
+		return n && l && !n.toLowerCase().includes(l.toLowerCase());
+	});
+	if (lost.length)
+		note(
+			`po[${code}]: a button's spoken name lost its visible label: ` +
+				lost.map(({ name, label }) => `"${strings.get(label)}" not in "${strings.get(name)}" (${label} / ${name})`).join("; "),
+		);
 }
 
 // --- Android: every translatable source string present in each values-<locale> ---
