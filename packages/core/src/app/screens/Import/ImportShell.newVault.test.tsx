@@ -243,6 +243,33 @@ it("leaves a vault the user unticks out, and names a lone vault after the export
 	expect(into.onDone.mock.calls[0]?.[0]).toMatchObject({ vaults: [{ name: "Work", imported: 1 }] });
 });
 
+// Both apps let two vaults share a name; ticking one off leaves the other.
+it("tells two vaults of the same name apart", async () => {
+	vault.activeId = "B";
+	const into = target();
+	const forum = loginEntry("Forum");
+	const bank = loginEntry("Bank");
+	pick(render(tree(into)), {
+		imported: [bank, forum],
+		byType: { login: 2 },
+		skipped: 0,
+		warnings: [],
+		vaults: [
+			{ name: "Personal", items: [bank] },
+			{ name: "Personal", items: [forum] },
+		],
+	});
+	const [, second] = await screen.findAllByRole("checkbox", { name: /Personal/ });
+	if (!second) throw new Error("no second Personal");
+	fireEvent.click(second);
+	fireEvent.change(screen.getByLabelText("Master password"), { target: { value: STRONG } });
+	fireEvent.change(screen.getByLabelText("Confirm master password"), { target: { value: STRONG } });
+	fireEvent.click(screen.getByRole("button", { name: "Create vault" }));
+	await vi.waitFor(() => expect(into.onDone).toHaveBeenCalledTimes(1));
+	const writes = (vault.importEntries as ReturnType<typeof vi.fn>).mock.calls;
+	expect(writes.map((w) => (w[0] as { name: string }[]).map((e) => e.name))).toEqual([["Bank"]]);
+});
+
 it("has nothing to create with every vault left out", async () => {
 	pick(render(tree(target())), twoVaults());
 	fireEvent.click(await screen.findByRole("checkbox", { name: /Personal/ }));

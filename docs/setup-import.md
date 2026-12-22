@@ -26,13 +26,16 @@ open. The e2e that adds a vault from a KeePass file while another vault is open 
 
 While the import creates and writes, the setup screen stays as it was when it started: no Cancel,
 no tab change, and first vault or one more doesn't flip as the vault list grows. The emergency code
-shows only after the write, then a finish screen that says what came in and to delete the export.
+shows only after the write, then a finish screen that says what came in.
 
 ## Exports with several vaults
 
 1Password (accounts, then vaults) and Proton Pass (vaults) keep items in vaults. Their parsers now
 say which vault each item was in (`ImportResult.vaults`, only when there are two or more with
-something in them). Two 1Password accounts' vaults of the same name take their account's name.
+something in them). Two 1Password accounts' vaults of the same name take their account's name;
+two vaults of one account, or two Proton vaults, can share a name too and keep it, told apart by
+their place in the list. An empty vault isn't offered, and neither is a Proton vault holding only
+trash. Proton exports only the vaults the user owns, so one shared with them isn't in the file.
 
 - **The choice is inline**, a checkbox per vault in the preview, not a dialog over it: the preview
   already is the step where the user decides what comes in.
@@ -55,5 +58,9 @@ something in them). Two 1Password accounts' vaults of the same name take their a
   folders: none is a vault in its app.
 - An OS credential transfer that arrives with no vault on the device still says to set one up
   first; it could open this tab instead.
+- Neither app's real multi-vault export has been through it yet. The fixtures are built from the
+  sources each app's format comes from (1Password's published 1PUX format, Proton's export code
+  and a real single-vault Proton export), and a sanitized real two-vault 1Password export parsed
+  the same way; a real one from each app is still owed.
 - If a write fails partway, the vaults made so far stay, the one that failed is empty, and the
   finish screen says to import the file again for what's missing.

@@ -145,3 +145,57 @@ test("an export with several vaults sets up a vault for each one kept, under one
 	await expect(popup.getByText("GitHub").first()).toBeVisible();
 	await expect(popup.getByText("Amazon")).toHaveCount(0);
 });
+
+// A Proton Pass export writes every vault the user owns: here Personal, Work, 家族, a second
+// Personal, Old (only trash) and Travel (empty). Setup offers the four with something in them, and
+// each file comes back under its own name, undone with its own vault's share id.
+test("a Proton Pass export's vaults each become a vault, files and repeated names included", async ({
+	context,
+	extensionId,
+}) => {
+	const page = await context.newPage();
+	await page.goto(optionsUrl(extensionId));
+	await expect(page.locator("#root")).not.toBeEmpty();
+	await pickExport(page, /Proton Pass/, "protonpass-vaults.zip");
+	await expect(page.getByText(/This export has 4 vaults/)).toBeVisible();
+	await expect(page.getByRole("checkbox", { name: /Personal/ })).toHaveCount(2);
+	await expect(page.getByRole("checkbox", { name: /Old|Travel/ })).toHaveCount(0);
+	await page.getByText("Work", { exact: true }).click();
+	await expect(page.getByRole("checkbox", { name: /Work/ })).not.toBeChecked();
+	await expect(page.getByText(/All 3 vaults get the master password/)).toBeVisible();
+	await page.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
+	await page.getByLabel("Confirm master password", { exact: true }).fill(STRONG_PW);
+	await page.getByRole("button", { name: "Create vault", exact: true }).click();
+	await expect(page.getByText("This code opens all 3 vaults you just made.")).toBeVisible();
+	const code = (await page.locator("code").textContent())?.trim() ?? "";
+	expect(code).not.toBe("");
+	await page.getByRole("button", { name: /I've saved it/i }).click();
+	await expect(page.getByRole("heading", { name: "Vaults ready" })).toBeVisible();
+	await expect(page.getByText("Personal: 1 item")).toBeVisible();
+	await expect(page.getByText("家族: 1 item")).toBeVisible();
+	await expect(page.getByText("Personal: 2 items")).toBeVisible();
+
+	// The second Personal, made last, is open, holding its own sample.pdf.
+	const popup = await context.newPage();
+	await popup.setViewportSize(POPOUT_SIZE);
+	await popup.goto(`${popupUrl(extensionId)}?detached=1`);
+	await expectUnlocked(popup);
+	await expect(popup.getByText("Library").first()).toBeVisible();
+	await expect(popup.getByText("Test", { exact: true })).toHaveCount(0);
+	expect((await downloadAttachment(popup, "Forum", "sample.pdf")).toString()).toBe(
+		"fake forum pdf",
+	);
+	await lockToPicker(popup);
+	await expect(popup.getByRole("button", { name: /Personal/ })).toHaveCount(2);
+	await expect(popup.getByRole("button", { name: /Work|Old|Travel/ })).toHaveCount(0);
+
+	// 家族 opens with the same code, under its own name.
+	await popup.getByRole("button", { name: /家族/ }).click();
+	await popup.getByRole("button", { name: "Unlock with emergency code" }).click();
+	await popup.getByLabel("Emergency code").fill(code);
+	await popup.getByRole("button", { name: "Unlock", exact: true }).click();
+	await expectUnlocked(popup);
+	await popup.getByRole("button", { name: "Go to vault" }).click();
+	await expect(popup.getByTestId("active-vault-label")).toHaveText("家族");
+	await expect(popup.getByText("Kenji's school portal").first()).toBeVisible();
+});

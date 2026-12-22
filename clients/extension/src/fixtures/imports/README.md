@@ -66,6 +66,14 @@ website, one with a Never website, a text file on a login and on a note, a card 
 to Exact. The user, item and share ids are fake, and each file name's share-id hash was
 recomputed for the fake share id; the file-id half is Proton's. The file contents are fake.
 
+`protonpass-vaults.zip` is `protonpass-files.zip` spread over the six vaults one Proton Pass
+account can export, in the shape Proton's own export code writes (only the vaults the user owns,
+every one of them, trashed items kept with state 2): Personal (`Test` and its `sample.pdf`),
+Work (`youtube.com` and its `README`), 家族, a second Personal (`Forum` with a `sample.pdf` of
+its own, and `Library`), Old (one trashed login) and Travel (empty). The share ids are fake and
+each file name's share-id hash was recomputed for its vault. The second `sample.pdf`'s file-id
+half and contents are invented.
+
 `dashlane.zip` is invented data in the layout of a real Dashlane CSV export: five CSVs, one per
 kind of item, with the headers and CRLF line endings Dashlane writes today.
 
@@ -74,9 +82,12 @@ Bank login, and `passport-scan.png`, the Passport Document item's own. Each sits
 `files/<documentId>__<fileName>`, the layout KeePassXC and Proton Pass read; neither file is
 really a PDF or PNG, just a line of text the e2e checks byte for byte.
 
-`onepassword-vaults.1pux` is `onepassword.1pux`'s five items spread over three vaults of one
-account: Personal (GitHub, Google, the Visa card), Shared (Home Wi-Fi) and Work (Amazon), for
-setting up a vault of each.
+`onepassword-vaults.1pux` is invented data in the shape support.1password.com/1pux-format
+documents, every account, vault and item attribute included: one account (Owusu Family) with
+Personal (GitHub, Google, the Visa card), Shared (Home Wi-Fi, the Everyone vault), Work (Amazon)
+and Travel, which is empty. It is for setting up a vault of each one with something in it. A
+sanitized real two-vault export from 1Password read the same way through the parser, but it
+isn't ours to commit.
 
 `firefox.csv` is invented data in the exact shape of a real Firefox export (checked against one
 from Firefox on macOS): every value quoted, null cells bare, CRLF and no newline at the end. Its
