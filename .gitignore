@@ -4,6 +4,8 @@ dist/
 dist-chromium/
 dist-chromium-combine/
 dist-firefox/
+dist-safari/
+safari-xcode/
 # Linux bundles from the container build (scripts/build-linux.ts).
 dist-linux/
 # The command-line app's release builds (scripts/build-cli.ts).

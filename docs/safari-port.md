@@ -1,0 +1,150 @@
+# Safari extension: spike findings
+
+Should Bramble ship a Safari extension, and what would it take? This spike answers that for
+issue #172. Platform facts are dated **2026-12** (Safari 27.2, Xcode 27.3, macOS 27.2). Check
+them again before building.
+
+## Summary
+
+- **It is feasible, and most of the work is packaging, not the extension.** The extension
+  already builds for Safari from the same source. A new `TARGET=safari` build (Firefox's
+  event-page variant with Safari's manifest) goes through Apple's converter, and the result
+  compiles for macOS and the iOS Simulator with no source changes.
+- **What it adds over macOS AutoFill:** the in-page dropdown and field detection, save and
+  update prompts, 2FA code fill, the passkey corner card, and our own match order (#183).
+  Those are the gaps reporters listed on #172. AutoFill stays as it is for people who prefer
+  Safari's own UI.
+- **Recommendation: macOS first, shipped inside the desktop app.** Put the extension in
+  `Bramble.app` next to `BrambleAutoFill.appex`. It's one install, it's signed with Developer
+  ID like the rest of the app, it never goes through App Store review, and the mailbox stays
+  purchasable. **iOS later, or never:** the iOS app's AutoFill already covers Safari there,
+  iOS has no `windows.create`, and the App Store rules apply.
+- **The one big new piece is the desktop link.** Safari's native messaging only reaches the
+  extension's own containing app, through a short-lived app extension. It can't spawn the proxy
+  binary Chrome and Firefox use. The extension works without the link (its own vault, P2P sync),
+  so the link can come in a second step.
+- **Not run in Safari yet.** Loading an unsigned build needs Safari's developer settings, which
+  only the user can turn on. The recipe is below.
+
+## What the spike built
+
+- `packages/manifests/safari/manifest.json`: the Firefox manifest without
+  `browser_specific_settings`, `idle`, `identity` and the optional `privacy`, and with PNG
+  action icons in place of Firefox's themed SVG.
+- `TARGET=safari` in `clients/extension/vite.config.ts`, writing `dist-safari`. Like Firefox it
+  builds the MAIN-world passkey scripts (`webauthn-inpage.js`, `webauthn-bridge.js`).
+  `pnpm build:safari` and `pnpm dev:safari` in `clients/extension`.
+
+### Wrapping and building it
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+cd clients/extension && pnpm build:safari
+xcrun safari-web-extension-converter dist-safari \
+  --project-location /tmp/safari-spike-xcode --app-name "Bramble Safari Spike" \
+  --bundle-identifier app.bramble.safarispike --swift --copy-resources \
+  --no-open --no-prompt --force
+cd "/tmp/safari-spike-xcode/Bramble Safari Spike"
+xcodebuild -scheme "Bramble Safari Spike (macOS)" -configuration Debug \
+  -derivedDataPath /tmp/safari-spike-dd \
+  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
+xcodebuild -scheme "Bramble Safari Spike (iOS)" -configuration Debug \
+  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath /tmp/safari-spike-dd-ios CODE_SIGNING_ALLOWED=NO build
+```
+
+Both builds succeed (macOS app: 10 MB, ad-hoc signed, appex sandboxed). The spike's bundle id
+is its own, so it can't take over the desktop app's AutoFill or links. The converter warns that
+`background.type` and `content_scripts.world` are unsupported. Browser compat data says
+otherwise (16.4 and 18), so its key list looks stale. The live run will settle it.
+
+### Trying it in Safari (needs the user)
+
+1. Safari > Settings > Advanced: turn on "Show features for web developers".
+2. Develop > Developer Settings: turn on "Allow unsigned extensions" (asks for the login
+   password, and turns off again each time Safari quits).
+3. Open `/tmp/safari-spike-dd/Build/Products/Debug/Bramble Safari Spike.app` once, so Safari
+   sees the extension.
+4. Safari > Settings > Extensions: turn on "Bramble Safari Spike", then Edit Websites > "Allow"
+   on every website.
+5. Create a vault in the popup and try a login page, webauthn.io and pairing with a phone.
+
+Things to watch in Develop > Web Extension Background Content: the module background loading,
+the WASM crypto host starting in the background page, and whether `RTCPeerConnection` exists
+there (if not, sync takes the relay path Firefox uses).
+
+## Safari's API surface against ours
+
+From MDN's browser-compat-data (`webextensions/`, read 2026-12-22) and Apple's compatibility
+notes. Versions are macOS Safari unless marked.
+
+| What we use | Safari | What it means for us |
+| --- | --- | --- |
+| `offscreen` | No | Same as Firefox: the background page hosts the crypto (`useOffscreenDoc` is false) |
+| `webAuthenticationProxy` | No | MAIN-world transport, as on Firefox |
+| `content_scripts.world: "MAIN"` | 18 | Passkeys need Safari 18+ |
+| `background.scripts` + `type: module` | 14 / 16.4 | Non-persistent background page with a DOM |
+| `storage.session` | 16.4 | OK |
+| `unlimitedStorage` | 16 | OK. `storage.local` is capped at 5 MB without it |
+| `idle` | No | No lock on screen lock. Already optional in `background.ts`, but the setting still shows |
+| `identity` | No | Cloud backup sign-in breaks. Apple says to run OAuth in a tab: `captureRedirectFromTab` already does that for loopback providers |
+| `privacy` | No | Dropped from the manifest |
+| `webRequest` | 18.4 (iOS 18.4) | Entry icons OK on current Safari |
+| `action.openPopup` | 16 | OK |
+| `windows.create` | macOS only | iOS has no pop-out or unlock window |
+| `commands` | 14, shortcuts can't be changed | Fill shortcut OK |
+| `runtime.connectNative` / `sendNativeMessage` | 14 | Only to the containing app's extension; see "Desktop link" |
+| Content scripts | 14 | Don't run until the user allows the site in Safari's access popover |
+
+## Work to ship (macOS)
+
+Roughly in order. Sizes are a guess.
+
+1. **A `safari` target** (small). `target.ts` decides by URL scheme, so Safari's
+   `safari-web-extension:` currently reads as `chromium`. Add `"safari"` to `Target` in
+   `packages/core/src/flags.ts` and give each capability a value: `lockOnScreenLock` off,
+   `webauthnNeedsWindow` probably on, like Firefox. Check every `extensionTarget` branch
+   (`popout.ts`, `shell.ts`, `popup.tsx`).
+2. **Site access onboarding** (small). Safari asks site by site unless the user picks "Always
+   allow on every website". Setup should show that step, and the popup should say so when the
+   page has no content script.
+3. **Cloud backups** (small). Send every provider through the tab capture, or hide them on
+   Safari until each provider accepts a loopback redirect.
+4. **Packaging in the desktop app** (medium). A second appex,
+   `clients/desktop/macos/BrambleSafari/`, holding `dist-safari` and a
+   `SafariWebExtensionHandler`. It's built and signed by `scripts/build-macos.ts` like
+   BrambleAutoFill, with its own provisioning profile and sandbox entitlement, and checked by the
+   same bundle checks. The extension's version follows the desktop app's.
+5. **Release and help** (small). The release skill and `scripts/release.ts` already cover the
+   desktop. Add help articles for turning it on and allowing sites.
+6. **Desktop link** (large, can come second). Messages from the extension go to the appex
+   (`sendNativeMessage`, or a `connectNative` port whose messages land in its `beginRequest`).
+   The appex lives only as long as one request. It can forward each frame to the desktop app's
+   local socket, as `BrambleAutoFill` already does for fills (`AppSession.swift`,
+   `autofill_session.rs`, with the same code-signature check on both ends). Replies come back on
+   the request; anything the app starts on its own reaches the extension through
+   `SFSafariApplication.dispatchMessage` on the `connectNative` port. Noise pairing stays as it
+   is above that transport. Then `desktop-link.ts` gets a Safari transport beside
+   `connectNative`.
+7. **Testing** (ongoing). Playwright can't load Safari extensions. Unit tests cover the shared
+   code. Live checks go through AppleScript `do JavaScript` in the page world, as for Orion,
+   plus hand checks.
+
+## Open questions for the live run
+
+- Do the module background and MAIN-world scripts load, despite the converter's warning?
+- Does the WASM crypto host start in Safari's background page, and does it survive the page
+  being suspended?
+- Is `RTCPeerConnection` there in the background page?
+- How do the in-page dropdown and Safari's own AutoFill dropdown sit together on one field?
+  People with both on would see two menus; setup may need to suggest turning one off.
+- Does the MAIN-world `navigator.credentials` override get in before Safari's own passkey sheet,
+  and does a passkey from the desktop app's AutoFill still work beside it?
+
+## Why not iOS yet
+
+The iOS app already fills in Safari through AutoFill. A Safari extension on iOS would keep a
+second vault in Safari's storage unless it reads the app's through the App Group, which runs
+into the single-writer reasons in passkey-provider.md. iOS also has no `windows.create`, so
+unlock and passkey prompts need their own design, and it would ship under App Store rules
+(`mailboxPurchase` off). It compiles, so it stays possible later.

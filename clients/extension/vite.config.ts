@@ -8,13 +8,17 @@ import { linguiMacroPlugin } from "../../scripts/vite-lingui.mjs";
 const root = resolve(import.meta.dirname, "src");
 
 // TARGET=firefox builds the Gecko variant into dist-firefox with the Firefox
-// manifest (event-page background, no offscreen/webAuthenticationProxy). Default is
-// the Chromium build into dist. The two outputs never clobber each other.
-const target = process.env.TARGET === "firefox" ? "firefox" : "chromium";
-const outDir = resolve(
-	import.meta.dirname,
-	target === "firefox" ? "dist-firefox" : "dist-chromium",
-);
+// manifest (event-page background, no offscreen/webAuthenticationProxy). TARGET=safari
+// builds the same event-page variant into dist-safari with Safari's manifest (no idle,
+// identity or privacy). Default is the Chromium build into dist-chromium. The outputs never
+// clobber each other. See docs/safari-port.md.
+const target =
+	process.env.TARGET === "firefox" || process.env.TARGET === "safari"
+		? process.env.TARGET
+		: "chromium";
+// Both deliver passkeys through the MAIN-world content scripts.
+const eventPage = target !== "chromium";
+const outDir = resolve(import.meta.dirname, `dist-${target}`);
 const manifestSrc = resolve(
 	import.meta.dirname,
 	`../../packages/manifests/${target}/manifest.json`,
@@ -94,11 +98,11 @@ export default defineConfig({
 				"corner-field": resolve(root, "corner-field.html"),
 				background: resolve(root, "background/background.ts"),
 				"content-script": resolve(root, "content/content.ts"),
-				// Firefox-only passkey-provider transport (Chrome uses webAuthenticationProxy):
+				// Firefox and Safari passkey-provider transport (Chrome uses webAuthenticationProxy):
 				// the MAIN-world override + its isolated-world relay. Each must bundle flat (no
 				// chunk imports) since content scripts load as classic scripts; keep them import-
 				// light. See docs/firefox-port.md.
-				...(target === "firefox"
+				...(eventPage
 					? {
 							"webauthn-inpage": resolve(root, "content/webauthn-inpage.ts"),
 							"webauthn-bridge": resolve(root, "content/webauthn-bridge.ts"),
