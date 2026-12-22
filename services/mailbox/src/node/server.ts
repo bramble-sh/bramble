@@ -48,6 +48,26 @@ function withAddress(header: string, fetch: Fetch): Fetch {
 	};
 }
 
+/** What runs, as the deploy set it (BRAMBLE_IMAGE, BRAMBLE_COMMIT): the hosted mailbox's public
+ * check holds it against the deploy log (docs/hosted-service-transparency.md). Nulls without. */
+function withVersion(env: Record<string, string | undefined>, fetch: Fetch): Fetch {
+	const body = JSON.stringify({
+		image: env.BRAMBLE_IMAGE || null,
+		commit: env.BRAMBLE_COMMIT || null,
+	});
+	return (request, bindings) => {
+		if (request.method !== "GET" || new URL(request.url).pathname !== "/version")
+			return fetch(request, bindings);
+		return new Response(body, {
+			headers: {
+				"content-type": "application/json",
+				"cache-control": "no-store",
+				"access-control-allow-origin": "*",
+			},
+		});
+	};
+}
+
 export async function startServer(env: Record<string, string | undefined>): Promise<{
 	url: string;
 	/** Hosted only: billing's accounts API. */
@@ -117,7 +137,7 @@ export async function startServer(env: Record<string, string | undefined>): Prom
 
 	const app = createApp(deps);
 	const { server, port } = await listen(
-		hosted ? withAddress(hosted.addressHeader, app.fetch) : app.fetch,
+		withVersion(env, hosted ? withAddress(hosted.addressHeader, app.fetch) : app.fetch),
 		config.port,
 	);
 	const url = `http://localhost:${port}`;

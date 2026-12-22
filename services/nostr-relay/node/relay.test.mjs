@@ -394,3 +394,27 @@ describe("secrets from files", () => {
 		}
 	});
 });
+
+describe("/version", () => {
+	it("says what the deploy says runs, and nulls without one", async () => {
+		const image = `ghcr.io/bramble-sh/relay@sha256:${"a".repeat(64)}`;
+		const commit = "b".repeat(40);
+		const deployed = await start({ BRAMBLE_IMAGE: image, BRAMBLE_COMMIT: commit });
+		try {
+			const res = await fetch(`${deployed.http}/version`);
+			assert.equal(res.headers.get("cache-control"), "no-store");
+			assert.deepEqual(await res.json(), { image, commit });
+		} finally {
+			await deployed.stop();
+		}
+		const plain = await start({});
+		try {
+			assert.deepEqual(await (await fetch(`${plain.http}/version`)).json(), {
+				image: null,
+				commit: null,
+			});
+		} finally {
+			await plain.stop();
+		}
+	});
+});
