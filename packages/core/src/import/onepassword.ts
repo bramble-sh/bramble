@@ -391,7 +391,8 @@ const isZip = (raw: string | Uint8Array): raw is Uint8Array =>
 	typeof raw !== "string" && raw[0] === 0x50 && raw[1] === 0x4b;
 
 /** Each vault in the export by account and position, named as 1Password names it. Two
- * accounts can each have a "Personal": those take their account's name too. */
+ * accounts can each have a "Personal": those take their account's name too. Two of one
+ * account's vaults can share a name as well, and keep it. */
 function sourceVaults(
 	accounts: z.infer<typeof exportSchema>["accounts"],
 ): Map<string, SourceVault> {
@@ -402,12 +403,17 @@ function sourceVaults(
 			account: (account.attrs?.accountName || account.attrs?.name)?.trim(),
 		})),
 	);
-	const count = new Map<string, number>();
-	for (const { name } of named) count.set(name, (count.get(name) ?? 0) + 1);
+	const accountsOf = new Map<string, Set<string | undefined>>();
+	for (const { name, account } of named) {
+		accountsOf.set(name, (accountsOf.get(name) ?? new Set()).add(account));
+	}
 	return new Map(
 		named.map(({ key, name, account }) => [
 			key,
-			{ name: (count.get(name) ?? 0) > 1 && account ? `${name} (${account})` : name, items: [] },
+			{
+				name: (accountsOf.get(name)?.size ?? 0) > 1 && account ? `${name} (${account})` : name,
+				items: [],
+			},
 		]),
 	);
 }

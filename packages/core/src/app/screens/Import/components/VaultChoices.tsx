@@ -35,7 +35,7 @@ export function VaultChoices({
 				const count = vault.items.filter((e) => offered.has(e)).length;
 				return (
 					<Checkbox
-						// The export's order and names, which can repeat across accounts.
+						// The export's order and names, which can repeat.
 						// biome-ignore lint/suspicious/noArrayIndexKey: the list is fixed for this file
 						key={i}
 						checked={!left.has(i)}
