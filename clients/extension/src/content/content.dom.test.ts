@@ -50,6 +50,7 @@ let regenerateCb: (() => void) | null = null;
 let aliasRowCb: (() => void) | null = null;
 let unlockCb: ((field: HTMLInputElement | null) => void) | null = null;
 let pickCb: ((entryId: string, otpOnly: boolean) => void) | null = null;
+let pointerCb: ((x: number, y: number) => void) | null = null;
 let newLoginCb: (() => void) | null = null;
 // Models picker.removeDropdown()'s real behavior: on a normal (iframe-mode) site it is a
 // no-op against the visible row, it only clears the anchor. A call site that relies on this
@@ -89,7 +90,9 @@ vi.mock("./picker", () => ({
 			aliasRowCb = cb;
 		},
 		onOpenEntry: vi.fn(),
-		onPointer: vi.fn(),
+		onPointer: (cb: (x: number, y: number) => void) => {
+			pointerCb = cb;
+		},
 		onNewLogin: (cb: () => void) => {
 			newLoginCb = cb;
 		},
@@ -2931,6 +2934,53 @@ describe("content: icon mode marks every field with something to offer", () => {
 		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "shortcut" } });
 		expect(field("user").hasAttribute("aria-haspopup")).toBe(false);
 		expect(field("pass").hasAttribute("aria-haspopup")).toBe(false);
+	});
+});
+
+describe("content: a click on a mark under the open menu", () => {
+	const logins = [{ id: "1", name: "Library", secondary: "29999000123456" }];
+	const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+	const nativeElementsFromPoint = document.elementsFromPoint;
+
+	beforeEach(() => {
+		pendingQueryResponses.length = 0;
+		pendingSelectResponses.length = 0;
+		document.body.innerHTML = `<form>
+			<input id="user" name="username" autocomplete="username" />
+			<input id="pin" type="password" name="pin" autocomplete="current-password" />
+		</form>`;
+		invalidatePageFields();
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: false } });
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: true } });
+		pendingQueryResponses.pop()?.({ ok: true, data: result({ trigger: "icon", logins }) });
+	});
+
+	afterEach(() => {
+		document.elementsFromPoint = nativeElementsFromPoint;
+		vi.restoreAllMocks();
+		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "focus" } });
+	});
+
+	it("moves the caret into the field it switches the menu to", () => {
+		// The username's menu covers the PIN box below it, mark and all. A click there switches the
+		// menu to the PIN; the person then types the PIN, so the caret has to be in it too.
+		const user = field("user");
+		user.focus();
+		dispatchTrustedInteraction("keydown", user, { key: "ArrowDown", altKey: true });
+		expect(pickerState.anchor).toBe(user);
+
+		const pin = field("pin");
+		document.elementsFromPoint = () => [pin];
+		vi.spyOn(affordance, "isMarkSwitchZone").mockReturnValue(true);
+		safeRequest.mockClear();
+		pointerCb?.(40, 60);
+		pickCb?.("1", false);
+
+		expect(document.activeElement).toBe(pin);
+		expect(pickerState.anchor).toBe(pin);
+		expect(
+			safeRequest.mock.calls.some(([m]) => (m as { type?: string }).type === "AUTOFILL_SELECT"),
+		).toBe(false);
 	});
 });
 

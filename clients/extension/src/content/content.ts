@@ -1933,6 +1933,9 @@ function switchToSwallowedField(): boolean {
 	silenceAutoOpen = true;
 	removePicker();
 	openMenuFor(next);
+	// The menu kept focus where it was, as it does for every click on it. The mark's own click
+	// puts the caret in its field, and this one stands in for it.
+	next.focus({ preventScroll: true });
 	return true;
 }
 picker.onPointer((x, y) => {
