@@ -117,17 +117,6 @@ async function published(): Promise<Record<string, unknown>[]> {
 	return out;
 }
 
-/** Events the mesh has sent so far, sealed or not decrypted yet. */
-const sentEvents = () => (sockets[0]?.sent ?? []).filter((f) => f.startsWith('["EVENT"')).length;
-
-/** Runs `step`, then waits for `n` more events: sealing one takes real time, more than settle on
- * a busy runner, so the last hello published might otherwise still be an older one. */
-async function sending(n: number, step: () => Promise<void>): Promise<void> {
-	const before = sentEvents();
-	await step();
-	await settleUntil(() => sentEvents() >= before + n);
-}
-
 /** Joined, with a relay peer for each remote that said hello. */
 async function meshWith(...remotes: string[]) {
 	const m = await mesh();
@@ -241,18 +230,18 @@ describe("a peer turned away for a time", () => {
 		const { m, peer } = await meshWith(A, B);
 		peer(A).skip?.(3_600_000, 1);
 		peer(B).skip?.(3_600_000, 1);
-		await settle();
+		await m.sent();
 		const before = (await published()).length;
 
 		m.letBack(2);
-		await settle();
+		await m.sent();
 
 		const out = (await published()).slice(before);
 		expect(out).toHaveLength(1);
 		expect(out[0]).toMatchObject({ kind: "hello", back: [A, B] });
 
 		m.letBack(3);
-		await settle();
+		await m.sent();
 		expect((await published()).slice(before)).toHaveLength(1);
 	});
 
@@ -260,24 +249,33 @@ describe("a peer turned away for a time", () => {
 		const { m, peer } = await meshWith(A);
 		peer(A).skip?.(3_600_000, 1);
 		m.letBack(2);
-		await sending(2, () => tick(30_000));
+		await m.sent();
+		await tick(30_000);
+		await m.sent();
 		const hellos = () => published().then((out) => out.filter((p) => p.kind === "hello"));
 		expect((await hellos()).at(-1)?.back).toEqual([A]);
 
 		await deliverHello(sockets[0]!, A);
 		await deliverData(sockets[0]!, A, "back again");
-		await sending(1, () => tick(30_000));
+		await m.sent();
+		await tick(30_000);
+		await m.sent();
 		expect((await hellos()).at(-1)).not.toHaveProperty("back");
 	});
 
 	it("stops naming a device let back once its skip would have ended", async () => {
 		const { m, peer } = await meshWith(A);
 		peer(A).skip?.(60_000, 1);
-		await sending(1, async () => m.letBack(2));
+		m.letBack(2);
+		await m.sent();
 		const hellos = () => published().then((out) => out.filter((p) => p.kind === "hello"));
 		expect((await hellos()).at(-1)?.back).toEqual([A]);
 
-		await sending(2, () => tick(61_000));
+		// One announce at a time: two hellos sealing at once can be sent in either order.
+		await tick(30_000);
+		await m.sent();
+		await tick(31_000);
+		await m.sent();
 		expect((await hellos()).at(-1)).not.toHaveProperty("back");
 	});
 
@@ -287,11 +285,13 @@ describe("a peer turned away for a time", () => {
 		m.letBack(2);
 		await deliverHello(sockets[0]!, A);
 		await settleUntil(() => peers.length === 2);
+		await m.sent();
 		const hellos = () => published().then((out) => out.filter((p) => p.kind === "hello"));
 		expect((await hellos()).at(-1)?.back).toEqual([A]);
 
 		peers[1]?.skip?.(3_600_000, 2);
-		await sending(1, () => tick(30_000));
+		await tick(30_000);
+		await m.sent();
 		expect((await hellos()).at(-1)).not.toHaveProperty("back");
 	});
 
