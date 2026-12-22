@@ -53,7 +53,7 @@ on:
       xcode:
         description: "Xcode version to build macOS with"
         required: false
-        default: "26.4"
+        default: "27.2"
         type: string
 
 permissions: {}
@@ -232,7 +232,7 @@ jobs:
   macos:
     name: macOS (universal)
     needs: bump
-    runs-on: macos-26
+    runs-on: xcode-27
     permissions:
       contents: read
     timeout-minutes: 60
@@ -299,7 +299,7 @@ jobs:
   sign-macos:
     name: Sign macOS and the update
     needs: [bump, macos, linux]
-    runs-on: macos-26
+    runs-on: xcode-27
     # The approval gate, and the only job holding the Developer ID certificate, the App Store
     # Connect key, the update key and the Sigsum keys. First-party actions only, and sigsum-submit.
     environment: cli-release

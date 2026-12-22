@@ -63,7 +63,7 @@ on:
       xcode:
         description: "Xcode version to build macOS with"
         required: false
-        default: "26.4"
+        default: "27.2"
         type: string
 
 permissions: {}
@@ -289,7 +289,7 @@ jobs:
     name: macOS (universal)
     needs: bump
     if: ${{ !contains(inputs.skip, 'macos') }}
-    runs-on: macos-26
+    runs-on: xcode-27
     # Holds nothing. Every crate's build script and proc macro runs in this job, which is why it is
     # not the one with the keys: the publish job only packages and signs what this hands over.
     permissions:
@@ -365,7 +365,7 @@ jobs:
     # Runs when a platform was skipped on purpose, not only when every build succeeded: a needs-job
     # that is skipped otherwise skips everything after it too.
     if: ${{ !cancelled() && needs.bump.result == 'success' && (needs.linux.result == 'success' || needs.linux.result == 'skipped') && (needs.rpm.result == 'success' || needs.rpm.result == 'skipped') && (needs.macos.result == 'success' || needs.macos.result == 'skipped') }}
-    runs-on: macos-26
+    runs-on: xcode-27
     # The approval gate, and the only job holding the updater key.
     environment: desktop-release
     permissions:
