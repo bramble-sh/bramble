@@ -1,10 +1,9 @@
 Novedades de esta versión:
 
-- Los campos personalizados pueden ser un enlace, códigos de recuperación o un ID de inicio de sesión, y puede arrastrarlos para colocarlos en cualquier orden.
-- Las cajas fuertes grandes se abren y se guardan más rápido.
-- «Obtener iconos de sitios web», en Configuración, obtiene el icono de un sitio cuando Bramble no tiene ninguno. Viene desactivado de forma predeterminada.
-- Ya se puede subir una imagen como icono de un elemento.
-- Un teléfono restaurado desde una copia de seguridad puede volver a configurar la sincronización.
+- Bramble ya está disponible en ruso, chino simplificado, árabe, persa y hebreo.
+- La configuración puede crear su caja fuerte a partir de la exportación de otra aplicación: una caja fuerte por cada caja fuerte que contenga.
+- Toque un dato de un elemento para copiarlo.
+- Cuando una página de inicio de sesión solicite una clave de acceso, el autorrelleno también le muestra sus inicios de sesión de ese sitio.
 - Diversas correcciones y mejoras de la interfaz de usuario.
 
 No es necesario crear una cuenta y todo lo que sale de su dispositivo está cifrado de extremo a extremo.

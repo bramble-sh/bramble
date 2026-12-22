@@ -1,10 +1,9 @@
 What's new in this release:
 
-- Custom fields can be a link, recovery codes or a Login ID, and you can drag them into any order.
-- Large vaults open and save faster.
-- Fetch site icons in Settings gets a site's icon when Bramble has none. It's off by default.
-- Uploading an image for an item's icon works.
-- A phone restored from a backup can set up sync again.
+- Bramble is now in Russian, Simplified Chinese, Arabic, Persian and Hebrew.
+- Setup can make your vault from another app's export, one vault for each vault in it.
+- Tap a detail in an item to copy it.
+- When a sign-in page asks for a passkey, AutoFill lists your logins for the site too.
 - Various fixes and UI improvements.
 
 No account needed, and anything that leaves your device is end-to-end encrypted.

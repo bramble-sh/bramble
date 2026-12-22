@@ -1,10 +1,9 @@
 Novità in questa versione:
 
-- I campi personalizzati possono essere un link, codici di recupero o un ID di accesso e possono essere trascinati in qualsiasi ordine.
-- Le casseforti di grandi dimensioni si aprono e si salvano più velocemente.
-- L'opzione «Recuperare le icone dei siti» nelle Impostazioni recupera l'icona di un sito quando Bramble non ne ha una. È disattivata per impostazione predefinita.
-- Il caricamento di un'immagine come icona di un elemento funziona.
-- Un telefono ripristinato da un backup può configurare di nuovo la sincronizzazione.
+- Bramble è ora disponibile in russo, cinese semplificato, arabo, persiano ed ebraico.
+- La configurazione può creare la sua cassaforte dall'esportazione di un'altra app, una cassaforte per ciascuna cassaforte in essa contenuta.
+- Tocchi un dettaglio in un elemento per copiarlo.
+- Quando una pagina di accesso richiede una chiave di accesso, la compilazione automatica elenca anche i suoi login per il sito.
 - Varie correzioni e miglioramenti all’interfaccia.
 
 Non è necessario alcun account: tutto ciò che lascia il dispositivo è crittografato end-to-end.
