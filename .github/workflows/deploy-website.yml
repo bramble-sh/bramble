@@ -32,6 +32,8 @@ jobs:
   deploy:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    # Holds app1's key for this site alone (bramble-infra, scripts/make-deploy-key.sh app-site).
+    environment: website
     permissions:
       contents: read
     steps:
@@ -52,6 +54,24 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # The same build as the site's next release on app1 (bramble-infra, role deploy), whose key can
+      # do nothing else. Skipped until the key is there; Pages stays the fallback for a week after.
+      - name: Deploy to app1
+        if: ${{ vars.APP1_HOST != '' }}
+        env:
+          KEY: ${{ secrets.APP1_DEPLOY_KEY }}
+          KNOWN: ${{ secrets.APP1_KNOWN_HOSTS }}
+          HOST: ${{ vars.APP1_HOST }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/app1 && chmod 600 ~/.ssh/app1
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          trap 'rm -f ~/.ssh/app1' EXIT
+          answer=$(tar -C website/dist -c . | ssh -i ~/.ssh/app1 -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes "deploy@$HOST" files app "$GITHUB_SHA")
+          echo "$answer"
+          echo "$answer" | jq -e '.ok' >/dev/null
       # The marketing pages read this repo's release tags, desktop version and packages/site when they
       # build (docs/website-split.md), so every deploy here starts theirs.
       - name: Token for the marketing pages' repository
