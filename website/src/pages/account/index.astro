@@ -234,8 +234,33 @@ const MONTHS = [6, 12, 24, 36];
 						<form data-account="redeem-form" class="space-y-3" novalidate>
 							<h2 class="text-2xl">Pay with Monero</h2>
 							<p class="text-sm text-muted-foreground">
-								Write to <a href="mailto:support@bramble.sh" class="underline">support@bramble.sh</a>
-								with how many months and where you live. We'll reply with the amount and an address, and
+								Pick the months above and where you live, for the tax.
+							</p>
+							<!-- Asked, never guessed from the connection: billing hands it to Stripe Tax. -->
+							<div class="grid gap-2 sm:grid-cols-2">
+								<div class="space-y-1">
+									<label for="country" class="block text-sm font-medium">Country</label>
+									<select id="country" data-account="country" class={field}>
+										<option value="">Choose your country</option>
+									</select>
+								</div>
+								<div data-account="province-field" hidden class="space-y-1">
+									<label for="province" class="block text-sm font-medium">Province or territory</label>
+									<select id="province" data-account="province" class={field}>
+										<option value="">Choose your province or territory</option>
+									</select>
+								</div>
+							</div>
+							<Button data-account="monero-price" type="button" variant="outline" disabled>
+								See the price
+							</Button>
+							<p data-account="monero-quote" role="status" hidden class="text-sm font-medium"></p>
+							<p class="text-sm text-muted-foreground">
+								Then write to <a
+									data-account="monero-email"
+									href="mailto:support@bramble.sh"
+									class="underline">support@bramble.sh</a
+								> with the months and where you live. We'll reply with the exact amount and an address, and
 								once your Monero arrives, a code to enter here. A Monero payment can't be refunded.
 							</p>
 							<label for="redeem-code" class="block text-sm font-medium">Code</label>

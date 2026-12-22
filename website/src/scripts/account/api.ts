@@ -57,6 +57,20 @@ export interface Purchase {
 	currency: string;
 }
 
+/** What a Monero order would cost: US cents with the tax on top, and about that much in XMR at
+ * today's rate, or null when there's no rate. */
+export interface MoneroQuote {
+	total: number;
+	currency: string;
+	xmr: string | null;
+}
+
+/** Where a Monero buyer lives, for the tax: a country, and a province where one is needed. */
+export interface Where {
+	country: string;
+	province?: string;
+}
+
 export interface Refunded {
 	days: number;
 	amount: number;
@@ -111,6 +125,16 @@ export function accountApi(opts: { billing: string; mailbox: string; fetch?: typ
 				"url",
 				isString,
 			),
+		/** What a Monero order would cost; no account is named. */
+		moneroQuote: async (months: number, where: Where, altcha: string): Promise<MoneroQuote> => {
+			const body = await post("/v1/monero/quote", { months, ...where, altcha });
+			const xmr = (body as Record<string, unknown> | null)?.xmr;
+			return {
+				total: field(body, "total", isNumber),
+				currency: field(body, "currency", isString),
+				xmr: typeof xmr === "string" ? xmr : null,
+			};
+		},
 		/** A code from a Monero payment by hand: its days land on the account. */
 		redeem: async (number: string, code: string, altcha: string) =>
 			field(await post("/v1/redeem", { number, code, altcha }), "days", isNumber),

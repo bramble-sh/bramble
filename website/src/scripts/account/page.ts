@@ -16,7 +16,9 @@ import {
 	type Purchase,
 	type RenewalStatus,
 	solveAltcha,
+	type Where,
 } from "./api";
+import { countries, PROVINCES } from "./countries";
 import { BILLING_URL, MAILBOX_URL } from "./endpoints";
 import { forget, PAID_THROUGH_KEY, remember, rememberedNumber, takeNumberFromUrl } from "./session";
 
@@ -149,6 +151,14 @@ export function start(
 	const renew = part<HTMLInputElement>("renew");
 	const redeem = part<HTMLButtonElement>("redeem");
 	const codeInput = part<HTMLInputElement>("code-input");
+	// Monero's price: the months above, and where the buyer lives, for the tax.
+	const countrySelect = part<HTMLSelectElement>("country");
+	const provinceField = part("province-field");
+	const provinceSelect = part<HTMLSelectElement>("province");
+	const priceButton = part<HTMLButtonElement>("monero-price");
+	const priceLine = part("monero-quote");
+	const supportLink = part<HTMLAnchorElement>("monero-email");
+	for (const { code, name } of countries()) countrySelect.add(new Option(name, code));
 	let number: string | null = null;
 	let shown = false;
 	let paidThrough = 0;
@@ -438,7 +448,61 @@ export function start(
 		part("months-error").hidden = !other || chosen !== null;
 		pay.textContent = chosen === null ? "Pay" : `Pay $${chosen * PRICE_PER_MONTH}`;
 		paintPay();
+		paintMonero();
 	}
+	/** Where the buyer said they live, once it's enough for the tax; null until then. */
+	function where(): Where | null {
+		const country = countrySelect.value;
+		if (!country) return null;
+		if (!PROVINCES[country]) return { country };
+		return provinceSelect.value ? { country, province: provinceSelect.value } : null;
+	}
+
+	/** A changed answer takes the old price away; the email names the order once it's priced. */
+	function paintMonero() {
+		provinceField.hidden = !PROVINCES[countrySelect.value];
+		priceLine.hidden = true;
+		supportLink.href = "mailto:support@bramble.sh";
+		priceButton.disabled = busy || chosenMonths(monthsValue()) === null || !where();
+	}
+	countrySelect.addEventListener("change", () => {
+		provinceSelect.length = 1;
+		for (const { code, name } of PROVINCES[countrySelect.value] ?? [])
+			provinceSelect.add(new Option(name, code));
+		paintMonero();
+	});
+	provinceSelect.addEventListener("change", paintMonero);
+
+	priceButton.addEventListener("click", async () => {
+		const chosen = chosenMonths(monthsValue());
+		const at = where();
+		if (busy || chosen === null || !at) return;
+		busy = true;
+		working(priceButton, true);
+		showError(null);
+		try {
+			const quote = await api.moneroQuote(chosen, at, await solveAltcha(await api.challenge()));
+			const dollars = money(quote.total, quote.currency);
+			priceLine.textContent = quote.xmr
+				? `${dollars} with tax, about ${quote.xmr} XMR at today's rate.`
+				: `${dollars} with tax. Our reply gives it in XMR.`;
+			priceLine.hidden = false;
+			const place = [
+				countrySelect.selectedOptions[0]?.text,
+				at.province ? provinceSelect.selectedOptions[0]?.text : null,
+			]
+				.filter(Boolean)
+				.join(", ");
+			supportLink.href = `mailto:support@bramble.sh?subject=${encodeURIComponent("Monero order")}&body=${encodeURIComponent(`${chosen} months, ${place}`)}`;
+		} catch (err) {
+			showError(messageFor(err));
+		} finally {
+			busy = false;
+			working(priceButton, false);
+			priceButton.disabled = chosenMonths(monthsValue()) === null || !where();
+		}
+	});
+
 	months.addEventListener("input", paintMonths);
 	for (const tile of monthTiles) tile.addEventListener("change", paintMonths);
 
@@ -549,6 +613,7 @@ export function start(
 		working(renewalSave, false);
 		working(renewalReplace, false);
 		working(redeem, false);
+		working(priceButton, false);
 		checking.hidden = true;
 		void refresh();
 		void loadPurchases();

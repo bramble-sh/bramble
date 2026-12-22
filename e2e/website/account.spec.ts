@@ -494,6 +494,65 @@ test("Monero is asked for by email, and its code redeemed here", async ({ page }
 	expect(body.altcha).toEqual(expect.any(String));
 });
 
+test("Monero's price waits for where the buyer lives, then shows the XMR", async ({ page }) => {
+	await fromApp(page);
+	await months(page, 12).check();
+	const price = page.getByRole("button", { name: "See the price" });
+	await expect(price).toBeDisabled();
+	await page.getByLabel("Country").selectOption({ label: "Germany" });
+	await expect(page.getByLabel("Province or territory")).toBeHidden();
+	services.moneroQuote = () => ({
+		code: 200,
+		body: { amount: 2400, tax: 456, total: 2856, currency: "usd", rate: 375.42, xmr: "0.0761" },
+	});
+	await price.click();
+	await expect(page.getByText("$28.56 with tax, about 0.0761 XMR at today's rate.")).toBeVisible();
+	const body = JSON.parse(callsTo("/v1/monero/quote")[0]?.body ?? "{}");
+	expect(body).toMatchObject({ months: 12, country: "DE" });
+	expect(body).not.toHaveProperty("province");
+	expect(body).not.toHaveProperty("number");
+	// The email names the order, so the reply can give the amount and an address.
+	await expect(page.getByRole("link", { name: "support@bramble.sh" })).toHaveAttribute(
+		"href",
+		`mailto:support@bramble.sh?subject=${encodeURIComponent("Monero order")}&body=${encodeURIComponent("12 months, Germany")}`,
+	);
+	// Another answer takes the old price away.
+	await months(page, 6).check();
+	await expect(page.getByText(/with tax, about/)).toBeHidden();
+});
+
+test("in Canada, Monero's price needs the province too", async ({ page }) => {
+	await fromApp(page);
+	await page.getByLabel("Country").selectOption({ label: "Canada" });
+	const price = page.getByRole("button", { name: "See the price" });
+	await expect(price).toBeDisabled();
+	await page.getByLabel("Province or territory").selectOption({ label: "Ontario" });
+	await price.click();
+	await expect(page.getByText(/with tax/)).toBeVisible();
+	expect(JSON.parse(callsTo("/v1/monero/quote")[0]?.body ?? "{}")).toMatchObject({
+		months: 6,
+		country: "CA",
+		province: "ON",
+	});
+	await expect(page.getByRole("link", { name: "support@bramble.sh" })).toHaveAttribute(
+		"href",
+		/body=6%20months%2C%20Canada%2C%20Ontario$/,
+	);
+});
+
+test("without a rate, Monero's price is in dollars and the reply gives the XMR", async ({
+	page,
+}) => {
+	services.moneroQuote = () => ({
+		code: 200,
+		body: { amount: 1200, tax: 0, total: 1200, currency: "usd", rate: null, xmr: null },
+	});
+	await fromApp(page);
+	await page.getByLabel("Country").selectOption({ label: "Germany" });
+	await page.getByRole("button", { name: "See the price" }).click();
+	await expect(page.getByText("$12.00 with tax. Our reply gives it in XMR.")).toBeVisible();
+});
+
 test("a code that's unknown or used says so, and Redeem works again", async ({ page }) => {
 	services.redeem = () => ({ code: 404, body: { error: "code_unknown" } });
 	await fromApp(page);
