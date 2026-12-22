@@ -343,7 +343,10 @@ setting, and the one a script can't get wrong.
   plus what the command produced (`bramble init --json` gives the vault and its emergency code).
   A failure is `{"success": false, "error": "..."}` on standard output, with a non-zero exit code,
   so a script reads one stream either way.
-- Without `--json`, text for people; errors on standard error.
+- Without `--json`, text for people; errors on standard error. A single value (a field from `get`,
+  a `totp` code, a `generate`d password) goes into a pipe or a file with no newline after it, so
+  `bramble get GitHub -p | pbcopy` copies the password alone; at a terminal it ends its line as
+  usual, and anything longer keeps its last newline for tools that read lines.
 - Short forms for the common commands: `ls` (list), `find` (search), `show` (get), `rm` (remove,
   also `delete`), `new` (add), `gen` (generate), `vault rm`. `ls` is only ever entries: the vaults
   are `bramble vaults` (or `bramble vault` on its own, as `git branch` lists branches), so the two

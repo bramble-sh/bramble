@@ -103,6 +103,9 @@ pub enum ToClient {
     Done {
         data: Value,
         text: String,
+        /// `text` is one value to paste or capture: printed into a pipe with no newline after it.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        bare: bool,
     },
     Error {
         message: String,
@@ -117,6 +120,8 @@ pub enum Handled {
     Done {
         data: Value,
         text: String,
+        #[serde(default)]
+        bare: bool,
         unlocked: bool,
     },
     Failed {

@@ -462,8 +462,9 @@ async fn serve_connection(
         Ok(Ok(Handled::Done {
             data,
             text,
+            bare,
             unlocked,
-        })) => (ToClient::Done { data, text }, Some(unlocked)),
+        })) => (ToClient::Done { data, text, bare }, Some(unlocked)),
         Ok(Ok(Handled::Failed { error, unlocked })) => {
             (ToClient::Error { message: error }, Some(unlocked))
         }

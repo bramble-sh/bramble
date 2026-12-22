@@ -46,9 +46,15 @@ impl Home {
 
     /// The same command, run by another copy of the program: an older build left running.
     fn command_from(&self, program: &Path, args: &[&str]) -> Command {
+        let mut c = self.plain_from(program, args);
+        c.arg("--json");
+        c
+    }
+
+    /// The command as a person or a pipe runs it, without `--json`.
+    fn plain_from(&self, program: &Path, args: &[&str]) -> Command {
         let mut c = Command::new(program);
         c.args(args)
-            .arg("--json")
             .current_dir(self.dir.path())
             .env("BRAMBLE_CLI_HOME", self.data())
             .env_remove("BRAMBLE_MASTER_PASSWORD")
@@ -91,6 +97,20 @@ impl Home {
             )
         });
         (out.status.code().unwrap_or(-1), value)
+    }
+
+    /// What a command prints into a pipe, byte for byte, without `--json`.
+    fn piped(&self, args: &[&str]) -> String {
+        let out = self
+            .plain_from(Path::new(env!("CARGO_BIN_EXE_bramble")), args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
     }
 
     /// Succeeds, or fails the test with the command's error.
@@ -213,6 +233,39 @@ fn a_vault_is_made_used_and_changed_without_a_terminal() {
     h.ok(&["delete", "GitHub", "-y"]);
     assert_eq!(h.ok(&["list"])["entries"].as_array().unwrap().len(), 1);
     assert_eq!(h.ok(&["lock"])["vault"]["name"], "Personal");
+}
+
+/// A single value goes into a pipe as it is, with nothing after it, so `| pbcopy` copies the
+/// password and no newline with it. Lines of output keep their last newline, which tools that read
+/// lines expect.
+#[test]
+fn a_value_goes_into_a_pipe_with_no_newline_after_it() {
+    let h = Home::new();
+    h.ok(&["init", "--name", "Personal", "--master-password", PW]);
+    h.ok(&[
+        "add",
+        "login",
+        "GitHub",
+        "-u",
+        "me@example.com",
+        "-p",
+        "hunter2",
+        "--totp",
+        "JBSWY3DPEHPK3PXP",
+    ]);
+    assert_eq!(h.piped(&["get", "GitHub", "--password"]), "hunter2");
+    assert_eq!(h.piped(&["get", "GitHub", "-u"]), "me@example.com");
+    let code = h.piped(&["totp", "GitHub"]);
+    assert!(
+        code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()),
+        "{code:?}"
+    );
+    let generated = h.piped(&["generate"]);
+    assert!(
+        !generated.is_empty() && !generated.ends_with('\n'),
+        "{generated:?}"
+    );
+    assert!(h.piped(&["ls"]).ends_with("\n"));
 }
 
 #[test]

@@ -46,7 +46,11 @@ pub(crate) fn shown(text: &str) -> Cow<'_, str> {
 const START_WAIT: Duration = Duration::from_secs(10);
 
 enum Outcome {
-    Done { data: Value, text: String },
+    Done {
+        data: Value,
+        text: String,
+        bare: bool,
+    },
     Failed(String),
 }
 
@@ -65,7 +69,7 @@ pub fn run(request: Request, json: bool) -> ExitCode {
 /// `--json`, so a script reads one stream either way. See docs/cli.md, "Output".
 fn print(outcome: Outcome, json: bool) -> ExitCode {
     match outcome {
-        Outcome::Done { data, text } => {
+        Outcome::Done { data, text, bare } => {
             if json {
                 let mut out = Map::new();
                 out.insert("success".into(), Value::Bool(true));
@@ -74,9 +78,14 @@ fn print(outcome: Outcome, json: bool) -> ExitCode {
                 }
                 println!("{}", Value::Object(out));
             } else if !text.is_empty() {
-                // Exactly as given into a pipe or a file, which a script reads.
+                // Exactly as given into a pipe or a file, which a script reads; a single value with
+                // nothing after it, so `| pbcopy` copies the password and no newline.
                 if std::io::stdout().is_terminal() {
                     println!("{}", shown(&text));
+                } else if bare {
+                    use std::io::Write;
+                    let mut out = std::io::stdout().lock();
+                    let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
                 } else {
                     println!("{text}");
                 }
@@ -166,7 +175,9 @@ async fn converse(stream: UnixStream, request: &Request) -> Result<Option<Outcom
                     .await
                     .map_err(|e| failed(crate::en!("the agent went away: {error}"), e))?;
             }
-            ToClient::Done { data, text } => return Ok(Some(Outcome::Done { data, text })),
+            ToClient::Done { data, text, bare } => {
+                return Ok(Some(Outcome::Done { data, text, bare }))
+            }
             ToClient::Error { message } => return Ok(Some(Outcome::Failed(message))),
         }
     }

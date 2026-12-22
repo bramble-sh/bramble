@@ -32,6 +32,9 @@ export interface Context {
 export interface Result {
 	data: Record<string, unknown>;
 	text: string;
+	/** `text` is one value to paste or capture (a password, a code): into a pipe or a file it goes
+	 * with no newline after it, so `| pbcopy` copies the value alone. */
+	bare?: true;
 }
 
 export const PASSWORD_FLAG = "--master-password";

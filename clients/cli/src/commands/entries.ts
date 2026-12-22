@@ -98,7 +98,11 @@ export async function get(ctx: Context, args: z.infer<typeof getArgs>): Promise<
 	const value = fieldValue(entry, field);
 	if (value === undefined || (field.toLowerCase() === "totp" && !value))
 		throw noSuchField(entry, field);
-	return { data: { entry: { id: entry.id, name: entry.name }, field, value }, text: value };
+	return {
+		data: { entry: { id: entry.id, name: entry.name }, field, value },
+		text: value,
+		bare: true,
+	};
 }
 
 export const entryArg = z.object({ entry: z.string().optional() });
@@ -118,6 +122,7 @@ export async function totp(ctx: Context, args: z.infer<typeof entryArg>): Promis
 			secondsLeft: now.secondsLeft,
 		},
 		text: now.code,
+		bare: true,
 	};
 }
 
