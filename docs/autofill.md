@@ -185,6 +185,10 @@ could read it. Instead:
    Typing into the username field narrows the list to entries whose saved
    username matches; a value the field already held before the user typed
    (a page pre-fill, an autofocus default) does not count as a search.
+   Typing into any other login box (a password, a PIN) puts the list away: nothing
+   on it answers to that typing, and it lies over the next box or the submit
+   button, where a click would land on the list instead of the page. It stays away,
+   as after a dismissal, until the user comes back to a field or empties the box.
 2. The user picks one.
 3. Only then does the page-bound `AUTOFILL_SELECT` response return the actual
    secrets for that entry.
