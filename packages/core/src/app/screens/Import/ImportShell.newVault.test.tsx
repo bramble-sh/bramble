@@ -243,6 +243,43 @@ it("leaves a vault the user unticks out, and names a lone vault after the export
 	expect(into.onDone.mock.calls[0]?.[0]).toMatchObject({ vaults: [{ name: "Work", imported: 1 }] });
 });
 
+// The same login kept in two of the export's vaults is in each of the vaults setup makes.
+it("puts a login the export kept in two vaults into both", async () => {
+	const into = target();
+	into.create
+		.mockResolvedValueOnce({ vaultId: "B", recoveryCode: "CODE-1234" })
+		.mockResolvedValueOnce({ vaultId: "C", recoveryCode: "CODE-1234" });
+	const view = render(tree(into));
+	const bank = loginEntry("Bank");
+	const shared = loginEntry("Bank");
+	pick(view, {
+		imported: [bank, shared],
+		byType: { login: 2 },
+		skipped: 0,
+		warnings: [],
+		vaults: [
+			{ name: "Personal", items: [bank] },
+			{ name: "Work", items: [shared] },
+		],
+	});
+	expect(await screen.findByText(/This export has 2 vaults/)).toBeTruthy();
+	fireEvent.change(screen.getByLabelText("Master password"), { target: { value: STRONG } });
+	fireEvent.change(screen.getByLabelText("Confirm master password"), { target: { value: STRONG } });
+	fireEvent.click(screen.getByRole("button", { name: "Create vault" }));
+	await vi.waitFor(() => expect(into.create).toHaveBeenCalledTimes(1));
+	vault.activeId = "B";
+	view.rerender(tree(into));
+	await vi.waitFor(() => expect(into.create).toHaveBeenCalledTimes(2));
+	vault.activeId = "C";
+	view.rerender(tree(into));
+	await vi.waitFor(() => expect(into.onDone).toHaveBeenCalledTimes(1));
+	const writes = (vault.importEntries as ReturnType<typeof vi.fn>).mock.calls;
+	expect(writes.map((w) => (w[0] as { name: string }[]).map((e) => e.name))).toEqual([
+		["Bank"],
+		["Bank"],
+	]);
+});
+
 // Both apps let two vaults share a name; ticking one off leaves the other.
 it("tells two vaults of the same name apart", async () => {
 	vault.activeId = "B";

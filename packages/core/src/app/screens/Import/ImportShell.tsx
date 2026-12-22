@@ -59,7 +59,7 @@ import { VaultChoices } from "./components/VaultChoices";
 import { useNewVaultWrite } from "./useNewVaultWrite";
 import { countLine } from "./util/count-line";
 import { kdbxErrorMessage } from "./util/kdbx-error";
-import { keptVaults, plannedVaults } from "./util/source-vaults";
+import { keptVaults, plannedVaults, splitEachVault } from "./util/source-vaults";
 
 // File-size ceiling for any import: above any realistic export, guards against
 // OOM from a hostile or corrupt file.
@@ -139,9 +139,15 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 		files,
 		describeFile,
 	} = useVault();
-	// What the file is checked against: the vault it goes into.
-	const held = into ? NOTHING_HELD : entries;
-	const heldFiles = into ? NO_FILES : files;
+	// What the file is checked against: the vault it goes into, or each of the new ones.
+	const intoNew = into !== undefined;
+	const held = intoNew ? NOTHING_HELD : entries;
+	const heldFiles = intoNew ? NO_FILES : files;
+	const splitImport = useCallback(
+		(res: ImportResult) =>
+			intoNew ? splitEachVault(res) : splitAlreadyImported(held, res.imported),
+		[intoNew, held],
+	);
 	const { shell, crypto, exchange } = usePlatform();
 	const { vaults, activeId } = useVaultRegistry();
 	const { t } = useLingui();
@@ -238,24 +244,24 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 	const [left, setLeft] = useState<ReadonlySet<number>>(() => new Set());
 	const showResult = useCallback(
 		(res: ImportResult, placed: PlacedAttachment[] = []) => {
-			const split = splitAlreadyImported(held, res.imported);
+			const parts = splitImport(res);
 			source.current = res;
 			setLeft(new Set());
-			setDuplicates(split.duplicates + (res.alreadyHere ?? 0));
-			setHeldBack(split.likelyDuplicates);
-			setPasswordDiffers(split.passwordDiffers);
+			setDuplicates(parts.duplicates + (res.alreadyHere ?? 0));
+			setHeldBack(parts.likelyDuplicates);
+			setPasswordDiffers(parts.passwordDiffers);
 			setAttachments(placed);
 			setSkippedFiles(canAddFiles ? 0 : (res.attachments?.length ?? 0));
 			setOversizedFiles(
 				canAddFiles ? (res.attachments ?? []).filter((a) => !fitsVault(a)).length : 0,
 			);
-			const offered = split.fresh.length + split.likelyDuplicates.length + placed.length;
+			const offered = parts.fresh.length + parts.likelyDuplicates.length + placed.length;
 			if (offered > 0) {
-				setResult({ ...res, imported: split.fresh, byType: tallyByType(split.fresh) });
+				setResult({ ...res, imported: parts.fresh, byType: tallyByType(parts.fresh) });
 			}
 			return offered;
 		},
-		[held, canAddFiles],
+		[splitImport, canAddFiles],
 	);
 
 	// Each file follows its entry: onto the copy kept of an entry the file repeats, or, for one
@@ -265,7 +271,7 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 	const placeAttachments = useCallback(
 		async (res: ImportResult, withHeldBack = false): Promise<PlacedAttachment[]> => {
 			if (!canAddFiles) return [];
-			const { sameAs, resembles } = splitAlreadyImported(held, res.imported);
+			const { sameAs, resembles } = splitImport(res);
 			const placed: PlacedAttachment[] = [];
 			for (const { entry, ...as } of (res.attachments ?? []).filter(fitsVault)) {
 				// A name an attach would refuse is made one it takes, so one odd name can't stop the import.
@@ -288,7 +294,7 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 			}
 			return placed;
 		},
-		[held, heldFiles, describeFile, canAddFiles],
+		[splitImport, heldFiles, describeFile, canAddFiles],
 	);
 	// For a file that offers nothing new. Where files can't be added, its attachments may have
 	// been all that was new.

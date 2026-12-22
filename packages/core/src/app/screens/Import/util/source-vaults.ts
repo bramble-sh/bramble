@@ -1,5 +1,29 @@
 import type { EntryData } from "../../../../hooks/useVault";
 import { type ImportResult, type PlacedAttachment, tallyByType } from "../../../../import";
+import { type ImportSplit, splitAlreadyImported } from "../../../../vault/entry-identity";
+
+/**
+ * Setup's split of an export, against the empty vaults it makes. Each of the export's vaults
+ * becomes a vault of its own, so a copy is only a copy within one: the same login in Personal and
+ * in Work goes into both. An item in none of them goes with the first, as `plannedVaults` puts it.
+ */
+export function splitEachVault(result: ImportResult): ImportSplit {
+	const groups = result.vaults?.map((v) => [...v.items]) ?? [];
+	const grouped = new Set(groups.flat());
+	const stray = result.imported.filter((e) => !grouped.has(e));
+	if (groups[0]) groups[0].push(...stray);
+	else groups.push(stray);
+	const parts = groups.map((items) => splitAlreadyImported([], items));
+	const fresh = new Set(parts.flatMap((p) => p.fresh));
+	return {
+		fresh: result.imported.filter((e) => fresh.has(e)),
+		duplicates: parts.reduce((n, p) => n + p.duplicates, 0),
+		likelyDuplicates: parts.flatMap((p) => p.likelyDuplicates),
+		passwordDiffers: parts.reduce((n, p) => n + p.passwordDiffers, 0),
+		sameAs: new Map(parts.flatMap((p) => [...p.sameAs])),
+		resembles: new Map(parts.flatMap((p) => [...p.resembles])),
+	};
+}
 
 /** The import as the user left it: without the export's vaults they left out, by their place in
  * `result.vaults`. A file for an entry the vault already holds stays: no vault left it out. */

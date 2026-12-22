@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type { EntryData } from "../../../../hooks/useVault";
 import type { ImportResult, PlacedAttachment } from "../../../../import";
 import { loginEntry } from "../../../../test/vault-fixtures";
-import { keptVaults, plannedVaults } from "./source-vaults";
+import { keptVaults, plannedVaults, splitEachVault } from "./source-vaults";
 
 const tagged = (name: string, ...tags: string[]): EntryData => ({ ...loginEntry(name), tags });
 const file = (item: EntryData, name: string): PlacedAttachment => ({
@@ -70,4 +70,37 @@ it("plans one vault for an export without vaults, and none when nothing is kept"
 	const flat = { ...result, vaults: undefined };
 	expect(plannedVaults(flat, attachments)).toEqual([{ items: result.imported, attachments }]);
 	expect(plannedVaults({ ...result, imported: [] }, [])).toEqual([]);
+});
+
+it("keeps a copy in each vault it was in, and drops one repeated inside a vault", () => {
+	const bank = loginEntry("Bank");
+	const inWork = loginEntry("Bank");
+	const again = loginEntry("Bank");
+	const vpn = loginEntry("VPN");
+	const split = splitEachVault({
+		imported: [bank, again, inWork, vpn],
+		byType: { login: 4 },
+		skipped: 0,
+		warnings: [],
+		vaults: [
+			{ name: "Personal", items: [bank, again] },
+			{ name: "Work", items: [inWork, vpn] },
+		],
+	});
+	expect(split.fresh).toEqual([bank, inWork, vpn]);
+	expect(split.fresh[1]).toBe(inWork);
+	expect(split.duplicates).toBe(1);
+	expect(split.sameAs.get(again)).toBe(bank);
+});
+
+it("splits an export without vaults as one", () => {
+	const bank = loginEntry("Bank");
+	const split = splitEachVault({
+		imported: [bank, loginEntry("Bank")],
+		byType: { login: 2 },
+		skipped: 0,
+		warnings: [],
+	});
+	expect(split.fresh).toEqual([bank]);
+	expect(split.duplicates).toBe(1);
 });
