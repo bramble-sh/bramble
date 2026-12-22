@@ -74,8 +74,12 @@ export interface BackgroundHarness {
 	fireStartup: () => void;
 	fireWindowCreated: (win: AnyMsg) => void;
 	/** Simulate a view (popup/options/pop-out) opening a runtime port; returns a handle whose
-	 * disconnect() models the view closing, and post() a message from it. */
-	fireConnect: (name?: string) => { disconnect: () => void; post: (message: unknown) => void };
+	 * disconnect() models the view closing, and post() a message from it. A view in a tab passes
+	 * `tabId`, its port's sender.tab. */
+	fireConnect: (
+		name?: string,
+		tabId?: number,
+	) => { disconnect: () => void; post: (message: unknown) => void };
 	/** Drain pending microtasks + timers so async listener work settles. */
 	flush: () => Promise<void>;
 	/** Deliver deferred session storage notifications, if that mode was requested. */
@@ -125,6 +129,8 @@ interface HarnessState {
 	offscreenCalls: AnyMsg[];
 	windowsCreated: AnyMsg[];
 	windowsRemoved: number[];
+	/** Open tabs' load status, by id: chrome.tabs.get resolves a tab listed here, rejects others. */
+	tabStatus: Record<number, "loading" | "complete">;
 	listeners: Record<string, ((...args: any[]) => any) | undefined>;
 	/** commands.onCommand takes several listeners: the lock and fill shortcuts register apart. */
 	commandListeners: ((command: string, tab?: { id?: number }) => void)[];
@@ -258,6 +264,7 @@ function makeChrome(opts: ChromeMockOptions): { chrome: any; state: HarnessState
 		offscreenCalls: [],
 		windowsCreated: [],
 		windowsRemoved: [],
+		tabStatus: {},
 		listeners: {},
 		commandListeners: [],
 		startupListeners: [],
@@ -385,6 +392,11 @@ function makeChrome(opts: ChromeMockOptions): { chrome: any; state: HarnessState
 		},
 		tabs: {
 			query: vi.fn(async () => opts.openTabs ?? []),
+			get: vi.fn(async (id: number) => {
+				const status = state.tabStatus[id];
+				if (!status) throw new Error(`No tab with id: ${id}.`);
+				return { id, status };
+			}),
 			sendMessage: vi.fn(async (tabId: number, message: AnyMsg, options?: AnyMsg) => {
 				state.tabMessages.push({ tabId, message, options });
 				return opts.tabReply?.(tabId, message, options);
@@ -498,11 +510,12 @@ export async function loadBackground(opts: ChromeMockOptions = {}): Promise<Back
 		fireWindowCreated: (win) => {
 			for (const listener of state.windowCreatedListeners) listener(win);
 		},
-		fireConnect: (name = "tp-view") => {
+		fireConnect: (name = "tp-view", tabId) => {
 			const disconnectListeners: Array<() => void> = [];
 			const messageListeners: Array<(message: unknown) => void> = [];
 			const port = {
 				name,
+				sender: tabId === undefined ? {} : { tab: { id: tabId } },
 				onDisconnect: { addListener: (fn: () => void) => disconnectListeners.push(fn) },
 				onMessage: {
 					addListener: (fn: (message: unknown) => void) => messageListeners.push(fn),
