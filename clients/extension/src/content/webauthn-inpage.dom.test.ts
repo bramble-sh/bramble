@@ -127,3 +127,29 @@ describe("webauthn-inpage capability answers", () => {
 		expect(await outcome).toBe(false);
 	});
 });
+
+describe("webauthn-inpage in a browser with CredentialsContainer", () => {
+	// WebKit can drop navigator.credentials' wrapper once no script holds it, and the next read
+	// gets a fresh one without anything set on the old: Safari lost the override on 5 loads of 6.
+	it("still answers through a wrapper made after it installed", async () => {
+		const native = { create: vi.fn(async () => null), get: vi.fn(async () => null) };
+		class FakeContainer {}
+		Object.assign(FakeContainer.prototype, native);
+		vi.stubGlobal("CredentialsContainer", FakeContainer);
+		Object.defineProperty(navigator, "credentials", {
+			configurable: true,
+			value: new FakeContainer(),
+		});
+		await import("./webauthn-inpage");
+
+		const fresh = new FakeContainer() as CredentialsContainer;
+		Object.defineProperty(navigator, "credentials", { configurable: true, value: fresh });
+		const outcome = fresh.create(createOptions).then(
+			() => "resolved",
+			(e: DOMException) => e.name,
+		);
+		await vi.advanceTimersByTimeAsync(181_000);
+		expect(await outcome).toBe("NotAllowedError");
+		expect(native.create).not.toHaveBeenCalled();
+	});
+});

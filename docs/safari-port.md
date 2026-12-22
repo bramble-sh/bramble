@@ -23,8 +23,9 @@ them again before building.
   extension's own containing app, through a short-lived app extension. It can't spawn the proxy
   binary Chrome and Firefox use. The extension works without the link (its own vault, P2P sync),
   so the link can come in a second step.
-- **Not run in Safari yet.** Loading an unsigned build needs Safari's developer settings, which
-  only the user can turn on. The recipe is below.
+- **It runs in Safari 27.2 (2026-12-22).** The background page loads, the content script marks
+  login fields, and the MAIN-world passkey script runs in the page. The live run found one
+  WebKit bug, now fixed for every WebKit browser: see "Live run".
 
 ## What the spike built
 
@@ -55,8 +56,8 @@ xcodebuild -scheme "Bramble Safari Spike (iOS)" -configuration Debug \
 
 Both builds succeed (macOS app: 10 MB, ad-hoc signed, appex sandboxed). The spike's bundle id
 is its own, so it can't take over the desktop app's AutoFill or links. The converter warns that
-`background.type` and `content_scripts.world` are unsupported. Browser compat data says
-otherwise (16.4 and 18), so its key list looks stale. The live run will settle it.
+`background.type` and `content_scripts.world` are unsupported. Its list is stale: both work in
+Safari 27.2.
 
 ### Trying it in Safari (needs the user)
 
@@ -69,9 +70,29 @@ otherwise (16.4 and 18), so its key list looks stale. The live run will settle i
    on every website.
 5. Create a vault in the popup and try a login page, webauthn.io and pairing with a phone.
 
-Things to watch in Develop > Web Extension Background Content: the module background loading,
-the WASM crypto host starting in the background page, and whether `RTCPeerConnection` exists
-there (if not, sync takes the relay path Firefox uses).
+With Develop > Developer Settings > "Allow JavaScript from Apple Events" on, AppleScript's
+`do JavaScript` runs in the page world of a tab (find the tab by URL, not "current tab": the
+front window may be another one), as for Orion.
+
+## Live run (2026-12-22, Safari 27.2, macOS 27.2)
+
+On a local login page, driven through AppleScript:
+
+- **The background page loads.** A page-world `isUvpaa` request through the bridge got the
+  background's own answer, not the bridge's `passthrough` fallback. So the module background
+  and the router work.
+- **The content script runs.** Both fields got their marks.
+- **The MAIN-world script runs in the page's world,** but its `navigator.credentials.create/get`
+  overrides were gone on 5 loads of 6, while its `PublicKeyCredential` overrides always stayed.
+  A build that kept a reference to `navigator.credentials` from `window` kept them 6 of 6. So
+  WebKit drops the `navigator.credentials` wrapper once no script holds it, and the next read
+  gets a fresh object without our properties. The override now goes on
+  `CredentialsContainer.prototype`: 6 of 6, and still there 20 s later. Orion runs the Firefox
+  build on WebKit, so it likely had the same bug (not checked there).
+
+Not yet checked: the popup (create a vault there), the WASM crypto host in the background page,
+whether `RTCPeerConnection` exists there (if not, sync takes the relay path Firefox uses),
+filling, and a passkey on webauthn.io.
 
 ## Safari's API surface against ours
 
@@ -130,9 +151,8 @@ Roughly in order. Sizes are a guess.
    code. Live checks go through AppleScript `do JavaScript` in the page world, as for Orion,
    plus hand checks.
 
-## Open questions for the live run
+## Open questions
 
-- Do the module background and MAIN-world scripts load, despite the converter's warning?
 - Does the WASM crypto host start in Safari's background page, and does it survive the page
   being suspended?
 - Is `RTCPeerConnection` there in the background page?
