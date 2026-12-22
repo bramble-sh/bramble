@@ -20,7 +20,7 @@ export async function extensionBrowserName(
 	ua: string = navigator.userAgent,
 	protocol: string = globalThis.location?.protocol ?? "",
 ): Promise<string> {
-	if (protocol === "safari-web-extension:") return "Safari";
+	if (onSafari(protocol)) return "Safari";
 	if (typeof runtime.getBrowserInfo === "function") {
 		const info = await runtime.getBrowserInfo().catch(() => undefined);
 		if (info?.zen) return "Zen";
@@ -28,6 +28,11 @@ export async function extensionBrowserName(
 		return "Firefox";
 	}
 	return appleVendor(nav) ? "Orion" : browserName(ua, nav);
+}
+
+/** Safari, which serves extension pages from its own scheme. */
+export function onSafari(protocol: string = globalThis.location?.protocol ?? ""): boolean {
+	return protocol === "safari-web-extension:";
 }
 
 /** WebKit names Apple as vendor. A service worker has no vendor, and lacks Chromium's userAgentData. */

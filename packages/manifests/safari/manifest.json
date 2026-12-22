@@ -12,7 +12,23 @@
 			"32": "icons/icon-32.png",
 			"48": "icons/icon-48.png",
 			"128": "icons/icon-128.png"
-		}
+		},
+		"icon_variants": [
+			{
+				"16": "icons/safari-light-16.png",
+				"19": "icons/safari-light-19.png",
+				"32": "icons/safari-light-32.png",
+				"38": "icons/safari-light-38.png",
+				"color_schemes": ["light"]
+			},
+			{
+				"16": "icons/safari-dark-16.png",
+				"19": "icons/safari-dark-19.png",
+				"32": "icons/safari-dark-32.png",
+				"38": "icons/safari-dark-38.png",
+				"color_schemes": ["dark"]
+			}
+		]
 	},
 	"icons": {
 		"16": "icons/icon-16.png",

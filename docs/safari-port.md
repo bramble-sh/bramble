@@ -8,8 +8,9 @@ them again before building.
 
 - **It is feasible, and most of the work is packaging, not the extension.** The extension
   already builds for Safari from the same source. A new `TARGET=safari` build (Firefox's
-  event-page variant with Safari's manifest) goes through Apple's converter, and the result
-  compiles for macOS and the iOS Simulator with no source changes.
+  background page and MAIN-world passkey scripts, with Safari's manifest) goes through Apple's
+  converter, and the result compiles for macOS and the iOS Simulator. At run time Safari has
+  `chrome.offscreen`, so the crypto host runs in an offscreen document as on Chrome.
 - **What it adds over macOS AutoFill:** the in-page dropdown and field detection, save and
   update prompts, 2FA code fill, the passkey corner card, and our own match order (#183).
   Those are the gaps reporters listed on #172. AutoFill stays as it is for people who prefer
@@ -23,9 +24,10 @@ them again before building.
   extension's own containing app, through a short-lived app extension. It can't spawn the proxy
   binary Chrome and Firefox use. The extension works without the link (its own vault, P2P sync),
   so the link can come in a second step.
-- **It runs in Safari 27.2 (2026-12-22).** Creating a vault, saving a login, filling it, and
-  registering and using a passkey on webauthn.io all worked. The live run found one
-  WebKit bug, now fixed for every WebKit browser: see "Live run".
+- **It runs in Safari 27.2 (2026-12-22).** Creating a vault, saving a login, filling it,
+  registering and using a passkey on webauthn.io, and sync all worked. The live run found a
+  WebKit passkey bug (now fixed for every WebKit browser), the wrong browser name, and Safari
+  painting the toolbar icon in the accent colour: see "Live run".
 
 ## What the spike built
 
@@ -106,6 +108,17 @@ Then by hand, by the user:
   device first called itself "Orion on Mac": Safari has Orion's vendor and no `getBrowserInfo`,
   so `extensionBrowserName` now names Safari by its `safari-web-extension:` scheme first.
 
+- **Toolbar icon:** Safari 27 paints an action icon it counts as grey in the accent colour on
+  every page the extension may read, so the plain black and white marks came out purple. It
+  renders the icon at 19 pt (38 px on Retina) and counts it as colour when at least 3% of the
+  pixels with alpha 25 or more have two channels over 24 apart; painting the whole mark one
+  colour still counts as one colour. The Safari build now draws the mark at 16, 19, 32 and 38 px
+  in black or white at 85%, with 30 levels of blue on 5% of its pixels
+  (`scripts/safari-toolbar-icons.mjs`, after Safari-WebMIDI's `tools/make-icons.swift`).
+  `background/theme.ts` sets them on Safari, and the manifest's `icon_variants` names them for
+  before the offscreen document reports. Checked live: black in light mode, white in dark,
+  swapping as the appearance changes.
+
 Not yet checked: whether sync ran over WebRTC or the relay, the page being suspended and woken,
 and the fill shortcut.
 
@@ -116,7 +129,7 @@ notes. Versions are macOS Safari unless marked.
 
 | What we use | Safari | What it means for us |
 | --- | --- | --- |
-| `offscreen` | No | Same as Firefox: the background page hosts the crypto (`useOffscreenDoc` is false) |
+| `offscreen` | Yes in 27.2 (not in MDN's data) | Same as Chrome: an offscreen document hosts the crypto and reports the colour scheme. Seen live: the toolbar icon, which only the offscreen document's reporter sets, swaps the moment the system appearance changes |
 | `webAuthenticationProxy` | No | MAIN-world transport, as on Firefox |
 | `content_scripts.world: "MAIN"` | 18 | Passkeys need Safari 18+ |
 | `background.scripts` + `type: module` | 14 / 16.4 | Non-persistent background page with a DOM |

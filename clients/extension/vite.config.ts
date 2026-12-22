@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { linguiMacroPlugin } from "../../scripts/vite-lingui.mjs";
+import { TOOLBAR_SIZES, toolbarMark } from "./scripts/safari-toolbar-icons.mjs";
 
 const root = resolve(import.meta.dirname, "src");
 
@@ -52,6 +53,24 @@ export default defineConfig({
 					readFileSync(resolve(import.meta.dirname, "public/icons", name)).toString("base64");
 				const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><style>.d{display:none}@media (prefers-color-scheme: dark){.l{display:none}.d{display:inline}}</style><image class="l" width="32" height="32" href="data:image/png;base64,${png("icon-32.png")}"/><image class="d" width="32" height="32" href="data:image/png;base64,${png("icon-32-dark.png")}"/></svg>\n`;
 				writeFileSync(resolve(outDir, "icons/icon-themed.svg"), svg);
+			},
+		},
+		{
+			// Safari's toolbar marks, named in its manifest's icon_variants and set by
+			// background/theme.ts: black for a light scheme, white for a dark one, with a little colour
+			// so Safari doesn't paint them in the accent colour. See scripts/safari-toolbar-icons.mjs.
+			name: "safari-toolbar-icons",
+			writeBundle() {
+				if (target !== "safari") return;
+				const source = readFileSync(resolve(import.meta.dirname, "public/icons/icon-128.png"));
+				for (const size of TOOLBAR_SIZES) {
+					for (const scheme of ["light", "dark"]) {
+						writeFileSync(
+							resolve(outDir, `icons/safari-${scheme}-${size}.png`),
+							toolbarMark(source, size, scheme === "dark"),
+						);
+					}
+				}
 			},
 		},
 		{
