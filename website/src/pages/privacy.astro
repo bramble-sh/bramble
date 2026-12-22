@@ -456,18 +456,14 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			address.
 		</li>
 		<li>
-			<strong>Monero is paid to our address, then confirmed by email.</strong> To show the price with
-			tax, the account page asks which country you live in, and your province in Canada, and guesses
-			nothing from your connection. Bramble sends only those and the amount to Stripe to work out the
-			tax; the price in Monero comes from Kraken's public exchange rate, which Bramble fetches itself,
-			so Kraken never sees you. You send the Monero to the address the page shows, then email
-			support@bramble.sh the transaction ID, the months and where you live. Once the payment has
-			arrived, we send you a code to enter on the account page. Your account number is never asked
-			for. Bramble reports the sale to Stripe for its tax records; nothing else about you reaches
-			Stripe. Billing keeps only scrambled forms of the code and the transaction ID, and its record of
-			the sale holds the date, the amount, the tax and where you live, never your email. Your email stays in our support inbox, so write from a throwaway or alias address if you like: it only has to receive our reply. Monero hides a payment's amount and
-			addresses from everyone else. A Monero payment can't be refunded, so no return address is
-			asked for.
+			<strong>Monero is paid to our address, then confirmed by email.</strong> For the price with tax,
+			the account page asks your country (and province in Canada). Only those and the amount go to
+			Stripe, for the tax. The Monero price comes from Kraken's public rate, which Bramble fetches
+			itself, so Kraken never sees you. After paying, you email support@bramble.sh the transaction
+			ID, and we send you a code to enter on the account page. Your account number is never asked
+			for. Billing keeps only scrambled forms of the code and transaction ID, plus the sale's date,
+			amount, tax and country. Your email stays in our support inbox, so a throwaway address is
+			fine. Monero payments can't be refunded.
 		</li>
 		<li>
 			<strong>What Bramble keeps about a payment.</strong> To handle refunds and disputes, a record
