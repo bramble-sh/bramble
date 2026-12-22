@@ -179,6 +179,7 @@ test("the page says card refunds take off the days since buying, and Monero has 
 		page.getByText(/can be refunded within 14\s+days, less the days\s+since you bought it/),
 	).toBeVisible();
 	await expect(page.getByText(/A Monero payment can't be refunded/)).toBeVisible();
+	await expect(page.getByText(/a\s+code to enter here within 48 hours/)).toBeVisible();
 });
 
 test("a purchase past its window can't be refunded", async ({ page }) => {
