@@ -102,9 +102,12 @@ Then by hand, by the user:
   the request went to macOS, which offered the desktop app's AutoFill provider instead. Setup
   on a Mac with the desktop app should say which of the two will answer.
 
-Not yet checked: whether `RTCPeerConnection` exists in the background page (if not, sync takes
-the relay path Firefox uses), sync with a phone, the page being suspended and woken, and the fill
-shortcut.
+- **Sync:** pairing with another of the user's devices worked and showed "Synced now". The
+  device first called itself "Orion on Mac": Safari has Orion's vendor and no `getBrowserInfo`,
+  so `extensionBrowserName` now names Safari by its `safari-web-extension:` scheme first.
+
+Not yet checked: whether sync ran over WebRTC or the relay, the page being suspended and woken,
+and the fill shortcut.
 
 ## Safari's API surface against ours
 
