@@ -74,7 +74,7 @@ export function SelectionBar({
 				)}
 			</div>
 
-			<div className="ml-auto flex items-center gap-2 shrink-0">
+			<div className="ms-auto flex items-center gap-2 shrink-0">
 				<Button variant="text" size="sm" onClick={allVisibleSelected ? onDeselectAll : onSelectAll}>
 					{allVisibleSelected ? <Trans>Deselect all</Trans> : <Trans>Select all</Trans>}
 				</Button>

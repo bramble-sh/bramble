@@ -1,0 +1,304 @@
+{
+	"extDescription": {
+		"message": "مدیریت رمز عبور رمزنگاری‌شده و محلی‌محور. بدون پایگاه داده ابری.",
+		"description": "Chrome Web Store / extension description shown under the name."
+	},
+	"cmdLockVault": {
+		"message": "قفل کردن Bramble",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
+	},
+	"cmdFillLogin": {
+		"message": "پر کردن اطلاعات ورود",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts. Fills the saved login for the page."
+	},
+	"notNow": {
+		"message": "حالا نه",
+		"description": "Dismiss button on the save / passkey corner prompt."
+	},
+	"toggleShow": {
+		"message": "نمایش",
+		"description": "Reveal the captured password in the save-login card."
+	},
+	"toggleHide": {
+		"message": "پنهان‌سازی",
+		"description": "Hide the revealed password in the save-login card."
+	},
+	"menuUpdateExisting": {
+		"message": "به‌روزرسانی اطلاعات ورود موجود",
+		"description": "Overflow-menu action on the save card: update one of the site's saved logins instead of saving a new one."
+	},
+	"menuNeverForSite": {
+		"message": "هرگز برای این وب‌سایت",
+		"description": "Overflow-menu action: stop offering to save logins on this site."
+	},
+	"fieldUsername": {
+		"message": "نام کاربری",
+		"description": "Field label in the save-login card."
+	},
+	"fieldPassword": {
+		"message": "رمز عبور",
+		"description": "Field label in the save-login card."
+	},
+	"fieldAccount": {
+		"message": "حساب کاربری",
+		"description": "Field label showing the account name in the update / passkey card."
+	},
+	"saveNewLogin": {
+		"message": "ذخیره اطلاعات ورود جدید",
+		"description": "Title of the card offering to save a newly captured login."
+	},
+	"actionSave": {
+		"message": "ذخیره",
+		"description": "Primary button: save the captured login."
+	},
+	"actionUnlockAndSave": {
+		"message": "باز کردن و ذخیره",
+		"description": "Primary button when the vault is locked: unlock, then save."
+	},
+	"updateExistingTitle": {
+		"message": "آیا اطلاعات ورود موجود به‌روزرسانی شود؟",
+		"description": "Card title when several saved logins could be updated."
+	},
+	"updateSavedTitle": {
+		"message": "آیا اطلاعات ورود ذخیره‌شده به‌روزرسانی شود؟",
+		"description": "Card title when one saved login could be updated."
+	},
+	"actionUpdate": {
+		"message": "به‌روزرسانی",
+		"description": "Primary button: update the saved login with the new password."
+	},
+	"actionUnlockAndUpdate": {
+		"message": "باز کردن و به‌روزرسانی",
+		"description": "Primary button when the vault is locked: unlock, then update."
+	},
+	"saveAsNew": {
+		"message": "ذخیره به‌عنوان اطلاعات ورود جدید",
+		"description": "Secondary button: save as a separate login instead of updating."
+	},
+	"saveAsNewHint": {
+		"message": "ذخیره به‌عنوان اطلاعات ورود جداگانه به‌جای به‌روزرسانی",
+		"description": "Tooltip for the 'Save as new' button."
+	},
+	"passkeySignInWhich": {
+		"message": "ورود با کدام کلید عبور؟",
+		"description": "Passkey card title when the site offers a choice of passkeys."
+	},
+	"passkeyUseTitle": {
+		"message": "استفاده از کلید عبور شما؟",
+		"description": "Passkey card title when signing in with a single passkey."
+	},
+	"passkeyAddToTitle": {
+		"message": "افزودن این کلید عبور به…",
+		"description": "Passkey card title: choose which saved login to attach a new passkey to."
+	},
+	"passkeyAddTitle": {
+		"message": "افزودن کلید عبور؟",
+		"description": "Passkey card title when adding a passkey to an existing login."
+	},
+	"passkeySaveTitle": {
+		"message": "ذخیره کلید عبور؟",
+		"description": "Passkey card title when saving a brand-new passkey."
+	},
+	"passkeyUnlockUseNote": {
+		"message": "برای استفاده از کلیدهای عبور خود برای این سایت، Bramble را باز کنید.",
+		"description": "Explains the locked passkey sign-in prompt."
+	},
+	"passkeyUnlockSaveNote": {
+		"message": "برای ذخیره یک کلید عبور برای این سایت، Bramble را باز کنید.",
+		"description": "Explains the locked passkey save prompt."
+	},
+	"passkeyRequestedBy": {
+		"message": "درخواست توسط",
+		"description": "Label in the passkey card naming the site that asked, when it isn't the page the card is shown on (an embedded frame)."
+	},
+	"passkeyAddsTo": {
+		"message": "افزودن به",
+		"description": "Label showing which login a new passkey will be attached to."
+	},
+	"passkeyCreateNewLogin": {
+		"message": "ایجاد اطلاعات ورود جدید",
+		"description": "Option to attach the passkey to a brand-new login instead of an existing one."
+	},
+	"passkeyUse": {
+		"message": "استفاده از کلید عبور",
+		"description": "Primary button: sign in with the passkey."
+	},
+	"passkeyAdd": {
+		"message": "افزودن کلید عبور",
+		"description": "Primary button: attach the passkey to a login."
+	},
+	"passkeySave": {
+		"message": "ذخیره کلید عبور",
+		"description": "Primary button: save the new passkey."
+	},
+	"passkeyUnlockUse": {
+		"message": "باز کردن و استفاده",
+		"description": "Primary button when locked: unlock, then sign in with the passkey."
+	},
+	"passkeyUnlockAdd": {
+		"message": "باز کردن و افزودن",
+		"description": "Primary button when locked: unlock, then attach the passkey."
+	},
+	"vaultLocked": {
+		"message": "گاوصندوق قفل است",
+		"description": "Autofill dropdown row shown when the vault is locked."
+	},
+	"vaultLockedUnlockHint": {
+		"message": "کلیک کنید تا در یک پنجره باز شود",
+		"description": "Sub-text under 'Vault locked' in the autofill dropdown."
+	},
+	"newLoginTitle": {
+		"message": "اطلاعات ورود جدید",
+		"description": "Last row of the autofill dropdown under a site's saved logins. Opens Bramble's form to save another login for this site."
+	},
+	"suggestPasswordUse": {
+		"message": "استفاده از رمز عبور پیشنهادی",
+		"description": "Sub-text under the generated password in the autofill dropdown; the row fills a strong password on signup forms."
+	},
+	"suggestPasswordRegenerate": {
+		"message": "ساخت رمز عبور دیگر",
+		"description": "Accessible label for the regenerate button on the suggested-password row."
+	},
+	"cardUseKeyboard": {
+		"message": "در این صفحه از Tab و Enter استفاده کنید",
+		"description": "Shown on the save or passkey card when a click was refused because the browser could not confirm the card is fully visible (something on the page covers or filters it). Tabbing to a button and pressing Enter still works."
+	},
+	"pickerUseKeyboard": {
+		"message": "در این صفحه ↓ و Enter را برای پر کردن استفاده کنید",
+		"description": "Shown in the autofill dropdown when a click was refused because the browser could not confirm the list is fully visible (something on the page covers or filters it). The arrow-key and Enter path still works."
+	},
+	"aliasUse": {
+		"message": "استفاده از یک نام مستعار ایمیل جدید",
+		"description": "Sub-text on the email-alias row in the autofill dropdown; the row creates a fresh forwarding address at the user's alias provider and fills it into a signup form."
+	},
+	"aliasTitle": {
+		"message": "نام مستعار ایمیل",
+		"description": "Title of the email-alias row in the autofill dropdown."
+	},
+	"aliasWorking": {
+		"message": "در حال ایجاد نام مستعار...",
+		"description": "Shown on the email-alias row while the request to the alias provider is in flight."
+	},
+	"aliasFailed": {
+		"message": "ایجاد نام مستعار ممکن نشد",
+		"description": "Shown on the email-alias row when the alias provider rejected the request. The provider's own explanation is shown beneath as plain text."
+	},
+	"aliasRetry": {
+		"message": "تلاش مجدد",
+		"description": "Accessible label for the retry button on a failed email-alias row."
+	},
+	"cardUsedHere": {
+		"message": "در اینجا استفاده شده",
+		"description": "Badge on the autofill dropdown row for the card already filled elsewhere on this page (a hosted-fields checkout asks once per frame)."
+	},
+	"autofillOpenMenu": {
+		"message": "Bramble: پر کردن از گاوصندوق",
+		"description": "Accessible name for Bramble's autofill list on a page."
+	},
+	"autofillShowMenu": {
+		"message": "Bramble: نمایش منوی تکمیل خودکار",
+		"description": "Accessible name for the Bramble icon inside a field. A click opens the autofill menu; it never fills."
+	},
+	"savedLogin": {
+		"message": "اطلاعات ورود ذخیره‌شده",
+		"description": "Primary label for an entry with no name and no username, e.g. from an import."
+	},
+	"menuMore": {
+		"message": "برای محدودتر کردن فهرست، به تایپ ادامه دهید",
+		"description": "Note at the end of the picker when only the first 50 matches are rendered."
+	},
+	"openEntryDetails": {
+		"message": "باز کردن در Bramble",
+		"description": "Row action that opens the entry's details in a Bramble window."
+	},
+	"usedHere": {
+		"message": "در این‌جا استفاده شده",
+		"description": "Badge on the picker row for the card or login already used on this site. A card carry is per tab; a login carry is per registrable domain."
+	},
+	"hintLogins": {
+		"message": "اطلاعات ورود ذخیره‌شده برای این سایت",
+		"description": "One-time hint beside the in-field Bramble mark when the site has saved logins."
+	},
+	"hintLocked": {
+		"message": "قفل است: برای باز کردن و پر کردن، کلیک کنید",
+		"description": "One-time hint beside the in-field Bramble mark while the vault is locked."
+	},
+	"hintCards": {
+		"message": "کارت‌های ذخیره‌شده برای تسویه حساب",
+		"description": "One-time hint beside the in-field Bramble mark on a payment form."
+	},
+	"hintOtp": {
+		"message": "کدهای یک‌بارمصرف ذخیره‌شده",
+		"description": "One-time hint beside the in-field Bramble mark on a one-time-code field."
+	},
+	"hintGeneratedPassword": {
+		"message": "یک رمز عبور قوی آماده است",
+		"description": "One-time hint beside the in-field Bramble mark on a signup password field."
+	},
+	"hintAlias": {
+		"message": "ایجاد نام مستعار ایمیل",
+		"description": "One-time hint beside the in-field Bramble mark on a signup email field."
+	},
+	"hudFillRefused": {
+		"message": "پر نشد",
+		"description": "HUD shown when a keyboard pick cannot fill, such as when the vault is locked or the site no longer matches."
+	},
+	"hintIdentities": {
+		"message": "هویت‌های ذخیره‌شده",
+		"description": "One-time hint beside the in-field Bramble mark on a form asking for a name, an address or other personal details."
+	},
+	"identityFills": {
+		"message": "$LIST$ را پر می‌کند",
+		"description": "Last line of the identity menu: which kinds of detail a pick sends to the page. LIST is a list like \"name, email and address\".",
+		"placeholders": {
+			"list": {
+				"content": "$1",
+				"example": "name, email and address"
+			}
+		}
+	},
+	"identityPartName": {
+		"message": "نام",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartEmail": {
+		"message": "ایمیل",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartPhone": {
+		"message": "تلفن",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartCompany": {
+		"message": "شرکت",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartAddress": {
+		"message": "نشانی",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartBirthday": {
+		"message": "تاریخ تولد",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityNotFilledOne": {
+		"message": "$FIELD$ پر نشد",
+		"description": "Second line of the chip after an identity pick when one field couldn't be filled. FIELD is the field's own label on the page, like \"Province\".",
+		"placeholders": {
+			"field": {
+				"content": "$1",
+				"example": "Province"
+			}
+		}
+	},
+	"identityNotFilledMany": {
+		"message": "$COUNT$ فیلد پر نشد",
+		"description": "Second line of the chip after an identity pick when several fields couldn't be filled.",
+		"placeholders": {
+			"count": {
+				"content": "$1",
+				"example": "2"
+			}
+		}
+	}
+}

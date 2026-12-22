@@ -68,7 +68,7 @@ export const StatusBar = forwardRef<HTMLElement, StatusBarProps>(function Status
 					)}
 				</button>
 			)}
-			<span className="ml-auto">
+			<span className="ms-auto">
 				{sync === undefined ? null : sync.kind === "local" ? (
 					<Trans>This device only</Trans>
 				) : sync.kind === "stopped" ? (

@@ -85,7 +85,7 @@ export function AppHeader({ withBack = true }: { withBack?: boolean }) {
 							</>
 						)}
 					</div>
-					<div className="ml-auto flex items-center gap-0.5 shrink-0">
+					<div className="ms-auto flex items-center gap-0.5 shrink-0">
 						{canPopOut && (
 							<Button
 								variant="ghost"

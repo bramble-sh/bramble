@@ -350,6 +350,10 @@
 				it,
 				ko,
 				bn,
+				ru,
+				"zh-Hans",
+				ar,
+				he,
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (

@@ -3221,7 +3221,11 @@ msgid "Filter by type"
 msgstr "Filtrar por tipo"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
+msgid "Fingerprint"
+msgstr "Huella digital"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgctxt "biometric unlock"
 msgid "Fingerprint"
 msgstr "Huella dactilar"
 
@@ -3993,7 +3997,6 @@ msgstr "Bombilla"
 msgid "Limit the key to this bucket and leave out delete."
 msgstr "Limite la clave a este bucket y no incluya el permiso de eliminación."
 
-#: packages/core/src/app/components/ui/notes-field.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -4002,6 +4005,11 @@ msgstr "Vincular"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgctxt "custom field type"
+msgid "Link"
+msgstr "Enlace"
+
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgctxt "formatting: insert a link"
 msgid "Link"
 msgstr "Enlace"
 

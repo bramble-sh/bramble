@@ -10,10 +10,19 @@ export const locales = {
 	it: "Italiano",
 	ko: "한국어",
 	bn: "বাংলা",
+	ru: "Русский",
+	"zh-Hans": "简体中文",
+	ar: "العربية",
+	fa: "فارسی",
+	he: "עברית",
 } as const;
 
 export type Locale = keyof typeof locales;
 export const defaultLocale: Locale = "en";
+
+/** The languages written right to left. */
+const RTL: ReadonlySet<Locale> = new Set(["ar", "fa", "he"]);
+export const isRtl = (locale: Locale): boolean => RTL.has(locale);
 
 /**
  * Load just the requested locale's compiled catalog and activate it. Dynamic
@@ -23,8 +32,12 @@ export async function activateLocale(locale: Locale): Promise<void> {
 	// The .ts extension is required so Vite can statically split per-locale chunks.
 	const { messages } = await import(`./locales/${locale}/messages.ts`);
 	i18n.loadAndActivate({ locale, messages });
-	// Screen readers and :lang() font rules (fonts.css) read the page language from here.
-	if (typeof document !== "undefined") document.documentElement.lang = locale;
+	// Screen readers and :lang() font rules (fonts.css) read the page language from here, and the
+	// layout its direction.
+	if (typeof document !== "undefined") {
+		document.documentElement.lang = locale;
+		document.documentElement.dir = isRtl(locale) ? "rtl" : "ltr";
+	}
 }
 
 /**

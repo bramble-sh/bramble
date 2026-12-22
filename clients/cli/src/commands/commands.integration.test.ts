@@ -464,7 +464,7 @@ describe("config", () => {
 			expect(await storage.getMeta("cli.language")).toBe(stored);
 		}
 		await expect(run("config", { key: "language", value: "ja" })).rejects.toThrow(
-			'There\'s no language called "ja". Languages: auto, en, de, es, fr, pt-BR, it, ko, bn.',
+			'There\'s no language called "ja". Languages: auto, en, de, es, fr, pt-BR, it, ko, bn, ru, zh-Hans, ar, fa, he.',
 		);
 		// Edited by hand to something it doesn't take: read as auto, not obeyed.
 		await storage.setMeta("cli.language", "klingon");
@@ -476,7 +476,7 @@ describe("config", () => {
 		const { text } = await runCommand("config", {}, ctx());
 		expect(text.split("\n")).toEqual([
 			"idle-lock  15 minutes  How long an unlocked vault stays open with nothing asked of it (1 to 1440)",
-			"language   auto        The language bramble speaks; auto follows the terminal's (auto, en, de, es, fr, pt-BR, it, ko, bn)",
+			"language   auto        The language bramble speaks; auto follows the terminal's (auto, en, de, es, fr, pt-BR, it, ko, bn, ru, zh-Hans, ar, fa, he)",
 		]);
 	});
 });

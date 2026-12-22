@@ -161,7 +161,7 @@ export function ModalHeader({
 				size="none"
 				onClick={onClose}
 				disabled={disabled}
-				className="-mr-2 p-1.5"
+				className="-me-2 p-1.5"
 				aria-label={t`Close`}
 			>
 				<X className="w-4 h-4" />

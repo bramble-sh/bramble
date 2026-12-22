@@ -108,7 +108,7 @@ export function VaultChoiceList({
 						disabled={disabled}
 						onClick={() => onSelect(v.id, label)}
 						aria-label={deleting ? t`Delete ${label}` : undefined}
-						className="group flex gap-3 rounded-none border-b border-border px-2 py-2.5 text-left text-foreground hover:text-foreground hover:bg-muted"
+						className="group flex gap-3 rounded-none border-b border-border px-2 py-2.5 text-start text-foreground hover:text-foreground hover:bg-muted"
 					>
 						<span
 							className={`icon-sized flex-none w-[38px] h-[38px] rounded-full text-[0.72rem] font-semibold flex items-center justify-center ${avatarClass(v.color)}`}

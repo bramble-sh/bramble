@@ -244,7 +244,7 @@ export function VaultSetup({
 						)}
 					</span>
 					{vaultCount !== undefined && (
-						<span className="ml-auto">
+						<span className="ms-auto">
 							<Plural value={count} one="# vault on this device" other="# vaults on this device" />
 						</span>
 					)}

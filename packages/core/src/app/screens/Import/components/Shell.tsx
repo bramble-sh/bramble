@@ -22,7 +22,7 @@ export function Shell({ children, onClose }: { children: React.ReactNode; onClos
 					size="icon"
 					onClick={onClose}
 					aria-label={t`Close import`}
-					className="absolute top-4 right-4 z-10 text-muted-foreground hover:text-foreground"
+					className="absolute top-4 inset-e-4 z-10 text-muted-foreground hover:text-foreground"
 				>
 					<X className="w-4 h-4" />
 				</Button>

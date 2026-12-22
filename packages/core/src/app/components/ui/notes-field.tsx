@@ -78,7 +78,7 @@ export const NotesField = forwardRef<HTMLTextAreaElement, TextAreaProps>(functio
 		["number", ListOrdered, t`Numbered list`],
 		["task", ListChecks, t`Checklist`],
 		["code", Code, t`Code`],
-		["link", Link, t`Link`],
+		["link", Link, t({ message: "Link", context: "formatting: insert a link" })],
 	];
 	const tool = "p-1.5 rounded-md text-muted-foreground";
 	// One tab stop for the toolbar; arrow keys, Home and End move between its buttons.
@@ -129,7 +129,7 @@ export const NotesField = forwardRef<HTMLTextAreaElement, TextAreaProps>(functio
 				<Button
 					variant="ghost"
 					size="none"
-					className={cn(tool, "ml-auto", preview !== null && "bg-muted text-foreground")}
+					className={cn(tool, "ms-auto", preview !== null && "bg-muted text-foreground")}
 					aria-label={t`Preview`}
 					title={t`Preview`}
 					aria-pressed={preview !== null}

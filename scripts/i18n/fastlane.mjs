@@ -7,7 +7,7 @@
 
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { APP_STORE_MIRRORS, FASTLANE_DIR, SOURCE } from "./locales.mjs";
+import { APP_STORE_LOCALES, APP_STORE_MIRRORS, FASTLANE_DIR, SOURCE } from "./locales.mjs";
 import { fitToLimit, forEachLocale, translateText } from "./ollama.mjs";
 import { labelsIn, termsFor } from "./po.mjs";
 import { flushSources, recordSource, sourceChanged } from "./source-hash.mjs";
@@ -53,7 +53,7 @@ export async function run() {
 			wrote++;
 		}
 		console.log(`  ${appStore}: ${wrote ? `wrote ${wrote} file(s)` : "up to date"}`);
-	});
+	}, APP_STORE_LOCALES);
 	flushSources();
 	await fitPass();
 	linkMirrors();
@@ -99,7 +99,7 @@ async function fitPass() {
 			writeFileSync(path, fitted);
 			console.log(`    ${appStore}/${file}: ${original.length} -> ${fitted.length}`);
 		}
-	});
+	}, APP_STORE_LOCALES);
 }
 
 // Last-resort trim if the model can't get under the cap: drop trailing keywords,
@@ -119,7 +119,7 @@ async function translateKeywords(language, csv) {
 	const out = await translateText(
 		language,
 		csv,
-		"This is a comma-separated App Store keyword list. Translate each keyword, keep it comma-separated, drop none, and keep brand/standard terms untranslated.",
+		"This is a comma-separated App Store keyword list. Translate what people in that language would search for, not word by word: neighbouring words that make one term in English (open,source) become that term in the language (קוד פתוח, 开源), never each word alone (\"open\" as the verb). Keep it comma-separated with the ASCII comma, drop none, and keep brand/standard terms untranslated.",
 	);
 	const clean = out.replace(/\s*,\s*/g, ",").trim();
 	if (clean.length > 100) {

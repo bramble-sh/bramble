@@ -15,8 +15,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type AscApiKey, ascApiKey } from "./asc-api-key.ts";
 import {
+	APP_STORE_LOCALES,
 	APP_STORE_MIRRORS,
-	LOCALES,
 	SUBSCRIPTIONS_DIR,
 	subscriptionLimit,
 } from "./i18n/locales.mjs";
@@ -54,7 +54,7 @@ export function readLocal(dir = SUBSCRIPTIONS_DIR): Local {
 		return text;
 	};
 	const mirrors = new Map(APP_STORE_MIRRORS.map((m) => [m.appStore, m.from]));
-	const locales = ["en-US", ...LOCALES.map((l) => l.appStore), ...mirrors.keys()];
+	const locales = ["en-US", ...APP_STORE_LOCALES.map((l) => l.appStore), ...mirrors.keys()];
 	const local: Local = new Map();
 	for (const locale of locales) {
 		const from = mirrors.get(locale) ?? locale;

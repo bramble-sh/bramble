@@ -18,9 +18,30 @@ function cardinal(language: string, n: number): Category {
 	const { i, v } = operands(n);
 	switch (language) {
 		case "ko":
+		case "zh":
 			return "other";
 		case "bn":
+		case "fa":
 			return i === 0 || n === 1 ? "one" : "other";
+		case "ru": {
+			if (v !== 0) return "other";
+			const [i10, i100] = [i % 10, i % 100];
+			if (i10 === 1 && i100 !== 11) return "one";
+			if (i10 >= 2 && i10 <= 4 && (i100 < 12 || i100 > 14)) return "few";
+			return "many";
+		}
+		case "he":
+			if ((i === 1 && v === 0) || (i === 0 && v !== 0)) return "one";
+			return i === 2 && v === 0 ? "two" : "other";
+		case "ar": {
+			const a = Math.abs(n);
+			if (a === 0) return "zero";
+			if (a === 1) return "one";
+			if (a === 2) return "two";
+			const n100 = Number.isInteger(a) ? a % 100 : -1;
+			if (n100 >= 3 && n100 <= 10) return "few";
+			return n100 >= 11 ? "many" : "other";
+		}
 		case "fr":
 		case "pt":
 			if (i === 0 || i === 1) return "one";

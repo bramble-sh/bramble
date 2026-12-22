@@ -118,7 +118,7 @@ export function DevFlagsModal() {
 							<span>
 								<span className="font-mono">{name}</span>
 								{flagValue(name) !== defaultValue(name) && (
-									<span className="ml-2 text-primary">overridden</span>
+									<span className="ms-2 text-primary">overridden</span>
 								)}
 							</span>
 						</label>

@@ -1,0 +1,304 @@
+{
+	"extDescription": {
+		"message": "本地优先的加密密码管理器，无云端数据库。",
+		"description": "Chrome Web Store / extension description shown under the name."
+	},
+	"cmdLockVault": {
+		"message": "锁定 Bramble",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
+	},
+	"cmdFillLogin": {
+		"message": "填充登录信息",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts. Fills the saved login for the page."
+	},
+	"notNow": {
+		"message": "暂不",
+		"description": "Dismiss button on the save / passkey corner prompt."
+	},
+	"toggleShow": {
+		"message": "显示",
+		"description": "Reveal the captured password in the save-login card."
+	},
+	"toggleHide": {
+		"message": "隐藏",
+		"description": "Hide the revealed password in the save-login card."
+	},
+	"menuUpdateExisting": {
+		"message": "更新现有登录信息",
+		"description": "Overflow-menu action on the save card: update one of the site's saved logins instead of saving a new one."
+	},
+	"menuNeverForSite": {
+		"message": "永不用于此网站",
+		"description": "Overflow-menu action: stop offering to save logins on this site."
+	},
+	"fieldUsername": {
+		"message": "用户名",
+		"description": "Field label in the save-login card."
+	},
+	"fieldPassword": {
+		"message": "密码",
+		"description": "Field label in the save-login card."
+	},
+	"fieldAccount": {
+		"message": "账户",
+		"description": "Field label showing the account name in the update / passkey card."
+	},
+	"saveNewLogin": {
+		"message": "保存新登录信息",
+		"description": "Title of the card offering to save a newly captured login."
+	},
+	"actionSave": {
+		"message": "保存",
+		"description": "Primary button: save the captured login."
+	},
+	"actionUnlockAndSave": {
+		"message": "解锁并保存",
+		"description": "Primary button when the vault is locked: unlock, then save."
+	},
+	"updateExistingTitle": {
+		"message": "更新现有的登录信息？",
+		"description": "Card title when several saved logins could be updated."
+	},
+	"updateSavedTitle": {
+		"message": "更新已保存的登录信息？",
+		"description": "Card title when one saved login could be updated."
+	},
+	"actionUpdate": {
+		"message": "更新",
+		"description": "Primary button: update the saved login with the new password."
+	},
+	"actionUnlockAndUpdate": {
+		"message": "解锁并更新",
+		"description": "Primary button when the vault is locked: unlock, then update."
+	},
+	"saveAsNew": {
+		"message": "另存为新登录信息",
+		"description": "Secondary button: save as a separate login instead of updating."
+	},
+	"saveAsNewHint": {
+		"message": "保存为单独的登录信息，而不是更新",
+		"description": "Tooltip for the 'Save as new' button."
+	},
+	"passkeySignInWhich": {
+		"message": "使用哪个通行密钥登录？",
+		"description": "Passkey card title when the site offers a choice of passkeys."
+	},
+	"passkeyUseTitle": {
+		"message": "使用您的通行密钥？",
+		"description": "Passkey card title when signing in with a single passkey."
+	},
+	"passkeyAddToTitle": {
+		"message": "将此通行密钥添加到…",
+		"description": "Passkey card title: choose which saved login to attach a new passkey to."
+	},
+	"passkeyAddTitle": {
+		"message": "添加通行密钥？",
+		"description": "Passkey card title when adding a passkey to an existing login."
+	},
+	"passkeySaveTitle": {
+		"message": "保存通行密钥？",
+		"description": "Passkey card title when saving a brand-new passkey."
+	},
+	"passkeyUnlockUseNote": {
+		"message": "解锁 Bramble，以使用您在此网站的通行密钥。",
+		"description": "Explains the locked passkey sign-in prompt."
+	},
+	"passkeyUnlockSaveNote": {
+		"message": "解锁 Bramble，以保存此网站的通行密钥。",
+		"description": "Explains the locked passkey save prompt."
+	},
+	"passkeyRequestedBy": {
+		"message": "请求方",
+		"description": "Label in the passkey card naming the site that asked, when it isn't the page the card is shown on (an embedded frame)."
+	},
+	"passkeyAddsTo": {
+		"message": "添加到",
+		"description": "Label showing which login a new passkey will be attached to."
+	},
+	"passkeyCreateNewLogin": {
+		"message": "创建新登录信息",
+		"description": "Option to attach the passkey to a brand-new login instead of an existing one."
+	},
+	"passkeyUse": {
+		"message": "使用通行密钥",
+		"description": "Primary button: sign in with the passkey."
+	},
+	"passkeyAdd": {
+		"message": "添加通行密钥",
+		"description": "Primary button: attach the passkey to a login."
+	},
+	"passkeySave": {
+		"message": "保存通行密钥",
+		"description": "Primary button: save the new passkey."
+	},
+	"passkeyUnlockUse": {
+		"message": "解锁并使用",
+		"description": "Primary button when locked: unlock, then sign in with the passkey."
+	},
+	"passkeyUnlockAdd": {
+		"message": "解锁并添加",
+		"description": "Primary button when locked: unlock, then attach the passkey."
+	},
+	"vaultLocked": {
+		"message": "保险库已锁定",
+		"description": "Autofill dropdown row shown when the vault is locked."
+	},
+	"vaultLockedUnlockHint": {
+		"message": "点击在窗口中解锁",
+		"description": "Sub-text under 'Vault locked' in the autofill dropdown."
+	},
+	"newLoginTitle": {
+		"message": "新建登录信息",
+		"description": "Last row of the autofill dropdown under a site's saved logins. Opens Bramble's form to save another login for this site."
+	},
+	"suggestPasswordUse": {
+		"message": "使用建议的密码",
+		"description": "Sub-text under the generated password in the autofill dropdown; the row fills a strong password on signup forms."
+	},
+	"suggestPasswordRegenerate": {
+		"message": "生成不同的密码",
+		"description": "Accessible label for the regenerate button on the suggested-password row."
+	},
+	"cardUseKeyboard": {
+		"message": "在此页面使用 Tab 和 Enter 键",
+		"description": "Shown on the save or passkey card when a click was refused because the browser could not confirm the card is fully visible (something on the page covers or filters it). Tabbing to a button and pressing Enter still works."
+	},
+	"pickerUseKeyboard": {
+		"message": "在此页面使用 ↓ 和 Enter 键填充",
+		"description": "Shown in the autofill dropdown when a click was refused because the browser could not confirm the list is fully visible (something on the page covers or filters it). The arrow-key and Enter path still works."
+	},
+	"aliasUse": {
+		"message": "使用新的电子邮件别名",
+		"description": "Sub-text on the email-alias row in the autofill dropdown; the row creates a fresh forwarding address at the user's alias provider and fills it into a signup form."
+	},
+	"aliasTitle": {
+		"message": "电子邮件别名",
+		"description": "Title of the email-alias row in the autofill dropdown."
+	},
+	"aliasWorking": {
+		"message": "正在创建别名……",
+		"description": "Shown on the email-alias row while the request to the alias provider is in flight."
+	},
+	"aliasFailed": {
+		"message": "无法创建别名",
+		"description": "Shown on the email-alias row when the alias provider rejected the request. The provider's own explanation is shown beneath as plain text."
+	},
+	"aliasRetry": {
+		"message": "重试",
+		"description": "Accessible label for the retry button on a failed email-alias row."
+	},
+	"cardUsedHere": {
+		"message": "已在此处使用",
+		"description": "Badge on the autofill dropdown row for the card already filled elsewhere on this page (a hosted-fields checkout asks once per frame)."
+	},
+	"autofillOpenMenu": {
+		"message": "Bramble：从保险库填充",
+		"description": "Accessible name for Bramble's autofill list on a page."
+	},
+	"autofillShowMenu": {
+		"message": "Bramble：显示自动填充菜单",
+		"description": "Accessible name for the Bramble icon inside a field. A click opens the autofill menu; it never fills."
+	},
+	"savedLogin": {
+		"message": "已保存的登录信息",
+		"description": "Primary label for an entry with no name and no username, e.g. from an import."
+	},
+	"menuMore": {
+		"message": "继续输入以缩小列表范围",
+		"description": "Note at the end of the picker when only the first 50 matches are rendered."
+	},
+	"openEntryDetails": {
+		"message": "在 Bramble 中打开",
+		"description": "Row action that opens the entry's details in a Bramble window."
+	},
+	"usedHere": {
+		"message": "在此处使用过",
+		"description": "Badge on the picker row for the card or login already used on this site. A card carry is per tab; a login carry is per registrable domain."
+	},
+	"hintLogins": {
+		"message": "此网站已保存的登录信息",
+		"description": "One-time hint beside the in-field Bramble mark when the site has saved logins."
+	},
+	"hintLocked": {
+		"message": "已锁定：点击解锁并填充",
+		"description": "One-time hint beside the in-field Bramble mark while the vault is locked."
+	},
+	"hintCards": {
+		"message": "结账用的已保存支付卡",
+		"description": "One-time hint beside the in-field Bramble mark on a payment form."
+	},
+	"hintOtp": {
+		"message": "已保存的一次性验证码",
+		"description": "One-time hint beside the in-field Bramble mark on a one-time-code field."
+	},
+	"hintGeneratedPassword": {
+		"message": "强密码已就绪",
+		"description": "One-time hint beside the in-field Bramble mark on a signup password field."
+	},
+	"hintAlias": {
+		"message": "创建电子邮件别名",
+		"description": "One-time hint beside the in-field Bramble mark on a signup email field."
+	},
+	"hudFillRefused": {
+		"message": "无法填充",
+		"description": "HUD shown when a keyboard pick cannot fill, such as when the vault is locked or the site no longer matches."
+	},
+	"hintIdentities": {
+		"message": "已保存的身份信息",
+		"description": "One-time hint beside the in-field Bramble mark on a form asking for a name, an address or other personal details."
+	},
+	"identityFills": {
+		"message": "填充 $LIST$",
+		"description": "Last line of the identity menu: which kinds of detail a pick sends to the page. LIST is a list like \"name, email and address\".",
+		"placeholders": {
+			"list": {
+				"content": "$1",
+				"example": "name, email and address"
+			}
+		}
+	},
+	"identityPartName": {
+		"message": "姓名",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartEmail": {
+		"message": "电子邮件",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartPhone": {
+		"message": "电话",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartCompany": {
+		"message": "公司",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartAddress": {
+		"message": "地址",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityPartBirthday": {
+		"message": "生日",
+		"description": "A kind of detail in the identity menu's \"Fills\" line, lower case inside a sentence."
+	},
+	"identityNotFilledOne": {
+		"message": "$FIELD$ 未填充",
+		"description": "Second line of the chip after an identity pick when one field couldn't be filled. FIELD is the field's own label on the page, like \"Province\".",
+		"placeholders": {
+			"field": {
+				"content": "$1",
+				"example": "Province"
+			}
+		}
+	},
+	"identityNotFilledMany": {
+		"message": "$COUNT$ 个字段未填写",
+		"description": "Second line of the chip after an identity pick when several fields couldn't be filled.",
+		"placeholders": {
+			"count": {
+				"content": "$1",
+				"example": "2"
+			}
+		}
+	}
+}

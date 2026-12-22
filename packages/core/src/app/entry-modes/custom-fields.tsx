@@ -157,7 +157,7 @@ export function CustomFieldsEditor({ entryType }: { entryType: EntryType }) {
 									{...sort.handleProps(index, name)}
 									aria-label={t`Move ${name}`}
 									className={cn(
-										"icon-sized shrink-0 self-start mt-3 -ml-1 p-0.5 rounded touch-none cursor-grab",
+										"icon-sized shrink-0 self-start mt-3 -ms-1 p-0.5 rounded touch-none cursor-grab",
 										"text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
 										lifted && "text-tint-ink cursor-grabbing",
 									)}
@@ -387,7 +387,7 @@ function CodesEditor({ path, saved }: { path: string; saved: boolean }) {
 						<ol className="mt-1.5 grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-3 gap-y-1">
 							{found.codes.map((code, i) => (
 								<li key={code} className="flex gap-1.5 font-mono text-xs">
-									<span className="w-4 shrink-0 text-right font-sans text-muted-foreground tabular-nums">
+									<span className="w-4 shrink-0 text-end font-sans text-muted-foreground tabular-nums">
 										{i + 1}
 									</span>
 									<span className="break-all">{code}</span>
@@ -441,9 +441,7 @@ function CodeRow({
 	const text = shown ? code : "•".repeat(Math.min(code.length, 12));
 	return (
 		<li className="flex items-center gap-2.5 py-1.5">
-			<span className="w-5 shrink-0 text-right text-2xs text-muted-foreground tabular-nums">
-				{n}
-			</span>
+			<span className="w-5 shrink-0 text-end text-2xs text-muted-foreground tabular-nums">{n}</span>
 			{onCopy ? (
 				<ClickToCopy onCopy={onCopy} className={className}>
 					{text}
@@ -451,7 +449,7 @@ function CodeRow({
 			) : (
 				<span className={className}>{text}</span>
 			)}
-			<span className="flex items-center gap-1 -mr-1.5">{children}</span>
+			<span className="flex items-center gap-1 -me-1.5">{children}</span>
 		</li>
 	);
 }
@@ -615,7 +613,7 @@ function CodesDetail({
 		<div>
 			<p className="text-xs text-muted-foreground">
 				{field.key}
-				<span className={cn("ml-1.5 font-medium", low && "text-warning")}>
+				<span className={cn("ms-1.5 font-medium", low && "text-warning")}>
 					{t`${unused.length} of ${codes.length} left`}
 				</span>
 			</p>
@@ -646,7 +644,7 @@ function CodesDetail({
 							variant="text"
 							size="none"
 							onClick={() => mark(justCopied, true)}
-							className="ml-auto text-sm"
+							className="ms-auto text-sm"
 						>
 							<Trans>Mark used</Trans>
 						</Button>

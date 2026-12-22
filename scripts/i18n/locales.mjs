@@ -3,7 +3,10 @@ import { resolve } from "node:path";
 // One source of truth for every translation target. `code` is the Lingui/web
 // catalog code; `appStore` / `android` map it to each platform's locale-dir
 // convention (App Store full codes, Android `values-<qualifier>`). `name` is the
-// language name fed to the model.
+// language name fed to the model. `appStore` is null for a language the App Store has no
+// localization for (Persian); `fdroid` names the Android listing's folder where the App Store's
+// code isn't one (default `appStore`), and `chrome` the extension's `_locales` folder where
+// swapping the hyphen isn't enough (default `code` with `_`).
 export const SOURCE = "en";
 
 export const LOCALES = [
@@ -14,7 +17,19 @@ export const LOCALES = [
 	{ code: "it", name: "Italian", appStore: "it", android: "it" },
 	{ code: "ko", name: "Korean", appStore: "ko", android: "ko" },
 	{ code: "bn", name: "Bengali", appStore: "bn-BD", android: "bn" },
+	{ code: "ru", name: "Russian", appStore: "ru", android: "ru" },
+	{ code: "zh-Hans", name: "Simplified Chinese", appStore: "zh-Hans", android: "b+zh+Hans", fdroid: "zh-CN", chrome: "zh_CN" },
+	{ code: "ar", name: "Arabic", appStore: "ar-SA", android: "ar" },
+	{ code: "fa", name: "Persian (Farsi)", appStore: null, android: "fa", fdroid: "fa" },
+	{ code: "he", name: "Hebrew", appStore: "he", android: "iw" },
 ];
+
+/** The locales with an App Store localization: the iOS listing and the subscriptions. */
+export const APP_STORE_LOCALES = LOCALES.filter((l) => l.appStore);
+/** The folder of a locale's Android (F-Droid) listing. */
+export const fdroidDir = (l) => l.fdroid ?? l.appStore;
+/** The folder of a locale's extension `_locales` catalog. */
+export const chromeDir = (l) => l.chrome ?? l.code.replace("-", "_");
 
 const ROOT = resolve(import.meta.dirname, "../..");
 export const repo = (...p) => resolve(ROOT, ...p);

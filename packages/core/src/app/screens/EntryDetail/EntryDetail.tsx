@@ -291,7 +291,7 @@ export function EntryDetail({
 					size="sm"
 					onClick={() => setConfirmDelete(true)}
 					aria-label={t`Delete entry`}
-					className="ml-auto gap-1.5 text-sm font-normal text-destructive hover:bg-destructive/10"
+					className="ms-auto gap-1.5 text-sm font-normal text-destructive hover:bg-destructive/10"
 				>
 					<Trash2 className="w-4 h-4" />
 					<Trans>Delete</Trans>

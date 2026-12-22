@@ -14,7 +14,7 @@ import { dropdownMore } from "./html/dropdown-more";
 import { dropdownNewLogin } from "./html/dropdown-new-login";
 import { dropdownStyles } from "./html/dropdown-styles";
 import { dropdownSuggest } from "./html/dropdown-suggest";
-import { t } from "./i18n";
+import { t, uiDir } from "./i18n";
 import { EARLY_CLICK_MS, hostIsTrustworthy } from "./legibility";
 import { onTeardown } from "./lifecycle";
 import { type MenuCollapse, startMenuCollapse } from "./menu-collapse";
@@ -472,7 +472,7 @@ function mountDropdown(
 	const shadow = root.attachShadow({ mode: "closed" });
 	// Box styling lives on the inner .tp-dropdown (not :host) so the host page's
 	// CSS reset can't reach it across the shadow boundary.
-	shadow.innerHTML = `<div class="tp-dropdown${animate ? " tp-animate" : ""}" role="listbox" aria-label="${t("autofillOpenMenu")}">${bodyHtml}</div>`;
+	shadow.innerHTML = `<div class="tp-dropdown${animate ? " tp-animate" : ""}" dir="${uiDir()}" role="listbox" aria-label="${t("autofillOpenMenu")}">${bodyHtml}</div>`;
 	styleShadow(shadow, dropdownStyles);
 	watchTextScale();
 	applyTextScale(shadow, shadow.querySelector(".tp-dropdown") as HTMLElement);

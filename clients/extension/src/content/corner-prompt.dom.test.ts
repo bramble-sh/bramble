@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
 	vouched: true,
 	justVouched: false,
 	sent: [] as unknown[],
+	dir: "ltr" as "ltr" | "rtl",
 }));
 
 vi.mock("./legibility", () => ({
@@ -36,7 +37,7 @@ vi.mock("./content-api", () => ({
 		},
 	},
 }));
-vi.mock("./i18n", () => ({ t: (k: string) => k }));
+vi.mock("./i18n", () => ({ t: (k: string) => k, uiDir: () => h.dir }));
 
 import { handleCornerField, handleCornerPromptShow } from "./corner-prompt";
 import type { CornerPromptPayload } from "./types";
@@ -72,12 +73,30 @@ beforeEach(() => {
 	h.vouched = true;
 	h.justVouched = false;
 	h.sent = [];
+	h.dir = "ltr";
 });
 
 afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	document.body.innerHTML = "";
+});
+
+describe("the card's side", () => {
+	it("sits top right, left to right, in a left-to-right language", () => {
+		const root = mount();
+		expect(document.getElementById("bramble-corner-prompt")?.style.right).toBe("16px");
+		expect(root.querySelector(".tp-card")?.getAttribute("dir")).toBe("ltr");
+	});
+
+	it("sits top left, right to left, in a right-to-left language", () => {
+		h.dir = "rtl";
+		const root = mount();
+		const host = document.getElementById("bramble-corner-prompt");
+		expect(host?.style.left).toBe("16px");
+		expect(host?.style.right).toBe("");
+		expect(root.querySelector(".tp-card")?.getAttribute("dir")).toBe("rtl");
+	});
 });
 
 describe("passkey card consent", () => {

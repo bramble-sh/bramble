@@ -5,7 +5,7 @@ import { cornerStyles } from "./html/corner-styles";
 import { saveLoginBody } from "./html/save-login-body";
 import { savePasskeyBody } from "./html/save-passkey-body";
 import { updateLoginBody } from "./html/update-login-body";
-import { t } from "./i18n";
+import { t, uiDir } from "./i18n";
 import { EARLY_CLICK_MS, hostIsTrustworthy } from "./legibility";
 import { isExtensionAlive, markExtensionDead, onTeardown, safeSendMessage } from "./lifecycle";
 import { styleShadow } from "./shadow-style";
@@ -483,10 +483,11 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 
 	const root = document.createElement("div");
 	root.id = CORNER_ID;
+	// A right-to-left UI's browser has its toolbar's extensions on the left, so the card is there too.
+	const dir = uiDir();
 	// Inline so we don't depend on the inner stylesheet loading first. pointer-events: modals set
 	// `body { pointer-events: none }`, which the host would inherit.
-	root.style.cssText =
-		"position: fixed; top: 16px; right: 16px; z-index: 2147483647; pointer-events: auto;";
+	root.style.cssText = `position: fixed; top: 16px; ${dir === "rtl" ? "left" : "right"}: 16px; z-index: 2147483647; pointer-events: auto;`;
 	// Closed shadow root: keeps the captured credential out of page-readable DOM.
 	const shadow = root.attachShadow({ mode: "closed" });
 	let body: string;
@@ -516,7 +517,7 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 	}
 	// The card's box styling lives on the inner .tp-card (not :host) so a host
 	// page's CSS reset can't reach it; the shadow boundary keeps it encapsulated.
-	shadow.innerHTML = `<div class="tp-card">${body}</div>`;
+	shadow.innerHTML = `<div class="tp-card" dir="${dir}">${body}</div>`;
 	styleShadow(shadow, cornerStyles);
 	applyColors(shadow.querySelector(".tp-card") as HTMLElement);
 	watchTextScale();

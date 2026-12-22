@@ -23,18 +23,18 @@ export function ReviewNudgeCard({ nudge }: { nudge: ReviewNudge }) {
 				size="none"
 				onClick={nudge.onDismiss}
 				aria-label={t`Dismiss`}
-				className="absolute top-1.5 right-1.5 p-1.5 text-muted-foreground"
+				className="absolute top-1.5 inset-e-1.5 p-1.5 text-muted-foreground"
 			>
 				<X className="w-3.5 h-3.5" />
 			</Button>
-			<p className="flex items-center gap-1.5 pr-6 text-sm">
+			<p className="flex items-center gap-1.5 pe-6 text-sm">
 				<Star className="w-4 h-4 shrink-0 text-primary" />
 				<Trans>Say something nice?</Trans>
 			</p>
 			{/* "Or something honest" is load bearing rather than a joke: an ask that only wants praise
 			    is the manipulative version of this card, and the second button is what makes it true.
-			    pr-6 keeps the text clear of the close button. */}
-			<p className="pr-6 text-xs text-muted-foreground">
+			    pe-6 keeps the text clear of the close button. */}
+			<p className="pe-6 text-xs text-muted-foreground">
 				<Trans>Or something honest, either works. Reviews are how people find Bramble.</Trans>
 			</p>
 			<div className="flex flex-wrap items-center gap-2">

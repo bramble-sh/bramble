@@ -95,7 +95,7 @@ export function IconButton(preview: Preview) {
 					{/* No hover on a touchscreen, so a small badge says the tile does something. */}
 					<span
 						aria-hidden
-						className="hidden pointer-coarse:flex absolute -right-0.5 -bottom-0.5 w-4.5 h-4.5 rounded-full items-center justify-center bg-primary text-primary-foreground"
+						className="hidden pointer-coarse:flex absolute -inset-e-0.5 -bottom-0.5 w-4.5 h-4.5 rounded-full items-center justify-center bg-primary text-primary-foreground"
 					>
 						<Upload className="w-2.5 h-2.5" />
 					</span>

@@ -31,11 +31,13 @@ export function DetailValue({ children, mono, wrap }: DetailValueProps) {
 
 /**
  * A revealed secret numbered by character. The numbers are CSS content and the cells are inline,
- * so copy, innerText and screen readers get the secret in one piece.
+ * so copy, innerText and screen readers get the secret in one piece. Left to right in every
+ * language: the cells are boxes the page's direction would otherwise lay out from the right, so an
+ * Arabic or Hebrew page would show the secret back to front.
  */
 export function NumberedChars({ value, large }: { value: string; large?: boolean }) {
 	return (
-		<span className="block">
+		<span className="block" dir="ltr">
 			{Array.from(value, (char, i) => (
 				<span
 					// biome-ignore lint/suspicious/noArrayIndexKey: the position is the identity
@@ -44,8 +46,8 @@ export function NumberedChars({ value, large }: { value: string; large?: boolean
 					className={cn(
 						"inline-block text-center align-top whitespace-pre after:block after:font-sans after:leading-none after:text-muted-foreground after:tabular-nums after:content-[attr(data-pos)_/_'']",
 						large
-							? "mr-2 mb-4 min-w-[1ch] after:mt-1 after:text-xs"
-							: "mr-0.5 mb-1.5 min-w-3.5 after:text-2xs",
+							? "me-2 mb-4 min-w-[1ch] after:mt-1 after:text-xs"
+							: "me-0.5 mb-1.5 min-w-3.5 after:text-2xs",
 					)}
 				>
 					{char}
@@ -130,7 +132,7 @@ function DetailFieldItem({
 			>
 				{children}
 			</ClickToCopy>
-			<div className="ml-auto flex items-center gap-0.5 -mr-1.5">
+			<div className="ms-auto flex items-center gap-0.5 -me-1.5">
 				{extraAction}
 				<Button
 					variant="ghost"
@@ -162,7 +164,7 @@ function DetailFieldGroup({
 			<p className="text-xs text-muted-foreground">
 				{label}
 				{badge && (
-					<span className="ml-1.5 rounded-full bg-tint/15 px-1.5 py-px text-2xs font-semibold text-tint-ink">
+					<span className="ms-1.5 rounded-full bg-tint/15 px-1.5 py-px text-2xs font-semibold text-tint-ink">
 						{badge}
 					</span>
 				)}
@@ -202,7 +204,7 @@ export function DetailNotes({ label, value, copied, copy }: DetailNotesProps) {
 					variant="ghost"
 					size="none"
 					onClick={() => copy("notes", value)}
-					className="p-1.5 -my-1 -mr-1.5"
+					className="p-1.5 -my-1 -me-1.5"
 					aria-label={t`Copy ${label.toLowerCase()}`}
 				>
 					{copied === "notes" ? (

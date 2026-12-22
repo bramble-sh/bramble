@@ -23,7 +23,7 @@ ${themeTokens(".tp-dropdown")}
 				color: var(--tp-foreground);
 				/* Inherited through the shadow boundary, and it beats color: a page could blank the text. */
 				-webkit-text-fill-color: currentcolor;
-				text-align: left;
+				text-align: start;
 				letter-spacing: normal;
 				text-transform: none;
 				font-style: normal;
@@ -76,7 +76,7 @@ ${themeTokens(".tp-dropdown")}
 			.tp-item.tp-active::before {
 				content: "";
 				position: absolute;
-				left: 0;
+				inset-inline-start: 0;
 				top: 12px;
 				bottom: 12px;
 				width: 3px;
@@ -144,6 +144,11 @@ ${iconTones()}
 				margin-top: 2px;
 				line-height: 1.3;
 				unicode-bidi: plaintext;
+			}
+			/* A name or address keeps its own reading order (plaintext); in a right-to-left menu it still
+			   sits on the right, beside its icon. */
+			[dir="rtl"] :is(.tp-name, .tp-user) {
+				text-align: right;
 			}
 			.tp-badge {
 				font-size: calc(11px * var(--tp-text-scale, 1));
@@ -247,7 +252,7 @@ ${iconTones()}
 				height: 15px;
 			}
 			.tp-launch {
-				margin-left: auto;
+				margin-inline-start: auto;
 				flex-shrink: 0;
 				display: flex;
 				align-items: center;
@@ -278,7 +283,7 @@ ${iconTones()}
 				font: inherit;
 				font-size: calc(13.5px * var(--tp-text-scale, 1));
 				font-weight: 500;
-				text-align: left;
+				text-align: start;
 				cursor: pointer;
 				transition: background 0.12s ease, color 0.12s ease;
 				-webkit-tap-highlight-color: transparent;
@@ -287,8 +292,8 @@ ${iconTones()}
 				content: "";
 				position: absolute;
 				top: -7px;
-				left: 0;
-				right: 0;
+				inset-inline-start: 0;
+				inset-inline-end: 0;
 				border-top: 1px solid var(--tp-border);
 			}
 			.tp-new-login:focus-visible {
@@ -355,7 +360,7 @@ ${iconTones()}
 				font-size: calc(12px * var(--tp-text-scale, 1));
 			}
 			.tp-regenerate {
-				margin-left: auto;
+				margin-inline-start: auto;
 				flex-shrink: 0;
 				display: flex;
 				align-items: center;

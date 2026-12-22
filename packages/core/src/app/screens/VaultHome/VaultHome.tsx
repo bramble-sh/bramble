@@ -428,7 +428,7 @@ export function VaultHome({
 									// has-[[data-menu-open]]:z-10 lifts the row whose dropdown is open above the
 									// rows below it. Each row is transform-positioned (its own stacking
 									// context), so a z-index inside the row can't clear its neighbours.
-									className="list-row absolute top-0 left-0 w-full has-[[data-menu-open]]:z-10"
+									className="list-row absolute top-0 inset-s-0 w-full has-[[data-menu-open]]:z-10"
 									style={{ transform: `translateY(${row.start - scrollMargin}px)` }}
 								>
 									<EntryRow

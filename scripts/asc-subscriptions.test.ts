@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { type Local, plan, type Remote, readLocal, token } from "./asc-subscriptions.ts";
-import { LOCALES } from "./i18n/locales.mjs";
+import { APP_STORE_LOCALES } from "./i18n/locales.mjs";
 
 const SIX = "app.bramble.mobile.mailbox.6months";
 const YEAR = "app.bramble.mobile.mailbox.1year";
@@ -36,7 +36,7 @@ function tree(locales: string[], override: Record<string, string> = {}): string 
 	}
 	return root;
 }
-const translated = ["en-US", ...LOCALES.map((l: { appStore: string }) => l.appStore)];
+const translated = ["en-US", ...APP_STORE_LOCALES.map((l: { appStore: string }) => l.appStore)];
 
 describe("readLocal", () => {
 	it("reads every language, and a mirror says what its source does", () => {

@@ -9,7 +9,7 @@ export function BackButton({ onClick, className }: { onClick: () => void; classN
 		<button
 			type="button"
 			onClick={onClick}
-			className={`icon-sized flex shrink-0 items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-tint-ink hover:bg-muted active:scale-[0.95] transition-all${
+			className={`icon-sized flex shrink-0 items-center justify-center w-9 h-9 -ms-1.5 rounded-full text-tint-ink hover:bg-muted active:scale-[0.95] transition-all${
 				className ? ` ${className}` : ""
 			}`}
 			aria-label={t`Go back`}

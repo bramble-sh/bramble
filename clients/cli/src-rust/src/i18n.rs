@@ -27,6 +27,11 @@ const CATALOGS: &[(&str, &str)] = &[
     ("it", include_str!("../locales/it.json")),
     ("ko", include_str!("../locales/ko.json")),
     ("bn", include_str!("../locales/bn.json")),
+    ("ru", include_str!("../locales/ru.json")),
+    ("zh-Hans", include_str!("../locales/zh-Hans.json")),
+    ("ar", include_str!("../locales/ar.json")),
+    ("fa", include_str!("../locales/fa.json")),
+    ("he", include_str!("../locales/he.json")),
 ];
 
 /// Marks English that a `tr` call translates elsewhere, where a call can't go (a `const`), so the
@@ -180,6 +185,8 @@ mod tests {
         assert_eq!(resolve("PT-br"), "pt-BR");
         assert_eq!(resolve("es-419"), "es");
         assert_eq!(resolve("bn-BD"), "bn");
+        assert_eq!(resolve("zh-CN"), "zh-Hans");
+        assert_eq!(resolve("fa-IR"), "fa");
         assert_eq!(resolve("ja-JP"), "en");
         assert_eq!(resolve(""), "en");
     }

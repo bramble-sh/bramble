@@ -3057,7 +3057,11 @@ msgid "Filter by type"
 msgstr "유형별 필터"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
+msgid "Fingerprint"
+msgstr "지문"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgctxt "biometric unlock"
 msgid "Fingerprint"
 msgstr "지문"
 
@@ -3784,7 +3788,6 @@ msgstr "전구"
 msgid "Limit the key to this bucket and leave out delete."
 msgstr "키를 이 버킷으로 제한하고 삭제 권한은 제외하세요."
 
-#: packages/core/src/app/components/ui/notes-field.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -3793,6 +3796,11 @@ msgstr "연결"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgctxt "custom field type"
+msgid "Link"
+msgstr "링크"
+
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgctxt "formatting: insert a link"
 msgid "Link"
 msgstr "링크"
 

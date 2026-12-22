@@ -114,7 +114,7 @@ export function VaultOverview() {
 									<button
 										type="button"
 										onClick={() => void open(item.id)}
-										className="w-full flex items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted"
+										className="w-full flex items-center gap-3 rounded-lg px-2 py-2 text-start hover:bg-muted"
 									>
 										<EntryTile
 											name={item.name}

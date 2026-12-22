@@ -84,7 +84,7 @@ function block(b: Block, id: string): ReactNode {
 		}
 		case "quote":
 			return (
-				<blockquote className="whitespace-pre-wrap border-l-2 border-border pl-3 text-muted-foreground">
+				<blockquote className="whitespace-pre-wrap border-s-2 border-border ps-3 text-muted-foreground">
 					{lines(b.lines)}
 				</blockquote>
 			);
@@ -100,7 +100,7 @@ function block(b: Block, id: string): ReactNode {
 			return (
 				<ul className="space-y-1">
 					{each(b.items, (item, k) => (
-						<li className="flex gap-2" style={{ paddingLeft: `${item.indent * 1.25}rem` }}>
+						<li className="flex gap-2" style={{ paddingInlineStart: `${item.indent * 1.25}rem` }}>
 							{marker(item, `${id}-${k}`)}
 							<span id={`${id}-${k}`} className="min-w-0 flex-1 whitespace-pre-wrap">
 								{inline(item.c)}

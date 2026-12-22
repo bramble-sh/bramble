@@ -92,7 +92,7 @@ export function DropdownMenu({
 					className={cn(
 						"absolute min-w-44 rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50",
 						side,
-						align === "right" ? "right-0" : "left-0",
+						align === "right" ? "inset-e-0" : "inset-s-0",
 						panelClassName,
 					)}
 				>
@@ -138,14 +138,14 @@ export function DropdownMenuItem({
 				onSelect();
 			}}
 			className={cn(
-				"w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left transition-colors rounded-lg disabled:opacity-50 disabled:cursor-not-allowed focus-visible:-outline-offset-2",
+				"w-full flex items-center gap-2.5 px-3 py-2 text-sm text-start transition-colors rounded-lg disabled:opacity-50 disabled:cursor-not-allowed focus-visible:-outline-offset-2",
 				destructive ? "text-destructive hover:bg-destructive/5" : "hover:bg-muted",
 				className,
 			)}
 		>
 			{icon}
 			{children}
-			{current && <Check className="ml-auto w-4 h-4 text-foreground" aria-hidden="true" />}
+			{current && <Check className="ms-auto w-4 h-4 text-foreground" aria-hidden="true" />}
 		</button>
 	);
 }

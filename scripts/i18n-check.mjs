@@ -24,6 +24,9 @@ import {
 	CLI_LOCALES_DIR,
 	FASTLANE_DIR,
 	LOCALES,
+	APP_STORE_LOCALES,
+	chromeDir,
+	fdroidDir,
 	PO_CATALOGS,
 	RELEASE_NOTES_DIR,
 	SUBSCRIPTIONS_DIR,
@@ -124,8 +127,8 @@ for (const path of XCSTRINGS.filter((p) => existsSync(p))) {
 const chromeSrc = join(CHROME_LOCALES_DIR, "en", "messages.json");
 if (existsSync(chromeSrc)) {
 	const want = Object.keys(JSON.parse(readFileSync(chromeSrc, "utf8")));
-	for (const { code } of LOCALES) {
-		const chromeCode = code.replace("-", "_");
+	for (const locale of LOCALES) {
+		const chromeCode = chromeDir(locale);
 		const path = join(CHROME_LOCALES_DIR, chromeCode, "messages.json");
 		if (!existsSync(path)) {
 			note(`chrome-locales[${chromeCode}]: messages.json missing (run pnpm i18n:native)`);
@@ -199,7 +202,7 @@ const LIMITS = { "keywords.txt": 100, "subtitle.txt": 30, "promotional_text.txt"
 const srcDir = join(FASTLANE_DIR, "en-US");
 if (existsSync(srcDir)) {
 	const files = readdirSync(srcDir).filter((f) => f.endsWith(".txt"));
-	for (const { appStore } of [...LOCALES, ...APP_STORE_MIRRORS]) {
+	for (const { appStore } of [...APP_STORE_LOCALES, ...APP_STORE_MIRRORS]) {
 		const dir = join(FASTLANE_DIR, appStore);
 		for (const f of files) {
 			const path = join(dir, f);
@@ -223,7 +226,7 @@ if (existsSync(srcDir)) {
 
 // --- Android fastlane (store listing): each locale has the copy, within caps ---
 const ANDROID_STORE_LIMITS = { "title.txt": 30, "short_description.txt": 80, "full_description.txt": 4000 };
-for (const { appStore } of [{ appStore: "en-US" }, ...LOCALES]) {
+for (const appStore of ["en-US", ...LOCALES.map(fdroidDir)]) {
 	const dir = join(ANDROID_FASTLANE_DIR, appStore);
 	for (const [f, limit] of Object.entries(ANDROID_STORE_LIMITS)) {
 		const path = join(dir, f);
@@ -239,7 +242,7 @@ for (const { appStore } of [{ appStore: "en-US" }, ...LOCALES]) {
 // --- App Store subscriptions: each locale has en-US's files, within caps (mirrors upload their source's) ---
 const subsSource = join(SUBSCRIPTIONS_DIR, "en-US");
 for (const f of existsSync(subsSource) ? readdirSync(subsSource).filter((f) => f.endsWith(".txt")) : []) {
-	for (const { appStore } of [{ appStore: "en-US" }, ...LOCALES]) {
+	for (const { appStore } of [{ appStore: "en-US" }, ...APP_STORE_LOCALES]) {
 		const path = join(SUBSCRIPTIONS_DIR, appStore, f);
 		if (!existsSync(path)) {
 			note(`subscriptions[${appStore}]: missing ${f} (run pnpm i18n:native)`);

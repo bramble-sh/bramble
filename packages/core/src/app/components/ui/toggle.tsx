@@ -34,8 +34,8 @@ export function Toggle({ checked, onChange, label, disabled = false }: TogglePro
 				className={cn(
 					"absolute top-1/2 -translate-y-1/2 rounded-full transition-all duration-150 forced-colors:forced-color-adjust-none",
 					checked
-						? "left-[20px] size-[24px] bg-white shadow-sm dark:left-[22px] dark:size-[20px] dark:bg-background dark:shadow-none forced-colors:bg-[HighlightText]"
-						: "left-[6px] size-[16px] bg-muted-foreground forced-colors:bg-[ButtonText]",
+						? "inset-s-[20px] size-[24px] bg-white shadow-sm dark:inset-s-[22px] dark:size-[20px] dark:bg-background dark:shadow-none forced-colors:bg-[HighlightText]"
+						: "inset-s-[6px] size-[16px] bg-muted-foreground forced-colors:bg-[ButtonText]",
 				)}
 			/>
 		</button>

@@ -3221,7 +3221,11 @@ msgid "Filter by type"
 msgstr "ধরন অনুযায়ী ফিল্টার করুন"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
+msgid "Fingerprint"
+msgstr "ফিঙ্গারপ্রিন্ট"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgctxt "biometric unlock"
 msgid "Fingerprint"
 msgstr "ফিঙ্গারপ্রিন্ট"
 
@@ -3993,7 +3997,6 @@ msgstr "বাল্ব"
 msgid "Limit the key to this bucket and leave out delete."
 msgstr "কী-টি এই বাকেটে সীমাবদ্ধ রাখুন এবং মুছে ফেলার অনুমতি বাদ দিন।"
 
-#: packages/core/src/app/components/ui/notes-field.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -4002,6 +4005,11 @@ msgstr "লিংক করুন"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgctxt "custom field type"
+msgid "Link"
+msgstr "লিংক"
+
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgctxt "formatting: insert a link"
 msgid "Link"
 msgstr "লিংক"
 

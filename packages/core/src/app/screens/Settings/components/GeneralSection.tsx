@@ -436,7 +436,7 @@ export function GeneralSection() {
 								label={t`Toggle Bramble passkey provider`}
 							/>
 							{passkeyProviderError && (
-								<span className="text-xs text-destructive text-right">{passkeyProviderError}</span>
+								<span className="text-xs text-destructive text-end">{passkeyProviderError}</span>
 							)}
 						</div>
 					</Row>
@@ -475,7 +475,7 @@ export function GeneralSection() {
 								label={t`Toggle start at login`}
 							/>
 							{autostart.error && (
-								<span className="text-xs text-destructive text-right">{autostart.error}</span>
+								<span className="text-xs text-destructive text-end">{autostart.error}</span>
 							)}
 						</div>
 					</Row>

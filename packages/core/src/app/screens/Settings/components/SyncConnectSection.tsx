@@ -1169,7 +1169,7 @@ export function SyncConnectSection() {
 														variant="ghost"
 														size="none"
 														onClick={() => void copyShortCode(shortCode)}
-														className="ml-1 justify-self-start p-1.5"
+														className="ms-1 justify-self-start p-1.5"
 														aria-label={t`Copy short code`}
 													>
 														{shortCopied ? (
@@ -1316,7 +1316,7 @@ export function SyncConnectSection() {
 						<div
 							ref={logRef}
 							data-selectable
-							className="max-h-40 overflow-y-auto rounded-lg border border-border bg-background/50 p-2 pr-9 text-xs font-mono space-y-0.5"
+							className="max-h-40 overflow-y-auto rounded-lg border border-border bg-background/50 p-2 pe-9 text-xs font-mono space-y-0.5"
 						>
 							{log.map((line, i) => (
 								// biome-ignore lint/suspicious/noArrayIndexKey: append-only status log
@@ -1330,7 +1330,7 @@ export function SyncConnectSection() {
 							variant="ghost"
 							size="none"
 							onClick={copyLog}
-							className="absolute top-1 right-1 p-1.5 rounded-md"
+							className="absolute top-1 inset-e-1 p-1.5 rounded-md"
 							aria-label={t`Copy log`}
 						>
 							{logCopied ? (

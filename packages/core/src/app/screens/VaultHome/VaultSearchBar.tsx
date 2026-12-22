@@ -119,7 +119,7 @@ function SelectPill<T extends string>({
 			className={`relative flex items-center gap-1 rounded-md py-1 text-xs font-medium text-tint-ink transition-opacity hover:opacity-80 focus-within:outline-2 focus-within:outline-ring ${className}`}
 		>
 			<Icon className="w-3.5 h-3.5 shrink-0" />
-			<span className="truncate whitespace-nowrap text-left">{current}</span>
+			<span className="truncate whitespace-nowrap text-start">{current}</span>
 			<ChevronDown className="w-3.5 h-3.5 shrink-0" />
 			<select
 				value={value}
@@ -323,7 +323,7 @@ export function VaultSearchBar({
 							id={menuId}
 							role="listbox"
 							aria-label={t`Matching tags`}
-							className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15"
+							className="absolute inset-s-0 inset-e-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15"
 						>
 							{/* Capped and scrolled on the inner element so the panel keeps its
 							    rounded corners while the list clips. */}
@@ -338,7 +338,7 @@ export function VaultSearchBar({
 										role="option"
 										onClick={() => pick(tag)}
 										onKeyDown={(e) => onItemKeyDown(e, index)}
-										className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:-outline-offset-2"
+										className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:-outline-offset-2"
 									>
 										<Tag className="w-3 h-3 shrink-0 text-muted-foreground" />
 										{tag}

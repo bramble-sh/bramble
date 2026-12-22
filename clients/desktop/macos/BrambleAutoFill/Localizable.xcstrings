@@ -51,6 +51,36 @@
             "state": "translated",
             "value": "সকল আইটেম"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все записи"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جميع العناصر"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "همه موارد"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有条目"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כל הפריטים"
+          }
         }
       }
     },
@@ -97,6 +127,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "এই ভল্টের জন্য Apple Watch সেট আপ করা হয়নি। আপনার মাস্টার পাসওয়ার্ড ব্যবহার করুন।"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Watch не настроен для этого хранилища. Используйте мастер-пароль."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم إعداد Apple Watch لهذه الخزنة. استخدم كلمة المرور الرئيسية."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Watch برای این گاوصندوق تنظیم نشده است. از رمز عبور اصلی خود استفاده کنید."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Watch 尚未设置此保险库。请使用主密码。"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Watch לא מוגדרת עבור הכספת הזו. יש להשתמש בסיסמה הראשית."
           }
         }
       }
@@ -151,6 +211,36 @@
             "state": "translated",
             "value": "Bramble-এ এই সাইটের জন্য কোনো পাসকি নেই।"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У Bramble нет ключа доступа для этого сайта."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يحتوي Bramble على مفتاح مرور لهذا الموقع."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bramble هیچ کلید عبوری برای این سایت ندارد."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bramble 没有此网站的通行密钥。"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ל-Bramble אין מפתח גישה לאתר הזה."
+          }
         }
       }
     },
@@ -203,6 +293,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "বাতিল করুন"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отмена"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انصراف"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ביטול"
           }
         }
       }
@@ -257,6 +377,36 @@
             "state": "translated",
             "value": "একটি পাসকি নির্বাচন করুন"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать ключ доступа"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار مفتاح مرور"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتخاب کلید عبور"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择通行密钥"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בחירת מפתח גישה"
+          }
         }
       }
     },
@@ -303,6 +453,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escolher um cofre"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать хранилище"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار خزنة"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتخاب گاوصندوق"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择保险库"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בחירת כספת"
           }
         }
       }
@@ -351,6 +531,36 @@
             "state": "translated",
             "value": "অনুসন্ধান সাফ করুন"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить поиск"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسح البحث"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاک کردن جستجو"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除搜索"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ניקוי החיפוש"
+          }
         }
       }
     },
@@ -397,6 +607,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "আপনার মাস্টার পাসওয়ার্ড লিখুন"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите мастер-пароль"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أدخل كلمة المرور الرئيسية"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمز عبور اصلی خود را وارد کنید"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入主密码"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש להזין את הסיסמה הראשית"
           }
         }
       }
@@ -451,6 +691,36 @@
             "state": "translated",
             "value": "%@-এর জন্য"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لـ %@"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于 %@"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "עבור %@"
+          }
         }
       }
     },
@@ -497,6 +767,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "পাসওয়ার্ড লুকান"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть пароль"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إخفاء كلمة المرور"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پنهان کردن رمز عبور"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏密码"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הסתרת סיסמה"
           }
         }
       }
@@ -551,6 +851,36 @@
             "state": "translated",
             "value": "মাস্টার পাসওয়ার্ড সঠিক নয়"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверный мастер-пароль"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كلمة المرور الرئيسية غير صحيحة"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمز عبور اصلی نادرست است"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主密码不正确"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "סיסמה ראשית שגויה"
+          }
         }
       }
     },
@@ -603,6 +933,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "আইটেম (%lld)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записи (%lld)"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العناصر (%lld)"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "موارد (%lld)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "条目（%lld）"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פריטים (%lld)"
           }
         }
       }
@@ -657,6 +1017,36 @@
             "state": "translated",
             "value": "মাস্টার পাসওয়ার্ড"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мастер-пароль"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كلمة المرور الرئيسية"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمز عبور اصلی"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主密码"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "סיסמה ראשית"
+          }
         }
       }
     },
@@ -710,6 +1100,36 @@
             "state": "translated",
             "value": "মিলসমূহ"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Совпадения"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النتائج المطابقة"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مطابقت‌ها"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匹配结果"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "תוצאות תואמות"
+          }
         }
       }
     },
@@ -757,6 +1177,36 @@
             "state": "translated",
             "value": "%@-এর সাথে মিলে যাওয়া কোনো লগইন নেই"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет логинов, соответствующих %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد بيانات تسجيل دخول مطابقة لـ %@"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اطلاعات ورود منطبق با %@ یافت نشد"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有与 %@ 匹配的登录信息"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אין פרטי כניסה תואמים ל-%@"
+          }
         }
       }
     },
@@ -803,6 +1253,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "এখনও কোনো লগইন সংরক্ষণ করা হয়নি। Bramble-এ একটি যোগ করুন।"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Логины ещё не сохранены. Добавьте логин в Bramble."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد بيانات تسجيل دخول محفوظة بعد. أضف واحدة في Bramble."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنوز اطلاعات ورودی ذخیره نشده است. یکی را در Bramble اضافه کنید."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未保存任何登录信息。请在 Bramble 中添加。"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אין עדיין פרטי כניסה שמורים. אפשר להוסיף כזה ב-Bramble."
           }
         }
       }
@@ -857,6 +1337,36 @@
             "state": "translated",
             "value": "%@-এর জন্য কোনো মিল নেই"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет совпадений по запросу %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد نتائج مطابقة لـ %@"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مطابقتی برای %@ یافت نشد"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有与 %@ 匹配的结果"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אין תוצאות תואמות עבור %@"
+          }
         }
       }
     },
@@ -909,6 +1419,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "কোনো পাসকি পাওয়া যায়নি"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ доступа не найден"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد مفتاح مرور"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کلید عبوری یافت نشد"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到通行密钥"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "לא נמצא מפתח גישה"
           }
         }
       }
@@ -963,6 +1503,36 @@
             "state": "translated",
             "value": "ঠিক আছে"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ОК"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حسنًا"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تأیید"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "好"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אישור"
+          }
         }
       }
     },
@@ -1009,6 +1579,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "প্রথমে Bramble খুলুন"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала откройте Bramble"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح Bramble أولًا"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابتدا Bramble را باز کنید"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先打开 Bramble"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש לפתוח את Bramble תחילה"
           }
         }
       }
@@ -1057,6 +1657,36 @@
             "state": "translated",
             "value": "ফলাফল (%lld)"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Результаты (%lld)"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النتائج (%lld)"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نتایج (%lld)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结果（%lld）"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "תוצאות (%lld)"
+          }
         }
       }
     },
@@ -1103,6 +1733,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "লগইন অনুসন্ধান করুন"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск логинов"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث في بيانات تسجيل الدخول"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جستجوی اطلاعات ورود"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索登录信息"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "חיפוש פרטי כניסה"
           }
         }
       }
@@ -1157,6 +1817,36 @@
             "state": "translated",
             "value": "সকল আইটেম দেখান (আরও %lld)"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать все записи (ещё %lld)"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض جميع العناصر (%lld أخرى)"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نمایش همه موارد (%lld مورد دیگر)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示所有条目（还有 %lld 个）"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הצגת כל הפריטים (ועוד %lld)"
+          }
         }
       }
     },
@@ -1203,6 +1893,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "পাসওয়ার্ড দেখান"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать пароль"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار كلمة المرور"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نمایش رمز عبور"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示密码"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הצגת סיסמה"
           }
         }
       }
@@ -1251,6 +1971,36 @@
             "state": "translated",
             "value": "এই ভল্টে কোনো মাস্টার পাসওয়ার্ড নেই। Apple Watch ব্যবহার করুন।"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У этого хранилища нет мастер-пароля. Используйте Apple Watch."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذه الخزنة ليس بها كلمة مرور رئيسية. استخدم Apple Watch."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این گاوصندوق رمز عبور اصلی ندارد. از Apple Watch استفاده کنید."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此保险库没有主密码。请使用 Apple Watch。"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אין לכספת זו סיסמה ראשית. יש להשתמש ב-Apple Watch."
+          }
         }
       }
     },
@@ -1297,6 +2047,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "এই ভল্টে কোনো মাস্টার পাসওয়ার্ড নেই। Touch ID ব্যবহার করুন।"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У этого хранилища нет мастер-пароля. Используйте Touch ID."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذه الخزنة ليس بها كلمة مرور رئيسية. استخدم Touch ID."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این گاوصندوق رمز عبور اصلی ندارد. از Touch ID استفاده کنید."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此保险库没有主密码。请使用 Touch ID。"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אין לכספת זו סיסמה ראשית. יש להשתמש ב-Touch ID."
           }
         }
       }
@@ -1345,6 +2125,36 @@
             "state": "translated",
             "value": "এই ভল্টের জন্য Touch ID সেট আপ করা হয়নি। আপনার মাস্টার পাসওয়ার্ড ব্যবহার করুন।"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID не настроен для этого хранилища. Используйте мастер-пароль."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم إعداد Touch ID لهذه الخزنة. استخدم كلمة المرور الرئيسية."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID برای این گاوصندوق تنظیم نشده است. از رمز عبور اصلی خود استفاده کنید."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此保险库尚未设置 Touch ID。请使用您的主密码。"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID לא מוגדר עבור כספת זו. יש להשתמש בסיסמה הראשית."
+          }
         }
       }
     },
@@ -1391,6 +2201,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "আবার Apple Watch চেষ্টা করুন"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить с Apple Watch"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة المحاولة باستخدام Apple Watch"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تلاش مجدد با Apple Watch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再试一次 Apple Watch"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "לנסות שוב עם Apple Watch"
           }
         }
       }
@@ -1439,6 +2279,36 @@
             "state": "translated",
             "value": "আবার Touch ID চেষ্টা করুন"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить с Touch ID"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة المحاولة باستخدام Touch ID"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تلاش مجدد با Touch ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再试一次 Touch ID"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "לנסות שוב עם Touch ID"
+          }
         }
       }
     },
@@ -1485,6 +2355,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "আনলক করুন"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разблокировать"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "باز کردن قفل"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פתיחה"
           }
         }
       }
@@ -1533,6 +2433,36 @@
             "state": "translated",
             "value": "একবার Bramble Desktop আনলক করুন, যাতে AutoFill-এ আপনার ভল্ট থাকে।"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Один раз разблокируйте Bramble Desktop, чтобы AutoFill получил доступ к вашему хранилищу."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح قفل Bramble Desktop مرة واحدة لتتمكن التعبئة التلقائية من الوصول إلى خزنتك."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یک‌بار Bramble Desktop را باز کنید تا تکمیل خودکار به گاوصندوق شما دسترسی داشته باشد."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只需解锁一次 Bramble 桌面应用，自动填充即可访问您的保险库。"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש לפתוח את Bramble Desktop פעם אחת כדי שהמילוי האוטומטי יוכל לגשת לכספת."
+          }
         }
       }
     },
@@ -1579,6 +2509,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desbloqueie uma vez no Bramble o cofre que contém isto para que o AutoFill o tenha."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Один раз разблокируйте в Bramble хранилище, в котором хранится это, чтобы AutoFill получил к нему доступ."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح مرة واحدة في Bramble الخزنة التي تحتوي على هذا، لتتمكن التعبئة التلقائية من الوصول إليه."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یک‌بار گاوصندوقی را که این مورد در آن است در Bramble باز کنید تا تکمیل خودکار به آن دسترسی داشته باشد."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只需在 Bramble 中解锁一次存有此项的保险库，自动填充即可使用它。"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש לפתוח פעם אחת ב-Bramble את הכספת שמכילה את הפריט הזה, כדי שהמילוי האוטומטי יוכל לגשת אליו."
           }
         }
       }
@@ -1627,6 +2587,36 @@
             "state": "translated",
             "value": "Apple Watch দিয়ে আনলক করুন"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разблокировать с Apple Watch"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح باستخدام Apple Watch"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "باز کردن با Apple Watch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Apple Watch 解锁"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פתיחה עם Apple Watch"
+          }
         }
       }
     },
@@ -1673,6 +2663,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Touch ID দিয়ে আনলক করুন"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разблокировать с Touch ID"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح باستخدام Touch ID"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "باز کردن با Touch ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Touch ID 解锁"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פתיחה עם Touch ID"
           }
         }
       }
@@ -1721,6 +2741,36 @@
             "state": "translated",
             "value": "Cofre sem nome"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранилище без названия"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خزنة بدون اسم"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "گاوصندوق بدون نام"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名保险库"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כספת ללא שם"
+          }
         }
       }
     },
@@ -1768,6 +2818,36 @@
             "state": "translated",
             "value": "Apple Watch ব্যবহার করুন"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать Apple Watch"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام Apple Watch"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استفاده از Apple Watch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Apple Watch"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שימוש ב-Apple Watch"
+          }
         }
       }
     },
@@ -1814,6 +2894,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Touch ID ব্যবহার করুন"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать Touch ID"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام Touch ID"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استفاده از Touch ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Touch ID"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שימוש ב-Touch ID"
           }
         }
       }
@@ -1868,6 +2978,36 @@
             "state": "translated",
             "value": "পাসকি ব্যবহার করুন"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать ключ доступа"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام مفتاح مرور"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استفاده از کلید عبور"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用通行密钥"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שימוש במפתח גישה"
+          }
         }
       }
     },
@@ -1915,6 +3055,36 @@
             "state": "translated",
             "value": "মাস্টার পাসওয়ার্ড ব্যবহার করুন"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать мастер-пароль"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام كلمة المرور الرئيسية"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استفاده از رمز عبور اصلی"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用主密码"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שימוש בסיסמה ראשית"
+          }
         }
       }
     },
@@ -1961,6 +3131,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bramble আনলক করুন"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "разблокировать Bramble"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح Bramble"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "باز کردن Bramble"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁 Bramble"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פתיחת Bramble"
           }
         }
       }

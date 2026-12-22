@@ -104,7 +104,7 @@ export function PasswordGenerator({
 			</Segmented>
 
 			<div>
-				<div className="flex items-center gap-1 rounded-xl bg-muted pl-3.5 pr-1.5 py-1.5">
+				<div className="flex items-center gap-1 rounded-xl bg-muted ps-3.5 pe-1.5 py-1.5">
 					<div className="flex-1 min-w-0 py-1">
 						<SecretText value={value} />
 					</div>

@@ -40,7 +40,7 @@ export const SecretArea = forwardRef<HTMLTextAreaElement, SecretAreaProps>(funct
 					aria-invalid={invalid || undefined}
 					className={cn(
 						"peer relative block w-full appearance-none bg-transparent",
-						"px-3.5 pt-[1.1rem] pb-2.5 pr-10 text-sm text-foreground font-mono resize-none",
+						"px-3.5 pt-[1.1rem] pb-2.5 pe-10 text-sm text-foreground font-mono resize-none",
 						"placeholder-transparent outline-none",
 						"disabled:opacity-50 disabled:cursor-not-allowed",
 						// Mask characters while hidden, editable unlike type=password.
@@ -51,7 +51,7 @@ export const SecretArea = forwardRef<HTMLTextAreaElement, SecretAreaProps>(funct
 				/>
 				<FieldAction
 					onClick={() => setRevealed((v) => !v)}
-					className="absolute right-2 top-2 z-10"
+					className="absolute inset-e-2 top-2 z-10"
 					aria-label={revealed ? t`Hide value` : t`Show value`}
 				>
 					{revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -60,7 +60,7 @@ export const SecretArea = forwardRef<HTMLTextAreaElement, SecretAreaProps>(funct
 				<label
 					htmlFor={id}
 					className={cn(
-						"pointer-events-none absolute left-3.5 top-[1.1rem] origin-[0]",
+						"pointer-events-none absolute inset-s-3.5 top-[1.1rem] origin-left rtl:origin-right",
 						"whitespace-nowrap truncate max-w-[calc(100%_-_28px)] peer-focus:max-w-[calc((100%_-_28px)/0.72)] peer-[:not(:placeholder-shown)]:max-w-[calc((100%_-_28px)/0.72)]",
 						"text-sm text-muted-foreground transition-all duration-150",
 						"peer-focus:top-[0.25rem] peer-focus:scale-[0.72]",

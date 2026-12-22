@@ -1,0 +1,1339 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-21 18:31-0500\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ru\n"
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Plural-Forms: \n"
+
+#: clients/cli/src/commands/entries.ts
+msgid "--password or --generate"
+msgstr "--password или --generate"
+
+#: clients/cli/src/commands/sync.ts
+msgid "\"{address}\" isn't a relay address."
+msgstr "«{address}» не является адресом ретранслятора."
+
+#: clients/cli/src/commands/entries.ts
+msgid "\"{typed}\" isn't field=value."
+msgstr "«{typed}» не в формате field=value."
+
+#: clients/cli/src/commands/config.ts
+msgid "{about} ({range})"
+msgstr "{about} ({range})"
+
+#: clients/cli/src/commands/import.ts
+msgid "{added, plural, one {Imported # entry into {vaultName} ({kinds}), tagged {importTag}.} other {Imported # entries into {vaultName} ({kinds}), tagged {importTag}.}}"
+msgstr "{added, plural, one {Импортирована # запись в {vaultName} ({kinds}) с тегом {importTag}.} few {Импортированы # записи в {vaultName} ({kinds}) с тегом {importTag}.} many {Импортировано # записей в {vaultName} ({kinds}) с тегом {importTag}.} other {Импортировано # записей в {vaultName} ({kinds}) с тегом {importTag}.}}"
+
+#: clients/cli/src/commands/import.ts
+msgid "{already, plural, one {# was already there.} other {# were already there.}}"
+msgstr "{already, plural, one {# запись уже была в хранилище.} few {# записи уже были в хранилище.} many {# записей уже было в хранилище.} other {# записей уже было в хранилище.}}"
+
+#: clients/cli/src/commands/import.ts
+msgid "{attachments, plural, one {# attachment wasn't kept: the command-line app doesn't store attachments yet. Import the file in the desktop app to keep it.} other {# attachments weren't kept: the command-line app doesn't store attachments yet. Import the file in the desktop app to keep them.}}"
+msgstr "{attachments, plural, one {# вложение не сохранено: приложение командной строки пока не хранит вложения. Импортируйте файл в настольном приложении, чтобы сохранить его.} few {# вложения не сохранены: приложение командной строки пока не хранит вложения. Импортируйте файл в настольном приложении, чтобы сохранить их.} many {# вложений не сохранено: приложение командной строки пока не хранит вложения. Импортируйте файл в настольном приложении, чтобы сохранить их.} other {# вложений не сохранено: приложение командной строки пока не хранит вложения. Импортируйте файл в настольном приложении, чтобы сохранить их.}}"
+
+#: clients/cli/src/entries.ts
+msgid "{code}  ({secondsLeft} s left)"
+msgstr "{code}  (осталось {secondsLeft} с)"
+
+#: clients/cli/src/commands/export.ts
+msgid "{count, plural, one {Exported # entry from {vaultName} to {file}. Anyone with the file and its password can read it: keep it safe, and delete it once you're done.} other {Exported # entries from {vaultName} to {file}. Anyone with the file and its password can read all of them: keep it safe, and delete it once you're done.}}"
+msgstr "{count, plural, one {Экспортирована # запись из {vaultName} в {file}. Любой, у кого есть файл и его пароль, может её прочитать: храните файл в безопасности и удалите его, когда закончите.} few {Экспортированы # записи из {vaultName} в {file}. Любой, у кого есть файл и его пароль, может прочитать их все: храните файл в безопасности и удалите его, когда закончите.} many {Экспортировано # записей из {vaultName} в {file}. Любой, у кого есть файл и его пароль, может прочитать их все: храните файл в безопасности и удалите его, когда закончите.} other {Экспортировано # записей из {vaultName} в {file}. Любой, у кого есть файл и его пароль, может прочитать их все: храните файл в безопасности и удалите его, когда закончите.}}"
+
+#. Followed by a line of symbols (emoji with their names) and the same as digits, which the user compares with the other device's screen
+#: clients/cli/src/commands/sync.ts
+msgid "{deviceName} is asking to join. It shows:"
+msgstr "{deviceName} просит присоединиться. На его экране:"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{entries, plural, one {# entry} other {# entries}}"
+msgstr "{entries, plural, one {# запись} few {# записи} many {# записей} other {# записей}}"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{entries, plural, one {Created {lastName} with # entry, tagged {importTag}. It's selected and unlocked.} other {Created {lastName} with # entries, tagged {importTag}. It's selected and unlocked.}}"
+msgstr "{entries, plural, one {Создано {lastName} с # записью, с тегом {importTag}. Оно выбрано и разблокировано.} few {Создано {lastName} с # записями, с тегом {importTag}. Оно выбрано и разблокировано.} many {Создано {lastName} с # записями, с тегом {importTag}. Оно выбрано и разблокировано.} other {Создано {lastName} с # записью, с тегом {importTag}. Оно выбрано и разблокировано.}}"
+
+#: clients/cli/src/entries.ts
+msgid "{entryName} has no 2FA code."
+msgstr "{entryName}: нет кода 2FA."
+
+#: clients/cli/src/entries.ts
+msgid "{entryName} has no field \"{field}\"."
+msgstr "{entryName}: нет поля «{field}»."
+
+#: clients/cli/src/entries.ts
+msgid "{entryName} has no notes."
+msgstr "{entryName}: нет заметок."
+
+#: clients/cli/src/entries.ts
+msgid "{entryName} has no password."
+msgstr "{entryName}: нет пароля."
+
+#: clients/cli/src/entries.ts
+msgid "{entryName} has no username."
+msgstr "{entryName}: нет имени пользователя."
+
+#: clients/cli/src/entries.ts
+msgid "{entryName} has no website."
+msgstr "{entryName}: нет сайта."
+
+#: clients/cli/src/commands/entries.ts
+msgid "{field} (hidden)"
+msgstr "{field} (скрыто)"
+
+#: clients/cli/src/commands/export.ts
+msgid "{file} already exists. Replace it?"
+msgstr "{file} уже существует. Заменить его?"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "{lastName} is selected and unlocked."
+msgstr "{lastName} выбрано и разблокировано."
+
+#: clients/cli/src/commands/sync.ts
+msgid "{left, plural, one {A wrong code was tried; # try left.} other {A wrong code was tried; # tries left.}}"
+msgstr "{left, plural, one {Введён неверный код; осталась # попытка.} few {Введён неверный код; осталось # попытки.} many {Введён неверный код; осталось # попыток.} other {Введён неверный код; осталось # попытки.}}"
+
+#: clients/cli/src/commands/import.ts
+msgid "{leftSimilar, plural, one {# entry looks like one already there and was left out; `--include-similar` adds it.} other {# entries look like ones already there and were left out; `--include-similar` adds them.}}"
+msgstr "{leftSimilar, plural, one {# запись похожа на уже имеющуюся и была пропущена; `--include-similar` добавит её.} few {# записи похожи на уже имеющиеся и были пропущены; `--include-similar` добавит их.} many {# записей похожи на уже имеющиеся и были пропущены; `--include-similar` добавит их.} other {# записей похожи на уже имеющиеся и были пропущены; `--include-similar` добавит их.}}"
+
+#: clients/cli/src/commands/import.ts
+msgid "{lookAlike, plural, one {# entry looks like one already in {vaultName}, in another app's shape. Add it too?} other {# entries look like ones already in {vaultName}, in another app's shape. Add them too?}}"
+msgstr "{lookAlike, plural, one {# запись похожа на уже имеющуюся в {vaultName}, но в формате другого приложения. Добавить её тоже?} few {# записи похожи на уже имеющиеся в {vaultName}, но в формате другого приложения. Добавить их тоже?} many {# записей похожи на уже имеющиеся в {vaultName}, но в формате другого приложения. Добавить их тоже?} other {# записей похожи на уже имеющиеся в {vaultName}, но в формате другого приложения. Добавить их тоже?}}"
+
+#: clients/cli/src/commands/config.ts
+msgid "{min} to {max}"
+msgstr "От {min} до {max}"
+
+#: clients/cli/src/commands/import.ts
+msgid "{n, plural, one {# card} other {# cards}}"
+msgstr "{n, plural, one {# карта} few {# карты} many {# карт} other {# карт}}"
+
+#: clients/cli/src/commands/import.ts
+msgid "{n, plural, one {# identity} other {# identities}}"
+msgstr "{n, plural, one {# профиль} few {# профиля} many {# профилей} other {# профиля}}"
+
+#: clients/cli/src/commands/import.ts
+msgid "{n, plural, one {# login} other {# logins}}"
+msgstr "{n, plural, one {# логин} few {# логина} many {# логинов} other {# логинов}}"
+
+#: clients/cli/src/commands/import.ts
+msgid "{n, plural, one {# note} other {# notes}}"
+msgstr "{n, plural, one {# заметка} few {# заметки} many {# заметок} other {# заметок}}"
+
+#: clients/cli/src/commands/import.ts
+msgid "{n, plural, one {# SSH key} other {# SSH keys}}"
+msgstr "{n, plural, one {# ключ SSH} few {# ключа SSH} many {# ключей SSH} other {# ключей SSH}}"
+
+#: clients/cli/src/commands/vaults.ts
+msgid "{notKept, plural, one {# attachment in the backup wasn't kept: the command-line app doesn't store attachments.} other {# attachments in the backup weren't kept: the command-line app doesn't store attachments.}}"
+msgstr "{notKept, plural, one {# вложение в резервной копии не сохранено: приложение командной строки не хранит вложения.} few {# вложения в резервной копии не сохранены: приложение командной строки не хранит вложения.} many {# вложений в резервной копии не сохранено: приложение командной строки не хранит вложения.} other {# вложений в резервной копии не сохранено: приложение командной строки не хранит вложения.}}"
+
+#: clients/cli/src/commands/sync.ts
+msgid "{others, plural, one {{vaultName} syncs with # other device while it's unlocked.} other {{vaultName} syncs with # other devices while it's unlocked.}}"
+msgstr "{others, plural, one {{vaultName} синхронизируется с # другим устройством, пока хранилище разблокировано.} few {{vaultName} синхронизируется с # другими устройствами, пока хранилище разблокировано.} many {{vaultName} синхронизируется с # другими устройствами, пока хранилище разблокировано.} other {{vaultName} синхронизируется с # другими устройствами, пока хранилище разблокировано.}}"
+
+#: clients/cli/src/ui.ts
+msgid "{question} needs a terminal to ask. Pass {flag} instead."
+msgstr "{question} нужно запрашивать в терминале. Вместо этого укажите {flag}."
+
+#: clients/cli/src/commands/config.ts
+msgid "{settingName} is {amount}."
+msgstr "{settingName} — {amount}."
+
+#: clients/cli/src/commands/import.ts
+msgid "{skipped, plural, one {This file held # item, but it didn't match a supported format.} other {This file held # items, but none matched a supported format.}}"
+msgstr "{skipped, plural, one {В этом файле была # запись, но она не соответствует поддерживаемому формату.} few {В этом файле было # записи, но ни одна не соответствует поддерживаемому формату.} many {В этом файле было # записей, но ни одна не соответствует поддерживаемому формату.} other {В этом файле было # записей, но ни одна не соответствует поддерживаемому формату.}}"
+
+#: clients/cli/src/commands/import.ts
+msgid "{unreadable, plural, one {# item in the file couldn't be opened.} other {# items in the file couldn't be opened.}}"
+msgstr "{unreadable, plural, one {# запись в файле не удалось открыть.} few {# записи в файле не удалось открыть.} many {# записей в файле не удалось открыть.} other {# записей в файле не удалось открыть.}}"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "{used} of {quota} used"
+msgstr "Использовано {used} из {quota}"
+
+#: clients/cli/src/commands/config.ts
+msgid "{value, plural, one {# minute} other {# minutes}}"
+msgstr "{value, plural, one {# минута} few {# минуты} many {# минут} other {# минут}}"
+
+#: clients/cli/src/commands/sync.ts
+msgid "{vaultName} doesn't sync with any device yet. Add one with `bramble pair --invite`."
+msgstr "{vaultName} пока не синхронизируется ни с одним устройством. Добавьте устройство командой `bramble pair --invite`."
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "{vaultName} doesn't use the mailbox."
+msgstr "{vaultName} не использует почтовый ящик."
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "{vaultName} doesn't use the mailbox. Start it with `bramble mailbox account`, or `bramble mailbox server URL` for a server of your own."
+msgstr "{vaultName} не использует почтовый ящик. Запустите его командой `bramble mailbox account` или `bramble mailbox server URL` для собственного сервера."
+
+#: clients/cli/src/commands/export.ts
+msgid "{vaultName} has attachments ({attachmentCount}), which the command-line app can't read yet, so an export from here would be missing them. Export it from the desktop app."
+msgstr "{vaultName} содержит вложения ({attachmentCount}), которые приложение командной строки пока не может прочитать, поэтому при экспорте отсюда они будут отсутствовать. Экспортируйте хранилище из настольного приложения."
+
+#: clients/cli/src/commands/vaults.ts
+msgid "{vaultName} is already unlocked."
+msgstr "{vaultName} уже разблокировано."
+
+#: clients/cli/src/commands/vaults.ts
+msgid "{vaultName} is locked."
+msgstr "{vaultName} заблокировано."
+
+#: clients/cli/src/commands/vaults.ts
+msgid "{vaultName} is selected."
+msgstr "{vaultName} выбрано."
+
+#: clients/cli/src/commands/vaults.ts
+msgid "{vaultName} is unlocked."
+msgstr "{vaultName} разблокировано."
+
+#: clients/cli/src/commands/sync.ts
+msgid "{vaultName} is up to date with your devices."
+msgstr "{vaultName} синхронизировано с вашими устройствами."
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "{vaultName} stopped using the mailbox on every device."
+msgstr "{vaultName} больше не использует почтовый ящик ни на одном устройстве."
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "{vaultName} syncs through the mailbox at {url}."
+msgstr "{vaultName} синхронизируется через почтовый ящик по адресу {url}."
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "{vaultName} syncs through the mailbox hosted by Bramble."
+msgstr "{vaultName} синхронизируется через почтовый ящик с хостингом Bramble."
+
+#: clients/cli/src/commands/entries.ts
+msgid "{vaultName}: {count, plural, one {# entry} other {# entries}}"
+msgstr "{vaultName}: {count, plural, one {# запись} few {# записи} many {# записей} other {# записи}}"
+
+#: clients/cli/src/commands/entries.ts
+msgid "{vaultName}: {count, plural, one {# match} other {# matches}}"
+msgstr "{vaultName}: {count, plural, one {# совпадение} few {# совпадения} many {# совпадений} other {# совпадения}}"
+
+#: clients/cli/src/entries.ts
+msgid "2FA code"
+msgstr "Код 2FA"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "A Bramble file makes a vault with `bramble vault create --backup-file {file}`."
+msgstr "Файл Bramble создаёт хранилище командой `bramble vault create --backup-file {file}`."
+
+#: clients/cli/src/commands/sync.ts
+msgid "A device"
+msgstr "Устройство"
+
+#: clients/cli/src/commands/export.ts
+msgid "A passkey on \"{entryName}\" is damaged and can't be written to a KeePass file. Nothing was exported."
+msgstr "Ключ доступа в «{entryName}» повреждён и его нельзя записать в файл KeePass. Ничего не экспортировано."
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "A token is at least 16 letters, digits, dashes or underscores"
+msgstr "Токен должен содержать не менее 16 букв, цифр, дефисов или подчёркиваний"
+
+#: clients/cli/src/commands/entries.ts
+msgid "a username and password"
+msgstr "имя пользователя и пароль"
+
+#: clients/cli/src/commands/pick.ts
+msgid "a vault's name"
+msgstr "название хранилища"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Access token, if your server uses one (Enter for none):"
+msgstr "Токен доступа, если он используется вашим сервером (нажмите Enter, чтобы оставить пустым):"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Account"
+msgstr "Аккаунт"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Account number:"
+msgstr "Номер аккаунта:"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Active until {date}"
+msgstr "Действительно до {date}"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Add an account number to start the mailbox"
+msgstr "Добавьте номер аккаунта, чтобы начать пользоваться почтовым ящиком"
+
+#: clients/cli/src/commands/sync.ts
+msgid "added {date}"
+msgstr "добавлено {date}"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Added {deviceName} to {vaultName}."
+msgstr "Устройство {deviceName} добавлено в {vaultName}."
+
+#: clients/cli/src/commands/entries.ts
+msgid "Added {entryName}."
+msgstr "Добавлена запись {entryName}."
+
+#: clients/cli/src/commands/entries.ts
+msgid "Added {entryName}. Its password was generated."
+msgstr "Добавлена запись {entryName}. Её пароль сгенерирован."
+
+#: clients/cli/src/commands/sync.ts
+msgid "Adding a device needs a terminal, to compare the symbols both devices show. Run `bramble pair --invite` in one."
+msgstr "Для добавления устройства нужен терминал, чтобы сравнить символы, которые показывают оба устройства. Запустите `bramble pair --invite` в терминале."
+
+#: clients/cli/src/commands/sync.ts
+msgid "Adding the device failed."
+msgstr "Не удалось добавить устройство."
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Aeroplane"
+msgstr "Самолёт"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "An account number is 25 digits"
+msgstr "Номер аккаунта состоит из 25 цифр"
+
+#: clients/cli/src/commands/pick.ts
+msgid "an entry's name"
+msgstr "имя записи"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Anchor"
+msgstr "Якорь"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Apple"
+msgstr "Яблоко"
+
+#: clients/cli/src/commands/index.ts
+msgid "Bad arguments for {commandName}: {issues}"
+msgstr "Недопустимые аргументы для {commandName}: {issues}"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Ball"
+msgstr "Мяч"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Banana"
+msgstr "Банан"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Bell"
+msgstr "Колокольчик"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Bicycle"
+msgstr "Велосипед"
+
+#: clients/cli/src/entries.ts
+msgid "Birthday"
+msgstr "День рождения"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Book"
+msgstr "Книга"
+
+#. A payment card's brand, such as Visa
+#: clients/cli/src/entries.ts
+msgid "Brand"
+msgstr "Бренд"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Butterfly"
+msgstr "Бабочка"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Cactus"
+msgstr "Кактус"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Cake"
+msgstr "Торт"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Can't reach the mailbox; trying again soon"
+msgstr "Не удаётся связаться с почтовым ящиком; скоро повторим попытку"
+
+#: clients/cli/src/entries.ts
+msgid "Cardholder"
+msgstr "Владелец карты"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Cat"
+msgstr "Кот"
+
+#: clients/cli/src/adapters/crypto.ts
+msgid "Changing the vault key isn't available in the command-line app."
+msgstr "Изменение ключа хранилища недоступно в приложении командной строки."
+
+#. Followed by a line of symbols (emoji with their names) and the same as digits, which the user compares with the other device's screen
+#: clients/cli/src/commands/sync.ts
+msgid "Check that your other device shows these, then approve there:"
+msgstr "Убедитесь, что на другом устройстве отображается то же, и подтвердите там:"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Clock"
+msgstr "Часы"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Cloud"
+msgstr "Облако"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Code from your other device:"
+msgstr "Код с другого устройства:"
+
+#: clients/cli/src/entries.ts
+msgid "Company"
+msgstr "Компания"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Connecting to your other device..."
+msgstr "Подключение к другому устройству..."
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Corn"
+msgstr "Кукуруза"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Created {vaultCount} vaults from the export, tagged {importTag}:"
+msgstr "Создано хранилищ из экспорта: {vaultCount}, с тегом {importTag}:"
+
+#: clients/cli/src/commands/vaults.ts
+msgid "Created {vaultName} from the backup. It's selected and unlocked."
+msgstr "Хранилище {vaultName} создано из резервной копии. Оно выбрано и разблокировано."
+
+#: clients/cli/src/commands/vaults.ts
+msgid "Created {vaultName}. It's selected and unlocked."
+msgstr "Создано хранилище {vaultName}. Оно выбрано и разблокировано."
+
+#: clients/cli/src/entries.ts
+msgid "CVV"
+msgstr "CVV"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Delete {entryName}?"
+msgstr "Удалить {entryName}?"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Deleted {entryName}."
+msgstr "Удалена запись {entryName}."
+
+#. Asks whether the symbols shown just above match the other device's
+#: clients/cli/src/commands/sync.ts
+msgid "Do these match the other device?"
+msgstr "Они совпадают с другим устройством?"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Dog"
+msgstr "Собака"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Elephant"
+msgstr "Слон"
+
+#: clients/cli/src/entries.ts
+msgid "Email"
+msgstr "Эл. почта"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Ended {date}"
+msgstr "Завершено {date}"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Enter just the server's address, like https://mailbox.example.com"
+msgstr "Введите только адрес сервера, например https://mailbox.example.com"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Every vault in the export was left out, so nothing was created."
+msgstr "Все хранилища в экспорте пропущены, поэтому ничего не создано."
+
+#: clients/cli/src/entries.ts
+msgid "Expiry"
+msgstr "Срок действия"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Field name:"
+msgstr "Название поля:"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Fire"
+msgstr "Огонь"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Fish"
+msgstr "Рыба"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Flag"
+msgstr "Флаг"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Flower"
+msgstr "Цветок"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Folder"
+msgstr "Папка"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Gift"
+msgstr "Подарок"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Glasses"
+msgstr "Очки"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Globe"
+msgstr "Глобус"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Guitar"
+msgstr "Гитара"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Hammer"
+msgstr "Молоток"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Hat"
+msgstr "Шляпа"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Headphones"
+msgstr "Наушники"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Heart"
+msgstr "Сердце"
+
+#. Shown in place of a secret field's value
+#: clients/cli/src/commands/entries.ts
+msgid "hidden"
+msgstr "скрыто"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Horse"
+msgstr "Лошадь"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Hosted by Bramble"
+msgstr "Хостинг: Bramble"
+
+#. The servers an SSH key is for
+#: clients/cli/src/entries.ts
+msgid "Hosts"
+msgstr "Хосты"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Hourglass"
+msgstr "Песочные часы"
+
+#: clients/cli/src/commands/config.ts
+msgid "How long an unlocked vault stays open with nothing asked of it"
+msgstr "Как долго разблокированное хранилище остаётся открытым без запросов"
+
+#: clients/cli/src/commands/config.ts
+msgid "idle-lock takes whole minutes from {min} to {max}."
+msgstr "idle-lock принимает целые минуты от {min} до {max}."
+
+#: clients/cli/src/session/session.ts
+msgid "Incorrect master password"
+msgstr "Неверный мастер-пароль"
+
+#: clients/cli/src/commands/context.ts
+msgid "Incorrect master password. Try again."
+msgstr "Неверный мастер-пароль. Повторите попытку."
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Key"
+msgstr "Ключ"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Last synced {when}."
+msgstr "Последняя синхронизация: {when}."
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Light bulb"
+msgstr "Лампочка"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Lion"
+msgstr "Лев"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Lock"
+msgstr "Замок"
+
+#: clients/cli/src/commands/vaults.ts
+msgid "Locked."
+msgstr "Заблокировано."
+
+#: clients/cli/src/commands/vaults.ts
+msgid "Locked. Selected: {vaultName}."
+msgstr "Заблокировано. Выбрано: {vaultName}."
+
+#: clients/cli/src/commands/entries.ts
+msgid "Login"
+msgstr "Логин"
+
+#: clients/cli/src/commands/entries.ts
+msgid "login or note"
+msgstr "логин или заметка"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Looking for your devices; {vaultName} keeps syncing while it's unlocked."
+msgstr "Поиск ваших устройств; {vaultName} продолжает синхронизироваться, пока хранилище разблокировано."
+
+#. A label: which mailbox the vault syncs through
+#: clients/cli/src/commands/mailbox.ts
+msgid "Mailbox"
+msgstr "Почтовый ящик"
+
+#. A line of `sync`'s output; {mailbox} is how the mailbox's last round went
+#: clients/cli/src/commands/sync.ts
+msgid "Mailbox: {mailbox}"
+msgstr "Почтовый ящик: {mailbox}"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Make a vault of {vaultName} ({entries})?"
+msgstr "Создать хранилище из {vaultName} ({entries})?"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Make a vault of each?"
+msgstr "Создать хранилище из каждого?"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Master password for {vaultName}, to add a device:"
+msgstr "Мастер-пароль {vaultName}, чтобы добавить устройство:"
+
+#: clients/cli/src/commands/export.ts
+msgid "Master password for {vaultName}, to export it:"
+msgstr "Мастер-пароль {vaultName}, чтобы экспортировать его:"
+
+#: clients/cli/src/commands/context.ts
+#: clients/cli/src/commands/vaults.ts
+msgid "Master password for {vaultName}:"
+msgstr "Мастер-пароль {vaultName}:"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Master password of the vault you're joining:"
+msgstr "Мастер-пароль хранилища, к которому вы присоединяетесь:"
+
+#: clients/cli/src/commands/vaults.ts
+msgid "Master password the backup was made with:"
+msgstr "Мастер-пароль, с которым создавалась резервная копия:"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Moon"
+msgstr "Луна"
+
+#: clients/cli/src/entries.ts
+msgid "More than one entry matches \"{query}\"; name it by id:\n"
+"{list}"
+msgstr "Запросу «{query}» соответствует несколько записей; укажите нужную по идентификатору:\n"
+"{list}"
+
+#: clients/cli/src/session/vaults.ts
+msgid "More than one vault matches \"{query}\"; name it by number:\n"
+"{list}"
+msgstr "Запросу «{query}» соответствует несколько хранилищ; укажите нужное по номеру:\n"
+"{list}"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Mushroom"
+msgstr "Гриб"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Name a change: `bramble edit <entry> --set field=value`."
+msgstr "Укажите изменение: `bramble edit <entry> --set field=value`."
+
+#: clients/cli/src/commands/pick.ts
+msgid "Name a vault, by number or name: `{commandLine}` (`bramble vaults` shows them)."
+msgstr "Укажите хранилище по номеру или названию: `{commandLine}` (список показывает `bramble vaults`)."
+
+#: clients/cli/src/commands/pick.ts
+msgid "Name an entry: `{commandLine}`."
+msgstr "Укажите запись: `{commandLine}`."
+
+#: clients/cli/src/commands/sync.ts
+msgid "Name the code: `bramble pair <code>`."
+msgstr "Укажите код: `bramble pair <code>`."
+
+#: clients/cli/src/commands/entries.ts
+msgid "Name the entry: `bramble add <login|note> <name>`."
+msgstr "Укажите запись: `bramble add <login|note> <name>`."
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Name the server: `bramble mailbox server URL`."
+msgstr "Укажите сервер: `bramble mailbox server URL`."
+
+#: clients/cli/src/commands/entries.ts
+msgid "Name what to search for: `bramble search <text>`."
+msgstr "Укажите, что искать: `bramble search <text>`."
+
+#: clients/cli/src/commands/entries.ts
+msgid "Name:"
+msgstr "Имя:"
+
+#: clients/cli/src/commands/entries.ts
+msgid "New {field}:"
+msgstr "Новое значение «{field}»:"
+
+#: clients/cli/src/commands/entries.ts
+msgid "New custom field"
+msgstr "Новое пользовательское поле"
+
+#: clients/cli/src/commands/context.ts
+msgid "New master password:"
+msgstr "Новый мастер-пароль:"
+
+#: clients/cli/src/commands/entries.ts
+msgid "New password (leave empty to generate one):"
+msgstr "Новый пароль (оставьте пустым, чтобы сгенерировать):"
+
+#: clients/cli/src/ui.ts
+msgid "No answer in time, so the command stopped and the vault is locked."
+msgstr "Время ответа истекло, поэтому команда остановлена, а хранилище заблокировано."
+
+#: clients/cli/src/commands/entries.ts
+msgid "No entries in {vaultName}."
+msgstr "В хранилище {vaultName} нет записей."
+
+#: clients/cli/src/commands/pick.ts
+msgid "No entries."
+msgstr "Нет записей."
+
+#: clients/cli/src/commands/pick.ts
+#: clients/cli/src/entries.ts
+msgid "No entry called \"{query}\"."
+msgstr "Нет записи с именем «{query}»."
+
+#: clients/cli/src/commands/import.ts
+msgid "No importable items were found in this file."
+msgstr "В этом файле не найдено элементов для импорта."
+
+#: clients/cli/src/commands/entries.ts
+msgid "No matches in {vaultName}."
+msgstr "В хранилище {vaultName} нет совпадений."
+
+#: clients/cli/src/session/vaults.ts
+msgid "No vault called \"{query}\" on this device."
+msgstr "На этом устройстве нет хранилища с названием «{query}»."
+
+#: clients/cli/src/sync/host.ts
+msgid "No vault to pair."
+msgstr "Нет хранилища для сопряжения."
+
+#: clients/cli/src/commands/vaults.ts
+msgid "No vaults on this device. Create one with `bramble vault create`."
+msgstr "На этом устройстве нет хранилищ. Создайте его командой `bramble vault create`."
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Not active yet"
+msgstr "Ещё не активно"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Not added: {deviceName} showed different symbols."
+msgstr "Не добавлено: {deviceName} показал другие символы."
+
+#. Asks for the text of a new secure note
+#: clients/cli/src/commands/entries.ts
+msgid "Note:"
+msgstr "Заметка:"
+
+#: clients/cli/src/entries.ts
+msgid "Notes"
+msgstr "Заметки"
+
+#: clients/cli/src/commands/import.ts
+msgid "Nothing new: everything in this file is already in {vaultName}."
+msgstr "Ничего нового: всё из этого файла уже есть в {vaultName}."
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Nothing was changed."
+msgstr "Ничего не изменено."
+
+#: clients/cli/src/commands/entries.ts
+msgid "Nothing was deleted."
+msgstr "Ничего не удалено."
+
+#: clients/cli/src/commands/export.ts
+msgid "Nothing was exported."
+msgstr "Ничего не экспортировано."
+
+#: clients/cli/src/commands/vaults.ts
+msgid "Nothing was unlocked."
+msgstr "Ничего не разблокировано."
+
+#. A payment card's number
+#: clients/cli/src/entries.ts
+msgid "Number"
+msgstr "Номер"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Octopus"
+msgstr "Осьминог"
+
+#. This device doesn't use the mailbox
+#: clients/cli/src/commands/mailbox.ts
+msgid "Off"
+msgstr "Отключено"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Off on this device"
+msgstr "Отключено на этом устройстве"
+
+#. This device uses the mailbox
+#: clients/cli/src/commands/mailbox.ts
+msgid "On"
+msgstr "Вкл."
+
+#: clients/cli/src/commands/sync.ts
+msgid "On your other device, choose to join a vault you have, and enter:"
+msgstr "На другом устройстве выберите присоединение к существующему хранилищу и введите:"
+
+#: clients/cli/src/adapters/crypto.ts
+msgid "Opening a KeePass file this way isn't available in the command-line app."
+msgstr "Открытие файла KeePass таким способом недоступно в приложении командной строки."
+
+#: clients/cli/src/commands/sync.ts
+msgid "Or the digits: {digits}"
+msgstr "Или цифры: {digits}"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Paired. {vaultName} is on this device, unlocked, and syncing while it stays unlocked."
+msgstr "Сопряжение выполнено. {vaultName} находится на этом устройстве, разблокировано и синхронизируется, пока оно разблокировано."
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Panda"
+msgstr "Панда"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Paperclip"
+msgstr "Скрепка"
+
+#: clients/cli/src/adapters/crypto.ts
+msgid "Passkeys aren't available in the command-line app."
+msgstr "Ключи доступа недоступны в приложении командной строки."
+
+#: clients/cli/src/entries.ts
+msgid "Passphrase"
+msgstr "Парольная фраза"
+
+#: clients/cli/src/entries.ts
+msgid "Password"
+msgstr "Пароль"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Password (leave empty to generate one):"
+msgstr "Пароль (оставьте пустым, чтобы сгенерировать):"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Password for {entryName}:"
+msgstr "Пароль для {entryName}:"
+
+#: clients/cli/src/commands/import.ts
+msgid "Password for the .bramble file:"
+msgstr "Пароль для файла .bramble:"
+
+#: clients/cli/src/commands/export.ts
+#: clients/cli/src/commands/import.ts
+msgid "Password for the KeePass file:"
+msgstr "Пароль для файла KeePass:"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Pencil"
+msgstr "Карандаш"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Penguin"
+msgstr "Пингвин"
+
+#: clients/cli/src/entries.ts
+msgid "Phone"
+msgstr "Телефон"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Pig"
+msgstr "Свинья"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Pin"
+msgstr "Булавка"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Pipe the account number in, as in `bramble mailbox account < number.txt`."
+msgstr "Подайте номер аккаунта на вход, как в `bramble mailbox account < number.txt`."
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Pizza"
+msgstr "Пицца"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Posting is paused for this account"
+msgstr "Публикация для этого аккаунта приостановлена"
+
+#: clients/cli/src/entries.ts
+msgid "Private key"
+msgstr "Закрытый ключ"
+
+#: clients/cli/src/entries.ts
+msgid "Public key"
+msgstr "Открытый ключ"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Rabbit"
+msgstr "Кролик"
+
+#: clients/cli/src/commands/vaults.ts
+msgid "Removed {vaultName} from this device."
+msgstr "{vaultName} удалено с этого устройства."
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Robot"
+msgstr "Робот"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Rocket"
+msgstr "Ракета"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Rooster"
+msgstr "Петух"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Santa"
+msgstr "Санта"
+
+#: clients/cli/src/commands/export.ts
+msgid "Saved a backup of {vaultName} to {file}. It opens with the master password of {vaultName}, in any Bramble app or with `bramble vault create --backup-file`."
+msgstr "Резервная копия {vaultName} сохранена в {file}. Она открывается мастер-паролем {vaultName} в любом приложении Bramble или командой `bramble vault create --backup-file`."
+
+#: clients/cli/src/commands/import.ts
+msgid "Say which app the file is from: `{usage}` ({names})."
+msgstr "Укажите, из какого приложения этот файл: `{usage}` ({names})."
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Scissors"
+msgstr "Ножницы"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Search for:"
+msgstr "Поиск:"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Secure note"
+msgstr "Защищённая заметка"
+
+#: clients/cli/src/adapters/crypto.ts
+msgid "Security keys aren't available in the command-line app."
+msgstr "Ключи безопасности недоступны в приложении командной строки."
+
+#: clients/cli/src/commands/entries.ts
+msgid "Select a field"
+msgstr "Выберите поле"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Select a type"
+msgstr "Выберите тип"
+
+#: clients/cli/src/commands/pick.ts
+msgid "Select a vault"
+msgstr "Выберите хранилище"
+
+#: clients/cli/src/commands/pick.ts
+msgid "Select an entry"
+msgstr "Выберите запись"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Sending {vaultName}..."
+msgstr "Отправка {vaultName}..."
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Server address:"
+msgstr "Адрес сервера:"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Smiley"
+msgstr "Смайлик"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Spanner"
+msgstr "Гаечный ключ"
+
+#. A label: how the mailbox's last round went
+#: clients/cli/src/commands/mailbox.ts
+msgid "Status"
+msgstr "Статус"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Stop using the mailbox for {vaultName}? Every device stops syncing through it."
+msgstr "Прекратить использование почтового ящика для {vaultName}? Все устройства перестанут синхронизироваться через него."
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Stopped at {vaultName}, vault {step} of {vaultCount}: {reason} The vaults made so far are under the master password you set, and this emergency code opens each of them. It is shown only now: write it down. {code}"
+msgstr "Остановка на {vaultName}, хранилище {step} из {vaultCount}: {reason} Созданные хранилища защищены мастер-паролем, который вы задали, и этот аварийный код открывает каждое из них. Он показывается только сейчас: запишите его. {code}"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Stopped: the terminal closed."
+msgstr "Остановлено: терминал закрыт."
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Strawberry"
+msgstr "Клубника"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Sync isn't available here."
+msgstr "Синхронизация здесь недоступна."
+
+#. The mailbox's last round on this device went through; {at} is a date and time
+#: clients/cli/src/commands/mailbox.ts
+msgid "Synced {at}"
+msgstr "Синхронизировано {at}"
+
+#: clients/cli/src/entries.ts
+msgid "Tags"
+msgstr "Теги"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Telephone"
+msgstr "Телефон"
+
+#. What a note entry holds
+#: clients/cli/src/commands/entries.ts
+msgid "text"
+msgstr "Текст"
+
+#: clients/cli/src/session/session.ts
+msgid "That backup file is damaged and can't be read."
+msgstr "Этот файл резервной копии повреждён и его нельзя прочитать."
+
+#: clients/cli/src/session/session.ts
+msgid "That backup has no master password to open it with."
+msgstr "В этой резервной копии нет мастер-пароля для её открытия."
+
+#: clients/cli/src/commands/import.ts
+msgid "That doesn't look like a Bramble export (.bramble) file."
+msgstr "Это не похоже на файл экспорта Bramble (.bramble)."
+
+#: clients/cli/src/session/session.ts
+msgid "That file isn't a Bramble backup."
+msgstr "Этот файл не является резервной копией Bramble."
+
+#: clients/cli/src/commands/import.ts
+msgid "That password didn't open the file."
+msgstr "Этот пароль не открыл файл."
+
+#: clients/cli/src/session/session.ts
+msgid "That vault is no longer on this device."
+msgstr "Этого хранилища на этом устройстве больше нет."
+
+#: clients/cli/src/commands/sync.ts
+msgid "The code expired before a device used it."
+msgstr "Код истёк до того, как устройство его использовало."
+
+#: clients/cli/src/commands/sync.ts
+msgid "The desktop app has these vaults unlocked, so it does the syncing. Lock it there to sync from here."
+msgstr "В настольном приложении эти хранилища разблокированы, поэтому оно выполняет синхронизацию. Заблокируйте его там, чтобы синхронизировать отсюда."
+
+#. A device asking to join, which gave no name
+#: clients/cli/src/commands/sync.ts
+msgid "the device"
+msgstr "устройство"
+
+#: clients/cli/src/session/session.ts
+msgid "The entry wasn't saved."
+msgstr "Запись не сохранена."
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "The export has no vault called {vaultName}. Its vaults: {names}."
+msgstr "В экспорте нет хранилища с названием {vaultName}. Его хранилища: {names}."
+
+#: clients/cli/src/commands/entries.ts
+msgid "The field needs a name. Nothing was changed."
+msgstr "Полю нужно название. Ничего не изменено."
+
+#: clients/cli/src/commands/export.ts
+msgid "The KeePass file needs a password. Nothing was exported."
+msgstr "Для файла KeePass нужен пароль. Ничего не экспортировано."
+
+#: clients/cli/src/commands/config.ts
+msgid "The language bramble speaks; auto follows the terminal's"
+msgstr "Язык, на котором говорит bramble; auto берёт язык терминала"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "The mailbox doesn't recognize this account number"
+msgstr "Почтовый ящик не распознаёт этот номер аккаунта"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "The mailbox is full"
+msgstr "Почтовый ящик переполнен"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "The mailbox only delivers right now"
+msgstr "Почтовый ящик передаёт только то, что происходит прямо сейчас"
+
+#: clients/cli/src/commands/context.ts
+msgid "The master password can't be empty."
+msgstr "Мастер-пароль не может быть пустым."
+
+#: clients/cli/src/commands/entries.ts
+msgid "The name can't be empty. Nothing was added."
+msgstr "Имя не может быть пустым. Ничего не добавлено."
+
+#: clients/cli/src/commands/vaults.ts
+msgid "The name didn't match. Nothing was removed."
+msgstr "Имена не совпали. Ничего не было удалено."
+
+#: clients/cli/src/commands/context.ts
+msgid "The passwords didn't match. Nothing was created."
+msgstr "Пароли не совпали. Ничего не создано."
+
+#: clients/cli/src/commands/export.ts
+msgid "The passwords didn't match. Nothing was exported."
+msgstr "Пароли не совпали. Ничего не экспортировано."
+
+#: clients/cli/src/commands/sync.ts
+msgid "The relay couldn't take a short code. On your other device, choose to join a vault you have, and enter:"
+msgstr "Ретранслятор не принял короткий код. На другом устройстве выберите присоединение к существующему хранилищу и введите:"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "The server didn't accept the access token"
+msgstr "Сервер не принял токен доступа"
+
+#: clients/cli/src/session/session.ts
+msgid "The vault didn't open."
+msgstr "Не удалось открыть хранилище."
+
+#: clients/cli/src/session/session.ts
+#: clients/cli/src/sync/host.ts
+#: clients/cli/src/sync/keys.ts
+msgid "The vault is locked."
+msgstr "Хранилище заблокировано."
+
+#: clients/cli/src/commands/config.ts
+msgid "There's no language called \"{typed}\". Languages: {languages}."
+msgstr "Языка «{typed}» нет. Доступные языки: {languages}."
+
+#: clients/cli/src/commands/config.ts
+msgid "There's no setting called \"{settingName}\". Settings: {settingNames}."
+msgstr "Настройки «{settingName}» нет. Доступные настройки: {settingNames}."
+
+#: clients/cli/src/commands/pick.ts
+#: clients/cli/src/session/vaults.ts
+msgid "There's no vault on this device yet. Create one with `bramble init`."
+msgstr "На этом устройстве пока нет хранилища. Создайте его командой `bramble init`."
+
+#: clients/cli/src/commands/sync.ts
+msgid "These are the desktop app's vaults, and this version of the app syncs them on its own. Update it to sync them from here too."
+msgstr "Это хранилища настольного приложения, и эта версия приложения синхронизирует их самостоятельно. Обновите его, чтобы синхронизировать их и отсюда."
+
+#: clients/cli/src/commands/vaults.ts
+msgid "These are the desktop app's vaults: remove one in the app, which also clears what it keeps for the vault outside this folder (its Touch ID key, saved backup credentials, browser link). Nothing was removed."
+msgstr "Это хранилища настольного приложения: удалите одно из них в приложении — тогда оно также очистит то, что хранит для этого хранилища вне этой папки (ключ Touch ID, сохранённые учётные данные резервной копии, связь с браузером). Ничего не удалено."
+
+#: clients/cli/src/commands/import.ts
+msgid "This backup has no master password, so it can't be opened."
+msgstr "В этой резервной копии нет мастер-пароля, поэтому её нельзя открыть."
+
+#. Marks the device you're on in the device list
+#: clients/cli/src/commands/sync.ts
+msgid "this device"
+msgstr "это устройство"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "This device"
+msgstr "Это устройство"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "This device doesn't trust the mailbox's certificate"
+msgstr "Это устройство не доверяет сертификату почтового ящика"
+
+#: clients/cli/src/session/vaults.ts
+msgid "This device has more than one vault. Pick one with --vault, or `bramble select`:\n"
+"{list}"
+msgstr "На этом устройстве больше одного хранилища. Выберите одно с помощью --vault или `bramble select`:\n"
+"{list}"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "This device needs an https:// address for the mailbox"
+msgstr "Для почтового ящика этому устройству нужен адрес https://"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "This device stopped using the mailbox for {vaultName}. Your other devices keep using it."
+msgstr "Это устройство больше не использует почтовый ящик для {vaultName}. Остальные устройства продолжают его использовать."
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "This device uses the mailbox for {vaultName}."
+msgstr "Это устройство использует почтовый ящик для {vaultName}."
+
+#: clients/cli/src/sync/keys.ts
+msgid "this device's signing key can't be read"
+msgstr "не удалось прочитать ключ подписи этого устройства"
+
+#: clients/cli/src/sync/keys.ts
+msgid "this device's sync key can't be read"
+msgstr "не удалось прочитать ключ синхронизации этого устройства"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "This export has {vaultCount} vaults, each named as it is in the export: leave out --name."
+msgstr "Хранилищ в этом экспорте: {vaultCount}, у каждого название из экспорта: не указывайте --name."
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "This export has {vaultCount} vaults:"
+msgstr "Хранилищ в этом экспорте: {vaultCount}:"
+
+#: clients/cli/src/commands/import.ts
+msgid "This file can't be read. It may be damaged, or not a Bramble file."
+msgstr "Не удалось прочитать этот файл. Возможно, он повреждён или не является файлом Bramble."
+
+#: clients/cli/src/commands/import.ts
+msgid "This file is too large to import (over {MAX_FILE_MB} MB)."
+msgstr "Этот файл слишком большой для импорта (более {MAX_FILE_MB} МБ)."
+
+#: clients/cli/src/commands/vaults.ts
+msgid "This removes {vaultName} from this device. Other devices in its sync group keep it."
+msgstr "Это удалит {vaultName} с этого устройства. Остальные устройства в его группе синхронизации сохранят его."
+
+#: clients/cli/src/session/session.ts
+msgid "This vault has no master password set."
+msgstr "Для этого хранилища не задан мастер-пароль."
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Thumbs up"
+msgstr "Палец вверх"
+
+#: clients/cli/src/commands/pick.ts
+msgid "Tip: run this directly with `{commandLine}`"
+msgstr "Совет: выполните это напрямую с помощью `{commandLine}`"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Too many wrong codes were tried, so this one stopped working. Run `bramble pair --invite` for a new one."
+msgstr "Было введено слишком много неверных кодов, поэтому этот перестал работать. Выполните `bramble pair --invite`, чтобы получить новый."
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Train"
+msgstr "Поезд"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Tree"
+msgstr "Дерево"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Trophy"
+msgstr "Кубок"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Trumpet"
+msgstr "Труба"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Turtle"
+msgstr "Черепаха"
+
+#. Asks for the new password a second time
+#. Asks for the new password a second time
+#: clients/cli/src/commands/context.ts
+#: clients/cli/src/commands/export.ts
+msgid "Type it again:"
+msgstr "Повторите ввод:"
+
+#: clients/cli/src/commands/vaults.ts
+msgid "Type the vault's name to confirm ({vaultName}):"
+msgstr "Введите название хранилища для подтверждения ({vaultName}):"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Umbrella"
+msgstr "Зонт"
+
+#: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Unicorn"
+msgstr "Единорог"
+
+#: clients/cli/src/commands/index.ts
+msgid "Unknown command {commandName}."
+msgstr "Неизвестная команда {commandName}."
+
+#. A vault's state, beside its name in the vault list
+#: clients/cli/src/commands/vaults.ts
+msgid "unlocked"
+msgstr "разблокировано"
+
+#. A device in the list whose entry carries no signature (an older version's)
+#: clients/cli/src/commands/sync.ts
+msgid "unsigned"
+msgstr "без подписи"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Updated {entryName}: {fields}."
+msgstr "Изменена запись {entryName}: {fields}."
+
+#: clients/cli/src/entries.ts
+msgid "Username"
+msgstr "Имя пользователя"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Username (optional):"
+msgstr "Имя пользователя (необязательно):"
+
+#: clients/cli/src/commands/vaults.ts
+msgid "Using the desktop app's vaults."
+msgstr "Используются хранилища настольного приложения."
+
+#: clients/cli/src/commands/create-from-export.ts
+#: clients/cli/src/commands/vaults.ts
+msgid "Vault name (optional):"
+msgstr "Название хранилища (необязательно):"
+
+#: clients/cli/src/commands/mailbox.ts
+msgid "Waiting for another device to add this one"
+msgstr "Ожидание, пока другое устройство добавит это устройство"
+
+#: clients/cli/src/commands/sync.ts
+msgid "Waiting for approval..."
+msgstr "Ожидание подтверждения..."
+
+#: clients/cli/src/commands/sync.ts
+msgid "Waiting for the device..."
+msgstr "Ожидание устройства..."
+
+#: clients/cli/src/entries.ts
+msgid "Website"
+msgstr "Сайт"
+
+#: clients/cli/src/commands/entries.ts
+msgid "Website (optional):"
+msgstr "Сайт (необязательно):"
+
+#: clients/cli/src/entries.ts
+msgid "Websites"
+msgstr "Сайты"
+
+#: clients/cli/src/commands/import.ts
+msgid "Which app is it from?"
+msgstr "Из какого приложения?"
+
+#. The answer to a yes/no question. Its first letter is the short answer, as y in [y/N].
+#: clients/cli/src/ui.ts
+msgid "yes"
+msgstr "да"
+
+#: clients/cli/src/commands/create-from-export.ts
+msgid "Your emergency code. It opens each of these vaults if you forget the master password, and it is shown only now: write it down and keep it somewhere safe."
+msgstr "Ваш аварийный код. Он открывает каждое из этих хранилищ, если вы забудете мастер-пароль, и он показывается только сейчас: запишите его и сохраните в надёжном месте."
+
+#: clients/cli/src/commands/create-from-export.ts
+#: clients/cli/src/commands/vaults.ts
+msgid "Your emergency code. It opens this vault if you forget the master password, and it is shown only now: write it down and keep it somewhere safe."
+msgstr "Ваш аварийный код. Он открывает это хранилище, если вы забудете мастер-пароль, и он показывается только сейчас: запишите его и сохраните в надёжном месте."

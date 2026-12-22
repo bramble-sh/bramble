@@ -22,21 +22,21 @@ export function WhatsNewCard({ notice }: { notice: WhatsNewNotice }) {
 				size="none"
 				onClick={notice.onClose}
 				aria-label={t`Dismiss`}
-				className="absolute top-1.5 right-1.5 p-1.5 text-muted-foreground"
+				className="absolute top-1.5 inset-e-1.5 p-1.5 text-muted-foreground"
 			>
 				<X className="w-3.5 h-3.5" />
 			</Button>
-			<p className="shrink-0 flex items-center gap-1.5 pr-6 text-sm">
+			<p className="shrink-0 flex items-center gap-1.5 pe-6 text-sm">
 				<Newspaper className="w-4 h-4 shrink-0 text-primary" />
 				<Trans>What's new in {version}</Trans>
 			</p>
 			{notes.headline && (
-				<p className="shrink-0 pr-6 text-xs text-muted-foreground">{notes.headline}</p>
+				<p className="shrink-0 pe-6 text-xs text-muted-foreground">{notes.headline}</p>
 			)}
 			{open && (
 				<ul
 					id="whats-new-changes"
-					className="min-h-0 max-h-40 overflow-y-auto list-disc pl-4 pr-1 space-y-1 text-xs"
+					className="min-h-0 max-h-40 overflow-y-auto list-disc ps-4 pe-1 space-y-1 text-xs"
 				>
 					{notes.items.map((item) => (
 						<li key={item}>{item}</li>

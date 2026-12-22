@@ -55,7 +55,7 @@ export function BiometricSection() {
 			appleWatch: t`Apple Watch`,
 			touchIdOrWatch: t`Touch ID or Apple Watch`,
 			windowsHello: t`Windows Hello`,
-			fingerprint: t`Fingerprint`,
+			fingerprint: t({ message: "Fingerprint", context: "biometric unlock" }),
 			passcode: t`Device passcode`,
 			biometric: t`Biometric unlock`,
 		} satisfies Record<BiometryType, string>
