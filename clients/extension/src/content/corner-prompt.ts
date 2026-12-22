@@ -34,8 +34,8 @@ let currentPrompt: CornerPromptPayload | null = null;
 // while time runs.
 let cornerSteadySince: number | null = null;
 // The card's box and its gated buttons' places as the last frame saw them. The buttons are measured
-// too: page CSS inherited through the shadow boundary (`direction`, for one) can move them inside a
-// box that stays put. Their layout, not their drawn box, which a press scales.
+// too: page CSS inherited through the shadow boundary (font settings, for one) can move them inside
+// a box that stays put. Their layout, not their drawn box, which a press scales.
 let cornerLayout = "";
 let cornerWatch: number | null = null;
 

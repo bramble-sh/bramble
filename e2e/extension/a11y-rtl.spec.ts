@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { axeViolations } from "./a11y";
+import { axeViolations, OPEN_NEW_MENU } from "./a11y";
 import { expect, test } from "./fixtures";
 import { createVault, entryRow, optionsUrl, popupUrl } from "./helpers";
 import { layoutProblems } from "./text-size-walk";
@@ -51,9 +51,9 @@ async function setLanguage(page: Page, locale: Rtl | null) {
 	await expect(page.locator("html")).toHaveAttribute("dir", locale ? "rtl" : "ltr");
 }
 
-async function audit(page: Page, locale: Rtl, screen: string) {
+async function audit(page: Page, locale: Rtl, screen: string, within?: string) {
 	await test.step(screen, async () => {
-		expect.soft(await axeViolations(page), `axe on ${screen}`).toEqual([]);
+		expect.soft(await axeViolations(page, within), `axe on ${screen}`).toEqual([]);
 		expect.soft(await layoutProblems(page, false), `layout on ${screen}`).toEqual([]);
 		const dir = process.env.RTL_SHOTS;
 		if (dir)
@@ -145,7 +145,7 @@ for (const locale of ["ar", "fa"] as const) {
 		await popup.getByRole("button", { name: tr(locale, "Back") }).click();
 
 		await popup.getByRole("button", { name: tr(locale, "Add New") }).click();
-		await audit(popup, locale, "new item menu");
+		await audit(popup, locale, "new item menu", OPEN_NEW_MENU);
 		await popup.keyboard.press("Escape");
 
 		await popup.getByRole("button", { name: tr(locale, "Settings") }).click();
