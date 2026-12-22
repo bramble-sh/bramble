@@ -379,9 +379,10 @@ pass. Everything here was fixed on the branch unless marked otherwise.
    finishes"). An interrupted join falls back to the bounded wait and the ordinary failure message.
 
 Two known rough edges, both judged not worth covering: a joiner that enters a room with nobody in
-it waits out its full budget rather than giving up early, and the inviter fires `onEnrolled` before
-the receipt arrives, so a transfer that fails afterwards leaves a device listed that never got the
-vault.
+it waits out its full budget rather than giving up early, and the inviter lists the device in its
+roster before it sends the vault (`addToRoster`: a joiner that connects for sync before it is listed
+is heard out as a stranger and sent nothing), so a transfer that fails leaves a device listed that
+never got the vault.
 
 ## Not in scope
 

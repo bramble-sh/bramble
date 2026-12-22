@@ -534,7 +534,7 @@ per-vault (rotate the joining vault's `sync.deviceId:<newId>`), and the join mus
 ### The enrolled device is rostered in the host, not just the popup
 
 The inviter adds a freshly-joined device to its **local** roster in the sync **host**
-(`offscreen-core.ts` `addEnrolledToLocalRoster`, on `onEnrolled`), not only in the popup
+(`offscreen-core.ts` `addEnrolledToLocalRoster`, on `addToRoster`, before the vault is sent), not only in the popup
 (`useSyncEnrollment`'s enrolled handler). The popup path is fragile on **Firefox**: the sync
 host runs in the background event page, kept alive through the enroll, but the popup closes
 on focus loss and drops the `SYNC_EVENT('enrolled')` — so the roster write never lands where

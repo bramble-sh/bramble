@@ -151,10 +151,8 @@ async function invite(mod: typeof import("./transport"), admission?: InviteAdmis
 }
 
 /**
- * Fire the host's "a device finished joining" callback and wait for it to finish.
- *
- * Waits on the announcement rather than on the roster write, because the write is the thing under
- * test: a malformed entry produces no write at all, and waiting on one would hang.
+ * Run the host's steps for a device that finished joining, as the enroll host does: add it to the
+ * roster before its vault goes, then say it enrolled, and wait for that to be announced.
  */
 async function enrolled(entryJson: string) {
 	const { onSyncEvent } = await import("./bus");
@@ -165,7 +163,12 @@ async function enrolled(entryJson: string) {
 			resolve();
 		});
 	});
-	(h.enrollOpts as unknown as { onEnrolled: (j: string) => void }).onEnrolled(entryJson);
+	const host = h.enrollOpts as unknown as {
+		addToRoster: (j: string) => Promise<void>;
+		onEnrolled: (j: string) => void;
+	};
+	await host.addToRoster(entryJson);
+	host.onEnrolled(entryJson);
 	await announced;
 }
 

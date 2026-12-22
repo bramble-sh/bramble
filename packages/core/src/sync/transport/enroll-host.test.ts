@@ -821,6 +821,41 @@ describe("invite lifecycle — single use + bounded waits", () => {
 		expect(String(onEnrollFailed.mock.calls[0]?.[0])).toMatch(/update/i);
 	});
 
+	// The joiner connects for sync as soon as it has the vault; one our roster doesn't list yet is
+	// heard out as a stranger and sent nothing.
+	it("lists the joiner in the roster before the vault goes", async () => {
+		const order: string[] = [];
+		let listed!: () => void;
+		const addToRoster = vi.fn(
+			(_entryJson: string) =>
+				new Promise<void>((resolve) => {
+					listed = () => {
+						order.push("listed");
+						resolve();
+					};
+				}),
+		);
+		const onEnrolled = vi.fn(() => void order.push("enrolled"));
+		const handle = makeEnrollHandler(
+			"inviter",
+			hostOpts({ ...legacy, addToRoster, onEnrolled }),
+			vi.fn(),
+		);
+		const peer = invitePeer("aaaaaaaa");
+		peer.push(introduce(ownEntry));
+		peer.push(RECEIPT);
+		const done = handle(peer.peer);
+		await vi.waitFor(() => expect(addToRoster).toHaveBeenCalledOnce());
+		expect(peer.sent).toEqual([]);
+		listed();
+		await done;
+		expect(parseIntroduction(String(addToRoster.mock.calls[0]?.[0]))).toEqual({ entry: ownEntry });
+		expect(decodeEnrollmentBundle(String(peer.sent[0])).roster.devices.map((d) => d.id)).toContain(
+			ownEntry.id,
+		);
+		expect(order).toEqual(["listed", "enrolled"]);
+	});
+
 	it("an inviter without a judge, as an old one, ignores the record in the hello", async () => {
 		const onEnrolled = vi.fn();
 		const handle = makeEnrollHandler("inviter", hostOpts({ ...legacy, onEnrolled }), vi.fn());
