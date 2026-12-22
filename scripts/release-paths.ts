@@ -26,6 +26,29 @@ export const PLATFORM_PATHS: Record<string, string[]> = {
 };
 
 /**
+ * What release commits write: each target's version and the metadata a release publishes. One
+ * release is committed over another's bump only if that bump touched nothing but these
+ * (commitOverReleases in github-commit.ts), and a release dispatched from a bump waits for CI on
+ * the commit under it (release-evidence.ts).
+ */
+export const RELEASE_FILES = new Set([
+	"clients/mobile/android/app/build.gradle",
+	"clients/mobile/ios/App/App.xcodeproj/project.pbxproj",
+	"packages/manifests/firefox/manifest.json",
+	"packages/manifests/chromium/manifest.json",
+	"clients/desktop/src-tauri/tauri.conf.json",
+	"updates/desktop/latest.json",
+	"updates/android/latest.json",
+	"clients/desktop/homebrew/bramble.rb",
+	"clients/cli/src-rust/Cargo.toml",
+	"clients/cli/src-rust/Cargo.lock",
+	"updates/cli/latest.json",
+]);
+export const isReleaseFile = (path: string): boolean =>
+	RELEASE_FILES.has(path) ||
+	/^fastlane\/metadata\/android\/[^/]+\/changelogs\/\d+\.txt$/.test(path);
+
+/**
  * Code where a mistake can expose a secret, weaken a lock, or let a page, a peer or an update in.
  * A path is a file or a directory; `*` matches within one path segment. Tests and docs under these
  * paths are not shipped and never count.

@@ -118,8 +118,10 @@ released and fails unless it passed. Nothing builds, and no approval is requeste
 release script's own gate (lint, type checks, unit tests) still runs in the build job, but CI is
 the full suite: the browser end-to-end tests, two-device sync, the transport security contract on
 Chromium and Firefox, and the Linux desktop build. It is the commit itself that has to pass, so a
-release dispatched right after a push waits for that push's CI, and a release commit that landed
-since (another target's version bump) is waited for too. A failed or flaky run stops the release
+release dispatched right after a push waits for that push's CI. A version bump is the exception:
+dispatched from another target's bump (a `chore(release)` commit that changed only release
+metadata, `isReleaseFile` in `scripts/release-paths.ts`), it takes CI on the first commit under the
+bumps, since a version number is all they change. A failed or flaky run stops the release
 until it is fixed or re-run; the page then says which attempt passed.
 
 The job holds no secret and installs nothing: it runs `scripts/release-evidence.ts` on Node alone,

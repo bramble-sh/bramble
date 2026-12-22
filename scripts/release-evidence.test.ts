@@ -127,14 +127,37 @@ const run = (over: Partial<Record<string, unknown>> = {}) => ({
 	...over,
 });
 
-/** A fake API that answers each runs query with the next of `polls`, and a clock that moves per sleep. */
-function fake(polls: unknown[][]) {
+type FakeCommit = { headline: string; files: string[]; parents: string[] };
+const code = (parent = "p0"): FakeCommit => ({
+	headline: "fix: a fix",
+	files: ["packages/core/a.ts"],
+	parents: [parent],
+});
+const bump = (parent: string, file = "packages/manifests/chromium/manifest.json"): FakeCommit => ({
+	headline: "chore(release): chromium 1.2.3",
+	files: [file],
+	parents: [parent],
+});
+
+/** A fake API that answers each runs query with the next of `polls`, each commit from `commits`
+ * (a code change when not listed), and a clock that moves per sleep. */
+function fake(polls: unknown[][], commits: Record<string, FakeCommit> = {}) {
 	let t = 0;
 	const logs: string[] = [];
 	const asked: string[] = [];
 	const deps: CiDeps = {
 		api: async (path) => {
 			asked.push(path);
+			const commit = path.match(/\/commits\/(\w+)$/)?.[1];
+			if (commit) {
+				const c = commits[commit] ?? code();
+				return {
+					sha: commit,
+					commit: { message: `${c.headline}\n\nbody` },
+					parents: c.parents.map((sha) => ({ sha })),
+					files: c.files.map((filename) => ({ filename })),
+				};
+			}
 			if (path.includes("/jobs"))
 				return {
 					jobs: [
@@ -209,10 +232,48 @@ describe("waitForCi", () => {
 	it("asks only for this commit's CI runs", async () => {
 		const { deps, asked } = fake([[run()]]);
 		await waitForCi("o/r", "abc123def", deps);
-		assert.equal(
-			asked[0],
-			"/repos/o/r/actions/workflows/ci.yml/runs?head_sha=abc123def&per_page=20",
+		assert.deepEqual(
+			asked.filter((a) => a.includes("/runs?")),
+			["/repos/o/r/actions/workflows/ci.yml/runs?head_sha=abc123def&per_page=20"],
 		);
+	});
+
+	it("takes CI on the commit under a version bump, through more than one", async () => {
+		const { deps, asked, logs } = fake([[run({ head_sha: "abc123def" })]], {
+			bump2: bump("bump1", "clients/mobile/android/app/build.gradle"),
+			bump1: bump("abc123def"),
+		});
+		const tested = await waitForCi("o/r", "bump2", deps);
+		assert.equal(tested.sha, "abc123def");
+		assert.ok(
+			asked.includes("/repos/o/r/actions/workflows/ci.yml/runs?head_sha=abc123def&per_page=20"),
+		);
+		assert.match(logs[0] ?? "", /bump2 only raises version numbers; CI on abc123de vouches for it/);
+	});
+
+	it("waits for a release commit's own CI when it changed anything but release metadata", async () => {
+		const { deps } = fake([[run({ head_sha: "rel" })]], {
+			rel: {
+				headline: "chore(release): chromium 1.2.3",
+				files: ["packages/core/a.ts"],
+				parents: ["abc123def"],
+			},
+		});
+		assert.equal((await waitForCi("o/r", "rel", deps)).sha, "rel");
+	});
+
+	it("waits for a version-only commit's own CI when it isn't a release commit", async () => {
+		const { deps } = fake([[run({ head_sha: "hand" })]], {
+			hand: { ...bump("abc123def"), headline: "chore: raise the version by hand" },
+		});
+		assert.equal((await waitForCi("o/r", "hand", deps)).sha, "hand");
+	});
+
+	it("stops at a merge", async () => {
+		const { deps } = fake([[run({ head_sha: "merge" })]], {
+			merge: { ...bump("a"), parents: ["a", "b"] },
+		});
+		assert.equal((await waitForCi("o/r", "merge", deps)).sha, "merge");
 	});
 });
 
