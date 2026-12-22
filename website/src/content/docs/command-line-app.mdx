@@ -46,7 +46,10 @@ keywords:
   - bash
   - zsh
   - fish
-updatedDate: 2026-12-24
+  - import
+  - vault create --import
+  - skip-vault
+updatedDate: 2026-12-25
 ---
 
 The command-line app, `bramble`, opens your vaults in a terminal and in scripts. It runs on macOS and Linux, and on Windows through WSL. It's an alpha: it works, and it may still change before its first stable release.
@@ -140,6 +143,8 @@ bramble pair <code>     # join the vault of another device
 ```
 
 For the code, open **Settings → Sync → Devices** on a device that has your vault and choose **Add a device**. To add another device to a vault the command-line app has, run `bramble pair --invite`.
+
+Moving from another password manager? `bramble vault create --import export.1pux` makes a vault holding its export. An export with several vaults, like 1Password's or Proton Pass's, makes a vault of each, all under one master password and one emergency code. In a terminal it asks which ones to make; in a script, `--skip-vault Work` leaves one out.
 
 ## Use it
 
