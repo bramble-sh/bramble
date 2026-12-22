@@ -1,6 +1,6 @@
 [package]
 name = "bramble-cli"
-version = "0.2.0"
+version = "0.2.1"
 description = "Bramble password manager, on the command line"
 authors = ["Bramble <support@bramble.sh>"]
 license = "GPL-3.0-only"
