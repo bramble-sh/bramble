@@ -551,12 +551,14 @@ pub fn run() {
             RunEvent::ExitRequested {
                 code: None, api, ..
             } => api.prevent_exit(),
-            // A quit takes the window without a close, so this is where its bounds are kept. Exit
-            // too: Cmd-Q is AppKit's own terminate, which skips ExitRequested.
+            // A quit takes the window without a close, so this is where its bounds are kept and
+            // opened attachments are deleted. Exit too: Cmd-Q is AppKit's own terminate, which
+            // skips ExitRequested.
             RunEvent::ExitRequested { .. } | RunEvent::Exit => {
                 if let Some(window) = app.get_webview_window(lifetime::MAIN) {
                     window_bounds::save(&window);
                 }
+                files::sweep_opened_on_quit(app);
             }
             _ => {
                 let _ = app;
