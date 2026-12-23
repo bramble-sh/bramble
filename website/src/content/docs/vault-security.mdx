@@ -30,7 +30,6 @@ keywords:
   - server
   - relay
   - TURN
-  - Cloudflare
   - Nostr
   - metadata
   - IP address
@@ -81,7 +80,7 @@ Sync is end-to-end encrypted. Your devices connect to each other directly where 
 | Server | Can see | Can't see |
 | --- | --- | --- |
 | Signaling relay, which introduces your devices | Encrypted messages (and encrypted sync data, for devices that can't connect directly), your IP addresses, and when your devices connect | Your vault in readable form, your passwords, your master password, or any key that decrypts them |
-| TURN relay (Cloudflare by default), used when your devices can't connect directly | Your IP addresses, how much data passes, and roughly how big each attached file is | The same: everything passing through is encrypted |
+| TURN relay (ours by default), used when your devices can't connect directly | Your IP addresses, how much data passes, and roughly how big each attached file is | The same: everything passing through is encrypted |
 
 You can use your own servers. Open **Settings → Sync → Devices**, expand **Advanced**, and set **Nostr relay URL** and **TURN / ICE servers URL**.
 
