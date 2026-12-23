@@ -1,0 +1,1 @@
+contraseña,passkey,autorrellenar,2FA,TOTP,autenticador,generador,extensión,caja fuerte,cifrado,clave

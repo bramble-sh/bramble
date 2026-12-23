@@ -1,0 +1,22 @@
+Bramble é um gerenciador de senhas local-first, e esta é a extensão Bramble for Safari. Suas senhas ficam em um cofre criptografado no seu Mac, e você não precisa de uma conta para usá-lo. Tudo o que sai do seu Mac, para a sincronização, é criptografado de ponta a ponta antes, então nenhum servidor pode ler.
+
+Tudo o que é criptográfico roda em um núcleo em Rust: Argon2id deriva sua chave, AES-256-GCM criptografa seus dados e a criptografia em envelope dá a cada entrada sua própria chave. Nomes de sites, nomes de usuário e notas são todos criptografados.
+
+RECURSOS
+- Preencher logins a partir de um menu no campo, ou com um atalho de teclado.
+- Salvar novos logins ao se cadastrar e atualizar uma senha quando ela for alterada.
+- Chaves de acesso: criar e entrar com chaves de acesso, com o Bramble como seu autenticador próprio.
+- TOTP / 2FA: o Bramble gera os códigos de seis dígitos e os preenche para você.
+- Apelidos de e-mail: cadastre-se com um apelido novo para cada site, para que seu próprio endereço permaneça privado.
+- Armazenar logins, cartões de pagamento, notas seguras e chaves SSH.
+- Gerador de senhas fortes integrado.
+- Sincronizar com o Bramble em seus outros dispositivos, com criptografia de ponta a ponta: diretamente de forma ponto a ponto, ou por meio de um servidor de caixa de correio opcional que nunca guarda nada além de dados selados.
+- Código de emergência: uma cópia de segurança imprimível que desbloqueia seu cofre independentemente da Senha Mestra.
+- Verificação opcional de vazamentos com k-anonimato: apenas um curto prefixo do hash da senha é enviado, nunca a senha.
+- Bloqueio automático após inatividade.
+
+PRIMEIROS PASSOS
+Abra o Bramble for Safari uma vez e, depois, ative o Bramble em Safari > Ajustes > Extensões e permita-o em todos os sites. O Bramble preenche em vez do Safari, então desative Safari > Ajustes > Preenchimento automático > Nomes de usuário e senhas.
+
+PRIVACIDADE
+O Bramble é gratuito e de código aberto (GPLv3) e não possui telemetria. Você não precisa de uma conta, toda a criptografia acontece no seu Mac, e apenas seus dispositivos podem ler seu cofre.

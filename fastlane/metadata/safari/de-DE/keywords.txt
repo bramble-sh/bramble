@@ -1,0 +1,1 @@
+Passwort,Passkey,AutoFill,2FA,TOTP,Authenticator,Generator,Erweiterung,Tresor,verschlüsselt,Login

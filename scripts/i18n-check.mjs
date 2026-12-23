@@ -23,6 +23,7 @@ import {
 	CHROME_LOCALES_DIR,
 	CLI_LOCALES_DIR,
 	FASTLANE_DIR,
+	SAFARI_FASTLANE_DIR,
 	LOCALES,
 	APP_STORE_LOCALES,
 	chromeDir,
@@ -236,28 +237,33 @@ if (existsSync(cliSrc)) {
 	}
 }
 
-// --- fastlane: each store-locale dir has the source files, all within caps ---
+// --- fastlane: each store-locale dir has the source files, all within caps, for the iOS listing
+// and Bramble for Safari's ---
 const LIMITS = { "keywords.txt": 100, "subtitle.txt": 30, "promotional_text.txt": 170, "name.txt": 30 };
-const srcDir = join(FASTLANE_DIR, "en-US");
-if (existsSync(srcDir)) {
+for (const [listing, label] of [
+	[FASTLANE_DIR, "fastlane"],
+	[SAFARI_FASTLANE_DIR, "fastlane-safari"],
+]) {
+	const srcDir = join(listing, "en-US");
+	if (!existsSync(srcDir)) continue;
 	const files = readdirSync(srcDir).filter((f) => f.endsWith(".txt"));
 	for (const { appStore } of [...APP_STORE_LOCALES, ...APP_STORE_MIRRORS]) {
-		const dir = join(FASTLANE_DIR, appStore);
+		const dir = join(listing, appStore);
 		for (const f of files) {
 			const path = join(dir, f);
 			if (!existsSync(path)) {
-				note(`fastlane[${appStore}]: missing ${f}`);
+				note(`${label}[${appStore}]: missing ${f}`);
 				continue;
 			}
 			const len = readFileSync(path, "utf8").trim().length;
-			if (LIMITS[f] && len > LIMITS[f]) note(`fastlane[${appStore}/${f}]: ${len} > ${LIMITS[f]} char cap`);
+			if (LIMITS[f] && len > LIMITS[f]) note(`${label}[${appStore}/${f}]: ${len} > ${LIMITS[f]} char cap`);
 		}
 	}
 	for (const { appStore, from, own } of APP_STORE_MIRRORS) {
 		for (const f of files.filter((f) => !own.includes(f))) {
-			const path = join(FASTLANE_DIR, appStore, f);
+			const path = join(listing, appStore, f);
 			if (!lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() || readlinkSync(path) !== `../${from}/${f}`) {
-				note(`fastlane[${appStore}/${f}]: should be a symlink to ../${from}/${f} (run pnpm i18n:native)`);
+				note(`${label}[${appStore}/${f}]: should be a symlink to ../${from}/${f} (run pnpm i18n:native)`);
 			}
 		}
 	}
@@ -313,5 +319,5 @@ if (problems.length) {
 	process.exit(1);
 }
 console.log(
-	"✓ i18n check passed: all locales complete across po, android, xcstrings, chrome _locales, tauri menus, the command-line app, fastlane (iOS + Android), App Store subscriptions, release notes",
+	"✓ i18n check passed: all locales complete across po, android, xcstrings, chrome _locales, tauri menus, the command-line app, fastlane (iOS, Safari + Android), App Store subscriptions, release notes",
 );

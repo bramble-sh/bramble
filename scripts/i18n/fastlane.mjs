@@ -1,5 +1,6 @@
-// iOS fastlane metadata adapter: generates metadata/<appStore>/ dirs from the
-// en-US source so `deliver` uploads localized App Store listings. Idempotent: a
+// App Store listing adapter, for the iOS app (metadata/ios) and Bramble for Safari
+// (metadata/safari): generates <appStore>/ dirs from each en-US source so `deliver` uploads
+// localized listings. Idempotent: a
 // target is rewritten only when the English it was translated from has changed
 // (see source-hash.mjs), so manual fixes survive but an edit to en-US propagates.
 // The search fields (SEARCH) are the exception: each store's are written for what
@@ -7,7 +8,13 @@
 
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { APP_STORE_LOCALES, APP_STORE_MIRRORS, FASTLANE_DIR, SOURCE } from "./locales.mjs";
+import {
+	APP_STORE_LOCALES,
+	APP_STORE_MIRRORS,
+	FASTLANE_DIR,
+	SAFARI_FASTLANE_DIR,
+	SOURCE,
+} from "./locales.mjs";
 import { fitToLimit, forEachLocale, translateText } from "./ollama.mjs";
 import { labelsIn, termsFor } from "./po.mjs";
 import { flushSources, recordSource, sourceChanged } from "./source-hash.mjs";
@@ -21,19 +28,30 @@ const VERBATIM = new Set(["name.txt", "privacy_url.txt", "support_url.txt"]);
 const KEYWORDS = "keywords.txt";
 // What App Store search indexes. Per-locale once written; see docs/i18n.md.
 const SEARCH = new Set(["name.txt", "subtitle.txt", KEYWORDS]);
+// Said with every prose field: the listing names things the model otherwise translated, Rust as the
+// metal's corrosion ("noyau Rouille") and the app's own store name ("Bramble für Safari").
+const NAMES =
+	"Keep these names exactly as written, never translated or transliterated: Bramble, Bramble for Safari, " +
+	"Safari, Mac, Rust, Argon2id, AES-256-GCM, TOTP, 2FA, KeePass, GPLv3. A menu path such as " +
+	"Safari > Settings > Extensions names macOS's own labels in that language.";
 // App Store hard character limits; fields over these are rejected at upload.
 const LIMITS = { "keywords.txt": 100, "subtitle.txt": 30, "promotional_text.txt": 170 };
 
 export async function run() {
-	console.log("• iOS fastlane metadata");
-	const src = join(FASTLANE_DIR, SOURCE_DIR);
+	await runListing(FASTLANE_DIR, "iOS fastlane metadata");
+	await runListing(SAFARI_FASTLANE_DIR, "Safari fastlane metadata");
+}
+
+async function runListing(listing, label) {
+	console.log(`• ${label}`);
+	const src = join(listing, SOURCE_DIR);
 	if (!existsSync(src)) {
 		console.log(`  no source dir ${SOURCE_DIR} — skipping`);
 		return;
 	}
 	const files = readdirSync(src).filter((f) => f.endsWith(".txt"));
 	await forEachLocale(async ({ code, name, appStore }) => {
-		const dir = join(FASTLANE_DIR, appStore);
+		const dir = join(listing, appStore);
 		mkdirSync(dir, { recursive: true });
 		let wrote = 0;
 		for (const file of files) {
@@ -46,7 +64,7 @@ export async function run() {
 			if (VERBATIM.has(file)) value = en;
 			else if (file === KEYWORDS) value = await translateKeywords(name, en);
 			else if (PROSE.has(file))
-				value = await translateText(name, en, `${termsFor(code)} ${labelsIn(code, en)}`);
+				value = await translateText(name, en, `${NAMES} ${termsFor(code)} ${labelsIn(code, en)}`);
 			else value = en; // unknown file: copy through
 			writeFileSync(target, value);
 			if (!SEARCH.has(file)) recordSource(target, en);
@@ -55,21 +73,21 @@ export async function run() {
 		console.log(`  ${appStore}: ${wrote ? `wrote ${wrote} file(s)` : "up to date"}`);
 	}, APP_STORE_LOCALES);
 	flushSources();
-	await fitPass();
-	linkMirrors();
+	await fitPass(listing);
+	linkMirrors(listing);
 }
 
 // Each mirror holds its `own` files (seeded from `from` when missing) and a relative symlink to
 // `from` for everything else. A real file where a link belongs is reported, not replaced.
-function linkMirrors() {
+function linkMirrors(listing) {
 	for (const { appStore, from, own } of APP_STORE_MIRRORS) {
-		const dir = join(FASTLANE_DIR, appStore);
+		const dir = join(listing, appStore);
 		mkdirSync(dir, { recursive: true });
-		for (const file of readdirSync(join(FASTLANE_DIR, from)).filter((f) => f.endsWith(".txt"))) {
+		for (const file of readdirSync(join(listing, from)).filter((f) => f.endsWith(".txt"))) {
 			const target = join(dir, file);
 			const link = `../${from}/${file}`;
 			if (own.includes(file)) {
-				if (!existsSync(target)) writeFileSync(target, readFileSync(join(FASTLANE_DIR, from, file)));
+				if (!existsSync(target)) writeFileSync(target, readFileSync(join(listing, from, file)));
 				continue;
 			}
 			const stat = lstatSync(target, { throwIfNoEntry: false });
@@ -85,11 +103,11 @@ function linkMirrors() {
 // Second AI pass: shorten any field that overruns its App Store cap. Idempotent
 // (only touches files already over the limit), with a deterministic fallback so a
 // field is never left over-length.
-async function fitPass() {
+async function fitPass(listing) {
 	console.log("  fitting fields to App Store limits…");
 	await forEachLocale(async ({ name, appStore }) => {
 		for (const [file, limit] of Object.entries(LIMITS)) {
-			const path = join(FASTLANE_DIR, appStore, file);
+			const path = join(listing, appStore, file);
 			if (!existsSync(path)) continue;
 			const original = readFileSync(path, "utf8").trim();
 			if (original.length <= limit) continue;

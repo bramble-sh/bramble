@@ -1,0 +1,22 @@
+Bramble ist ein Passwort-Manager, der zuerst lokal arbeitet – das ist Bramble in Safari. Ihre Passwörter liegen in einem verschlüsselten Tresor auf Ihrem Mac, und Sie brauchen dafür kein Konto. Alles, was Ihren Mac verlässt – für die Synchronisierung –, wird zuerst Ende-zu-Ende verschlüsselt, sodass kein Server es lesen kann.
+
+Alles Kryptografische läuft in einem Rust-Core: Argon2id leitet Ihren Schlüssel ab, AES-256-GCM verschlüsselt Ihre Daten, und die Envelope-Verschlüsselung verleiht jedem Eintrag seinen eigenen Schlüssel. Seitennamen, Benutzernamen und Notizen sind alle verschlüsselt.
+
+FUNKTIONEN
+- Logins über ein Menü im Feld einfügen oder per Tastaturkürzel.
+- Neue Logins beim Registrieren speichern und ein Passwort aktualisieren, wenn Sie es ändern.
+- Passkeys: Passkeys erstellen und damit anmelden, mit Bramble als eigenem Authentifikator.
+- TOTP / 2FA: Bramble erzeugt die sechsstelligen Codes und füllt sie für Sie aus.
+- E-Mail-Aliasse: Für jede Website registrieren Sie sich mit einem neuen Alias, damit Ihre eigene Adresse privat bleibt.
+- Logins, Zahlungskarten, sichere Notizen und SSH-Schlüssel speichern.
+- Integrierter Generator für starke Passwörter.
+- Synchronisierung mit Bramble auf Ihren anderen Geräten, Ende-zu-Ende verschlüsselt: direkt Peer-to-Peer oder über einen optionalen Postfach-Server, der nur versiegelte Daten enthält.
+- Notfallcode: ein druckbares Backup, das Ihren Tresor unabhängig vom Master-Passwort entsperrt.
+- Optionale Prüfung auf Datenlecks mit k-Anonymität: Es wird nur ein kurzer Anfangsteil des Passwort-Hashs gesendet, niemals das Passwort selbst.
+- Automatisches Sperren bei Inaktivität.
+
+ERSTE SCHRITTE
+Öffnen Sie Bramble for Safari einmal und aktivieren Sie Bramble dann in Safari > Einstellungen > Erweiterungen und erlauben Sie es auf jeder Website. Bramble füllt die Felder statt Safari, schalten Sie daher Safari > Einstellungen > Automatisch ausfüllen > Benutzernamen und Passwörter aus.
+
+DATENSCHUTZ
+Bramble ist kostenlos und Open Source (GPLv3) und sendet keine Telemetriedaten. Sie brauchen kein Konto, die gesamte Verschlüsselung passiert auf Ihrem Mac, und nur Ihre Geräte können Ihren Tresor lesen.

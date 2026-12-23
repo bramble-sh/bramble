@@ -1,0 +1,1 @@
+Preencha logins e códigos 2FA no Safari, salve novos ao se cadastrar e entre com chaves de acesso. Seu cofre permanece criptografado no seu Mac, sem precisar de conta.
