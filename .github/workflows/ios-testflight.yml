@@ -105,7 +105,9 @@ jobs:
     # xcode-27, not macos-26, whose newest Xcode is 26.6. An app built with an SDK older than iOS
     # 27.1 runs on the iPhone Duo in compatibility mode, a phone-sized window in the middle of the
     # inner screen, and without Fold.swift. See docs/mobile-port.md ("iPhone Duo").
-    runs-on: xcode-27
+    # MACOS_RELEASE_RUNNER moves it to our own macOS VMs while GitHub's are unavailable
+    # (docs/ci-releases.md, "Our own macOS runners").
+    runs-on: ${{ vars.MACOS_RELEASE_RUNNER || 'xcode-27' }}
     environment: ios-release
     timeout-minutes: 90
     steps:

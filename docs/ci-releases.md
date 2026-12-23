@@ -295,6 +295,30 @@ nothing else changed it ([hosted-service-transparency.md](hosted-service-transpa
 gh workflow run service-deploy.yml -f service=mailbox     # or relay; -f dry_run=true builds and stops
 ```
 
+## Our own macOS runners
+
+GitHub's macOS runners can be unavailable. When they are, the macOS release jobs (the compile and
+sign jobs of desktop and of the command-line app, and the iOS build) move to macOS VMs we run
+ourselves: set the repository variable `MACOS_RELEASE_RUNNER` to the VMs' label, `bramble-macos`,
+and delete it to move back. Nothing else in the workflows changes, and the keys stay in the
+environments, behind the same tap.
+
+The VMs keep every rule above:
+
+- **One VM per job, deleted after it.** Each is a fresh copy of a base image and registers with a
+  just-in-time runner config, so it takes exactly one job. A VM that outlived its job would keep
+  what a publish job imported into its keychain, and would be a cache.
+- **The base image holds no secrets.** No Apple ID, no keys, no tokens. It is built from Apple's
+  IPSW and Xcode downloads, with each Xcode the workflows name at `/Applications/Xcode_<version>.app`
+  as on GitHub's images, and is rebuilt rather than updated.
+- **Only this repository can use them**, through the organization's `macos-release` runner group.
+  It isn't limited to the release workflows yet: a group can be pinned to a workflow at one branch
+  or tag, not a tag pattern, and the iOS build runs from each release's own tag.
+- **A pull request can name any label**, so workflows from forks need approval for all outside
+  contributors (organization setting).
+- **The host holds one credential**, a token that can register runners in the organization and
+  nothing else. VMs reach the internet only, not the host or its network.
+
 ## What this never buys
 
 - **Store review.** Chrome Web Store, AMO and App Store review stay human and stay slow.
