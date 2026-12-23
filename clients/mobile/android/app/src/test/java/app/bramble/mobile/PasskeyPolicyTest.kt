@@ -23,6 +23,16 @@ class PasskeyPolicyTest {
     }
 
     @Test
+    fun aStoredIdIsOfferedInEitherSpellingButNeverWhenUnreadable() {
+        assertTrue(PasskeyPolicy.offers(listOf("_-8"), "/+8="))
+        assertTrue(PasskeyPolicy.offers(listOf("_-8"), "_-8"))
+        assertTrue(PasskeyPolicy.offers(null, "/+8="))
+        assertFalse(PasskeyPolicy.offers(listOf("WFla"), "Q0lE"))
+        // One bad id in the vault drops that passkey, not the whole list.
+        assertFalse(PasskeyPolicy.offers(null, "not base64!"))
+    }
+
+    @Test
     fun aBrowserOriginMayUseItsOwnSiteOrAParent() {
         assertTrue(PasskeyPolicy.originMayUse("https://example.com", "example.com"))
         assertTrue(PasskeyPolicy.originMayUse("https://login.Example.com:8443", "example.com"))
