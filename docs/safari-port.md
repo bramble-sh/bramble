@@ -15,11 +15,15 @@ them again before building.
   update prompts, 2FA code fill, the passkey corner card, and our own match order (#183).
   Those are the gaps reporters listed on #172. AutoFill stays as it is for people who prefer
   Safari's own UI.
-- **Recommendation: macOS first, shipped inside the desktop app.** Put the extension in
-  `Bramble.app` next to `BrambleAutoFill.appex`. It's one install, it's signed with Developer
-  ID like the rest of the app, it never goes through App Store review, and the mailbox stays
-  purchasable. **iOS later, or never:** the iOS app's AutoFill already covers Safari there,
-  iOS has no `windows.create`, and the App Store rules apply.
+- **Distribution: its own app on the Mac App Store first, the desktop app later.** Safari only
+  takes an extension inside a Mac app, but that app can be a small one of its own: "Bramble for
+  Safari", independent of the desktop app, as the Chrome and Firefox extensions are. The App
+  Store updates it, and Safari's Settings > Extensions > "More Extensions" leads there. The cost
+  is App Store review on every release and no mailbox purchase link in it, as on iOS. A
+  Developer ID download from the website would skip review but leave the extension without
+  updates. The desktop app comes later; see "Later: the desktop app". **iOS later, or never:**
+  the iOS app's AutoFill already covers Safari there, iOS has no `windows.create`, and the App
+  Store rules apply.
 - **The one big new piece is the desktop link.** Safari's native messaging only reaches the
   extension's own containing app, through a short-lived app extension. It can't spawn the proxy
   binary Chrome and Firefox use. The extension works without the link (its own vault, P2P sync),
@@ -159,8 +163,8 @@ Roughly in order. Sizes are a guess.
 1. **A `safari` target** (small). `target.ts` decides by URL scheme, so Safari's
    `safari-web-extension:` currently reads as `chromium`. Add `"safari"` to `Target` in
    `packages/core/src/flags.ts` and give each capability a value: `lockOnScreenLock` off,
-   `webauthnNeedsWindow` probably on, like Firefox. Check every `extensionTarget` branch
-   (`popout.ts`, `shell.ts`, `popup.tsx`).
+   `webauthnNeedsWindow` probably on, like Firefox, `mailboxPurchase` off for the App Store.
+   Check every `extensionTarget` branch (`popout.ts`, `shell.ts`, `popup.tsx`).
 2. **Setup steps** (small). Safari asks site by site unless the user picks "Always allow on
    every website". Setup should show that step, and the popup should say so when the page has no
    content script. Setup should also ask for Safari > Settings > AutoFill > "User names and
@@ -171,18 +175,23 @@ Roughly in order. Sizes are a guess.
    the extension, or the desktop app's AutoFill (which keeps working in other apps).
 3. **Cloud backups** (small). Send every provider through the tab capture, or hide them on
    Safari until each provider accepts a loopback redirect.
-4. **Packaging in the desktop app** (medium). A second appex,
-   `clients/desktop/macos/BrambleSafari/`, holding `dist-safari` and a
-   `SafariWebExtensionHandler`. It's built and signed by `scripts/build-macos.ts` like
-   BrambleAutoFill, with its own provisioning profile and sandbox entitlement, and checked by the
-   same bundle checks. The extension's version follows the desktop app's.
-5. **Release and help** (small). The release skill and `scripts/release.ts` already cover the
-   desktop. Add help articles for turning it on and allowing sites.
+4. **The Mac App Store app** (medium). An App Store Connect record for "Bramble for Safari"
+   (macOS only) and its bundle ids. Apple's Safari Web Extension Packager builds the wrapper app
+   from the same kind of zip the Chrome and Firefox stores take, in App Store Connect or with
+   `xcrun safari-web-extension-packager` on a Mac, so there is no Xcode project to keep in the
+   repo. Builds go to TestFlight, then review. The extension gets its own version line, as each
+   target does.
+5. **Release and help** (small). A Safari target in the release skill and `scripts/release.ts`,
+   the App Store listing (text, screenshots, privacy answers), and help articles for turning it on,
+   allowing sites and turning Safari's password AutoFill off.
 6. **Desktop link** (large, can come second). Messages from the extension go to the appex
    (`sendNativeMessage`, or a `connectNative` port whose messages land in its `beginRequest`).
    The appex lives only as long as one request. It can forward each frame to the desktop app's
    local socket, as `BrambleAutoFill` already does for fills (`AppSession.swift`,
-   `autofill_session.rs`, with the same code-signature check on both ends). Replies come back on
+   `autofill_session.rs`, with the same code-signature check on both ends). With the extension in
+   its own App Store app, that socket is in another app's container: both are the same team's,
+   so a shared app group may reach it, but whether a Mac App Store app and a Developer ID app can
+   share one is not yet checked. Replies come back on
    the request; anything the app starts on its own reaches the extension through
    `SFSafariApplication.dispatchMessage` on the `connectNative` port. Noise pairing stays as it
    is above that transport. Then `desktop-link.ts` gets a Safari transport beside
@@ -195,10 +204,23 @@ Roughly in order. Sizes are a guess.
 
 - Does the WASM crypto host survive Safari suspending the background page?
 - Is `RTCPeerConnection` there in the background page?
-- How do the in-page dropdown and Safari's own AutoFill dropdown sit together on one field?
-  People with both on would see two menus; setup may need to suggest turning one off.
 - Does the MAIN-world `navigator.credentials` override get in before Safari's own passkey sheet,
   and does a passkey from the desktop app's AutoFill still work beside it?
+
+## Later: the desktop app
+
+Shipping the same extension inside `Bramble.app` too would make it one install for desktop
+users. But Safari keys an extension to the app that carries it, so someone with both apps who
+turns on both gets two Bramble extensions, each with its own vault and its own marks on every
+field. Neither can see the other: Safari has no `management` API. So:
+
+- **First choice:** no second copy. The desktop app offers "Get Bramble for Safari" (the App
+  Store listing) and links to that extension (see "Desktop link").
+- **If it is bundled anyway:** a second appex, `clients/desktop/macos/BrambleSafari/`, built and
+  signed by `scripts/build-macos.ts` like BrambleAutoFill. The desktop app looks for the App
+  Store app by bundle id and, when it's there, doesn't ask for its own copy to be turned on.
+  Moving from one to the other keeps the logins only through sync: each copy's storage is its
+  own.
 
 ## Why not iOS yet
 
