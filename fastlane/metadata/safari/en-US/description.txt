@@ -7,6 +7,7 @@ FEATURES
 - Save new logins as you sign up, and update a password when you change it.
 - Passkeys: create and sign in with passkeys, with Bramble as your own authenticator.
 - TOTP / 2FA: Bramble generates the six-digit codes and fills them for you.
+- Email aliases: sign up with a new alias for each site, so your own address stays private.
 - Store logins, payment cards, secure notes, and SSH keys.
 - Built-in strong password generator.
 - Sync with Bramble on your other devices, end-to-end encrypted: directly peer-to-peer, or through an optional mailbox server that only ever holds sealed data.
