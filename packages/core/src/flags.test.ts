@@ -21,9 +21,11 @@ describe("can()", () => {
 		// their own OS-gated unlock. Key-only unlock follows the same split, for a different reason:
 		// their AutoFill extensions unlock with the password slot or that OS-gated unlock.
 		// See docs/security-keys-desktop-firefox.md and docs/security-keys-mobile.md.
+		// Safari: not tried there yet (docs/safari-port.md).
 		const browsersOnly: Record<Target, boolean> = {
 			chromium: true,
 			firefox: true,
+			safari: false,
 			android: false,
 			ios: false,
 			desktop: false,
@@ -32,6 +34,18 @@ describe("can()", () => {
 			expect(can("platformKeys", target)).toBe(expected);
 			expect(can("keyOnlyUnlock", target)).toBe(expected);
 		}
+	});
+
+	it("keeps Safari's Mac App Store build to what App Review allows and Safari can do", () => {
+		// No price and no purchase link in an App Store build, as on iOS.
+		expect(can("mailboxPurchase", "safari")).toBe(false);
+		expect(can("mailboxPurchase", "chromium")).toBe(true);
+		// No idle API, so nothing tells it the screen locked.
+		expect(can("lockOnScreenLock", "safari")).toBe(false);
+		// Otherwise the extension it is: the page menu, saving, the passkey switch.
+		expect(can("saveCapture", "safari")).toBe(true);
+		expect(can("autofillToggle", "safari")).toBe(true);
+		expect(can("passkeyProviderToggle", "safari")).toBe(true);
 	});
 
 	it("resolves a per-target capability that varies within a surface", () => {

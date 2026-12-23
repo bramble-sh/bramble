@@ -234,9 +234,14 @@ export const extensionShell: ShellAdapter = {
 	// background/backup-connect): launchWebAuthFlow's provider window steals focus and
 	// closes this popup, so the flow can't complete here. We just kick it off and surface
 	// any error; the background keeps the sign-in for approval, there when the popup reopens.
-	async connectBackupOAuth(providerId: string, opts?: { targetId?: string }) {
-		await signInCall("BACKUP_OAUTH_CONNECT", { providerId, targetId: opts?.targetId });
-	},
+	// Left out where the browser has no launchWebAuthFlow (Safari), which hides the one-click
+	// providers and keeps the backups that need no sign-in.
+	connectBackupOAuth:
+		typeof api.identity?.launchWebAuthFlow === "function"
+			? async (providerId: string, opts?: { targetId?: string }) => {
+					await signInCall("BACKUP_OAUTH_CONNECT", { providerId, targetId: opts?.targetId });
+				}
+			: undefined,
 	async pendingBackupSignIn(vaultId?: string) {
 		return ((await signInCall("BACKUP_OAUTH_PENDING", { vaultId })) ??
 			null) as PendingSignIn | null;
