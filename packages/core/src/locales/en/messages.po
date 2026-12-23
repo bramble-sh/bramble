@@ -6260,6 +6260,11 @@ msgstr "Show same password"
 msgid "Show the logins at risk"
 msgstr "Show the logins at risk"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Show the sync log"
+msgstr "Show the sync log"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown."
 msgstr "Show this entry in the autofill dropdown."
@@ -6593,9 +6598,9 @@ msgstr "Synced"
 msgid "Synced · {0} devices"
 msgstr "Synced · {0} devices"
 
+#. placeholder {0}: formatAgo(at)
 #. placeholder {0}: formatAgo(lastSynced)
 #. placeholder {0}: formatAgo(record.at)
-#. placeholder {0}: formatAgo(sync.at)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx

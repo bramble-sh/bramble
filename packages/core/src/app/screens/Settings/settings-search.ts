@@ -9,8 +9,11 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number];
 export const SYNC_PAGES = ["devices", "mailbox", "desktop", "browsers"] as const;
 export type SyncPage = (typeof SYNC_PAGES)[number];
 
-const SETTINGS_HIGHLIGHTS = ["master-password", "recovery-code"] as const;
+const SETTINGS_HIGHLIGHTS = ["master-password", "recovery-code", "sync-log"] as const;
 export type SettingsHighlight = (typeof SETTINGS_HIGHLIGHTS)[number];
+
+/** The Devices page with Advanced open, where the sync log is: one click from a sync line (#385). */
+export const SYNC_LOG_SEARCH = { tab: "sync", page: "devices", highlight: "sync-log" } as const;
 
 // The active tab lives in the route's search params so it survives navigating away
 // and closing/reopening the popup (the app stashes location.href, search included).

@@ -136,8 +136,9 @@ function DeviceNameField({
  * Device sync panel. State-aware: before you're in a group it offers "add a device"
  * and "join from a code"; once enrolled it shows the synced devices + a disconnect
  * (leave the group, go offline-only) and per-device remove. See docs/p2p-sync.md.
+ * `showLog` opens it with Advanced shown, where the sync log is (from a sync line, #385).
  */
-export function SyncConnectSection() {
+export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = {}) {
 	const { shell, storage } = usePlatform();
 	const {
 		inviteDevice,
@@ -200,6 +201,12 @@ export function SyncConnectSection() {
 	const [actionError, setActionError] = useState<string | null>(null);
 	const logRef = useRef<HTMLDivElement>(null);
 	const [logCopied, setLogCopied] = useState(false);
+	const [advancedOpen, setAdvancedOpen] = useState(showLog);
+	const advancedRef = useRef<HTMLDivElement>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once, as the page opens on the log
+	useEffect(() => {
+		if (showLog) advancedRef.current?.scrollIntoView({ block: "start" });
+	}, []);
 	const [syncingNow, setSyncingNow] = useState(false);
 
 	// Group membership (source of truth for "are we paired, and with whom"). undefined
@@ -1286,62 +1293,68 @@ export function SyncConnectSection() {
 				)}
 			</Modal>
 
-			<AdvancedDisclosure className="space-y-5">
-				<div className="space-y-1.5">
-					<TextField
-						label={t`Nostr relay URL`}
-						value={relayUrl}
-						onChange={(e) => onRelayChange(e.target.value)}
-					/>
-					<p className="text-xs text-muted-foreground">
-						<Trans>The relay that introduces your devices. Any Nostr relay works.</Trans>
-					</p>
-				</div>
-				<div className="space-y-1.5">
-					<TextField
-						label={t`TURN / ICE servers URL`}
-						value={iceUrl}
-						onChange={(e) => onIceChange(e.target.value)}
-					/>
-					<p className="text-xs text-muted-foreground">
-						<Trans>
-							An endpoint that returns your own ICE servers as JSON. Defaults to the relay's.
-						</Trans>
-					</p>
-				</div>
-				{inGroup && <PairAgainButton onOpen={() => setPairingAgain(true)} />}
-				{/* What sync and pairing did, for a bug report: copied without device names. */}
-				{log.length > 0 && (
-					<div className="relative">
-						<div
-							ref={logRef}
-							data-selectable
-							className="max-h-40 overflow-y-auto rounded-lg border border-border bg-background/50 p-2 pe-9 text-xs font-mono space-y-0.5"
-						>
-							{log.map((line, i) => (
-								// biome-ignore lint/suspicious/noArrayIndexKey: append-only status log
-								<div key={i} className="text-muted-foreground break-words">
-									<span className="text-muted-foreground/60">{shortStamp(line.at, now)}</span>{" "}
-									<span>{nameInLog(line.text)}</span>
-								</div>
-							))}
-						</div>
-						<Button
-							variant="ghost"
-							size="none"
-							onClick={copyLog}
-							className="absolute top-1 inset-e-1 p-1.5 rounded-md"
-							aria-label={t`Copy log`}
-						>
-							{logCopied ? (
-								<Check className="w-3.5 h-3.5 text-primary" />
-							) : (
-								<Copy className="w-3.5 h-3.5" />
-							)}
-						</Button>
+			<div ref={advancedRef}>
+				<AdvancedDisclosure
+					open={advancedOpen}
+					onOpenChange={setAdvancedOpen}
+					className="space-y-5"
+				>
+					<div className="space-y-1.5">
+						<TextField
+							label={t`Nostr relay URL`}
+							value={relayUrl}
+							onChange={(e) => onRelayChange(e.target.value)}
+						/>
+						<p className="text-xs text-muted-foreground">
+							<Trans>The relay that introduces your devices. Any Nostr relay works.</Trans>
+						</p>
 					</div>
-				)}
-			</AdvancedDisclosure>
+					<div className="space-y-1.5">
+						<TextField
+							label={t`TURN / ICE servers URL`}
+							value={iceUrl}
+							onChange={(e) => onIceChange(e.target.value)}
+						/>
+						<p className="text-xs text-muted-foreground">
+							<Trans>
+								An endpoint that returns your own ICE servers as JSON. Defaults to the relay's.
+							</Trans>
+						</p>
+					</div>
+					{inGroup && <PairAgainButton onOpen={() => setPairingAgain(true)} />}
+					{/* What sync and pairing did, for a bug report: copied without device names. */}
+					{log.length > 0 && (
+						<div className="relative">
+							<div
+								ref={logRef}
+								data-selectable
+								className="max-h-40 overflow-y-auto rounded-lg border border-border bg-background/50 p-2 pe-9 text-xs font-mono space-y-0.5"
+							>
+								{log.map((line, i) => (
+									// biome-ignore lint/suspicious/noArrayIndexKey: append-only status log
+									<div key={i} className="text-muted-foreground break-words">
+										<span className="text-muted-foreground/60">{shortStamp(line.at, now)}</span>{" "}
+										<span>{nameInLog(line.text)}</span>
+									</div>
+								))}
+							</div>
+							<Button
+								variant="ghost"
+								size="none"
+								onClick={copyLog}
+								className="absolute top-1 inset-e-1 p-1.5 rounded-md"
+								aria-label={t`Copy log`}
+							>
+								{logCopied ? (
+									<Check className="w-3.5 h-3.5 text-primary" />
+								) : (
+									<Copy className="w-3.5 h-3.5" />
+								)}
+							</Button>
+						</div>
+					)}
+				</AdvancedDisclosure>
+			</div>
 
 			{inGroup && (
 				<InlineConfirm

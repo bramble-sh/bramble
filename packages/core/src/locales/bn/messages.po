@@ -6236,6 +6236,11 @@ msgstr "একই পাসওয়ার্ড দেখান"
 msgid "Show the logins at risk"
 msgstr "ঝুঁকিতে থাকা লগইনগুলো দেখুন"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Show the sync log"
+msgstr "সিঙ্ক লগ দেখান"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown."
 msgstr "অটোফিল ড্রপডাউনে এই এন্ট্রিটি দেখান।"
@@ -6569,9 +6574,9 @@ msgstr "সিঙ্ক হয়েছে"
 msgid "Synced · {0} devices"
 msgstr "সিঙ্ক হয়েছে · {0}টি ডিভাইস"
 
+#. placeholder {0}: formatAgo(at)
 #. placeholder {0}: formatAgo(lastSynced)
 #. placeholder {0}: formatAgo(record.at)
-#. placeholder {0}: formatAgo(sync.at)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx

@@ -5927,6 +5927,11 @@ msgstr "동일한 비밀번호 표시"
 msgid "Show the logins at risk"
 msgstr "위험한 로그인 보기"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Show the sync log"
+msgstr "동기화 로그 보기"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown."
 msgstr "자동 완성 드롭다운에 이 항목을 표시합니다."
@@ -6256,9 +6261,9 @@ msgstr "동기화됨"
 msgid "Synced · {0} devices"
 msgstr "동기화됨 · 기기 {0}대"
 
+#. placeholder {0}: formatAgo(at)
 #. placeholder {0}: formatAgo(lastSynced)
 #. placeholder {0}: formatAgo(record.at)
-#. placeholder {0}: formatAgo(sync.at)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx

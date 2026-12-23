@@ -5005,6 +5005,11 @@ msgstr "显示相同密码"
 msgid "Show the logins at risk"
 msgstr "显示有风险的登录信息"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Show the sync log"
+msgstr "显示同步日志"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown."
 msgstr "在自动填充下拉列表中显示此条目。"
@@ -5286,9 +5291,9 @@ msgstr "已同步"
 msgid "Synced · {0} devices"
 msgstr "已同步 · {0} 台设备"
 
+#. placeholder {0}: formatAgo(at)
 #. placeholder {0}: formatAgo(lastSynced)
 #. placeholder {0}: formatAgo(record.at)
-#. placeholder {0}: formatAgo(sync.at)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx

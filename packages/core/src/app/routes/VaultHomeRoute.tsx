@@ -30,6 +30,7 @@ import { useSyncSummary } from "../hooks/useSyncSummary";
 import { useTwoPane } from "../hooks/useTwoPane";
 import { useWaitingDevice } from "../hooks/useWaitingDevice";
 import { useWhatsNew } from "../hooks/useWhatsNew";
+import { SYNC_LOG_SEARCH } from "../screens/Settings/settings-search";
 import { EmptyVault } from "../screens/VaultHome/EmptyVault";
 import { toListItem } from "../screens/VaultHome/list-item";
 import {
@@ -267,6 +268,7 @@ export function VaultHomeRoute({ currentId }: { currentId?: string } = {}) {
 	return (
 		<VaultHome
 			sync={sync}
+			onOpenSync={() => void navigate({ to: "/settings", search: SYNC_LOG_SEARCH })}
 			items={items}
 			search={search}
 			onSearchChange={onSearchChange}
