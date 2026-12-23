@@ -28,6 +28,7 @@ import { type IconResult, queueIconFetch, savedWantsIcon } from "../entry-icons/
 import type { EntryIcon } from "../entry-icons/saved";
 import { openBrambleFile, storeSealedAttachment } from "../import/bramble";
 import type { ImportResult, PlacedAttachment } from "../import/types";
+import type { UriMatchType } from "../vault/uri-match";
 import { isVaultEmpty, readVaultContents } from "../vault/vault-empty";
 import {
 	decodeVaultBlob,
@@ -216,6 +217,7 @@ export interface LoginEntryData extends BaseEntryData {
 	autofillEnabled?: boolean;
 	autoSubmit?: boolean;
 	subdomainMatch?: SubdomainMatchMode;
+	urlMatches?: Record<string, UriMatchType>;
 	/** Passkeys Bramble hosts for this site, in its authenticator role. */
 	passkeys?: PasskeyCredential[];
 	/** Superseded passwords, newest first, capped at MAX_PASSWORD_CHANGELOG. */

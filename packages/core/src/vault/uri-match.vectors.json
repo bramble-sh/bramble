@@ -1,0 +1,497 @@
+[
+	{
+		"saved": "https://www.99freelas.com.br/",
+		"match": "baseDomain",
+		"pageUrl": "https://app.99freelas.com.br/login",
+		"expected": true
+	},
+	{
+		"saved": "https://www.99freelas.com.br/",
+		"match": "baseDomain",
+		"pageUrl": "https://www.99freelas.com.br/",
+		"expected": true
+	},
+	{
+		"saved": "https://www.99freelas.com.br/",
+		"match": "baseDomain",
+		"pageUrl": "https://outro.com.br",
+		"expected": false
+	},
+	{
+		"saved": "https://www.99freelas.com.br/",
+		"match": "baseDomain",
+		"pageUrl": "https://99freelas.com",
+		"expected": false
+	},
+	{
+		"saved": "https://www.99freelas.com.br/",
+		"match": "baseDomain",
+		"pageUrl": "https://99freelas.com.br.exemplo.com",
+		"expected": false
+	},
+	{
+		"saved": "www.99freelas.com.br",
+		"match": "baseDomain",
+		"pageUrl": "https://app.99freelas.com.br/login",
+		"expected": true
+	},
+	{
+		"saved": "https://example.com/",
+		"match": "baseDomain",
+		"pageUrl": "https://app.example.com:8443/login",
+		"expected": true
+	},
+	{
+		"saved": "https://nas.invalidtld/",
+		"match": "baseDomain",
+		"pageUrl": "https://nas.invalidtld:5000/login",
+		"expected": true
+	},
+	{
+		"saved": "https://nas.invalidtld/",
+		"match": "baseDomain",
+		"pageUrl": "https://other.invalidtld/",
+		"expected": false
+	},
+	{
+		"saved": "http://localhost:3000/",
+		"match": "baseDomain",
+		"pageUrl": "http://localhost:8080/login",
+		"expected": true
+	},
+	{
+		"saved": "http://192.168.1.10:8080/",
+		"match": "baseDomain",
+		"pageUrl": "http://192.168.1.10:9000/",
+		"expected": true
+	},
+	{
+		"saved": "http://192.168.1.10/",
+		"match": "baseDomain",
+		"pageUrl": "http://192.168.1.11/",
+		"expected": false
+	},
+	{
+		"saved": "androidapp://com.example.app",
+		"match": "baseDomain",
+		"pageUrl": "https://com.example.app/",
+		"expected": false
+	},
+	{
+		"saved": "not a url",
+		"match": "baseDomain",
+		"pageUrl": "https://example.com/",
+		"expected": false
+	},
+	{
+		"saved": "https://example.com/",
+		"match": "baseDomain",
+		"pageUrl": "not a url",
+		"expected": false
+	},
+	{
+		"saved": "",
+		"match": "baseDomain",
+		"pageUrl": "https://example.com/",
+		"expected": false
+	},
+	{
+		"saved": "https://example.com/",
+		"match": "baseDomain",
+		"pageUrl": "",
+		"expected": false
+	},
+	{
+		"saved": "https://sub.domain.com:4000",
+		"match": "host",
+		"pageUrl": "http://sub.domain.com:4000/page",
+		"expected": true
+	},
+	{
+		"saved": "https://sub.domain.com:4000",
+		"match": "host",
+		"pageUrl": "https://sub.domain.com:5000/page",
+		"expected": false
+	},
+	{
+		"saved": "https://sub.domain.com:4000",
+		"match": "host",
+		"pageUrl": "https://domain.com",
+		"expected": false
+	},
+	{
+		"saved": "https://sub.domain.com:4000",
+		"match": "host",
+		"pageUrl": "https://sub.domain.com/page",
+		"expected": false
+	},
+	{
+		"saved": "https://example.com",
+		"match": "host",
+		"pageUrl": "http://example.com/",
+		"expected": true
+	},
+	{
+		"saved": "https://example.com:443",
+		"match": "host",
+		"pageUrl": "https://example.com/",
+		"expected": true
+	},
+	{
+		"saved": "http://example.com:80",
+		"match": "host",
+		"pageUrl": "http://example.com/",
+		"expected": true
+	},
+	{
+		"saved": "https://example.com",
+		"match": "host",
+		"pageUrl": "https://example.com:8443/",
+		"expected": false
+	},
+	{
+		"saved": "sub.domain.com:4000",
+		"match": "host",
+		"pageUrl": "http://sub.domain.com:4000/page",
+		"expected": true
+	},
+	{
+		"saved": "http://192.168.1.10:8080",
+		"match": "host",
+		"pageUrl": "http://192.168.1.10:8080/login",
+		"expected": true
+	},
+	{
+		"saved": "http://192.168.1.10:8080",
+		"match": "host",
+		"pageUrl": "http://192.168.1.10:9000/login",
+		"expected": false
+	},
+	{
+		"saved": "http://localhost:3000",
+		"match": "host",
+		"pageUrl": "http://localhost:3000/",
+		"expected": true
+	},
+	{
+		"saved": "http://localhost:3000",
+		"match": "host",
+		"pageUrl": "http://localhost:3001/",
+		"expected": false
+	},
+	{
+		"saved": "androidapp://com.example.app",
+		"match": "host",
+		"pageUrl": "https://com.example.app/",
+		"expected": false
+	},
+	{
+		"saved": "not a url",
+		"match": "host",
+		"pageUrl": "https://example.com/",
+		"expected": false
+	},
+	{
+		"saved": "",
+		"match": "host",
+		"pageUrl": "https://example.com/",
+		"expected": false
+	},
+	{
+		"saved": "https://sub.domain.com/path/",
+		"match": "startsWith",
+		"pageUrl": "https://sub.domain.com/path/page.html",
+		"expected": true
+	},
+	{
+		"saved": "https://sub.domain.com/path/",
+		"match": "startsWith",
+		"pageUrl": "https://sub.domain.com/outro",
+		"expected": false
+	},
+	{
+		"saved": "https://sub.domain.com/path/",
+		"match": "startsWith",
+		"pageUrl": "https://SUB.DOMAIN.COM/path/page.html",
+		"expected": false
+	},
+	{
+		"saved": "https://sub.domain.com/path",
+		"match": "startsWith",
+		"pageUrl": "https://sub.domain.com/pathological",
+		"expected": true
+	},
+	{
+		"saved": "sub.domain.com/path/",
+		"match": "startsWith",
+		"pageUrl": "https://sub.domain.com/path/page.html",
+		"expected": false
+	},
+	{
+		"saved": "",
+		"match": "startsWith",
+		"pageUrl": "https://example.com/",
+		"expected": false
+	},
+	{
+		"saved": "https://www.google.com/page.html",
+		"match": "exact",
+		"pageUrl": "https://www.google.com/page.html",
+		"expected": true
+	},
+	{
+		"saved": "https://www.google.com/page.html",
+		"match": "exact",
+		"pageUrl": "https://www.google.com/page.html?query=123",
+		"expected": false
+	},
+	{
+		"saved": "https://www.google.com/page.html",
+		"match": "exact",
+		"pageUrl": "https://www.google.com/page.html#top",
+		"expected": false
+	},
+	{
+		"saved": "https://www.google.com/page.html",
+		"match": "exact",
+		"pageUrl": "https://WWW.GOOGLE.COM/page.html",
+		"expected": false
+	},
+	{
+		"saved": "https://www.google.com",
+		"match": "exact",
+		"pageUrl": "https://www.google.com/",
+		"expected": false
+	},
+	{
+		"saved": "https://www.google.com:443/page.html",
+		"match": "exact",
+		"pageUrl": "https://www.google.com/page.html",
+		"expected": false
+	},
+	{
+		"saved": "https://sub.domain.com/",
+		"match": "exact",
+		"pageUrl": "https://sub.domain.com/login",
+		"expected": false
+	},
+	{
+		"saved": "not a url",
+		"match": "exact",
+		"pageUrl": "https://example.com/",
+		"expected": false
+	},
+	{
+		"saved": "",
+		"match": "exact",
+		"pageUrl": "",
+		"expected": false
+	},
+	{
+		"saved": "https://example.com/",
+		"match": "never",
+		"pageUrl": "https://example.com/",
+		"expected": false
+	},
+	{
+		"saved": "",
+		"match": "never",
+		"pageUrl": "https://example.com/",
+		"expected": false
+	},
+	{
+		"saved": "^https://app\\.example\\.com/",
+		"match": "regex",
+		"pageUrl": "https://app.example.com/login",
+		"expected": true
+	},
+	{
+		"saved": "^https://app\\.example\\.com/",
+		"match": "regex",
+		"pageUrl": "https://app.example.com.evil.com/",
+		"expected": false
+	},
+	{
+		"saved": "example\\.com",
+		"match": "regex",
+		"pageUrl": "https://EXAMPLE.COM/login",
+		"expected": true
+	},
+	{
+		"saved": "example\\.com",
+		"match": "regex",
+		"pageUrl": "https://evil.com/?next=https://example.com",
+		"expected": true
+	},
+	{
+		"saved": "https://example\\.com",
+		"match": "regex",
+		"pageUrl": "https://example.com/login",
+		"expected": true
+	},
+	{
+		"saved": "(",
+		"match": "regex",
+		"pageUrl": "https://example.com/",
+		"expected": false
+	},
+	{
+		"saved": "(a+)+",
+		"match": "regex",
+		"pageUrl": "https://example.com/aaaa",
+		"expected": false
+	},
+	{
+		"saved": "",
+		"match": "regex",
+		"pageUrl": "https://example.com/",
+		"expected": false
+	},
+	{
+		"saved": "https://www.99freelas.com.br/",
+		"match": null,
+		"pageUrl": "https://app.99freelas.com.br/login",
+		"legacy": "etld1",
+		"expected": true
+	},
+	{
+		"saved": "https://www.99freelas.com.br/",
+		"match": null,
+		"pageUrl": "https://outro.com.br",
+		"legacy": "etld1",
+		"expected": false
+	},
+	{
+		"saved": "https://www.99freelas.com.br/",
+		"match": null,
+		"pageUrl": "https://99freelas.com",
+		"legacy": "etld1",
+		"expected": false
+	},
+	{
+		"saved": "https://www.99freelas.com.br/",
+		"match": null,
+		"pageUrl": "https://99freelas.com.br.exemplo.com",
+		"legacy": "etld1",
+		"expected": false
+	},
+	{
+		"saved": "http://nas.local:5000/",
+		"match": null,
+		"pageUrl": "http://nas.local:9000/",
+		"legacy": "etld1",
+		"expected": true
+	},
+	{
+		"saved": "http://localhost:3000/",
+		"match": null,
+		"pageUrl": "http://localhost:8080/",
+		"legacy": "etld1",
+		"expected": true
+	},
+	{
+		"saved": "androidapp://com.example.app",
+		"match": null,
+		"pageUrl": "https://com.example.app/",
+		"legacy": "etld1",
+		"expected": false
+	},
+	{
+		"saved": "",
+		"match": null,
+		"pageUrl": "https://example.com/",
+		"legacy": "etld1",
+		"expected": false
+	},
+	{
+		"saved": "https://sub.domain.com/",
+		"match": null,
+		"pageUrl": "https://sub.domain.com/login",
+		"legacy": "exact",
+		"expected": true
+	},
+	{
+		"saved": "https://sub.domain.com/",
+		"match": null,
+		"pageUrl": "https://app.sub.domain.com/",
+		"legacy": "exact",
+		"expected": false
+	},
+	{
+		"saved": "http://nas.local:5000/",
+		"match": null,
+		"pageUrl": "http://nas.local:5000/",
+		"legacy": "exact",
+		"expected": true
+	},
+	{
+		"saved": "http://nas.local:5000/",
+		"match": null,
+		"pageUrl": "http://nas.local:9000/",
+		"legacy": "exact",
+		"expected": false
+	},
+	{
+		"saved": "http://nas.local/",
+		"match": null,
+		"pageUrl": "http://nas.local:9000/",
+		"legacy": "exact",
+		"expected": true
+	},
+	{
+		"saved": "https://nas.local:443/",
+		"match": null,
+		"pageUrl": "http://nas.local:8080/",
+		"legacy": "exact",
+		"expected": true
+	},
+	{
+		"saved": "nas.local:5000",
+		"match": null,
+		"pageUrl": "http://nas.local:5000/",
+		"legacy": "exact",
+		"expected": true
+	},
+	{
+		"saved": "http://192.168.1.10:8080/",
+		"match": null,
+		"pageUrl": "http://192.168.1.10:8080/",
+		"legacy": "exact",
+		"expected": true
+	},
+	{
+		"saved": "http://192.168.1.10:8080/",
+		"match": null,
+		"pageUrl": "http://192.168.1.10:9000/",
+		"legacy": "exact",
+		"expected": false
+	},
+	{
+		"saved": "https://domain.com/",
+		"match": null,
+		"pageUrl": "https://app.domain.com/",
+		"legacy": "subdomain",
+		"expected": true
+	},
+	{
+		"saved": "https://domain.com/",
+		"match": null,
+		"pageUrl": "https://domain.com/",
+		"legacy": "subdomain",
+		"expected": true
+	},
+	{
+		"saved": "https://domain.com/",
+		"match": null,
+		"pageUrl": "https://notdomain.com/",
+		"legacy": "subdomain",
+		"expected": false
+	},
+	{
+		"saved": "https://domain.com/",
+		"match": null,
+		"pageUrl": "https://domain.com.evil.com/",
+		"legacy": "subdomain",
+		"expected": false
+	}
+]
