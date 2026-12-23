@@ -160,11 +160,10 @@ notes. Versions are macOS Safari unless marked.
 
 Roughly in order. Sizes are a guess.
 
-1. **A `safari` target** (small). `target.ts` decides by URL scheme, so Safari's
-   `safari-web-extension:` currently reads as `chromium`. Add `"safari"` to `Target` in
-   `packages/core/src/flags.ts` and give each capability a value: `lockOnScreenLock` off,
-   `webauthnNeedsWindow` probably on, like Firefox, `mailboxPurchase` off for the App Store.
-   Check every `extensionTarget` branch (`popout.ts`, `shell.ts`, `popup.tsx`).
+1. **A `safari` target** (built). `target.ts` names it by the `safari-web-extension:` scheme, and
+   `packages/core/src/flags.ts` gives it its own values: `mailboxPurchase` off for the App Store,
+   `lockOnScreenLock` off (no `idle`), security keys and Touch ID unlock off until tried there,
+   and adding attachments off, as on Firefox, until Safari's sync is seen carrying file bytes.
 2. **Setup steps** (small). Safari asks site by site unless the user picks "Always allow on
    every website". Setup should show that step, and the popup should say so when the page has no
    content script. Setup should also ask for Safari > Settings > AutoFill > "User names and
@@ -173,17 +172,23 @@ Roughly in order. Sizes are a guess.
    setting, so on Safari the mark keeps the field's edge and would sit over the key. That setting
    is also what the desktop app's macOS AutoFill needs in Safari, so in Safari people pick one:
    the extension, or the desktop app's AutoFill (which keeps working in other apps).
-3. **Cloud backups** (small). Send every provider through the tab capture, or hide them on
-   Safari until each provider accepts a loopback redirect.
-4. **The Mac App Store app** (medium). An App Store Connect record for "Bramble for Safari"
-   (macOS only) and its bundle ids. Apple's Safari Web Extension Packager builds the wrapper app
-   from the same kind of zip the Chrome and Firefox stores take, in App Store Connect or with
-   `xcrun safari-web-extension-packager` on a Mac, so there is no Xcode project to keep in the
-   repo. Builds go to TestFlight, then review. The extension gets its own version line, as each
-   target does.
-5. **Release and help** (small). A Safari target in the release skill and `scripts/release.ts`,
-   the App Store listing (text, screenshots, privacy answers), and help articles for turning it on,
-   allowing sites and turning Safari's password AutoFill off.
+3. **Cloud backups** (built). The shell offers one-click sign-in only where
+   `identity.launchWebAuthFlow` exists, so on Safari those providers hide and the backups that need
+   no sign-in stay. Sending them through the tab capture instead is for later.
+4. **The Mac App Store app** (built). `clients/safari/`, made once by
+   `xcrun safari-web-extension-packager --macos-only` and committed, rather than made again on every
+   build: `app.bramble.safari` carrying `app.bramble.safari.extension`, the desktop app's icon,
+   macOS 15 and up (so Safari 18 and up, for the MAIN-world scripts), sandboxed, and no
+   non-exempt encryption. The packager wrote Xcode 27's `project.xcproj`, which fastlane's project
+   actions can't read, so the lanes pass signing and versions as build settings. It lists each
+   top-level file of `dist-safari` by name, and the lane refuses to build when one is missing.
+   The extension's version line starts at 1.0.0 in `packages/manifests/safari/manifest.json`.
+5. **Release** (built, not yet run). `pnpm run release safari <bump>` and `safari-release.yml`,
+   the iOS route under `fastlane mac`, always submitting for review; docs/release-signing.md,
+   "Bramble for Safari". Owed before the first one: `fastlane mac certs` (it writes to the
+   certificates repo), the App Store Connect answers and screenshots, and help articles for
+   turning it on, allowing sites and turning Safari's password AutoFill off. The listing in
+   `fastlane/metadata/safari` is English only.
 6. **Desktop link** (large, can come second). Messages from the extension go to the appex
    (`sendNativeMessage`, or a `connectNative` port whose messages land in its `beginRequest`).
    The appex lives only as long as one request. It can forward each frame to the desktop app's

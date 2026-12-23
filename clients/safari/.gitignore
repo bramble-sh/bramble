@@ -1,0 +1,4 @@
+# fastlane mac lanes: the .pkg and the build tree (Fastfile, SAFARI_OUT / SAFARI_DERIVED)
+output/
+DerivedData/
+xcuserdata/

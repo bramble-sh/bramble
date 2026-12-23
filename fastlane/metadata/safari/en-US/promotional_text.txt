@@ -1,0 +1,1 @@
+Fill logins and 2FA codes in Safari, save new ones as you sign up, and sign in with passkeys. Your vault stays encrypted on your Mac, no account needed.

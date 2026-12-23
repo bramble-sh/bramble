@@ -1,0 +1,1 @@
+password,passkey,autofill,2fa,totp,authenticator,generator,extension,vault,encrypted,login,secure

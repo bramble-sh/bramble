@@ -7,6 +7,10 @@
 #   fastlane metadata -> upload App Store text metadata (en-US); no binary, no screenshots
 #   fastlane subscriptions -> the in-app subscriptions' names and descriptions, every language
 #
+# And for Bramble for Safari, the Mac App Store app that carries the Safari extension
+# (clients/safari, docs/safari-port.md), the same lanes under `fastlane mac <lane>`: pkg, identities,
+# certs, beta_ci, metadata.
+#
 # Both run the Capacitor pre-chain first (web bundle + native FFI libs + cap sync) so
 # the archive is always current. Signing is automatic + -allowProvisioningUpdates, which
 # already registers the app + AutoFillProbe extension entitlements (app group + the
@@ -107,12 +111,12 @@ end
 # Blocks until App Store Connect has processed `build_number` of `version`, and fails unless it came
 # out VALID. deliver attaches a build named by number without waiting, and a build still
 # processing can't be submitted.
-def wait_for_valid_build(version, build_number)
+def wait_for_valid_build(version, build_number, bundle_id: BUNDLE_ID, platform: "ios")
   require "fastlane_core/build_watcher"
-  app = Spaceship::ConnectAPI::App.find(BUNDLE_ID) || UI.user_error!("no app #{BUNDLE_ID} on App Store Connect")
+  app = Spaceship::ConnectAPI::App.find(bundle_id) || UI.user_error!("no app #{bundle_id} on App Store Connect")
   build = FastlaneCore::BuildWatcher.wait_for_build_processing_to_be_complete(
     app_id: app.id,
-    platform: "ios",
+    platform: platform,
     app_version: version,
     build_version: build_number,
     poll_interval: 30,
@@ -379,5 +383,182 @@ platform :ios do
     args = ["node", "#{REPO}/scripts/asc-subscriptions.ts"]
     args << "--dry-run" if options[:dry_run]
     sh(*args)
+  end
+end
+
+# ----- Bramble for Safari (macOS, Mac App Store) -----
+#
+# A small Mac app whose only job is to carry the Safari extension: Safari takes an extension from no
+# other kind of package. The extension is clients/extension's TARGET=safari build; the app around it
+# is clients/safari, made by Apple's safari-web-extension-packager and committed. Its project is
+# Xcode 27's project.xcproj, which update_code_signing_settings and get_version_number cannot read,
+# so signing and versions go in as build settings instead: the project leaves both targets on
+# automatic signing for a local build, and each names its profile through a setting of its own
+# (BRAMBLE_SAFARI_APP_PROFILE, BRAMBLE_SAFARI_EXTENSION_PROFILE) that only these lanes fill in.
+
+SAFARI_APP_ID = "app.bramble.safari"
+SAFARI_EXTENSION_ID = "app.bramble.safari.extension"
+SAFARI_DIR = "#{REPO}/clients/safari/Bramble for Safari"
+SAFARI_PROJECT = "#{SAFARI_DIR}/Bramble for Safari.xcodeproj"
+SAFARI_SCHEME = "Bramble for Safari"
+SAFARI_DIST = "#{REPO}/clients/extension/dist-safari"
+# The extension's version is the release's: `pnpm run release safari` bumps this manifest, and the
+# lanes stamp it on the app as MARKETING_VERSION.
+SAFARI_MANIFEST = "#{REPO}/packages/manifests/safari/manifest.json"
+SAFARI_METADATA = "#{REPO}/fastlane/metadata/safari"
+SAFARI_SCREENSHOTS = "#{REPO}/fastlane/screenshots-safari"
+SAFARI_OUT = "#{REPO}/clients/safari/output"
+SAFARI_DERIVED = "#{REPO}/clients/safari/DerivedData"
+
+def safari_version
+  JSON.parse(File.read(SAFARI_MANIFEST)).fetch("version")
+end
+
+# Same scheme as iOS, read from BRAMBLE_SAFARI_BUILD, which `pnpm run release safari` passes.
+def safari_build_number
+  raw = ENV["BRAMBLE_SAFARI_BUILD"]
+  return (Time.now.to_i - 1_577_836_800) if raw.nil? || raw.strip.empty?
+  raw.to_i
+end
+
+def safari_match(api_key:, readonly:, force: false)
+  sync_code_signing(
+    type: "appstore",
+    platform: "macos",
+    # The .pkg App Store Connect takes is signed with this one, the .app with Apple Distribution.
+    additional_cert_types: ["mac_installer_distribution"],
+    readonly: readonly,
+    force: force,
+    api_key: api_key,
+    storage_mode: "git",
+    git_url: ENV.fetch("MATCH_GIT_URL"),
+    app_identifier: [SAFARI_APP_ID, SAFARI_EXTENSION_ID],
+  )
+end
+
+platform :mac do
+  # The extension, built the way the Chrome and Firefox releases build theirs, then a check that the
+  # app carries all of it. The packager wrote the project with each top-level file of dist-safari
+  # named one by one, so a new one would otherwise be left out of the app without a word.
+  private_lane :prepare do
+    sh("cd '#{REPO}' && pnpm run wasm:build && pnpm --filter @vault/platform-extension build:safari")
+    project = File.read("#{SAFARI_PROJECT}/project.xcproj")
+    missing = Dir.children(SAFARI_DIST).reject { |name| project.include?("\"../../../extension/dist-safari/#{name}\"") }
+    unless missing.empty?
+      UI.user_error!("#{missing.join(', ')} in dist-safari but not in the Safari app; add them to the " \
+                     "extension target's resources in #{SAFARI_PROJECT}")
+    end
+  end
+
+  desc "Build a signed Mac App Store .pkg to ~/Desktop (no upload; signs with Xcode's own account)"
+  lane :pkg do
+    prepare
+    build_mac_app(
+      project: SAFARI_PROJECT,
+      scheme: SAFARI_SCHEME,
+      configuration: "Release",
+      export_method: "app-store",
+      derived_data_path: SAFARI_DERIVED,
+      output_directory: File.expand_path("~/Desktop"),
+      output_name: "Bramble-for-Safari",
+      xcargs: "MARKETING_VERSION=#{safari_version} CURRENT_PROJECT_VERSION=#{safari_build_number} " \
+              "-allowProvisioningUpdates",
+      export_options: stable_export_options,
+    )
+    UI.success("pkg at ~/Desktop/Bramble-for-Safari.pkg (#{safari_version})")
+  end
+
+  # setup_ci and readonly for the reasons the iOS fetch_identities gives.
+  private_lane :fetch_identities do |options|
+    setup_ci
+    safari_match(api_key: options[:api_key], readonly: true)
+    mapping = lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING] || {}
+    [SAFARI_APP_ID, SAFARI_EXTENSION_ID].each do |bundle|
+      UI.user_error!("no Mac App Store profile for #{bundle}; run `fastlane mac certs`") unless mapping[bundle]
+      UI.success("#{bundle} -> #{mapping[bundle]}")
+    end
+  end
+
+  desc "CI: check the credentials and signing identities, build nothing"
+  lane :identities do
+    key = asc_api_key
+    fetch_identities(api_key: key)
+    latest = latest_testflight_build_number(api_key: key, app_identifier: SAFARI_APP_ID,
+                                            platform: "osx", initial_build_number: 0)
+    UI.success("App Store Connect answered: latest TestFlight build is #{latest}")
+  end
+
+  desc "Create or renew the signing identities in the private certificates repo"
+  lane :certs do |options|
+    # As `fastlane certs` for iOS: local and deliberate, it mints certificates against the team's
+    # slots. Then read back from a fresh clone, as a runner does.
+    key = asc_api_key
+    safari_match(api_key: key, readonly: false, force: options[:force].to_s == "true")
+    safari_match(api_key: key, readonly: true)
+    UI.success("certificates and profiles are in #{ENV.fetch('MATCH_GIT_URL')}")
+  end
+
+  desc "CI: build + upload to TestFlight, signing with the match identities"
+  lane :beta_ci do
+    key = asc_api_key
+    fetch_identities(api_key: key)
+    prepare
+    mapping = lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING]
+    build = safari_build_number
+    pkg = build_mac_app(
+      project: SAFARI_PROJECT,
+      scheme: SAFARI_SCHEME,
+      configuration: "Release",
+      export_method: "app-store",
+      derived_data_path: SAFARI_DERIVED,
+      output_directory: SAFARI_OUT,
+      output_name: "Bramble-for-Safari",
+      xcargs: [
+        "MARKETING_VERSION=#{safari_version}",
+        "CURRENT_PROJECT_VERSION=#{build}",
+        "CODE_SIGN_STYLE=Manual",
+        "'CODE_SIGN_IDENTITY=Apple Distribution'",
+        "'BRAMBLE_SAFARI_APP_PROFILE=#{mapping.fetch(SAFARI_APP_ID)}'",
+        "'BRAMBLE_SAFARI_EXTENSION_PROFILE=#{mapping.fetch(SAFARI_EXTENSION_ID)}'",
+      ].join(" "),
+      export_options: stable_export_options.merge(signingStyle: "manual", provisioningProfiles: mapping),
+    )
+    upload_to_testflight(api_key: key, pkg: pkg, app_platform: "osx", skip_waiting_for_build_processing: true)
+    UI.success("Uploaded Bramble for Safari #{safari_version} (#{build}) to TestFlight")
+  end
+
+  desc "Upload the Mac App Store listing; with BRAMBLE_SAFARI_SUBMIT_BUILD, also submit that build for review"
+  lane :metadata do
+    # As the iOS lane: screenshots only when the folder holds some, and a submit waits for the build
+    # to come out of processing, attaches it and releases on approval.
+    shots = Dir.glob(File.join(SAFARI_SCREENSHOTS, "**", "*.{png,PNG,jpg,JPG,jpeg,JPEG}"))
+    has_shots = !shots.empty?
+    ENV["FASTLANE_ENABLE_BETA_DELIVER_SYNC_SCREENSHOTS"] = "true" if has_shots
+    key = asc_api_key
+    version = safari_version
+    submit_build = ENV["BRAMBLE_SAFARI_SUBMIT_BUILD"].to_s.strip
+    submit = {}
+    unless submit_build.empty?
+      UI.user_error!("BRAMBLE_SAFARI_SUBMIT_BUILD must be a build number, not #{submit_build.inspect}") unless submit_build.match?(/\A\d+\z/)
+      wait_for_valid_build(version, submit_build, bundle_id: SAFARI_APP_ID, platform: "osx")
+      submit = { submit_for_review: true, build_number: submit_build, automatic_release: true }
+    end
+    upload_to_app_store(
+      api_key: key,
+      platform: "osx",
+      app_identifier: SAFARI_APP_ID,
+      app_version: version,
+      metadata_path: SAFARI_METADATA,
+      screenshots_path: SAFARI_SCREENSHOTS,
+      skip_binary_upload: true,
+      skip_metadata: false,
+      skip_screenshots: !has_shots,
+      sync_screenshots: has_shots,
+      force: true,
+      precheck_include_in_app_purchases: false,
+      run_precheck_before_submit: false,
+      **submit,
+    )
+    UI.success("Submitted #{version} (#{submit_build}) for review; it releases once Apple approves it") unless submit_build.empty?
   end
 end

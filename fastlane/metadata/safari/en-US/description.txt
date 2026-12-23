@@ -1,0 +1,21 @@
+Bramble is a local-first password manager, and this is Bramble in Safari. Your passwords live in an encrypted vault on your Mac, and you don't need an account to use it. Anything that leaves your Mac, for sync, is end-to-end encrypted first, so no server can read it.
+
+Everything cryptographic runs in a Rust core: Argon2id derives your key, AES-256-GCM encrypts your data, and envelope encryption gives every entry its own key. Site names, usernames, and notes are all encrypted.
+
+FEATURES
+- Fill logins from a menu in the field, or with a keyboard shortcut.
+- Save new logins as you sign up, and update a password when you change it.
+- Passkeys: create and sign in with passkeys, with Bramble as your own authenticator.
+- TOTP / 2FA: Bramble generates the six-digit codes and fills them for you.
+- Store logins, payment cards, secure notes, and SSH keys.
+- Built-in strong password generator.
+- Sync with Bramble on your other devices, end-to-end encrypted: directly peer-to-peer, or through an optional mailbox server that only ever holds sealed data.
+- Emergency code: a printable backup that unlocks your vault independently of your master password.
+- Optional breach check using k-anonymity: only a short prefix of the password's hash is sent, never the password.
+- Auto-lock after inactivity.
+
+GETTING STARTED
+Open Bramble for Safari once, then turn Bramble on in Safari > Settings > Extensions and allow it on every website. Bramble fills instead of Safari, so turn off Safari > Settings > AutoFill > User names and passwords.
+
+PRIVACY
+Bramble is free and open source (GPLv3) and has no telemetry. You don't need an account, all encryption happens on your Mac, and only your devices can read your vault.
