@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { ALargeSmall, Contrast, Languages, Palette, Rows3 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCan, usePlatform } from "../../../../context/PlatformContext";
 import { isAutofillDensity, usePrefs } from "../../../../hooks/usePrefs";
 import {
@@ -36,6 +36,24 @@ export function AppearanceSection() {
 		new Intl.NumberFormat(i18n.locale, { style: "percent" }).format(scale);
 	const systemPercent = percent(systemScale);
 	const [language, setLanguage] = useState<Locale | "system">(() => chosenLanguage() ?? "system");
+	const [titleBar, setTitleBar] = useState<boolean | null>(() =>
+		shell.windowTitleBar ? shell.windowTitleBar.active : null,
+	);
+
+	useEffect(() => {
+		const control = shell.windowTitleBar;
+		if (!control) return;
+		let alive = true;
+		void control
+			.get()
+			.then((custom) => {
+				if (alive) setTitleBar(custom);
+			})
+			.catch(() => {});
+		return () => {
+			alive = false;
+		};
+	}, [shell]);
 
 	// Applied at once: the catalog swaps and every rendered string follows (#163).
 	const chooseLanguage = (value: Locale | "system") => {
@@ -163,6 +181,32 @@ export function AppearanceSection() {
 						>
 							<option value="compact">{t`Compact`}</option>
 							<option value="comfortable">{t`Comfortable`}</option>
+						</SelectField>
+					</div>
+				</Row>
+			)}
+			{shell.windowTitleBar && titleBar !== null && (
+				<Row
+					title={t`Title bar`}
+					subtitle={
+						!shell.windowTitleBar.live && titleBar !== shell.windowTitleBar.active
+							? t`Reopen Bramble to apply this change.`
+							: t`Use the system title bar or Bramble's own`
+					}
+				>
+					<div className="w-40">
+						<SelectField
+							label={t`Style`}
+							value={titleBar ? "app" : "system"}
+							onChange={(e) => {
+								const next = e.target.value === "app";
+								const prev = titleBar;
+								setTitleBar(next);
+								void shell.windowTitleBar?.set(next).catch(() => setTitleBar(prev));
+							}}
+						>
+							<option value="system">{t`System`}</option>
+							<option value="app">{shell.appName || "Bramble"}</option>
 						</SelectField>
 					</div>
 				</Row>

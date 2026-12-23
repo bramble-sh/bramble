@@ -163,3 +163,44 @@ describe("AppearanceSection colors", () => {
 		]);
 	});
 });
+
+describe("AppearanceSection title bar", () => {
+	const style = () => screen.getByLabelText("Style") as HTMLSelectElement;
+
+	it("is hidden when the host offers no title bar control", () => {
+		mount();
+		expect(screen.queryByLabelText("Style")).toBeNull();
+	});
+
+	it("defaults to System and switches immediately on a live host", async () => {
+		const set = vi.fn(async () => {});
+		mount({
+			shell: {
+				appName: "Bramble",
+				windowTitleBar: { get: async () => false, set, active: false, live: true },
+			},
+		} as unknown as Platform);
+		expect(style().value).toBe("system");
+
+		fireEvent.change(style(), { target: { value: "app" } });
+		expect(style().value).toBe("app");
+		expect(set).toHaveBeenCalledWith(true);
+		expect(screen.queryByText("Reopen Bramble to apply this change.")).toBeNull();
+	});
+
+	it("asks to reopen when changed on a non-live host", () => {
+		const set = vi.fn(async () => {});
+		mount({
+			shell: {
+				appName: "Bramble",
+				windowTitleBar: { get: async () => false, set, active: false, live: false },
+			},
+		} as unknown as Platform);
+
+		fireEvent.change(style(), { target: { value: "app" } });
+		expect(screen.getByText("Reopen Bramble to apply this change.")).toBeTruthy();
+
+		fireEvent.change(style(), { target: { value: "system" } });
+		expect(screen.queryByText("Reopen Bramble to apply this change.")).toBeNull();
+	});
+});

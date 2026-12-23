@@ -108,6 +108,13 @@ export interface ScreenCaptureControl {
 	onBlockedScreenshot?(callback: () => void): () => void;
 }
 
+export interface WindowTitleBarControl {
+	get(): Promise<boolean>;
+	set(custom: boolean): Promise<void>;
+	readonly active: boolean;
+	readonly live: boolean;
+}
+
 export interface ShellAdapter {
 	/** Host extension's display name, read from its manifest. Single source of truth for the user-facing brand. */
 	appName: string;
@@ -400,6 +407,8 @@ export interface ShellAdapter {
 	/** Keeping Bramble's windows out of screenshots, recording and screen-reading assistants.
 	 * Absent where the OS has no way to (extension, Linux). See docs/screen-capture-blocking.md. */
 	screenCapture?: ScreenCaptureControl;
+	/** Desktop: switch between the native OS title bar and Bramble's in-webview caption bar. */
+	windowTitleBar?: WindowTitleBarControl;
 	/**
 	 * True where something else keeps this install current: a Linux package manager, for a .deb or
 	 * .rpm from apt.bramble.sh, or F-Droid or Obtainium on Android, where the update notice then

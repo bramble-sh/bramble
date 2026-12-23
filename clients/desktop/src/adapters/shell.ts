@@ -33,6 +33,13 @@ import {
 	stopEnrollInvite,
 	stopSync,
 } from "../sync/transport";
+import {
+	getWindowTitleBar,
+	isCustomTitleBarActive,
+	isMac,
+	isWindows,
+	setWindowTitleBar,
+} from "../window-chrome";
 import { connectBackupOAuth, pendingBackupSignIn, settleBackupSignIn } from "./backup-connect";
 import { consumePendingPasskeys } from "./pending-passkeys";
 import { desktopStorage } from "./storage";
@@ -174,6 +181,19 @@ export const desktopShell: ShellAdapter = {
 		pause: (ms: number) => invoke<number>("screen_capture_pause", { ms }),
 		pausedUntil: () => invoke<number>("screen_capture_paused_until"),
 	},
+
+	...(isWindows || isMac
+		? {
+				windowTitleBar: {
+					get: getWindowTitleBar,
+					set: setWindowTitleBar,
+					get active() {
+						return isCustomTitleBarActive();
+					},
+					live: isWindows,
+				},
+			}
+		: {}),
 
 	// The Windows and GNOME text size (src-tauri/src/display.rs); 1 on macOS, which has none.
 	onDisplaySettings: (callback) => {
