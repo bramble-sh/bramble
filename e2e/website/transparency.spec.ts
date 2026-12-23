@@ -54,5 +54,5 @@ test("says when the results can't be loaded, and still links every report", asyn
 	await expect(row(page, "Mailbox")).toContainText("Couldn't load");
 	await expect(
 		row(page, "Mailbox").getByRole("link", { name: "Report for Mailbox" }),
-	).toHaveAttribute("href", /\/actions\/workflows\/service-watch\.yml$/);
+	).toHaveAttribute("href", /\/actions\/workflows\/server-watch\.yml$/);
 });
