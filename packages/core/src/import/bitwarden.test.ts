@@ -116,12 +116,11 @@ describe("parseBitwarden", () => {
 		expect(res.imported[4]?.customFields).toEqual([{ key: "firstName", value: "Jane" }]);
 	});
 
-	it("maps per-URI match detection onto the entry's subdomainMatch", async () => {
+	it("maps per-URI match detection faithfully onto urlMatches", async () => {
 		const { context } = importContext();
 		const res = await parseBitwarden(
 			json({
 				items: [
-					// Default (base domain) / null: stays eTLD+1, so no explicit subdomainMatch.
 					{
 						type: 1,
 						name: "domain-default",
@@ -129,10 +128,15 @@ describe("parseBitwarden", () => {
 					},
 					{ type: 1, name: "null-match", login: { uris: [{ uri: "https://b.com", match: null }] } },
 					{ type: 1, name: "no-match-field", login: { uris: [{ uri: "https://c.com" }] } },
-					// Host (1): the reported case — tighten to exact.
 					{ type: 1, name: "host", login: { uris: [{ uri: "https://accounts.d.com", match: 1 }] } },
+					{
+						type: 1,
+						name: "starts-with",
+						login: { uris: [{ uri: "https://s.com/login", match: 2 }] },
+					},
 					{ type: 1, name: "exact", login: { uris: [{ uri: "https://e.com", match: 3 }] } },
-					// Mixed: any non-default URI tightens the whole entry.
+					{ type: 1, name: "regex", login: { uris: [{ uri: "^https://r\\.com/", match: 4 }] } },
+					{ type: 1, name: "never", login: { uris: [{ uri: "https://n.com", match: 5 }] } },
 					{
 						type: 1,
 						name: "mixed",
@@ -140,6 +144,7 @@ describe("parseBitwarden", () => {
 							uris: [
 								{ uri: "https://f.com", match: 0 },
 								{ uri: "https://g.f.com", match: 1 },
+								{ uri: "https://h.f.com/path", match: 3 },
 							],
 						},
 					},
@@ -147,20 +152,34 @@ describe("parseBitwarden", () => {
 			}),
 			context,
 		);
-		const bySubMatch = Object.fromEntries(
-			res.imported.map((e) => [e.name, (e as { subdomainMatch?: string }).subdomainMatch]),
+		const byName = Object.fromEntries(
+			res.imported.map((e) => [
+				e.name,
+				e.type === "login"
+					? { urlMatches: e.urlMatches, subdomainMatch: e.subdomainMatch }
+					: undefined,
+			]),
 		);
-		expect(bySubMatch).toEqual({
-			"domain-default": undefined,
-			"null-match": undefined,
-			"no-match-field": undefined,
-			host: "exact",
-			exact: "exact",
-			mixed: "exact",
+		expect(byName).toEqual({
+			"domain-default": { urlMatches: undefined, subdomainMatch: undefined },
+			"null-match": { urlMatches: undefined, subdomainMatch: undefined },
+			"no-match-field": { urlMatches: undefined, subdomainMatch: undefined },
+			host: { urlMatches: { "https://accounts.d.com": "host" }, subdomainMatch: undefined },
+			"starts-with": {
+				urlMatches: { "https://s.com/login": "startsWith" },
+				subdomainMatch: undefined,
+			},
+			exact: { urlMatches: { "https://e.com": "exact" }, subdomainMatch: undefined },
+			regex: { urlMatches: { "^https://r\\.com/": "regex" }, subdomainMatch: undefined },
+			never: { urlMatches: { "https://n.com": "never" }, subdomainMatch: undefined },
+			mixed: {
+				urlMatches: { "https://g.f.com": "host", "https://h.f.com/path": "exact" },
+				subdomainMatch: undefined,
+			},
 		});
 	});
 
-	it("keeps a Host-matched URI's port for the exact policy to pin (#131)", async () => {
+	it("keeps a ported URI's explicit urlMatches without pinning legacy subdomainMatch (#131)", async () => {
 		const { context } = importContext();
 		const res = await parseBitwarden(
 			json({
@@ -171,21 +190,38 @@ describe("parseBitwarden", () => {
 						name: "Router",
 						login: { uris: [{ uri: "http://nas.local:8080", match: null }] },
 					},
+					{
+						type: 1,
+						name: "AppAndPort",
+						login: {
+							uris: [
+								{ uri: "http://nas.local:9000", match: 0 },
+								{ uri: "androidapp://com.example.nas", match: 5 },
+							],
+						},
+					},
 				],
 			}),
 			context,
 		);
+		expect(res.imported[0]?.type === "login" && res.imported[0].subdomainMatch).toBeUndefined();
 		const entries = res.imported.map((e, i) => ({ ...e, id: `e${i}` })) as unknown as Entry[];
-		const [dsm, router] = toAutofillIndex(entries);
+		const [dsm, router, appAndPort] = toAutofillIndex(entries);
 		expect(dsm).toMatchObject({
 			hostnames: ["nas.local"],
 			ports: ["5000"],
+			uris: [{ url: "http://nas.local:5000", match: "host" }],
 			subdomainMatch: "exact",
 		});
-		// Left on Bitwarden's default, a URL with a port still lands on exact (#145).
 		expect(router).toMatchObject({
 			hostnames: ["nas.local"],
 			ports: ["8080"],
+			uris: [{ url: "http://nas.local:8080" }],
+			subdomainMatch: "exact",
+		});
+		expect(appAndPort).toMatchObject({
+			hostnames: ["nas.local"],
+			ports: ["9000"],
 			subdomainMatch: "exact",
 		});
 	});

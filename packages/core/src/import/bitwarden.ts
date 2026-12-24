@@ -1,9 +1,9 @@
-import type { SubdomainMatchMode } from "../adapters/autofill";
 import type { EntryData, PasskeyCredential } from "../hooks/useVault";
 import { bytesToBase64, hexToBytes } from "../util/bytes";
 import { cardBrand } from "../util/card";
 import { deriveKeyType } from "../util/ssh";
 import { normalizeTags } from "../vault/tags";
+import type { UriMatchType } from "../vault/uri-match";
 import { z } from "../zod";
 import { type IdentityFieldMap, toIdentity } from "./identity";
 import {
@@ -223,18 +223,17 @@ async function importPasskeys(
 	return imported.length ? imported : undefined;
 }
 
-/**
- * Map Bitwarden's per-URI match detection onto our per-entry `subdomainMatch`. Bitwarden's
- * default (0 Domain / null) is base-domain matching = our "etld1" (matches all subdomains),
- * so it stays the default (undefined). Any URI the user narrowed away from that default
- * (Host / StartsWith / Exact / Regex / Never) tightens the whole entry to "exact" — because
- * our model has one match mode per entry, not per URI, and tightening is the safe direction.
- */
-function subdomainMatchFor(
-	uris: { match?: number | null }[] | null | undefined,
-): SubdomainMatchMode | undefined {
-	const tightened = (uris ?? []).some((u) => typeof u.match === "number" && u.match !== 0);
-	return tightened ? "exact" : undefined;
+const BITWARDEN_URI_MATCH: Readonly<Record<number, UriMatchType>> = {
+	1: "host",
+	2: "startsWith",
+	3: "exact",
+	4: "regex",
+	5: "never",
+};
+
+function bitwardenUriMatch(match: number | null | undefined): UriMatchType | undefined {
+	if (typeof match !== "number" || !Object.hasOwn(BITWARDEN_URI_MATCH, match)) return undefined;
+	return BITWARDEN_URI_MATCH[match];
 }
 
 /** Map Bitwarden custom fields. Drops type 3 (linked refs); type 1 is hidden. */
@@ -334,10 +333,15 @@ export async function parseBitwarden(
 				warnings,
 				tally,
 			);
-			// Keep all URLs; collapse their per-URI match detection into one per-entry mode.
-			const urls = (login.uris ?? [])
-				.map((u) => u.uri)
-				.filter((u): u is string => typeof u === "string" && u.length > 0);
+			const urls: string[] = [];
+			const matches: Record<string, UriMatchType> = {};
+			for (const u of login.uris ?? []) {
+				if (typeof u.uri !== "string" || u.uri.length === 0) continue;
+				urls.push(u.uri);
+				const mapped = bitwardenUriMatch(u.match);
+				if (mapped !== undefined) matches[u.uri] = mapped;
+			}
+			const urlMatches = Object.keys(matches).length > 0 ? matches : undefined;
 			imported.push({
 				type: "login",
 				name,
@@ -345,10 +349,10 @@ export async function parseBitwarden(
 				tags,
 				archivedAt,
 				urls,
+				urlMatches,
 				username: login.username ?? "",
 				password: login.password ?? "",
 				totp: login.totp || undefined,
-				subdomainMatch: subdomainMatchFor(login.uris),
 				customFields: toCustomFields(fields),
 				createdAt,
 				passkeys,
