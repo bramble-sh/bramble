@@ -9,18 +9,25 @@ import { formatPostDate } from "@site/post-date";
 import source from "./privacy.astro?raw";
 
 const CLOUDFLARE = "https://www.cloudflare.com/privacypolicy/";
+const NETCUP = "https://www.netcup.com/en/contact/data-privacy";
 
 // The services Bramble runs on or pays through. Change these with the sections below.
 const vendors = [
 	{
 		name: "Cloudflare",
 		use: resolveGates(
-			`Hosting bramble.sh, the iPhone app's update check, and the APT repository`,
+			`Hosting bramble.sh and the iPhone app's update check`,
 			gateStatus,
 		),
 		limits:
 			"It sees your network address, as any host does. The site has no analytics or tracking scripts, and sets no cookies of its own.",
 		policy: CLOUDFLARE,
+	},
+	{
+		name: "netcup",
+		use: "Hosting the APT repository, on our own server in Germany",
+		limits: "It sees your network address, as any host does. We keep no request logs.",
+		policy: NETCUP,
 	},
 	{
 		name: "Cloudflare",
@@ -48,7 +55,7 @@ const vendors = [
 		use: "The server in Germany that runs our support desk, where emails to support@bramble.sh are answered",
 		limits:
 			"Only we can sign in to it. It holds your messages and email address, and nothing from your vault or your account number.",
-		policy: "https://www.netcup.com/en/contact/data-privacy",
+		policy: NETCUP,
 	},
 	{
 		name: "GitHub",
