@@ -6,9 +6,6 @@
 	"permissions": [
 		"main-window",
 		"core:default",
-		"clipboard-manager:allow-write-text",
-		"clipboard-manager:allow-read-text",
-		"clipboard-manager:allow-clear",
 		"dialog:allow-ask",
 		"dialog:allow-message",
 		"updater:allow-check",

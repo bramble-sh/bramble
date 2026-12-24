@@ -10,6 +10,7 @@ mod autofill_session;
 mod autostart;
 mod backup;
 mod biometric;
+mod clipboard;
 mod crypto;
 mod display;
 mod files;
@@ -149,8 +150,9 @@ pub fn run() {
         }
     }));
 
+    #[cfg(not(target_os = "linux"))]
+    let builder = builder.plugin(tauri_plugin_clipboard_manager::init());
     let builder = builder
-        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(navigation::plugin())
         // Links go through host_open::open_link instead of the plugin's click handler (#341).
@@ -181,6 +183,7 @@ pub fn run() {
             // nothing and produced no CloseRequested at all. A brief flash on autostart is the
             // cheaper of the two.
             lifetime::build_main(app.handle())?;
+            clipboard::init();
             if autostart::launched_hidden() {
                 lifetime::hide_main(app.handle());
             }
@@ -365,6 +368,7 @@ pub fn run() {
             biometric::biometric_enable,
             biometric::biometric_unlock,
             biometric::biometric_disable,
+            clipboard::clipboard_write,
             autofill_provider::autofill_provider_set,
             autofill_provider::autofill_provider_clear,
             autofill_provider::autofill_consume_pending_passkeys,

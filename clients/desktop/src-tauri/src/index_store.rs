@@ -11,17 +11,12 @@
 //! for one entry at the moment it is used. See docs/desktop-port.md.
 
 use std::{
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        Mutex,
-    },
-    thread,
+    sync::Mutex,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
-use tauri_plugin_clipboard_manager::ClipboardExt;
 
 use crate::totp::Totp;
 
@@ -69,9 +64,6 @@ pub struct PasskeyRp {
 
 /// Matches the extension's clipboard behaviour.
 const CLEAR_AFTER: Duration = Duration::from_secs(30);
-
-/// Bumped per copy, so only the most recent one schedules the clear that lands.
-static COPY_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// What a query is allowed to answer with: no secret of any kind.
 #[derive(Clone, Debug, Serialize)]
@@ -181,20 +173,8 @@ fn totp_code(id: &str, unix_secs: u64) -> Result<String, String> {
 }
 
 fn copy_for_a_while(app: &AppHandle, text: String) -> Result<(), String> {
-    app.clipboard()
-        .write_text(text)
-        .map_err(|e| format!("clipboard: {e}"))?;
-
-    let generation = COPY_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
-    let handle = app.clone();
-    thread::spawn(move || {
-        thread::sleep(CLEAR_AFTER);
-        // A later copy owns the clipboard now; clearing would wipe that instead.
-        if COPY_GENERATION.load(Ordering::Relaxed) == generation {
-            let _ = handle.clipboard().clear();
-        }
-    });
-    Ok(())
+    crate::clipboard::write_text(app, text, Some(CLEAR_AFTER))
+        .map_err(|e| format!("clipboard: {e}"))
 }
 
 /// A free-text search across the index, for the quick-access panel.
