@@ -171,3 +171,9 @@ Then wrap the private key with `age` to the release recipients, `gh secret set` 
 rate-limit key, plus its DNS record. The test fixture in
 `clients/desktop/src-tauri/fixtures/update-log/` shows the whole round trip against Sigsum's test
 log.
+
+## Logged but never published
+
+- **23 December 2026, command-line app 0.2.1:** a release failed after logging its three archives
+  ([run 51190326124](https://github.com/bramble-sh/bramble/actions/runs/51190326124)). Nobody
+  received them. The published 0.2.1 came from a later run.
