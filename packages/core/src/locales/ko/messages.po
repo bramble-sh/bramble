@@ -1735,8 +1735,12 @@ msgid "Checklist"
 msgstr "체크리스트"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Checks bramble.sh for a new version"
-msgstr "bramble.sh에서 새 버전 확인"
+#~ msgid "Checks bramble.sh for a new version"
+#~ msgstr "bramble.sh에서 새 버전 확인"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Checks GitHub for a new version"
+msgstr ""
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -3028,6 +3032,10 @@ msgstr "bramble.sh에서 최신 버전 번호 가져오기"
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 #~ msgid "Fetches the latest version number from bramble.sh. Nothing from your vault is sent."
 #~ msgstr "bramble.sh에서 최신 버전 번호를 가져옵니다. 보관함의 내용은 전송되지 않습니다."
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Fetches the latest version number from GitHub"
+msgstr ""
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"

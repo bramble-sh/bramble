@@ -1839,8 +1839,12 @@ msgid "Checklist"
 msgstr "Checkliste"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Checks bramble.sh for a new version"
-msgstr "Prüft bramble.sh auf eine neue Version"
+#~ msgid "Checks bramble.sh for a new version"
+#~ msgstr "Prüft bramble.sh auf eine neue Version"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Checks GitHub for a new version"
+msgstr ""
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -3188,6 +3192,10 @@ msgstr "Ruft die neueste Versionsnummer von bramble.sh ab"
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 #~ msgid "Fetches the latest version number from bramble.sh. Nothing from your vault is sent."
 #~ msgstr "Ruft die neueste Versionsnummer von bramble.sh ab. Es werden keine Daten aus Ihrem Tresor gesendet."
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Fetches the latest version number from GitHub"
+msgstr ""
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"

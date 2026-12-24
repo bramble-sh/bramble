@@ -148,18 +148,31 @@ describe("UpdatesSection", () => {
 		const toggle = await screen.findByRole("button", { name: /when bramble opens/i });
 		expect(toggle.getAttribute("aria-pressed")).toBe("false");
 	});
+
+	// The desktop updater's manifest is on GitHub (src-tauri/tauri.conf.json), not bramble.sh.
+	it("says the desktop checks GitHub", async () => {
+		mount(platformWithLaunchSetting(true));
+
+		expect(screen.getByText("Checks GitHub for a new version")).toBeTruthy();
+		expect(await screen.findByText("Fetches the latest version number from GitHub")).toBeTruthy();
+		expect(screen.queryByText(/bramble\.sh/)).toBeNull();
+	});
 });
 
 // Mobile cannot update itself; the section is only the switch for the update notice.
 describe("UpdatesSection on mobile", () => {
-	function mountMobile(store: Map<string, unknown>, managed = false) {
+	function mountMobile(
+		store: Map<string, unknown>,
+		managed = false,
+		target: "android" | "ios" = "android",
+	) {
 		const storage = {
 			getMeta: async (k: string) => store.get(k),
 			setMeta: async (k: string, v: unknown) => void store.set(k, v),
 			removeMeta: async (k: string) => void store.delete(k),
 		};
 		const shell = { updatesManagedExternally: () => managed };
-		const platform = { target: "android", shell, storage } as unknown as Platform;
+		const platform = { target, shell, storage } as unknown as Platform;
 		render(
 			<I18nProvider i18n={i18n}>
 				<PlatformProvider platform={platform}>
@@ -195,5 +208,19 @@ describe("UpdatesSection on mobile", () => {
 		mountMobile(new Map());
 		await screen.findByRole("button", { name: /when bramble opens/i });
 		expect(screen.queryByRole("button", { name: /^check$/i })).toBeNull();
+	});
+
+	// Each app names the server its UPDATE_MANIFEST_URL is on (app-update.ts).
+	it("says Android checks GitHub", async () => {
+		mountMobile(new Map());
+		expect(await screen.findByText("Fetches the latest version number from GitHub")).toBeTruthy();
+		expect(screen.queryByText(/bramble\.sh/)).toBeNull();
+	});
+
+	it("says the iPhone checks bramble.sh", async () => {
+		mountMobile(new Map(), false, "ios");
+		expect(
+			await screen.findByText("Fetches the latest version number from bramble.sh"),
+		).toBeTruthy();
 	});
 });

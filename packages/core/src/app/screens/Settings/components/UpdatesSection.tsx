@@ -60,7 +60,8 @@ export function UpdatesSection() {
 				</Section>
 			);
 		}
-		return UPDATE_MANIFEST_URL[target] ? <MobileUpdateCheck /> : null;
+		const manifest = UPDATE_MANIFEST_URL[target];
+		return manifest ? <MobileUpdateCheck manifest={manifest} /> : null;
 	}
 
 	// A download is running, whoever started it. The launch prompt sends people here mid-download,
@@ -96,6 +97,7 @@ export function UpdatesSection() {
 
 	return (
 		<Section icon={<RefreshCw className="w-4 h-4" />} title={t`Updates`}>
+			{/* The desktop updater asks GitHub (src-tauri/tauri.conf.json), so both rows name it. */}
 			<Row
 				icon={<Download className="w-4 h-4 text-primary" />}
 				title={
@@ -112,7 +114,7 @@ export function UpdatesSection() {
 							? t`Downloads and restarts Bramble.`
 							: current
 								? t`Bramble is up to date.`
-								: t`Checks bramble.sh for a new version`
+								: t`Checks GitHub for a new version`
 				}
 			>
 				{downloading ? (
@@ -150,7 +152,7 @@ export function UpdatesSection() {
 				<Row
 					icon={<Rocket className="w-4 h-4 text-primary" />}
 					title={t`Check for updates when Bramble opens`}
-					subtitle={t`Fetches the latest version number from bramble.sh`}
+					subtitle={t`Fetches the latest version number from GitHub`}
 				>
 					<Toggle
 						checked={checkOnLaunch}
@@ -177,16 +179,21 @@ export function UpdatesSection() {
 }
 
 /** Mobile: the store or GitHub has the update; this only decides whether the app looks. */
-function MobileUpdateCheck() {
+function MobileUpdateCheck({ manifest }: { manifest: string }) {
 	const { prefs, loaded, update } = usePrefs();
 	const { t } = useLingui();
 	if (!loaded) return null;
 	return (
 		<Section icon={<RefreshCw className="w-4 h-4" />} title={t`Updates`}>
+			{/* Named after the manifest URL's host, so it follows the URL rather than the target. */}
 			<Row
 				icon={<Rocket className="w-4 h-4 text-primary" />}
 				title={t`Check for updates when Bramble opens`}
-				subtitle={t`Fetches the latest version number from bramble.sh`}
+				subtitle={
+					new URL(manifest).hostname === "bramble.sh"
+						? t`Fetches the latest version number from bramble.sh`
+						: t`Fetches the latest version number from GitHub`
+				}
 			>
 				<Toggle
 					checked={prefs.updateCheck}

@@ -230,7 +230,7 @@ export interface Prefs {
 	mailboxOff: boolean;
 	// The hosted mailbox's account number, formatted, or null.
 	mailboxAccount: string | null;
-	// Mobile: check bramble.sh for a newer version.
+	// Mobile: check for a newer version.
 	updateCheck: boolean;
 	// Mobile: the last check's result and the version the notice was closed for.
 	appUpdate: AppUpdateState;

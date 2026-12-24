@@ -1443,8 +1443,12 @@ msgid "Checklist"
 msgstr "רשימת משימות"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Checks bramble.sh for a new version"
-msgstr "בדיקה ב־bramble.sh אם יש גרסה חדשה"
+#~ msgid "Checks bramble.sh for a new version"
+#~ msgstr "בדיקה ב־bramble.sh אם יש גרסה חדשה"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Checks GitHub for a new version"
+msgstr ""
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -2572,6 +2576,10 @@ msgstr "הבאת סמלי אתרים"
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Fetches the latest version number from bramble.sh"
 msgstr "הבאת מספר הגרסה העדכנית מ־bramble.sh"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Fetches the latest version number from GitHub"
+msgstr ""
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
