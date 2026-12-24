@@ -8,14 +8,25 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 export interface App1 {
 	/** `rsync` from `local/` to `remote/` under /srv/www/apt; `remove` deletes what local lacks. */
 	sync(local: string, remote: string, opts?: { remove?: boolean; exclude?: string[] }): void;
-	/** One file to `remote` under /srv/www/apt. */
+	/** One file to `remote` under /srv/www/apt, which must keep its name. */
 	put(local: string, remote: string): void;
 	done(): void;
+}
+
+/**
+ * Where `put` sends a file: into its folder, not to its name. rrsync (rsync 3.5) holds a named
+ * destination open and hands rsync that, so a file already there can't be replaced ("could not
+ * make way for new regular file"). So the file keeps its name.
+ */
+export function putTarget(local: string, remote: string): string {
+	if (basename(local) !== basename(remote))
+		throw new Error(`app1: ${local} must keep its name at ${remote}`);
+	return `${dirname(remote)}/`;
 }
 
 export function app1(env: NodeJS.ProcessEnv): App1 | null {
@@ -43,7 +54,7 @@ export function app1(env: NodeJS.ProcessEnv): App1 | null {
 			]);
 		},
 		put(local, remote) {
-			rsync([local, `deploy@${APP1_HOST}:${remote}`]);
+			rsync([local, `deploy@${APP1_HOST}:${putTarget(local, remote)}`]);
 		},
 		done() {
 			rmSync(dir, { recursive: true, force: true });
