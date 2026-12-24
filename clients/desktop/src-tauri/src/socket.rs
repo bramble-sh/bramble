@@ -315,7 +315,8 @@ pub fn spotlight_request_fill(id: String) -> Result<(), String> {
     }
     // Only where the entry belongs. A login with no hostnames at all is not pinned to anywhere,
     // so it is left to the user's choice rather than refused.
-    if !entry.hostnames.is_empty()
+    let pinned = !entry.hostnames.is_empty() || !entry.uris.is_empty();
+    if pinned
         && !entry
             .hostnames
             .iter()
@@ -2506,6 +2507,41 @@ mod tests {
             Err("that entry is not for evil.com".to_string())
         );
         assert_eq!(next_after_marker(&mut a, "m")["sync"], "m");
+        index_store::clear();
+        vault_crypto::lock();
+        handshake::handshake_close(a.session_id);
+    }
+
+    #[test]
+    fn a_login_with_non_host_uris_fails_closed_for_panel_fill() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        unlocked();
+        let entries: Vec<index_store::IndexEntry> = serde_json::from_str(
+            r#"[
+                {"id":"restricted","type":"login","name":"GitHub","hostnames":[],
+                 "uris":[{"url":"https://github.com/login","match":"exact"}],
+                 "username":"octocat","password":"hunter2"},
+                {"id":"unpinned","type":"login","name":"No URL","hostnames":[],
+                 "uris":[],"username":"octocat","password":"hunter2"}
+            ]"#,
+        )
+        .expect("parse index entries");
+        index_store::set(entries);
+
+        let mut a = Linked::open(&dir);
+        a.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
+        await_reported(Some((&a.public_key, "github.com")));
+
+        assert_eq!(
+            spotlight_request_fill("restricted".into()),
+            Err("that entry is not for github.com".to_string())
+        );
+        assert_eq!(next_after_marker(&mut a, "m")["sync"], "m");
+
+        spotlight_request_fill("unpinned".into()).expect("unpinned login fills");
+        assert_eq!(a.recv()["fill"]["password"], "hunter2");
+
         index_store::clear();
         vault_crypto::lock();
         handshake::handshake_close(a.session_id);

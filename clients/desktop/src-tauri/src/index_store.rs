@@ -40,6 +40,8 @@ pub struct IndexEntry {
     pub name: String,
     #[serde(default)]
     pub hostnames: Vec<String>,
+    #[serde(default, skip_serializing)]
+    pub uris: Vec<IndexUri>,
     #[serde(default)]
     pub username: String,
     #[serde(default)]
@@ -65,6 +67,13 @@ pub struct IndexEntry {
 pub struct PasskeyRp {
     #[serde(default)]
     pub rp_id: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IndexUri {
+    #[serde(default)]
+    pub url: String,
 }
 
 /// Matches the extension's clipboard behaviour.
