@@ -80,13 +80,14 @@ const shellTree = () => (
 );
 const renderShell = () => render(shellTree());
 
-/** Picks a Google Password Manager CSV. */
-function pick(view: ReturnType<typeof render>) {
+/** Picks a Google Password Manager CSV, as large as `size` says when given. */
+function pick(view: ReturnType<typeof render>, size?: number) {
 	const row = [...view.container.querySelectorAll("label")].find((l) =>
 		l.textContent?.includes("Google Password Manager"),
 	);
 	const input = row?.querySelector("input[type=file]") as HTMLInputElement;
 	const file = new File(["name,url,username,password,note\n"], "export.csv", { type: "text/csv" });
+	if (size !== undefined) Object.defineProperty(file, "size", { value: size });
 	fireEvent.change(input, { target: { files: [file] } });
 }
 
@@ -109,6 +110,21 @@ it("says only that the file couldn't be read when its parse broke down", async (
 	pick(renderShell());
 	expect(await screen.findByText("Couldn't read this file.")).toBeTruthy();
 	expect(screen.queryByText("the import worker stopped")).toBeNull();
+});
+
+// #320: a 1Password export with its documents ran past the old 50 MB.
+it("reads a file of 125 MB", async () => {
+	parseOffThread.mockRejectedValueOnce(new Error("Read it."));
+	pick(renderShell(), 125 * 1024 * 1024);
+	expect(await screen.findByText("Read it.")).toBeTruthy();
+});
+
+it("refuses a file over 200 MB without reading it", async () => {
+	pick(renderShell(), 201 * 1024 * 1024);
+	expect(
+		await screen.findByText("This file is too large to import (201.0 MB; max 200 MB)."),
+	).toBeTruthy();
+	expect(parseOffThread).not.toHaveBeenCalled();
 });
 
 it("shows a parser's refusal as it is", async () => {

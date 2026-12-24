@@ -186,8 +186,8 @@ function asBytes(raw: string | Uint8Array): Uint8Array {
 	return raw;
 }
 
-// Decompressed-size ceiling for zip importers: the 50 MB input cap doesn't stop
-// a high-ratio zip bomb, so bound the decompressed total too.
+// Decompressed-size ceiling for zip importers: the input cap doesn't stop a high-ratio
+// zip bomb, so bound the decompressed total too.
 const MAX_DECOMPRESSED_BYTES = 200 * 1024 * 1024;
 
 const TOO_BIG = `This archive decompresses to more than ${MAX_DECOMPRESSED_BYTES / 1024 / 1024} MB and looks unsafe to process.`;
