@@ -4706,6 +4706,7 @@ msgstr "اطلاعات ورود ذخیره‌شده به محض کلیک در ی
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "ذخیره شد. {0} فقط با ایجاد یک نام مستعار قابل بررسی است."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx

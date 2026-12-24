@@ -5873,6 +5873,7 @@ msgstr "Gli accessi salvati si aprono non appena fai clic in un campo."
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "Salvato. {0} può essere controllato solo creando un alias."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx

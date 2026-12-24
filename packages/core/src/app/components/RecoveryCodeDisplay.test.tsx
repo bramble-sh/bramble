@@ -76,7 +76,7 @@ it.each([
 	fireEvent.click(downloadButton());
 
 	await waitFor(() => expect(exportBytes).toHaveBeenCalledOnce());
-	await waitFor(() => expect(downloadButton().disabled).toBe(false));
+	await waitFor(() => expect(downloadButton().getAttribute("aria-disabled")).toBeNull());
 	expect(screen.queryByRole("alert")).toBeNull();
 	expect(screen.getByText("ABCD-EFGH-IJKL")).toBeTruthy();
 });
@@ -100,12 +100,34 @@ it("saves once however quickly Download is tapped again, and can save again afte
 	fireEvent.click(downloadButton());
 	fireEvent.click(downloadButton());
 	expect(exportBytes).toHaveBeenCalledOnce();
-	expect(downloadButton().disabled).toBe(true);
+	expect(downloadButton().getAttribute("aria-disabled")).toBe("true");
 
 	finish(true);
-	await waitFor(() => expect(downloadButton().disabled).toBe(false));
+	await waitFor(() => expect(downloadButton().getAttribute("aria-disabled")).toBeNull());
 	fireEvent.click(downloadButton());
 	await waitFor(() => expect(exportBytes).toHaveBeenCalledTimes(2));
+});
+
+// A focused button that turns disabled drops keyboard focus to the page. So Download stays
+// focusable while it saves, and a screen reader hears that it's saving.
+it("keeps focus on Download while it saves, and says it's saving", async () => {
+	let finish = (_saved: boolean) => {};
+	exportBytes.mockImplementationOnce(() => new Promise<boolean>((r) => (finish = r)));
+	mount();
+	const button = downloadButton();
+	button.focus();
+	expect(screen.getByRole("status").textContent).toBe("");
+
+	fireEvent.click(button);
+	expect(button.getAttribute("aria-disabled")).toBe("true");
+	expect(button.disabled).toBe(false);
+	expect(document.activeElement).toBe(button);
+	expect(screen.getByRole("status").textContent).toBe("Saving…");
+
+	finish(true);
+	await waitFor(() => expect(button.getAttribute("aria-disabled")).toBeNull());
+	expect(document.activeElement).toBe(button);
+	expect(screen.getByRole("status").textContent).toBe("");
 });
 
 // A shell with no way to save files gets a plain browser download, which can't say whether it was

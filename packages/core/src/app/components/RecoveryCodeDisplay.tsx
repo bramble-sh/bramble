@@ -119,16 +119,21 @@ export function RecoveryCodeDisplay({
 					{copied ? <Check className="w-4 h-4 text-success" /> : <Copy className="w-4 h-4" />}
 					{copied ? <Trans>Copied</Trans> : <Trans>Copy</Trans>}
 				</Button>
+				{/* Stays focusable while it saves: a focused button that turns disabled drops keyboard
+				    focus to the page. download ignores the tap, and the status says it's saving. */}
 				<Button
 					variant="secondary"
 					size="none"
 					onClick={download}
-					disabled={saving}
+					aria-disabled={saving || undefined}
 					className="flex-1 px-4 py-2.5 text-sm font-semibold"
 				>
 					<Download className="w-4 h-4" />
 					<Trans>Download</Trans>
 				</Button>
+				<span role="status" className="sr-only">
+					{saving && <Trans>Saving…</Trans>}
+				</span>
 			</div>
 			{saveFailed && (
 				<p role="alert" className="text-sm text-destructive">

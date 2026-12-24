@@ -5873,6 +5873,7 @@ msgstr "Los inicios de sesión guardados se abren al hacer clic en un campo."
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "Guardado. {0} solo puede comprobarse creando un alias."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx

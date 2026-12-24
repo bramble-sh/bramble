@@ -5568,6 +5568,7 @@ msgstr "Saved logins open as soon as you click into a field."
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "저장했습니다. {0}은(는) 별칭을 생성해야만 확인할 수 있습니다."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx

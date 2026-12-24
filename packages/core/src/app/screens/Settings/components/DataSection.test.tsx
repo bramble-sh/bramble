@@ -61,14 +61,62 @@ describe("Settings > Import & backup", () => {
 		const button = mount();
 
 		fireEvent.click(button);
-		await waitFor(() => expect(button.disabled).toBe(true));
+		await waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("true"));
 		expect(button.textContent).toBe("Exporting…");
 		fireEvent.click(button);
 		expect(exportVault).toHaveBeenCalledOnce();
 
 		await act(async () => answer(true));
-		expect(button.disabled).toBe(false);
+		expect(button.getAttribute("aria-disabled")).toBeNull();
 		expect(button.textContent).toBe("Export");
+	});
+
+	// A focused button that turns disabled drops keyboard focus to the page, and a name that stays
+	// "Export an encrypted backup" never tells a screen reader it's exporting. So Export stays
+	// focusable while busy, and its name says what's on it.
+	it("keeps focus on Export while it's busy, and names it Exporting…", async () => {
+		let answer: (saved: boolean) => void = () => {};
+		h.exportVault = () =>
+			new Promise<boolean>((resolve) => {
+				answer = resolve;
+			});
+		const button = mount();
+		button.focus();
+
+		fireEvent.click(button);
+		await waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("true"));
+		expect(button.disabled).toBe(false);
+		expect(document.activeElement).toBe(button);
+		expect(screen.getByRole("button", { name: "Exporting…" })).toBe(button);
+
+		await act(async () => answer(true));
+		expect(document.activeElement).toBe(button);
+		expect(screen.getByRole("button", { name: "Export an encrypted backup" })).toBe(button);
+	});
+
+	// Backing out of the save dialog saved nothing and failed at nothing, so there's nothing to say.
+	it("takes a tap again once the save is cancelled, and says nothing", async () => {
+		const show = vi.fn();
+		h.show = show;
+		let answer: (saved: boolean) => void = () => {};
+		const exportVault = vi.fn(
+			() =>
+				new Promise<boolean>((resolve) => {
+					answer = resolve;
+				}),
+		);
+		h.exportVault = exportVault;
+		const button = mount();
+
+		fireEvent.click(button);
+		await waitFor(() => expect(button.textContent).toBe("Exporting…"));
+		await act(async () => answer(false));
+		expect(button.getAttribute("aria-disabled")).toBeNull();
+		expect(button.textContent).toBe("Export");
+		expect(show).not.toHaveBeenCalled();
+
+		fireEvent.click(button);
+		expect(exportVault).toHaveBeenCalledTimes(2);
 	});
 
 	it("takes a tap again once an export fails, and says why", async () => {
@@ -88,6 +136,6 @@ describe("Settings > Import & backup", () => {
 				}),
 			),
 		);
-		expect(button.disabled).toBe(false);
+		expect(button.getAttribute("aria-disabled")).toBeNull();
 	});
 });

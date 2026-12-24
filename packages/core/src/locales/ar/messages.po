@@ -4706,6 +4706,7 @@ msgstr "تُفتح قائمة بيانات تسجيل الدخول المحفو�
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "تم الحفظ. لا يمكن التحقق من {0} إلا بإنشاء اسم مستعار."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx

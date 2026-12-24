@@ -4706,6 +4706,7 @@ msgstr "点击字段后立即显示已保存的登录信息。"
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "已保存。{0} 只能通过创建别名来检查。"
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx

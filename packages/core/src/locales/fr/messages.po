@@ -5873,6 +5873,7 @@ msgstr "Les connexions enregistrées s'ouvrent dès que vous cliquez dans un cha
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "Enregistré. {0} ne peut être vérifié qu’en créant un alias."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx

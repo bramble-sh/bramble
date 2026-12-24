@@ -4706,6 +4706,7 @@ msgstr "Список сохранённых логинов открываетс�
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "Сохранено. Проверить {0} можно только создав псевдоним."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx

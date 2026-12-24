@@ -4706,6 +4706,7 @@ msgstr "פרטי הכניסה השמורים נפתחים מיד בלחיצה ע
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "נשמר. אפשר לבדוק את {0} רק על ידי יצירת כינוי."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx

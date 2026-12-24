@@ -5873,6 +5873,7 @@ msgstr "Gespeicherte Anmeldungen öffnen sich, sobald du in ein Feld klickst."
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "Gespeichert. {0} kann nur durch Erstellen eines Alias überprüft werden."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx

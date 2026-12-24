@@ -49,6 +49,7 @@ export function DataSection() {
 	// its copy is whole, well after the save dialog has closed for a large vault: a second tap
 	// mustn't start another export over it.
 	const exportBackup = async () => {
+		if (exporting) return;
 		setExporting(true);
 		try {
 			await exportVault();
@@ -114,12 +115,14 @@ export function DataSection() {
 						subtitle={t`Save an encrypted .bramble copy of your vault.`}
 					>
 						{/* Both groups render a button reading "Export"; the aria-label distinguishes them
-						    for screen readers, which would otherwise announce the pair identically. */}
+						    for screen readers, which would otherwise announce the pair identically. While
+						    busy it reads "Exporting…", as on screen, and stays focusable: a focused button
+						    that turns disabled drops keyboard focus to the page. */}
 						<Button
 							variant="secondary"
 							size="sm"
-							disabled={exporting}
-							aria-label={t`Export an encrypted backup`}
+							aria-disabled={exporting || undefined}
+							aria-label={exporting ? t`Exporting…` : t`Export an encrypted backup`}
 							onClick={() => void exportBackup()}
 						>
 							{exporting ? <Trans>Exporting…</Trans> : <Trans>Export</Trans>}

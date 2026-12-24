@@ -5865,6 +5865,7 @@ msgstr "আপনি একটি ফিল্ডে ক্লিক করল�
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "সেভ হয়েছে। {0} শুধু একটি বিকল্প নাম তৈরি করেই যাচাই করা যায়।"
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
