@@ -15,7 +15,16 @@ type Handler = (context: {
 	request: Request;
 	env: Env;
 	params: Record<string, string>;
+	waitUntil(promise: Promise<unknown>): void;
 }) => Promise<Response>;
+
+// Pages keeps a request alive for what it hands to waitUntil (a cache refresh after a stale answer).
+// A server that stays up just lets it finish.
+function waitUntil(promise: Promise<unknown>): void {
+	promise.catch((err) =>
+		console.error(`site-fns: ${err instanceof Error ? err.message : String(err)}`),
+	);
+}
 
 const ROUTES: [RegExp, string[], Handler][] = [
 	[/^\/latest\/([^/]+)$/, ["platform"], latest.onRequest],
@@ -56,7 +65,11 @@ export async function startServer(
 				const params = Object.fromEntries(
 					names.map((n, i) => [n, decodeURIComponent(match[i + 1] ?? "")]),
 				);
-				return await send(res, await handler({ request, env, params }), req.method === "HEAD");
+				return await send(
+					res,
+					await handler({ request, env, params, waitUntil }),
+					req.method === "HEAD",
+				);
 			}
 			await send(res, Response.json({ error: "not found" }, { status: 404 }), false);
 		} catch (err) {

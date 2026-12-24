@@ -10,7 +10,8 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { securityFiles } from "./release-paths.ts";
+import { overReleasesRefusal } from "./github-commit.ts";
+import { isReleaseFile, securityFiles } from "./release-paths.ts";
 
 /** The CI run that passed on a commit: what the Tested job hands the publish job. */
 export type Tested = {
@@ -39,6 +40,39 @@ export type CiDeps = {
 	log: (line: string) => void;
 };
 
+type Commit = {
+	sha: string;
+	commit: { message: string };
+	parents: { sha: string }[];
+	files?: { filename: string; previous_filename?: string }[];
+};
+
+/**
+ * The commit whose CI vouches for `sha`: `sha` itself, or, when it is a version bump (a release
+ * commit that changed only release metadata, the rule commitOverReleases trusts), the first commit
+ * under it that isn't one. A release dispatched right after another's bump would otherwise wait for
+ * a whole CI run over a version number.
+ */
+export async function testedCommit(repo: string, sha: string, api: CiDeps["api"]): Promise<string> {
+	let at = sha;
+	for (let hop = 0; hop < 20; hop++) {
+		const c = (await api(`/repos/${repo}/commits/${at}`)) as Commit;
+		const parent = c.parents.length === 1 ? c.parents[0]?.sha : undefined;
+		const bump =
+			!overReleasesRefusal({
+				commits: [{ sha: c.sha, headline: c.commit.message.split("\n")[0] ?? "" }],
+				changed: (c.files ?? []).flatMap((f) =>
+					f.previous_filename ? [f.filename, f.previous_filename] : [f.filename],
+				),
+				own: [],
+				isReleaseFile,
+			}) && (c.files ?? []).length > 0;
+		if (!bump || !parent) return c.sha;
+		at = parent;
+	}
+	throw new Error(`more than 20 version bumps in a row under ${sha.slice(0, 8)}`);
+}
+
 /**
  * Wait for ci.yml to finish on `sha`, and return the run if it passed. Throws if it failed, if it
  * is still running at `timeoutMs`, or if no run for `sha` has appeared after `noRunMs`.
@@ -49,6 +83,12 @@ export async function waitForCi(
 	deps: CiDeps,
 	{ timeoutMs = 60 * 60_000, noRunMs = 5 * 60_000, pollMs = 30_000 } = {},
 ): Promise<Tested> {
+	const asked = sha;
+	sha = await testedCommit(repo, asked, deps.api);
+	if (sha !== asked)
+		deps.log(
+			`${asked.slice(0, 8)} only raises version numbers; CI on ${sha.slice(0, 8)} vouches for it`,
+		);
 	const start = deps.now();
 	let said = "";
 	for (;;) {
@@ -181,7 +221,7 @@ export function evidenceSections(p: PageInput): string {
 		checked.push(
 			`**Tests.** [CI run ${p.tested.number}](${p.tested.url}) passed on ${commit(p.tested.sha)}` +
 				(p.tested.attempt > 1 ? `, on attempt ${p.tested.attempt}` : "") +
-				`, and this release is that commit with its version number raised. Passed: ${passed.join(", ")}.` +
+				`, and this release is that commit with only version numbers raised. Passed: ${passed.join(", ")}.` +
 				(skipped.length ? ` Skipped: ${skipped.join(", ")}.` : "") +
 				` What each job runs: ${doc(".github/workflows/ci.yml")}.`,
 		);

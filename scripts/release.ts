@@ -118,7 +118,7 @@ import {
 	whatsNewPath,
 	whatsNewSummary,
 } from "./release-notes.mjs";
-import { PLATFORM_PATHS, SHARED_PATHS } from "./release-paths.ts";
+import { isReleaseFile, PLATFORM_PATHS, SHARED_PATHS } from "./release-paths.ts";
 import { watchDesktopRelease } from "./release-watch.ts";
 import { isUpdaterArtifact, logToSigsum } from "./sigsum-log.ts";
 import { SUPPORT_BANNER } from "./support-banner.ts";
@@ -172,28 +172,6 @@ const DESKTOP_CASK = "clients/desktop/homebrew/bramble.rb";
 /** The branch the apps read the update manifests from, and the one deploy-website.yml builds. */
 const WEBSITE_BRANCH = "main";
 const IOS_PBXPROJ = "clients/mobile/ios/App/App.xcodeproj/project.pbxproj";
-
-/**
- * What release commits write: each target's version and the metadata a release publishes. One
- * release is committed over another's bump only if that bump touched nothing but these, and none
- * of this release's own (commitOverReleases in github-commit.ts).
- */
-const RELEASE_FILES = new Set([
-	ANDROID_GRADLE,
-	IOS_PBXPROJ,
-	FIREFOX_MANIFEST,
-	CHROME_MANIFEST,
-	DESKTOP_CONF,
-	DESKTOP_MANIFEST,
-	ANDROID_MANIFEST,
-	DESKTOP_CASK,
-	CLI_CARGO,
-	CLI_LOCK,
-	CLI_MANIFEST,
-]);
-const isReleaseFile = (path: string): boolean =>
-	RELEASE_FILES.has(path) ||
-	/^fastlane\/metadata\/android\/[^/]+\/changelogs\/\d+\.txt$/.test(path);
 
 // A commit whose scope names a DIFFERENT platform is not this release's news, even when its paths
 // say otherwise. `feat(desktop): pick the credential store, never ask` touches packages/core, so

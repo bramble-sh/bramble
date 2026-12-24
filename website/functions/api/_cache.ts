@@ -5,6 +5,9 @@
 // the route, and whose one upstream call failed, had nothing to fall back on and answered 503.
 // KV is global, so any location that ever succeeded covers the rest. Off Cloudflare
 // (services/site-fns) there is no Cache API and one location, and KV is a file.
+//
+// A copy past its time still answers at once, and the refresh finishes after the response.
+// Reading every GitHub release takes about 3 s, and shields.io gives up on a badge about then.
 
 /** The slice of a KV binding this uses, so the functions need no workers-types. */
 type Kv = {
@@ -14,6 +17,9 @@ type Kv = {
 
 export type CacheEnv = { RELEASES_KV?: Kv };
 
+/** The slice of a Pages context this uses. */
+export type CacheContext = { env: CacheEnv; waitUntil(promise: Promise<unknown>): void };
+
 type Entry<T> = { stored: number; value: T };
 
 const FRESH_MS = 60 * 60 * 1000;
@@ -21,11 +27,12 @@ const FRESH_MS = 60 * 60 * 1000;
 const STALE_SECONDS = 30 * 24 * 60 * 60;
 
 export async function edgeCached<T>(
-	env: CacheEnv,
+	context: CacheContext,
 	key: string,
 	load: () => Promise<T>,
 	freshMs = FRESH_MS,
 ): Promise<T | null> {
+	const { env } = context;
 	const isFresh = (e: Entry<unknown> | null): boolean => !!e && Date.now() - e.stored < freshMs;
 	const cache = ((globalThis as { caches?: { default?: Cache } }).caches?.default ??
 		null) as Cache | null;
@@ -41,20 +48,26 @@ export async function edgeCached<T>(
 		return global.value;
 	}
 
-	try {
-		const entry = { stored: Date.now(), value: await load() };
-		await Promise.all([
-			keepLocally(cache, request, entry),
-			env.RELEASES_KV?.put(key, JSON.stringify(entry)),
-		]);
-		return entry.value;
-	} catch (e) {
-		console.error(`${key}: refresh failed: ${e instanceof Error ? e.message : String(e)}`);
-		const stale = [local, global]
-			.filter((x): x is Entry<T> => !!x)
-			.sort((a, b) => b.stored - a.stored)[0];
-		return stale?.value ?? null;
-	}
+	const refresh = async (): Promise<T | null> => {
+		try {
+			const entry = { stored: Date.now(), value: await load() };
+			await Promise.all([
+				keepLocally(cache, request, entry),
+				env.RELEASES_KV?.put(key, JSON.stringify(entry)),
+			]);
+			return entry.value;
+		} catch (e) {
+			console.error(`${key}: refresh failed: ${e instanceof Error ? e.message : String(e)}`);
+			return null;
+		}
+	};
+
+	const stale = [local, global]
+		.filter((x): x is Entry<T> => !!x)
+		.sort((a, b) => b.stored - a.stored)[0];
+	if (!stale) return refresh();
+	context.waitUntil(refresh());
+	return stale.value;
 }
 
 function keepLocally(cache: Cache | null, request: Request, entry: Entry<unknown>): Promise<void> {

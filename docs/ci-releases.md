@@ -118,8 +118,10 @@ released and fails unless it passed. Nothing builds, and no approval is requeste
 release script's own gate (lint, type checks, unit tests) still runs in the build job, but CI is
 the full suite: the browser end-to-end tests, two-device sync, the transport security contract on
 Chromium and Firefox, and the Linux desktop build. It is the commit itself that has to pass, so a
-release dispatched right after a push waits for that push's CI, and a release commit that landed
-since (another target's version bump) is waited for too. A failed or flaky run stops the release
+release dispatched right after a push waits for that push's CI. A version bump is the exception:
+dispatched from another target's bump (a `chore(release)` commit that changed only release
+metadata, `isReleaseFile` in `scripts/release-paths.ts`), it takes CI on the first commit under the
+bumps, since a version number is all they change. A failed or flaky run stops the release
 until it is fixed or re-run; the page then says which attempt passed.
 
 The job holds no secret and installs nothing: it runs `scripts/release-evidence.ts` on Node alone,
@@ -292,6 +294,31 @@ nothing else changed it ([hosted-service-transparency.md](hosted-service-transpa
 ```sh
 gh workflow run service-deploy.yml -f service=mailbox     # or relay; -f dry_run=true builds and stops
 ```
+
+## Our own macOS runners
+
+GitHub's macOS runners can be unavailable. When they are, the macOS release jobs (the compile and
+sign jobs of desktop and of the command-line app, and the iOS build) move to macOS VMs we run
+ourselves: set the repository variable `MACOS_RELEASE_RUNNER` to the VMs' label, `bramble-macos`,
+and delete it to move back. Nothing else in the workflows changes, and the keys stay in the
+environments, behind the same tap. `scripts/macos-runner/image.sh` builds the base image and
+`host.sh` runs the VMs; each says how it's set up.
+
+The VMs keep every rule above:
+
+- **One VM per job, deleted after it.** Each is a fresh copy of a base image and registers with a
+  just-in-time runner config, so it takes exactly one job. A VM that outlived its job would keep
+  what a publish job imported into its keychain, and would be a cache.
+- **The base image holds no secrets.** No Apple ID, no keys, no tokens. It is built from Apple's
+  IPSW and Xcode downloads, with each Xcode the workflows name at `/Applications/Xcode_<version>.app`
+  as on GitHub's images, and is rebuilt rather than updated.
+- **Only this repository can use them**, through the organization's `macos-release` runner group.
+  It isn't limited to the release workflows yet: a group can be pinned to a workflow at one branch
+  or tag, not a tag pattern, and the iOS build runs from each release's own tag.
+- **A pull request can name any label**, so workflows from forks need approval for all outside
+  contributors (organization setting).
+- **The host holds one credential**, a token that can register runners in the organization and
+  nothing else. VMs reach the internet only, not the host or its network.
 
 ## What this never buys
 

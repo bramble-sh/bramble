@@ -367,6 +367,11 @@ class Mesh {
 			.then(() => client?.close());
 	}
 
+	/** Resolves once everything handed to publish so far has been sealed and sent. */
+	async sent(): Promise<void> {
+		while (this.sealing.size) await Promise.allSettled([...this.sealing]);
+	}
+
 	/** Whether a device is being left alone for a time, forgetting those whose time ran out. */
 	turningAway(): boolean {
 		const now = Date.now();

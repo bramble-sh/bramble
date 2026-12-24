@@ -130,7 +130,9 @@ build_macos() {
   rustup target add "$arm" "$x86"
   for t in "$arm" "$x86"; do
     echo "==> cargo build --release ($t)"
-    ( cd "$crate" && MACOSX_DEPLOYMENT_TARGET="$macos_min" \
+    # The proc macros unstripped: Xcode 27's strip leaves them unloadable ("can't find crate for
+    # `zeroize_derive`"). They run during the build and are never part of the output.
+    ( cd "$crate" && CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP=false MACOSX_DEPLOYMENT_TARGET="$macos_min" \
       cargo build --locked --release $ffi --lib --target "$t" )
   done
   mkdir -p "$mac_ffi/headers"

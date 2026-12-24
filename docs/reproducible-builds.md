@@ -170,7 +170,7 @@ The released app is signed with Developer ID and notarized; a rebuild carries on
 hoc signature. `verify-release.ts <version>-desktop --macos` removes the signature from both and
 compares what is left, with one field set aside: `codesign` grows `__LINKEDIT`'s `vmsize` to fit a
 signature and leaves it grown when the signature is removed, so `scripts/macho-normalize.ts` zeroes
-it on both sides. It needs the Xcode the release used (`xcode` in `desktop-release.yml`, 26.4 at
+it on both sides. It needs the Xcode the release used (`xcode` in `desktop-release.yml`, 27.2 at
 the time of writing), since the linker is part of the output. It compares the app and proxy
 binaries, which hold the code and the web assets, and the AutoFill extension's from the release
 that first ships it; the rest of the bundle (`Info.plist`, icons, the provisioning profiles) is not

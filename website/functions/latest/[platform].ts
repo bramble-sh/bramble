@@ -15,7 +15,7 @@ export const onRequest = async (context: PagesContext): Promise<Response> => {
 	if (!PLATFORMS.includes(platform)) return json({ error: "unknown platform" }, 404, "no-store");
 
 	// The full list is a better answer than a 404 when GitHub is unreachable.
-	const latest = (await snapshot(context.env))?.latest[platform];
+	const latest = (await snapshot(context))?.latest[platform];
 	return new Response(null, {
 		status: 302,
 		headers: {
