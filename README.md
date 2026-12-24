@@ -185,6 +185,6 @@ bc1q78sd5rnuufqdtv9plp0p56hrq72c9unj8tec8t
 
 ## License
 
-Copyright (C) 2026 Webvana Inc.
+Copyright (C) 2026 Bramble
 
 Bramble is free software, released under the GNU General Public License v3.0, with an additional permission that lets the apps ship through app stores (see [APP-STORE-EXCEPTION.md](APP-STORE-EXCEPTION.md)). See the [LICENSE](LICENSE) file for the full text. In short: use it, study it, fork it, and share it. If you distribute a modified version, pass the same freedoms along and make your source available under the GPLv3 too. The servers in `services/` are under the GNU Affero General Public License v3.0 instead (each has its own LICENSE file), so if you run a modified one for other people, offer them its source too.

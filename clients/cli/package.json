@@ -4,7 +4,7 @@
 	"private": true,
 	"type": "module",
 	"license": "GPL-3.0-only",
-	"author": "Webvana Inc.",
+	"author": "Bramble",
 	"scripts": {
 		"build": "vite build",
 		"build:conformance": "node scripts/build-conformance.ts",

@@ -3,7 +3,7 @@
 	"version": "0.0.0",
 	"private": true,
 	"license": "AGPL-3.0-only",
-	"author": "Webvana Inc.",
+	"author": "Bramble",
 	"scripts": {
 		"deploy": "wrangler deploy",
 		"dev": "wrangler dev",

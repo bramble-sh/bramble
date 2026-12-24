@@ -3,7 +3,7 @@
 	"version": "0.0.0",
 	"private": true,
 	"license": "AGPL-3.0-only",
-	"author": "Webvana Inc.",
+	"author": "Bramble",
 	"description": "website/functions (the Pages Functions) behind a small Node server, for running bramble.sh off Cloudflare.",
 	"type": "module",
 	"scripts": {

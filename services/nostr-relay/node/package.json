@@ -3,7 +3,7 @@
 	"version": "0.0.0",
 	"private": true,
 	"license": "AGPL-3.0-only",
-	"author": "Webvana Inc.",
+	"author": "Bramble",
 	"description": "Minimal Nostr-subset signaling relay for Bramble P2P sync (node/ws).",
 	"type": "module",
 	"main": "relay.mjs",

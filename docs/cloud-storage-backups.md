@@ -711,15 +711,15 @@ nothing if the old path was collected first.
 
 **macOS writes its own agent, so System Settings names the app** (#138). The plugin's was
 `~/Library/LaunchAgents/Bramble.plist` holding only `Label`, `ProgramArguments` and `RunAtLoad`,
-and Login Items & Extensions listed it under the signing team, "Webvana Inc.", with a generic
-icon; the notification on enabling said "Software from 'Webvana Inc.'" as well.
+and Login Items & Extensions listed it under the signing team's legal name, with a generic
+icon; the notification on enabling said "Software from" that name as well.
 `launchd.plist(5)` says an app installing a legacy plist should name its bundle identifier in
 `AssociatedBundleIdentifiers`, but adding the key to that file was not enough. Tested by hand on
 macOS 26.6 against the signed 0.13.0, reading the records with `sfltool dumpbtm`:
 
 - macOS keeps one record per label and picks its parent the first time it sees the plist. It does
   read a later edit (the record's generation goes up and it gains the bundle id), but the parent
-  stays: the key turned the generic icon into the app's, still under "Webvana Inc.".
+  stays: the key turned the generic icon into the app's, still under the team's name.
 - Deleting the plist and writing it again under the same label reuses that record, parent and all.
 - An unseen label written with the key in a single write is filed under the app, and the
   notification says "Bramble.app" can run in the background.

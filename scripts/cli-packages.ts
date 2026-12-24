@@ -171,7 +171,7 @@ Upstream-Contact: Bramble <support@bramble.sh>
 Source: https://github.com/bramble-sh/bramble
 
 Files: *
-Copyright: Webvana Inc.
+Copyright: Bramble
 License: GPL-3.0-only
  On Debian systems, the full text of the GNU General Public License version 3 can be found in
  /usr/share/common-licenses/GPL-3.

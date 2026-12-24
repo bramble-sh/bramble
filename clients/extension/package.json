@@ -4,7 +4,7 @@
 	"private": true,
 	"type": "module",
 	"license": "GPL-3.0-only",
-	"author": "Webvana Inc.",
+	"author": "Bramble",
 	"scripts": {
 		"build": "pnpm run build:chromium && pnpm run build:firefox && pnpm run build:safari",
 		"build:chromium": "vite build",

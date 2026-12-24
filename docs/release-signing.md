@@ -920,8 +920,8 @@ updating silently broke.
 `pnpm build:macos` checks the Apple signing material before compiling and before any YubiKey
 prompt. It warns inside 30 days and fails once expired.
 
-**The certificate is what expires.** `Developer ID Application: Webvana Inc. (BHGR3PP64J)` runs to
-2027-02-01. Renew it at
+**The certificate is what expires.** The `Developer ID Application` certificate of team `BHGR3PP64J`
+runs to 2027-02-01. Renew it at
 [developer.apple.com/account/resources/certificates](https://developer.apple.com/account/resources/certificates),
 then re-export it into the login keychain and the `APPLE_CERTIFICATE` secret.
 
@@ -1017,8 +1017,8 @@ for *the updater*, and only the second is the root of trust for updates.
 2. Register the `Microsoft.CodeSigning` resource provider on the subscription, then create an
    **Artifact Signing account** (Basic). Its overview shows the **Account URI**, the endpoint.
 3. Give yourself the **Artifact Signing Identity Verifier** role on the account, then
-   **Identity validation → New → Public → Organization**, as **Webvana Inc.** (the copyright
-   holder), so Windows names the company rather than a person. Microsoft validates it, which can
+   **Identity validation → New → Public → Organization**, under the company's **legal
+   name**, so Windows names the company rather than a person. Microsoft validates it, which can
    take a few days. Individual validation also exists (Canada and the US, needs an Individual
    billing account) but puts the maintainer's legal name on every installer.
 4. Once it is completed, **Certificate profiles → Create → Public Trust**, picking that validation.

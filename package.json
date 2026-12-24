@@ -4,7 +4,7 @@
 	"private": true,
 	"type": "module",
 	"license": "GPL-3.0-only",
-	"author": "Webvana Inc.",
+	"author": "Bramble",
 	"packageManager": "pnpm@12.29.0",
 	"scripts": {
 		"prepare": "git config core.hooksPath .githooks || true",
