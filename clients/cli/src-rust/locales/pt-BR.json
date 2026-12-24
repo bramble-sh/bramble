@@ -8,7 +8,7 @@
 	"A KeePass database's key file": "O arquivo de chave de um banco de dados KeePass",
 	"A name, the start of one, or an id (pick one in a terminal when left out)": "Um nome, o início de um nome ou um id (escolha um em um terminal quando for omitido)",
 	"A passphrase of this many words instead": "Uma passphrase com este número de palavras, em vez disso",
-	"A setting's name (idle-lock, language)": "O nome de uma configuração (idle-lock, language)",
+	"A setting's name (idle-lock, max-unlock, language)": "Nome de uma configuração (idle-lock, max-unlock, language)",
 	"Add an entry": "Adicionar uma entrada",
 	"Add another device to the open vault instead: it enters the code shown here": "Adicionar outro dispositivo ao cofre aberto em vez disso: ele insere o código exibido aqui",
 	"Add another device to the open vault: it enters the code shown here": "Adicionar outro dispositivo ao cofre aberto: ele insere o código exibido aqui",

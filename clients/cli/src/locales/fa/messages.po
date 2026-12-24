@@ -114,6 +114,10 @@ msgstr "{lookAlike, plural, one {# مورد شبیه موردی است که از
 msgid "{min} to {max}"
 msgstr "{min} تا {max}"
 
+#: clients/cli/src/commands/config.ts
+msgid "{min} to {max}, or {off}"
+msgstr "{min} تا {max}، یا {off}"
+
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {# کارت} other {# کارت}}"
@@ -634,6 +638,10 @@ msgstr "رمز عبور اصلی گاوصندوقی که به آن می‌پیو
 msgid "Master password the backup was made with:"
 msgstr "رمز عبور اصلی‌ای که نسخه پشتیبان با آن ساخته شد:"
 
+#: clients/cli/src/commands/config.ts
+msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
+msgstr "max-unlock دقیقه‌های کامل را از {min} تا {max} می‌پذیرد، یا {off}."
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
 msgstr "ماه"
@@ -1072,6 +1080,10 @@ msgstr "فایل KeePass به رمز عبور نیاز دارد. چیزی برو
 msgid "The language bramble speaks; auto follows the terminal's"
 msgstr "زبانی که bramble با آن صحبت می‌کند؛ auto از زبان ترمینال پیروی می‌کند"
 
+#: clients/cli/src/commands/config.ts
+msgid "The longest a vault stays open after it's unlocked, even in use"
+msgstr "حداکثر زمانی که گاوصندوق پس از باز شدن باز می‌ماند، حتی هنگام استفاده"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "The mailbox doesn't recognize this account number"
 msgstr "صندوق پیام این شماره حساب را نمی‌شناسد"
@@ -1095,6 +1107,10 @@ msgstr "نام نمی‌تواند خالی باشد. چیزی افزوده نش
 #: clients/cli/src/commands/vaults.ts
 msgid "The name didn't match. Nothing was removed."
 msgstr "نام مطابقت نداشت. چیزی حذف نشد."
+
+#: clients/cli/src/commands/config.ts
+msgid "The open vault keeps its shorter limit until it's unlocked again."
+msgstr "گاوصندوق باز محدودیت کوتاه‌تر خود را نگه می‌دارد تا دوباره باز شود."
 
 #: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."

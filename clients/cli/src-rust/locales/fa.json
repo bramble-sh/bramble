@@ -8,7 +8,7 @@
 	"A KeePass database's key file": "فایل کلید پایگاه داده KeePass",
 	"A name, the start of one, or an id (pick one in a terminal when left out)": "نام، آغاز نام، یا شناسه (اگر خالی بگذارید، در ترمینال یکی را انتخاب کنید)",
 	"A passphrase of this many words instead": "عبارت عبور با این تعداد کلمه به‌جای آن",
-	"A setting's name (idle-lock, language)": "نام یک تنظیم (idle-lock، language)",
+	"A setting's name (idle-lock, max-unlock, language)": "نام یک تنظیم (idle-lock، max-unlock، language)",
 	"Add an entry": "افزودن مورد",
 	"Add another device to the open vault instead: it enters the code shown here": "در عوض، دستگاه دیگری به گاوصندوق باز اضافه کنید: دستگاه دیگر کد نمایش‌داده‌شده در اینجا را وارد می‌کند",
 	"Add another device to the open vault: it enters the code shown here": "دستگاه دیگری به گاوصندوق باز اضافه کنید: دستگاه دیگر کد نمایش‌داده‌شده در اینجا را وارد می‌کند",

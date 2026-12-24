@@ -114,6 +114,10 @@ msgstr "{lookAlike, plural, other {# 个条目与 {vaultName} 中已有的条目
 msgid "{min} to {max}"
 msgstr "{min} 到 {max}"
 
+#: clients/cli/src/commands/config.ts
+msgid "{min} to {max}, or {off}"
+msgstr "{min} 至 {max}，或 {off}"
+
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, other {# 张卡片}}"
@@ -634,6 +638,10 @@ msgstr "您要加入的保险库的主密码："
 msgid "Master password the backup was made with:"
 msgstr "创建备份时使用的主密码："
 
+#: clients/cli/src/commands/config.ts
+msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
+msgstr "max-unlock 接受 {min} 至 {max} 之间的整数分钟，或 {off}。"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
 msgstr "月亮"
@@ -1072,6 +1080,10 @@ msgstr "KeePass 文件需要密码。未导出任何内容。"
 msgid "The language bramble speaks; auto follows the terminal's"
 msgstr "bramble 使用的语言；auto 表示跟随终端语言"
 
+#: clients/cli/src/commands/config.ts
+msgid "The longest a vault stays open after it's unlocked, even in use"
+msgstr "保险库解锁后保持打开状态的最长时间，即使正在使用中也是如此"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "The mailbox doesn't recognize this account number"
 msgstr "邮箱中转无法识别此账号"
@@ -1095,6 +1107,10 @@ msgstr "名称不能为空。未添加任何内容。"
 #: clients/cli/src/commands/vaults.ts
 msgid "The name didn't match. Nothing was removed."
 msgstr "名称不匹配。未移除任何内容。"
+
+#: clients/cli/src/commands/config.ts
+msgid "The open vault keeps its shorter limit until it's unlocked again."
+msgstr "已打开的保险库会保持其较短的限制，直到再次解锁。"
 
 #: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."

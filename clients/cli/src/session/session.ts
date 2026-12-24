@@ -47,6 +47,8 @@ import {
 
 interface Open {
 	vault: VaultSummary;
+	/** When it was unlocked, or made: reading it again isn't an unlock. */
+	unlockedAt: number;
 	state: VaultEntries;
 	mutations: EntryMutations;
 	/** Its live attachments when opened. This app keeps none, so what would read the whole vault
@@ -83,6 +85,11 @@ export class VaultSession {
 	/** The open vault, or undefined while locked. */
 	get open(): VaultSummary | undefined {
 		return this.#open?.vault;
+	}
+
+	/** When the open vault was unlocked (`Date.now()`), which `max-unlock` counts from. */
+	get unlockedAt(): number | undefined {
+		return this.#open?.unlockedAt;
 	}
 
 	/** Told true when the open vault locks, false when one opens: transitions only, so reading
@@ -393,9 +400,15 @@ export class VaultSession {
 			clock: async () => clock,
 		});
 		const attachments = opened.payload ? liveFiles(opened.payload).length : 0;
-		const was = this.#open?.vault.id;
-		this.#open = { vault, state: { ...base, diskSeen: opened.diskSeen }, mutations, attachments };
-		if (was !== vault.id) this.#tell(false);
+		const was = this.#open?.vault.id === vault.id ? this.#open : undefined;
+		this.#open = {
+			vault,
+			unlockedAt: was?.unlockedAt ?? Date.now(),
+			state: { ...base, diskSeen: opened.diskSeen },
+			mutations,
+			attachments,
+		};
+		if (!was) this.#tell(false);
 		if (select) await selectVault(this.storage, vault.id);
 	}
 }

@@ -65,8 +65,9 @@ setProcessWriteLock({
 });
 
 /**
- * Resolves to `{ data, text, unlocked }`, or `{ error, unlocked }` when the command failed: the agent
- * follows `unlocked` either way, since a command can fail after it unlocked the vault.
+ * Resolves to `{ data, text, unlockedAt }`, or `{ error, unlockedAt }` when the command failed: the
+ * agent follows `unlockedAt` (absent while locked) either way, since a command can fail after it
+ * unlocked the vault.
  */
 async function handle(requestJson: string): Promise<string> {
 	const request = JSON.parse(requestJson) as Request;
@@ -74,7 +75,7 @@ async function handle(requestJson: string): Promise<string> {
 	try {
 		if (request.command === "selftest") {
 			const report = await selftest();
-			return JSON.stringify({ data: report, text: "ok", unlocked: false });
+			return JSON.stringify({ data: report, text: "ok" });
 		}
 		const result = await runCommand(request.command, request.args, {
 			session,
@@ -88,9 +89,9 @@ async function handle(requestJson: string): Promise<string> {
 			where,
 			sync,
 		});
-		return JSON.stringify({ ...result, unlocked: session.open !== undefined });
+		return JSON.stringify({ ...result, unlockedAt: session.unlockedAt });
 	} catch (e) {
-		return JSON.stringify({ error: errorText(e, i18n), unlocked: session.open !== undefined });
+		return JSON.stringify({ error: errorText(e, i18n), unlockedAt: session.unlockedAt });
 	}
 }
 

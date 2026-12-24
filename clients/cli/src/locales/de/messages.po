@@ -119,6 +119,10 @@ msgstr "{lookAlike, plural, one {# Eintrag sieht einem Eintrag ähnlich, der ber
 msgid "{min} to {max}"
 msgstr "{min} bis {max}"
 
+#: clients/cli/src/commands/config.ts
+msgid "{min} to {max}, or {off}"
+msgstr "{min} bis {max} oder {off}"
+
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {# Karte} other {# Karten}}"
@@ -643,6 +647,10 @@ msgstr "Master-Passwort des Tresors, dem Sie beitreten:"
 msgid "Master password the backup was made with:"
 msgstr "Master-Passwort, mit dem das Backup erstellt wurde:"
 
+#: clients/cli/src/commands/config.ts
+msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
+msgstr "max-unlock erwartet ganze Minuten von {min} bis {max} oder {off}."
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
 msgstr "Mond"
@@ -1085,6 +1093,10 @@ msgstr "Die KeePass-Datei benötigt ein Passwort. Nichts wurde exportiert."
 msgid "The language bramble speaks; auto follows the terminal's"
 msgstr "Die Sprache, in der bramble spricht; auto folgt dem Terminal"
 
+#: clients/cli/src/commands/config.ts
+msgid "The longest a vault stays open after it's unlocked, even in use"
+msgstr "Die längste Zeit, die ein Tresor nach dem Entsperren geöffnet bleibt, auch bei Nutzung"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "The mailbox doesn't recognize this account number"
 msgstr "Das Postfach erkennt diese Kontonummer nicht"
@@ -1108,6 +1120,10 @@ msgstr "Der Name darf nicht leer sein. Nichts wurde hinzugefügt."
 #: clients/cli/src/commands/vaults.ts
 msgid "The name didn't match. Nothing was removed."
 msgstr "Der Name stimmte nicht überein. Nichts wurde entfernt."
+
+#: clients/cli/src/commands/config.ts
+msgid "The open vault keeps its shorter limit until it's unlocked again."
+msgstr "Der geöffnete Tresor behält seine kürzere Frist, bis er erneut entsperrt wird."
 
 #: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."

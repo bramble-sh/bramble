@@ -119,6 +119,10 @@ msgstr "{lookAlike, plural, one {# entrée ressemble à une entrée déjà prés
 msgid "{min} to {max}"
 msgstr "{min} à {max}"
 
+#: clients/cli/src/commands/config.ts
+msgid "{min} to {max}, or {off}"
+msgstr "{min} à {max}, ou {off}"
+
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {# carte} other {# cartes}}"
@@ -643,6 +647,10 @@ msgstr "Mot de passe maître du coffre-fort auquel vous vous joignez :"
 msgid "Master password the backup was made with:"
 msgstr "Mot de passe maître utilisé pour créer la sauvegarde :"
 
+#: clients/cli/src/commands/config.ts
+msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
+msgstr "max-unlock n'accepte que des nombres entiers de minutes, de {min} à {max}, ou {off}."
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
 msgstr "Lune"
@@ -1085,6 +1093,10 @@ msgstr "Le fichier KeePass doit avoir un mot de passe. Rien n'a été exporté."
 msgid "The language bramble speaks; auto follows the terminal's"
 msgstr "Langue parlée par bramble ; auto suit celle du terminal"
 
+#: clients/cli/src/commands/config.ts
+msgid "The longest a vault stays open after it's unlocked, even in use"
+msgstr "La durée maximale pendant laquelle le coffre-fort reste ouvert après son déverrouillage, même s'il est utilisé"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "The mailbox doesn't recognize this account number"
 msgstr "La boîte aux lettres ne reconnaît pas ce numéro de compte"
@@ -1108,6 +1120,10 @@ msgstr "Le nom ne peut pas être vide. Rien n'a été ajouté."
 #: clients/cli/src/commands/vaults.ts
 msgid "The name didn't match. Nothing was removed."
 msgstr "Le nom ne correspondait pas. Rien n'a été supprimé."
+
+#: clients/cli/src/commands/config.ts
+msgid "The open vault keeps its shorter limit until it's unlocked again."
+msgstr "Le coffre-fort ouvert conserve sa limite plus courte jusqu'à ce qu'il soit déverrouillé à nouveau."
 
 #: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."

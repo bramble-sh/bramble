@@ -119,6 +119,10 @@ msgstr "{lookAlike, plural, one {# voce sembra già presente in {vaultName}, ma 
 msgid "{min} to {max}"
 msgstr "da {min} a {max}"
 
+#: clients/cli/src/commands/config.ts
+msgid "{min} to {max}, or {off}"
+msgstr "{min} a {max}, oppure {off}"
+
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {# carta} other {# carte}}"
@@ -643,6 +647,10 @@ msgstr "Password principale della cassaforte a cui si sta associando:"
 msgid "Master password the backup was made with:"
 msgstr "Password principale con cui è stato creato il backup:"
 
+#: clients/cli/src/commands/config.ts
+msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
+msgstr "max-unlock accetta minuti interi da {min} a {max}, oppure {off}."
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
 msgstr "Luna"
@@ -1085,6 +1093,10 @@ msgstr "Il file KeePass richiede una password. Non è stato esportato nulla."
 msgid "The language bramble speaks; auto follows the terminal's"
 msgstr "La lingua parlata da bramble; auto segue quella del terminale"
 
+#: clients/cli/src/commands/config.ts
+msgid "The longest a vault stays open after it's unlocked, even in use"
+msgstr "Il tempo massimo in cui la cassaforte resta aperta dopo lo sblocco, anche se in uso"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "The mailbox doesn't recognize this account number"
 msgstr "La casella non riconosce questo numero account"
@@ -1108,6 +1120,10 @@ msgstr "Il nome non può essere vuoto. Non è stato aggiunto nulla."
 #: clients/cli/src/commands/vaults.ts
 msgid "The name didn't match. Nothing was removed."
 msgstr "Il nome non corrispondeva. Non è stato rimosso nulla."
+
+#: clients/cli/src/commands/config.ts
+msgid "The open vault keeps its shorter limit until it's unlocked again."
+msgstr "La cassaforte aperta mantiene il limite più breve fino a quando non viene sbloccata di nuovo."
 
 #: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."

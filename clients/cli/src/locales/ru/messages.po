@@ -114,6 +114,10 @@ msgstr "{lookAlike, plural, one {# запись похожа на уже име�
 msgid "{min} to {max}"
 msgstr "От {min} до {max}"
 
+#: clients/cli/src/commands/config.ts
+msgid "{min} to {max}, or {off}"
+msgstr "от {min} до {max} или {off}"
+
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {# карта} few {# карты} many {# карт} other {# карт}}"
@@ -634,6 +638,10 @@ msgstr "Мастер-пароль хранилища, к которому вы �
 msgid "Master password the backup was made with:"
 msgstr "Мастер-пароль, с которым создавалась резервная копия:"
 
+#: clients/cli/src/commands/config.ts
+msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
+msgstr "max-unlock принимает целое число минут от {min} до {max} или {off}."
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
 msgstr "Луна"
@@ -1072,6 +1080,10 @@ msgstr "Для файла KeePass нужен пароль. Ничего не э�
 msgid "The language bramble speaks; auto follows the terminal's"
 msgstr "Язык, на котором говорит bramble; auto берёт язык терминала"
 
+#: clients/cli/src/commands/config.ts
+msgid "The longest a vault stays open after it's unlocked, even in use"
+msgstr "Максимальное время, в течение которого хранилище остаётся открытым после разблокировки, даже при активном использовании"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "The mailbox doesn't recognize this account number"
 msgstr "Почтовый ящик не распознаёт этот номер аккаунта"
@@ -1095,6 +1107,10 @@ msgstr "Имя не может быть пустым. Ничего не доба
 #: clients/cli/src/commands/vaults.ts
 msgid "The name didn't match. Nothing was removed."
 msgstr "Имена не совпали. Ничего не было удалено."
+
+#: clients/cli/src/commands/config.ts
+msgid "The open vault keeps its shorter limit until it's unlocked again."
+msgstr "Открытое хранилище сохраняет более короткий срок, пока его снова не разблокируют."
 
 #: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."

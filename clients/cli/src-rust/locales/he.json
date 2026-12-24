@@ -8,7 +8,7 @@
 	"A KeePass database's key file": "קובץ מפתח של מסד נתוני KeePass",
 	"A name, the start of one, or an id (pick one in a terminal when left out)": "שם, תחילת שם או מזהה (אפשר לבחור אחד במסוף אם משאירים ריק)",
 	"A passphrase of this many words instead": "לחלופין, ביטוי סיסמה באורך מספר מילים זה",
-	"A setting's name (idle-lock, language)": "שם הגדרה (idle-lock, language)",
+	"A setting's name (idle-lock, max-unlock, language)": "שם הגדרה (idle-lock, max-unlock, language)",
 	"Add an entry": "הוספת פריט",
 	"Add another device to the open vault instead: it enters the code shown here": "במקום זאת, מוסיפים מכשיר אחר לכספת הפתוחה: הוא מקליד את הקוד המוצג כאן",
 	"Add another device to the open vault: it enters the code shown here": "מוסיפים מכשיר אחר לכספת הפתוחה: הוא מקליד את הקוד המוצג כאן",

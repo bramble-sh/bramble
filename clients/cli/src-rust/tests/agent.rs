@@ -447,12 +447,42 @@ fn an_idle_vault_locks_and_a_locked_agent_exits() {
     wait_for("the agent to exit", || !socket.exists());
 }
 
+// A script asking again and again keeps the idle lock away; the most a vault stays open still ends.
+#[test]
+fn a_vault_in_use_locks_at_the_max_unlock_and_only_an_unlock_starts_it_over() {
+    let h = Home::with(&[("BRAMBLE_CLI_MAX_UNLOCK_SECONDS", "3")]);
+    h.ok(&["init", "--name", "V", "--master-password", PW]);
+    let opened = Instant::now();
+    let unlocked = || !h.ok(&["status"])["unlocked"].is_null();
+    assert!(unlocked());
+    // Open already: this checks no password, so it earns no more time.
+    h.ok(&["unlock", "V", "--master-password", "not it"]);
+    while unlocked() {
+        assert!(opened.elapsed() < Duration::from_secs(10), "never locked");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(opened.elapsed() >= Duration::from_secs(2), "locked early");
+    assert!(h.log().contains("locked at the max-unlock limit"));
+    assert!(!h.log().contains("locked after the idle timeout"));
+    h.ok(&["unlock", "V", "--master-password", PW]);
+    assert!(unlocked(), "an unlock starts the time over");
+}
+
 // A terminal left at a question (here `vault remove` asking for the vault's name), as at the
-// entry picker: the idle lock still comes, and the question goes with it.
+// entry picker: the lock still comes, and the question goes with it.
 #[test]
 fn a_question_nobody_answers_ends_at_the_idle_lock_and_the_vault_locks() {
+    unanswered("BRAMBLE_CLI_IDLE_LOCK_SECONDS");
+}
+
+#[test]
+fn a_question_nobody_answers_ends_at_the_max_unlock_too() {
+    unanswered("BRAMBLE_CLI_MAX_UNLOCK_SECONDS");
+}
+
+fn unanswered(limit: &str) {
     use std::io::{BufRead, BufReader};
-    let h = Home::with(&[("BRAMBLE_CLI_IDLE_LOCK_SECONDS", "2")]);
+    let h = Home::with(&[(limit, "2")]);
     h.ok(&["init", "--master-password", PW]);
     let socket = h.data().join("cli/agent.sock");
     let mut stream = std::os::unix::net::UnixStream::connect(&socket).unwrap();
@@ -737,6 +767,17 @@ fn config_sets_the_idle_lock_where_the_agent_reads_it() {
     let stored = vault_store::get_meta(&h.data(), bramble_cli::agent::IDLE_LOCK_KEY).unwrap();
     assert_eq!(stored, Some(serde_json::json!(45)));
     h.fails(&["config", "idle-lock", "0"], "from 1 to 1440");
+}
+
+#[test]
+fn config_sets_the_max_unlock_where_the_agent_reads_it() {
+    let h = Home::new();
+    assert_eq!(h.ok(&["config"])["config"]["max-unlock"], "off");
+    h.ok(&["config", "max-unlock", "480"]);
+    let stored = vault_store::get_meta(&h.data(), bramble_cli::agent::MAX_UNLOCK_KEY).unwrap();
+    assert_eq!(stored, Some(serde_json::json!(480)));
+    h.ok(&["config", "max-unlock", "off"]);
+    assert_eq!(h.ok(&["config", "max-unlock"])["value"], "off");
 }
 
 #[test]

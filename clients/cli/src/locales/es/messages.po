@@ -119,6 +119,10 @@ msgstr "{lookAlike, plural, one {# entrada se parece a una que ya está en {vaul
 msgid "{min} to {max}"
 msgstr "{min} a {max}"
 
+#: clients/cli/src/commands/config.ts
+msgid "{min} to {max}, or {off}"
+msgstr "{min} a {max}, o {off}"
+
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {# tarjeta} other {# tarjetas}}"
@@ -643,6 +647,10 @@ msgstr "Contraseña maestra de la caja fuerte a la que se une:"
 msgid "Master password the backup was made with:"
 msgstr "Contraseña maestra con la que se creó la copia de seguridad:"
 
+#: clients/cli/src/commands/config.ts
+msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
+msgstr "max-unlock admite minutos enteros de {min} a {max}, o {off}."
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
 msgstr "Luna"
@@ -1085,6 +1093,10 @@ msgstr "El archivo KeePass necesita una contraseña. No se exportó nada."
 msgid "The language bramble speaks; auto follows the terminal's"
 msgstr "El idioma que usa bramble; auto sigue el del terminal"
 
+#: clients/cli/src/commands/config.ts
+msgid "The longest a vault stays open after it's unlocked, even in use"
+msgstr "El tiempo máximo que una caja fuerte permanece abierta tras desbloquearla, incluso si está en uso"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "The mailbox doesn't recognize this account number"
 msgstr "El buzón no reconoce este número de cuenta"
@@ -1108,6 +1120,10 @@ msgstr "El nombre no puede estar vacío. No se añadió nada."
 #: clients/cli/src/commands/vaults.ts
 msgid "The name didn't match. Nothing was removed."
 msgstr "El nombre no coincidía. No se eliminó nada."
+
+#: clients/cli/src/commands/config.ts
+msgid "The open vault keeps its shorter limit until it's unlocked again."
+msgstr "La caja fuerte abierta mantiene su límite más corto hasta que se desbloquee de nuevo."
 
 #: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."

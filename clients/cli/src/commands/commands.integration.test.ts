@@ -22,7 +22,7 @@ import { bytesToBase64 } from "@core/util/bytes";
 import { normalizeRecoveryCode } from "@core/vault/recovery-code";
 import { decodeVaultBlob, findRecoverySlots, verifierPrefix } from "@core/vault-format";
 import type { VaultCrypto } from "@core/wasm";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Host, setHost } from "../host";
 import { i18nFor } from "../i18n";
 import { VaultSession, WrongPasswordError } from "../session/session";
@@ -426,9 +426,29 @@ describe("entries", () => {
 });
 
 describe("config", () => {
+	it("keeps when the vault was unlocked through a reload, and starts over at an unlock", async () => {
+		const { run, session } = setup(scriptedUi(), { password: PW });
+		vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
+		try {
+			await run("vault.create", { name: "V" });
+			vi.setSystemTime(2_000);
+			await session.reload();
+			await run("unlock", {});
+			expect(session.unlockedAt).toBe(1_000);
+			await run("lock");
+			expect(session.unlockedAt).toBeUndefined();
+			await run("unlock", {});
+			expect(session.unlockedAt).toBe(2_000);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("shows, reads and sets the idle lock, within its bounds, under the CLI's own key", async () => {
 		const { run, storage } = setup();
-		expect(await run("config")).toEqual({ config: { "idle-lock": 15, language: "auto" } });
+		expect(await run("config")).toEqual({
+			config: { "idle-lock": 15, "max-unlock": "off", language: "auto" },
+		});
 		expect(await run("config", { key: "idle-lock", value: "30" })).toEqual({
 			key: "idle-lock",
 			value: 30,
@@ -441,8 +461,31 @@ describe("config", () => {
 			);
 		}
 		await expect(run("config", { key: "constructor" })).rejects.toThrow(
-			'There\'s no setting called "constructor". Settings: idle-lock, language.',
+			'There\'s no setting called "constructor". Settings: idle-lock, max-unlock, language.',
 		);
+	});
+
+	it("sets the longest a vault stays open, off by default, and says when an open one keeps its own", async () => {
+		const { run, storage, ctx } = setup(scriptedUi(), { password: PW });
+		await run("vault.create", { name: "V" });
+		const text = async (value: string) =>
+			(await runCommand("config", { key: "max-unlock", value }, ctx())).text;
+		expect(await run("config", { key: "max-unlock" })).toEqual({ key: "max-unlock", value: "off" });
+		expect(await text("60")).toBe("max-unlock is 60 minutes.");
+		expect(await storage.getMeta("cli.maxUnlockMinutes")).toBe(60);
+		expect(await text("30")).toBe("max-unlock is 30 minutes.");
+		const kept = "The open vault keeps its shorter limit until it's unlocked again.";
+		expect(await text("90")).toBe(`max-unlock is 90 minutes.\n${kept}`);
+		expect(await text("OFF")).toBe(`max-unlock is off.\n${kept}`);
+		expect(await storage.getMeta("cli.maxUnlockMinutes")).toBe("off");
+		await text("30");
+		await run("lock");
+		expect(await text("off")).toBe("max-unlock is off.");
+		for (const bad of ["0", "1441", "2.5", "never"]) {
+			await expect(run("config", { key: "max-unlock", value: bad })).rejects.toThrow(
+				"max-unlock takes whole minutes from 1 to 1440, or off.",
+			);
+		}
 	});
 
 	it("sets the language to a shipped one, by code or the language alone, or back to auto", async () => {
@@ -475,8 +518,9 @@ describe("config", () => {
 		const { ctx } = setup();
 		const { text } = await runCommand("config", {}, ctx());
 		expect(text.split("\n")).toEqual([
-			"idle-lock  15 minutes  How long an unlocked vault stays open with nothing asked of it (1 to 1440)",
-			"language   auto        The language bramble speaks; auto follows the terminal's (auto, en, de, es, fr, pt-BR, it, ko, bn, ru, zh-Hans, ar, fa, he)",
+			"idle-lock   15 minutes  How long an unlocked vault stays open with nothing asked of it (1 to 1440)",
+			"max-unlock  off         The longest a vault stays open after it's unlocked, even in use (1 to 1440, or off)",
+			"language    auto        The language bramble speaks; auto follows the terminal's (auto, en, de, es, fr, pt-BR, it, ko, bn, ru, zh-Hans, ar, fa, he)",
 		]);
 	});
 });

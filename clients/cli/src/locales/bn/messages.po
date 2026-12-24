@@ -119,6 +119,10 @@ msgstr "{lookAlike, plural, one {{vaultName}-এ ইতিমধ্যে থা
 msgid "{min} to {max}"
 msgstr "{min} থেকে {max}"
 
+#: clients/cli/src/commands/config.ts
+msgid "{min} to {max}, or {off}"
+msgstr "{min} থেকে {max}, অথবা {off}"
+
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {# টি কার্ড} other {# টি কার্ড}}"
@@ -643,6 +647,10 @@ msgstr "আপনি যে ভল্টে যোগ দিচ্ছেন ত�
 msgid "Master password the backup was made with:"
 msgstr "ব্যাকআপটি যে মাস্টার পাসওয়ার্ড দিয়ে তৈরি হয়েছিল:"
 
+#: clients/cli/src/commands/config.ts
+msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
+msgstr "max-unlock {min} থেকে {max} পর্যন্ত পূর্ণ মিনিট নেয়, অথবা {off}।"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
 msgstr "চাঁদ"
@@ -1085,6 +1093,10 @@ msgstr "KeePass ফাইলের একটি পাসওয়ার্ড �
 msgid "The language bramble speaks; auto follows the terminal's"
 msgstr "bramble যে ভাষায় কথা বলে; auto টার্মিনালের ভাষাই অনুসরণ করে"
 
+#: clients/cli/src/commands/config.ts
+msgid "The longest a vault stays open after it's unlocked, even in use"
+msgstr "আনলক করার পর ভল্ট সর্বোচ্চ কতক্ষণ খোলা থাকবে, ব্যবহার চলতেই হোক"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "The mailbox doesn't recognize this account number"
 msgstr "মেইলবক্স এই অ্যাকাউন্ট নম্বরটি চিনতে পারছে না"
@@ -1108,6 +1120,10 @@ msgstr "নাম খালি রাখা যাবে না। কিছু�
 #: clients/cli/src/commands/vaults.ts
 msgid "The name didn't match. Nothing was removed."
 msgstr "নাম মেলেনি। কিছুই মুছে ফেলা হয়নি।"
+
+#: clients/cli/src/commands/config.ts
+msgid "The open vault keeps its shorter limit until it's unlocked again."
+msgstr "খোলা ভল্ট তার ছোট সময়সীমাটাই রাখবে, যতক্ষণ না আবার আনলক করা হয়।"
 
 #: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."
