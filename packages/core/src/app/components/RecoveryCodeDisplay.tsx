@@ -56,8 +56,9 @@ export function RecoveryCodeDisplay({
 		// matches the `.bramble` extension the rest of the app writes.
 		const name = "bramble-emergency-code.txt";
 		try {
-			// On native platforms this saves via the OS share sheet ("Save to Files", Mail, ...);
-			// a WKWebView ignores <a download>, so the blob path below is a web/extension fallback.
+			// The shell saves it: on Android through the system save dialog, on iOS through the
+			// share sheet ("Save to Files", Mail, ...), elsewhere as a download or through a save
+			// dialog. A WKWebView ignores <a download>, so the blob path below is only a fallback.
 			if (shell.exportBytes) {
 				await shell.exportBytes(name, new TextEncoder().encode(body), "text/plain");
 				return;

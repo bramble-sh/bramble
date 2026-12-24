@@ -25,8 +25,8 @@ const shared = buildCryptoAdapter(native ? loadNativeCrypto : loadWasm, {
 
 /**
  * A KeePass export written natively: each attachment opened from its blob file, the database
- * written to a cache folder the lock sweeps, and shared from there (see shell.ts). Neither the
- * database nor an attachment crosses the bridge.
+ * written to a cache folder the lock sweeps, and saved or shared from there (see shell.ts).
+ * Neither the database nor an attachment crosses the bridge.
  */
 async function saveKdbx(input: SaveKdbxInput): Promise<SavedKdbx> {
 	const blobs = blobDirFor(input.vaultId);

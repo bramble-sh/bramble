@@ -1,5 +1,5 @@
 import { App } from "@capacitor/app";
-import { SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import type { OptionsScreen, ShellAdapter } from "@core/index";
@@ -37,7 +37,8 @@ import {
 	syncDevicePublicKey,
 	syncSigningPublicKey,
 } from "../sync/sync-manager";
-import { uriFromPath } from "./paths";
+import { FileSaver } from "./file-saver";
+import { pathFromUri, uriFromPath } from "./paths";
 import { spoolToCache } from "./spool";
 import { mobileStorage } from "./storage";
 import { mobileTarget } from "./target";
@@ -66,6 +67,13 @@ async function shareFile(title: string, uri: string): Promise<boolean> {
 		if (/cancel/i.test(String((e as Error)?.message))) return false;
 		throw e;
 	}
+}
+
+/** Save a file on disk where the user picks, in Android's system save dialog (./file-saver).
+ * True once the copy there is whole, false if they backed out; a failed copy rejects. */
+async function saveFile(path: string, name: string, mime: string): Promise<boolean> {
+	const { saved } = await FileSaver.saveAs({ srcPath: path, name, mime });
+	return saved;
 }
 
 // Mobile is a single-window app: the pop-out / detached-window machinery and the
@@ -156,13 +164,17 @@ export const mobileShell: ShellAdapter = {
 		};
 	},
 
-	// Save bytes the user keeps (recovery code, encrypted vault export) via the native share
-	// sheet, so "Save to Files", Mail, etc. are offered - WKWebView has no <a download> or
-	// navigator.share. Stage the file in the cache dir, hand its URL to the share sheet, then
-	// clean up. A KeePass export the native core already wrote is shared from where it is, and
-	// its owner deletes it. The sheet backgrounds the app, which would trip "Immediate"
-	// auto-lock, so arm the file-pick grace first (see ./auto-lock.ts).
-	async exportBytes(suggestedName, bytes, _mimeType) {
+	// Save a file the user keeps (the emergency code, a backup, a KeePass or selection export).
+	// Neither webview saves a download (WKWebView has no <a download> or navigator.share), so
+	// stage the file in the cache dir and hand it to the OS from there. Android gets its system
+	// save dialog, since its share sheet has no reliable "save to device" target (#217); the
+	// dialog copies the file natively, so a large backup never comes back over the bridge. iOS
+	// gets the share sheet, whose Save to Files sits beside Mail and the rest. A KeePass export
+	// the native core already wrote goes from where it is, and its owner deletes it. The staged
+	// copy is deleted once the save or share resolves: the dialog resolves only once its copy is
+	// whole. Both background the app, which would trip "Immediate" auto-lock, so arm the
+	// file-pick grace first (see ./auto-lock.ts).
+	async exportBytes(suggestedName, bytes, mimeType) {
 		const written = bytes instanceof Uint8Array ? undefined : bytes.path;
 		if (bytes instanceof Uint8Array) {
 			await Filesystem.writeFile({
@@ -179,7 +191,10 @@ export const mobileShell: ShellAdapter = {
 			: (await Filesystem.getUri({ path: suggestedName, directory: Directory.Cache })).uri;
 		armFilePickGrace();
 		try {
-			return await shareFile(suggestedName, uri);
+			// Per call: getPlatform() answers "web" until the bridge is injected (see biometric.ts).
+			return Capacitor.getPlatform() === "android"
+				? await saveFile(written ?? pathFromUri(uri), suggestedName, mimeType)
+				: await shareFile(suggestedName, uri);
 		} finally {
 			if (!written) {
 				await Filesystem.deleteFile({ path: suggestedName, directory: Directory.Cache }).catch(
