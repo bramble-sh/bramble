@@ -54,6 +54,20 @@ export function registerOpenSetup(fn: OpenSetupHandler): () => void {
 	};
 }
 
+/** Offer a file on the share sheet. True once the user picked where it goes, false if they
+ * dismissed it: that rejects, and is a normal cancel, not a failure. */
+async function shareFile(title: string, uri: string): Promise<boolean> {
+	try {
+		// `files` (not `url`) is the cross-platform file-share path: on Android it routes the
+		// file:// URI through a FileProvider (a raw file:// url would throw FileUriExposedException).
+		await Share.share({ title, files: [uri] });
+		return true;
+	} catch (e) {
+		if (/cancel/i.test(String((e as Error)?.message))) return false;
+		throw e;
+	}
+}
+
 // Mobile is a single-window app: the pop-out / detached-window machinery and the
 // "active browser tab" concept have no meaning here, so those collapse to no-ops.
 // QR scanning is native AVFoundation on iOS (../qr-scanner) and jsQR on Android (../scan).
@@ -165,12 +179,7 @@ export const mobileShell: ShellAdapter = {
 			: (await Filesystem.getUri({ path: suggestedName, directory: Directory.Cache })).uri;
 		armFilePickGrace();
 		try {
-			// `files` (not `url`) is the cross-platform file-share path: on Android it routes the
-			// file:// URI through a FileProvider (a raw file:// url would throw FileUriExposedException).
-			await Share.share({ title: suggestedName, files: [uri] });
-		} catch (e) {
-			// Dismissing the share sheet rejects; that's a normal cancel, not a failure.
-			if (!/cancel/i.test(String((e as Error)?.message))) throw e;
+			return await shareFile(suggestedName, uri);
 		} finally {
 			if (!written) {
 				await Filesystem.deleteFile({ path: suggestedName, directory: Directory.Cache }).catch(

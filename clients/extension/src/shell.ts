@@ -142,6 +142,9 @@ export const extensionShell: ShellAdapter = {
 		} finally {
 			URL.revokeObjectURL(url);
 		}
+		// A download gives no answer back, even when the browser asks where and the user cancels,
+		// so a started one counts as saved.
+		return true;
 	},
 	async getCurrentTabOrigin() {
 		try {

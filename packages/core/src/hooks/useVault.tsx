@@ -618,25 +618,27 @@ export interface VaultActions {
 	): Promise<boolean>;
 	/** Save an encrypted `.bramble` backup of the vault. Rejects where the platform can't save files. */
 	/** Save a backup file. Resolves with any attachments it had to leave out. */
-	/** Throws BackupIncompleteError rather than save a backup missing any of the vault. */
-	exportVault(): Promise<void>;
+	/** Throws BackupIncompleteError rather than save a backup missing any of the vault. False if
+	 * the user cancelled the save (see ShellAdapter.exportBytes). */
+	exportVault(): Promise<boolean>;
 	/**
 	 * Save the vault as a KeePass `.kdbx` (KDBX4), encrypted with `password` — chosen for the
 	 * file, unrelated to the master password. Unlike `exportVault` this re-encrypts decrypted
 	 * entries, so it only works unlocked, and only after `auth` (see `reauthorize`): the file opens
 	 * anywhere under a password of the holder's choosing. Rejects where the platform can't save
-	 * files, and with ReauthFailedError when `auth` doesn't check out.
+	 * files, and with ReauthFailedError when `auth` doesn't check out. False if the user cancelled
+	 * the save.
 	 */
-	exportKdbx(password: string, auth: VaultReauth): Promise<void>;
+	exportKdbx(password: string, auth: VaultReauth): Promise<boolean>;
 	/**
 	 * Save `entries` as a `.bramble` file sealed under `password`, after `auth` as for exportKdbx:
-	 * it opens in any Bramble under that password.
+	 * it opens in any Bramble under that password. False if the user cancelled the save.
 	 */
 	exportSelection(
 		entries: readonly (EntryData & { id?: string })[],
 		password: string,
 		auth: VaultReauth,
-	): Promise<void>;
+	): Promise<boolean>;
 	/**
 	 * Hand the vault to another app on this device via the OS (FIDO CXP), after `auth` as for
 	 * exportKdbx. Like `exportKdbx` this reads decrypted entries, so it needs an unlocked vault;
@@ -1972,7 +1974,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	// Packed exactly as a scheduled backup is, so an exported file restores the same way and
 	// carries the vault's attachments with it. Whole or not at all: buildBackup throws rather than
 	// lay out a backup missing any of the vault, and the file is streamed, never held.
-	const exportVault = useCallback(async (): Promise<void> => {
+	const exportVault = useCallback(async (): Promise<boolean> => {
 		if (!shell.exportBytes) throw new Error(t`Export isn't available here.`);
 		const backup = await buildBackup({
 			vault: await storage.readVaultBlob(),
@@ -1980,7 +1982,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			decryptWithVek: (iv, ct) => crypto.decryptWithVek(iv, ct),
 		});
 		const stamp = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-		await shell.exportBytes(
+		return shell.exportBytes(
 			`bramble-vault-${stamp}.bramble`,
 			backup.body,
 			"application/octet-stream",
@@ -2020,9 +2022,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			const name = `bramble-vault-${stamp}.kdbx`;
 			const file = await crypto.saveKdbx({ ...out, vaultId: activeId, name, password });
 			try {
-				await shell.exportBytes(name, file, "application/octet-stream");
+				return await shell.exportBytes(name, file, "application/octet-stream");
 			} finally {
-				// The written file is the vault under a weaker password: it goes once saved.
+				// The written file is the vault under a weaker password: it goes once saved, or once
+				// the save is cancelled. Another try writes a new one.
 				await file.release?.().catch(() => {});
 			}
 		},
@@ -2042,7 +2045,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			await reauthorize(auth);
 			const bytes = await sealPortableVaultFile(crypto, entries, password);
 			const stamp = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-			await shell.exportBytes(
+			return shell.exportBytes(
 				`bramble-selection-${stamp}.bramble`,
 				bytes,
 				"application/octet-stream",

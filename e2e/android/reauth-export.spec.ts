@@ -3,8 +3,9 @@ import { adb, adbShell, deleteActiveVault, expect, test, toCreateNew } from "./f
 
 /**
  * A KeePass export on a REAL phone asks for the master password before anything leaves the app:
- * a wrong one opens no share sheet, the right one does. The share sheet is outside the WebView,
- * so `dumpsys activity` is what proves it opened, or didn't.
+ * a wrong one opens no share sheet, the right one does. Closing the sheet with Back saves nothing,
+ * so the dialog stays on its form rather than say "File saved". The share sheet is outside the
+ * WebView, so `dumpsys activity` is what proves it opened, or didn't.
  *
  * MUTATES the device: creates its own vault and deletes it at the end.
  */
@@ -51,10 +52,18 @@ test("a KeePass export asks for the master password before the share sheet opens
 		await master.fill(STRONG_PW);
 		await exportButton.click({ force: true });
 		await expect.poll(top, { timeout: 60_000 }).toMatch(/intentresolver|Chooser/);
+		// Back closes the sheet with nothing saved, so nothing may say "File saved": the form is
+		// still there, and Export writes the file again and opens the sheet again.
 		adb(["shell", "input", "keyevent", "KEYCODE_BACK"]);
 		await expect.poll(top).toMatch(/MainActivity/);
-		await expect(modal.getByText(/^File saved\. Delete it once you're done with it/)).toBeVisible();
-		await modal.getByRole("button", { name: "Done", exact: true }).click({ force: true });
+		await expect(exportButton).toBeEnabled();
+		await expect(modal.getByText(/^File saved/)).toHaveCount(0);
+		await exportButton.click({ force: true });
+		await expect.poll(top, { timeout: 60_000 }).toMatch(/intentresolver|Chooser/);
+		adb(["shell", "input", "keyevent", "KEYCODE_BACK"]);
+		await expect.poll(top).toMatch(/MainActivity/);
+		await expect(exportButton).toBeEnabled();
+		await modal.getByRole("button", { name: "Cancel", exact: true }).click({ force: true });
 		await expect(modal).toBeHidden();
 	} finally {
 		if (created) await deleteActiveVault(page, STRONG_PW);

@@ -44,7 +44,7 @@ afterEach(() => {
 
 function show({ onDone, reauth }: { onDone?: () => void; reauth?: boolean } = {}) {
 	/** Called with the file's password and, when asked, the proof that went with it. */
-	const onSubmit = vi.fn(async (_password: string, _auth?: VaultReauth) => {});
+	const onSubmit = vi.fn(async (_password: string, _auth?: VaultReauth) => true);
 	const onClose = vi.fn();
 	function Dialog() {
 		const asked = useReauth();
@@ -134,7 +134,7 @@ describe("once the file is written", () => {
 					description="A file"
 					submitLabel="Export"
 					busyLabel="Exporting…"
-					onSubmit={async () => {}}
+					onSubmit={async () => true}
 				/>
 			</I18nProvider>
 		);
@@ -159,6 +159,29 @@ describe("once the file is written", () => {
 	});
 });
 
+// Closing the save dialog or the share sheet writes nothing, so a reminder to delete the file
+// would be false. The form stays as it was, for another try.
+describe("when the user backs out of saving", () => {
+	it("stays on the form as it was, and Export tries again", async () => {
+		const onDone = vi.fn();
+		const { onSubmit, onClose, enter, submit } = show({ onDone });
+		onSubmit.mockResolvedValueOnce(false);
+		enter(STRONG);
+		fireEvent.click(submit());
+		await waitFor(() => expect(submit().disabled).toBe(false));
+		expect(screen.queryByText(/File saved/)).toBeNull();
+		const confirm = screen.getByLabelText("Confirm password") as HTMLInputElement;
+		expect(confirm.value).toBe(STRONG);
+		expect(confirm.getAttribute("aria-invalid")).toBeNull();
+		expect(onDone).not.toHaveBeenCalled();
+		expect(onClose).not.toHaveBeenCalled();
+
+		fireEvent.click(submit());
+		expect(await screen.findByText("File saved. Delete it once you're done with it.")).toBeTruthy();
+		expect(onSubmit).toHaveBeenCalledTimes(2);
+	});
+});
+
 it("says all of it in the user's language", async () => {
 	const { messages } = await import("../../../locales/de/messages");
 	i18n.load("de", messages);
@@ -173,7 +196,7 @@ it("says all of it in the user's language", async () => {
 					description="A file"
 					submitLabel="Export"
 					busyLabel="…"
-					onSubmit={async () => {}}
+					onSubmit={async () => true}
 				/>
 			</I18nProvider>,
 		);

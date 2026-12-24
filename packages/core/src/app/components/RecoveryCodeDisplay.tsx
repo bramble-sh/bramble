@@ -69,7 +69,7 @@ export function RecoveryCodeDisplay({
 			a.click();
 			URL.revokeObjectURL(url);
 		} catch {
-			// Save/share failed or was dismissed; the code is still on screen to copy by hand.
+			// Save/share failed (a cancel resolves instead); the code is still on screen to copy by hand.
 		}
 	};
 

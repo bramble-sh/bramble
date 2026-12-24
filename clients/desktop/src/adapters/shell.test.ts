@@ -104,27 +104,34 @@ describe("the desktop shell's exports", () => {
 
 	it("asks the shell where, and writes there by its grant", async () => {
 		h.replies.shell_choose_save = "w1";
-		await desktopShell.exportBytes?.("vault.bramble", new Uint8Array([1, 2]), "");
+		await expect(
+			desktopShell.exportBytes?.("vault.bramble", new Uint8Array([1, 2]), ""),
+		).resolves.toBe(true);
 		expect(args("shell_choose_save")).toEqual({ suggestedName: "vault.bramble" });
 		expect(args("shell_export_bytes")).toEqual({ target: "w1", bytes: [1, 2] });
 	});
 
 	it("copies a KeePass export and streams a backup to the same kind of grant", async () => {
 		h.replies.shell_choose_save = "w2";
-		await desktopShell.exportBytes?.("v.kdbx", { path: "/cache/open/kdbx-1/v.kdbx" } as never, "");
+		await expect(
+			desktopShell.exportBytes?.("v.kdbx", { path: "/cache/open/kdbx-1/v.kdbx" } as never, ""),
+		).resolves.toBe(true);
 		expect(args("files_export_kdbx")).toEqual({ src: "/cache/open/kdbx-1/v.kdbx", target: "w2" });
 
 		h.replies.shell_choose_save = "w3";
 		h.replies.shell_export_open = 7;
 		const source = { size: 3, read: async () => new Uint8Array(3) };
-		await desktopShell.exportBytes?.("big.bramble", source, "");
+		await expect(desktopShell.exportBytes?.("big.bramble", source, "")).resolves.toBe(true);
 		expect(args("shell_export_open")).toEqual({ target: "w3", size: 3 });
 		expect(h.streamed).toEqual([7]);
 	});
 
-	it("writes nothing when the user cancels the dialog", async () => {
+	// Nothing was saved, so nothing may say it was: the dialog would otherwise go on to "File saved".
+	it("writes nothing when the user cancels the dialog, and says so", async () => {
 		h.replies.shell_choose_save = null;
-		await desktopShell.exportBytes?.("vault.bramble", new Uint8Array([1]), "");
+		await expect(
+			desktopShell.exportBytes?.("vault.bramble", new Uint8Array([1]), ""),
+		).resolves.toBe(false);
 		expect(h.calls.map((c) => c.cmd)).toEqual(["shell_choose_save"]);
 	});
 });
