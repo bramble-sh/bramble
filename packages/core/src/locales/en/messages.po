@@ -3164,6 +3164,7 @@ msgid "Export selection (.bramble)"
 msgstr "Export selection (.bramble)"
 
 #: packages/core/src/app/bulk-actions/export.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 msgid "Exporting…"
 msgstr "Exporting…"

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // A file the user keeps (a backup, a KeePass export, the emergency code) goes out through the
 // system save dialog on Android and the share sheet on iOS. What this decides, pinned without a
 // device: which of the two, what it is handed, whether the file counts as saved, and that the
-// copy staged for it is deleted either way.
+// copy staged for it, in a folder of its own, is deleted either way.
 
 const h = vi.hoisted(() => ({
 	calls: [] as string[],
@@ -13,14 +13,22 @@ const h = vi.hoisted(() => ({
 	shareError: null as Error | null,
 	saved: true,
 	saveError: null as Error | null,
+	writeError: null as Error | null,
 	lastSave: null as { srcPath: string; name: string; mime: string } | null,
+	/** Saves left open for the test to answer, in its own order, while `holdSaves` is on. */
+	holdSaves: false,
+	held: [] as { srcPath: string; answer: (saved: boolean) => void }[],
 }));
 
 vi.mock("@capacitor/filesystem", () => ({
 	Directory: { Cache: "CACHE" },
 	Filesystem: {
+		mkdir: async ({ path }: { path: string }) => {
+			h.calls.push(`mkdir:${path}`);
+		},
 		writeFile: async ({ path }: { path: string }) => {
 			h.calls.push(`write:${path}`);
+			if (h.writeError) throw h.writeError;
 		},
 		appendFile: async ({ path }: { path: string }) => {
 			h.calls.push(`append:${path}`);
@@ -28,6 +36,9 @@ vi.mock("@capacitor/filesystem", () => ({
 		getUri: async ({ path }: { path: string }) => ({ uri: `file:///cache/${path}` }),
 		deleteFile: async ({ path }: { path: string }) => {
 			h.calls.push(`delete:${path}`);
+		},
+		rmdir: async ({ path }: { path: string }) => {
+			h.calls.push(`rmdir:${path}`);
 		},
 	},
 }));
@@ -45,6 +56,12 @@ vi.mock("./file-saver", () => ({
 		saveAs: async (o: { srcPath: string; name: string; mime: string }) => {
 			h.calls.push(`save:${o.srcPath}`);
 			h.lastSave = o;
+			if (h.holdSaves) {
+				const saved = await new Promise<boolean>((answer) => {
+					h.held.push({ srcPath: o.srcPath, answer });
+				});
+				return { saved };
+			}
 			if (h.saveError) throw h.saveError;
 			return { saved: h.saved };
 		},
@@ -56,6 +73,7 @@ vi.mock("../auto-lock", () => ({
 }));
 
 const { mobileShell } = await import("./shell");
+const { sweepExportFolders } = await import("./export-folder");
 // The shell asks on every export, as the bridge only says which platform it is once injected.
 vi.spyOn(Capacitor, "getPlatform").mockImplementation(() => h.platform);
 
@@ -64,14 +82,28 @@ beforeEach(() => {
 	h.shareError = null;
 	h.saved = true;
 	h.saveError = null;
+	h.writeError = null;
 	h.lastSave = null;
+	h.holdSaves = false;
+	h.held = [];
 });
 
 const save = (bytes: Uint8Array | HttpBodySource) =>
 	mobileShell.exportBytes?.("vault.bramble", bytes, "application/octet-stream");
 
+/** The calls made, with each export's folder, a fresh UUID, numbered in the order it appeared. */
+function calls(): string[] {
+	const folders: string[] = [];
+	return h.calls.map((call) =>
+		call.replace(/exports\/([0-9a-f-]{36})/g, (_, id: string) => {
+			if (!folders.includes(id)) folders.push(id);
+			return `exports/${folders.indexOf(id) + 1}`;
+		}),
+	);
+}
+
 const keepassExport = () => ({
-	path: "/cache/open/kdbx-1/v.kdbx",
+	path: "/cache/exports/kdbx-1/v.kdbx",
 	size: 1,
 	read: async () => new Uint8Array(1),
 });
@@ -81,13 +113,14 @@ describe("the mobile shell's exports on iOS", () => {
 		h.platform = "ios";
 	});
 
-	it("stages the file, holds off the lock, shares it, then deletes the staged copy", async () => {
+	it("stages the file in a folder of its own, holds off the lock, shares it, then deletes the folder", async () => {
 		await expect(save(new Uint8Array([1, 2]))).resolves.toBe(true);
-		expect(h.calls).toEqual([
-			"write:vault.bramble",
+		expect(calls()).toEqual([
+			"mkdir:exports/1",
+			"write:exports/1/vault.bramble",
 			"grace",
-			"share:file:///cache/vault.bramble",
-			"delete:vault.bramble",
+			"share:file:///cache/exports/1/vault.bramble",
+			"rmdir:exports/1",
 		]);
 	});
 
@@ -95,13 +128,13 @@ describe("the mobile shell's exports on iOS", () => {
 	it("counts a dismissed share sheet as nothing saved, and still deletes the staged copy", async () => {
 		h.shareError = new Error("Share canceled");
 		await expect(save(new Uint8Array([1]))).resolves.toBe(false);
-		expect(h.calls).toContain("delete:vault.bramble");
+		expect(calls()).toContain("rmdir:exports/1");
 	});
 
 	it("passes on a real failure, and still deletes the staged copy", async () => {
 		h.shareError = new Error("Error sharing item");
 		await expect(save(new Uint8Array([1]))).rejects.toThrow("Error sharing item");
-		expect(h.calls).toContain("delete:vault.bramble");
+		expect(calls()).toContain("rmdir:exports/1");
 	});
 
 	it("shares a KeePass export from where the core wrote it, and leaves it to its owner", async () => {
@@ -111,9 +144,9 @@ describe("the mobile shell's exports on iOS", () => {
 		await expect(save(written)).resolves.toBe(false);
 		expect(h.calls).toEqual([
 			"grace",
-			"share:file:///cache/open/kdbx-1/v.kdbx",
+			"share:file:///cache/exports/kdbx-1/v.kdbx",
 			"grace",
-			"share:file:///cache/open/kdbx-1/v.kdbx",
+			"share:file:///cache/exports/kdbx-1/v.kdbx",
 		]);
 	});
 });
@@ -125,16 +158,17 @@ describe("the mobile shell's exports on Android", () => {
 		h.platform = "android";
 	});
 
-	it("stages the file, holds off the lock, saves it where the user picks, then deletes the staged copy", async () => {
+	it("stages the file in a folder of its own, holds off the lock, saves it where the user picks, then deletes the folder", async () => {
 		await expect(save(new Uint8Array([1, 2]))).resolves.toBe(true);
-		expect(h.calls).toEqual([
-			"write:vault.bramble",
+		expect(calls()).toEqual([
+			"mkdir:exports/1",
+			"write:exports/1/vault.bramble",
 			"grace",
-			"save:/cache/vault.bramble",
-			"delete:vault.bramble",
+			"save:/cache/exports/1/vault.bramble",
+			"rmdir:exports/1",
 		]);
 		expect(h.lastSave).toEqual({
-			srcPath: "/cache/vault.bramble",
+			srcPath: expect.stringMatching(/^\/cache\/exports\/[0-9a-f-]{36}\/vault\.bramble$/),
 			name: "vault.bramble",
 			mime: "application/octet-stream",
 		});
@@ -151,11 +185,12 @@ describe("the mobile shell's exports on Android", () => {
 	it("counts a cancelled save as nothing saved, and still deletes the staged copy", async () => {
 		h.saved = false;
 		await expect(save(new Uint8Array([1]))).resolves.toBe(false);
-		expect(h.calls).toEqual([
-			"write:vault.bramble",
+		expect(calls()).toEqual([
+			"mkdir:exports/1",
+			"write:exports/1/vault.bramble",
 			"grace",
-			"save:/cache/vault.bramble",
-			"delete:vault.bramble",
+			"save:/cache/exports/1/vault.bramble",
+			"rmdir:exports/1",
 		]);
 	});
 
@@ -166,7 +201,7 @@ describe("the mobile shell's exports on Android", () => {
 			h.calls = [];
 			h.saveError = new Error(message);
 			await expect(save(new Uint8Array([1]))).rejects.toThrow(message);
-			expect(h.calls).toContain("delete:vault.bramble");
+			expect(calls()).toContain("rmdir:exports/1");
 		}
 	});
 
@@ -175,13 +210,33 @@ describe("the mobile shell's exports on Android", () => {
 	it("saves a backup streamed to the cache from there", async () => {
 		const backup: HttpBodySource = { size: 3, read: async () => new Uint8Array(3) };
 		await expect(save(backup)).resolves.toBe(true);
-		expect(h.calls).toEqual([
-			"write:vault.bramble",
-			"append:vault.bramble",
+		expect(calls()).toEqual([
+			"mkdir:exports/1",
+			"write:exports/1/vault.bramble",
+			"append:exports/1/vault.bramble",
 			"grace",
-			"save:/cache/vault.bramble",
-			"delete:vault.bramble",
+			"save:/cache/exports/1/vault.bramble",
+			"rmdir:exports/1",
 		]);
+	});
+
+	// A staging that fails partway (a full disk, a backup that can't be read) leaves no file
+	// either: there's no save for it to wait on.
+	it("deletes the folder it staged in, whatever the export came to", async () => {
+		const unreadable: HttpBodySource = { size: 3, read: () => Promise.reject(new Error("EIO")) };
+		const cases: [string, Partial<typeof h>, Uint8Array | HttpBodySource][] = [
+			["saved", {}, new Uint8Array([1])],
+			["backed out of", { saved: false }, new Uint8Array([1])],
+			["failed to save", { saveError: new Error("ENOSPC") }, new Uint8Array([1])],
+			["failed to stage", { writeError: new Error("ENOSPC") }, new Uint8Array([1])],
+			["unreadable", {}, unreadable],
+		];
+		for (const [outcome, arrange, bytes] of cases) {
+			Object.assign(h, { calls: [], saved: true, saveError: null, writeError: null }, arrange);
+			await save(bytes)?.catch(() => {});
+			const folders = calls().filter((call) => /^(mkdir|rmdir):/.test(call));
+			expect(folders, outcome).toEqual(["mkdir:exports/1", "rmdir:exports/1"]);
+		}
 	});
 
 	it("saves a KeePass export from where the core wrote it, and leaves it to its owner", async () => {
@@ -194,11 +249,59 @@ describe("the mobile shell's exports on Android", () => {
 		await expect(save(written)).rejects.toThrow("Couldn't write to that location");
 		expect(h.calls).toEqual([
 			"grace",
-			"save:/cache/open/kdbx-1/v.kdbx",
+			"save:/cache/exports/kdbx-1/v.kdbx",
 			"grace",
-			"save:/cache/open/kdbx-1/v.kdbx",
+			"save:/cache/exports/kdbx-1/v.kdbx",
 			"grace",
-			"save:/cache/open/kdbx-1/v.kdbx",
+			"save:/cache/exports/kdbx-1/v.kdbx",
 		]);
+	});
+});
+
+// The dialog answers before the copy is done, and a large backup's copy runs on after it, while
+// the app is usable again: Export can be tapped again, or the emergency code's Download twice.
+// Staged at one path, the second export would cut short the file the first's copy reads, and
+// the first's cleanup would delete the file the second is still writing.
+describe("two exports at once", () => {
+	beforeEach(() => {
+		h.platform = "android";
+		h.holdSaves = true;
+	});
+
+	it("stages each in a folder of its own, and neither deletes the other's file", async () => {
+		const first = save(new Uint8Array([1]));
+		await vi.waitFor(() => expect(h.held).toHaveLength(1));
+		const second = save(new Uint8Array([2, 3]));
+		await vi.waitFor(() => expect(h.held).toHaveLength(2));
+		const [one, two] = h.held;
+		expect(one?.srcPath).not.toBe(two?.srcPath);
+		const cleanups = () => calls().filter((call) => /^(rmdir|delete):/.test(call));
+
+		two?.answer(true);
+		await expect(second).resolves.toBe(true);
+		expect(cleanups()).toEqual(["rmdir:exports/2"]);
+		one?.answer(true);
+		await expect(first).resolves.toBe(true);
+		expect(calls()).toEqual([
+			"mkdir:exports/1",
+			"write:exports/1/vault.bramble",
+			"grace",
+			"save:/cache/exports/1/vault.bramble",
+			"mkdir:exports/2",
+			"write:exports/2/vault.bramble",
+			"grace",
+			"save:/cache/exports/2/vault.bramble",
+			"rmdir:exports/2",
+			"rmdir:exports/1",
+		]);
+	});
+});
+
+// An app killed with the save dialog open never gets to delete what it staged, and the
+// emergency code is plaintext. Older builds staged it in the cache dir's root.
+describe("the sweep at startup", () => {
+	it("deletes every staged export, and the emergency code where older builds staged it", async () => {
+		await sweepExportFolders();
+		expect(h.calls).toEqual(["rmdir:exports", "delete:bramble-emergency-code.txt"]);
 	});
 });

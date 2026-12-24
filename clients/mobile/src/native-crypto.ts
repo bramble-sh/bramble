@@ -29,9 +29,10 @@ type KdbxEntry = {
 };
 
 /**
- * A fresh cache folder for one KeePass import's attachments or one export: among the decrypted
- * copies, which the lock sweeps (see file-presenter.ts), so nothing outlives a session that ends
- * partway. Gives its absolute path, and the call that deletes it.
+ * A fresh cache folder for one KeePass import's attachments: among the decrypted copies, which
+ * the lock sweeps (see file-presenter.ts), so nothing outlives a session that ends partway. Gives
+ * its absolute path, and the call that deletes it. An export's goes among the staged exports
+ * instead (see adapters/export-folder.ts).
  */
 export async function newKdbxFolder(): Promise<{ path: string; release: () => Promise<void> }> {
 	const folder = `open/kdbx-${globalThis.crypto.randomUUID()}`;

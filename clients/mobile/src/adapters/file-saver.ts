@@ -6,8 +6,10 @@
 import { registerPlugin } from "@capacitor/core";
 
 /** Opens the dialog and copies `srcPath`, a plain path, to where the user picks. Resolves once
- * the copy is whole, so the source can be deleted then; `saved` is false if the user backed out.
- * A failed copy rejects, having deleted the half-written file. */
+ * the copy is whole, so the source can be deleted then; `saved` is false if the user backed out,
+ * if another save's dialog was still open (one at a time), or if the dialog never came up (see
+ * the plugin). A failed copy rejects. It deletes what it wrote, never a file the user had that
+ * it didn't touch. */
 export const FileSaver = registerPlugin<{
 	saveAs(o: { srcPath: string; name: string; mime: string }): Promise<{ saved: boolean }>;
 }>("FileSaver");

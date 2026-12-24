@@ -491,21 +491,36 @@ would otherwise lock at once and sweep the copy before the chosen app read it.
 Android's share sheet has no reliable "save to device" target, so Android also gets
 `VaultFiles.save(record)`, gated by `canSaveFiles` (#217). It decrypts the same way,
 then `FileSaverPlugin.kt` opens the system save dialog (`ACTION_CREATE_DOCUMENT`) and
-copies the file there off the main thread; a failed copy deletes the half-written
-document. The copy is deleted as soon as the save resolves, since nothing else reads it.
-iOS has no Save button: its share sheet already offers Save to Files.
+copies the file there off the main thread; a failed copy deletes what it wrote, and never
+a file the user had that it didn't touch (see below). The copy is deleted as soon as the
+save resolves, since nothing else reads it. iOS has no Save button: its share sheet
+already offers Save to Files.
 
 Every export on Android goes to the same dialog rather than the share sheet: a backup, a
 KeePass or selection export, and the emergency code's Download (`exportBytes` in the
 mobile shell, through the plugin registration Save uses, `adapters/file-saver.ts`). The
 shell hands the plugin a path, either the KeePass file where the native core wrote it or
 the copy it staged in the cache dir, so a backup of any size is copied natively and never
-comes back over the bridge. The staged copy is deleted once the save resolves, which is
-only after the copy is whole; backing out of the dialog resolves as nothing saved. The
-dialog also offers the files already there, to replace, so the plugin writes with `"wt"`:
-since Android 10 `"w"` doesn't truncate, and a shorter file saved over a longer one would
-keep its end. A provider that refuses `"wt"` (Google Drive used to) gets `"w"`. iOS
-exports still go to the share sheet.
+comes back over the bridge. Each export, the KeePass file too, has a folder of its own
+under `Cache/exports/<uuid>/` (`adapters/export-folder.ts`), deleted once the save
+resolves, which is only after the copy is whole; backing out of the dialog resolves as
+nothing saved. A large backup's copy runs on after the dialog has closed, with the app
+usable again, so a second export can start during it; staged at the same path, it would
+cut short the file the first is copying. A lock leaves these folders alone: it can come
+while the dialog is open, and sweeping then would delete the file the dialog is about to
+copy. They are swept at startup instead, for an app killed with the dialog open, since
+the emergency code is plaintext. The plugin opens one dialog at a time, as Capacitor
+hands a plugin's results to its latest call, so a second dialog over the first would
+leave the first unanswered.
+
+The dialog also offers the files already there, to replace, so the plugin writes with
+`"wt"`: since Android 10 `"w"` doesn't truncate, and a shorter file saved over a longer
+one would keep its end. A provider that refuses `"wt"` (Google Drive used to) gets `"w"`
+only into an empty document, such as the one the dialog just made; over a file with
+anything in it, the save is refused before a byte is written. The plugin opens the source
+before the document, so a source that's gone changes nothing there. A failed copy deletes
+the document once it has opened it for writing, since the start of a file would pass for
+a good backup, and otherwise only an empty one. iOS exports still go to the share sheet.
 
 Every path handed to Rust goes through `pathFromUri`, which decodes Capacitor's
 percent-encoded `file://` URIs. Hashes and UUIDs never needed it; a user's file name
@@ -986,9 +1001,11 @@ object.
   file nor any attachment is held whole. On the extension, the crypto host feeds the
   writer's output into Blob parts as it is ready. On the desktop app and the phones,
   `kdbx::save_to_path` reads each blob from its file and writes the database into a fresh
-  folder among the decrypted copies, which the lock sweeps. That file then goes from where it
-  is to the save dialog's path (the desktop app and Android) or the share sheet (iOS), and is
-  deleted afterwards. Whole or not at all: an attachment not on this device yet, or not at its
+  folder: on the desktop app among the decrypted copies, which the lock sweeps, and on the
+  phones among the staged exports, which a lock leaves alone so as not to delete the file
+  while the save dialog is open. That file then goes from where it is to the save dialog's
+  path (the desktop app and Android) or the share sheet (iOS), and is deleted afterwards.
+  Whole or not at all: an attachment not on this device yet, or not at its
   recorded size, refuses the export before a byte is written. A file whose entry is gone goes
   on one extra entry, "Attachments". Core makes names unique per entry ("scan (2).pdf"),
   since KeePass keys attachments by name. Proven by `keepassxc-cli attachment-export` in

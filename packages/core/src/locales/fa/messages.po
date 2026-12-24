@@ -2544,6 +2544,7 @@ msgid "Export selection (.bramble)"
 msgstr "برون‌بری انتخاب (.bramble)"
 
 #: packages/core/src/app/bulk-actions/export.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 msgid "Exporting…"
 msgstr "در حال برون‌بری…"

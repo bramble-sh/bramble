@@ -37,8 +37,9 @@ import {
 	syncDevicePublicKey,
 	syncSigningPublicKey,
 } from "../sync/sync-manager";
+import { newExportFolder } from "./export-folder";
 import { FileSaver } from "./file-saver";
-import { pathFromUri, uriFromPath } from "./paths";
+import { uriFromPath } from "./paths";
 import { spoolToCache } from "./spool";
 import { mobileStorage } from "./storage";
 import { mobileTarget } from "./target";
@@ -74,6 +75,17 @@ async function shareFile(title: string, uri: string): Promise<boolean> {
 async function saveFile(path: string, name: string, mime: string): Promise<boolean> {
 	const { saved } = await FileSaver.saveAs({ srcPath: path, name, mime });
 	return saved;
+}
+
+/** Hand a file on disk to the OS, to save where the user picks. Both the dialog and the sheet
+ * background the app, which would trip "Immediate" auto-lock, so the file-pick grace is armed
+ * first (see ../auto-lock.ts). */
+async function handOff(path: string, name: string, mime: string): Promise<boolean> {
+	armFilePickGrace();
+	// Per call: getPlatform() answers "web" until the bridge is injected (see biometric.ts).
+	return Capacitor.getPlatform() === "android"
+		? saveFile(path, name, mime)
+		: shareFile(name, uriFromPath(path));
 }
 
 // Mobile is a single-window app: the pop-out / detached-window machinery and the
@@ -170,37 +182,31 @@ export const mobileShell: ShellAdapter = {
 	// save dialog, since its share sheet has no reliable "save to device" target (#217); the
 	// dialog copies the file natively, so a large backup never comes back over the bridge. iOS
 	// gets the share sheet, whose Save to Files sits beside Mail and the rest. A KeePass export
-	// the native core already wrote goes from where it is, and its owner deletes it. The staged
-	// copy is deleted once the save or share resolves: the dialog resolves only once its copy is
-	// whole. Both background the app, which would trip "Immediate" auto-lock, so arm the
-	// file-pick grace first (see ./auto-lock.ts).
+	// the native core already wrote goes from where it is, and its owner deletes it. Anything
+	// else is staged in a folder of its own (./export-folder), deleted once the save or share
+	// resolves, however it went. The dialog resolves only once its copy is whole, which for a
+	// large backup is well after it has closed, with the app usable again: a second export
+	// staged at the same path would cut that copy short, and this one's cleanup would delete the
+	// second's file.
 	async exportBytes(suggestedName, bytes, mimeType) {
 		const written = bytes instanceof Uint8Array ? undefined : bytes.path;
-		if (bytes instanceof Uint8Array) {
-			await Filesystem.writeFile({
-				path: suggestedName,
-				data: bytesToBase64(bytes),
-				directory: Directory.Cache,
-			});
-		} else if (!written) {
-			// A backup of any size is written a chunk at a time.
-			await spoolToCache(suggestedName, bytes);
-		}
-		const uri = written
-			? uriFromPath(written)
-			: (await Filesystem.getUri({ path: suggestedName, directory: Directory.Cache })).uri;
-		armFilePickGrace();
+		if (written) return handOff(written, suggestedName, mimeType);
+		const folder = await newExportFolder();
 		try {
-			// Per call: getPlatform() answers "web" until the bridge is injected (see biometric.ts).
-			return Capacitor.getPlatform() === "android"
-				? await saveFile(written ?? pathFromUri(uri), suggestedName, mimeType)
-				: await shareFile(suggestedName, uri);
-		} finally {
-			if (!written) {
-				await Filesystem.deleteFile({ path: suggestedName, directory: Directory.Cache }).catch(
-					() => {},
-				);
+			const staged = `${folder.folder}/${suggestedName}`;
+			if (bytes instanceof Uint8Array) {
+				await Filesystem.writeFile({
+					path: staged,
+					data: bytesToBase64(bytes),
+					directory: Directory.Cache,
+				});
+			} else {
+				// A backup of any size is written a chunk at a time.
+				await spoolToCache(staged, bytes);
 			}
+			return await handOff(`${folder.path}/${suggestedName}`, suggestedName, mimeType);
+		} finally {
+			await folder.release();
 		}
 	},
 

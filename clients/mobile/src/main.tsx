@@ -20,6 +20,7 @@ import { mobileBiometric } from "./adapters/biometric";
 import { mobileClipboard } from "./adapters/clipboard";
 import { mobileCrypto } from "./adapters/crypto";
 import { resolveExchange } from "./adapters/exchange";
+import { sweepExportFolders } from "./adapters/export-folder";
 import { startOpenedCopySweeps } from "./adapters/file-presenter";
 import { sweepSealSpools } from "./adapters/file-sealer";
 import { mobileFiles } from "./adapters/files";
@@ -54,6 +55,9 @@ startOpenedCopySweeps();
 startAutofillLockSync();
 // Plaintext a crash left spooled mid-attach. See ./adapters/file-sealer.ts.
 void sweepSealSpools();
+// Exports an app killed with the save dialog open left staged, an emergency code among them,
+// which is plaintext. At startup only, never on lock. See ./adapters/export-folder.ts.
+void sweepExportFolders();
 // A foldable's fold, for the vault's two panes to meet at. See ./fold.ts.
 followFold();
 // A form's top bar stays clear of the status bar while a number pad is up. See ./page-top.ts.

@@ -2544,6 +2544,7 @@ msgid "Export selection (.bramble)"
 msgstr "导出所选内容（.bramble）"
 
 #: packages/core/src/app/bulk-actions/export.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 msgid "Exporting…"
 msgstr "正在导出…"

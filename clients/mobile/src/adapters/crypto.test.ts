@@ -3,7 +3,8 @@ import { bytesToBase64 } from "@core/util/bytes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The KeePass export's marshalling on a phone: each attachment goes to the native core as its
-// blob file's path, never as bytes, and the database comes back as a path to share.
+// blob file's path, never as bytes, and the database comes back as a path to share. It is
+// written among the staged exports, which a lock leaves alone (see export-folder.ts).
 
 const h = vi.hoisted(() => ({
 	saves: [] as { entriesJson: string; password: string; filesJson: string; outPath: string }[],
@@ -16,14 +17,17 @@ vi.mock("@capacitor/filesystem", () => ({
 	Directory: { Data: "DATA" },
 	Filesystem: { getUri: async ({ path }: { path: string }) => ({ uri: `file:///data/${path}` }) },
 }));
-vi.mock("../native-crypto", () => ({
-	loadNativeCrypto: async () => ({}),
-	newKdbxFolder: async () => ({
-		path: "/cache/open/kdbx-1",
+vi.mock("./export-folder", () => ({
+	newExportFolder: async () => ({
+		folder: "exports/1",
+		path: "/cache/exports/1",
 		release: async () => {
 			h.released++;
 		},
 	}),
+}));
+vi.mock("../native-crypto", () => ({
+	loadNativeCrypto: async () => ({}),
 	nativeFileCrypto: {
 		saveKdbx4: async (o: (typeof h.saves)[number]) => {
 			h.saves.push(o);
@@ -64,7 +68,7 @@ describe("mobile KeePass export", () => {
 		const saved = await mobileCrypto.saveKdbx?.(input);
 
 		expect(h.saves).toHaveLength(1);
-		expect(h.saves[0]?.outPath).toBe("/cache/open/kdbx-1/bramble-vault-2026-10-02.kdbx");
+		expect(h.saves[0]?.outPath).toBe("/cache/exports/1/bramble-vault-2026-10-02.kdbx");
 		expect(JSON.parse(h.saves[0]?.entriesJson ?? "")).toEqual([{ strings: [] }]);
 		expect(JSON.parse(h.saves[0]?.filesJson ?? "")).toEqual([
 			{
@@ -78,7 +82,7 @@ describe("mobile KeePass export", () => {
 			},
 		]);
 		expect(saved?.size).toBe(2048);
-		expect(saved?.path).toBe("/cache/open/kdbx-1/bramble-vault-2026-10-02.kdbx");
+		expect(saved?.path).toBe("/cache/exports/1/bramble-vault-2026-10-02.kdbx");
 		expect(await saved?.read(0, 2)).toEqual(new Uint8Array([3, 217]));
 		expect(h.released).toBe(0);
 		await saved?.release?.();
