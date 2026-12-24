@@ -1,7 +1,7 @@
 // Watch the Sigsum logs for anything signed with Bramble's release keys that is not in a published
 // desktop or command-line release. docs/update-transparency.md.
 //
-//   node scripts/sigsum-monitor.ts                exit 0: every entry is a published release
+//   node scripts/sigsum-monitor.ts                exit 0: every entry is accounted for
 //   node scripts/sigsum-monitor.ts --grace 30     recheck the releases once after 30 minutes
 //
 // Needs only network, so anyone can run it. It reads every entry each time instead of keeping
@@ -9,7 +9,7 @@
 // checks the tree head against the log's key and a quorum of witnesses (the view an installed app
 // accepts), recomputes the Merkle root from all the entries (so the log cannot have hidden one),
 // then matches every entry under Bramble's keys against the SHA256SUMS of the desktop and
-// command-line releases.
+// command-line releases, and the few a failed release logged but never published.
 
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -185,6 +185,35 @@ async function readLog(log: { url: string; key: string }): Promise<Leaf[]> {
 	return leaves;
 }
 
+/**
+ * Entries of a release that failed after logging: checksum to the file and the run. Add one only
+ * after hashing that run's own files, and say so in docs/update-transparency.md.
+ */
+export const NEVER_PUBLISHED: ReadonlyMap<string, string> = new Map([
+	[
+		"e4bc30825e5651230565621880c67a45b5847fb76a122e689631a55357db6d7e",
+		"0.2.1-cli/bramble-cli_0.2.1_macos_universal.tar.gz, run 51190326124",
+	],
+	[
+		"01ff7ae063289ef620932c6a0d7ced70b7a136a6a001ea3e90421804c128310a",
+		"0.2.1-cli/bramble-cli_0.2.1_linux_amd64.tar.gz, run 51190326124",
+	],
+	[
+		"bd9c8d8f455ad35058280f1b812a5545fbe8b7773b2497f5362a4eb92070c7e8",
+		"0.2.1-cli/bramble-cli_0.2.1_linux_arm64.tar.gz, run 51190326124",
+	],
+]);
+
+/** The entries that are neither a published artifact nor a known failed release's. */
+export function unexplainedOf<T extends { leaf: Leaf }>(
+	entries: T[],
+	published: ReadonlyMap<string, string>,
+): T[] {
+	return entries.filter(
+		(e) => !published.has(e.leaf.checksum) && !NEVER_PUBLISHED.has(e.leaf.checksum),
+	);
+}
+
 /** The releases whose files are logged: the desktop app's and the command-line app's. */
 export function isLoggedRelease(tag: string): boolean {
 	return /^\d+\.\d+\.\d+-(desktop|cli)$/.test(tag);
@@ -239,16 +268,20 @@ async function main(argv: string[]): Promise<number> {
 	}
 
 	let published = await publishedChecksums();
-	let unexplained = entries.filter((e) => !published.has(e.leaf.checksum));
+	let unexplained = unexplainedOf(entries, published);
 	if (unexplained.length && grace > 0) {
 		// A release logs its artifacts minutes before it publishes them.
 		console.log(`${unexplained.length} not yet explained; checking again in ${grace} minutes`);
 		await new Promise((r) => setTimeout(r, grace * 60_000));
 		published = await publishedChecksums();
-		unexplained = unexplained.filter((e) => !published.has(e.leaf.checksum));
+		unexplained = unexplainedOf(unexplained, published);
 	}
 	for (const e of entries.filter((e) => published.has(e.leaf.checksum)))
 		console.log(`  ok  ${published.get(e.leaf.checksum)}`);
+	for (const e of entries.filter((e) => !published.has(e.leaf.checksum))) {
+		const known = NEVER_PUBLISHED.get(e.leaf.checksum);
+		if (known) console.log(`  never published  ${known}`);
+	}
 	for (const e of unexplained) console.log(`  UNEXPLAINED  ${e.log} checksum ${e.leaf.checksum}`);
 	if (unexplained.length) {
 		console.log(
@@ -257,7 +290,7 @@ async function main(argv: string[]): Promise<number> {
 		);
 		return 1;
 	}
-	console.log(`\nall ${entries.length} entries under Bramble's keys are published releases`);
+	console.log(`\nall ${entries.length} entries under Bramble's keys are accounted for`);
 	return 0;
 }
 

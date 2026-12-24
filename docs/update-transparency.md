@@ -155,6 +155,9 @@ desktop or command-line release. In order:
 1. A release logged its artifacts in the last half hour and has not published yet: the monitor
    waits 30 minutes and checks again, so this should clear on its own. A failed release that
    logged but never published leaves entries for good; say so publicly, naming the run.
+   Hash that run's own files, list them under
+   [Logged but never published](#logged-but-never-published), and add their checksums to
+   `NEVER_PUBLISHED` in `scripts/sigsum-monitor.ts`.
 2. Otherwise, assume the signing key has been used by someone other than the release workflow.
    Say so publicly, rotate it (above), and find out how.
 
