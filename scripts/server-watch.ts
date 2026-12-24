@@ -66,9 +66,13 @@ export function versionFindings(
 	said: { image: unknown; commit: unknown },
 	latest: Deploy | null,
 ): string[] {
-	const image = new RegExp(`^ghcr\\.io/bramble-sh/${service}@sha256:[0-9a-f]{64}$`);
+	const name = `ghcr.io/bramble-sh/${service}@sha256:`;
 	const out: string[] = [];
-	if (typeof said.image !== "string" || !image.test(said.image))
+	if (
+		typeof said.image !== "string" ||
+		!said.image.startsWith(name) ||
+		!/^[0-9a-f]{64}$/.test(said.image.slice(name.length))
+	)
 		out.push(`/version names no ghcr.io/bramble-sh/${service} image by digest`);
 	if (typeof said.commit !== "string" || !/^[0-9a-f]{40}$/.test(said.commit))
 		out.push("/version names no commit");

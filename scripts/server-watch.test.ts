@@ -56,6 +56,27 @@ describe("what the service says it runs", () => {
 			"the deploys branch has no deploy of mailbox",
 		]);
 	});
+
+	it("fails an image named by a tag, or by anything but a whole digest", () => {
+		for (const said of [
+			"ghcr.io/bramble-sh/mailbox:latest",
+			image("c").slice(0, -1),
+			`${image("c")}0`,
+			image("C"),
+			` ${image("c")}`,
+			image("c").replace("mailbox", "relay"),
+		]) {
+			assert.deepEqual(
+				versionFindings(
+					"mailbox",
+					{ image: said, commit: sha("c") },
+					{ ...deploy("c"), image: said },
+				),
+				["/version names no ghcr.io/bramble-sh/mailbox image by digest"],
+				said,
+			);
+		}
+	});
 });
 
 describe("the run that deployed it", () => {
