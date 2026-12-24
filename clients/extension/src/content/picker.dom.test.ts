@@ -258,7 +258,7 @@ describe("picker: losing the anchor field", () => {
 		await openOnField();
 
 		expect(pickerIsShowing()).toBe(true);
-		expect(hostEl()!.style.transform).toBe("translate3d(40px, 334px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(40px, 334px, 0px)");
 	});
 
 	it("centers a wider menu under a narrow field", async () => {
@@ -269,7 +269,7 @@ describe("picker: losing the anchor field", () => {
 		await frame();
 
 		// 300px menu under a 240px field at x=40: 30px of menu on each side.
-		expect(hostEl()!.style.transform).toBe("translate3d(10px, 334px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(10px, 334px, 0px)");
 	});
 
 	it("centers a narrower menu under a wide field", async () => {
@@ -280,7 +280,7 @@ describe("picker: losing the anchor field", () => {
 		await frame();
 
 		// 440px menu under a 480px field at x=40: 20px inset on each side.
-		expect(hostEl()!.style.transform).toBe("translate3d(60px, 334px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(60px, 334px, 0px)");
 	});
 
 	it("sits under the field while a modal has the page's scroll blocked", async () => {
@@ -291,7 +291,7 @@ describe("picker: losing the anchor field", () => {
 		);
 		await openOnField();
 
-		expect(hostEl()!.style.transform).toBe("translate3d(40px, 775px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(40px, 775px, 0px)");
 	});
 
 	it("dismisses when a route change unmounts the field", async () => {
@@ -313,7 +313,7 @@ describe("picker: losing the anchor field", () => {
 		await frame();
 
 		expect(pickerIsShowing()).toBe(false);
-		expect(hostEl()!.style.transform).not.toBe("translate3d(0px, 2px, 0)");
+		expect(hostEl()!.style.transform).not.toBe("translate3d(0px, 2px, 0px)");
 		expect(picker.anchorField()).toBeNull();
 	});
 
@@ -324,7 +324,7 @@ describe("picker: losing the anchor field", () => {
 		await frame();
 
 		expect(pickerIsShowing()).toBe(true);
-		expect(hostEl()!.style.transform).toBe("translate3d(40px, 534px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(40px, 534px, 0px)");
 		expect(picker.anchorField()).toBe(field);
 	});
 

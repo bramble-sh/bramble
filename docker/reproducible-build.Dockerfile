@@ -13,7 +13,7 @@
 # wasm-pack by version and checksum (it fetches the wasm-bindgen that Cargo.lock names, as on the
 # runner), Node by version and checksum, and pnpm by packageManager in package.json.
 
-FROM rust:1.95.0-slim-bookworm@sha256:d7482085ff5b415f84dba5647ae71606650bdef00db7aeb69f4b3d170c3e4082
+FROM rust:1.100.1-slim-bookworm@sha256:47145dcd375f5f2a29b245a79009b5a341c6001cf42e9bff5f5e5ab9f4abf16a
 
 ENV DEBIAN_FRONTEND=noninteractive
 

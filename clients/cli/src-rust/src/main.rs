@@ -253,7 +253,7 @@ async fn selftest() -> Result<String, String> {
     // A folder of its own in the shared temp folder: named at random, owner-only, and new, never
     // one someone left there (or a link to elsewhere) for its vault writes to land in.
     let mut nonce = [0u8; 8];
-    getrandom::getrandom(&mut nonce).map_err(|e| format!("temp dir: {e}"))?;
+    getrandom::fill(&mut nonce).map_err(|e| format!("temp dir: {e}"))?;
     let name = format!("bramble-selftest-{:016x}", u64::from_le_bytes(nonce));
     let dir = std::env::temp_dir().join(name);
     let mut folder = std::fs::DirBuilder::new();

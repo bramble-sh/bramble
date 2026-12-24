@@ -116,6 +116,10 @@ impl Trust {
     }
 }
 
+fn to_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 fn hex<const N: usize>(hex: &str) -> Option<[u8; N]> {
     if hex.len() != N * 2 {
         return None;
@@ -149,7 +153,7 @@ pub fn check(
     platform: &str,
     trust: &Trust,
 ) -> Result<(), String> {
-    let sha256 = format!("{:x}", Sha256::digest(tarball));
+    let sha256 = to_hex(&Sha256::digest(tarball));
     if tarball.len() as u64 != build.size || !sha256.eq_ignore_ascii_case(&build.sha256) {
         return Err(tr("The download doesn't match the update's checksum.").into());
     }
@@ -203,7 +207,7 @@ mod tests {
     }
 
     fn signed(bytes: &[u8], version: &str, platform: &str, key: &SigningKey) -> Build {
-        let sha256 = format!("{:x}", Sha256::digest(bytes));
+        let sha256 = to_hex(&Sha256::digest(bytes));
         let signature = key.sign(statement(version, platform, &sha256).as_bytes());
         Build {
             url: format!("{DOWNLOADS}{version}-cli/x.tar.gz"),

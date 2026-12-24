@@ -65,7 +65,7 @@ fn ttl_for(account: &str) -> Option<Duration> {
 type Entry = (Option<Zeroizing<String>>, Instant);
 static CACHE: Mutex<Option<HashMap<String, Entry>>> = Mutex::new(None);
 
-pub fn entry(account: &str) -> Res<keyring::Entry> {
+pub fn entry(account: &str) -> Res<vault_store::credentials::Entry> {
     vault_store::credentials::entry(tier(), account)
 }
 

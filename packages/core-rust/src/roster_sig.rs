@@ -24,7 +24,7 @@ use wasm_bindgen::prelude::*;
 
 fn generate() -> Result<([u8; 32], [u8; 32]), String> {
     let mut seed = [0u8; 32];
-    getrandom::getrandom(&mut seed).map_err(|e| format!("rng: {e}"))?;
+    getrandom::fill(&mut seed).map_err(|e| format!("rng: {e}"))?;
     let sk = SigningKey::from_bytes(&seed);
     Ok((seed, sk.verifying_key().to_bytes()))
 }

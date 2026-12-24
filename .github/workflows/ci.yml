@@ -35,7 +35,7 @@ jobs:
       # wasm32-unknown-unknown target. Replaces `dtolnay/rust-toolchain@stable`,
       # which silently installed whatever the latest stable was instead of
       # honouring the toolchain file → broke CI reproducibility on any local
-      # change that depended on a 1.95-specific behaviour.
+      # change that depended on a toolchain-specific behaviour.
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
 
@@ -406,7 +406,7 @@ jobs:
 
       # The vault files layer the shell and the CLI share; its tests live with it, not in either app.
       - name: Test the shared vault files
-        run: cd packages/vault-store && cargo test
+        run: cd packages/vault-store && cargo test --features credentials
 
       # A throwaway updater key. The bundler refuses to produce updater artifacts unsigned, and the
       # real key never leaves the maintainer's machine (docs/release-signing.md), so CI signs with
@@ -532,7 +532,7 @@ jobs:
 
       - name: Test the shared vault files
         working-directory: packages/vault-store
-        run: cargo test
+        run: cargo test --features credentials
 
       - name: Generate a throwaway signing key
         shell: bash

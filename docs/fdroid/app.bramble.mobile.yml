@@ -44,7 +44,7 @@ Builds:
       - scripts/entry-icons/icons
     build:
       - export PATH="$HOME/.cargo/bin:$PATH"
-      - rustup default 1.95.0
+      - rustup default 1.100.1
       - rustup target add aarch64-linux-android armv7-linux-androideabi
       - rustup target add x86_64-linux-android i686-linux-android
       - cargo install cargo-ndk@4.1.2 wasm-pack@0.13.1 --locked

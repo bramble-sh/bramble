@@ -72,15 +72,15 @@ macro_rules! with_hmac {
     ($hash:expr, $key:expr, |$m:ident| $body:expr) => {
         match $hash {
             Hash::Sha256 => {
-                let mut $m = <Hmac<Sha256> as Mac>::new_from_slice($key).map_err(mac_error)?;
+                let mut $m = Hmac::<Sha256>::new_from_slice($key).map_err(mac_error)?;
                 $body
             }
             Hash::Sha384 => {
-                let mut $m = <Hmac<Sha384> as Mac>::new_from_slice($key).map_err(mac_error)?;
+                let mut $m = Hmac::<Sha384>::new_from_slice($key).map_err(mac_error)?;
                 $body
             }
             Hash::Sha512 => {
-                let mut $m = <Hmac<Sha512> as Mac>::new_from_slice($key).map_err(mac_error)?;
+                let mut $m = Hmac::<Sha512>::new_from_slice($key).map_err(mac_error)?;
                 $body
             }
         }
@@ -119,16 +119,10 @@ pub fn hkdf(hash: Hash, ikm: &[u8], salt: &[u8], info: &[u8], length: usize) -> 
     Ok(out)
 }
 
-const IV_BYTES: usize = 12;
-
 fn check_iv(iv: &[u8]) -> Result<&Nonce<aes_gcm::aead::consts::U12>> {
-    if iv.len() != IV_BYTES {
-        return Err(CryptoError::NotSupported(format!(
-            "AES-GCM with a {}-byte IV",
-            iv.len()
-        )));
-    }
-    Ok(Nonce::from_slice(iv))
+    iv.try_into().map_err(|_| {
+        CryptoError::NotSupported(format!("AES-GCM with a {}-byte IV", iv.len()))
+    })
 }
 
 /// Ciphertext with the 16-byte tag appended, as Web Crypto returns it.
@@ -179,7 +173,7 @@ pub const MAX_RANDOM_BYTES: usize = 65_536;
 
 pub fn random_bytes(length: usize) -> Result<Vec<u8>> {
     let mut out = vec![0u8; length];
-    getrandom::getrandom(&mut out)
+    getrandom::fill(&mut out)
         .map_err(|e| CryptoError::Operation(format!("no randomness: {e}")))?;
     Ok(out)
 }

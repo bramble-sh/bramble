@@ -27,7 +27,7 @@ Pinned toolchain versions, all enforced in CI:
 |------|---------|-----------------|
 | Node | 24 | `.github/workflows/ci.yml` |
 | pnpm | 12.29.0 | `packageManager` in `package.json` |
-| Rust | 1.95.0, with `rustfmt`, `clippy`, `wasm32-unknown-unknown` | `rust-toolchain.toml` |
+| Rust | 1.100.1, with `rustfmt`, `clippy`, `wasm32-unknown-unknown` | `rust-toolchain.toml` |
 | wasm-pack | 0.13.1 | `.github/workflows/ci.yml` |
 
 A pnpm older than 10.34.5 can't switch to pnpm 12 by itself: install pnpm 12

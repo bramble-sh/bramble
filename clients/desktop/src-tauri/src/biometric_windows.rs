@@ -28,6 +28,7 @@ use windows::{
         },
     },
 };
+use vault_store::credentials::{os_entry, Entry, Error};
 use zeroize::Zeroizing;
 
 use super::{BioError, BioResult, Status};
@@ -57,11 +58,11 @@ fn key_name(vault_id: &str) -> HSTRING {
     HSTRING::from(format!("app.bramble.desktop vault {vault_id}"))
 }
 
-fn entry(vault_id: &str) -> BioResult<keyring::Entry> {
-    keyring::Entry::new(SERVICE, &format!("biometric:{vault_id}")).map_err(store_failure)
+fn entry(vault_id: &str) -> BioResult<Entry> {
+    os_entry(SERVICE, &format!("biometric:{vault_id}")).map_err(store_failure)
 }
 
-fn store_failure(e: keyring::Error) -> BioError {
+fn store_failure(e: Error) -> BioError {
     BioError::new("failed", format!("Credential Manager: {e}"))
 }
 
@@ -113,7 +114,7 @@ pub fn arm(vault_id: &str, _allow_passcode: bool) -> BioResult<()> {
 pub fn unlock(vault_id: &str, _allow_passcode: bool) -> BioResult<()> {
     let json = match entry(vault_id)?.get_password() {
         Ok(json) => json,
-        Err(keyring::Error::NoEntry) => {
+        Err(Error::NoEntry) => {
             return Err(BioError::new("no-secret", "No key stored for this vault"))
         }
         Err(e) => return Err(store_failure(e)),
@@ -163,7 +164,7 @@ pub fn delete(vault_id: &str) -> BioResult<()> {
     // Best effort on the Hello key: a stale one costs nothing and can't open anything alone.
     let _ = KeyCredentialManager::DeleteAsync(&key_name(vault_id)).and_then(|op| op.join());
     match entry(vault_id)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Ok(()) | Err(Error::NoEntry) => Ok(()),
         Err(e) => Err(store_failure(e)),
     }
 }

@@ -31,6 +31,8 @@ type Hosted = {
 	rect: RelayRect;
 	/** The larger of the two gaps around the field, so the UI can cap its list. */
 	cap?: number;
+	/** The transform last written to the host. */
+	transform?: string;
 };
 
 let hosted: Hosted | null = null;
@@ -58,7 +60,10 @@ function position(h: Hosted): void {
 	const above = flipsAbove(height, spaceBelow, spaceAbove);
 	const y = above ? h.rect.y - height - 2 + offset.y : h.rect.y + h.rect.height + 2 + offset.y;
 	const transform = `translate3d(${x}px, ${y}px, 0)`;
-	if (h.host.style.transform !== transform) {
+	// Compare what was written, not what the style reads back: the browser normalizes a transform
+	// (`0` comes back as `0px`), so a read-back never matches and every pass would reset the guard.
+	if (h.transform !== transform) {
+		h.transform = transform;
 		h.host.style.transform = transform;
 		// The UI cannot see the host move; reset its early-click guard so a click aimed at where
 		// the card used to be cannot fill.

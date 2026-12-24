@@ -873,7 +873,7 @@ Updates add `sigsum` (the desktop's verifier, with the `ed25519-dalek` and `sha2
 brings) and name `ed25519-dalek` and `flate2` directly, at the versions core-rust already brings.
 Phase 3 adds a WebSocket client (tokio-tungstenite on rustls) and reqwest (already in the
 desktop), with rustls, rustls-platform-verifier and futures-util named directly at the versions
-those already bring. keyring comes in through `vault-store`'s `credentials` feature
+those already bring. The keyring crates come in through `vault-store`'s `credentials` feature
 (the version and per-platform backends the desktop already uses), for the desktop's sync keys in a
 shared folder. On Linux the CLI builds libdbus in (`credentials-vendored`, the dbus crate's own
 `vendored`), so the binary needs no libdbus on a server or in a container, and building it needs

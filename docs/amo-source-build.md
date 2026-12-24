@@ -12,7 +12,7 @@ this file is the human-readable build recipe, and it ships inside that archive.
 - **Node.js 24**
 - **pnpm 12.29.0**, pinned by `packageManager` in the root `package.json`. Corepack 0.37.0 or newer
   selects it; the corepack that comes with Node 24 is too old for pnpm 12.
-- **Rust 1.95.0** with the `wasm32-unknown-unknown` target, pinned by `rust-toolchain.toml`, so
+- **Rust 1.100.1** with the `wasm32-unknown-unknown` target, pinned by `rust-toolchain.toml`, so
   `rustup` picks the exact toolchain automatically inside the repo.
 - **wasm-pack 0.13.1**, used by `pnpm run wasm:build` to compile the crate.
 

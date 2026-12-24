@@ -10,37 +10,49 @@ description = "Vault files and metadata on the native filesystem, shared by the 
 [dependencies]
 serde_json = "1.0"
 serde = { version = "1", features = ["derive"], optional = true }
+keyring-core = { version = "1", optional = true }
 
 [features]
 # The OS credential store (src/credentials.rs): the desktop app keeps its sync keys there, and the
 # CLI reads them there when it shares the app's folder.
-credentials = ["dep:keyring", "dep:serde"]
+credentials = [
+    "dep:keyring-core",
+    "dep:apple-native-keyring-store",
+    "dep:windows-native-keyring-store",
+    "dep:dbus-secret-service-keyring-store",
+    "dep:linux-keyutils-keyring-store",
+    "dep:serde",
+]
 # The same with libdbus built in rather than linked from the system, for the CLI: it runs on servers
 # and in containers that have no libdbus, where it never reaches a Secret Service anyway.
-credentials-vendored = ["credentials", "dep:dbus", "dbus?/vendored"]
+credentials-vendored = ["credentials", "dbus-secret-service-keyring-store?/vendored"]
 
 # Each platform's own backend, as the desktop app had them: their deps do not cross-compile, and the
 # secret-service one pulls dbus, which has no business in a macOS build.
 [target.'cfg(target_os = "macos")'.dependencies]
-keyring = { version = "3.6.3", features = ["apple-native"], optional = true }
+apple-native-keyring-store = { version = "1", features = ["keychain"], optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-keyring = { version = "3.6.3", features = ["windows-native"], optional = true }
+windows-native-keyring-store = { version = "1", optional = true }
 
 # Both Linux backends, chosen at RUNTIME (see credentials::best_tier): Secret Service where a
-# session bus offers one, else kernel keyutils, which needs no daemon and works headless. Not the
-# crate's `linux-native-sync-persistent` combo, which writes to keyutils AND Secret Service and
-# fails the write if the latter is absent, so it cannot cover the case this is here for.
+# session bus offers one, else kernel keyutils, which needs no daemon and works headless.
 [target.'cfg(target_os = "linux")'.dependencies]
-keyring = { version = "3.6.3", features = [
-    "sync-secret-service",
-    "linux-native",
-    "crypto-rust",
-], optional = true }
-# Named only to build libdbus in (`credentials-vendored`): the version keyring's Secret Service uses.
-dbus = { version = "0.9", optional = true }
+dbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"], optional = true }
+linux-keyutils-keyring-store = { version = "1", optional = true }
 
 [dev-dependencies]
 # Each test gets its own data dir, so they run in parallel and clean up after themselves. The suite
 # writes real files: the code under test is the filesystem behaviour.
 tempfile = "3"
+
+# The credential library released apps stored their secrets through, so tests can prove those read
+# back through this one on the real stores (credentials::keyring3_compat).
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+keyring3 = { package = "keyring", version = "3.6.3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+keyring3 = { package = "keyring", version = "3.6.3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+keyring3 = { package = "keyring", version = "3.6.3", features = ["sync-secret-service", "linux-native", "crypto-rust"] }

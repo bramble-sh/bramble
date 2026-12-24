@@ -17,7 +17,7 @@ The recipe is [`fdroid/app.bramble.mobile.yml`](fdroid/app.bramble.mobile.yml). 
 
 - **The build reproduces.** Android releases build on CI as x86_64 Linux and are checked daily
   against a rebuild ([reproducible-builds.md](reproducible-builds.md)). The recipe installs the
-  same pinned tools as `docker/reproducible-android.sh`: Rust 1.95.0, cargo-ndk 4.1.2, wasm-pack
+  same pinned tools as `docker/reproducible-android.sh`: Rust 1.100.1, cargo-ndk 4.1.2, wasm-pack
   0.13.1, NDK 27.3.13750724, Node 24. A bump to any of them in `android-release.yml` goes in the
   recipe too. So does pnpm: the recipe installs the version `packageManager` names at the built
   commit (10.33.0 for 0.40.0, 12.29.0 for later releases).
