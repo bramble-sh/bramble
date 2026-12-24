@@ -4,6 +4,7 @@ import { HlcSchema } from "../sync/hlc";
 import { undoEpochShift } from "../util/epoch-shift";
 import { z } from "../zod";
 import { isPrfSecret, largeBlobSchema } from "./passkey";
+import type { UriMatchType } from "./uri-match";
 
 // Runtime mirror of EntryData; the z.ZodType<EntryData> annotation fails the
 // build if schema and union diverge.
@@ -93,6 +94,11 @@ const entryUnion = z.discriminatedUnion("type", [
 		autofillEnabled: z.boolean().optional(),
 		autoSubmit: z.boolean().optional(),
 		subdomainMatch: z.enum(["etld1", "exact", "subdomain"]).optional(),
+		urlMatches: z
+			.custom<Record<string, UriMatchType>>(
+				(v) => v === null || (typeof v === "object" && !Array.isArray(v)),
+			)
+			.optional(),
 		passkeys: z.array(passkeyCredentialSchema).optional(),
 		passwordChangelog: z.array(passwordChangeSchema).optional(),
 	}),

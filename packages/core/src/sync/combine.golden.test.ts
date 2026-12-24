@@ -1951,6 +1951,111 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 			],
 		},
 	},
+	urlMatchesLaterWins: {
+		inputs: [
+			{
+				envelope: {
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 20, counter: 0, node: "a" },
+					vv: { a: { wall: 20, counter: 0, node: "a" } },
+				},
+				data: {
+					type: "login",
+					name: "GitHub",
+					urls: ["https://github.com"],
+					username: "u",
+					password: "p",
+					urlMatches: { "https://github.com": "exact" },
+					partStampsAt: { wall: 20, counter: 0, node: "a" },
+					partStamps: {
+						credential: { wall: 10, counter: 0, node: "a" },
+						name: { wall: 10, counter: 0, node: "a" },
+						urlMatches: { wall: 20, counter: 0, node: "a" },
+					},
+					itemStamps: { urls: { "https://github.com": { wall: 10, counter: 0, node: "a" } } },
+				},
+			},
+			{
+				envelope: {
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 30, counter: 0, node: "b" },
+					vv: { a: { wall: 20, counter: 0, node: "a" }, b: { wall: 30, counter: 0, node: "b" } },
+				},
+				data: {
+					type: "login",
+					name: "GitHub",
+					urls: ["https://github.com"],
+					username: "u",
+					password: "p",
+					urlMatches: { "https://github.com": "startsWith" },
+					partStampsAt: { wall: 30, counter: 0, node: "b" },
+					partStamps: {
+						credential: { wall: 10, counter: 0, node: "a" },
+						name: { wall: 10, counter: 0, node: "a" },
+						urlMatches: { wall: 30, counter: 0, node: "b" },
+					},
+					itemStamps: { urls: { "https://github.com": { wall: 10, counter: 0, node: "a" } } },
+				},
+			},
+		],
+		output: {
+			data: {
+				type: "login",
+				name: "GitHub",
+				urls: ["https://github.com"],
+				username: "u",
+				password: "p",
+				urlMatches: { "https://github.com": "startsWith" },
+				partStampsAt: { wall: 30, counter: 5, node: "~merge:ApdLC25Ys5WPhNUmLOR5og" },
+				partStamps: {
+					credential: { wall: 10, counter: 0, node: "a" },
+					name: { wall: 10, counter: 0, node: "a" },
+					urlMatches: { wall: 30, counter: 0, node: "b" },
+				},
+				itemStamps: { urls: { "https://github.com": { wall: 10, counter: 0, node: "a" } } },
+			},
+			hlc: { wall: 30, counter: 5, node: "~merge:ApdLC25Ys5WPhNUmLOR5og" },
+			causal: {
+				vv: {
+					a: { wall: 20, counter: 0, node: "a" },
+					b: { wall: 30, counter: 0, node: "b" },
+					"~merge:ApdLC25Ys5WPhNUmLOR5og": {
+						wall: 30,
+						counter: 5,
+						node: "~merge:ApdLC25Ys5WPhNUmLOR5og",
+					},
+				},
+			},
+			replaces: [
+				{
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 30, counter: 0, node: "b" },
+					vv: { a: { wall: 20, counter: 0, node: "a" }, b: { wall: 30, counter: 0, node: "b" } },
+				},
+				{
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 20, counter: 0, node: "a" },
+					vv: { a: { wall: 20, counter: 0, node: "a" } },
+				},
+			],
+		},
+	},
 };
 
 describe("combine golden vectors", () => {

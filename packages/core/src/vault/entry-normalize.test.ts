@@ -387,3 +387,70 @@ describe("a login's remembered strength", () => {
 		expect(entryShapeIssues(login({ score: 1 }))).toEqual(["strength.fingerprint"]);
 	});
 });
+
+describe("a login's per-URI match detection", () => {
+	let consoleError: ReturnType<typeof vi.spyOn>;
+	beforeEach(() => {
+		consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+	});
+	afterEach(() => {
+		consoleError.mockRestore();
+	});
+
+	const login = (urlMatches: unknown) => ({
+		type: "login",
+		name: "Site",
+		urls: ["https://example.com", "https://other.example"],
+		username: "u",
+		password: "p",
+		urlMatches,
+	});
+
+	it("takes a match type per URL and keeps it through a read and a write", () => {
+		const raw = login({ "https://example.com": "exact", "https://other.example": "regex" });
+		expect(entryDataSchema.safeParse(raw).success).toBe(true);
+		expect(entryShapeIssues(raw)).toEqual([]);
+		const written = JSON.parse(JSON.stringify(normalizeEntryData(raw)));
+		expect(normalizeEntryData(written)).toEqual(raw);
+		expect(consoleError).not.toHaveBeenCalled();
+	});
+
+	it("takes a match type this build doesn't know, so the entry still imports and still writes", () => {
+		const raw = login({ "https://example.com": "somethingElse" });
+		expect(entryDataSchema.safeParse(raw).success).toBe(true);
+		expect(entryShapeIssues(raw)).toEqual([]);
+		expect(normalizeEntryData(raw)).toEqual(raw);
+		expect(consoleError).not.toHaveBeenCalled();
+	});
+
+	it("takes a null match map, so an entry written that way still imports and still writes", () => {
+		const raw = login(null);
+		expect(entryDataSchema.safeParse(raw).success).toBe(true);
+		expect(entryShapeIssues(raw)).toEqual([]);
+		const written = JSON.parse(JSON.stringify(normalizeEntryData(raw)));
+		expect(normalizeEntryData(written)).toEqual(raw);
+		expect(consoleError).not.toHaveBeenCalled();
+	});
+
+	it("refuses a match map that is neither an object nor null", () => {
+		expect(entryShapeIssues(login("exact"))).toEqual(["urlMatches"]);
+		expect(entryShapeIssues(login([]))).toEqual(["urlMatches"]);
+		expect(entryShapeIssues(login(1))).toEqual(["urlMatches"]);
+		expect(entryShapeIssues(login(true))).toEqual(["urlMatches"]);
+	});
+
+	it("leaves an entry that carries none alone", () => {
+		const raw = {
+			type: "login",
+			name: "Site",
+			urls: ["https://example.com"],
+			username: "u",
+			password: "p",
+		};
+		const written = JSON.parse(JSON.stringify(normalizeEntryData(raw)));
+		const read = normalizeEntryData(written);
+		expect(read).toEqual(raw);
+		expect(Object.hasOwn(read, "urlMatches")).toBe(false);
+		expect(consoleError).not.toHaveBeenCalled();
+	});
+});
