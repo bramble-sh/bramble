@@ -80,6 +80,10 @@ path must cover at least one file the scanner flags when it runs, or the scan fa
   entry-icons sources (`notion.so.png` reads as a shared library). They're deleted before `build`
   runs, so the build mustn't read them. A new binary fixture anywhere in the repo, or a file whose
   name contains `.so.`, `.jar` or `.apk`, needs adding here.
+- `scandelete: clients/desktop/vendor`: the scanner fails a `Cargo.toml` or `package.json` with no
+  lockfile in its own folder or any folder above it. The desktop app's patched `authenticator`
+  crate is locked by `clients/desktop/src-tauri/Cargo.lock`, a sibling folder, which the scanner
+  doesn't look in. A new crate or npm package outside a locked folder needs adding here too.
 
 ## Submitting
 
@@ -136,8 +140,10 @@ with the same result. Checked 2026-12-18 on 0.41.0, the first release built with
 with our signer. Checked 2026-12-19 on 0.42.0, the first release with `abiFilters`: the same 45
 scanner removals, and its build matched the release with our signer, in 18 minutes from an
 empty cache. Checked 2026-12-22 on 0.42.1: one more removal, its new import fixture, and a match
-in 14 minutes with the tools cached. Before that, 0.39.1 matched byte for byte only once padded
-the way `apksigner` padded it.
+in 14 minutes with the tools cached. Checked 2026-12-24 on 0.42.2, the first release with R8 and
+Rust 1.100.1: the scan failed on the desktop app's vendored crate until the recipe deleted it, and
+then the build matched the release with our signer, in 19 minutes with no Rust tools cached.
+Before that, 0.39.1 matched byte for byte only once padded the way `apksigner` padded it.
 
 The replay keeps `home-vagrant/` between runs for its caches, so `cargo install` skips a tool
 already there ("Ignored package ... is already installed"). After changing how the recipe builds a
