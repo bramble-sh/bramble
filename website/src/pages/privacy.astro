@@ -661,9 +661,9 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			<strong>What is sent.</strong> The WebView's version; a hash of each form, made from the
 			page's address (https://localhost, the same in every copy of Bramble), the form's name and
 			its fields' names; two more hashes of each form, made from the page's address and its
-			fields' types (for a form with one or two fields, one of them takes in the whole address,
-			which is https://localhost/ on every screen); a hash of each field's name and type; 3-bit
-			hashes, each just one of eight values, of things such as each field's id, name, label,
+			fields' types (for a form with one or two fields, one of them also takes in the page's path,
+			unless it's just /, as Bramble's is on every screen); a hash of each field's name and type;
+			3-bit hashes, each just one of eight values, of things such as each field's id, name, label,
 			placeholder and autocomplete attribute; and the IDs of the Chrome experiments the WebView is
 			part of. Never what you type, nothing from your vault, and no cookies. The WebView only asks:
 			it never uploads what kind of data went into a field.
