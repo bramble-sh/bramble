@@ -10,14 +10,17 @@ the foot, each lands on main when its checks pass.
 
 People asked for a Bramble they can use from a terminal and from scripts: read a password or a
 code in a shell, fill a config file, run on a server with no desktop. The earlier idea on #114, a
-thin client that asks the desktop app for every secret, is dropped: the CLI is a full Bramble
-device of its own, so it works where the desktop app isn't installed.
+thin client that asks the desktop app for every secret, is dropped: the CLI is a full Bramble that
+opens vaults itself, so it works where the desktop app isn't installed. Where it is, the two share
+its vaults and nothing is paired (Sharing the desktop app's vaults).
 
 ## Goals
 
 - A standalone binary, `bramble`, for macOS and Linux. On Windows, the Linux build in WSL, or a
   native build, unsigned, for those who prefer it ("Windows").
-- Its own device in a sync group: create a vault, or pair with an existing one, and stay in sync.
+- With the desktop app on the same computer, the same vaults, with no pairing.
+- Without it (or in WSL), its own device in a sync group: create a vault, or pair with an existing
+  one, and stay in sync.
 - Read and write the vault from the terminal and from scripts: list, search, get a field, a 2FA
   code, add, edit, delete, generate, import, export. Output for people and `--json` for scripts.
 - Signed on macOS and Linux, released on its own schedule, later in Homebrew, apt, dnf and Nix.
@@ -165,8 +168,10 @@ Every question has a flag, so scripts and servers never need a terminal:
 
 ## Pairing
 
-The CLI is usually the new device: a server or a laptop joining a vault a phone or a browser
-already has. The device that has the vault shows a code; the CLI takes it.
+Not needed with the desktop app on the same computer, whose vaults the CLI opens as they are
+(Sharing the desktop app's vaults). Elsewhere the CLI is usually the new device: a server or a
+laptop joining a vault a phone or a browser already has. The device that has the vault shows a
+code; the CLI takes it.
 
 ```
 bramble pair 4821-0937-5562-1847 [@ relay.example.org] [--master-password P] [--device-name N]

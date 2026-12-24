@@ -32,6 +32,12 @@ keywords:
   - update
   - bramble update
   - BRAMBLE_NO_UPDATE_CHECK
+  - desktop app
+  - share vaults with the desktop app
+  - bramble pair
+  - bramble status
+  - Using the desktop app's vaults
+  - The desktop app has these vaults unlocked, so it does the syncing
   - 2FA code
   - TOTP
   - json
@@ -40,7 +46,7 @@ keywords:
   - bash
   - zsh
   - fish
-updatedDate: 2026-12-20
+updatedDate: 2026-12-23
 ---
 
 The command-line app, `bramble`, opens your vaults in a terminal and in scripts. It runs on macOS and Linux, and on Windows through WSL. It's an alpha: it works, and it may still change before its first stable release.
@@ -95,7 +101,7 @@ It picks x86-64 or ARM, and runs on any distribution with glibc 2.34 or later.
 
 ### Windows
 
-Install it inside WSL with the Debian and Ubuntu commands above. There, it's a device of its own: to use the vault you have in the desktop app, [add it as a device](/docs/add-a-device).
+Install it inside WSL with the Debian and Ubuntu commands above. From WSL it can't reach the vaults of the desktop app on Windows, so [pair it like any other device](#without-the-desktop-app).
 
 ## Keep it up to date
 
@@ -107,9 +113,26 @@ About once a day, when you use `bramble` in a terminal, it tells you when a newe
 
 ## Open a vault
 
-With the desktop app on the same computer, the command-line app opens the same vaults, with nothing to set up.
+### With the desktop app on the same computer
 
-Otherwise, create a vault or join one you already have:
+On macOS and Linux, there's nothing to pair. The command-line app opens the desktop app's own vaults, and a change in one shows up in the other:
+
+```bash
+bramble vaults          # list the desktop app's vaults
+bramble unlock          # open one with its master password
+```
+
+This needs version 0.29.0 or later of the desktop app, opened at least once since you installed or updated it. To check, run `bramble status`: it says "Using the desktop app's vaults."
+
+- **Locking is separate.** Each app has its own unlock and its own auto-lock time, so locking one leaves the other open.
+- **They sync as one device.** The desktop app syncs while it's unlocked, and the command-line app can when the desktop app is closed or locked.
+- **Remove a vault in the desktop app.** `bramble vault remove` doesn't remove its vaults.
+
+If the command-line app already had vaults of its own before you installed or updated the desktop app, it keeps using those. To keep the two in sync, [pair them](/docs/add-a-device).
+
+### Without the desktop app
+
+On a server, in WSL, or on any computer without the desktop app, create a vault or join one you already have:
 
 ```bash
 bramble init            # a new vault on this computer
