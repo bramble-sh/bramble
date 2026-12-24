@@ -1,3 +1,4 @@
+import { backupTargetsKeyFor } from "@core/backup/config";
 import type { ScheduledBackupDeps, VaultBackup } from "@core/backup/run";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +9,7 @@ const h = vi.hoisted(() => ({
 	deps: null as ScheduledBackupDeps | null,
 	/** The snapshot record each run was handed. */
 	records: [] as unknown[],
+	meta: new Map<string, unknown>(),
 }));
 
 vi.mock("@core/backup", async (importOriginal) => ({
@@ -35,7 +37,10 @@ vi.mock("../platform-api", () => ({
 	api: { runtime: { getPlatformInfo: async () => ({}) } },
 }));
 vi.mock("../storage", () => ({
-	extensionStorage: { getMeta: async () => undefined, setMeta: async () => {} },
+	extensionStorage: {
+		getMeta: async (key: string) => h.meta.get(key),
+		setMeta: async (key: string, value: unknown) => void h.meta.set(key, value),
+	},
 }));
 vi.mock("./host-http", () => ({ hostHttp: {} }));
 vi.mock("./offscreen-client", () => ({ sendToOffscreen: async () => ({ ok: false }) }));
@@ -46,6 +51,7 @@ const { runDueBackups } = await import("./backup");
 beforeEach(() => {
 	h.deps = null;
 	h.records = [];
+	h.meta.clear();
 });
 
 const VAULT: VaultBackup = { id: "v1", blob: new Uint8Array(), isDefault: true };
@@ -71,5 +77,24 @@ describe("a scheduled upload in the extension", () => {
 		const record = await h.deps.upload("v1", target, secrets, VAULT);
 		expect(h.records[0]).toMatchObject({ snapshots: ["bramble/old"] });
 		expect(record).toEqual({ snapshots: ["bramble/new"], olderSnapshots: [] });
+	});
+
+	// Auto-lock can land in the middle of an upload.
+	it("starts nothing once the vault locks, but still records what went up", async () => {
+		let unlocked = true;
+		await runDueBackups(() => unlocked);
+		if (!h.deps) throw new Error("the runner was never called");
+		const key = backupTargetsKeyFor("v1");
+		h.meta.set(key, [{ id: "t1" }]);
+		unlocked = false;
+		expect(await h.deps.listVaults()).toEqual([]);
+		expect(await h.deps.openCreds("v1", { iv: "IV", ciphertext: "CT" })).toBeNull();
+		const targets = await h.deps.loadTargets("v1");
+		expect(targets).toHaveLength(1);
+		await h.deps.saveTargets(
+			"v1",
+			targets.map((t) => ({ ...t, lastBackupAt: 5 })),
+		);
+		expect(h.meta.get(key)).toEqual([{ id: "t1", lastBackupAt: 5 }]);
 	});
 });

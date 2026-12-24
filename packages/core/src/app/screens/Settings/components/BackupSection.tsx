@@ -1,5 +1,5 @@
 import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
+import { msg, plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Boxes, Cloud, CloudUpload, FolderTree, HardDrive, Mail, Plus, X } from "lucide-react";
 import { type ComponentType, useState } from "react";
@@ -14,7 +14,7 @@ import {
 	type PendingSignIn,
 } from "../../../../backup/config";
 import { isOAuthConfigured, OAUTH_PROVIDERS, type OAuthProviderId } from "../../../../backup/oauth";
-import { retryDelayMs } from "../../../../backup/schedule";
+import { isAutomatic, retryDelayMs } from "../../../../backup/schedule";
 import { useAutostart } from "../../../../hooks/useAutostart";
 import { type SaveTargetInput, useBackup } from "../../../../hooks/useBackup";
 import { usePrefs } from "../../../../hooks/usePrefs";
@@ -34,6 +34,7 @@ import { PasswordField } from "../../../components/ui/password-field";
 import { SelectField } from "../../../components/ui/select-field";
 import { TextField } from "../../../components/ui/text-field";
 import { cn } from "../../../components/ui/utils";
+import { ToggleRow } from "../../../entry-modes/toggle-row";
 import { Section } from "./primitives";
 
 // s3/webdav fill in credentials; oauth is one-click sign-in via shell.connectBackupOAuth.
@@ -415,6 +416,7 @@ function TargetCard({
 	folder,
 	whileLocked,
 	onFrequency,
+	onOnSave,
 	onEdit,
 	onReconnect,
 	onRemove,
@@ -429,6 +431,7 @@ function TargetCard({
 	// where the answer is always "no" and saying so would be noise (the extension, mobile).
 	whileLocked?: boolean;
 	onFrequency: (f: BackupFrequency) => void;
+	onOnSave: (on: boolean) => void;
 	onEdit: () => void;
 	// Present for OAuth targets: re-run sign-in in place instead of editing credential fields.
 	onReconnect?: () => void;
@@ -436,6 +439,7 @@ function TargetCard({
 }) {
 	const { t } = useLingui();
 	const Icon = def.Icon;
+	const { keep } = target;
 	// Where it backs up to, under the name: two targets of one kind read alike without it.
 	const where =
 		target.account ??
@@ -447,10 +451,12 @@ function TargetCard({
 	// How long this target is still backing off, so a failure says when it will be tried again
 	// rather than looking abandoned. Read at render: it goes stale in an open panel, and a
 	// countdown that ticks is not worth a timer here. Undefined once the wait is over, and for a
-	// target that is off (it has no next attempt) or whose backoff an edit already cleared.
+	// target that never runs by itself (it has no next attempt) or whose backoff an edit already cleared.
 	const retryIn =
-		target.frequency !== "off" && target.failedAt && target.failures
-			? target.failedAt + retryDelayMs(target.failures, target.frequency) - Date.now()
+		isAutomatic(target) && target.failedAt && target.failures
+			? target.failedAt +
+				retryDelayMs(target.failures, target.frequency, target.onSave) -
+				Date.now()
 			: undefined;
 	return (
 		<div className="rounded-lg border border-border p-3 space-y-3">
@@ -477,7 +483,7 @@ function TargetCard({
 								<p className="text-xs text-warning break-words">
 									{/* "Confirmed", not "finished": the upload may have reached storage just as
 									    the app was stopped, and Bramble cannot tell. Retrying is safe either way. */}
-									{target.frequency === "off" ? (
+									{!isAutomatic(target) ? (
 										<Trans>
 											Interrupted: Bramble was closed before this backup was confirmed. Tap Back up
 											now to try again.
@@ -571,6 +577,21 @@ function TargetCard({
 					</SelectField>
 				</div>
 			</div>
+			<ToggleRow
+				title={t`Back up after each save`}
+				// Said before it is turned on: with a backup per save, the count is what limits how far
+				// back they reach.
+				subtitle={
+					keep > 0
+						? t`At most every 15 minutes. ${plural(keep, {
+								one: "Only the latest backup is kept.",
+								other: "Only the last # are kept, so older backups are deleted sooner.",
+							})}`
+						: t`At most every 15 minutes`
+				}
+				checked={target.onSave === true}
+				onChange={onOnSave}
+			/>
 			<div className="flex items-center gap-3">
 				{onReconnect ? (
 					<Button variant="secondary" size="sm" onClick={onReconnect}>
@@ -771,7 +792,7 @@ export function BackupSection() {
 			{autostart.available &&
 				autostart.enabled === false &&
 				!prefs.autostartPromptDismissed &&
-				targets?.some((target) => target.frequency !== "off") && (
+				targets?.some(isAutomatic) && (
 					<div className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
 						<p className="text-xs">
 							<Trans>Scheduled backups only run while Bramble is running.</Trans>
@@ -830,6 +851,7 @@ export function BackupSection() {
 										backup.unattended || backup.noStore ? backup.runsWhileLocked(target) : undefined
 									}
 									onFrequency={(f) => void backup.setFrequency(target.id, f)}
+									onOnSave={(on) => void backup.setOnSave(target.id, on)}
 									onEdit={() => editTarget(target)}
 									onReconnect={
 										oauthId
@@ -872,7 +894,7 @@ export function BackupSection() {
 						</p>
 					)}
 
-					{!backup.unattended && (
+					{!backup.unattended && targets?.some((target) => target.frequency !== "off") && (
 						<p className="text-xs text-muted-foreground">
 							<Trans>Due backups run when you unlock Bramble.</Trans>
 						</p>

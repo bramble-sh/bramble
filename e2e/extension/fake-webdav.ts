@@ -9,6 +9,7 @@ export async function fakeWebDav() {
 	const files = new Map<string, Buffer>();
 	const auths = new Set<string>();
 	const requests: { method: string; path: string; auth?: string }[] = [];
+	let held: Promise<void> | undefined;
 	const response = (path: string, size?: number) =>
 		`<d:response><d:href>${path}</d:href><d:propstat><d:prop>${
 			size === undefined
@@ -24,7 +25,7 @@ export async function fakeWebDav() {
 		const send = (status: number, body = "") => res.writeHead(status, cors).end(body);
 		const chunks: Buffer[] = [];
 		req.on("data", (c: Buffer) => chunks.push(c));
-		req.on("end", () => {
+		req.on("end", async () => {
 			const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
 			requests.push({ method: req.method ?? "", path, auth: req.headers.authorization });
 			if (req.method === "OPTIONS") return send(204);
@@ -33,6 +34,7 @@ export async function fakeWebDav() {
 				case "MKCOL":
 					return send(201);
 				case "PUT":
+					await held;
 					files.set(path, Buffer.concat(chunks));
 					return send(201);
 				case "MOVE": {
@@ -72,6 +74,12 @@ export async function fakeWebDav() {
 		/** What was stored at `path`. */
 		file: (path: string) => files.get(path),
 		requests,
+		/** Take uploads in but answer none until the returned function is called. */
+		holdUploads: () => {
+			const hold = Promise.withResolvers<void>();
+			held = hold.promise;
+			return hold.resolve;
+		},
 		/** Every Authorization header any request came with. */
 		auths: () => [...auths],
 		close: () => new Promise((resolve) => server.close(resolve)),

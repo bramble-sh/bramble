@@ -119,7 +119,7 @@ schedule, and run state:
 backup.targets:<vaultId>: BackupTargetConfig[]   // each:
   { id, providerId, provider: s3|webdav,
     endpoint, region, bucket, prefix | serverUrl, path,   // non-secret
-    frequency: off|daily|weekly|monthly, keep,
+    frequency: off|daily|weekly|monthly, onSave?, keep,
     creds: { iv, ciphertext },          // VEK-wrapped secret credentials
     sharedFolder?,                      // carried over from the old shared list
     lastBackupAt, lastVaultHash, lastError? }             // per-target run state
@@ -158,10 +158,11 @@ On each trigger a pure, testable function decides whether to upload:
 
 ```
 shouldBackup(now, target, currentVaultHash, isUnlocked):   // evaluated per target
-  if target.frequency == off -> skip (off)
+  if target.frequency == off and not target.onSave -> skip (off)
   if not isUnlocked       -> skip (locked)
   if backing off          -> skip (failed recently; see below)
   due     = lastBackupAt is null or now - lastBackupAt >= interval(frequency)
+            or a save is waiting past its cooldown (see "Backing up after a save")
   if not due              -> skip (not due)
   changed = currentVaultHash != lastVaultHash
   if not changed          -> skip (unchanged)
@@ -203,6 +204,55 @@ Four things deliberately do not back off:
 A success clears the counter along with the error. Both fields are optional and absent until a
 target first fails, so an older stored list reads unchanged and an older build ignores them and
 retries the way it always did.
+
+### Backing up after a save
+
+A target can also back up after each save (`onSave`, off by default, beside its frequency, which
+may be Off). The rule is one timestamp per vault, `backup.savedAt:<vaultId>`, written after a save
+is on disk and only while a target of that vault wants it (`noteSave`, `backup/on-save.ts`). A save
+is waiting while that is newer than the target's `lastBackupAt`.
+
+That makes the timestamp the queue. A save made during an upload, during the cooldown, or just
+before a lock or a quit is still newer than the last backup at the next trigger, so nothing has to
+be remembered in memory. `lastBackupAt` is when a run *started*, before the vault was read, for
+manual backups too, or a save made during an upload would look covered by it.
+
+**What counts as a save.** Adding or editing an entry, importing, attaching or renaming a file,
+tagging, archiving, resolving a conflict, the browser's save prompt, and a new passkey. The vault's
+fingerprint can't decide this: a copy or a fill (`lastUsedAt`), a breach or strength check, a
+fetched icon and a settings change all rewrite the blob, so browsing alone would upload all day. An
+edit that changes nothing the user can set is not a save (`contentChanged`).
+
+A deletion on its own isn't one either. The last backup still has what was deleted, which matters
+most with "Latest only"; the next save, or the frequency, takes the deletion in.
+
+**Saves from other devices count.** Backups are usually set up on the desktop while saves happen in
+a browser or on a phone, so a merge that brings an entry or file with a new stamp notes one too
+(`bringsSaves`). Deletions and settings again don't.
+
+**Cooldown.** A save goes up about three seconds after it is made if the target's last backup is at
+least `SAVE_COOLDOWN_MS` (15 minutes) old, and otherwise when it is. Every backup is the whole
+vault, attachments included, so a run of edits has to be one upload. The run itself reports when a
+save it left may go up (`nextSaveAt`), and only when time is all that is in the way: a save held up
+by a lock or a missing attachment waits for an ordinary trigger, or the wake would spin.
+
+**Retention is stated, not solved.** Keep-last-N counts these like any other, so 30 backups can be
+one busy day's. The setting says so where it is turned on.
+
+**Backoff** caps at a day for these targets, since a frequency of Off has no interval to cap at.
+
+Who wakes: the extension's worker for the first seconds and then a one-shot alarm
+(`backup:after-save`), which outlives the worker; a timer on desktop and mobile, with the desktop's
+tick and mobile's unlock and resume behind it. macOS holds back a hidden window's timer, so there it
+is the tick that sends a save left waiting, up to five minutes late. On the extension and mobile a
+save the vault locked over goes up at the next unlock. On the desktop it goes up locked, which needs
+the attachment list of the bytes just saved: only a run caches one, so for these targets every write
+of the vault does too (`keepAttachmentList`).
+
+**A lock during an upload.** Auto-lock's default is 15 minutes too, so a save made right after a
+backup goes up just as the vault locks. Once locked, a run starts nothing new, but it finishes and
+records the upload it has going. Unrecorded, that backup would go up again at the next unlock, and
+no prune would ever delete the first copy.
 
 ### Trigger points
 
@@ -892,7 +942,7 @@ Count snapshots per vault, never per bucket: two vaults share a folder by defaul
 bucket count makes a passing prune look like a failure.
 
 ```bash
-docker run --rm --network host --entrypoint sh minio/mc -c \
+docker run --rm --network host --entrypoint sh bramble-minio -c \
   'mc alias set l http://localhost:9000 bramble bramble-test-secret >/dev/null && mc ls -r l/bramble-test' \
   | awk '{print $NF}' | sed 's/.*-v/v/;s/\.bramble//' | sort | uniq -c
 ```

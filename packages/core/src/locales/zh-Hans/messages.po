@@ -955,6 +955,19 @@ msgstr "询问是否保存 Bramble 中尚未有的登录信息。"
 msgid "Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it."
 msgstr "请求 macOS 在截屏和屏幕共享中排除 Bramble。许多应用会忽略此请求。"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "最多每 15 分钟一次"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "最多每 15 分钟一次。{keep, plural, one {仅保留最新的备份。} other {仅保留最近的 # 个备份，因此较早的备份会更早被删除。}}"
+
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Attach a file"
@@ -1034,6 +1047,10 @@ msgstr "返回"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "返回保险库"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "每次保存后备份"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"

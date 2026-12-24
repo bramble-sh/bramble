@@ -6,11 +6,18 @@
 // router (./background/router) owns the single onMessage dispatcher.
 
 import { isBackupTargetsKey } from "@core/backup/config";
+import { isSavedAtKey } from "@core/backup/on-save";
 import { onBlobArrived } from "@core/sync/blob-arrivals";
 import { MAILBOX_ALARM } from "@core/sync/mailbox";
 import { api } from "../platform-api";
 import "./autofill-index";
-import { BACKUP_ALARM, runDueBackups, scheduleBackups } from "./backup";
+import {
+	BACKUP_ALARM,
+	BACKUP_SAVE_ALARM,
+	backupAfterSave,
+	runDueBackups,
+	scheduleBackups,
+} from "./backup";
 import "./backup-connect";
 import "./browser-saving";
 import "./corner-prompt";
@@ -131,7 +138,7 @@ api.alarms.onAlarm.addListener((alarm) => {
 		if (!vaultLocked()) void mailboxDriver.alarm();
 		return;
 	}
-	if (alarm.name === BACKUP_ALARM) {
+	if (alarm.name === BACKUP_ALARM || alarm.name === BACKUP_SAVE_ALARM) {
 		if (!vaultLocked()) void runDueBackups();
 		return;
 	}
@@ -192,6 +199,9 @@ api.storage.onChanged.addListener((changes, area) => {
 	if (Object.keys(changes).some(isMailboxOffKey) && !vaultLocked()) mailboxDriver.changed();
 	// Re-arm or clear the backup poke when any vault's target list or schedule changes.
 	if (Object.keys(changes).some(isBackupTargetsKey)) void scheduleBackups();
+	if (Object.keys(changes).some(isSavedAtKey) && !vaultLocked()) {
+		void backupAfterSave.saved().catch(() => {});
+	}
 });
 
 // An attachment a waiting backup needed may just have arrived; the runner no-ops if not.

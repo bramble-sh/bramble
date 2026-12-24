@@ -1238,6 +1238,19 @@ msgstr "Bramble-কে স্ক্রিনশট ও স্ক্রিন শ
 #~ msgid "Asks once on the vault list."
 #~ msgstr "ভল্ট তালিকায় একবার জিজ্ঞাসা করে।"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "সর্বোচ্চ প্রতি ১৫ মিনিটে"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "সর্বোচ্চ প্রতি ১৫ মিনিটে। {keep, plural, one {কেবল সর্বশেষ ব্যাকআপটিই রাখা হয়।} other {কেবল শেষ #টিই রাখা হয়, তাই পুরনো ব্যাকআপগুলো দ্রুত মুছে ফেলা হয়।}}"
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "At Risk"
 #~ msgstr "ঝুঁকিতে"
@@ -1337,6 +1350,10 @@ msgstr "ফিরে যান"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "ভল্টে ফিরে যান"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "প্রতিটি সংরক্ষণের পরে ব্যাকআপ"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"

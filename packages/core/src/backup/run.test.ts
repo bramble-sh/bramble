@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	type BackupFrequency,
 	type BackupSecrets,
@@ -7,6 +7,7 @@ import {
 	sealedSecrets,
 } from "./config";
 import { runScheduledBackups, type ScheduledBackupDeps, type VaultBackup } from "./run";
+import { SAVE_COOLDOWN_MS } from "./schedule";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 1_700_000_000_000;
@@ -40,6 +41,7 @@ function harness(
 		locked?: Set<string>;
 		/** What a target's credentials open to, by target id; sealed for a bare S3 target if absent. */
 		sealed?: Record<string, string>;
+		savedAt?: Record<string, number>;
 	} = {},
 ) {
 	const store: Record<string, BackupTargetConfig[]> = { ...byVault };
@@ -51,6 +53,7 @@ function harness(
 		saveTargets: async (vaultId, targets) => {
 			store[vaultId] = targets;
 		},
+		savedAt: async (vaultId) => opts.savedAt?.[vaultId],
 		hashVault: async (v) => opts.hashes?.[v.id] ?? "CUR",
 		openCreds: async (vaultId, creds) =>
 			opts.locked?.has(vaultId)
@@ -96,6 +99,53 @@ describe("runScheduledBackups", () => {
 		expect(saved?.lastBackupAt).toBe(NOW);
 		expect(saved?.lastVaultHash).toBe("CUR");
 		expect(saved?.lastError).toBeUndefined();
+	});
+
+	it("backs up only the vault that was saved, and only the target that asks for it", async () => {
+		const last = { lastBackupAt: NOW - DAY / 2, lastVaultHash: "OLD" };
+		const h = harness(
+			{
+				a: [target("a1", "off", { ...last, onSave: true }), target("a2", "daily", last)],
+				b: [target("b1", "off", { ...last, onSave: true })],
+			},
+			{ vaults: TWO_VAULTS, savedAt: { a: NOW - 1 } },
+		);
+		await runScheduledBackups(h.deps, NOW);
+		expect(h.uploaded.map((u) => u.id)).toEqual(["a1"]);
+		// The save is covered now, so nothing is due until the next one.
+		expect((await runScheduledBackups(h.deps, NOW + DAY / 4)).attempted).toBe(0);
+	});
+
+	it("says when a save made during the upload, or the cooldown, may go up", async () => {
+		const savedAt = { v1: NOW - 1 };
+		const h = harness({ v1: [target("a", "off", { onSave: true })] }, { savedAt });
+		const upload = h.deps.upload;
+		h.deps.upload = async (...args) => {
+			savedAt.v1 = NOW + 5000;
+			return upload(...args);
+		};
+		const next = NOW + SAVE_COOLDOWN_MS;
+		expect((await runScheduledBackups(h.deps, NOW)).nextSaveAt).toBe(next);
+		expect((await runScheduledBackups(h.deps, NOW + 60_000)).nextSaveAt).toBe(next);
+	});
+
+	// Waking for either would spin: nothing about it changes with time.
+	it("gives no time for a save held up by a lock or a missing file", async () => {
+		const targets = () => ({ v1: [target("a", "off", { onSave: true })] });
+		const savedAt = { v1: NOW - 1 };
+		const locked = harness(targets(), { savedAt, locked: new Set(["v1"]) });
+		expect(await runScheduledBackups(locked.deps, NOW)).toMatchObject({ skipped: 1 });
+		expect((await runScheduledBackups(locked.deps, NOW)).nextSaveAt).toBeUndefined();
+		const missing = harness(targets(), { savedAt });
+		missing.deps.blocked = async () => ({ reason: "missing", count: 1 });
+		expect((await runScheduledBackups(missing.deps, NOW)).nextSaveAt).toBeUndefined();
+	});
+
+	it("never reads the last save for a vault with no target that wants it", async () => {
+		const h = harness({ v1: [target("a", "daily")] });
+		h.deps.savedAt = vi.fn(async () => NOW);
+		await runScheduledBackups(h.deps, NOW);
+		expect(h.deps.savedAt).not.toHaveBeenCalled();
 	});
 
 	// The next prune deletes only what this record names, so it has to outlive the run.
@@ -411,5 +461,20 @@ describe("credentials and the address they were sealed for", () => {
 		expect(res.failed).toEqual([]);
 		expect(h.uploaded).toEqual([]);
 		expect(h.current("v1")).toEqual([t]);
+	});
+});
+
+describe("a vault deleted while its backup goes up", () => {
+	it("doesn't get its target list back", async () => {
+		const h = harness({ v1: [target("a", "daily", { lastVaultHash: "OLD" })] });
+		const saveTargets = vi.spyOn(h.deps, "saveTargets");
+		const upload = h.deps.upload;
+		h.deps.upload = async (...args) => {
+			h.deps.loadTargets = async () => [];
+			return upload(...args);
+		};
+		await runScheduledBackups(h.deps, NOW);
+		expect(h.uploaded).toHaveLength(1);
+		expect(saveTargets).not.toHaveBeenCalled();
 	});
 });

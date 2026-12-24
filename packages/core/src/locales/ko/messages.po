@@ -1150,6 +1150,19 @@ msgstr "macOS에 Bramble을 스크린샷과 화면 공유에서 제외하도록 
 #~ msgid "Asks once on the vault list."
 #~ msgstr "보관함 목록에서 한 번만 묻습니다."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "최대 15분마다"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "최대 15분마다. {keep, plural, other {최근 #개만 보관되므로 이전 백업이 더 빨리 삭제됩니다.}}"
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "At Risk"
 #~ msgstr "위험"
@@ -1245,6 +1258,10 @@ msgstr "뒤로"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "보관함으로 돌아가기"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "저장할 때마다 백업"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"

@@ -21,6 +21,7 @@ import {
 } from "../adapters/crypto";
 import type { PickedAttachment } from "../adapters/files";
 import { buildBackup } from "../backup/archive";
+import { noteSave } from "../backup/on-save";
 import type { RandomAccessSource } from "../backup/zip";
 import { usePlatform } from "../context/PlatformContext";
 import { type IconResult, queueIconFetch, savedWantsIcon } from "../entry-icons/fetch-queue";
@@ -406,6 +407,7 @@ import {
 	sealAttachment,
 } from "../vault/file-mutations";
 import { makeReadDecodedBlob, openEntries as openVaultEntries } from "../vault/open-vault";
+import { contentChanged } from "../vault/parts";
 import { publishToPlatform } from "../vault/publish-index";
 import { ReauthFailedError, type VaultReauth } from "../vault/reauth";
 import {
@@ -2125,16 +2127,26 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		setEntries(next.entries);
 	}, []);
 
+	// What the user added or changed, for backups made after a save. A deletion on its own isn't
+	// one, so the last backup still has what was deleted (docs/cloud-storage-backups.md).
+	const commitSave = useCallback(
+		async (next: VaultEntries) => {
+			commitEntries(next);
+			await noteSave(storage, activeId);
+		},
+		[commitEntries, storage, activeId],
+	);
+
 	const addEntry = useCallback(
 		async (data: EntryData) => {
 			const before = snapshotEntries();
 			const next = await mutations.add(before, data);
-			commitEntries(next);
+			await commitSave(next);
 			const held = new Set(before.entries.map((e) => e.id));
 			const added = next.entries.find((e) => !held.has(e.id));
 			if (added && savedWantsIcon(added)) void queueIconFetch(storage, [added.id]).catch(() => {});
 		},
-		[mutations, snapshotEntries, commitEntries, storage],
+		[mutations, snapshotEntries, commitSave, storage],
 	);
 	const canAttachFiles = fileMutations !== null;
 	const requireFiles = useCallback(() => {
@@ -2144,10 +2156,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	const attachFile = useCallback(
 		async (input: AttachInput) => {
 			const { entries, scrub } = await requireFiles().attach(snapshotEntries(), input);
-			commitEntries(entries);
+			await commitSave(entries);
 			return scrub;
 		},
-		[requireFiles, snapshotEntries, commitEntries],
+		[requireFiles, snapshotEntries, commitSave],
 	);
 	const detachFile = useCallback(
 		async (fileId: string) => commitEntries(await requireFiles().detach(snapshotEntries(), fileId)),
@@ -2155,8 +2167,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	);
 	const renameFile = useCallback(
 		async (fileId: string, name: string) =>
-			commitEntries(await requireFiles().rename(snapshotEntries(), fileId, name)),
-		[requireFiles, snapshotEntries, commitEntries],
+			commitSave(await requireFiles().rename(snapshotEntries(), fileId, name)),
+		[requireFiles, snapshotEntries, commitSave],
 	);
 	const describeFile = useCallback(
 		async (record: FileRecord): Promise<FileMeta> => {
@@ -2229,10 +2241,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 						: { sealed, entryId: a.onto.entryId },
 				);
 			}
-			commitEntries(await mutations.importMany(snapshotEntries(), items, files, opts));
+			await commitSave(await mutations.importMany(snapshotEntries(), items, files, opts));
 			return files.map((f) => f.sealed.hash);
 		},
-		[mutations, snapshotEntries, commitEntries, vaultFiles],
+		[mutations, snapshotEntries, commitSave, vaultFiles],
 	);
 	const openVersion = useCallback((id: string): OpenedVersion | undefined => {
 		const data = latestRef.current.entries.find((e) => e.id === id);
@@ -2245,13 +2257,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			const next = await mutations.update(before, id, data, opened);
 			commitEntries(next);
 			const saved = next.entries.find((e) => e.id === id);
-			if (
-				saved &&
-				savedWantsIcon(
-					saved,
-					before.entries.find((e) => e.id === id),
-				)
-			) {
+			const was = before.entries.find((e) => e.id === id);
+			if (saved && (!was || contentChanged(was, saved))) await noteSave(storage, activeId);
+			if (saved && savedWantsIcon(saved, was)) {
 				void queueIconFetch(storage, [id]).catch(() => {});
 			}
 			// A save that left siblings may combine with them: a load combines and writes it back.
@@ -2259,7 +2267,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				await loadEntries();
 			}
 		},
-		[mutations, snapshotEntries, commitEntries, loadEntries, storage],
+		[mutations, snapshotEntries, commitEntries, loadEntries, storage, activeId],
 	);
 	const deleteEntry = useCallback(
 		async (id: string) => commitEntries(await mutations.remove(snapshotEntries(), id)),
@@ -2287,13 +2295,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	);
 	const setEntriesArchived = useCallback(
 		async (ids: string[], archived: boolean) =>
-			commitEntries(await mutations.setArchived(snapshotEntries(), ids, archived)),
-		[mutations, snapshotEntries, commitEntries],
+			commitSave(await mutations.setArchived(snapshotEntries(), ids, archived)),
+		[mutations, snapshotEntries, commitSave],
 	);
 	const setEntriesTags = useCallback(
 		async (ids: string[], change: { add?: string[]; remove?: string[] }) =>
-			commitEntries(await mutations.setTags(snapshotEntries(), ids, change)),
-		[mutations, snapshotEntries, commitEntries],
+			commitSave(await mutations.setTags(snapshotEntries(), ids, change)),
+		[mutations, snapshotEntries, commitSave],
 	);
 	const touchEntry = useCallback(
 		async (id: string) => commitEntries(await mutations.touch(snapshotEntries(), id)),
@@ -2359,7 +2367,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			// Every version the kept entry replaces, so its passwords go into the changelog.
 			const siblings = versions.map((v) => v.data);
 			if (choice.kind === "keep") {
-				commitEntries(
+				await commitSave(
 					await mutations.resolve(snapshotEntries(), id, { kind: "keep", superseded: siblings }),
 				);
 				return;
@@ -2368,7 +2376,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			if (!chosen) throw changed();
 			const others = versions.filter((v) => v !== chosen).map((v) => v.data);
 			const shown = latestRef.current.entries.find((e) => e.id === id);
-			commitEntries(
+			await commitSave(
 				await mutations.resolve(
 					snapshotEntries(),
 					id,
@@ -2386,7 +2394,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				),
 			);
 		},
-		[mutations, snapshotEntries, commitEntries, readConflictVersions, t],
+		[mutations, snapshotEntries, commitSave, readConflictVersions, t],
 	);
 	const readEntries = useCallback((): Entry[] => latestRef.current.entries, []);
 	const readSetting = useCallback(

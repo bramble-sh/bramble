@@ -1,5 +1,6 @@
 /// <reference types="chrome" />
 
+import { noteSave } from "@core/backup/on-save";
 import {
 	decodeEntriesPayload,
 	type EntriesPayload,
@@ -35,7 +36,8 @@ export async function writeVault(blob: Uint8Array, vaultId?: string): Promise<vo
 }
 
 /** Read a vault, change its entries and write it back as one step under the vault write lock, so
- * no other writer's save, in a view or in this worker, lands between the read and the write. */
+ * no other writer's save, in a view or in this worker, lands between the read and the write. Only
+ * for what the user saves: it's noted as a save for backups. */
 export async function changeVaultEntries(
 	vaultId: string,
 	mutate: (entries: EncryptedEntry[], payload: EntriesPayload) => Promise<EncryptedEntry[]>,
@@ -52,6 +54,7 @@ export async function changeVaultEntries(
 			vaultId,
 		);
 	});
+	await noteSave(extensionStorage, vaultId);
 }
 
 /** Decrypt, mutate, re-encrypt the outer entry list via offscreen so plaintext never leaves it.

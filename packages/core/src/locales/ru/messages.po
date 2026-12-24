@@ -955,6 +955,19 @@ msgstr "Предлагать сохранять данные для входа, 
 msgid "Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it."
 msgstr "Запрашивает у macOS не включать Bramble в снимки экрана и демонстрацию экрана. Многие приложения это игнорируют."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "Не чаще, чем раз в 15 минут"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "Не чаще, чем раз в 15 минут. {keep, plural, one {Сохраняется только последняя резервная копия.} few {Сохраняются только последние # резервные копии, поэтому старые копии удаляются раньше.} many {Сохраняется только # последних резервных копий, поэтому старые копии удаляются раньше.} other {Сохраняется только # последних резервных копий, поэтому старые копии удаляются раньше.}}"
+
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Attach a file"
@@ -1034,6 +1047,10 @@ msgstr "Назад"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "Назад к хранилищу"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "Создавать резервную копию после каждого сохранения"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"

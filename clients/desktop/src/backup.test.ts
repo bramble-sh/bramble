@@ -1,8 +1,10 @@
+import { backupTargetsKeyFor } from "@core/backup/config";
 import type { ScheduledBackupDeps, VaultBackup } from "@core/backup/run";
 import { sha256Hex } from "@core/backup/sigv4";
 import { memoryBlobStore } from "@core/test/memory-blob-store";
 import { fileRecord, testVaultBytes } from "@core/test/vault-fixtures";
 import { base64ToBytes } from "@core/util/bytes";
+import { VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The desktop backs up locked vaults, from the attachment list cached at each one's last unlock.
@@ -16,6 +18,8 @@ const h = vi.hoisted(() => ({
 	unlocked: true,
 	deps: null as ScheduledBackupDeps | null,
 	blobs: null as unknown,
+	disk: null as Uint8Array | null,
+	written: (_vaultId: string) => {},
 	/** The snapshot record each run was handed. */
 	records: [] as unknown[],
 }));
@@ -37,6 +41,11 @@ vi.mock("./adapters/storage", () => ({
 		setMeta: async (key: string, value: unknown) => {
 			h.meta.set(key, value);
 		},
+		readVaultBlob: async () => h.disk,
+	},
+	onVaultWritten: (cb: (vaultId: string) => void) => {
+		h.written = cb;
+		return () => {};
 	},
 }));
 vi.mock("./adapters/crypto", () => ({
@@ -149,5 +158,45 @@ describe("a locked vault's list on the desktop", () => {
 		expect([...h.meta.keys()].some((k) => k.startsWith("backup.attachments:"))).toBe(false);
 		h.unlocked = false;
 		expect(await blocked(vault)).toEqual({ reason: "locked" });
+	});
+});
+
+describe("a save on the desktop", () => {
+	// A run is what caches the list otherwise, and a save in the cooldown gets none before a lock.
+	it.each([true, false])(
+		"can go up after a lock when it's backed up on save (%s)",
+		async (onSave) => {
+			const { startBackupSchedule } = await import("./backup");
+			h.meta.set(backupTargetsKeyFor("v1"), [{ id: "t1", frequency: "daily", onSave }]);
+			const vault = await vaultWithAttachment();
+			const stop = startBackupSchedule();
+			h.disk = vault.blob;
+			h.written("v1");
+			if (onSave)
+				await vi.waitFor(() => expect([...h.meta.keys()].join()).toContain("attachments"));
+			h.unlocked = false;
+			expect(await blocked(vault)).toEqual(onSave ? undefined : { reason: "locked" });
+			stop();
+		},
+	);
+
+	it("starts a run without waiting for the shell's tick", async () => {
+		const { startBackupSchedule } = await import("./backup");
+		const { noteSave } = await import("@core/backup/on-save");
+		const { desktopStorage } = await import("./adapters/storage");
+		h.meta.set(VAULT_REGISTRY_KEY, { vaults: [{ id: "v1", label: "", createdAt: 1 }] });
+		h.meta.set(backupTargetsKeyFor("v1"), [{ id: "t1", frequency: "off", onSave: true }]);
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+		const stop = startBackupSchedule();
+		try {
+			await noteSave(desktopStorage, "v1");
+			expect(h.deps).toBeNull();
+			await vi.runAllTimersAsync();
+			await vi.waitFor(() => expect(h.deps).not.toBeNull());
+			expect(await h.deps?.savedAt?.("v1")).toBeTypeOf("number");
+		} finally {
+			stop();
+			vi.useRealTimers();
+		}
 	});
 });

@@ -1,6 +1,8 @@
 import { type BackupTargetConfig, backupTargetsKeyFor } from "@core/backup/config";
+import { noteSave } from "@core/backup/on-save";
+import { SAVE_COOLDOWN_MS } from "@core/backup/schedule";
 import { VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A lock mid-run is the normal case on mobile: auto-lock fires when the app is backgrounded. This
 // drives the REAL core runner rather than a mock, because the trap is in how the two meet: the
@@ -78,6 +80,7 @@ vi.mock("@core/backup", async (importOriginal) => ({
 }));
 
 const { mobileBackupActivity, runDueBackups, startBackupRuns } = await import("./backup");
+const { mobileStorage } = await import("./adapters/storage");
 
 const TARGETS_KEY = backupTargetsKeyFor("v1");
 const target = (id: string): BackupTargetConfig =>
@@ -171,5 +174,66 @@ describe("activity", () => {
 		off();
 		expect(during).toHaveLength(1);
 		expect(seen.at(-1)).toEqual([]);
+	});
+});
+
+describe("a save while the vault is open", () => {
+	const onSave = (over: Partial<BackupTargetConfig> = {}) => ({
+		...target("t1"),
+		frequency: "off" as const,
+		onSave: true,
+		...over,
+	});
+	beforeEach(
+		() =>
+			void vi.useFakeTimers({
+				now: 1_700_000_000_000,
+				toFake: ["setTimeout", "clearTimeout", "Date"],
+			}),
+	);
+	afterEach(() => void vi.useRealTimers());
+	// Planning a backup hashes the vault with WebCrypto, which answers on the real event loop.
+	const pass = async (ms: number) => {
+		await vi.advanceTimersByTimeAsync(ms);
+		for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+	};
+
+	it("goes up in seconds, and the ones after it together at the end of the cooldown", async () => {
+		h.meta.set(TARGETS_KEY, [onSave()]);
+		setLocked(false);
+		await pass(10_000);
+		expect(h.uploads).toBe(0);
+
+		await noteSave(mobileStorage, "v1");
+		await pass(5000);
+		expect(h.uploads).toBe(1);
+
+		// Each save writes the vault; the fake's bytes don't change, so say this one did.
+		h.meta.set(
+			TARGETS_KEY,
+			saved().map((t) => ({ ...t, lastVaultHash: "before" })),
+		);
+		await noteSave(mobileStorage, "v1");
+		await noteSave(mobileStorage, "v1");
+		await pass(SAVE_COOLDOWN_MS - 60_000);
+		expect(h.uploads).toBe(1);
+		await pass(60_000);
+		expect(h.uploads).toBe(2);
+		await pass(24 * 60 * 60 * 1000);
+		expect(h.uploads).toBe(2);
+	});
+
+	it("waits for the next unlock when the vault locks first, without spinning", async () => {
+		h.meta.set(TARGETS_KEY, [onSave()]);
+		setLocked(false);
+		await pass(0);
+		await noteSave(mobileStorage, "v1");
+		setLocked(true);
+		await pass(60 * 60 * 1000);
+		expect(h.uploads).toBe(0);
+		expect(vi.getTimerCount()).toBe(0);
+		setLocked(false);
+		await pass(0);
+		expect(h.uploads).toBe(1);
 	});
 });

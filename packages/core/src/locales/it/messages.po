@@ -1238,6 +1238,19 @@ msgstr "Chiede a macOS di tenere Bramble fuori dagli screenshot e dalla condivis
 #~ msgid "Asks once on the vault list."
 #~ msgstr "Chiede una sola volta nell'elenco dei vault."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "Al massimo ogni 15 minuti"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "Al massimo ogni 15 minuti. {keep, plural, one {Viene conservato solo l'ultimo backup.} other {Vengono conservati solo gli ultimi # backup, quindi i backup più vecchi vengono eliminati prima.}}"
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "At Risk"
 #~ msgstr "A Rischio"
@@ -1337,6 +1350,10 @@ msgstr "Indietro"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "Tornare al vault"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "Eseguire il backup dopo ogni salvataggio"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"

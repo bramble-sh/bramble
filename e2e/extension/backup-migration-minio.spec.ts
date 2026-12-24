@@ -72,7 +72,7 @@ test.describe("cloud backup migration", () => {
 		// Through the real form, not a seeded fixture: the credential has to be sealed the way the
 		// app seals it, or the run on the other side of the migration would prove nothing.
 		await fillS3Form(popup, PREFIX);
-		await popup.getByRole("button", { name: "Save" }).click();
+		await popup.getByRole("button", { name: "Save", exact: true }).click();
 
 		// It works before the migration. Without this the test could not tell a migration that
 		// broke the target from a target that never worked.

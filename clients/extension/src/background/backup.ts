@@ -19,12 +19,14 @@ import {
 	toProviderConfig,
 	type WrappedCreds,
 } from "@core/backup/config";
+import { createSaveTrigger, readSavedAt } from "@core/backup/on-save";
 import {
 	backupPlanner,
 	type OpenedCreds,
 	runScheduledBackups,
 	type VaultBackup,
 } from "@core/backup/run";
+import { isAutomatic } from "@core/backup/schedule";
 import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { idbBlobStore } from "../files/idb";
 import { api } from "../platform-api";
@@ -36,6 +38,8 @@ import { unlockedVaultIds, vaultLocked } from "./session";
 export const BACKUP_ALARM = "backup:scheduled";
 // A cheap poke; the handler no-ops unless a target is due + changed + unlocked.
 const CHECK_PERIOD_MINUTES = 30;
+/** One-shot, for a save waiting out its cooldown: this worker won't live that long. */
+export const BACKUP_SAVE_ALARM = "backup:after-save";
 
 /** Every registered vault, default (first) flag included. */
 async function registeredVaults(): Promise<{ id: string; isDefault: boolean }[]> {
@@ -65,7 +69,7 @@ export async function scheduleBackups(): Promise<void> {
 	await ensureMigrated(vaults);
 	let scheduled = false;
 	for (const v of vaults) {
-		if ((await loadTargets(v.id)).some((t) => t.frequency !== "off")) {
+		if ((await loadTargets(v.id)).some(isAutomatic)) {
 			scheduled = true;
 			break;
 		}
@@ -132,6 +136,22 @@ const listTagKey = storedTagKey({
 
 let running = false;
 
+let soon: ReturnType<typeof setTimeout> | undefined;
+/** Saves noted by any of the extension's pages, or here. */
+export const backupAfterSave = createSaveTrigger(
+	extensionStorage,
+	async () => (await registeredVaults()).map((v) => v.id),
+	(at) => {
+		clearTimeout(soon);
+		// An alarm can't be set for the next few seconds, and a timer doesn't outlast an idle worker.
+		if (at - Date.now() < 20_000) {
+			soon = setTimeout(() => void runDueBackups(), Math.max(0, at - Date.now()));
+		} else {
+			api.alarms.create(BACKUP_SAVE_ALARM, { when: at });
+		}
+	},
+);
+
 /** Every registered vault's sealed blob. Backups copy the encrypted blob (no VEK needed), so a
  * locked vault still has bytes to upload; whether its target credentials can be unwrapped is
  * decided per target. A registered vault with no readable blob is skipped. */
@@ -182,22 +202,24 @@ export async function runDueBackups(
 	try {
 		const result = await runScheduledBackups(
 			{
+				// As on mobile: once locked, start nothing new, but finish and record an upload already
+				// going, or it goes up again at the next unlock and no prune ever deletes this copy.
+				// The list is read and written regardless, and the two must move together: a gated
+				// read with an ungated save would write an empty list and delete every target.
 				listVaults: async () => (sessionCurrent() ? listVaults() : []),
-				loadTargets: async (vaultId) => (sessionCurrent() ? loadTargets(vaultId) : []),
-				saveTargets: async (vaultId, targets) => {
-					if (sessionCurrent()) {
-						await extensionStorage.setMeta(backupTargetsKeyFor(vaultId), targets);
-					}
-				},
+				loadTargets,
+				saveTargets: (vaultId, targets) =>
+					extensionStorage.setMeta(backupTargetsKeyFor(vaultId), targets),
+				savedAt: (vaultId) => readSavedAt(extensionStorage, vaultId),
 				// One vault's own fingerprint, so editing one vault no longer re-uploads the others.
-				hashVault: async (vault) => (sessionCurrent() ? planner.fingerprint(vault) : ""),
-				blocked: planner.blocked,
-				openCreds: async (vaultId, creds) => {
-					if (!sessionCurrent()) throw new Error("vault session changed");
-					return openCreds(vaultId, creds);
+				hashVault: planner.fingerprint,
+				blocked: async (vault) => {
+					const why = await planner.blocked(vault);
+					// A lock while planning is the run ending, not something the vault is missing.
+					return sessionCurrent() ? why : undefined;
 				},
+				openCreds: async (vaultId, creds) => (sessionCurrent() ? openCreds(vaultId, creds) : null),
 				upload: async (_vaultId, t, secrets, vault) => {
-					if (!sessionCurrent()) throw new Error("vault session changed");
 					// Null means the platform holds the credentials outside the vault, which only
 					// the desktop does; every target here is VEK-wrapped, so this cannot be null.
 					if (secrets === null) throw new Error("no credentials for this target");
@@ -217,6 +239,7 @@ export async function runDueBackups(
 			},
 			Date.now(),
 		);
+		backupAfterSave.ran(result.nextSaveAt);
 		if (result.attempted > 0) {
 			console.info(
 				`[bramble:bg] backup: ${result.succeeded.length} ok, ${result.failed.length} failed`,

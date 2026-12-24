@@ -1238,6 +1238,19 @@ msgstr "Bittet macOS darum, Bramble von Screenshots und Bildschirmfreigabe fernz
 #~ msgid "Asks once on the vault list."
 #~ msgstr "Fragt einmal auf der Tresorliste."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "Höchstens alle 15 Minuten"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "Höchstens alle 15 Minuten. {keep, plural, one {Nur die neueste Sicherung wird aufbewahrt.} other {Nur die letzten # Sicherungen werden aufbewahrt, ältere Sicherungen werden daher früher gelöscht.}}"
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "At Risk"
 #~ msgstr "Risiko besteht"
@@ -1337,6 +1350,10 @@ msgstr "Zurück"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "Zurück zum Tresor"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "Nach jedem Speichern sichern"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Entry, EntryData } from "../hooks/useVault";
 import type { Hlc } from "../sync";
 import {
+	contentChanged,
 	effectivePartStamps,
 	itemsOf,
 	partsEqual,
@@ -21,6 +22,27 @@ const login = (over: Partial<Extract<EntryData, { type: "login" }>> = {}): Entry
 		password: "p",
 		...over,
 	}) as Entry;
+
+describe("contentChanged", () => {
+	it("sees every field and list the user can set", () => {
+		for (const over of [
+			{ name: "Other" },
+			{ password: "q" },
+			{ notes: "n" },
+			{ urls: ["https://github.com", "https://gist.github.com"] },
+			{ tags: ["work"] },
+			{ archivedAt: 5 },
+		]) {
+			expect(contentChanged(login(), login(over))).toBe(true);
+		}
+	});
+
+	it("ignores what the app keeps beside them, and a blank that was absent", () => {
+		const breach = { leaked: false, count: 0, checkedAt: 9 };
+		const after = login({ updatedAt: 9, lastUsedAt: 9, notes: "", tags: [], breach });
+		expect(contentChanged(login(), after)).toBe(false);
+	});
+});
 
 describe("parts", () => {
 	it("credential, card and key fields move as one part", () => {

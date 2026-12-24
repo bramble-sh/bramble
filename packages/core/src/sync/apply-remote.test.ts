@@ -4,6 +4,7 @@ import { harness } from "../vault/entry-mutations.harness";
 import type { EncryptedEntry } from "../vault-format";
 import {
 	applyRemotePayload,
+	bringsSaves,
 	createVaultSyncPort,
 	keepOpenable,
 	payloadsEquivalent,
@@ -567,5 +568,46 @@ describe("keepOpenable", () => {
 			payload([env("b", "old-key:b", hlc(2, "y")), env("c", "new:c", hlc(3, "y"))]),
 		);
 		expect((written as EntriesPayload | null)?.entries.map((e) => e.id)).toEqual(["c"]);
+	});
+});
+
+describe("bringsSaves", () => {
+	const held = payload([env("a", "x", hlc(1, "x"))]);
+
+	it("is true for an entry or file saved on another device", () => {
+		expect(bringsSaves(held, payload([env("a", "y", hlc(2, "y"))]))).toBe(true);
+		expect(bringsSaves(held, payload([...held.entries, env("b", "y", hlc(2, "y"))]))).toBe(true);
+		const files = [{ id: "f", hlc: hlc(2, "y") } as FileRecord];
+		expect(bringsSaves(held, { ...held, files })).toBe(true);
+	});
+
+	it("is false for a deletion, a setting, or nothing new", () => {
+		expect(bringsSaves(held, held)).toBe(false);
+		expect(bringsSaves(held, payload([], [{ id: "a", hlc: hlc(2, "y") }]))).toBe(false);
+		expect(
+			bringsSaves(held, { ...held, settings: { theme: { hlc: hlc(2, "y"), value: "dark" } } }),
+		).toBe(false);
+	});
+
+	it("is what the port reports, after the write", async () => {
+		const order: string[] = [];
+		const port = createVaultSyncPort({
+			store: {
+				readEntriesPayload: async () => held,
+				writeEntriesBlob: async () => void order.push("written"),
+			},
+			crypto: {
+				decryptEntries: async (ps) => ps.map(() => "{}"),
+				encryptEntry: async () => {
+					throw new Error("unused");
+				},
+			},
+			witnessRemote: async () => {},
+			onSaves: async () => void order.push("saves"),
+		});
+		await port.writeMerged(payload([], [{ id: "a", hlc: hlc(2, "y") }]));
+		expect(order).toEqual(["written"]);
+		await port.writeMerged(payload([env("b", "y", hlc(3, "y"))]));
+		expect(order).toEqual(["written", "written", "saves"]);
 	});
 });

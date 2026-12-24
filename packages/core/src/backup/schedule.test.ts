@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { intervalMs, isDue, retryDelayMs, selectDueTargets } from "./schedule";
+import {
+	intervalMs,
+	isAutomatic,
+	isDue,
+	nextSaveBackup,
+	retryDelayMs,
+	SAVE_COOLDOWN_MS,
+	selectDueTargets,
+} from "./schedule";
 
 const DAY = 24 * 60 * 60 * 1000;
 const MIN = 60 * 1000;
@@ -103,5 +111,56 @@ describe("retry backoff", () => {
 			},
 		];
 		expect(selectDueTargets(targets, NOW, "CUR").map((t) => t.id)).toEqual(["ok"]);
+	});
+});
+
+describe("backing up after a save", () => {
+	const onSave = { frequency: "off" as const, onSave: true };
+	const COOLED = NOW - SAVE_COOLDOWN_MS;
+
+	it("is due once a save is newer than the last backup", () => {
+		expect(isDue({ ...onSave, lastBackupAt: COOLED }, NOW, NOW - MIN)).toBe(true);
+		expect(isDue({ ...onSave, lastBackupAt: COOLED }, NOW, COOLED - 1)).toBe(false);
+		expect(isDue({ ...onSave, lastBackupAt: COOLED }, NOW)).toBe(false);
+	});
+
+	it("is due on the first save of a target that never backed up", () => {
+		expect(isDue(onSave, NOW, NOW)).toBe(true);
+		expect(isDue(onSave, NOW)).toBe(false);
+	});
+
+	it("holds a save made during the cooldown until its end, rather than dropping it", () => {
+		const t = { ...onSave, lastBackupAt: NOW - MIN };
+		expect(isDue(t, NOW, NOW)).toBe(false);
+		expect(isDue(t, NOW - MIN + SAVE_COOLDOWN_MS, NOW)).toBe(true);
+		expect(nextSaveBackup([t], NOW, NOW)).toBe(NOW - MIN + SAVE_COOLDOWN_MS);
+	});
+
+	it("means nothing to a target without it", () => {
+		const daily = { frequency: "daily" as const, lastBackupAt: COOLED };
+		expect(isDue(daily, NOW, NOW)).toBe(false);
+		expect(nextSaveBackup([daily], NOW, NOW)).toBeUndefined();
+	});
+
+	it("leaves the frequency running beside it", () => {
+		const t = { frequency: "daily" as const, onSave: true, lastBackupAt: NOW - DAY };
+		expect(isDue(t, NOW)).toBe(true);
+	});
+
+	it("backs off a failing target, and never past a day though its frequency is off", () => {
+		const failing = { ...onSave, failures: 1, failedAt: NOW - 14 * MIN };
+		expect(isDue(failing, NOW, NOW)).toBe(false);
+		expect(nextSaveBackup([failing], NOW, NOW)).toBe(NOW + MIN);
+		expect(retryDelayMs(99, "off", true)).toBe(DAY);
+		expect(retryDelayMs(99, "monthly", true)).toBe(DAY);
+	});
+
+	it("isn't parked by a last backup dated in the future", () => {
+		expect(isDue({ ...onSave, lastBackupAt: NOW + DAY }, NOW, NOW)).toBe(true);
+	});
+
+	it("counts as automatic with its frequency off", () => {
+		expect(isAutomatic(onSave)).toBe(true);
+		expect(isAutomatic({ frequency: "off" })).toBe(false);
 	});
 });

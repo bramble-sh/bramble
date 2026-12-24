@@ -122,6 +122,18 @@ export function payloadsEquivalent(a: EntriesPayload, b: EntriesPayload): boolea
 	);
 }
 
+/** Whether a merge brought an entry or file another device saved. Deletions and settings don't count. */
+export function bringsSaves(before: EntriesPayload, after: EntriesPayload): boolean {
+	const added = (a: { id: string; hlc: Hlc }[], b: { id: string; hlc: Hlc }[]) => {
+		const held = stampMap(a);
+		return b.some((v) => {
+			const stamp = held.get(v.id);
+			return !stamp || compareHlc(stamp, v.hlc) !== 0;
+		});
+	};
+	return added(before.entries, after.entries) || added(before.files ?? [], after.files ?? []);
+}
+
 /** Remote versions with one refused version key dropped. */
 function withoutRejected(remote: EntriesPayload, rejected: Set<string>): EntriesPayload {
 	const keep = (e: EncryptedEntry) => !rejected.has(entryVersionKey(e));
@@ -246,6 +258,8 @@ export function createVaultSyncPort(deps: {
 	crypto: Pick<CryptoAdapter, "decryptEntries" | "encryptEntry">;
 	witnessRemote: (stamps: Hlc[]) => Promise<void>;
 	onChanged?: () => void | Promise<void>;
+	/** The merge written brought something another device saved (see bringsSaves). */
+	onSaves?: () => Promise<void>;
 }): VaultSyncPort {
 	const openable: VaultSyncPort["openable"] = async (entries) =>
 		(
@@ -264,11 +278,13 @@ export function createVaultSyncPort(deps: {
 		async writeMerged(merged) {
 			// Into what's on disk now, under the vault write lock: a save can't land between this read
 			// and the write, and a merge loses nothing by being applied again.
-			await withVaultWriteLock(async () => {
+			const saves = await withVaultWriteLock(async () => {
 				const current = await deps.store.readEntriesPayload();
-				const kept = await keepOpenable(merged, current, openable);
-				await deps.store.writeEntriesBlob(mergeEntriesPayload(current, kept));
+				const next = mergeEntriesPayload(current, await keepOpenable(merged, current, openable));
+				await deps.store.writeEntriesBlob(next);
+				return bringsSaves(current, next);
 			});
+			if (saves) await deps.onSaves?.();
 			await deps.onChanged?.();
 		},
 		combineSiblings: (payload, ids) => combinePayload(payload, deps.crypto, ids),

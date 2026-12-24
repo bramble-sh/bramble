@@ -12,6 +12,7 @@ import {
 	pickBackup,
 	STRONG_PW,
 	selectVault,
+	toVaultList,
 	unlock,
 } from "./helpers";
 import { fillS3Form, mc, S3, s3Keys } from "./it-servers";
@@ -112,10 +113,10 @@ test.describe("scheduled backup with attachments", () => {
 				await expect(popup.getByText(f.name)).toBeVisible({ timeout: 60_000 });
 			}
 
-			await popup.getByRole("button", { name: "Go to vault" }).click();
+			await toVaultList(popup);
 			await gotoBackups(popup);
 			await provider.configure(popup, provider.folder);
-			await popup.getByRole("button", { name: "Save" }).click();
+			await popup.getByRole("button", { name: "Save", exact: true }).click();
 
 			// Not "Back up now": an unlock is what starts the scheduled run, in the background.
 			await lock(popup);
