@@ -24,11 +24,12 @@ export const APPLE_CSV: CsvFormat = {
 // password_csv_writer.cc. `note` arrived later than the rest, so it stays out of the signature
 // and older four-column exports still import. That leaves the signature a subset of every
 // LastPass header, hence `reject`: without it a LastPass file passes as a Google one, and its
-// secure notes arrive as junk logins with the TOTP and folder columns dropped in silence.
+// secure notes arrive as junk logins with the TOTP and folder columns dropped in silence. A
+// NordPass header holds all five of Google's columns, hence `cardholdername`.
 export const GOOGLE_CSV: CsvFormat = {
 	label: "Google Password Manager",
 	signature: ["name", "url", "username", "password"],
-	reject: ["extra", "grouping"],
+	reject: ["extra", "grouping", "cardholdername"],
 };
 
 // LastPass: `url,username,password,totp,extra,name,grouping,fav`. `totp` was inserted in the
@@ -60,6 +61,14 @@ export const DASHLANE_CSV: CsvFormat = {
 	signature: ["username", "username2", "title", "password", "url"],
 };
 
+// NordPass: `name,url,additional_urls,username,password,note,cardholdername,cardnumber,cvc,pin,
+// expirydate,zipcode,folder,…,type,custom_fields`. `additional_urls`, `pin`, `type` and
+// `custom_fields` arrived later, so they stay out.
+export const NORDPASS_CSV: CsvFormat = {
+	label: "NordPass",
+	signature: ["name", "url", "username", "password", "note", "cardholdername", "cardnumber"],
+};
+
 // Firefox: `url,username,password,httpRealm,formActionOrigin,guid,timeCreated,timeLastUsed,
 // timePasswordChanged`, written by LoginExport.sys.mjs. Its forks and Thunderbird write the same.
 export const FIREFOX_CSV: CsvFormat = {
@@ -88,6 +97,7 @@ const ALL: readonly CsvFormat[] = [
 	ALIASVAULT_CSV,
 	ROBOFORM_CSV,
 	DASHLANE_CSV,
+	NORDPASS_CSV,
 	FIREFOX_CSV,
 	MSECURE_CSV,
 ];

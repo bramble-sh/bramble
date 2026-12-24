@@ -27,7 +27,7 @@ FUNKTIONEN
 - Integrierter Passwortgenerator.
 - Optionale Kompromittierungsprüfung. Have I Been Pwned-Abfrage mit k-Anonymität: Es wird nur ein kurzes Präfix des Passwort-Hashes gesendet, niemals das Passwort. Standardmäßig deaktiviert.
 - Automatische Sperre nach 15 Minuten Inaktivität (konfigurierbar).
-- Import von 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords und Google Password Manager.
+- Import von 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, NordPass, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords und Google Password Manager.
 
 WARUM LOKAL ZUERST
 

@@ -92,7 +92,7 @@ Bramble is on macOS, Linux and Windows, built with Tauri, again, leveraging the 
 - **Peer-to-peer sync.** Your vault syncs peer-to-peer over E2EE. Intelligent merging by field and overwrite protections baked in.
 - **Password breach checking.** Opt-in [Have I Been Pwned check using k-anonymity](https://haveibeenpwned.com/Passwords).
 - **Auto-lock.** Locks after configured idle time.
-- **Import from the others.** Works with: 1Password (1Password 7 included), Bitwarden, Proton Pass, LastPass, Dashlane, Enpass, AliasVault, RoboForm, mSecure, KeePass (KDBX4 key files included), Firefox, Apple Passwords, or Google Password Manager.
+- **Import from the others.** Works with: 1Password (1Password 7 included), Bitwarden, Proton Pass, LastPass, Dashlane, NordPass, Enpass, AliasVault, RoboForm, mSecure, KeePass (KDBX4 key files included), Firefox, Apple Passwords, or Google Password Manager.
 - **[Credential Exchange Protocol](https://bramble.sh/blog/credential-exchange).** Seamless data migration to (and from) Bramble.
 - **Multiple vaults.** Separate your passwords for additional safety ([compartmentalization](https://en.wikipedia.org/wiki/Compartmentalization_(information_security))) or accommodation for a family setup.
 

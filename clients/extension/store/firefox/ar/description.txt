@@ -27,7 +27,7 @@ Bramble مدير كلمات مرور مجاني ومفتوح المصدر، يح
 - منشئ كلمات مرور مدمج.
 - فحص اختراق اختياري. بحث عبر Have I Been Pwned باستخدام k-anonymity: يُرسَل بادئة قصيرة فقط من تجزئة كلمة المرور، ولا تُرسَل كلمة المرور أبدًا. معطَّل بشكل افتراضي.
 - قفل تلقائي بعد 15 دقيقة من الخمول (قابل للضبط).
-- الاستيراد من 1Password وBitwarden وProton Pass وLastPass وDashlane وEnpass وAliasVault وRoboForm وmSecure وKeePass وFirefox وApple Passwords وGoogle Password Manager.
+- الاستيراد من 1Password وBitwarden وProton Pass وLastPass وDashlane وNordPass وEnpass وAliasVault وRoboForm وmSecure وKeePass وFirefox وApple Passwords وGoogle Password Manager.
 
 لماذا المحلّي أولًا
 

@@ -273,8 +273,8 @@ bramble export <file> [--format bramble|kdbx] [--file-password P] [--force]
 same core code (`packages/core/src/import`):
 
 - From every app the Import screen reads: `bitwarden`, `1password`, `proton-pass`, `lastpass`,
-  `dashlane`, `enpass`, `roboform`, `msecure`, `aliasvault`, `keepass` (a .kdbx), `keepass-xml`,
-  `apple`, `google`, `firefox`, and `bramble` (a Bramble export or backup). The file comes first
+  `dashlane`, `nordpass`, `enpass`, `roboform`, `msecure`, `aliasvault`, `keepass` (a .kdbx),
+  `keepass-xml`, `apple`, `google`, `firefox`, and `bramble` (a Bramble export or backup). The file comes first
   and `--from` names its app, which the file's name settles for .1pux, .1pif, .kdbx, .xml and
   .bramble. A .csv, .json or .zip could be several apps', so in a terminal a picker asks (then the
   tip shows the line with `--from`); a script gets an error listing the names. A file left out is

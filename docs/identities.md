@@ -597,6 +597,7 @@ the page's run-to-run noise.
   | Enpass | the `identity.default` template, read by the template's field ids (the same in every language), by label only in an export without them; the work address stays custom fields named with its section (`Street (Work address)`) |
   | LastPass | `Address` notes |
   | Dashlane | personal info rows: where the export names one person, an identity at each of their addresses with their name, birthday and first email, phone and company (the rest as fields on the first); where it names several, an identity per name and per address, and the emails, phones, companies and websites stay notes with a warning |
+  | NordPass | `identity` rows: the full name split into first and last, the two address lines as the street, custom fields kept as fields |
   | mSecure | records with the Identity template's field types in its order, the same in every language, read by position; dates are MM/DD/YYYY |
   | KeePass (XML, `.kdbx`) | an entry with no sign-in and two or more of the names Bramble exports an identity's details under; one with a passkey stays a login |
   | Credential exchange | an item with a `person-name` or `address` credential; a passport, licence or identity document beside it as fields, its number hidden |

@@ -47,6 +47,7 @@ comments point here instead of repeating it.
 | [dashlane-import.md](dashlane-import.md) | The Dashlane CSV export: a zip of five CSVs known by header, a lone CSV from a Safari unzip, the columns that changed, identities and banks as notes |
 | [lastpass-import.md](lastpass-import.md) | The LastPass CSV export format: two header variants, typed secure notes and their traps, note templates, and the Google signature collision |
 | [msecure-import.md](msecure-import.md) | The mSecure 6 and 7 CSV export: no header row, each field read by its type number because labels are translated, three ways of writing a line break, cards by label |
+| [nordpass-import.md](nordpass-import.md) | The NordPass CSV export: one header for every kind of item, the columns that came later, JSON inside cells, folders as rows, and the Google signature collision |
 | [onepassword-1pif-import.md](onepassword-1pif-import.md) | The 1Password 7 .1pif export: a folder read as data.1pif or zipped with its attachments, the Mac and Windows shapes, and items still in the 1Password 3 shape |
 | [protonpass-import.md](protonpass-import.md) | The Proton Pass zip export: each website's autofill rule, Never websites kept out of autofill, and files named by a hash of their vault and file ids |
 | [roboform-import.md](roboform-import.md) | The RoboForm CSV export format: what it leaves out (identities, cards), the spilled fields column, the escaped leading quote |

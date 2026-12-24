@@ -27,7 +27,7 @@ Firefox, LibreWolf, Waterfox, Zen এবং অন্যান্য Firefox ব
 - বিল্ট-ইন পাসওয়ার্ড জেনারেটর।
 - ঐচ্ছিক ব্রিচ পরীক্ষা। k-anonymity ব্যবহার করে Have I Been Pwned লুকআপ: পাসওয়ার্ডের হ্যাশের কেবল একটি ছোট প্রিফিক্স পাঠানো হয়, পাসওয়ার্ড কখনোই নয়। ডিফল্টরূপে বন্ধ।
 - ১৫ মিনিট নিষ্ক্রিয়তার পর অটো-লক (কনফিগারযোগ্য)।
-- 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords এবং Google Password Manager থেকে ইমপোর্ট করুন।
+- 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, NordPass, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords এবং Google Password Manager থেকে ইমপোর্ট করুন।
 
 কেন লোকাল-ফার্স্ট
 

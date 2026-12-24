@@ -27,7 +27,7 @@ Bramble הוא מנהל סיסמאות חינמי בקוד פתוח, ששומר 
 - מחולל סיסמאות מובנה.
 - בדיקת דליפות אופציונלית. בדיקה ב-Have I Been Pwned באמצעות k-anonymity: נשלחת רק קידומת קצרה של ה-hash של הסיסמה, אף פעם לא הסיסמה עצמה. כבוי כברירת מחדל.
 - נעילה אוטומטית אחרי 15 דקות חוסר פעילות (ניתן להגדרה).
-- ייבוא מ-1Password, Bitwarden, Proton Pass, LastPass, Dashlane, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords ו-Google Password Manager.
+- ייבוא מ-1Password, Bitwarden, Proton Pass, LastPass, Dashlane, NordPass, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords ו-Google Password Manager.
 
 למה מקומי תחילה
 

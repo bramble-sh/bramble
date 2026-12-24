@@ -7,6 +7,7 @@ import { parseFirefox } from "./firefox";
 import { parseKeePass } from "./keepass";
 import { parseLastPass } from "./lastpass";
 import { parseMsecure } from "./msecure";
+import { parseNordPass } from "./nordpass";
 import { parseOnePassword } from "./onepassword";
 import { parseProtonPass } from "./protonpass";
 import { parseRoboForm } from "./roboform";
@@ -33,6 +34,7 @@ export {
 	parseKeePass,
 	parseLastPass,
 	parseMsecure,
+	parseNordPass,
 	parseOnePassword,
 	parseProtonPass,
 	parseRoboForm,
@@ -47,6 +49,7 @@ const PARSERS = new Map<string, ImportParser>(
 		keepass: parseKeePass,
 		lastpass: parseLastPass,
 		dashlane: parseDashlane,
+		nordpass: parseNordPass,
 		enpass: parseEnpass,
 		aliasvault: parseAliasVault,
 		roboform: parseRoboForm,
@@ -136,6 +139,13 @@ export const IMPORT_PROVIDERS: readonly ImportProviderInfo[] = [
 		blurb: "Unencrypted CSV export (.zip)",
 		accept: ".zip,.csv,text/csv",
 		reads: "bytes",
+	},
+	{
+		id: "nordpass",
+		label: "NordPass",
+		blurb: "Settings → Export items (.csv, no passkeys or attachments)",
+		accept: ".csv,text/csv",
+		reads: "text",
 	},
 	{
 		id: "enpass",
