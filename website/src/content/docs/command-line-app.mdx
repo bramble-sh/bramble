@@ -46,7 +46,7 @@ keywords:
   - bash
   - zsh
   - fish
-updatedDate: 2026-12-23
+updatedDate: 2026-12-24
 ---
 
 The command-line app, `bramble`, opens your vaults in a terminal and in scripts. It runs on macOS and Linux, and on Windows through WSL. It's an alpha: it works, and it may still change before its first stable release.
@@ -154,7 +154,7 @@ bramble import export.csv  # bring in entries from another password manager
 
 A name can be the start of one, like `git` for GitHub. Leave something out in a terminal and a picker asks for it. Run `bramble --help`, or `bramble <command> --help`, for the rest.
 
-The vault locks after 15 minutes without a command, or at once with `bramble lock`. To change the wait, run `bramble config idle-lock 30` with the minutes you want, up to a day.
+The vault locks after 15 minutes without a command, or at once with `bramble lock`. To change the wait, run `bramble config idle-lock 30` with the minutes you want, up to a day. Commands that a script runs count too, so a script that runs one often keeps the vault unlocked. End it with `bramble lock` if you want the vault locked when it's done.
 
 ## In scripts
 
