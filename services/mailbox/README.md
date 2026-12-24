@@ -79,6 +79,11 @@ health from `/health`. A named volume gets the right owner by itself; a bind-mou
 must be writable by uid 1000 (`chown 1000:1000`), or the server stops at start with "Can't write to
 DATA_DIR".
 
+To run it as a uid no person on the host has, give Docker that uid with group 0:
+`docker run --user 1234:0 ...`, or `user: "1234:0"` in Compose. The image's `/data` is writable by
+group 0, so a new named volume works as it is. A bind-mounted data directory or token file then needs
+that uid where this section says 1000, and so does a volume an older image made.
+
 For a private mailbox, mount the token as a file, as Docker and Compose secrets do. Compose mounts
 a file secret with its owner and mode from the host, so the file must be readable by uid 1000 too,
 or the server stops with "Unreadable MAILBOX_TOKEN_FILE (EACCES)":
@@ -102,7 +107,8 @@ volumes:
 For phones and tablets, and devices off your network, put it behind a TLS reverse proxy and give
 the app `https://<host>`. The phone apps can't use a plain `http://` address: Android refuses
 cleartext to any host, and iOS to a host name. Use a publicly trusted certificate (Let's Encrypt,
-say): Android ignores certificate authorities you install yourself. The token goes in the app's
+say). A certificate authority you install yourself works on Android from the app's release after
+0.42.1; earlier ones ignore it. The token goes in the app's
 mailbox settings, never in the URL, so it cannot end up in a proxy's access log.
 
 The app keeps the address and token as one synced setting of the vault, so every device in the vault

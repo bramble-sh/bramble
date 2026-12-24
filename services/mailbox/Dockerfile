@@ -5,7 +5,8 @@
 #   docker run -p 7401:7401 -v bramble-mailbox:/data bramble-mailbox    # http://localhost:7401
 #
 # Configured like `pnpm start`, through the variables in README.md. DATA_DIR is /data, and the
-# server runs as uid 1000: a bind-mounted data directory or token file must be readable by it.
+# server runs as uid 1000 unless `--user` names another: a bind-mounted data directory or token
+# file must be readable by that uid.
 # Needs BuildKit (Docker's default builder) for Dockerfile.dockerignore; the legacy builder sends
 # the whole repository as the context.
 
@@ -42,7 +43,8 @@ COPY packages/core/src/sync/mailbox/protocol.ts packages/core/src/sync/mailbox/
 COPY services/mailbox/package.json services/mailbox/
 COPY services/mailbox/drizzle services/mailbox/drizzle
 COPY services/mailbox/src services/mailbox/src
-RUN mkdir /data && chown node:node /data
+# Group 0's too, so `--user <uid>:0` can write it: a uid no person on the host has (#325).
+RUN mkdir /data && chown node:0 /data && chmod 770 /data
 USER node
 VOLUME /data
 
