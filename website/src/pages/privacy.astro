@@ -14,20 +14,20 @@ const NETCUP = "https://www.netcup.com/en/contact/data-privacy";
 // The services Bramble runs on or pays through. Change these with the sections below.
 const vendors = [
 	{
-		name: "Cloudflare",
+		name: "netcup",
 		use: resolveGates(
-			`Hosting bramble.sh and the iPhone app's update check`,
+			`Hosting bramble.sh, the iPhone app's update check and the APT repository, on our own server in Germany`,
 			gateStatus,
 		),
 		limits:
-			"It sees your network address, as any host does. The site has no analytics or tracking scripts, and sets no cookies of its own.",
-		policy: CLOUDFLARE,
+			"It sees your network address, as any host does. The site has no analytics or tracking scripts, and sets no cookies of its own. We keep no request logs.",
+		policy: NETCUP,
 	},
 	{
-		name: "netcup",
-		use: "Hosting the APT repository, on our own server in Germany",
-		limits: "It sees your network address, as any host does. We keep no request logs.",
-		policy: NETCUP,
+		name: "Cloudflare",
+		use: "bramble.sh's DNS",
+		limits: "It tells browsers and apps which server a bramble.sh name is on, and never sees the pages you open.",
+		policy: CLOUDFLARE,
 	},
 	{
 		name: "Cloudflare",
@@ -303,7 +303,7 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			<strong>What is sent.</strong> An ordinary web request for that file, the same for everyone.
 			Nothing from your vault, your settings, or your device is included. Like any web request it
 			shows your IP address to the server: GitHub for the desktop, Android and command-line apps, and bramble.sh
-			(hosted by Cloudflare) for the iPhone app. Older versions of the desktop and Android apps
+			(our own server) for the iPhone app. Older versions of the desktop and Android apps
 			still check bramble.sh.
 		</li>
 		<li>
@@ -805,8 +805,8 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			and currency, and nothing about who gave it.
 		</li>
 		<li>
-			<strong>Hosting.</strong> Cloudflare serves the site. Like any host, it sees your network
-			address, and it keeps the standard traffic statistics it keeps for every site it serves.
+			<strong>Hosting.</strong> Our own server serves the site. It sees your network address, as any
+			host does, and keeps no log of it.
 		</li>
 		<li>
 			<strong>The newsletter.</strong> If you subscribe, your email address goes to
