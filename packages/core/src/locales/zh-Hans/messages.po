@@ -2107,6 +2107,11 @@ msgstr "正在删除…"
 msgid "Deny"
 msgstr "拒绝"
 
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "描述"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
 msgstr "取消全选"
@@ -5537,6 +5542,14 @@ msgstr "桌面应用的保险库有自己的电子邮件别名提供商，因此
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "保险库锁定期间，密钥会保留在内存中。重启后，请使用您的主密码。"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "登录信息的名称"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "登录信息的名称可让地址在 Fastmail 中轻松找到。"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx

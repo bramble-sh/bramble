@@ -2107,6 +2107,11 @@ msgstr "Удаление…"
 msgid "Deny"
 msgstr "Отклонить"
 
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "Описание"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
 msgstr "Отменить выбор"
@@ -5537,6 +5542,14 @@ msgstr "У хранилища настольного приложения ест
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "Ключ остаётся в памяти, пока хранилище заблокировано. После перезапуска используйте мастер-пароль."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "Имя логина"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "Имя логина облегчает поиск адреса в Fastmail."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx

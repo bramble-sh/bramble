@@ -2627,6 +2627,11 @@ msgstr "Lösche..."
 msgid "Deny"
 msgstr "Verweigern"
 
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "Beschreibung"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
 msgstr "Alle abwählen"
@@ -6916,6 +6921,14 @@ msgstr "Der Desktop-Tresor verfügt über einen eigenen E-Mail-Alias-Anbieter; d
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "Der Schlüssel bleibt im Arbeitsspeicher, solange der Tresor gesperrt ist. Verwenden Sie nach einem Neustart Ihr Master-Passwort."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "Der Name des Logins"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "Der Name des Logins macht die Adresse in Fastmail leicht auffindbar."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx

@@ -2623,6 +2623,11 @@ msgstr "মোছা হচ্ছে…"
 msgid "Deny"
 msgstr "প্রত্যাখ্যান করুন"
 
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "বিবরণ"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
 msgstr "সব বাছাই বাতিল করুন"
@@ -6912,6 +6917,14 @@ msgstr "ডেস্কটপের ভল্টের নিজস্ব বি
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "ভল্ট লক থাকা অবস্থায় কী মেমরিতে থাকে। রিস্টার্টের পরে আপনার মাস্টার পাসওয়ার্ড ব্যবহার করুন।"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "লগইনের নাম"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "লগইনের নাম থাকলে Fastmail-এ ঠিকানা খুঁজে পাওয়া সহজ হয়।"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx

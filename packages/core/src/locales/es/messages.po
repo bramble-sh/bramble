@@ -2627,6 +2627,11 @@ msgstr "Eliminando..."
 msgid "Deny"
 msgstr "Denegar"
 
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "Descripción"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
 msgstr "Deseleccionar todo"
@@ -6916,6 +6921,14 @@ msgstr "La caja fuerte de la aplicación de escritorio tiene su propio proveedor
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "La clave permanece en memoria mientras la caja fuerte está bloqueada. Tras reiniciar, use su contraseña maestra."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "El nombre del inicio de sesión"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "El nombre del inicio de sesión facilita encontrar la dirección en Fastmail."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx

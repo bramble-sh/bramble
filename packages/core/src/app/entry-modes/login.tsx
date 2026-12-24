@@ -168,7 +168,8 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 			// The site the alias is for, so it is identifiable in the provider's dashboard later and,
 			// on SimpleLogin, legible in the address itself. The first URL is the entry's own idea of
 			// where it is used; a name that is not a URL tells us nothing a provider can use.
-			setValue("username", await aliases.generate(aliasSiteOf(getValues("urls")?.[0]?.value)), {
+			const site = aliasSiteOf(getValues("urls")?.[0]?.value);
+			setValue("username", await aliases.generate(site, getValues("name")), {
 				shouldDirty: true,
 				shouldValidate: true,
 			});

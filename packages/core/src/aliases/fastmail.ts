@@ -15,6 +15,10 @@ import {
 
 export const FASTMAIL_DEFAULT_BASE_URL = "https://api.fastmail.com";
 
+/** What goes in the masked email's description: unset leaves it empty, as Fastmail asks. */
+export const FASTMAIL_DESCRIPTIONS = ["login"] as const;
+export type FastmailDescription = (typeof FASTMAIL_DESCRIPTIONS)[number];
+
 const CORE = "urn:ietf:params:jmap:core";
 const MASKED_EMAIL = "https://www.fastmail.com/dev/maskedemail";
 
@@ -24,6 +28,8 @@ const CREATION_ID = "bramble";
 export interface FastmailConfig {
 	/** Not offered in the UI: Fastmail is hosted only. Here so a test can point somewhere else. */
 	baseUrl?: string;
+	/** "login" names the masked email after the login (#406). */
+	description?: FastmailDescription;
 }
 
 const SessionSchema = z.object({
@@ -159,8 +165,9 @@ export function createFastmailClient(
 						// An origin, as Fastmail asks. Empty when the site is unknown.
 						forDomain: req.site ? `https://${req.site}` : "",
 						// Fastmail asks integrators to leave this to the user: it tags incoming mail, and the
-						// token's own name already shows as the creator. `req.description` is ours, not theirs.
-						description: "",
+						// token's own name already shows as the creator. So it stays empty unless the user
+						// chose the login's name. `req.description` is ours, not theirs.
+						description: cfg.description === "login" ? (req.name?.trim() ?? "") : "",
 					},
 				},
 			});

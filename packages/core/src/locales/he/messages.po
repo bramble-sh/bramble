@@ -2107,6 +2107,11 @@ msgstr "מתבצעת מחיקה…"
 msgid "Deny"
 msgstr "דחייה"
 
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "תיאור"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
 msgstr "ביטול בחירת הכול"
@@ -5537,6 +5542,14 @@ msgstr "לכספת של שולחן העבודה יש ספק כינויי דוא�
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "המפתח נשאר בזיכרון כל עוד הכספת נעולה. לאחר הפעלה מחדש, יש להשתמש בסיסמה הראשית."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "השם של פרטי הכניסה"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "השם של פרטי הכניסה מקל על מציאת הכתובת ב-Fastmail."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx

@@ -23,6 +23,8 @@ export interface AliasRequest {
 	site?: string;
 	/** Free text stored alongside the alias at the provider, so it is identifiable in their UI. */
 	description?: string;
+	/** The login's name, for a provider set to label the alias with it (Fastmail, #406). */
+	name?: string;
 	/**
 	 * Addresses already in use, so a locally generated one cannot repeat.
 	 *

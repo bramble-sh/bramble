@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFastmailClient } from "./fastmail";
+import { createAliasClient } from "./index";
 import { AliasError } from "./types";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -102,10 +103,27 @@ describe("createFastmailClient", () => {
 	// `forDomain` wants an origin, and the description is left empty as Fastmail asks of integrators.
 	it("creates the address enabled, for the site's origin, with no description", async () => {
 		const calls = fastmail((init) => created(init));
-		await client().create({ site: "example.com", description: "Bramble (example.com)" });
+		await client().create({
+			site: "example.com",
+			name: "Example",
+			description: "Bramble (example.com)",
+		});
 		const create = sentBody(calls[1]?.init).methodCalls[0]?.[1].create as Record<string, unknown>;
 		expect(Object.values(create)).toEqual([
 			{ state: "enabled", forDomain: "https://example.com", description: "" },
+		]);
+	});
+
+	// #406: unless the user picks the login's name for it, which makes it easy to find in Fastmail.
+	it("names the masked email after the login when the settings say so", async () => {
+		const calls = fastmail((init) => created(init));
+		await createAliasClient("fastmail", { description: "login" }, undefined, "key").create({
+			site: "example.com",
+			name: " Facebook ",
+		});
+		const create = sentBody(calls[1]?.init).methodCalls[0]?.[1].create as Record<string, unknown>;
+		expect(Object.values(create)).toEqual([
+			{ state: "enabled", forDomain: "https://example.com", description: "Facebook" },
 		]);
 	});
 

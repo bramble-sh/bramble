@@ -2627,6 +2627,11 @@ msgstr "Excluindo..."
 msgid "Deny"
 msgstr "Negar"
 
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "Descrição"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
 msgstr "Desmarcar todos"
@@ -6916,6 +6921,14 @@ msgstr "O cofre do desktop tem seu próprio provedor de alias de e-mail, portant
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "A chave fica na memória enquanto o cofre está bloqueado. Depois de reiniciar, use sua senha mestra."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "O nome do login"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "O nome do login facilita encontrar o endereço no Fastmail."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx

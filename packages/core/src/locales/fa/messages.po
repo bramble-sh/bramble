@@ -2107,6 +2107,11 @@ msgstr "در حال حذف…"
 msgid "Deny"
 msgstr "رد کردن"
 
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "توضیحات"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
 msgstr "لغو انتخاب همه"
@@ -5537,6 +5542,14 @@ msgstr "گاوصندوق دسکتاپ ارائه‌دهنده نام مستعا�
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "کلید تا زمانی که گاوصندوق قفل است در حافظه می‌ماند. پس از راه‌اندازی مجدد، از رمز عبور اصلی خود استفاده کنید."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "نام اطلاعات ورود"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "نام اطلاعات ورود، پیدا کردن نشانی را در Fastmail آسان می‌کند."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx

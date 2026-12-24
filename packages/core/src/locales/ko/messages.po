@@ -2491,6 +2491,11 @@ msgstr "삭제 중…"
 msgid "Deny"
 msgstr "거부"
 
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "설명"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
 msgstr "전체 선택 해제"
@@ -6571,6 +6576,14 @@ msgstr "데스크톱의 보관함에는 자체 이메일 별칭 제공자가 있
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "보관함이 잠겨 있는 동안 키는 메모리에 남아 있습니다. 다시 시작한 후에는 마스터 비밀번호를 사용하세요."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "로그인 이름"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "로그인 이름은 Fastmail에서 주소를 쉽게 찾을 수 있게 합니다."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx

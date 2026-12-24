@@ -1,7 +1,7 @@
 import { ADDY_DEFAULT_BASE_URL, ADDY_FORMATS } from "./addy";
 import { CATCHALL_STYLES } from "./catchall";
 import { DUCKDUCKGO_DEFAULT_BASE_URL } from "./duckduckgo";
-import { FASTMAIL_DEFAULT_BASE_URL } from "./fastmail";
+import { FASTMAIL_DEFAULT_BASE_URL, FASTMAIL_DESCRIPTIONS } from "./fastmail";
 import { RELAY_DEFAULT_BASE_URL } from "./relay";
 import { SIMPLELOGIN_DEFAULT_BASE_URL, SIMPLELOGIN_MODES } from "./simplelogin";
 import type { AliasProviderId } from "./types";
@@ -79,8 +79,8 @@ export const ALIAS_PROVIDERS: readonly AliasProviderDescriptor[] = [
 		// Privacy & Security, where "Connected apps & API tokens" lives. Fastmail's own help links
 		// here; there is no deeper URL for the token page.
 		keyUrl: "https://app.fastmail.com/settings/security",
-		// Nothing to configure: the address domain is the account's own Masked Email setting.
-		fields: [],
+		// The address domain is the account's own Masked Email setting, so only the description.
+		fields: [{ key: "description", options: FASTMAIL_DESCRIPTIONS, required: false }],
 	},
 	{
 		id: "duckduckgo",
