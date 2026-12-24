@@ -229,6 +229,12 @@ class AutofillLogicTest {
         assertTrue(VaultReader.hostMatches("example.com", "stats.example.com", "subdomain"))
         assertFalse(VaultReader.hostMatches("stats.example.com", "example.com", "subdomain"))
         assertFalse(VaultReader.hostMatches("ample.com", "example.com", "subdomain"))
+        val hostMode = VaultReader.effectiveHostMode(VaultReader.explicitHostRule("host"), null)
+        assertTrue(VaultReader.hostMatches("admin.example.com", "admin.example.com", hostMode))
+        assertFalse(VaultReader.hostMatches("admin.example.com", "example.com", hostMode))
+        assertFalse(VaultReader.hostMatches("admin.example.com", "sub.admin.example.com", hostMode))
+        assertEquals("host", VaultReader.effectiveHostMode(VaultReader.explicitHostRule("host"), "subdomain"))
+        assertEquals(null, VaultReader.effectiveHostMode(VaultReader.explicitHostRule("baseDomain"), "exact"))
     }
 
     @Test
@@ -330,6 +336,77 @@ class AutofillLogicTest {
         assertFalse(VaultReader.matches(associated, emptyList(), null))
         val hostOnly = login("Instagram", "me@x.y", "instagram.com")
         assertFalse(VaultReader.matches(hostOnly, emptyList(), "com.instagram.android"))
+    }
+
+    @Test
+    fun `a login with no urlMatches keeps every one of its URIs, in order`() {
+        val urls = listOf("https://github.com", "androidapp://com.github.android", "https://gitlab.com")
+        assertEquals(urls, VaultReader.offerableUrls(urls, VaultReader.urlMatchesOf(null)))
+        assertEquals(urls, VaultReader.offerableUrls(urls, emptyMap()))
+    }
+
+    @Test
+    fun `a rule that needs the page URL drops its URI, a host-level rule keeps it`() {
+        val url = "https://app.example.com/login"
+        for (rule in listOf("never", "exact", "startsWith", "regex")) {
+            assertEquals(emptyList<String>(), VaultReader.offerableUrls(listOf(url), mapOf(url to rule)))
+        }
+        for (rule in listOf("baseDomain", "host")) {
+            assertEquals(listOf(url), VaultReader.offerableUrls(listOf(url), mapOf(url to rule)))
+        }
+    }
+
+    @Test
+    fun `only the URI carrying an excluded rule leaves an entry's URIs`() {
+        val urls = listOf("https://a.example.com", "https://b.example.com", "androidapp://com.example.app")
+        assertEquals(
+            listOf("https://b.example.com", "androidapp://com.example.app"),
+            VaultReader.offerableUrls(urls, mapOf("https://a.example.com" to "startsWith")),
+        )
+    }
+
+    @Test
+    fun `an unrecognised stored rule falls back to today's matching`() {
+        val urls = listOf("https://a.example.com", "https://b.example.com")
+        assertEquals(urls, VaultReader.offerableUrls(urls, mapOf("https://a.example.com" to "domain")))
+        assertEquals(urls, VaultReader.offerableUrls(urls, mapOf("https://a.example.com" to "NEVER")))
+        assertEquals(urls, VaultReader.offerableUrls(urls, mapOf("https://a.example.com" to "")))
+        assertEquals(urls, VaultReader.offerableUrls(urls, mapOf("https://gone.example.com" to "never")))
+    }
+
+    @Test
+    fun `a malformed urlMatches field behaves as absent`() {
+        val urls = listOf("https://a.example.com", "https://b.example.com")
+        for (raw in listOf<Any?>(null, "never", 42, true, listOf("https://a.example.com"))) {
+            assertEquals(emptyMap<String, Any?>(), VaultReader.urlMatchesOf(raw))
+            assertEquals(urls, VaultReader.offerableUrls(urls, VaultReader.urlMatchesOf(raw)))
+        }
+    }
+
+    @Test
+    fun `a non-string rule value keeps its URI`() {
+        val urls = listOf("https://a.example.com", "https://b.example.com")
+        assertEquals(
+            urls,
+            VaultReader.offerableUrls(urls, mapOf("https://a.example.com" to 1, "https://b.example.com" to true)),
+        )
+        assertEquals(urls, VaultReader.offerableUrls(urls, mapOf<String, Any?>("https://a.example.com" to null)))
+    }
+
+    @Test
+    fun `an entry whose every URI is excluded is not offered, and does not throw`() {
+        val urls = listOf("https://a.example.com", "androidapp://com.example.app")
+        val rules = mapOf<String, Any?>(urls[0] to "never", urls[1] to "exact")
+        assertEquals(emptyList<String>(), VaultReader.offerableUrls(urls, rules))
+        val entry = AutofillLogin("id-1", "Example", "me", "pw", null, emptyList())
+        assertFalse(VaultReader.matches(entry, listOf("a.example.com")))
+        assertFalse(VaultReader.matches(entry, listOf("a.example.com"), "com.example.app"))
+        assertFalse(VaultReader.matchesApp(entry, "com.example.app"))
+        assertEquals(Int.MAX_VALUE, VaultReader.rank(entry, listOf("a.example.com"), null))
+        assertEquals(
+            listOf("#NO_MATCHES", "Example"),
+            describe(pickerRows(listOf(entry), emptyList(), showAll = false, hasLabel = true, tokens = emptyList())),
+        )
     }
 
 

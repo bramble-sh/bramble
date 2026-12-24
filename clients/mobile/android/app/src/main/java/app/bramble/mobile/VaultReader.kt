@@ -23,6 +23,7 @@ class AutofillLogin(
     val appCertHashes: Map<String, String> = emptyMap(),
     /** "exact" or "subdomain" narrows which pages the login matches; null is the default. */
     val subdomainMatch: String? = null,
+    val hostRules: List<String?> = emptyList(),
 )
 
 // One stored passkey (provider role) extracted from a login entry's `passkeys[]`. All base64
@@ -192,6 +193,9 @@ object VaultReader {
             val password = data.optString("password", "")
             if (password.isEmpty()) continue
             val urls = urlsListOf(data.optJSONArray("urls"))
+            val urlMatches = urlMatchesOf(data.opt("urlMatches"))
+            val offerable = offerableUrls(urls, urlMatches)
+            val (hostnames, hostRules) = hostnamesWithRules(offerable, urlMatches)
             out.add(
                 AutofillLogin(
                     id = enc.getString("id"),
@@ -199,10 +203,11 @@ object VaultReader {
                     username = data.optString("username", ""),
                     password = password,
                     totp = data.optString("totp", "").ifEmpty { null },
-                    hostnames = hostnamesOf(urls),
-                    apps = appIdsOf(urls),
-                    appCertHashes = appCertHashesOf(urls),
+                    hostnames = hostnames,
+                    apps = appIdsOf(offerable),
+                    appCertHashes = appCertHashesOf(offerable),
                     subdomainMatch = data.optString("subdomainMatch", "").ifEmpty { null },
+                    hostRules = hostRules,
                 )
             )
         }
@@ -325,6 +330,31 @@ object VaultReader {
     /** An entry the user has archived: present and non-zero `archivedAt`, absent means live. */
     private fun isArchived(data: JSONObject): Boolean = data.optLong("archivedAt", 0L) > 0L
 
+    private fun hostnamesWithRules(
+        urls: List<String>,
+        urlMatches: Map<String, Any?>,
+    ): Pair<List<String>, List<String?>> {
+        val hostnames = ArrayList<String>(urls.size)
+        val rules = ArrayList<String?>(urls.size)
+        for (url in urls) {
+            val h = extractHostname(url)
+            if (h.isNotEmpty()) {
+                hostnames.add(h)
+                rules.add(explicitHostRule(urlMatches[url]))
+            }
+        }
+        return hostnames to rules
+    }
+
+    internal fun explicitHostRule(rule: Any?): String? =
+        if (rule == "host" || rule == "baseDomain") rule as String else null
+
+    internal fun effectiveHostMode(explicitRule: String?, subdomainMatch: String?): String? = when (explicitRule) {
+        "host" -> "host"
+        "baseDomain" -> null
+        else -> subdomainMatch
+    }
+
     private fun hostnamesOf(urls: List<String>): List<String> {
         val out = ArrayList<String>(urls.size)
         for (url in urls) {
@@ -375,6 +405,20 @@ object VaultReader {
         return (0 until urls.length()).map { urls.optString(it, "") }
     }
 
+    private val fullPageUrlRules = setOf("never", "exact", "startsWith", "regex")
+
+    internal fun urlMatchesOf(raw: Any?): Map<String, Any?> {
+        val stored = raw as? JSONObject ?: return emptyMap()
+        val out = HashMap<String, Any?>(stored.length())
+        for (key in stored.keys()) out[key] = stored.opt(key)
+        return out
+    }
+
+    internal fun offerableUrls(urls: List<String>, urlMatches: Map<String, Any?>): List<String> =
+        urls.filter { !needsFullPageUrl(urlMatches[it]) }
+
+    private fun needsFullPageUrl(rule: Any?): Boolean = rule is String && rule in fullPageUrlRules
+
     // Same rule as core's extractHostname: no "://" reads as https, so a bare "github.com"
     // or "nas.local:5000" yields its host.
     private fun extractHostname(url: String): String {
@@ -408,9 +452,11 @@ object VaultReader {
     // (hostMatches). Mirrors iOS matchesRequested.
     fun matches(login: AutofillLogin, requestedHosts: List<String>): Boolean {
         if (requestedHosts.isEmpty()) return false
-        val services = login.hostnames.map { normalizeHost(it) }.filter { it.isNotEmpty() }
-        return services.any { s ->
-            requestedHosts.any { w -> hostMatches(s, w, login.subdomainMatch) }
+        return login.hostnames.indices.any { i ->
+            val s = normalizeHost(login.hostnames[i])
+            if (s.isEmpty()) return@any false
+            val mode = effectiveHostMode(login.hostRules.getOrNull(i), login.subdomainMatch)
+            requestedHosts.any { w -> hostMatches(s, w, mode) }
         }
     }
 
@@ -418,7 +464,7 @@ object VaultReader {
     // setting: "exact" is that host only, "subdomain" adds the hosts under it. Mirrors iOS
     // hostMatches.
     fun hostMatches(saved: String, page: String, mode: String?): Boolean = when (mode) {
-        "exact" -> saved == page
+        "exact", "host" -> saved == page
         "subdomain" -> saved == page || page.endsWith(".$saved")
         else -> saved == page || saved.endsWith(".$page") || page.endsWith(".$saved")
     }
