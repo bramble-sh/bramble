@@ -1121,6 +1121,10 @@ msgstr "অন্য একটি আইটেমেও এই পাসওয�
 msgid "Another login uses this password"
 msgstr "অন্য একটি লগইন এই পাসওয়ার্ডটি ব্যবহার করে"
 
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "Another save dialog was already open. Try again."
+msgstr ""
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "API কি"
@@ -7005,6 +7009,10 @@ msgstr "যে রিলে আপনার ডিভাইসগুলোকে
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "The relay that introduces your devices. Bramble's by default; any Nostr relay works."
 #~ msgstr "যে রিলে আপনার ডিভাইসগুলিকে পরিচয় করিয়ে দেয়। ডিফল্টভাবে Bramble-এর; যেকোনো Nostr রিলে কাজ করে।"
+
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "The save dialog didn't open. Try again."
+msgstr ""
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

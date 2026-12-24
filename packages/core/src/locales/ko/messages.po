@@ -1037,6 +1037,10 @@ msgstr "다른 항목이 이 비밀번호를 사용합니다."
 msgid "Another login uses this password"
 msgstr "다른 로그인이 이 비밀번호를 사용합니다"
 
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "Another save dialog was already open. Try again."
+msgstr ""
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "API 키"
@@ -6660,6 +6664,10 @@ msgstr "기기를 서로 연결해 주는 릴레이입니다. 모든 Nostr 릴�
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "The relay that introduces your devices. Bramble's by default; any Nostr relay works."
 #~ msgstr "기기를 연결해 주는 릴레이입니다. 기본적으로 Bramble이 사용되며, 모든 Nostr 릴레이가 작동합니다."
+
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "The save dialog didn't open. Try again."
+msgstr ""
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

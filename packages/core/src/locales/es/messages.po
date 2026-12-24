@@ -1121,6 +1121,10 @@ msgstr "Otro elemento usa esta contraseña."
 msgid "Another login uses this password"
 msgstr "Otro inicio de sesión usa esta contraseña"
 
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "Another save dialog was already open. Try again."
+msgstr ""
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "Clave API"
@@ -7009,6 +7013,10 @@ msgstr "El relay que pone en contacto sus dispositivos. Cualquier relay Nostr fu
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "The relay that introduces your devices. Bramble's by default; any Nostr relay works."
 #~ msgstr "El relé que pone en contacto sus dispositivos. El de Bramble es el predeterminado; cualquier relé Nostr funciona."
+
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "The save dialog didn't open. Try again."
+msgstr ""
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

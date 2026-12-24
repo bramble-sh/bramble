@@ -1,6 +1,6 @@
 import type { FileSealer } from "@core/index";
 import { fileRecord } from "@core/test/vault-fixtures";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // What this file decides, pinned without a device: the order (decrypt, then arm the grace, then
 // share), the paths Rust is given, and when decrypted copies are deleted.
@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
 	lastShare: null as { files?: string[]; title?: string } | null,
 	lastSave: null as { srcPath: string; name: string; mime: string } | null,
 	saved: true,
+	saveError: null as Error | null,
 }));
 
 vi.mock("@capacitor/filesystem", () => ({
@@ -45,6 +46,7 @@ vi.mock("@capacitor/core", () => ({
 		saveAs: async (o: { srcPath: string; name: string; mime: string }) => {
 			h.calls.push("save");
 			h.lastSave = o;
+			if (h.saveError) throw h.saveError;
 			return { saved: h.saved };
 		},
 	}),
@@ -71,6 +73,10 @@ vi.mock("./vault-session", () => ({
 const { createMobilePresenter, createMobileSaver, startOpenedCopySweeps } = await import(
 	"./file-presenter"
 );
+const { activateLocale } = await import("@core/i18n");
+
+// As the app does before anything can be saved: what the dialog's refusals say is translated.
+beforeAll(() => activateLocale("en"));
 
 const VAULT = "11111111-2222-4333-8444-555555555555";
 const HASH = "a".repeat(64);
@@ -86,6 +92,7 @@ beforeEach(() => {
 	h.lastShare = null;
 	h.lastSave = null;
 	h.saved = true;
+	h.saveError = null;
 });
 
 // #217: Android's share sheet has no reliable "save to device", so Save opens the system's own.
@@ -107,6 +114,23 @@ describe("createMobileSaver", () => {
 		h.saved = false;
 		await expect(createMobileSaver(VAULT, sealerNamed("a.pdf"))(record)).resolves.toBe(false);
 		expect(h.rmdirs).toHaveLength(1);
+	});
+
+	// The row under the attachment shows what a failed Save says, as it is. A dialog that couldn't
+	// open, because another save's was or the app was in the background, says so in the user's
+	// language. Anything else is a failed copy, passed on as the plugin put it.
+	it("passes on a save whose dialog couldn't open as an error that says why, and still deletes the copy", async () => {
+		const save = createMobileSaver(VAULT, sealerNamed("a.pdf"));
+		h.saveError = Object.assign(new Error("Another save dialog is still open."), {
+			code: "SAVE_DIALOG_BUSY",
+		});
+		await expect(save(record)).rejects.toHaveProperty(
+			"message",
+			"Another save dialog was already open. Try again.",
+		);
+		h.saveError = new Error("Couldn't write to that location");
+		await expect(save(record)).rejects.toHaveProperty("message", "Couldn't write to that location");
+		expect(h.rmdirs).toHaveLength(2);
 	});
 });
 

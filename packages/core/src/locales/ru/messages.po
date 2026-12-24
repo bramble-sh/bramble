@@ -866,6 +866,10 @@ msgstr "Другая запись использует этот пароль"
 msgid "Another login uses this password"
 msgstr "Этот пароль используется в другом логине"
 
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "Another save dialog was already open. Try again."
+msgstr ""
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "API-ключ"
@@ -5618,6 +5622,10 @@ msgstr "PIN-коды не совпадают."
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "The relay that introduces your devices. Any Nostr relay works."
 msgstr "Ретранслятор, который знакомит ваши устройства. Подойдёт любой ретранслятор Nostr."
+
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "The save dialog didn't open. Try again."
+msgstr ""
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

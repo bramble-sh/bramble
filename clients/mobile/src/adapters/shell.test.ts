@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import type { HttpBodySource } from "@core/adapters/http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A file the user keeps (a backup, a KeePass export, the emergency code) goes out through the
 // system save dialog on Android and the share sheet on iOS. What this decides, pinned without a
@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
 	saved: true,
 	saveError: null as Error | null,
 	writeError: null as Error | null,
+	uriError: null as Error | null,
 	lastSave: null as { srcPath: string; name: string; mime: string } | null,
 	/** Saves left open for the test to answer, in its own order, while `holdSaves` is on. */
 	holdSaves: false,
@@ -33,7 +34,10 @@ vi.mock("@capacitor/filesystem", () => ({
 		appendFile: async ({ path }: { path: string }) => {
 			h.calls.push(`append:${path}`);
 		},
-		getUri: async ({ path }: { path: string }) => ({ uri: `file:///cache/${path}` }),
+		getUri: async ({ path }: { path: string }) => {
+			if (h.uriError) throw h.uriError;
+			return { uri: `file:///cache/${path}` };
+		},
 		deleteFile: async ({ path }: { path: string }) => {
 			h.calls.push(`delete:${path}`);
 		},
@@ -51,8 +55,11 @@ vi.mock("@capacitor/share", () => ({
 		},
 	},
 }));
-vi.mock("./file-saver", () => ({
-	FileSaver: {
+// The save dialog's plugin (FileSaverPlugin.kt), and only it, answers as the test says: what
+// ./file-saver makes of those answers runs as it does on a device.
+vi.mock("@capacitor/core", async (importOriginal) => {
+	const core = await importOriginal<typeof import("@capacitor/core")>();
+	const saver = {
 		saveAs: async (o: { srcPath: string; name: string; mime: string }) => {
 			h.calls.push(`save:${o.srcPath}`);
 			h.lastSave = o;
@@ -65,8 +72,13 @@ vi.mock("./file-saver", () => ({
 			if (h.saveError) throw h.saveError;
 			return { saved: h.saved };
 		},
-	},
-}));
+	};
+	return {
+		...core,
+		registerPlugin: ((name: string, impl?: object) =>
+			name === "FileSaver" ? saver : core.registerPlugin(name, impl)) as typeof core.registerPlugin,
+	};
+});
 vi.mock("../auto-lock", () => ({
 	armFilePickGrace: () => h.calls.push("grace"),
 	keepUnlockedOnce: () => {},
@@ -74,8 +86,14 @@ vi.mock("../auto-lock", () => ({
 
 const { mobileShell } = await import("./shell");
 const { sweepExportFolders } = await import("./export-folder");
+const { startOpenedCopySweeps } = await import("./file-presenter");
+const { markLocked } = await import("./vault-session");
+const { activateLocale } = await import("@core/i18n");
 // The shell asks on every export, as the bridge only says which platform it is once injected.
 vi.spyOn(Capacitor, "getPlatform").mockImplementation(() => h.platform);
+
+// As the app does before anything can be saved: what the dialog's refusals say is translated.
+beforeAll(() => activateLocale("en"));
 
 beforeEach(() => {
 	h.calls = [];
@@ -83,6 +101,7 @@ beforeEach(() => {
 	h.saved = true;
 	h.saveError = null;
 	h.writeError = null;
+	h.uriError = null;
 	h.lastSave = null;
 	h.holdSaves = false;
 	h.held = [];
@@ -194,13 +213,39 @@ describe("the mobile shell's exports on Android", () => {
 		]);
 	});
 
-	// A cancel comes back as `saved: false`, so a rejection is always a failed copy, whatever it
-	// says: the caller shows it rather than carry on as if nothing happened.
+	// A cancel comes back as `saved: false`, so a rejection is always a failed copy or a dialog
+	// that couldn't open, whatever it says: the caller shows it rather than carry on as if
+	// nothing happened.
 	it("passes on a failed save, and still deletes the staged copy", async () => {
 		for (const message of ["write failed: ENOSPC (No space left on device)", "Canceled"]) {
 			h.calls = [];
 			h.saveError = new Error(message);
 			await expect(save(new Uint8Array([1]))).rejects.toThrow(message);
+			expect(calls()).toContain("rmdir:exports/1");
+		}
+	});
+
+	// The plugin opens one dialog at a time, and only with the app on screen. A save it turns
+	// away rejects, rather than resolve as nothing saved: that would pass for the user backing
+	// out, which every caller answers with silence. What it says is in the user's language, as
+	// callers show it as it is.
+	it("passes on a save whose dialog couldn't open as an error that says why, and still deletes the staged copy", async () => {
+		const refusals = [
+			[
+				"SAVE_DIALOG_BUSY",
+				"Another save dialog is still open.",
+				"Another save dialog was already open. Try again.",
+			],
+			[
+				"SAVE_DIALOG_NOT_SHOWN",
+				"The save dialog didn't open.",
+				"The save dialog didn't open. Try again.",
+			],
+		];
+		for (const [code, native, says] of refusals) {
+			h.calls = [];
+			h.saveError = Object.assign(new Error(native), { code });
+			await expect(save(new Uint8Array([1]))).rejects.toHaveProperty("message", says);
 			expect(calls()).toContain("rmdir:exports/1");
 		}
 	});
@@ -230,9 +275,15 @@ describe("the mobile shell's exports on Android", () => {
 			["failed to save", { saveError: new Error("ENOSPC") }, new Uint8Array([1])],
 			["failed to stage", { writeError: new Error("ENOSPC") }, new Uint8Array([1])],
 			["unreadable", {}, unreadable],
+			// The folder is made before its path is known.
+			["lost its path", { uriError: new Error("Unable to get URI") }, new Uint8Array([1])],
 		];
 		for (const [outcome, arrange, bytes] of cases) {
-			Object.assign(h, { calls: [], saved: true, saveError: null, writeError: null }, arrange);
+			Object.assign(
+				h,
+				{ calls: [], saved: true, saveError: null, writeError: null, uriError: null },
+				arrange,
+			);
 			await save(bytes)?.catch(() => {});
 			const folders = calls().filter((call) => /^(mkdir|rmdir):/.test(call));
 			expect(folders, outcome).toEqual(["mkdir:exports/1", "rmdir:exports/1"]);
@@ -294,6 +345,33 @@ describe("two exports at once", () => {
 			"rmdir:exports/2",
 			"rmdir:exports/1",
 		]);
+	});
+});
+
+// A lock can come while the save dialog is open, once the file-pick grace runs out or at an idle
+// timeout. It sweeps the decrypted copies attachments are opened from, never an export's folder:
+// the dialog is about to copy the file in it.
+describe("a lock while the save dialog is open", () => {
+	beforeEach(() => {
+		h.platform = "android";
+		h.holdSaves = true;
+	});
+
+	it("leaves the staged export for the dialog to copy, and the save deletes it once done", async () => {
+		const stop = startOpenedCopySweeps();
+		try {
+			const exporting = save(new Uint8Array([1]));
+			await vi.waitFor(() => expect(h.held).toHaveLength(1));
+			markLocked("auto");
+			await vi.waitFor(() => expect(calls().filter((c) => c === "rmdir:open")).toHaveLength(2));
+			expect(calls().filter((c) => c.startsWith("rmdir:exports"))).toEqual([]);
+
+			h.held[0]?.answer(true);
+			await expect(exporting).resolves.toBe(true);
+			expect(calls().filter((c) => c.startsWith("rmdir:exports"))).toEqual(["rmdir:exports/1"]);
+		} finally {
+			stop();
+		}
 	});
 });
 

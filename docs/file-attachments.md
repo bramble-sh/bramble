@@ -511,7 +511,16 @@ while the dialog is open, and sweeping then would delete the file the dialog is 
 copy. They are swept at startup instead, for an app killed with the dialog open, since
 the emergency code is plaintext. The plugin opens one dialog at a time, as Capacitor
 hands a plugin's results to its latest call, so a second dialog over the first would
-leave the first unanswered.
+leave the first unanswered. It opens one only while the app is on screen, deciding on the
+main thread: Android won't start a dialog for an app in the background, or starts it late,
+over whatever the user is doing by then. A save turned away for either reason rejects
+with a code, which `file-saver.ts` words in the user's language ("Another save dialog was
+already open. Try again.", "The save dialog didn't open. Try again."), so each caller's
+error line shows it; backing out of the dialog is the only nothing-saved. Turned away
+while the app is off screen, it rejects once the app is back, where a toast is seen. A
+dialog still unanswered when the app comes back never came up, since Android answers a
+dialog before the app resumes: it is settled the same way, and an answer that turns up
+for it later copies nothing.
 
 The dialog also offers the files already there, to replace, so the plugin writes with
 `"wt"`: since Android 10 `"w"` doesn't truncate, and a shorter file saved over a longer
@@ -520,7 +529,10 @@ only into an empty document, such as the one the dialog just made; over a file w
 anything in it, the save is refused before a byte is written. The plugin opens the source
 before the document, so a source that's gone changes nothing there. A failed copy deletes
 the document once it has opened it for writing, since the start of a file would pass for
-a good backup, and otherwise only an empty one. iOS exports still go to the share sheet.
+a good backup, and otherwise only an empty one. "Empty" is the provider's size, unless it
+gives none or 0, which some give for a size they don't know: then the document's own
+descriptor says, and where it can't (a pipe), the size is unknown and counts as not empty.
+iOS exports still go to the share sheet.
 
 Every path handed to Rust goes through `pathFromUri`, which decodes Capacitor's
 percent-encoded `file://` URIs. Hashes and UUIDs never needed it; a user's file name

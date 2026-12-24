@@ -71,7 +71,8 @@ async function shareFile(title: string, uri: string): Promise<boolean> {
 }
 
 /** Save a file on disk where the user picks, in Android's system save dialog (./file-saver).
- * True once the copy there is whole, false if they backed out; a failed copy rejects. */
+ * True once the copy there is whole, false if they backed out; a failed copy rejects, and so
+ * does a dialog that couldn't open, saying why. */
 async function saveFile(path: string, name: string, mime: string): Promise<boolean> {
 	const { saved } = await FileSaver.saveAs({ srcPath: path, name, mime });
 	return saved;

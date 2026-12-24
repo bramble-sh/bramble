@@ -866,6 +866,10 @@ msgstr "عنصر آخر يستخدم كلمة المرور هذه"
 msgid "Another login uses this password"
 msgstr "بيانات تسجيل دخول أخرى تستخدم كلمة المرور هذه"
 
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "Another save dialog was already open. Try again."
+msgstr ""
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "مفتاح API"
@@ -5618,6 +5622,10 @@ msgstr "رموز PIN غير متطابقة."
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "The relay that introduces your devices. Any Nostr relay works."
 msgstr "المرحّل الذي يربط أجهزتك ببعضها البعض. يصلح أي مرحّل Nostr."
+
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "The save dialog didn't open. Try again."
+msgstr ""
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

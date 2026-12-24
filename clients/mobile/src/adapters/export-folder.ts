@@ -26,20 +26,23 @@ export interface ExportFolder {
 	release: () => Promise<void>;
 }
 
-/** A fresh folder for one export. */
+/** A fresh folder for one export. One that can't be made whole, its path unknown, is deleted
+ * before this rejects: no caller has it to release, and it would stay until the next start. */
 export async function newExportFolder(): Promise<ExportFolder> {
 	const folder = `${EXPORT_DIR}/${globalThis.crypto.randomUUID()}`;
-	await Filesystem.mkdir({ path: folder, directory: Directory.Cache, recursive: true });
-	const { uri } = await Filesystem.getUri({ path: folder, directory: Directory.Cache });
-	return {
-		folder,
-		path: pathFromUri(uri),
-		release: () =>
-			Filesystem.rmdir({ path: folder, directory: Directory.Cache, recursive: true }).then(
-				() => {},
-				() => {},
-			),
-	};
+	const release = () =>
+		Filesystem.rmdir({ path: folder, directory: Directory.Cache, recursive: true }).then(
+			() => {},
+			() => {},
+		);
+	try {
+		await Filesystem.mkdir({ path: folder, directory: Directory.Cache, recursive: true });
+		const { uri } = await Filesystem.getUri({ path: folder, directory: Directory.Cache });
+		return { folder, path: pathFromUri(uri), release };
+	} catch (e) {
+		await release();
+		throw e;
+	}
 }
 
 /** Delete every staged export, and the emergency code where older builds staged it. Run at
