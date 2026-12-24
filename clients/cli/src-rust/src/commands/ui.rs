@@ -12,6 +12,8 @@ struct Ask {
     prompt: String,
     #[serde(default)]
     choices: Vec<Choice>,
+    #[serde(rename = "unlockedAt")]
+    unlocked_at: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -35,6 +37,7 @@ pub async fn dispatch(host: &Host, name: &str, raw: Value) -> CmdResult {
                     kind: a.kind,
                     prompt: a.prompt,
                     choices: a.choices,
+                    unlocked_at: a.unlocked_at,
                 })
                 .await?;
             Ok(Reply::Json(json!({ "answer": answer })))

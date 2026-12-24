@@ -143,6 +143,51 @@ impl Home {
     }
 }
 
+/// A program that speaks to the agent itself, past what `bramble` would send or wait for.
+struct Wire {
+    stream: std::os::unix::net::UnixStream,
+    lines: std::io::Lines<std::io::BufReader<std::os::unix::net::UnixStream>>,
+}
+
+impl Wire {
+    fn send(h: &Home, mut request: Value) -> Self {
+        use std::io::BufRead;
+        let stream =
+            std::os::unix::net::UnixStream::connect(h.data().join("cli/agent.sock")).unwrap();
+        // A test that would wait for good fails instead.
+        stream
+            .set_read_timeout(Some(Duration::from_secs(30)))
+            .unwrap();
+        let lines = std::io::BufReader::new(stream.try_clone().unwrap()).lines();
+        let mut wire = Wire { stream, lines };
+        if request["interactive"].is_null() {
+            request["interactive"] = false.into();
+        }
+        wire.write(request, "request");
+        wire
+    }
+
+    fn write(&mut self, mut message: Value, kind: &str) {
+        message["type"] = kind.into();
+        writeln!(self.stream, "{message}").unwrap();
+    }
+
+    fn answer(&mut self, answer: &str) {
+        self.write(serde_json::json!({ "answer": answer }), "answer");
+    }
+
+    /// What the agent sends next, past the lines it only says.
+    fn next(&mut self) -> Value {
+        loop {
+            let line = self.lines.next().unwrap().unwrap();
+            let message = serde_json::from_str::<Value>(&line).unwrap();
+            if message["type"] != "say" && message["type"] != "accepted" {
+                break message;
+            }
+        }
+    }
+}
+
 fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(10);
     while !done() {
@@ -481,28 +526,16 @@ fn a_question_nobody_answers_ends_at_the_max_unlock_too() {
 }
 
 fn unanswered(limit: &str) {
-    use std::io::{BufRead, BufReader};
     let h = Home::with(&[(limit, "2")]);
     h.ok(&["init", "--master-password", PW]);
-    let socket = h.data().join("cli/agent.sock");
-    let mut stream = std::os::unix::net::UnixStream::connect(&socket).unwrap();
-    let request = serde_json::json!({
-        "type": "request", "command": "vault.remove", "args": {}, "interactive": true,
-    });
-    writeln!(stream, "{request}").unwrap();
-    let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
-    // What the agent sends next, past the lines it only says.
-    let mut next = || loop {
-        let message = serde_json::from_str::<Value>(&lines.next().unwrap().unwrap()).unwrap();
-        if message["type"] != "say" {
-            break message;
-        }
-    };
-    assert_eq!(next()["type"], "accepted");
-    let asked = next();
+    let mut wire = Wire::send(
+        &h,
+        serde_json::json!({ "command": "vault.remove", "args": {}, "interactive": true }),
+    );
+    let asked = wire.next();
     assert_eq!(asked["type"], "ask", "{asked}");
     let started = Instant::now();
-    let ended = next();
+    let ended = wire.next();
     assert_eq!(ended["type"], "error", "{ended}");
     assert!(
         ended["message"]
@@ -512,9 +545,95 @@ fn unanswered(limit: &str) {
         "{ended}"
     );
     assert!(started.elapsed() < Duration::from_secs(10));
-    drop(stream);
+    drop(wire);
     assert!(h.ok(&["status"])["unlocked"].is_null());
     assert_eq!(h.ok(&["vaults"])["vaults"].as_array().unwrap().len(), 1);
+}
+
+// The command unlocks the vault itself, so the time runs from inside it, and its questions share
+// what is left: an answer to one earns the next no more.
+#[test]
+fn a_commands_questions_share_what_is_left_of_the_max_unlock() {
+    let h = Home::with(&[
+        ("BRAMBLE_CLI_MAX_UNLOCK_SECONDS", "4"),
+        ("BRAMBLE_CLI_IDLE_LOCK_SECONDS", "10"),
+    ]);
+    h.ok(&["init", "--master-password", PW]);
+    h.ok(&["lock"]);
+    h.ok(&["status"]);
+    let mut wire = Wire::send(
+        &h,
+        serde_json::json!({
+            "command": "add", "args": {}, "interactive": true, "pickers": true, "password": PW,
+        }),
+    );
+    let asked = wire.next();
+    assert_eq!(asked["kind"], "select", "{asked}");
+    let started = Instant::now();
+    std::thread::sleep(Duration::from_millis(2500));
+    wire.answer("login");
+    let asked = wire.next();
+    assert_eq!(asked["kind"], "text", "{asked}");
+    let ended = wire.next();
+    assert_eq!(ended["type"], "error", "{ended}");
+    assert!(started.elapsed() < Duration::from_secs(6), "asked past it");
+    assert!(h.ok(&["status"])["unlocked"].is_null());
+}
+
+#[test]
+fn a_reply_nobody_reads_doesnt_keep_the_vault_open() {
+    let h = Home::with(&[("BRAMBLE_CLI_MAX_UNLOCK_SECONDS", "2")]);
+    h.ok(&["init", "--master-password", PW]);
+    // More than any socket holds unread.
+    let note = "n".repeat(2_000_000);
+    let args = serde_json::json!({ "type": "note", "name": "Long", "notes": note });
+    let mut added = Wire::send(&h, serde_json::json!({ "command": "add", "args": args }));
+    assert_eq!(added.next()["type"], "done");
+    let unread = Wire::send(
+        &h,
+        serde_json::json!({ "command": "get", "args": { "entry": "Long" } }),
+    );
+    wait_for("the lock, with the reply unread", || {
+        h.log().contains("locked at the max-unlock limit")
+    });
+    drop(unread);
+    assert!(h.ok(&["status"])["unlocked"].is_null());
+}
+
+// It runs in a process of its own, with a folder of its own: here it would wipe the open vault's
+// key, write into the real folder and lose count of the vault's time.
+#[test]
+fn the_agent_refuses_the_selftest() {
+    let h = Home::new();
+    h.ok(&["init", "--name", "V", "--master-password", PW]);
+    let before = std::fs::read_dir(h.data().join("vaults")).unwrap().count();
+    let refused = Wire::send(&h, serde_json::json!({ "command": "selftest", "args": {} })).next();
+    assert_eq!(refused["type"], "error", "{refused}");
+    assert_eq!(
+        std::fs::read_dir(h.data().join("vaults")).unwrap().count(),
+        before
+    );
+    h.ok(&["add", "note", "Still open", "--notes", "yes"]);
+    assert_eq!(h.ok(&["get", "Still open", "--notes"])["value"], "yes");
+}
+
+// Through the commands, as a script that wants longer would: the limit in force is the shortest
+// the vault has been under, whatever was stored since.
+#[test]
+fn an_open_vault_keeps_its_shortest_max_unlock_whatever_is_set_next() {
+    let h = Home::new();
+    h.ok(&["init", "--name", "V", "--master-password", PW]);
+    let kept = "keeps its shorter limit";
+    let set = |value: &str| h.piped(&["config", "max-unlock", value]);
+    assert!(!set("30").contains(kept));
+    assert!(set("off").contains(kept));
+    assert!(set("480").contains(kept), "480 is still longer than 30");
+    assert!(set("60").contains(kept), "and so is 60");
+    assert!(!set("20").contains(kept));
+    h.ok(&["config", "max-unlock", "off"]);
+    h.ok(&["lock"]);
+    h.ok(&["unlock", "V", "--master-password", PW]);
+    assert!(!set("480").contains(kept), "the unlock started it over");
 }
 
 #[test]

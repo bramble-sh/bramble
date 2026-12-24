@@ -50,6 +50,9 @@ pub struct Question {
     pub kind: String,
     pub prompt: String,
     pub choices: Vec<crate::protocol::Choice>,
+    /// When the vault open as it asks was unlocked (`Handled`), or None: a command's own unlock
+    /// starts the vault's time before the command ends.
+    pub unlocked_at: Option<u64>,
 }
 
 /// Answers a command's questions: the client on the other end of the agent's socket.

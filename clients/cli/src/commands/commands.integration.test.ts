@@ -468,19 +468,18 @@ describe("config", () => {
 	it("sets the longest a vault stays open, off by default, and says when an open one keeps its own", async () => {
 		const { run, storage, ctx } = setup(scriptedUi(), { password: PW });
 		await run("vault.create", { name: "V" });
-		const text = async (value: string) =>
-			(await runCommand("config", { key: "max-unlock", value }, ctx())).text;
+		/** `maxUnlock` is what the agent says the open vault is under, in seconds. */
+		const text = async (value: string, maxUnlock?: number) =>
+			(await runCommand("config", { key: "max-unlock", value }, ctx({ maxUnlock }))).text;
 		expect(await run("config", { key: "max-unlock" })).toEqual({ key: "max-unlock", value: "off" });
 		expect(await text("60")).toBe("max-unlock is 60 minutes.");
 		expect(await storage.getMeta("cli.maxUnlockMinutes")).toBe(60);
-		expect(await text("30")).toBe("max-unlock is 30 minutes.");
+		expect(await text("30", 3600)).toBe("max-unlock is 30 minutes.");
 		const kept = "The open vault keeps its shorter limit until it's unlocked again.";
-		expect(await text("90")).toBe(`max-unlock is 90 minutes.\n${kept}`);
-		expect(await text("OFF")).toBe(`max-unlock is off.\n${kept}`);
+		expect(await text("90", 1800)).toBe(`max-unlock is 90 minutes.\n${kept}`);
+		expect(await text("60", 1800)).toBe(`max-unlock is 60 minutes.\n${kept}`);
+		expect(await text("OFF", 1800)).toBe(`max-unlock is off.\n${kept}`);
 		expect(await storage.getMeta("cli.maxUnlockMinutes")).toBe("off");
-		await text("30");
-		await run("lock");
-		expect(await text("off")).toBe("max-unlock is off.");
 		for (const bad of ["0", "1441", "2.5", "never"]) {
 			await expect(run("config", { key: "max-unlock", value: bad })).rejects.toThrow(
 				"max-unlock takes whole minutes from 1 to 1440, or off.",

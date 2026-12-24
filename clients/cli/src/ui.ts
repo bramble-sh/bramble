@@ -54,10 +54,10 @@ export function yesWords(i18n: I18n): { short: string; accepted: Set<string> } {
 	return { short, accepted: new Set(["y", "yes", plain(yes), plain(short)]) };
 }
 
-/** How the agent fails a question nobody answered within the idle lock (agent/mod.rs). */
+/** How the agent fails a question nobody answered in the vault's time (agent/mod.rs). */
 const UNANSWERED = "unanswered";
 
-/** The terminal's answer; a question left open past the idle lock ends the command, which the
+/** The terminal's answer; a question left open past the vault's time ends the command, which the
  * agent then locks behind. */
 async function answer(question: Record<string, unknown>): Promise<string> {
 	try {
@@ -69,7 +69,14 @@ async function answer(question: Record<string, unknown>): Promise<string> {
 	}
 }
 
-export function terminalUi(i18n: I18n, interactive: boolean, pickers = false): Ui {
+/** `unlockedAt` is the session's: a question left open must not outlast the vault's time, which a
+ * command's own unlock starts. */
+export function terminalUi(
+	i18n: I18n,
+	interactive: boolean,
+	pickers = false,
+	unlockedAt: () => number | undefined = () => undefined,
+): Ui {
 	const ask = async (
 		kind: "secret" | "confirm" | "text",
 		prompt: string,
@@ -77,7 +84,7 @@ export function terminalUi(i18n: I18n, interactive: boolean, pickers = false): U
 		shown = prompt,
 	) => {
 		if (!interactive) throw new NeedsTerminal(prompt.replace(/[:?]\s*$/, ""), flag);
-		return answer({ kind, prompt: shown });
+		return answer({ kind, prompt: shown, unlockedAt: unlockedAt() });
 	};
 	return {
 		interactive,
@@ -89,7 +96,7 @@ export function terminalUi(i18n: I18n, interactive: boolean, pickers = false): U
 				detail: c.detail ?? "",
 				value: c.value,
 			}));
-			return answer({ kind: "select", prompt, choices: shown });
+			return answer({ kind: "select", prompt, choices: shown, unlockedAt: unlockedAt() });
 		},
 		secret: (prompt, flag) => ask("secret", prompt, flag),
 		confirm: async (prompt, flag) => {

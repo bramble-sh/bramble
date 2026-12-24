@@ -146,6 +146,8 @@ through its old name, `storage::ops`.
   `config idle-lock` sets the idle lock (Config, below). Every command the agent runs starts it
   over, a script's as much as a person's, so a loop can keep a vault open for good: `config
   max-unlock` is the limit that use doesn't move.
+- The agent refuses `selftest`, which runs in a process and a folder of its own: in the agent it
+  would wipe the open vault's key and write a vault into the real folder.
 - Hardening in the agent: no core dumps; not dumpable on Linux (so other programs of the same user
   can't read its memory); no debugger attach on macOS; the vault key is wiped on lock.
 - The agent starts with nothing open but `/dev/null` on its standard streams: the client marks
@@ -343,11 +345,13 @@ setting, and the one a script can't get wrong.
   lock they don't expect would stop them. It's gpg-agent's `max-cache-ttl` beside `idle-lock`'s
   `default-cache-ttl`.
   - The agent locks when the time is up, without waiting for a command to refuse. A command
-    already running finishes first; a question it asks waits no longer than what is left.
+    already running finishes first, but its questions share what is left between them, and a reply
+    nobody reads is given up on.
   - It counts from the master password being checked (or the vault being made), not from
     `bramble unlock` on a vault already open, nor from sync reading the vault again.
   - A shorter limit applies at once to an open vault. A longer one, or `off`, waits for the next
-    unlock, or a script could lift the limit it runs under.
+    unlock, or a script could lift the limit it runs under. The agent keeps the shortest one since
+    the unlock (`VaultTime`, src/agent/timers.rs), and `config` says so when it's the one in force.
   - A script that has the master password can unlock again. This limits how long an unlock lasts,
     not who may unlock.
 - `language`: `auto` (the default, the terminal's language) or one the apps ship, by its code,

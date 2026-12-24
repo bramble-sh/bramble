@@ -20,6 +20,9 @@ export interface Context {
 	vault?: string;
 	/** `--master-password` (or its stdin and environment forms), when given. */
 	password?: string;
+	/** The `max-unlock` the open vault is under, in seconds: the shortest since its unlock, which the
+	 * agent keeps. */
+	maxUnlock?: number;
 	/** Whether another process (the desktop app) wrote a vault since this one last read it. */
 	changedElsewhere?: () => Promise<boolean>;
 	/** The data dir in use, and whether it is the desktop app's. */

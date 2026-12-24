@@ -3,6 +3,7 @@
 
 mod harden;
 mod peer;
+mod timers;
 
 use std::{
     cell::{Cell, RefCell},
@@ -34,113 +35,23 @@ use crate::{
     BUNDLE,
 };
 
-/// `bramble config idle-lock`, in minutes (src/commands/config.ts).
-pub const IDLE_LOCK_KEY: &str = "cli.idleLockMinutes";
-/// `bramble config max-unlock`, in minutes, or "off".
-pub const MAX_UNLOCK_KEY: &str = "cli.maxUnlockMinutes";
-const LOCK_MINUTES: std::ops::RangeInclusive<u64> = 1..=1440;
-const IDLE_LOCK_FALLBACK_MINUTES: u64 = 15;
+use timers::VaultTime;
+pub use timers::{Timers, IDLE_LOCK_KEY, MAX_UNLOCK_KEY};
 
 /// How long a client that connected gets to send its request: it sends it at once.
 const REQUEST_WAIT: Duration = Duration::from_secs(10);
 
-/// A question's failure when nobody answered it within the idle lock, which the TypeScript half
+/// How long a reply may wait to be read once the vault's own time is up: a command that ran past it
+/// still answers, and a client reads at once.
+const LAST_REPLY_WAIT: Duration = Duration::from_secs(3);
+
+/// A question's failure when nobody answered it in the vault's time, which the TypeScript half
 /// (src/ui.ts) words for the terminal in its own language.
 pub const UNANSWERED: &str = "unanswered";
 
 /// How often the wall clock is read for an idle lock that came due while the computer slept. The
 /// timers here stop during sleep, as the monotonic clock does; the wall clock runs on.
 const WALL_CLOCK_CHECK: Duration = Duration::from_secs(10);
-
-/// How long an unlocked vault stays open with nothing asked of it, how long it stays open at most,
-/// and how long a locked agent waits for another command before it exits. Each can be set in the
-/// environment (seconds), for scripts and for tests; the first two otherwise come from `config`.
-pub struct Timers {
-    pub idle_lock_override: Option<Duration>,
-    pub max_unlock_override: Option<Duration>,
-    pub exit_when_locked: Duration,
-}
-
-impl Timers {
-    pub fn from_env() -> Self {
-        let secs = |name: &str| {
-            std::env::var(name)
-                .ok()
-                .and_then(|v| v.parse::<u64>().ok())
-                .map(Duration::from_secs)
-        };
-        Timers {
-            idle_lock_override: secs("BRAMBLE_CLI_IDLE_LOCK_SECONDS"),
-            max_unlock_override: secs("BRAMBLE_CLI_MAX_UNLOCK_SECONDS"),
-            exit_when_locked: secs("BRAMBLE_CLI_EXIT_AFTER_SECONDS")
-                .unwrap_or(Duration::from_secs(10)),
-        }
-    }
-
-    /// Read afresh each time the timer is set, so a change with `config` applies from the next
-    /// command on. A value out of bounds (edited by hand) is ignored, not obeyed.
-    pub fn idle_lock(&self, data_dir: &Path) -> Duration {
-        self.idle_lock_override
-            .or_else(|| configured(data_dir, IDLE_LOCK_KEY))
-            .unwrap_or(Duration::from_secs(IDLE_LOCK_FALLBACK_MINUTES * 60))
-    }
-
-    /// None when off, which it is unless set.
-    pub fn max_unlock(&self, data_dir: &Path) -> Option<Duration> {
-        self.max_unlock_override
-            .or_else(|| configured(data_dir, MAX_UNLOCK_KEY))
-    }
-}
-
-fn configured(data_dir: &Path, key: &str) -> Option<Duration> {
-    vault_store::get_meta(data_dir, key)
-        .ok()
-        .flatten()
-        .and_then(|v| v.as_u64())
-        .filter(|m| LOCK_MINUTES.contains(m))
-        .map(|m| Duration::from_secs(m * 60))
-}
-
-/// The open vault's time, on both clocks (see `WALL_CLOCK_CHECK`).
-struct Unlocked {
-    /// As the TypeScript half reports it, and which unlock this is.
-    at: u64,
-    wall: SystemTime,
-    monotonic: Instant,
-    max: Option<Duration>,
-}
-
-impl Unlocked {
-    fn new(at: u64) -> Self {
-        let wall = UNIX_EPOCH + Duration::from_millis(at);
-        let now = Instant::now();
-        let since = SystemTime::now().duration_since(wall).unwrap_or_default();
-        Unlocked {
-            at,
-            wall,
-            monotonic: now.checked_sub(since).unwrap_or(now),
-            max: None,
-        }
-    }
-
-    /// Only ever shortens: a program that finds the vault open can't give itself longer by
-    /// changing the setting. A longer one waits for the next unlock.
-    fn at_most(&mut self, max: Option<Duration>) {
-        self.max = match (self.max, max) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        };
-    }
-
-    /// What is left of `max`, by whichever clock is further on. None without one.
-    fn left(&self) -> Option<Duration> {
-        let slept = SystemTime::now()
-            .duration_since(self.wall)
-            .unwrap_or_default();
-        let open = slept.max(self.monotonic.elapsed());
-        self.max.map(|max| max.saturating_sub(open))
-    }
-}
 
 /// The agent's log, beside the vaults and owner-only. Never a secret in it: requests are logged by
 /// command name and caller, never their arguments.
@@ -232,22 +143,22 @@ async fn serve(
     });
     log.write("info", "agent started");
 
-    let mut unlocked: Option<Unlocked> = None;
-    let mut deadline = Instant::now() + timers.exit_when_locked;
+    let time = Rc::new(VaultTime::new(timers, data_dir));
+    let mut deadline = Instant::now() + time.rest();
     // The same deadline on the wall clock, which runs on while the computer sleeps: a vault left
     // unlocked before a night's sleep is locked before the first command after it is served.
-    let mut idle_at = SystemTime::now() + timers.exit_when_locked;
+    let mut rest_ends = SystemTime::now() + time.rest();
     let mut wall_clock = tokio::time::interval(WALL_CLOCK_CHECK);
     wall_clock.set_missed_tick_behavior(MissedTickBehavior::Delay);
-    // Set by a question nobody answered for as long as the idle lock waits.
+    // Set by a question nobody answered, or a reply nobody read, for as long as the vault waits.
     let unanswered = Rc::new(Cell::new(false));
     let mut stepping_aside = None;
     loop {
         tokio::select! {
             accepted = listener.accept() => {
                 let (stream, _) = accepted.map_err(|e| e.to_string())?;
-                if unlocked.is_some() && SystemTime::now() >= idle_at {
-                    time_up(&engine, &host, &log, unlocked.take()).await;
+                if time.is_open() && SystemTime::now() >= rest_ends {
+                    time_up(&engine, &host, &log, &time).await;
                 }
                 match peer::same_user(&stream) {
                     Err(e) => {
@@ -255,57 +166,34 @@ async fn serve(
                         continue;
                     }
                     Ok(pid) => {
-                        let left = match &unlocked {
-                            Some(vault) => vault.left(),
-                            None => timers.max_unlock(&data_dir),
-                        };
-                        let idle = timers.idle_lock(&data_dir);
-                        let asking = Asking { wait: left.map_or(idle, |l| l.min(idle)), unanswered: unanswered.clone() };
-                        match serve_connection(stream, &engine, &host, &log, &own, &peer::program(pid), asking).await {
-                            Served::Ran { unlocked_at } => {
-                                unlocked = unlocked_at.map(|at| match unlocked.take() {
-                                    Some(same) if same.at == at => same,
-                                    _ => Unlocked::new(at),
-                                });
-                            }
-                            Served::NothingRan => {}
-                            Served::OtherProgram(hang_up) => {
-                                stepping_aside = Some(hang_up);
-                                break;
-                            }
+                        let client = Client::new(stream, time.clone(), unanswered.clone());
+                        if let Served::OtherProgram(hang_up) =
+                            serve_connection(client, &engine, &host, &log, &own, &peer::program(pid)).await
+                        {
+                            stepping_aside = Some(hang_up);
+                            break;
                         }
                     }
                 }
-                if unanswered.replace(false) && unlocked.is_some() {
-                    time_up(&engine, &host, &log, unlocked.take()).await;
+                if unanswered.replace(false) && time.is_open() {
+                    time_up(&engine, &host, &log, &time).await;
                 }
-                let wait = match &mut unlocked {
-                    Some(vault) => {
-                        vault.at_most(timers.max_unlock(&data_dir));
-                        let idle = timers.idle_lock(&data_dir);
-                        vault.left().map_or(idle, |l| l.min(idle))
-                    }
-                    None => timers.exit_when_locked,
-                };
-                deadline = Instant::now() + wait;
-                idle_at = SystemTime::now() + wait;
             }
             _ = tokio::time::sleep_until(deadline) => {
-                if unlocked.is_none() {
+                if !time.is_open() {
                     break;
                 }
-                time_up(&engine, &host, &log, unlocked.take()).await;
-                deadline = Instant::now() + timers.exit_when_locked;
-                idle_at = SystemTime::now() + timers.exit_when_locked;
+                time_up(&engine, &host, &log, &time).await;
             }
-            _ = wall_clock.tick(), if unlocked.is_some() => {
-                if SystemTime::now() >= idle_at {
-                    time_up(&engine, &host, &log, unlocked.take()).await;
-                    deadline = Instant::now() + timers.exit_when_locked;
-                    idle_at = SystemTime::now() + timers.exit_when_locked;
+            _ = wall_clock.tick(), if time.is_open() => {
+                if SystemTime::now() < rest_ends {
+                    continue;
                 }
+                time_up(&engine, &host, &log, &time).await;
             }
         }
+        deadline = Instant::now() + time.rest();
+        rest_ends = SystemTime::now() + time.rest();
     }
     // In this order, so the client this agent hangs up on starts a new one when it tries again:
     // the socket gone, nothing listening, the lock free.
@@ -319,7 +207,8 @@ async fn serve(
 
 /// The idle lock, or the end of `max-unlock`: the `lock` any terminal could send, sent by the agent
 /// itself.
-async fn time_up(engine: &Engine, host: &Host, log: &Rc<dyn Log>, vault: Option<Unlocked>) {
+async fn time_up(engine: &Engine, host: &Host, log: &Rc<dyn Log>, time: &VaultTime) {
+    let at_the_limit = time.at_the_limit();
     let lock = json!({ "command": "lock", "interactive": false }).to_string();
     *host.scope.borrow_mut() = Some(Scope {
         asker: Rc::new(Nobody),
@@ -331,7 +220,7 @@ async fn time_up(engine: &Engine, host: &Host, log: &Rc<dyn Log>, vault: Option<
     if let Err(e) = locked {
         log.write("error", &format!("the agent's own lock failed: {e}"));
     }
-    let at_the_limit = vault.and_then(|v| v.left()).is_some_and(|l| l.is_zero());
+    time.follow(None);
     log.write(
         "info",
         if at_the_limit {
@@ -342,97 +231,134 @@ async fn time_up(engine: &Engine, host: &Host, log: &Rc<dyn Log>, vault: Option<
     );
 }
 
-/// How long a command's question waits for its answer, which is as long as the idle lock, or what
-/// is left of `max-unlock`: a question left open must not keep the vault open past either.
-/// `unanswered` is set when one didn't come, and the agent locks once the command has ended.
-struct Asking {
-    wait: Duration,
-    unanswered: Rc<Cell<bool>>,
-}
-
 /// What serving one connection came to.
 enum Served {
-    /// The command ran, and left a vault open that was unlocked then, or none.
-    Ran { unlocked_at: Option<u64> },
-    /// It didn't get that far, or its answer didn't say.
-    NothingRan,
+    /// Over, whether or not a command ran.
+    Done,
     /// The client is another program file, an update most likely: hang up on it without taking
     /// the request, once this agent has stepped aside, and its retry starts an agent of its own.
-    OtherProgram(Writer),
+    OtherProgram(Client),
 }
 
 type Reader = Rc<Mutex<Lines<BufReader<OwnedReadHalf>>>>;
 type Writer = Rc<Mutex<OwnedWriteHalf>>;
 
-async fn send(writer: &Writer, message: &ToClient) -> Result<(), String> {
-    let mut line = serde_json::to_string(message).map_err(|e| e.to_string())?;
-    line.push('\n');
-    writer
-        .lock()
-        .await
-        .write_all(line.as_bytes())
-        .await
-        .map_err(|e| format!("the client went away: {e}"))
+/// `work`, or None once `wait` has passed: on the wall clock, checked between short waits, so time
+/// asleep counts.
+async fn within<T>(wait: Duration, work: impl Future<Output = T>) -> Option<T> {
+    let until = SystemTime::now() + wait;
+    tokio::pin!(work);
+    loop {
+        let left = until.duration_since(SystemTime::now()).unwrap_or_default();
+        if left.is_zero() {
+            return None;
+        }
+        if let Ok(done) = tokio::time::timeout(left.min(WALL_CLOCK_CHECK), &mut work).await {
+            return Some(done);
+        }
+    }
 }
 
-async fn receive(reader: &Reader) -> Result<ToAgent, String> {
-    let line = reader
-        .lock()
-        .await
-        .next_line()
-        .await
-        .map_err(|e| e.to_string())?
-        .ok_or("the client went away")?;
-    serde_json::from_str(&line).map_err(|e| format!("bad message from the client: {e}"))
-}
-
-/// The client on this connection, answering a command's questions.
-struct SocketAsker {
+/// The client on one connection. A question waits for its answer, and a reply to be read, as long
+/// as the vault may stay open with nothing asked of it, so neither keeps it open past its time.
+#[derive(Clone)]
+struct Client {
     reader: Reader,
     writer: Writer,
-    wait: Duration,
+    time: Rc<VaultTime>,
+    /// Set when one of them waited in vain: nothing after it waits again, and the agent locks once
+    /// the command has ended.
     unanswered: Rc<Cell<bool>>,
 }
 
-impl Asker for SocketAsker {
+impl Client {
+    fn new(stream: UnixStream, time: Rc<VaultTime>, unanswered: Rc<Cell<bool>>) -> Self {
+        let (read, write) = stream.into_split();
+        Client {
+            reader: Rc::new(Mutex::new(BufReader::new(read).lines())),
+            writer: Rc::new(Mutex::new(write)),
+            time,
+            unanswered,
+        }
+    }
+
+    async fn send(&self, message: &ToClient) -> Result<(), String> {
+        let mut line = serde_json::to_string(message).map_err(|e| e.to_string())?;
+        line.push('\n');
+        let wait = if self.unanswered.get() {
+            LAST_REPLY_WAIT
+        } else {
+            self.time.idle().max(LAST_REPLY_WAIT)
+        };
+        let sent = within(wait, async {
+            self.writer.lock().await.write_all(line.as_bytes()).await
+        });
+        match sent.await {
+            Some(sent) => sent.map_err(|e| format!("the client went away: {e}")),
+            None => {
+                self.unanswered.set(true);
+                Err("the client stopped reading".into())
+            }
+        }
+    }
+
+    async fn refuse(&self, message: impl Into<String>) -> Served {
+        let message = message.into();
+        let _ = self.send(&ToClient::Error { message }).await;
+        Served::Done
+    }
+
+    async fn receive(&self) -> Result<ToAgent, String> {
+        let line = self
+            .reader
+            .lock()
+            .await
+            .next_line()
+            .await
+            .map_err(|e| e.to_string())?
+            .ok_or("the client went away")?;
+        serde_json::from_str(&line).map_err(|e| format!("bad message from the client: {e}"))
+    }
+}
+
+impl Asker for Client {
     fn ask(&self, q: Question) -> Pin<Box<dyn Future<Output = Result<String, String>>>> {
-        let (reader, writer) = (self.reader.clone(), self.writer.clone());
-        let unanswered = self.unanswered.clone();
-        let until = SystemTime::now() + self.wait;
+        let client = self.clone();
         Box::pin(async move {
+            if client.unanswered.get() {
+                return Err(UNANSWERED.into());
+            }
+            // The command may have unlocked the vault since it started.
+            client.time.follow(q.unlocked_at);
+            let wait = client.time.idle();
             let ask = ToClient::Ask {
                 kind: q.kind,
                 prompt: q.prompt,
                 choices: q.choices,
             };
-            send(&writer, &ask).await?;
-            // Read in short waits, the wall clock checked between them, so time asleep counts.
-            // Cancelling a read is safe: a line half read stays buffered for the next.
-            let answer = loop {
-                let left = until.duration_since(SystemTime::now()).unwrap_or_default();
-                if left.is_zero() {
-                    unanswered.set(true);
-                    return Err(UNANSWERED.into());
+            client.send(&ask).await?;
+            match within(wait, client.receive()).await {
+                Some(answer) => match answer? {
+                    ToAgent::Answer { answer } => Ok(answer),
+                    ToAgent::Request(_) => {
+                        Err("the client sent a request instead of an answer".into())
+                    }
+                },
+                None => {
+                    client.unanswered.set(true);
+                    Err(UNANSWERED.into())
                 }
-                let wait = left.min(WALL_CLOCK_CHECK);
-                if let Ok(answer) = tokio::time::timeout(wait, receive(&reader)).await {
-                    break answer?;
-                }
-            };
-            match answer {
-                ToAgent::Answer { answer } => Ok(answer),
-                ToAgent::Request(_) => Err("the client sent a request instead of an answer".into()),
             }
         })
     }
 
     fn say(&self, line: String) -> Pin<Box<dyn Future<Output = Result<(), String>>>> {
-        let writer = self.writer.clone();
-        Box::pin(async move { send(&writer, &ToClient::Say { line }).await })
+        let client = self.clone();
+        Box::pin(async move { client.send(&ToClient::Say { line }).await })
     }
     fn alive(&self) -> Pin<Box<dyn Future<Output = bool>>> {
-        let writer = self.writer.clone();
-        Box::pin(async move { send(&writer, &ToClient::Ping).await.is_ok() })
+        let client = self.clone();
+        Box::pin(async move { client.send(&ToClient::Ping).await.is_ok() })
     }
 }
 
@@ -461,36 +387,23 @@ fn check_grants(grants: &[PathBuf]) -> Result<(), String> {
 
 /// Serves one request.
 async fn serve_connection(
-    stream: UnixStream,
+    client: Client,
     engine: &Engine,
     host: &Rc<Host>,
     log: &Rc<dyn Log>,
     own: &str,
     caller: &str,
-    asking: Asking,
 ) -> Served {
-    let (read, write) = stream.into_split();
-    let reader: Reader = Rc::new(Mutex::new(BufReader::new(read).lines()));
-    let writer: Writer = Rc::new(Mutex::new(write));
     // A client that connects and says nothing holds the agent, and its idle lock, until it does.
-    let received = tokio::time::timeout(REQUEST_WAIT, receive(&reader))
+    let received = tokio::time::timeout(REQUEST_WAIT, client.receive())
         .await
         .unwrap_or_else(|_| Err("no request from the client".into()));
     let request: Request = match received {
         Ok(ToAgent::Request(r)) => r,
-        Ok(ToAgent::Answer { .. }) => {
-            let _ = send(
-                &writer,
-                &ToClient::Error {
-                    message: "expected a request".into(),
-                },
-            )
-            .await;
-            return Served::NothingRan;
-        }
+        Ok(ToAgent::Answer { .. }) => return client.refuse("expected a request").await,
         Err(e) => {
             log.write("warn", &e);
-            return Served::NothingRan;
+            return Served::Done;
         }
     };
     if protocol::other_program(own, &request.program) {
@@ -501,24 +414,23 @@ async fn serve_connection(
                 request.command
             ),
         );
-        return Served::OtherProgram(writer);
+        return Served::OtherProgram(client);
     }
     if let Err(message) = check_grants(&request.grants).and(check_grants(&request.writes)) {
-        let _ = send(&writer, &ToClient::Error { message }).await;
-        return Served::NothingRan;
+        return client.refuse(message).await;
+    }
+    // `bramble selftest` runs in a process and a folder of its own. Here it would wipe the open
+    // vault's key and write a vault into the real folder.
+    if request.command == "selftest" {
+        return client.refuse("the agent doesn't run the selftest").await;
     }
     log.write("info", &format!("{} from {caller}", request.command));
-    if send(&writer, &ToClient::Accepted).await.is_err() {
-        return Served::NothingRan;
+    if client.send(&ToClient::Accepted).await.is_err() {
+        return Served::Done;
     }
 
     *host.scope.borrow_mut() = Some(Scope {
-        asker: Rc::new(SocketAsker {
-            reader: reader.clone(),
-            writer: writer.clone(),
-            wait: asking.wait,
-            unanswered: asking.unanswered,
-        }),
+        asker: Rc::new(client.clone()),
         grants: request.grants.clone(),
         writes: request.writes.clone(),
     });
@@ -531,113 +443,36 @@ async fn serve_connection(
         "password": request.password,
         "pickers": request.pickers,
         "locale": request.locale,
+        "maxUnlock": client.time.max().map(|max| max.as_secs()),
     }))
     .to_string();
     let outcome = engine.call("__brambleHandle", &call).await;
     *host.scope.borrow_mut() = None;
 
-    let (message, served) = match outcome.map(|json| serde_json::from_str::<Handled>(&json)) {
+    let message = match outcome.map(|json| serde_json::from_str::<Handled>(&json)) {
         Ok(Ok(Handled::Done {
             data,
             text,
             bare,
             unlocked_at,
-        })) => (
-            ToClient::Done { data, text, bare },
-            Served::Ran { unlocked_at },
-        ),
-        Ok(Ok(Handled::Failed { error, unlocked_at })) => (
-            ToClient::Error { message: error },
-            Served::Ran { unlocked_at },
-        ),
-        Ok(Err(e)) => (
-            ToClient::Error {
-                message: format!("bad answer from the command: {e}"),
-            },
-            Served::NothingRan,
-        ),
+        })) => {
+            client.time.follow(unlocked_at);
+            ToClient::Done { data, text, bare }
+        }
+        Ok(Ok(Handled::Failed { error, unlocked_at })) => {
+            client.time.follow(unlocked_at);
+            ToClient::Error { message: error }
+        }
+        Ok(Err(e)) => ToClient::Error {
+            message: format!("bad answer from the command: {e}"),
+        },
         Err(e) => {
             log.write("error", &format!("{}: {e}", request.command));
-            (
-                ToClient::Error {
-                    message: e.lines().next().unwrap_or("failed").to_string(),
-                },
-                Served::NothingRan,
-            )
+            ToClient::Error {
+                message: e.lines().next().unwrap_or("failed").to_string(),
+            }
         }
     };
-    let _ = send(&writer, &message).await;
-    served
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_idle_lock_comes_from_config_within_bounds_unless_the_environment_sets_it() {
-        let dir = tempfile::tempdir().unwrap();
-        let timers = Timers {
-            idle_lock_override: None,
-            max_unlock_override: None,
-            exit_when_locked: Duration::from_secs(10),
-        };
-        assert_eq!(timers.idle_lock(dir.path()), Duration::from_secs(15 * 60));
-        for (stored, minutes) in [(30, 30), (0, 15), (1441, 15), (1440, 1440)] {
-            vault_store::set_meta(dir.path(), IDLE_LOCK_KEY.into(), json!(stored)).unwrap();
-            assert_eq!(
-                timers.idle_lock(dir.path()),
-                Duration::from_secs(minutes * 60),
-                "{stored}"
-            );
-        }
-        let overridden = Timers {
-            idle_lock_override: Some(Duration::from_secs(2)),
-            ..timers
-        };
-        assert_eq!(overridden.idle_lock(dir.path()), Duration::from_secs(2));
-    }
-
-    #[test]
-    fn the_max_unlock_is_off_unless_config_sets_one_within_bounds() {
-        let dir = tempfile::tempdir().unwrap();
-        let timers = Timers {
-            idle_lock_override: None,
-            max_unlock_override: None,
-            exit_when_locked: Duration::from_secs(10),
-        };
-        assert_eq!(timers.max_unlock(dir.path()), None);
-        for (stored, minutes) in [
-            (json!(480), Some(480)),
-            (json!("off"), None),
-            (json!(0), None),
-            (json!(1441), None),
-        ] {
-            vault_store::set_meta(dir.path(), MAX_UNLOCK_KEY.into(), stored.clone()).unwrap();
-            let expected = minutes.map(|m| Duration::from_secs(m * 60));
-            assert_eq!(timers.max_unlock(dir.path()), expected, "{stored}");
-        }
-    }
-
-    #[test]
-    fn a_changed_max_unlock_only_shortens_an_open_vaults_time() {
-        let minutes = |m: u64| Duration::from_secs(m * 60);
-        let ten_minutes_ago = SystemTime::now() - minutes(10);
-        let at = ten_minutes_ago
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_millis() as u64;
-        let mut vault = Unlocked::new(at);
-        assert_eq!(vault.left(), None);
-        let mut left_after = |max: Option<u64>| {
-            vault.at_most(max.map(minutes));
-            // Rounded up: a moment has passed since.
-            vault.left().map(|l| l.as_secs().div_ceil(60))
-        };
-        assert_eq!(left_after(Some(60)), Some(50), "one set while it is open");
-        assert_eq!(left_after(Some(30)), Some(20), "a shorter one");
-        assert_eq!(left_after(Some(90)), Some(20), "a longer one waits");
-        assert_eq!(left_after(None), Some(20), "and so does off");
-        assert_eq!(left_after(Some(5)), Some(0), "one already past");
-    }
+    let _ = client.send(&message).await;
+    Served::Done
 }

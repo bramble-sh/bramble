@@ -24,8 +24,8 @@ interface Setting {
 	shown(i18n: I18n, value: Value): string;
 	/** What it can be, after its description in the list. */
 	range(i18n: I18n): string;
-	/** Whether going from `was` to `value` leaves a vault already open on its shorter time. */
-	afterNextUnlock?(was: Value, value: Value): boolean;
+	/** Whether `value` has to wait for the next unlock, the vault open now being under less. */
+	afterNextUnlock?(ctx: Context, value: Value): boolean;
 }
 
 /** A day at most: an agent holding the key until logout is a standing risk, so no "never". */
@@ -101,7 +101,8 @@ export const SETTINGS: Record<string, Setting> = {
 			const off = OFF;
 			return i18n._(msg`${min} to ${max}, or ${off}`);
 		},
-		afterNextUnlock: (was, value) => was !== OFF && (value === OFF || Number(value) > Number(was)),
+		afterNextUnlock: ({ maxUnlock }, value) =>
+			maxUnlock !== undefined && (value === OFF || Number(value) * 60 > maxUnlock),
 	},
 	language: {
 		key: "cli.language",
@@ -159,12 +160,11 @@ export async function config(ctx: Context, args: z.infer<typeof configArgs>): Pr
 		return { data: { key: args.key, value }, text: String(value) };
 	}
 	const value = setting.parse(args.value);
-	const was = await current(ctx, setting);
 	await ctx.storage.setMeta(setting.key, value);
 	const settingName = args.key;
 	const amount = setting.shown(ctx.i18n, value);
 	const lines = [ctx.i18n._(msg`${settingName} is ${amount}.`)];
-	if (ctx.session.open && setting.afterNextUnlock?.(was, value)) {
+	if (setting.afterNextUnlock?.(ctx, value)) {
 		lines.push(ctx.i18n._(msg`The open vault keeps its shorter limit until it's unlocked again.`));
 	}
 	return { data: { key: settingName, value }, text: lines.join("\n") };
