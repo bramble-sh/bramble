@@ -114,7 +114,7 @@ const yours = [
 ];
 
 const description = resolveGates(
-	`Bramble is a local-first password manager. It stores everything encrypted on your device. Its network use is limited to off-by-default features you control (a password breach check, peer-to-peer sync between your own devices, a mailbox that holds encrypted changes for devices that are never online together, encrypted backups to a storage provider you choose, email aliases from a provider you already use, and site icons), plus an update check in the desktop, mobile and command-line apps that you can turn off.`,
+	`Bramble is a local-first password manager. It stores everything encrypted on your device. Its network use is limited to off-by-default features you control (a password breach check, peer-to-peer sync between your own devices, a mailbox that holds encrypted changes for devices that are never online together, encrypted backups to a storage provider you choose, email aliases from a provider you already use, and site icons), plus an update check in the desktop, mobile and command-line apps that you can turn off. On Android, the system WebView that shows its screens also sends Google the hashed names of form fields, never what you type, and Bramble can't turn that off.`,
 	gateStatus,
 );
 // The policy changes when a release switches text that waits for it, so the date moves then.
@@ -140,7 +140,10 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		encrypted backups to a storage provider you choose, email aliases from a
 		provider you already use, and site icons. The one
 		exception is a check for updates in the desktop, mobile
-		and command-line apps; you can turn that off. None of these ever exposes your passwords or your
+		and command-line apps; you can turn that off. On Android, the system WebView that shows
+		Bramble's screens also sends Google the hashed names of a screen's form fields, never what you
+		type, to look up what kind of fields they are. Bramble can't turn that off.
+		None of these ever exposes your passwords or your
 		vault in a form that Bramble, a provider, or anyone else could read. The website, bramble.sh,
 		has no analytics, sets no cookies of its own (the card form on its donate page is Stripe's, and
 		sets two), and keeps an email address only if you subscribe to the newsletter. Details below.
@@ -262,7 +265,9 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		make network connections, all off until you turn them on: the password breach check, device
 		sync, the mailbox, cloud backups, email
 		aliases, and site icons. The desktop, mobile and command-line apps add one more, on by default: a check for updates. They are
-		described next. Bramble makes no other network requests.
+		described next. Bramble makes no other network requests. On Android, the system WebView that
+		shows Bramble's screens also makes requests of its own, to Google, and Bramble can't turn them
+		off (see "Android's system WebView" below).
 	</p>
 
 	<h2>Update checks (desktop, mobile and command-line apps)</h2>
@@ -630,6 +635,44 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			<strong>What is kept.</strong> Bramble checks the icon, shrinks and redraws it on your
 			device, then stores it in the login, encrypted with the rest of your vault. It syncs with
 			the login, so your other devices don't fetch it again.
+		</li>
+	</ul>
+
+	<h2>Android's system WebView</h2>
+	<p>
+		Bramble's Android app draws its screens as web pages, which Android's system WebView (the part
+		of Android that shows web pages inside apps) loads from https://localhost, an address inside the
+		app. When a screen with form fields opens, such as the one where you enter your master
+		password, the WebView's built-in autofill asks Google's autofill server
+		(content-autofill.googleapis.com) what kind of fields they are. Bramble's own code never
+		contacts that server, and Bramble can't turn this off.
+	</p>
+	<ul>
+		<li>
+			<strong>What is sent.</strong> The WebView's version; a hash of each form, made from the
+			page's address (https://localhost, the same in every copy of Bramble), the form's name and
+			its fields' names; a hash of each field's name and type; 3-bit hashes, each just one of
+			eight values, of things such as each field's id, name, label, placeholder and autocomplete
+			attribute; and the IDs of the Chrome experiments the WebView is part of. Never what you
+			type, nothing from your vault, and no cookies. The WebView only asks: it never uploads what
+			kind of data went into a field. Like any web request, it shows your IP address to Google.
+		</li>
+		<li>
+			<strong>Why Bramble can't turn it off.</strong> Nothing Android offers apps turns it off: not
+			<code>importantForAutofill</code>, not <code>autocomplete="off"</code> on the fields, not
+			<code>setSaveFormData</code>, and no manifest setting or androidx.webkit API. The WebView does
+			this only for http and https pages, so the one way around it is to load Bramble's screens
+			from another kind of address. That would change the app's web origin, so we aren't doing it.
+		</li>
+		<li>
+			<strong>Where to check.</strong> The WebView is built from Chromium, where
+			<a
+				href="https://chromium.googlesource.com/chromium/src/+/main/components/autofill/core/browser/crowdsourcing/autofill_crowdsourcing_manager.cc"
+				><code
+					>components/<wbr />autofill/<wbr />core/<wbr />browser/<wbr />crowdsourcing/<wbr />autofill_crowdsourcing_manager.cc</code
+				></a
+			>
+			sends these lookups to <code>kDefaultAutofillServerURL</code>.
 		</li>
 	</ul>
 

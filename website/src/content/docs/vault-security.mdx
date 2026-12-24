@@ -46,7 +46,7 @@ keywords:
   - Have I Been Pwned
   - breach check
   - site icons
-updatedDate: 2026-12-21
+updatedDate: 2026-12-24
 ---
 
 Bramble encrypts your vault on your device, and only your devices hold the key to open it. There's no Bramble account, and no Bramble server stores your vault.
@@ -96,6 +96,8 @@ Bramble has no analytics, telemetry or ads. It only goes online for features you
 - **Check passwords for breaches** in **Settings → General**. It's off by default. It sends only the first 5 characters of each password's SHA-1 hash to Have I Been Pwned, never the password.
 
 The desktop and mobile apps also check for a new version: the desktop and Android apps on GitHub, the iPhone app on bramble.sh. The request contains nothing from your vault. Turn it off with **Check for updates when Bramble opens** in **Settings → About**. On Android, an install from F-Droid or Obtainium leaves updates to that app and makes no check. The **What's new** card after an update is part of the app, so showing it sends nothing. So are the icons beside your logins and cards. The one exception is **Fetch site icons** in **Settings → General**, which is off by default. When it's on, saving a login for a site without a built-in icon asks that site for its icon. The request has no cookies and nothing from your vault.
+
+On Android, the system WebView that shows Bramble's screens sends the hashed names of a screen's form fields, never what you type, to Google (content-autofill.googleapis.com) to look up what kind of fields they are. It does this when a screen with form fields opens, like the one for your master password, and Bramble can't turn it off. See [Android's system WebView](/privacy#androids-system-webview) in the privacy policy for exactly what's sent.
 
 Read the full [privacy policy](/privacy).
 
