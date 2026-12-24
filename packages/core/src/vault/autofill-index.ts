@@ -3,7 +3,7 @@
 // in useVault) because both useVault (on load) and the entry-mutations module (on
 // every persist) project the same way and must not drift.
 
-import type { IdentityIndexEntry, IndexEntry } from "../adapters/autofill";
+import type { IdentityIndexEntry, IndexEntry, LoginIndexUri } from "../adapters/autofill";
 import type {
 	CardEntry,
 	CustomField,
@@ -15,25 +15,9 @@ import type {
 import { withScheme } from "../util/url";
 import { fieldKind, fillUsername } from "./custom-fields";
 import { isReservedRpId } from "./reserved-rp";
+import { explicitUriMatch, isAppUri, type UriMatchable, type UriMatchType } from "./uri-match";
 
-// Schemes that identify a mobile app, not a website. Bramble never writes these,
-// but importers carry them straight through: `androidapp://` is Bitwarden's
-// convention and `android://<cert-hash>@<package>` is Google Password Manager's.
-// Their "hostname" is a reverse-DNS package name, so treating one as a web host
-// puts a string like `se.skanetrafiken.washington` into the match index and the
-// known-hostname registry, where it can never match a page but is persisted and
-// counted forever. Deriving a domain from a package name is deliberately NOT
-// done here; see docs/autofill.md and StructureParser.kt for why.
-const APP_URI_SCHEMES = new Set(["androidapp:", "android:", "iosapp:", "ios:", "appid:"]);
-
-/** True if `url` identifies an installed app rather than a website. */
-export function isAppUri(url: string): boolean {
-	try {
-		return APP_URI_SCHEMES.has(new URL(url).protocol.toLowerCase());
-	} catch {
-		return false;
-	}
-}
+export { isAppUri };
 
 /**
  * The app identifier in an app URI (`androidapp://com.example` -> `com.example`),
@@ -87,7 +71,12 @@ export function loginHosts(urls: readonly string[]): { hostnames: string[]; port
 export function pinPortedLogin<T extends EntryData>(entry: T): T {
 	if (entry.type !== "login" || entry.subdomainMatch !== undefined) return entry;
 	const { hostnames, ports } = loginHosts(entry.urls);
-	return hostnames.length === 1 && ports ? { ...entry, subdomainMatch: "exact" } : entry;
+	if (hostnames.length !== 1 || !ports) return entry;
+	const urlMatches = entry.urlMatches;
+	if (urlMatches && entry.urls.some((url) => !isAppUri(url) && Object.hasOwn(urlMatches, url))) {
+		return entry;
+	}
+	return { ...entry, subdomainMatch: "exact" };
 }
 
 function urlPort(url: string): string {
@@ -96,6 +85,47 @@ function urlPort(url: string): string {
 	} catch {
 		return "";
 	}
+}
+
+const HOST_ONLY_UNSAFE_MATCHES: ReadonlySet<UriMatchType> = new Set([
+	"never",
+	"exact",
+	"startsWith",
+	"regex",
+]);
+
+export function loginUriProjection(entry: Pick<UriMatchable, "urls" | "urlMatches">): {
+	hostnames: string[];
+	ports?: string[];
+	uris: LoginIndexUri[];
+} {
+	const resolved = entry.urls.map((url) => ({
+		url,
+		match: explicitUriMatch(url, entry.urlMatches),
+	}));
+	const uris: LoginIndexUri[] = resolved.map(({ url, match }) =>
+		match === undefined ? { url } : { url, match },
+	);
+	const hostOnlyUrls = resolved
+		.filter(({ match }) => match === undefined || !HOST_ONLY_UNSAFE_MATCHES.has(match))
+		.map(({ url }) => url);
+	const { hostnames, ports } = loginHosts(hostOnlyUrls);
+	return { hostnames, ports, uris };
+}
+
+function projectedSubdomainMatch(
+	entry: Pick<LoginEntry, "subdomainMatch">,
+	uris: readonly LoginIndexUri[],
+): LoginEntry["subdomainMatch"] {
+	if (entry.subdomainMatch !== undefined) return entry.subdomainMatch;
+	const hostOnly = uris.filter(
+		({ url, match }) =>
+			extractHostname(url).length > 0 &&
+			(match === undefined || !HOST_ONLY_UNSAFE_MATCHES.has(match)),
+	);
+	return hostOnly.length > 0 && hostOnly.every(({ match }) => match === "host")
+		? "exact"
+		: undefined;
 }
 
 /** The custom fields a fill matches to page inputs by name: never recovery codes, and not the
@@ -109,12 +139,13 @@ export function autofillCustomFields(fields: readonly CustomField[] | undefined)
 }
 
 function loginIndexEntry(entry: LoginEntry): IndexEntry {
-	const { hostnames, ports } = loginHosts(entry.urls);
+	const { hostnames, ports, uris } = loginUriProjection(entry);
 	return {
 		type: "login",
 		id: entry.id,
 		hostnames,
 		ports,
+		uris,
 		name: entry.name,
 		username: fillUsername(entry),
 		password: entry.password,
@@ -122,7 +153,7 @@ function loginIndexEntry(entry: LoginEntry): IndexEntry {
 		customFields: autofillCustomFields(entry.customFields),
 		autofillEnabled: entry.autofillEnabled,
 		autoSubmit: entry.autoSubmit,
-		subdomainMatch: entry.subdomainMatch,
+		subdomainMatch: projectedSubdomainMatch(entry, uris),
 		lastUsedAt: entry.lastUsedAt,
 		passkeys: servedPasskeys(entry),
 	};

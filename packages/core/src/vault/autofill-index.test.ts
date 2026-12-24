@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { LoginIndexEntry } from "../adapters/autofill";
 import type { Entry } from "../hooks/useVault";
-import { loginHosts, toAutofillIndex } from "./autofill-index";
+import { loginHosts, loginUriProjection, toAutofillIndex } from "./autofill-index";
+import type { UriMatchType } from "./uri-match";
 
 describe("loginHosts", () => {
 	it("lines each URL's port up with its hostname", () => {
@@ -170,5 +172,167 @@ describe("toAutofillIndex", () => {
 		};
 		const entry = { id: "u", type: "unlock-key", name: "bramble.sh", passkey } as unknown as Entry;
 		expect(toAutofillIndex([entry])).toEqual([{ type: "unlock-key", id: "u", passkey }]);
+	});
+});
+
+const loginEntry = (over: Record<string, unknown>): Entry =>
+	({
+		type: "login",
+		id: "l1",
+		name: "Example",
+		username: "u",
+		password: "p",
+		urls: [],
+		...over,
+	}) as unknown as Entry;
+
+const projected = (over: Record<string, unknown>): LoginIndexEntry =>
+	toAutofillIndex([loginEntry(over)])[0] as LoginIndexEntry;
+
+const RULE_CASES: { match: UriMatchType; hostnames: string[] }[] = [
+	{ match: "exact", hostnames: [] },
+	{ match: "startsWith", hostnames: [] },
+	{ match: "regex", hostnames: [] },
+	{ match: "never", hostnames: [] },
+	{ match: "baseDomain", hostnames: ["example.com"] },
+	{ match: "host", hostnames: ["example.com"] },
+];
+
+describe("per-URI match rules", () => {
+	it("projects a login with no urlMatches exactly as loginHosts does", () => {
+		const urls = [
+			"http://nas.local:5000/webman",
+			"androidapp://com.synology.dsfile",
+			"https://example.com/login",
+			"example.org",
+		];
+		const entry = projected({ urls });
+		expect({ hostnames: entry.hostnames, ports: entry.ports }).toEqual(loginHosts(urls));
+		expect(entry.hostnames).toEqual(["nas.local", "example.com", "example.org"]);
+		expect(entry.ports).toEqual(["5000", "", ""]);
+	});
+
+	it("leaves a legacy subdomainMatch login's hostnames alone", () => {
+		for (const subdomainMatch of ["etld1", "exact", "subdomain"] as const) {
+			const entry = projected({ urls: ["http://nas.local:5000"], subdomainMatch });
+			expect(entry).toMatchObject({
+				hostnames: ["nas.local"],
+				ports: ["5000"],
+				subdomainMatch,
+			});
+		}
+	});
+
+	it.each(RULE_CASES)(
+		"hands a host-only matcher a $match URI's hostnames",
+		({ match, hostnames }) => {
+			const url = "https://example.com/login";
+			const entry = projected({ urls: [url], urlMatches: { [url]: match } });
+			expect(entry.hostnames).toEqual(hostnames);
+			expect(entry.uris).toStrictEqual([{ url, match }]);
+		},
+	);
+
+	it("keeps a URI whose stored rule this build does not know", () => {
+		const url = "https://example.com";
+		const entry = projected({ urls: [url], urlMatches: { [url]: "hostname" } });
+		expect(entry.hostnames).toEqual(["example.com"]);
+		expect(entry.uris).toStrictEqual([{ url }]);
+	});
+
+	it("ignores a rule the entry inherits rather than stores", () => {
+		const url = "https://example.com";
+		const urlMatches = Object.create({ [url]: "never" }) as Record<string, UriMatchType>;
+		const entry = projected({ urls: [url], urlMatches });
+		expect(entry.hostnames).toEqual(["example.com"]);
+		expect(entry.uris).toStrictEqual([{ url }]);
+	});
+
+	it("carries every saved URI, with a rule only where one is set", () => {
+		const urls = [
+			"https://example.com/login",
+			"https://other.example",
+			"androidapp://com.example.app",
+			"",
+		];
+		const entry = projected({
+			urls,
+			urlMatches: { "https://other.example": "startsWith" },
+		});
+		expect(entry.uris).toStrictEqual([
+			{ url: "https://example.com/login" },
+			{ url: "https://other.example", match: "startsWith" },
+			{ url: "androidapp://com.example.app" },
+			{ url: "" },
+		]);
+		expect(entry.hostnames).toEqual(["example.com"]);
+	});
+
+	it("keeps each port lined up with the hostname that survived", () => {
+		const entry = projected({
+			urls: ["http://nas.local:5000", "https://example.com:8443"],
+			urlMatches: { "http://nas.local:5000": "exact" },
+		});
+		expect(entry).toMatchObject({ hostnames: ["example.com"], ports: ["8443"] });
+	});
+
+	it("still projects a login whose every URI needs the page URL", () => {
+		const over = {
+			urls: ["https://example.com", "https://other.example"],
+			urlMatches: {
+				"https://example.com": "exact",
+				"https://other.example": "regex",
+			},
+		};
+		expect(() => toAutofillIndex([loginEntry(over)])).not.toThrow();
+		const entry = projected(over);
+		expect(entry.hostnames).toEqual([]);
+		expect(entry.ports).toBeUndefined();
+		expect(entry.uris).toStrictEqual([
+			{ url: "https://example.com", match: "exact" },
+			{ url: "https://other.example", match: "regex" },
+		]);
+	});
+
+	it("projects subdomainMatch exact when every offerable host-only URL is explicitly host", () => {
+		const single = projected({
+			urls: ["https://admin.example.com:8443"],
+			urlMatches: { "https://admin.example.com:8443": "host" },
+		});
+		expect(single.subdomainMatch).toBe("exact");
+
+		const withFullPageAndApp = projected({
+			urls: [
+				"https://admin.example.com",
+				"https://other.example.com/login",
+				"androidapp://com.example.app",
+			],
+			urlMatches: {
+				"https://admin.example.com": "host",
+				"https://other.example.com/login": "exact",
+			},
+		});
+		expect(withFullPageAndApp.subdomainMatch).toBe("exact");
+
+		const mixedWithDefault = projected({
+			urls: ["https://admin.example.com", "https://example.org"],
+			urlMatches: { "https://admin.example.com": "host" },
+		});
+		expect(mixedWithDefault.subdomainMatch).toBeUndefined();
+	});
+});
+
+describe("loginUriProjection", () => {
+	it("gives the extension background the shape the popup pushes", () => {
+		expect(
+			loginUriProjection({
+				urls: ["https://example.com/a", "http://nas.local:5000"],
+				urlMatches: { "https://example.com/a": "exact" },
+			}),
+		).toStrictEqual({
+			hostnames: ["nas.local"],
+			ports: ["5000"],
+			uris: [{ url: "https://example.com/a", match: "exact" }, { url: "http://nas.local:5000" }],
+		});
 	});
 });

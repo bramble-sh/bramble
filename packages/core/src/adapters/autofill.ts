@@ -5,6 +5,7 @@ import type { AutofillDensity } from "../util/autofill-density";
 import type { AutofillTrigger } from "../util/autofill-trigger";
 import type { GeneratorSettings } from "../util/password-gen";
 import type { SshKeyForAgent } from "../vault/ssh-keys";
+import type { UriMatchType } from "../vault/uri-match";
 import type { VaultColor } from "../vault/vault-colors";
 
 export type SubdomainMatchMode = "etld1" | "exact" | "subdomain";
@@ -34,6 +35,11 @@ export interface MatchSummary {
 	icon?: SiteIconVars;
 }
 
+export interface LoginIndexUri {
+	url: string;
+	match?: UriMatchType;
+}
+
 /** A website credential, matched to a page by hostname; the only kind that auto-fills on a single match. */
 export interface LoginIndexEntry {
 	type: "login";
@@ -43,6 +49,7 @@ export interface LoginIndexEntry {
 	/** Aligned with `hostnames`: the port its URL names, "" for none. Absent when no URL names
 	 * one. Only the "exact" policy reads it. */
 	ports?: string[];
+	uris?: LoginIndexUri[];
 	name: string;
 	username: string;
 	password: string;
