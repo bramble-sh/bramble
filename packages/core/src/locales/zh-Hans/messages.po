@@ -1943,6 +1943,7 @@ msgstr "无法验证您的密钥。"
 msgid "Couldn't verify your key. Try again."
 msgstr "无法验证您的密钥。请重试。"
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "无法写入文件。"

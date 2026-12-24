@@ -2425,6 +2425,7 @@ msgstr "আপনার সিকিউরিটি কি যাচাই ক�
 #~ msgid "Couldn't write the .kdbx file."
 #~ msgstr "Couldn't write the .kdbx file."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "ফাইলটি সেভ করা যায়নি।"

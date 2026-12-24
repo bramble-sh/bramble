@@ -15,7 +15,7 @@ beforeAll(() => {
 const platform = (shell: object, crypto: object) => ({ shell, crypto }) as unknown as Platform;
 
 /** Everything the export action needs: somewhere to write, and a core that can seal. */
-const capable = platform({ exportBytes: () => {} }, { sealPortableVault: () => {} });
+const capable = platform({ exportBytes: async () => true }, { sealPortableVault: () => {} });
 
 const login = (id: string, archivedAt?: number): Entry => ({
 	id,

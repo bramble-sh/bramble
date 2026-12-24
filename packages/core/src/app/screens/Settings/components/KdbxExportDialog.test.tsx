@@ -10,7 +10,7 @@ import { KdbxExportDialog } from "./KdbxExportDialog";
 
 const h = vi.hoisted(() => ({
 	conflicts: new Map<string, EntryConflict>(),
-	exportKdbx: async (_password: string, _auth: VaultReauth) => {},
+	exportKdbx: async (_password: string, _auth: VaultReauth) => true,
 	hasPasswordSlot: true,
 }));
 
@@ -91,7 +91,7 @@ describe("the KeePass export dialog", () => {
 	// alone must not be enough to write it.
 	it("asks for the master password and exports with it", async () => {
 		h.conflicts = new Map();
-		const exportKdbx = vi.fn(async (_password: string, _auth: VaultReauth) => {});
+		const exportKdbx = vi.fn(async (_password: string, _auth: VaultReauth) => true);
 		h.exportKdbx = exportKdbx;
 		show();
 		fill("Master password", "my-master");
@@ -104,7 +104,7 @@ describe("the KeePass export dialog", () => {
 	it("asks a vault with no master password for one of its keys instead", async () => {
 		h.conflicts = new Map();
 		h.hasPasswordSlot = false;
-		const exportKdbx = vi.fn(async (_password: string, _auth: VaultReauth) => {});
+		const exportKdbx = vi.fn(async (_password: string, _auth: VaultReauth) => true);
 		h.exportKdbx = exportKdbx;
 		show();
 		expect(screen.queryByLabelText("Master password")).toBeNull();

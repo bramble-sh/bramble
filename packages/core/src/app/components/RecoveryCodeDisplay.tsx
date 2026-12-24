@@ -30,6 +30,8 @@ export function RecoveryCodeDisplay({
 	const { shell } = usePlatform();
 	const appName = shell.appName;
 	const [copied, setCopied] = useState(false);
+	const [saving, setSaving] = useState(false);
+	const [saveFailed, setSaveFailed] = useState(false);
 	const titleText = title ?? t`Save your emergency code`;
 	const continueText = continueLabel ?? t`I've saved it, continue`;
 
@@ -44,6 +46,11 @@ export function RecoveryCodeDisplay({
 	};
 
 	const download = async () => {
+		// One save at a time: Android's save dialog takes a moment to open, and each tap would
+		// stage and save the file again.
+		if (saving) return;
+		setSaving(true);
+		setSaveFailed(false);
 		const body = [
 			t`${appName} emergency code`,
 			"",
@@ -59,10 +66,13 @@ export function RecoveryCodeDisplay({
 			// The shell saves it: on Android through the system save dialog, on iOS through the
 			// share sheet ("Save to Files", Mail, ...), elsewhere as a download or through a save
 			// dialog. A WKWebView ignores <a download>, so the blob path below is only a fallback.
+			// Backing out of the dialog or the sheet resolves false: nothing saved, nothing failed,
+			// so nothing to say.
 			if (shell.exportBytes) {
 				await shell.exportBytes(name, new TextEncoder().encode(body), "text/plain");
 				return;
 			}
+			// A download gives no answer back, as in the extension, so one that starts counts as saved.
 			const url = URL.createObjectURL(new Blob([body], { type: "text/plain" }));
 			const a = document.createElement("a");
 			a.href = url;
@@ -70,7 +80,11 @@ export function RecoveryCodeDisplay({
 			a.click();
 			URL.revokeObjectURL(url);
 		} catch {
-			// Save/share failed (a cancel resolves instead); the code is still on screen to copy by hand.
+			// The code is never shown again, so a failed save says so. It's still on screen to copy
+			// or write down.
+			setSaveFailed(true);
+		} finally {
+			setSaving(false);
 		}
 	};
 
@@ -109,12 +123,18 @@ export function RecoveryCodeDisplay({
 					variant="secondary"
 					size="none"
 					onClick={download}
+					disabled={saving}
 					className="flex-1 px-4 py-2.5 text-sm font-semibold"
 				>
 					<Download className="w-4 h-4" />
 					<Trans>Download</Trans>
 				</Button>
 			</div>
+			{saveFailed && (
+				<p role="alert" className="text-sm text-destructive">
+					<Trans>Couldn't write the file.</Trans>
+				</p>
+			)}
 
 			<Button
 				variant="primary"

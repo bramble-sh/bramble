@@ -1943,6 +1943,7 @@ msgstr "تعذّر التحقق من مفتاحك."
 msgid "Couldn't verify your key. Try again."
 msgstr "تعذّر التحقق من مفتاحك. حاول مرة أخرى."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "تعذّر كتابة الملف."

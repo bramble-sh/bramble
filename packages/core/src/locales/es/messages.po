@@ -2429,6 +2429,7 @@ msgstr "No se pudo verificar su llave. Inténtelo de nuevo."
 #~ msgid "Couldn't write the .kdbx file."
 #~ msgstr "No se pudo escribir el archivo .kdbx."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "No se pudo escribir el archivo."

@@ -2301,6 +2301,7 @@ msgstr "키를 확인할 수 없습니다."
 msgid "Couldn't verify your key. Try again."
 msgstr "키를 확인할 수 없습니다. 다시 시도해 주세요."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "파일에 기록할 수 없습니다."

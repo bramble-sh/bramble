@@ -1943,6 +1943,7 @@ msgstr "Не удалось проверить ваш ключ."
 msgid "Couldn't verify your key. Try again."
 msgstr "Не удалось проверить ваш ключ. Повторите попытку."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "Не удалось записать файл."

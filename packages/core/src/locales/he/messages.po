@@ -1943,6 +1943,7 @@ msgstr "לא ניתן היה לאמת את המפתח."
 msgid "Couldn't verify your key. Try again."
 msgstr "לא ניתן היה לאמת את המפתח. יש לנסות שוב."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "לא ניתן היה לכתוב את הקובץ."

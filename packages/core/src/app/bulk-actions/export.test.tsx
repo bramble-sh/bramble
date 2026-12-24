@@ -36,7 +36,7 @@ beforeAll(() => {
 	i18n.activate("en");
 });
 
-const platform = { shell: { exportBytes: async () => {} }, crypto: {} } as unknown as Platform;
+const platform = { shell: { exportBytes: async () => true }, crypto: {} } as unknown as Platform;
 const entry = (id: string) => ({ id, type: "note", name: id }) as unknown as Entry;
 
 function show(ids: string[], onDone = () => {}) {

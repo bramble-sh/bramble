@@ -1943,6 +1943,7 @@ msgstr "تأیید کلید شما ممکن نشد."
 msgid "Couldn't verify your key. Try again."
 msgstr "تأیید کلید شما ممکن نشد. دوباره تلاش کنید."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "نوشتن فایل ممکن نشد."
