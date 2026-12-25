@@ -25,8 +25,9 @@ const vendors = [
 	},
 	{
 		name: "Cloudflare",
-		use: "bramble.sh's DNS, and the relay address older app versions use",
-		limits: "Those older apps reach our relay through it, so it sees their network address.",
+		use: "bramble.sh's DNS, the relay address older app versions use, and our server's nightly backups",
+		limits:
+			"Those older apps reach our relay through it, so it sees their network address. The backups are encrypted on our server before they're sent, with a key Cloudflare never has, and kept for 14 days.",
 		policy: CLOUDFLARE,
 	},
 	{
@@ -38,7 +39,7 @@ const vendors = [
 	},
 	{
 		name: "netcup",
-		use: "The server in Germany that runs our support desk, where emails to support@bramble.sh are answered",
+		use: "The server in Austria that runs our support desk, where emails to support@bramble.sh are answered",
 		limits:
 			"Only we can sign in to it. It holds your messages and email address, and nothing from your vault or your account number.",
 		policy: NETCUP,
@@ -404,7 +405,8 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		<li>
 			<strong>Delivered means deleted.</strong> A change is deleted as soon as every device it was
 			meant for has collected it, and after 365 days at the most. A mailbox none of whose devices
-			has checked in for 365 days is deleted with everything in it.
+			has checked in for 365 days is deleted with everything in it. Our encrypted backups keep it
+			for 14 days at most.
 		</li>
 		<li>
 			<strong>Where it runs.</strong> On our own server in Germany, rented from netcup. It sees the
