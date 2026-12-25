@@ -4340,6 +4340,10 @@ msgstr "Регион"
 msgid "Reject"
 msgstr "Отклонить"
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Relay only"
+msgstr "Только через ретранслятор"
+
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Reload"
 msgstr "Перезагрузить"
@@ -5312,6 +5316,10 @@ msgstr "Синхронизируйте это хранилище с прилож
 msgid "Sync this vault with your phone, computer or another browser."
 msgstr "Синхронизируйте это хранилище с телефоном, компьютером или другим браузером."
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+msgstr "Синхронизировать через ретранслятор и никогда не подключаться к вашим устройствам напрямую. Медленнее, но другие сетевые пути не используются."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "Синхронизировать с настольным приложением"
@@ -6050,6 +6058,10 @@ msgstr "Предлагать сохранять логины"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Toggle passcode fallback"
 msgstr "Резервный вход по коду-паролю"
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Toggle relay only"
+msgstr "Только через ретранслятор"
 
 #: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
 msgid "Toggle scrub metadata"

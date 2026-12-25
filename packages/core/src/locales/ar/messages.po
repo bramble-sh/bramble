@@ -4340,6 +4340,10 @@ msgstr "المنطقة"
 msgid "Reject"
 msgstr "رفض"
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Relay only"
+msgstr "المرحّل فقط"
+
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Reload"
 msgstr "إعادة التحميل"
@@ -5312,6 +5316,10 @@ msgstr "زامن هذه الخزنة مع تطبيق Bramble على هذا ال�
 msgid "Sync this vault with your phone, computer or another browser."
 msgstr "زامن هذه الخزنة مع هاتفك أو حاسوبك أو متصفح آخر."
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+msgstr "المزامنة عبر المرحّل وعدم الاتصال بأجهزتك مباشرةً أبدًا. أبطأ، لكن لا يُستخدم أي مسار شبكة آخر."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "مزامنة مع تطبيق سطح المكتب"
@@ -6050,6 +6058,10 @@ msgstr "تبديل خيار اقتراح حفظ بيانات تسجيل الدخ
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Toggle passcode fallback"
 msgstr "تبديل خيار رمز الدخول كبديل"
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Toggle relay only"
+msgstr "تبديل خيار المرحّل فقط"
 
 #: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
 msgid "Toggle scrub metadata"

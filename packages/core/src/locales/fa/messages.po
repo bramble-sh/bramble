@@ -4340,6 +4340,10 @@ msgstr "منطقه"
 msgid "Reject"
 msgstr "رد"
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Relay only"
+msgstr "فقط رله"
+
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Reload"
 msgstr "بارگذاری مجدد"
@@ -5312,6 +5316,10 @@ msgstr "این گاوصندوق را با برنامه Bramble در این را�
 msgid "Sync this vault with your phone, computer or another browser."
 msgstr "این گاوصندوق را با تلفن، رایانه یا مرورگر دیگر خود همگام‌سازی کنید."
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+msgstr "همگام‌سازی از طریق رله، بدون اتصال مستقیم به دستگاه‌های شما. کندتر است، اما از هیچ مسیر شبکه دیگری استفاده نمی‌شود."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "همگام‌سازی با برنامه دسکتاپ"
@@ -6050,6 +6058,10 @@ msgstr "روشن/خاموش کردن پیشنهاد ذخیره اطلاعات و
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Toggle passcode fallback"
 msgstr "روشن/خاموش کردن استفاده جایگزین از کد عبور"
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Toggle relay only"
+msgstr "روشن/خاموش کردن فقط رله"
 
 #: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
 msgid "Toggle scrub metadata"

@@ -28,6 +28,7 @@ import {
 } from "../sync/mailbox/config";
 import { parseAccountNumber } from "../sync/mailbox/protocol";
 import { syncKeyFor } from "../sync/sync-keys";
+import { RELAY_ONLY_PREF_KEY } from "../sync/transport/peer-session";
 import {
 	type AutofillDensity,
 	DEFAULT_AUTOFILL_DENSITY,
@@ -140,6 +141,9 @@ const PREF_SUPPORT_ASK = "pref.supportAsk";
 // Android, iOS and desktop: keep Bramble out of screenshots, recording and screen-reading
 // assistants. Read natively at launch; see docs/screen-capture-blocking.md.
 export const PREF_SCREEN_CAPTURE_BLOCKED = "pref.screenCaptureBlocked";
+// Sync through the relay only, never a direct WebRTC connection. Device-scoped: it describes this
+// device's network. Read by the sync transport at each session start (peer-session.ts).
+export const PREF_RELAY_ONLY = RELAY_ONLY_PREF_KEY;
 // Strip location, device and author details from files as they are attached. Synced: it describes
 // the vault. See docs/attachment-metadata-scrubbing.md.
 export const PREF_SCRUB_FILE_METADATA = "pref.scrubFileMetadata";
@@ -240,6 +244,8 @@ export interface Prefs {
 	supportAsk: SupportAskState;
 	// Keep this app out of screenshots and screen-reading assistants.
 	screenCaptureBlocked: boolean;
+	// Sync through the relay only, never directly.
+	relayOnly: boolean;
 	// Strip identifying metadata from files as they are attached.
 	scrubFileMetadata: boolean;
 }
@@ -280,6 +286,7 @@ const META_KEYS: Record<keyof Prefs, string> = {
 	whatsNew: PREF_WHATS_NEW,
 	supportAsk: PREF_SUPPORT_ASK,
 	screenCaptureBlocked: PREF_SCREEN_CAPTURE_BLOCKED,
+	relayOnly: PREF_RELAY_ONLY,
 	scrubFileMetadata: PREF_SCRUB_FILE_METADATA,
 };
 
@@ -351,6 +358,8 @@ const PREF_SCOPE: Record<keyof Prefs, PrefScope> = {
 	supportAsk: "device",
 	// Device: native code reads it at launch, before any vault is open.
 	screenCaptureBlocked: "device",
+	// Device: read at each sync start, locked or not, and another device's network differs.
+	relayOnly: "device",
 	// Synced: it describes the vault, and attaching only happens behind an unlock.
 	scrubFileMetadata: "synced",
 };
@@ -434,6 +443,7 @@ const DEFAULT_PREFS: Prefs = {
 	whatsNew: {},
 	supportAsk: {},
 	screenCaptureBlocked: DEFAULT_SCREEN_CAPTURE_BLOCKED,
+	relayOnly: false,
 	scrubFileMetadata: DEFAULT_SCRUB_FILE_METADATA,
 };
 
@@ -563,6 +573,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 				ab,
 				ic,
 				ac,
+				ro,
 			] = await Promise.all([
 				storage.getMeta<number>(PREF_AUTOLOCK_MINUTES),
 				storage.getMeta<boolean>(PREF_BREACH_CHECK),
@@ -609,6 +620,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 					keyFor("biometricSessionGate"),
 					false,
 				),
+				storage.getMeta<boolean>(PREF_RELAY_ONLY),
 			]);
 			if (cancelled) return;
 			// One `now` for the read: a fresh install's clock starts here rather than at whichever
@@ -655,6 +667,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 				whatsNew: normalizeWhatsNewState(x),
 				supportAsk: normalizeSupportAskState(y, now),
 				screenCaptureBlocked: typeof sc === "boolean" ? sc : DEFAULT_SCREEN_CAPTURE_BLOCKED,
+				relayOnly: ro === true,
 			}));
 			setLoaded(true);
 		})();

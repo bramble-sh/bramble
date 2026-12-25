@@ -4340,6 +4340,10 @@ msgstr "אזור"
 msgid "Reject"
 msgstr "דחייה"
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Relay only"
+msgstr "שרת ממסר בלבד"
+
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Reload"
 msgstr "טעינה מחדש"
@@ -5312,6 +5316,10 @@ msgstr "סנכרון הכספת הזו עם אפליקציית Bramble במחש�
 msgid "Sync this vault with your phone, computer or another browser."
 msgstr "סנכרון הכספת הזו עם טלפון, מחשב או דפדפן אחר."
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+msgstr "סנכרון דרך שרת הממסר, ללא חיבור ישיר למכשירים לעולם. איטי יותר, אבל לא נעשה שימוש בשום נתיב רשת אחר."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "סנכרון עם אפליקציית שולחן העבודה"
@@ -6050,6 +6058,10 @@ msgstr "הפעלה או כיבוי של הצעה לשמור פרטי כניסה"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Toggle passcode fallback"
 msgstr "הפעלה או כיבוי של חלופת קוד הגישה"
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Toggle relay only"
+msgstr "הפעלה או כיבוי של שרת ממסר בלבד"
 
 #: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
 msgid "Toggle scrub metadata"

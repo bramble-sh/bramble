@@ -43,6 +43,7 @@ import { cn } from "../../../components/ui/utils";
 import { useDeviceNames } from "../../../hooks/useDeviceNames";
 import { MailboxCheckIn, useMailboxCheckIns } from "./MailboxSection";
 import { PairAgainButton, PairAgainDialog } from "./PairAgain";
+import { RelayOnlyRow } from "./RelayOnlyRow";
 import { deviceNamer, fingerprint, fullStamp, shortStamp } from "./sync-log";
 
 const inputClass =
@@ -139,7 +140,7 @@ function DeviceNameField({
  * `showLog` opens it with Advanced shown, where the sync log is (from a sync line, #385).
  */
 export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = {}) {
-	const { shell, storage } = usePlatform();
+	const { shell, storage, target } = usePlatform();
 	const {
 		inviteDevice,
 		removeDevice,
@@ -1321,6 +1322,7 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 							</Trans>
 						</p>
 					</div>
+					{target === "android" && <RelayOnlyRow />}
 					{inGroup && <PairAgainButton onOpen={() => setPairingAgain(true)} />}
 					{/* What sync and pairing did, for a bug report: copied without device names. */}
 					{log.length > 0 && (

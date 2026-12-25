@@ -77,6 +77,16 @@ export interface MeshSessionOptions {
 	peerSource?: PeerSource;
 }
 
+/** Storage key of this device's "Relay only" switch (Settings → Sync → Advanced). */
+export const RELAY_ONLY_PREF_KEY = "pref.relayOnly";
+
+/** This device's own "Relay only" switch, read at each session start. Never synced: it describes
+ * this device's network, and another device may well reach the same peers directly. */
+let deviceRelayOnly: () => boolean | Promise<boolean> = () => false;
+export function setDeviceRelayOnly(read: () => boolean | Promise<boolean>): void {
+	deviceRelayOnly = read;
+}
+
 export async function startMeshSession(opts: MeshSessionOptions): Promise<MeshSession> {
 	// A supplied source already has its peers, so nothing below applies: no ICE to fetch, no room
 	// to join, no group key on the wire. Returned before any of it runs rather than after, so a
@@ -98,6 +108,7 @@ export async function startMeshSession(opts: MeshSessionOptions): Promise<MeshSe
 		};
 	}
 	const join: (opts: MeshOptions) => Promise<Joined> = opts.join ?? joinMesh;
+	const relayOnly = opts.relayOnly || (await deviceRelayOnly());
 	const fetchIce = opts.fetchIce ?? fetchIceServers;
 	const iceFor = iceCredentials(async (ticket) => {
 		const iceUrl = opts.iceUrl || deriveIceUrl(opts.relayUrl);
@@ -114,10 +125,10 @@ export async function startMeshSession(opts: MeshSessionOptions): Promise<MeshSe
 		// Asked for at each new connection, reconnects included: the inviter may wait longer than a
 		// credential lives, and a mesh outlives many. Per session and per peer, a young answer is
 		// reused for that peer's next connection (ice-cache.ts).
-		getIceServers: opts.relayOnly ? undefined : iceFor,
+		getIceServers: relayOnly ? undefined : iceFor,
 		epochRooms: opts.epochRooms,
 		webrtcOnly: opts.webrtcOnly,
-		relayOnly: opts.relayOnly,
+		relayOnly,
 		onPeerState: opts.onPeerState,
 		onStatus: opts.report,
 		onPeer: (peer) => void opts.onPeer(peer).catch((e) => opts.report(`peer error: ${String(e)}`)),

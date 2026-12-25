@@ -179,6 +179,10 @@ class NativeHttpPlugin : Plugin() {
             reply(response, response.body?.bytes() ?: ByteArray(0))
         },
     ) {
+        // The network security config allows cleartext for Yggdrasil's sake; anything else still needs TLS.
+        if (!YggdrasilCleartext.allows(url)) {
+            return call.reject("CLEARTEXT communication to this host is not permitted", "https_required")
+        }
         // Keeps the process running if Bramble is left mid-request. See TransferService.
         val transfer = if (keepAlive) Transfers.begin(context) else null
         val pending: Call
