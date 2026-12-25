@@ -122,3 +122,23 @@ test("names what a volunteer's newest result failed, or couldn't check", async (
 		"Failed: nothing else runs. Couldn't check: no request logs, checked 1 hour ago",
 	);
 });
+
+test("skips a malformed entry, and an old pass isn't recent", async ({ page }) => {
+	await volunteers(page, [
+		entry(OWNER, hoursAgo(24 * 9), [["nothing else runs", "pass"]]),
+		// Newer, but not a result: no checks, or checks that aren't a list.
+		JSON.stringify({ result: { time: hoursAgo(2), key: OWNER, checks: [] }, key: OWNER }),
+		JSON.stringify({ result: { time: hoursAgo(1), key: OWNER, checks: { a: 1 } }, key: OWNER }),
+	]);
+
+	await expect(row(page, "Bramble (our own check)")).toContainText("Not checked recently");
+	await expect(row(page, "Ama")).toContainText("No results yet");
+});
+
+test("counts the volunteers' rows in the summary", async ({ page }) => {
+	await volunteers(page, [entry(OWNER, hoursAgo(1), [["nothing else runs", "fail"]])]);
+
+	// The daily check passes, the owner's newest failed, Ama has none: with the eight other checks
+	// this test leaves unanswered.
+	await expect(page.getByText("1 passing, 1 failing, 9 not running yet.")).toBeVisible();
+});

@@ -99,8 +99,11 @@ export async function readVolunteers(get: Get): Promise<Volunteer[]> {
 		name: string;
 		key: string;
 		display?: string | null;
+		retired?: boolean;
 	}[];
+	// A retired volunteer's results still check (check_log.py), but they have no row.
 	return list.flatMap((v) => {
+		if (v.retired) return [];
 		const key = ed25519Hex(v.key);
 		return key ? [{ key, name: v.display || v.name }] : [];
 	});

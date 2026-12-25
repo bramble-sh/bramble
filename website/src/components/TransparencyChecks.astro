@@ -138,7 +138,7 @@ const groups: Group[] = [
 	const HOUR = 3_600_000;
 	// GitHub starts scheduled runs late, half a day late at times, so a pass stays recent for well
 	// over its schedule before it counts as not checked recently.
-	const RECENT: Record<string, number> = { hour: 4 * HOUR, day: 48 * HOUR };
+	const RECENT: Record<string, number> = { hour: 4 * HOUR, day: 48 * HOUR, volunteer: 8 * 24 * HOUR };
 	const STATES: Record<Status, string> = {
 		pass: "Passing",
 		fail: "Failing",
@@ -172,6 +172,16 @@ const groups: Group[] = [
 		if (report && url) report.href = url;
 	}
 
+	/** Whether a log line is a result to show: anyone with a volunteer's key can write one. */
+	function isResult(e: Entry): boolean {
+		const checks = e.result?.checks;
+		return (
+			Array.isArray(checks) &&
+			checks.length > 0 &&
+			checks.every((c) => typeof c?.name === "string" && typeof c?.verdict === "string")
+		);
+	}
+
 	/** What a volunteer's newest result says, as a row's state. */
 	function verdict(entry: Entry | undefined): [Status, string] {
 		const checks = entry?.result?.checks ?? [];
@@ -182,14 +192,16 @@ const groups: Group[] = [
 		const couldnt = unchecked.length ? `Couldn't check: ${unchecked.join(", ")}` : "";
 		if (failed.length) return ["fail", [`Failed: ${failed.join(", ")}`, couldnt].filter(Boolean).join(". ")];
 		if (couldnt) return ["stale", couldnt];
+		if (Date.now() - Date.parse(entry.result?.time ?? "") > RECENT.volunteer)
+			return ["stale", STATES.stale];
 		return ["pass", `All ${checks.length} checks passed`];
 	}
 
 	/** A row for each volunteer under the daily check's, from their newest entry in app1's public
 	 * log: read here from bramble.sh itself, so a visitor's address goes nowhere new. */
-	async function showVolunteers(volunteers: Volunteer[]): Promise<void> {
+	async function showVolunteers(volunteers: Volunteer[]): Promise<Status[]> {
 		const daily = document.querySelector<HTMLElement>('[data-check="attest"]');
-		if (!daily || !volunteers.length) return;
+		if (!daily || !volunteers.length) return [];
 		let entries: Entry[] | null = null;
 		try {
 			const response = await fetch("/attest/log.jsonl");
@@ -202,6 +214,7 @@ const groups: Group[] = [
 				}
 			});
 		} catch {}
+		const shown: Status[] = [];
 		for (const volunteer of volunteers) {
 			const row = daily.cloneNode(true) as HTMLElement;
 			delete row.dataset.check;
@@ -211,12 +224,16 @@ const groups: Group[] = [
 			row.querySelector("[data-when]")?.replaceChildren();
 			row.querySelector("[data-report]")?.setAttribute("aria-label", `Report for ${volunteer.name}`);
 			const newest = (entries ?? [])
-				.filter((e) => e.key === volunteer.key && e.result?.key === volunteer.key && e.result.time)
+				.filter(
+					(e) => e.key === volunteer.key && e.result?.key === volunteer.key && e.result.time && isResult(e),
+				)
 				.sort((a, b) => Date.parse(b.result?.time ?? "") - Date.parse(a.result?.time ?? ""))[0];
 			const [status, text] = entries ? verdict(newest) : (["error", STATES.error] as [Status, string]);
 			show(row, status, newest?.result?.time, "/attest/log.jsonl", text);
 			daily.parentElement?.append(row);
+			shown.push(status);
 		}
+		return shown;
 	}
 
 	async function load(): Promise<void> {
@@ -238,7 +255,7 @@ const groups: Group[] = [
 					"The latest results couldn't be loaded. Each check's reports are on GitHub.";
 			return;
 		}
-		const shown = rows.map((row) => {
+		const shown: Status[] = rows.map((row) => {
 			const check = checks.find((c) => c.id === row.dataset.check);
 			let status: Status = check?.status ?? "none";
 			const recent = RECENT[row.dataset.every ?? "day"] ?? RECENT.day;
@@ -247,6 +264,7 @@ const groups: Group[] = [
 			show(row, status, check?.at, check?.url);
 			return status;
 		});
+		shown.push(...(await showVolunteers(volunteers)));
 		const count = (status: Status) => shown.filter((s) => s === status).length;
 		if (summary)
 			summary.textContent =
@@ -256,7 +274,6 @@ const groups: Group[] = [
 							.filter((s) => count(s))
 							.map((s) => `${count(s)} ${STATES[s].toLowerCase()}`)
 							.join(", ")}.`;
-		await showVolunteers(volunteers);
 	}
 
 	load();

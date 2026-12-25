@@ -143,6 +143,16 @@ describe("readVolunteers", () => {
 		]);
 	});
 
+	it("leaves out a retired volunteer", async () => {
+		const file = [{ name: "gone", user: "attest-gone", key: KEY, display: null, retired: true }];
+		const volunteers = await readVolunteers(
+			reader({
+				"bramble-sh/bramble-attest /contents/volunteers.json?ref=main": { content: encoded(file) },
+			}).get,
+		);
+		assert.deepEqual(volunteers, []);
+	});
+
 	it("has none while the repository or the file isn't there", async () => {
 		const volunteers = await readVolunteers(
 			reader({ "bramble-sh/bramble-attest /contents/volunteers.json?ref=main": null }).get,
