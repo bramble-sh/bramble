@@ -3,7 +3,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { type ComponentProps, forwardRef, useId } from "react";
 import { useRevealState } from "../../hooks/useRevealState";
 import { FieldAction } from "./field-action";
-import { FieldOutline } from "./field-outline";
+import { BELOW_LABEL, FieldOutline } from "./field-outline";
 import { cn } from "./utils";
 
 interface SecretAreaProps extends Omit<ComponentProps<"textarea">, "id" | "placeholder"> {
@@ -40,7 +40,8 @@ export const SecretArea = forwardRef<HTMLTextAreaElement, SecretAreaProps>(funct
 					aria-invalid={invalid || undefined}
 					className={cn(
 						"peer relative block w-full appearance-none bg-transparent",
-						"px-3.5 pt-[1.1rem] pb-2.5 pe-10 text-sm text-foreground font-mono resize-none",
+						"px-3.5 pb-2.5 pe-10 text-sm text-foreground font-mono resize-none",
+						BELOW_LABEL,
 						"placeholder-transparent outline-none",
 						"disabled:opacity-50 disabled:cursor-not-allowed",
 						// Mask characters while hidden, editable unlike type=password.
@@ -60,11 +61,12 @@ export const SecretArea = forwardRef<HTMLTextAreaElement, SecretAreaProps>(funct
 				<label
 					htmlFor={id}
 					className={cn(
-						"pointer-events-none absolute inset-s-3.5 top-[1.1rem] origin-left rtl:origin-right",
+						"pointer-events-none absolute inset-s-3.5 top-[1.4rem] origin-left rtl:origin-right",
 						"whitespace-nowrap truncate max-w-[calc(100%_-_28px)] peer-focus:max-w-[calc((100%_-_28px)/0.72)] peer-[:not(:placeholder-shown)]:max-w-[calc((100%_-_28px)/0.72)]",
 						"text-sm text-muted-foreground transition-all duration-150",
 						"peer-focus:top-[0.25rem] peer-focus:scale-[0.72]",
 						"peer-[:not(:placeholder-shown)]:top-[0.25rem] peer-[:not(:placeholder-shown)]:scale-[0.72]",
+						"peer-[:not(:placeholder-shown)]:transition-none",
 						invalid && "text-destructive",
 					)}
 				>

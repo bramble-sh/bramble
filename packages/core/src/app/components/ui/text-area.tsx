@@ -8,7 +8,7 @@ import {
 	useLayoutEffect,
 	useRef,
 } from "react";
-import { FieldOutline } from "./field-outline";
+import { BELOW_LABEL, FieldOutline } from "./field-outline";
 import { cn } from "./utils";
 
 export interface TextAreaProps extends Omit<ComponentProps<"textarea">, "id" | "placeholder"> {
@@ -28,10 +28,12 @@ function fitToContent(el: HTMLTextAreaElement) {
 	el.style.overflowY = "hidden";
 	el.style.height = "auto";
 	const content = el.scrollHeight;
+	// scrollHeight leaves out the border the label sits in; the height we set includes it.
+	const height = content + el.offsetHeight - el.clientHeight;
 	// 0 when not laid out (display: none); the ResizeObserver refits once shown.
 	if (content) {
-		el.style.height = `${content}px`;
-		if (content > Number.parseFloat(getComputedStyle(el).maxHeight)) el.style.overflowY = "auto";
+		el.style.height = `${height}px`;
+		if (height > Number.parseFloat(getComputedStyle(el).maxHeight)) el.style.overflowY = "auto";
 	}
 	if (wrap) wrap.style.minHeight = "";
 }
@@ -94,7 +96,8 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
 					aria-invalid={invalid || undefined}
 					className={cn(
 						"peer relative block w-full appearance-none bg-transparent",
-						"px-3.5 pt-[1.1rem] pb-2.5 text-sm text-foreground resize-none",
+						"px-3.5 pb-2.5 text-sm text-foreground resize-none",
+						BELOW_LABEL,
 						"placeholder-transparent outline-none",
 						"disabled:opacity-50 disabled:cursor-not-allowed",
 						autoGrow && "max-h-[60vh]",
@@ -107,11 +110,12 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
 				<label
 					htmlFor={id}
 					className={cn(
-						"pointer-events-none absolute inset-s-3.5 top-[1.1rem] origin-left rtl:origin-right",
+						"pointer-events-none absolute inset-s-3.5 top-[1.4rem] origin-left rtl:origin-right",
 						"whitespace-nowrap truncate max-w-[calc(100%_-_28px)] peer-focus:max-w-[calc((100%_-_28px)/0.72)] peer-[:not(:placeholder-shown)]:max-w-[calc((100%_-_28px)/0.72)]",
 						"text-sm text-muted-foreground transition-all duration-150",
 						"peer-focus:top-[0.25rem] peer-focus:scale-[0.72]",
 						"peer-[:not(:placeholder-shown)]:top-[0.25rem] peer-[:not(:placeholder-shown)]:scale-[0.72]",
+						"peer-[:not(:placeholder-shown)]:transition-none",
 						invalid && "text-destructive",
 					)}
 				>

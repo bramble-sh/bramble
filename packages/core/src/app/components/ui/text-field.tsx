@@ -171,6 +171,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 						"pointer-events-none absolute top-1/2 -translate-y-1/2 origin-left rtl:origin-right",
 						"whitespace-nowrap truncate max-w-(--label-room)",
 						"text-muted-foreground transition-all duration-150",
+						// Out of the way at once when a value lands, or the two are drawn over each other.
+						"peer-[:not(:placeholder-shown)]:transition-none",
 						sized.label,
 						adorned
 							? [sized.labelStart, "peer-[:not(:placeholder-shown)]:opacity-0"]
