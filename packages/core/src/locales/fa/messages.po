@@ -753,6 +753,10 @@ msgstr "Addy برای ایجاد نام مستعار به یک دامنه نیا
 msgid "Advanced"
 msgstr "پیشرفته"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Advanced options"
+msgstr "گزینه‌های پیشرفته"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "هواپیما"
@@ -1100,6 +1104,10 @@ msgstr "توپ"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Banana"
 msgstr "موز"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "دامنه پایه"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Bell"
@@ -2052,6 +2060,7 @@ msgid "Dark"
 msgstr "تاریک"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "پیش‌فرض"
 
@@ -2376,6 +2385,10 @@ msgstr "نقطه پایانی"
 msgid "Enter a new password"
 msgstr "رمز عبور جدیدی وارد کنید"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "یک عبارت منظم وارد کنید."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "به‌جای آن، کد را وارد کنید"
@@ -2484,6 +2497,10 @@ msgstr "همه چیز در آن انتقال از قبل در گاوصندوق �
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "همه چیز در این فایل از قبل در گاوصندوق شما موجود است."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "دقیق"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -2839,6 +2856,7 @@ msgstr "عسل"
 msgid "Horse"
 msgstr "اسب"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "میزبان"
@@ -2998,6 +3016,10 @@ msgstr "متوقف شد: Bramble پیش از تأیید این نسخه پشتی
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "متوقف شد: Bramble پیش از تأیید این نسخه پشتیبان بسته شد. برای تلاش دوباره، روی «پشتیبان‌گیری فوری» بزنید."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "عبارت منظم نامعتبر است."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -3459,6 +3481,10 @@ msgstr "رمز عبور اصلی تنظیم شد."
 msgid "Master password updated."
 msgstr "رمز عبور اصلی به‌روزرسانی شد."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "تشخیص تطابق"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "برچسب‌های منطبق"
@@ -3578,6 +3604,10 @@ msgstr "نام، نشانی، تلفن و ایمیل"
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "به رمز عبور اصلی شما نیاز دارد"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "هرگز"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -3869,6 +3899,10 @@ msgstr "فقط {brand} می‌تواند قفل را باز کند. افزودن
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "فقط برای {0} میزبانی‌شده توسط خودتان. برای استفاده از سرویس میزبانی‌شده، آن را خالی بگذارید."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+msgstr "فقط در افزونه مرورگر تطبیق داده می‌شود. برنامه‌های بومی این نشانی را پیشنهاد نمی‌دهند."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "فقط پیوست‌های این فایل جدید هستند. برای افزودن آن‌ها، این مرورگر را به برنامه دسکتاپ Bramble پیوند دهید."
@@ -4123,6 +4157,14 @@ msgstr "جای‌گذاری کدها"
 msgid "Path prefix (optional)"
 msgstr "پیشوند مسیر (اختیاری)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "الگو بیش از حد پیچیده است (کمی‌ساز تودرتو)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "الگو بیش از حد پیچیده است (تناوب تکراری)."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "کارت پرداخت"
@@ -4335,6 +4377,10 @@ msgstr "کدهای بازیابی"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
 msgstr "منطقه"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "عبارت منظم"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -5165,6 +5211,10 @@ msgstr "شروع هنگام ورود به سیستم"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Start Bramble at login"
 msgstr "اجرای Bramble هنگام ورود به سیستم"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "شروع می‌شود با"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"

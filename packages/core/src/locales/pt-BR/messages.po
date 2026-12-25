@@ -982,6 +982,10 @@ msgstr "Addy precisa de um domínio antes de poder criar um alias."
 msgid "Advanced"
 msgstr "Avançado"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Advanced options"
+msgstr "Opções avançadas"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "Avião"
@@ -1411,6 +1415,10 @@ msgstr "Bola"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Banana"
 msgstr "Banana"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "Domínio base"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Before you continue, three things change and none of them can be undone:"
@@ -2559,6 +2567,7 @@ msgid "Dark"
 msgstr "Escuro"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "Padrão"
 
@@ -2932,6 +2941,10 @@ msgstr "Endpoint"
 msgid "Enter a new password"
 msgstr "Insira uma nova senha"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "Digite uma expressão regular."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "Digitar código em vez disso"
@@ -3084,6 +3097,10 @@ msgstr "Tudo nessa transferência já está no seu cofre."
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "Tudo neste arquivo já está no seu cofre."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "Exata"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -3511,6 +3528,7 @@ msgstr "Mel"
 msgid "Horse"
 msgstr "Cavalo"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "Host"
@@ -3698,6 +3716,10 @@ msgstr "Interrompido: o Bramble foi fechado antes de este backup ser confirmado.
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "Interrompido: o Bramble foi fechado antes de este backup ser confirmado. Toque em Fazer backup agora para tentar novamente."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "Expressão regular inválida."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -4271,6 +4293,10 @@ msgstr "Senha mestra definida."
 msgid "Master password updated."
 msgstr "Senha mestre atualizada."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "Detecção de correspondência"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "Tags correspondentes"
@@ -4399,9 +4425,9 @@ msgstr "Nome, endereço, telefone e e-mail"
 msgid "Needs your master password"
 msgstr "Precisa da sua senha mestra"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-#~ msgid "Never"
-#~ msgstr "Nunca"
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "Nunca"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -4782,6 +4808,10 @@ msgstr "Somente {brand} pode desbloquear. Adicionar ou remover um rosto ou uma i
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "Somente para um {0} auto-hospedado. Deixe em branco para usar o serviço hospedado."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+msgstr "Corresponde apenas na extensão do navegador. Aplicativos nativos não sugerirão esta URL."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "Somente os anexos deste arquivo são novos. Vincule este navegador ao aplicativo Bramble para desktop para adicioná-los."
@@ -5149,6 +5179,14 @@ msgstr "Colar seus códigos"
 msgid "Path prefix (optional)"
 msgstr "Prefixo do caminho (opcional)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "O padrão é complexo demais (quantificador aninhado)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "O padrão é complexo demais (alternância repetida)."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "Cartão de pagamento"
@@ -5406,6 +5444,10 @@ msgstr "Região"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #~ msgid "Registering with this device takes one tap. A security key takes two: one to create the key, then one to unlock its secret."
 #~ msgstr "Registrar com este dispositivo leva um toque. Uma chave de segurança leva dois: um para criar a chave e outro para desbloquear o segredo dela."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "Expressão regular"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -6420,6 +6462,10 @@ msgstr "Iniciar no login"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Start Bramble at login"
 msgstr "Iniciar o Bramble no login"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "Começa com"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"

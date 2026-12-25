@@ -982,6 +982,10 @@ msgstr "বিকল্প নাম তৈরির আগে Addy-তে এ�
 msgid "Advanced"
 msgstr "অ্যাডভান্সড"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Advanced options"
+msgstr "উন্নত বিকল্প"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "বিমান"
@@ -1411,6 +1415,10 @@ msgstr "বল"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Banana"
 msgstr "কলা"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "মূল ডোমেইন"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Before you continue, three things change and none of them can be undone:"
@@ -2555,6 +2563,7 @@ msgid "Dark"
 msgstr "ডার্ক"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "ডিফল্ট"
 
@@ -2932,6 +2941,10 @@ msgstr "এন্ডপয়েন্ট"
 msgid "Enter a new password"
 msgstr "নতুন পাসওয়ার্ড দিন"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "একটি রেগুলার এক্সপ্রেশন লিখুন।"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "এর পরিবর্তে কোড লিখুন"
@@ -3084,6 +3097,10 @@ msgstr "ওই স্থানান্তরের সবকিছু ইতি
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "এই ফাইলের সবকিছু ইতিমধ্যে আপনার ভল্টে রয়েছে।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "হুবহু"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -3511,6 +3528,7 @@ msgstr "মধু"
 msgid "Horse"
 msgstr "ঘোড়া"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "হোস্ট"
@@ -3698,6 +3716,10 @@ msgstr "থেমে গেছে: এই ব্যাকআপ নিশ্চ�
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "থেমে গেছে: এই ব্যাকআপ নিশ্চিত হওয়ার আগেই Bramble বন্ধ হয়ে গিয়েছিল। আবার চেষ্টা করতে \"এখনই ব্যাকআপ নিন\"-এ চাপুন।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "অবৈধ রেগুলার এক্সপ্রেশন।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -4267,6 +4289,10 @@ msgstr "মাস্টার পাসওয়ার্ড সেট হয়
 msgid "Master password updated."
 msgstr "মাস্টার পাসওয়ার্ড আপডেট হয়েছে।"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "মিল শনাক্তকরণ"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "মিলে যাওয়া ট্যাগ"
@@ -4395,9 +4421,9 @@ msgstr "নাম, ঠিকানা, ফোন এবং ইমেইল"
 msgid "Needs your master password"
 msgstr "আপনার মাস্টার পাসওয়ার্ড প্রয়োজন"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-#~ msgid "Never"
-#~ msgstr "Never"
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "কখনো না"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -4782,6 +4808,10 @@ msgstr "শুধুমাত্র {brand} আনলক করতে পার�
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "শুধু নিজে হোস্ট করা {0}-এর জন্য। হোস্ট করা সার্ভিস ব্যবহার করতে খালি রাখুন।"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+msgstr "শুধুমাত্র ব্রাউজার এক্সটেনশনে মেলে। নেটিভ অ্যাপগুলি এই URL সুপারিশ করবে না।"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "শুধুমাত্র এই ফাইলের সংযুক্তিগুলো নতুন। এগুলো যোগ করতে এই ব্রাউজারটি Bramble ডেস্কটপ অ্যাপের সাথে লিংক করুন।"
@@ -5149,6 +5179,14 @@ msgstr "আপনার কোডগুলো পেস্ট করুন"
 msgid "Path prefix (optional)"
 msgstr "পাথ প্রিফিক্স (ঐচ্ছিক)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "প্যাটার্নটি অত্যন্ত জটিল (নেস্টেড কোয়ান্টিফায়ার)।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "প্যাটার্নটি অত্যন্ত জটিল (পুনরাবৃত্ত বিকল্পায়ন)।"
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "পেমেন্ট কার্ড"
@@ -5406,6 +5444,10 @@ msgstr "অঞ্চল"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #~ msgid "Registering with this device takes one tap. A security key takes two: one to create the key, then one to unlock its secret."
 #~ msgstr "এই ডিভাইস দিয়ে রেজিস্টার করতে একবার ট্যাপ লাগে। সিকিউরিটি কি-তে দুইবার: একবার কি তৈরি করতে, তারপর একবার এর গোপন তথ্য আনলক করতে।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "রেগুলার এক্সপ্রেশন"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -6412,6 +6454,10 @@ msgstr "লগইনের সময় চালু করুন"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Start Bramble at login"
 msgstr "কম্পিউটার চালু হলে Bramble চালু করুন"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "শুরু হয়"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"

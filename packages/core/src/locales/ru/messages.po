@@ -753,6 +753,10 @@ msgstr "Addy нужен домен, чтобы создавать псевдон
 msgid "Advanced"
 msgstr "Дополнительно"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Advanced options"
+msgstr "Дополнительные параметры"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "Самолёт"
@@ -1100,6 +1104,10 @@ msgstr "Мяч"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Banana"
 msgstr "Банан"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "Базовый домен"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Bell"
@@ -2052,6 +2060,7 @@ msgid "Dark"
 msgstr "Тёмная"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "По умолчанию"
 
@@ -2376,6 +2385,10 @@ msgstr "Конечная точка"
 msgid "Enter a new password"
 msgstr "Введите новый пароль"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "Введите регулярное выражение."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "Ввести код вместо этого"
@@ -2484,6 +2497,10 @@ msgstr "Всё из этой передачи уже есть в вашем хр
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "Всё из этого файла уже есть в вашем хранилище."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "Точное совпадение"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -2839,6 +2856,7 @@ msgstr "Мёд"
 msgid "Horse"
 msgstr "Лошадь"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "Хост"
@@ -2998,6 +3016,10 @@ msgstr "Прервано: Bramble был закрыт до подтвержде�
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "Прервано: Bramble был закрыт до подтверждения этой резервной копии. Нажмите «Создать резервную копию сейчас», чтобы повторить попытку."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "Недопустимое регулярное выражение."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -3459,6 +3481,10 @@ msgstr "Мастер-пароль установлен."
 msgid "Master password updated."
 msgstr "Мастер-пароль обновлён."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "Правило совпадения"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "Совпадающие теги"
@@ -3578,6 +3604,10 @@ msgstr "Имя, адрес, телефон и email"
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "Требуется мастер-пароль"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "Никогда"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -3869,6 +3899,10 @@ msgstr "Только {brand} сможет открывать хранилище.
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "Только для самостоятельно размещённого {0}. Оставьте поле пустым, чтобы использовать облачный сервис."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+msgstr "Работает только в расширении браузера. Нативные приложения не будут предлагать этот URL."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "Новые есть только вложения в этом файле. Свяжите этот браузер с настольным приложением Bramble, чтобы добавить их."
@@ -4123,6 +4157,14 @@ msgstr "Вставьте свои коды"
 msgid "Path prefix (optional)"
 msgstr "Префикс пути (необязательно)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "Шаблон слишком сложный (вложенный квантификатор)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "Шаблон слишком сложный (повторяющееся чередование)."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "Платёжная карта"
@@ -4335,6 +4377,10 @@ msgstr "Коды восстановления"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
 msgstr "Регион"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "Регулярное выражение"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -5165,6 +5211,10 @@ msgstr "Запускать при входе в систему"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Start Bramble at login"
 msgstr "Запускать Bramble при входе в систему"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "Начинается с"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"

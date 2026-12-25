@@ -753,6 +753,10 @@ msgstr "Addy 需要先设置域名才能创建别名。"
 msgid "Advanced"
 msgstr "高级"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Advanced options"
+msgstr "高级选项"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "飞机"
@@ -1100,6 +1104,10 @@ msgstr "球"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Banana"
 msgstr "香蕉"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "基础域名"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Bell"
@@ -2052,6 +2060,7 @@ msgid "Dark"
 msgstr "深色"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "默认"
 
@@ -2376,6 +2385,10 @@ msgstr "端点"
 msgid "Enter a new password"
 msgstr "输入新密码"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "请输入正则表达式。"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "改为输入代码"
@@ -2484,6 +2497,10 @@ msgstr "该传输中的所有内容都已在您的保险库中。"
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "此文件中的所有内容都已在您的保险库中。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "完全匹配"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -2839,6 +2856,7 @@ msgstr "蜂蜜色"
 msgid "Horse"
 msgstr "马"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "主机"
@@ -2998,6 +3016,10 @@ msgstr "已中断：Bramble 在此备份确认前被关闭。下次打开 Brambl
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "已中断：Bramble 在此备份确认前被关闭。请轻点“立即备份”重试。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "无效的正则表达式。"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -3459,6 +3481,10 @@ msgstr "主密码已设置。"
 msgid "Master password updated."
 msgstr "主密码已更新。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "匹配方式"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "匹配的标签"
@@ -3578,6 +3604,10 @@ msgstr "姓名、地址、电话和电子邮件"
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "需要您的主密码"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "从不"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -3869,6 +3899,10 @@ msgstr "只有 {brand} 可以解锁。添加或移除面容或指纹会关闭此
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "仅适用于自托管的 {0}。留空则使用托管服务。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+msgstr "仅在浏览器扩展中匹配。原生应用不会推荐此 URL。"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "此文件中只有附件是新的。请将此浏览器关联到 Bramble 桌面应用以添加它们。"
@@ -4123,6 +4157,14 @@ msgstr "粘贴您的代码"
 msgid "Path prefix (optional)"
 msgstr "路径前缀（可选）"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "模式过于复杂（嵌套量词）。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "模式过于复杂（重复分支）。"
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "支付卡"
@@ -4335,6 +4377,10 @@ msgstr "恢复代码"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
 msgstr "地区"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "正则表达式"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -5165,6 +5211,10 @@ msgstr "登录时启动"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Start Bramble at login"
 msgstr "登录时启动 Bramble"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "开头为"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"

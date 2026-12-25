@@ -903,6 +903,10 @@ msgstr "Addy는 별칭을 만들려면 먼저 도메인이 필요합니다."
 msgid "Advanced"
 msgstr "고급"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Advanced options"
+msgstr "고급 옵션"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "비행기"
@@ -1319,6 +1323,10 @@ msgstr "공"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Banana"
 msgstr "바나나"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "기본 도메인"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Before you continue, three things change and none of them can be undone:"
@@ -2431,6 +2439,7 @@ msgid "Dark"
 msgstr "다크"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "기본값"
 
@@ -2788,6 +2797,10 @@ msgstr "엔드포인트"
 msgid "Enter a new password"
 msgstr "새 비밀번호 입력"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "정규식을 입력하세요."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "대신 코드 입력"
@@ -2936,6 +2949,10 @@ msgstr "그 전송에 있는 모든 항목은 이미 보관함에 있습니다."
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "이 파일에 있는 모든 항목은 이미 보관함에 있습니다."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "정확히 일치"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -3343,6 +3360,7 @@ msgstr "허니"
 msgid "Horse"
 msgstr "말"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "호스트"
@@ -3518,6 +3536,10 @@ msgstr "중단됨: 이 백업이 확인되기 전에 Bramble이 종료되었습�
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "중단됨: 이 백업이 확인되기 전에 Bramble이 종료되었습니다. 다시 시도하려면 지금 백업을 탭하세요."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "유효하지 않은 정규식입니다."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -4042,6 +4064,10 @@ msgstr "마스터 비밀번호가 설정되었습니다."
 msgid "Master password updated."
 msgstr "마스터 비밀번호가 변경되었습니다."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "일치 감지"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "일치하는 태그"
@@ -4165,6 +4191,10 @@ msgstr "이름, 주소, 전화 및 이메일"
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "마스터 비밀번호 필요"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "안 함"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -4517,6 +4547,10 @@ msgstr "{brand}(으)로만 잠금 해제할 수 있습니다. 얼굴이나 지�
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "자체 호스팅 {0}에만 사용됩니다. 비워 두면 호스팅 서비스를 이용합니다."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+msgstr "브라우저 확장 프로그램에서만 일치합니다. 네이티브 앱에서는 이 URL을 제안하지 않습니다."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "이 파일의 첨부 파일만 새 항목입니다. 이 브라우저를 Bramble 데스크톱 앱에 연결하여 추가하세요."
@@ -4868,6 +4902,14 @@ msgstr "코드 붙여넣기"
 msgid "Path prefix (optional)"
 msgstr "경로 접두사(선택 사항)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "패턴이 너무 복잡합니다(중첩 수량자)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "패턴이 너무 복잡합니다(반복 선택)."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "결제 카드"
@@ -5113,6 +5155,10 @@ msgstr "지역"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #~ msgid "Registering with this device takes one tap. A security key takes two: one to create the key, then one to unlock its secret."
 #~ msgstr "이 기기로 등록하는 데는 탭 한 번이면 됩니다. 보안 키는 두 번이 필요합니다. 하나는 키를 만들 때, 다른 하나는 비밀을 잠금 해제할 때입니다."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "정규식"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -6099,6 +6145,10 @@ msgstr "로그인 시 시작"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Start Bramble at login"
 msgstr "로그인 시 Bramble 시작"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "다음으로 시작"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"

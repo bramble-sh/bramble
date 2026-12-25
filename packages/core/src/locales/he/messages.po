@@ -753,6 +753,10 @@ msgstr "ל־Addy צריך דומיין לפני שאפשר ליצור כינוי
 msgid "Advanced"
 msgstr "מתקדם"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Advanced options"
+msgstr "אפשרויות מתקדמות"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "מטוס"
@@ -1100,6 +1104,10 @@ msgstr "כדור"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Banana"
 msgstr "בננה"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "דומיין בסיס"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Bell"
@@ -2052,6 +2060,7 @@ msgid "Dark"
 msgstr "כהה"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "ברירת מחדל"
 
@@ -2376,6 +2385,10 @@ msgstr "נקודת קצה"
 msgid "Enter a new password"
 msgstr "הזנת סיסמה חדשה"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "הזן ביטוי רגולרי."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "הזנת קוד במקום זאת"
@@ -2484,6 +2497,10 @@ msgstr "כל מה שבהעברה הזו כבר נמצא בכספת."
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "כל מה שבקובץ הזה כבר נמצא בכספת."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "מדויק"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -2839,6 +2856,7 @@ msgstr "דבש"
 msgid "Horse"
 msgstr "סוס"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "מארח"
@@ -2998,6 +3016,10 @@ msgstr "הופסק: Bramble נסגר לפני שהגיבוי הזה אושר. ה
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "הופסק: Bramble נסגר לפני שהגיבוי הזה אושר. כדי לנסות שוב, יש להקיש על ״גיבוי עכשיו״."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "ביטוי רגולרי לא תקין."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -3459,6 +3481,10 @@ msgstr "הסיסמה הראשית הוגדרה."
 msgid "Master password updated."
 msgstr "הסיסמה הראשית עודכנה."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "זיהוי התאמה"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "תגיות תואמות"
@@ -3578,6 +3604,10 @@ msgstr "שם, כתובת, טלפון ודוא״ל"
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "נדרשת הסיסמה הראשית"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "אף פעם"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -3869,6 +3899,10 @@ msgstr "רק {brand} יכול לפתוח. הוספה או הסרה של פנים
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "רק עבור {0} באירוח עצמי. אפשר להשאיר ריק כדי להשתמש בשירות המתארח."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+msgstr "תואם רק בתוסף הדפדפן. אפליקציות מקומיות לא יציעו את כתובת האתר הזו."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "רק הקבצים המצורפים בקובץ הזה חדשים. כדי להוסיף אותם יש לקשר את הדפדפן הזה לאפליקציית שולחן העבודה של Bramble."
@@ -4123,6 +4157,14 @@ msgstr "הדבקת הקודים"
 msgid "Path prefix (optional)"
 msgstr "קידומת נתיב (לא חובה)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "התבנית מורכבת מדי (כמת מקונן)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "התבנית מורכבת מדי (חלופה חוזרת)."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "כרטיס תשלום"
@@ -4335,6 +4377,10 @@ msgstr "קודי שחזור"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
 msgstr "אזור"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "ביטוי רגולרי"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -5165,6 +5211,10 @@ msgstr "הפעלה בכניסה למערכת"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Start Bramble at login"
 msgstr "הפעלת Bramble בכניסה למערכת"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "מתחיל ב-"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"

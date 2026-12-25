@@ -753,6 +753,10 @@ msgstr "يحتاج Addy إلى نطاق قبل أن يتمكن من إنشاء �
 msgid "Advanced"
 msgstr "متقدم"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Advanced options"
+msgstr "خيارات متقدمة"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "طائرة"
@@ -1100,6 +1104,10 @@ msgstr "كرة"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Banana"
 msgstr "موز"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "النطاق الأساسي"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Bell"
@@ -2052,6 +2060,7 @@ msgid "Dark"
 msgstr "داكن"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "افتراضي"
 
@@ -2376,6 +2385,10 @@ msgstr "نقطة النهاية"
 msgid "Enter a new password"
 msgstr "إدخال كلمة مرور جديدة"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "أدخل تعبيرًا نمطيًا."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "إدخال الرمز بدلاً من ذلك"
@@ -2484,6 +2497,10 @@ msgstr "كل ما في ذلك النقل موجود بالفعل في خزنتك
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "كل ما في هذا الملف موجود بالفعل في خزنتك."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "مطابق تمامًا"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -2839,6 +2856,7 @@ msgstr "عسلي"
 msgid "Horse"
 msgstr "حصان"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "مضيف"
@@ -2998,6 +3016,10 @@ msgstr "توقفت: أُغلق Bramble قبل تأكيد هذه النسخة ا�
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "توقفت: أُغلق Bramble قبل تأكيد هذه النسخة الاحتياطية. اضغط على «النسخ الاحتياطي الآن» للمحاولة مرة أخرى."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "تعبير نمطي غير صالح."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -3459,6 +3481,10 @@ msgstr "تم تعيين كلمة المرور الرئيسية."
 msgid "Master password updated."
 msgstr "تم تحديث كلمة المرور الرئيسية."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "مطابقة الرابط"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "الوسوم المطابقة"
@@ -3578,6 +3604,10 @@ msgstr "الاسم والعنوان والهاتف والبريد الإلكتر
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "يتطلب كلمة المرور الرئيسية"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "أبدًا"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -3869,6 +3899,10 @@ msgstr "الفتح متاح لـ {brand} فقط. وتُلغي إضافة وجه 
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "للخادم المستضاف ذاتيًا {0} فقط. اتركه فارغًا لاستخدام الخدمة المستضافة."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+msgstr "تتم المطابقة في إضافة المتصفح فقط. لن تقترح التطبيقات الأصلية هذا الرابط."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "المرفقات الواردة في هذا الملف هي الجديدة فقط. اربط هذا المتصفح بتطبيق سطح المكتب Bramble لإضافتها."
@@ -4123,6 +4157,14 @@ msgstr "الصق رموزك"
 msgid "Path prefix (optional)"
 msgstr "بادئة المسار (اختياري)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "النمط معقد جدًا (مُكمِّم متداخل)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "النمط معقد جدًا (تناوب متكرر)."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "بطاقة دفع"
@@ -4335,6 +4377,10 @@ msgstr "رموز الاسترداد"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
 msgstr "المنطقة"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "تعبير نمطي"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -5165,6 +5211,10 @@ msgstr "التشغيل عند تسجيل الدخول"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Start Bramble at login"
 msgstr "تشغيل Bramble عند تسجيل الدخول"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "يبدأ بـ"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"
