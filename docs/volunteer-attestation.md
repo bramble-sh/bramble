@@ -107,7 +107,7 @@ Facts, never data:
 | How many messages and attachments are more than a day past their expiry, and whether every message is under 365 days old | delivered changes are deleted, 365 days at most |
 | restic's snapshot dates | encrypted backups kept 14 days at most |
 | Every program running 5 minutes or more: executable path and its container or systemd unit, no arguments | nothing else collects |
-| The nftables ruleset | no packet copying (`dup`, `tee`, `log`) |
+| The nftables ruleset, with each set the traffic fills (the flood limits') reduced to how many it holds | no packet copying (`dup`, `tee`, `log`) |
 | The certificates Caddy holds for mailbox.bramble.sh and relay.bramble.sh, and a signature over the volunteer's challenge with each one's private key | the machine answering those names is this one |
 | app1's time, kernel version and uptime | context |
 
