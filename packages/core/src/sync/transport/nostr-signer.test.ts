@@ -3,7 +3,8 @@ import { hexToBase64, hexToBytes } from "../../util/bytes";
 import { sha256Hex } from "../../util/hash";
 import { makeNostr, type NostrWasm } from "./nostr-signer";
 
-const HOSTED = "wss://bramble-relay.flythenimbus.workers.dev";
+const HOSTED = "wss://relay.bramble.sh";
+const OLD_HOSTED = "wss://bramble-relay.flythenimbus.workers.dev";
 const SELF_HOSTED = "wss://relay.example.com";
 const ID = "ab".repeat(32);
 const SIG = "cd".repeat(64);
@@ -31,20 +32,24 @@ describe("makeNostr signing", () => {
 		expect(signed).toEqual([idB64]);
 	});
 
-	it.each([HOSTED, `${HOSTED}/`])("signs the hashed id on the hosted relay (%s)", async (url) => {
-		const { wasm, signed } = fakeWasm();
-		await (await makeNostr(wasm, url)).signer.sign(ID);
-		expect(signed).toEqual([await hashedIdB64()]);
-	});
-
-	it.each(["wss://bramble-relay.flythenimbus.workers.dev.example.com", "not a url"])(
-		"signs the event id itself for %s",
+	it.each([HOSTED, `${HOSTED}/`, OLD_HOSTED])(
+		"signs the hashed id on the hosted relay (%s)",
 		async (url) => {
 			const { wasm, signed } = fakeWasm();
 			await (await makeNostr(wasm, url)).signer.sign(ID);
-			expect(signed).toEqual([idB64]);
+			expect(signed).toEqual([await hashedIdB64()]);
 		},
 	);
+
+	it.each([
+		"wss://bramble-relay.flythenimbus.workers.dev.example.com",
+		"wss://relay.bramble.sh.example.com",
+		"not a url",
+	])("signs the event id itself for %s", async (url) => {
+		const { wasm, signed } = fakeWasm();
+		await (await makeNostr(wasm, url)).signer.sign(ID);
+		expect(signed).toEqual([idB64]);
+	});
 });
 
 describe("makeNostr verification", () => {

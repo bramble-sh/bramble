@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RELAY, isRelayUrl, relayOrDefault } from "./relay-url";
+import { DEFAULT_RELAY, isRelayUrl, LEGACY_HOSTED_RELAY, relayOrDefault } from "./relay-url";
 
 describe("relayOrDefault", () => {
 	it("uses the hosted relay when nothing is saved", () => {
@@ -15,6 +15,19 @@ describe("relayOrDefault", () => {
 	it("keeps a saved relay, without the spaces around it", () => {
 		expect(relayOrDefault(" wss://relay.example.com/?token=abc ")).toBe(
 			"wss://relay.example.com/?token=abc",
+		);
+	});
+
+	it("is relay.bramble.sh, the hosted relay on our own server", () => {
+		expect(DEFAULT_RELAY).toBe("wss://relay.bramble.sh");
+	});
+
+	// The old address forwards to the new one; going there directly skips Cloudflare.
+	it("moves the hosted relay's old address, saved by an earlier version, to its new one", () => {
+		expect(relayOrDefault(LEGACY_HOSTED_RELAY)).toBe(DEFAULT_RELAY);
+		expect(relayOrDefault(`${LEGACY_HOSTED_RELAY}/`)).toBe(DEFAULT_RELAY);
+		expect(relayOrDefault(`${LEGACY_HOSTED_RELAY}/?token=x`)).toBe(
+			`${LEGACY_HOSTED_RELAY}/?token=x`,
 		);
 	});
 

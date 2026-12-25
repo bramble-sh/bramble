@@ -546,7 +546,7 @@ describe("the relay setting", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
 		await vi.waitFor(() => expect(h.inviteDevice).toHaveBeenCalled());
-		expect(h.inviteDevice.mock.calls[0]?.[0]).toBe("wss://bramble-relay.flythenimbus.workers.dev");
+		expect(h.inviteDevice.mock.calls[0]?.[0]).toBe("wss://relay.bramble.sh");
 	});
 
 	// Issue #283: in a one-line field the code looked a few dozen characters long, and the visible

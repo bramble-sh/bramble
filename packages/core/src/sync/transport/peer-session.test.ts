@@ -47,7 +47,7 @@ describe("startMeshSession", () => {
 		const j = fakeJoin();
 		await startMeshSession({
 			...base,
-			relayUrl: "wss://bramble-relay.flythenimbus.workers.dev",
+			relayUrl: "wss://relay.bramble.sh",
 			wasm: {
 				...fakeWasm,
 				nostr_sign: (_secret, hash) => {

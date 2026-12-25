@@ -346,7 +346,7 @@ export async function useLocalRelay(page: Page): Promise<void> {
 	await page.getByLabel(/TURN \/ ICE servers URL/i).fill("");
 }
 
-const HOSTED_HOST = "bramble-relay.flythenimbus.workers.dev";
+const HOSTED_HOST = "relay.bramble.sh";
 export const HOSTED_RELAY = `wss://${HOSTED_HOST}`;
 
 /**
