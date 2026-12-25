@@ -1,0 +1,1 @@
+Complete datos de inicio de sesión y códigos 2FA en Safari, guarde nuevos al registrarse e inicie sesión con llaves de acceso. Caja fuerte cifrada en su Mac, sin cuenta.

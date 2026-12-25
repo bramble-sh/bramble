@@ -866,6 +866,10 @@ msgstr "عنصر آخر يستخدم كلمة المرور هذه"
 msgid "Another login uses this password"
 msgstr "بيانات تسجيل دخول أخرى تستخدم كلمة المرور هذه"
 
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "Another save dialog was already open. Try again."
+msgstr "كان مربع حوار حفظ آخر مفتوحًا بالفعل. أعد المحاولة."
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "مفتاح API"
@@ -955,6 +959,19 @@ msgstr "السؤال عن حفظ بيانات تسجيل دخول لا يملك�
 msgid "Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it."
 msgstr "يطلب من macOS استبعاد Bramble من لقطات الشاشة ومشاركة الشاشة. تتجاهله تطبيقات كثيرة."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "كل 15 دقيقة على الأكثر"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "كل 15 دقيقة على الأكثر. {keep, plural, zero {لا تُحتفظ بأي نسخة احتياطية.} one {تُحتفظ بالنسخة الاحتياطية الأحدث فقط.} two {تُحتفظ بالنسختين الاحتياطيتين الأحدثتين فقط.} few {تُحتفظ بآخر # نسخ احتياطية فقط، لذا تُحذف النسخ الأقدم في وقت أسرع.} many {تُحتفظ بآخر # نسخة احتياطية فقط، لذا تُحذف النسخ الأقدم في وقت أسرع.} other {تُحتفظ بآخر # نسخة احتياطية فقط، لذا تُحذف النسخ الأقدم في وقت أسرع.}}"
+
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Attach a file"
@@ -1034,6 +1051,10 @@ msgstr "رجوع"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "العودة إلى الخزنة"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "النسخ الاحتياطي بعد كل حفظ"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"
@@ -1426,8 +1447,12 @@ msgid "Checklist"
 msgstr "قائمة التحقق"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Checks bramble.sh for a new version"
-msgstr "يتحقق من وجود إصدار جديد على bramble.sh"
+#~ msgid "Checks bramble.sh for a new version"
+#~ msgstr "يتحقق من وجود إصدار جديد على bramble.sh"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Checks GitHub for a new version"
+msgstr "يتحقق من وجود إصدار جديد على GitHub"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -1922,6 +1947,7 @@ msgstr "تعذّر التحقق من مفتاحك."
 msgid "Couldn't verify your key. Try again."
 msgstr "تعذّر التحقق من مفتاحك. حاول مرة أخرى."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "تعذّر كتابة الملف."
@@ -2106,6 +2132,11 @@ msgstr "جارٍ الحذف…"
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Deny"
 msgstr "رفض"
+
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "الوصف"
 
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
@@ -2518,6 +2549,7 @@ msgid "Export selection (.bramble)"
 msgstr "تصدير التحديد (.bramble)"
 
 #: packages/core/src/app/bulk-actions/export.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 msgid "Exporting…"
 msgstr "جارٍ التصدير…"
@@ -2550,6 +2582,10 @@ msgstr "جلب أيقونات المواقع"
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Fetches the latest version number from bramble.sh"
 msgstr "يجلب رقم الإصدار الأحدث من bramble.sh"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Fetches the latest version number from GitHub"
+msgstr "يجلب رقم الإصدار الأحدث من GitHub"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
@@ -4674,6 +4710,7 @@ msgstr "تُفتح قائمة بيانات تسجيل الدخول المحفو�
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "تم الحفظ. لا يمكن التحقق من {0} إلا بإنشاء اسم مستعار."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
@@ -5009,6 +5046,11 @@ msgstr "إظهار كلمة المرور نفسها"
 msgid "Show the logins at risk"
 msgstr "إظهار بيانات تسجيل الدخول المعرَّضة للخطر"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Show the sync log"
+msgstr "عرض سجل المزامنة"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown."
 msgstr "إظهار هذا العنصر في القائمة المنسدلة للتعبئة التلقائية."
@@ -5294,9 +5336,9 @@ msgstr "تمت المزامنة"
 msgid "Synced · {0} devices"
 msgstr "تمت المزامنة · الأجهزة: {0}"
 
+#. placeholder {0}: formatAgo(at)
 #. placeholder {0}: formatAgo(lastSynced)
 #. placeholder {0}: formatAgo(record.at)
-#. placeholder {0}: formatAgo(sync.at)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
@@ -5541,6 +5583,14 @@ msgstr "لدى خزنة تطبيق سطح المكتب مزوّد خاص بها 
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "يبقى المفتاح في الذاكرة أثناء قفل الخزنة. بعد إعادة التشغيل، استخدم كلمة المرور الرئيسية."
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "اسم بيانات تسجيل الدخول"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "يسهّل اسم بيانات تسجيل الدخول العثور على العنوان في Fastmail."
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The mailbox doesn't recognize this account number"
@@ -5581,6 +5631,10 @@ msgstr "رموز PIN غير متطابقة."
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "The relay that introduces your devices. Any Nostr relay works."
 msgstr "المرحّل الذي يربط أجهزتك ببعضها البعض. يصلح أي مرحّل Nostr."
+
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "The save dialog didn't open. Try again."
+msgstr "لم يُفتح مربع حوار الحفظ. أعد المحاولة."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

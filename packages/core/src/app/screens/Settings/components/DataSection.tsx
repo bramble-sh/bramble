@@ -34,6 +34,7 @@ export function DataSection() {
 	const { t } = useLingui();
 	const { show } = useToast();
 	const [kdbxOpen, setKdbxOpen] = useState(false);
+	const [exporting, setExporting] = useState(false);
 	const [sending, setSending] = useState(false);
 	// The other app gets every login, code and passkey, so sending asks again who is there.
 	const [confirmingSend, setConfirmingSend] = useState(false);
@@ -42,6 +43,29 @@ export function DataSection() {
 	// is a runtime answer, and when it's no the row says why rather than vanishing.
 	const availability = useExchangeAvailability();
 	const blocked = exchangeBlockedReason(availability);
+
+	// Refused whole rather than saved without some of the vault: a file that looks like a backup
+	// and is not one is worse than no file. Busy until the save resolves, which on Android is once
+	// its copy is whole, well after the save dialog has closed for a large vault: a second tap
+	// mustn't start another export over it.
+	const exportBackup = async () => {
+		if (exporting) return;
+		setExporting(true);
+		try {
+			await exportVault();
+		} catch (e) {
+			show({
+				message:
+					e instanceof BackupIncompleteError
+						? blockedMessage(e.blocked)
+						: t`Couldn't export the backup: ${(e as Error).message}`,
+				variant: "error",
+				icon: Download,
+			});
+		} finally {
+			setExporting(false);
+		}
+	};
 
 	// The OS runs the picker and the consent sheet, so the only outcomes we report are the
 	// lossy-mapping warnings and an outright failure. A cancel is silent by design.
@@ -91,27 +115,17 @@ export function DataSection() {
 						subtitle={t`Save an encrypted .bramble copy of your vault.`}
 					>
 						{/* Both groups render a button reading "Export"; the aria-label distinguishes them
-						    for screen readers, which would otherwise announce the pair identically. */}
+						    for screen readers, which would otherwise announce the pair identically. While
+						    busy it reads "Exporting…", as on screen, and stays focusable: a focused button
+						    that turns disabled drops keyboard focus to the page. */}
 						<Button
 							variant="secondary"
 							size="sm"
-							aria-label={t`Export an encrypted backup`}
-							onClick={() =>
-								// Refused whole rather than saved without some of the vault: a file that looks
-								// like a backup and is not one is worse than no file.
-								void exportVault().catch((e) => {
-									show({
-										message:
-											e instanceof BackupIncompleteError
-												? blockedMessage(e.blocked)
-												: t`Couldn't export the backup: ${(e as Error).message}`,
-										variant: "error",
-										icon: Download,
-									});
-								})
-							}
+							aria-disabled={exporting || undefined}
+							aria-label={exporting ? t`Exporting…` : t`Export an encrypted backup`}
+							onClick={() => void exportBackup()}
 						>
-							<Trans>Export</Trans>
+							{exporting ? <Trans>Exporting…</Trans> : <Trans>Export</Trans>}
 						</Button>
 					</Row>
 				)}

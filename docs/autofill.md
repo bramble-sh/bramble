@@ -108,6 +108,12 @@ saved without a scheme (`nas.local:5000`) is read as https (`withScheme` in
 `util/url.ts`), so it gets its host and port like any other; `URL` alone takes
 `nas.local` for the scheme and finds no host at all.
 
+A login saved from the corner prompt follows the same rule (`pinPortedLogin`): it is
+saved with the page's origin, scheme and port included, and lands on `exact` when
+that names a port, so one local app's sign-in is never offered as an update to
+another's. Older builds saved `https://` and the bare host; those logins
+keep that address until edited.
+
 Every page-side caller passes the page's port: the content-script query and fill
 authorization, the corner prompt's dedupe and update check (the port is stashed
 with the capture), and the popup's matches for the current tab. `AUTOFILL_FIND`

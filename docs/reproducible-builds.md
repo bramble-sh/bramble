@@ -98,7 +98,7 @@ contents depend on the platform the build runs on, through two things found by r
 The paths rustc would otherwise embed are already normalised by `scripts/rustflags-reproducible.sh`
 (which `wasm:build` uses), so where the repository is checked out does not matter.
 
-So the image is pinned to the release runner's platform: `--platform linux/amd64`, the Rust 1.95.0
+So the image is pinned to the release runner's platform: `--platform linux/amd64`, the Rust 1.100.1
 image by digest, wasm-pack 0.13.1 and Node by checksum, and pnpm by `packageManager`. On Apple
 silicon Docker emulates it, which costs a few minutes.
 

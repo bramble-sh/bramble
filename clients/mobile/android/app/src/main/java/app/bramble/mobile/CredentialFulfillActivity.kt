@@ -173,7 +173,7 @@ class CredentialFulfillActivity : BrambleUnlockActivity() {
             val rpId = opts.optString("rpId")
             if (rpId.isEmpty() || (info != null && !callerMayUse(info, rpId))) return@flatMap emptyList()
             val allowed = WebauthnJson.allowCredentialIds(opts)
-            all.filter { it.rpId == rpId && PasskeyPolicy.allows(allowed, WebauthnJson.stdToUrl(it.credentialId)) }
+            all.filter { it.rpId == rpId && PasskeyPolicy.offers(allowed, it.credentialId) }
                 .map { pk ->
                     PublicKeyCredentialEntry.Builder(
                         this,
@@ -204,7 +204,7 @@ class CredentialFulfillActivity : BrambleUnlockActivity() {
         val pk = (VaultReader.readPasskeys(this, vaultId) + VaultReader.readPendingPasskeys(this))
             .firstOrNull { it.credentialId == id && it.rpId == rpId } ?: return false
         // The id rides in our own PendingIntent extra, so check again that this request allows it.
-        if (!PasskeyPolicy.allows(WebauthnJson.allowCredentialIds(opts), WebauthnJson.stdToUrl(id))) {
+        if (!PasskeyPolicy.offers(WebauthnJson.allowCredentialIds(opts), id)) {
             Log.w(TAG, "declined assertion: the picked passkey isn't one this request allows")
             return false
         }

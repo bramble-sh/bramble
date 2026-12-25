@@ -147,7 +147,7 @@ test("refuses a database that decompresses past 200 MB, and says so", async ({
 	extensionId,
 }) => {
 	// Written by the WASM's own KdbxWriter: one attachment of zeros just past the ceiling, which
-	// gzip packs into a file far under the 50 MB import limit.
+	// gzip packs into a file far under the 200 MB import limit.
 	const wasm = await loadExtensionWasm();
 	const writer = new wasm.KdbxWriter(PASSWORD);
 	const parts: Uint8Array[] = [writer.take()];

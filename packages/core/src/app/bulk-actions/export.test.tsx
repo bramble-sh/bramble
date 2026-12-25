@@ -13,7 +13,7 @@ import { exportAction } from "./export";
 const h = vi.hoisted(() => ({
 	conflicts: new Map<string, EntryConflict>(),
 	files: [] as FileRecord[],
-	exportSelection: async (_entries: unknown[], _password: string, _auth: VaultReauth) => {},
+	exportSelection: async (_entries: unknown[], _password: string, _auth: VaultReauth) => true,
 }));
 
 vi.mock("../../hooks/useVault", () => ({
@@ -36,7 +36,7 @@ beforeAll(() => {
 	i18n.activate("en");
 });
 
-const platform = { shell: { exportBytes: async () => {} }, crypto: {} } as unknown as Platform;
+const platform = { shell: { exportBytes: async () => true }, crypto: {} } as unknown as Platform;
 const entry = (id: string) => ({ id, type: "note", name: id }) as unknown as Entry;
 
 function show(ids: string[], onDone = () => {}) {
@@ -101,7 +101,7 @@ it("leaves the selection only once the user has read the reminder to delete the 
 	h.conflicts = new Map();
 	h.files = [];
 	const onDone = vi.fn();
-	const exportSelection = vi.fn(async (_e: unknown[], _p: string, _a: VaultReauth) => {});
+	const exportSelection = vi.fn(async (_e: unknown[], _p: string, _a: VaultReauth) => true);
 	h.exportSelection = exportSelection;
 	show(["1"], onDone);
 	fireEvent.change(screen.getByLabelText("Master password"), { target: { value: "my-master" } });
@@ -116,6 +116,26 @@ it("leaves the selection only once the user has read the reminder to delete the 
 	expect(onDone).not.toHaveBeenCalled();
 	fireEvent.click(screen.getByRole("button", { name: "Done" }));
 	await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+});
+
+// Closing the save dialog or the share sheet writes nothing: the dialog stays for another try,
+// and the selection with it.
+it("keeps the selection when the user backs out of saving the file", async () => {
+	h.conflicts = new Map();
+	h.files = [];
+	const onDone = vi.fn();
+	const exportSelection = vi.fn(async (_e: unknown[], _p: string, _a: VaultReauth) => false);
+	h.exportSelection = exportSelection;
+	show(["1"], onDone);
+	fireEvent.change(screen.getByLabelText("Master password"), { target: { value: "my-master" } });
+	for (const label of ["Password for the file", "Confirm password"]) {
+		fireEvent.change(screen.getByLabelText(label), { target: { value: "kX7#pQz!2vLm9wRt" } });
+	}
+	fireEvent.click(screen.getByRole("button", { name: "Export" }));
+	await waitFor(() => expect(exportSelection).toHaveBeenCalledOnce());
+	expect(await screen.findByRole("button", { name: "Export" })).toBeTruthy();
+	expect(screen.queryByText(/^File saved/)).toBeNull();
+	expect(onDone).not.toHaveBeenCalled();
 });
 
 // The file opens in any Bramble under a password of the holder's choosing, so an unlocked vault

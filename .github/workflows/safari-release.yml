@@ -1,0 +1,183 @@
+name: Safari App Store
+
+# Builds Bramble for Safari, the Mac App Store app that carries the Safari extension
+# (clients/safari, docs/safari-port.md), uploads it to TestFlight, and submits it for review.
+#
+# Built the way ios-testflight.yml is, and for the same reasons, which that file spells out: manual
+# trigger only, every action pinned by commit, and the whole job behind the `ios-release`
+# environment, whose reviewer approves before any secret is injected. The same environment because
+# it holds the same credentials: the App Store Connect key and the match certificates repo, where
+# `fastlane mac certs` keeps this app's Mac App Store profiles and installer certificate beside the
+# iOS ones. Approving a run here is approving what this file says at the ref being built.
+#
+# `pnpm run release safari <version>` drives it: it bumps the Safari manifest, commits and tags
+# through GitHub's API, then dispatches two runs from the tag. The first builds and uploads. The
+# second, `metadata_only` + `submit`, queues behind it on the concurrency group, waits for App Store
+# Connect to finish processing that build, uploads the listing (fastlane/metadata/safari) and
+# submits the version for review, released as soon as Apple approves it. Each asks for its own
+# approval; approving the second is approving the submission.
+#
+# `check_only` proves the approval gate, the secrets, the certificates repo and one live App Store
+# Connect call, with no build.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Build number (blank = seconds since 2020, for a one-off build)"
+        required: false
+        type: string
+      xcode:
+        description: "Xcode version to build with"
+        required: false
+        default: "27.2"
+        type: string
+      check_only:
+        description: "Only check the credentials and signing identities; build nothing"
+        required: false
+        default: false
+        type: boolean
+      metadata_only:
+        description: "Only upload the App Store listing (fastlane/metadata/safari); build nothing"
+        required: false
+        default: false
+        type: boolean
+      submit:
+        description: "With metadata_only: submit the version for review with TestFlight build `build`, released once approved"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+# Build numbers must strictly increase, and the submit run must wait for the build run.
+concurrency:
+  group: safari-release
+  cancel-in-progress: false
+
+jobs:
+  tested:
+    name: Tested
+    if: ${{ inputs.build != '' && !inputs.check_only && !inputs.metadata_only }}
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/release-tested.yml
+
+  release:
+    name: Build and upload
+    needs: tested
+    if: ${{ !cancelled() && (needs.tested.result == 'success' || needs.tested.result == 'skipped') }}
+    runs-on: xcode-27
+    environment: ios-release
+    timeout-minutes: 90
+    steps:
+      - name: Check the inputs
+        if: ${{ inputs.submit && (!inputs.metadata_only || inputs.build == '') }}
+        run: |
+          echo "::error::submit goes with metadata_only and the build number to submit"
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # The extension's crypto is WASM, built from packages/core-rust as for the other browsers.
+      - name: Setup Rust
+        if: ${{ !inputs.check_only && !inputs.metadata_only }}
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache: false
+
+      - name: Install wasm-pack
+        if: ${{ !inputs.check_only && !inputs.metadata_only }}
+        uses: taiki-e/install-action@76c2e6406e52637deed7160d77bded76bd83e06e # v2
+        with:
+          tool: wasm-pack@0.13.1
+
+      - name: Install JS deps
+        if: ${{ !inputs.check_only && !inputs.metadata_only }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Select Xcode
+        if: ${{ !inputs.check_only }}
+        env:
+          WANT: ${{ inputs.xcode }}
+        run: |
+          set -euo pipefail
+          app="/Applications/Xcode_${WANT}.app"
+          if [ ! -d "$app" ]; then
+            echo "::error::Xcode $WANT is not on this runner. Present: $(ls -d /Applications/Xcode*.app | tr '\n' ' ')"
+            exit 1
+          fi
+          sudo xcode-select -s "$app/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install fastlane
+        run: |
+          set -euo pipefail
+          need=2.242.0
+          have=$(fastlane --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | tail -1 || true)
+          if [ -z "$have" ] || [ "$(printf '%s\n' "$need" "$have" | sort -V | head -1)" != "$need" ]; then
+            brew upgrade fastlane 2>/dev/null || brew install fastlane
+            echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+            "$(brew --prefix)/bin/fastlane" --version | tail -1
+          else
+            fastlane --version | tail -1
+          fi
+
+      - name: Check the credentials and identities
+        if: ${{ inputs.check_only }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_CONTENT: ${{ secrets.ASC_KEY_CONTENT }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+        run: fastlane mac identities
+
+      - name: Build and upload to TestFlight
+        if: ${{ !inputs.check_only && !inputs.metadata_only }}
+        env:
+          BRAMBLE_SAFARI_BUILD: ${{ inputs.build }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_CONTENT: ${{ secrets.ASC_KEY_CONTENT }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          FASTLANE_HIDE_CHANGELOG: "1"
+        run: fastlane mac beta_ci
+
+      - name: Upload the App Store listing
+        if: ${{ inputs.metadata_only && !inputs.check_only }}
+        env:
+          BRAMBLE_SAFARI_SUBMIT_BUILD: ${{ inputs.submit && inputs.build || '' }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_CONTENT: ${{ secrets.ASC_KEY_CONTENT }}
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          FASTLANE_HIDE_CHANGELOG: "1"
+        run: fastlane mac metadata
+
+      - name: Keep the dSYMs
+        if: ${{ success() && !inputs.check_only && !inputs.metadata_only }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: dsyms-${{ github.run_id }}
+          path: clients/safari/output/*.dSYM.zip
+          if-no-files-found: warn
+          retention-days: 90

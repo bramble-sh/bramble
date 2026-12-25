@@ -99,7 +99,7 @@ async function mountUnlocked() {
 		[VAULT_REGISTRY_KEY, { vaults: [{ id: "v1", label: "", createdAt: 1 }] }],
 	]);
 	const saveKdbx = vi.fn(async () => new Uint8Array([1]));
-	const exportBytes = vi.fn(async () => {});
+	const exportBytes = vi.fn(async () => true);
 	const verifyPasswordSlot = vi.fn(async (i: { password: string; slotIdB64: string }) =>
 		i.slotIdB64 === PASSWORD_SLOT
 			? i.password === MASTER

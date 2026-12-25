@@ -17,9 +17,11 @@ describe("check clock", () => {
 			return new Response(null, { status });
 		};
 		await dispatch("41 * * * *", "t0ken", answer(204));
-		assert.equal(
-			calls[0]?.url,
-			"https://api.github.com/repos/bramble-sh/bramble/actions/workflows/service-watch.yml/dispatches",
+		assert.deepEqual(
+			calls.map((c) => c.url),
+			["server-watch.yml", "service-watch.yml"].map(
+				(w) => `https://api.github.com/repos/bramble-sh/bramble/actions/workflows/${w}/dispatches`,
+			),
 		);
 		assert.equal(calls[0]?.init.body, JSON.stringify({ ref: "main" }));
 		assert.equal(

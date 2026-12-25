@@ -1,0 +1,77 @@
+name: Server watch
+# Every hour, for each hosted service on app1 (scripts/server-watch.ts ON_APP1): does it run the
+# newest deploy on the `deploys` branch, made by server-deploy.yml from main, of an image GitHub
+# attests was built from that commit? Once a day, also rebuild that commit's image and compare the
+# digest. (docs/hosted-service-transparency.md) Each job's summary is its report. A failure here
+# is for the maintainer to explain in public. Until a service moves to app1, there's nothing to do.
+
+on:
+  schedule:
+    - cron: "47 * * * *"
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: "Rebuild each image too"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  actions: read # the run that deployed, to check it
+  attestations: read # the image's provenance
+
+concurrency:
+  group: server-watch
+  cancel-in-progress: false
+
+jobs:
+  which:
+    name: Which services
+    runs-on: ubuntu-24.04
+    outputs:
+      services: ${{ steps.list.outputs.services }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: list
+        run: echo "services=$(node scripts/server-watch.ts --on-app1)" >> "$GITHUB_OUTPUT"
+
+  watch:
+    name: Check the hosted ${{ matrix.service }}
+    needs: which
+    if: ${{ needs.which.outputs.services != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.which.outputs.services) }}
+    steps:
+      # The whole history: the rebuild checks out whichever commit is live.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: ${{ github.event.schedule == '17 4 * * *' || inputs.rebuild }}
+      - name: Check
+        env:
+          SERVICE: ${{ matrix.service }}
+          REBUILD: ${{ github.event.schedule == '17 4 * * *' || inputs.rebuild }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          flags=()
+          if [ "$REBUILD" = "true" ]; then flags+=(--rebuild); fi
+          node scripts/server-watch.ts "$SERVICE" "${flags[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

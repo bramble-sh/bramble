@@ -1,6 +1,6 @@
 // A body too large to cross the bridge in one call, written to a file a chunk at a time, for the
-// native side to read from: a large backup's upload body, an exported backup to share, or a picked
-// attachment to seal. The cache dir, because no device backup includes it.
+// native side to read from: a large backup's upload body, an exported backup to save or share, or
+// a picked attachment to seal. The cache dir, because no device backup includes it.
 
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import type { HttpBodySource } from "@core/adapters/http";

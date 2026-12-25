@@ -12,7 +12,7 @@ import type { Context, Result } from "./context";
 type Value = number | string;
 
 interface Setting {
-	/** Its key in meta.json; the Rust half reads both of these too (src-rust/src/agent, i18n.rs). */
+	/** Its key in meta.json; the Rust half reads each of these too (src-rust/src/agent, i18n.rs). */
 	key: string;
 	about: MessageDescriptor;
 	fallback: Value;
@@ -24,10 +24,23 @@ interface Setting {
 	shown(i18n: I18n, value: Value): string;
 	/** What it can be, after its description in the list. */
 	range(i18n: I18n): string;
+	/** Whether `value` has to wait for the next unlock, the vault open now being under less. */
+	afterNextUnlock?(ctx: Context, value: Value): boolean;
 }
 
 /** A day at most: an agent holding the key until logout is a standing risk, so no "never". */
-const IDLE_LOCK = { min: 1, max: 1440 };
+const MINUTES = { min: 1, max: 1440 };
+
+const isMinutes = (stored: unknown): stored is number =>
+	Number.isInteger(stored) &&
+	(stored as number) >= MINUTES.min &&
+	(stored as number) <= MINUTES.max;
+
+const minutes = (i18n: I18n, value: Value) =>
+	i18n._(msg`${plural(value as number, { one: "# minute", other: "# minutes" })}`);
+
+/** Typed as it is in every language, so messages take it as a value and never translate it. */
+const OFF = "off";
 
 /** "auto" follows the terminal; the rest are the languages the apps ship (core's `locales`). */
 const LANGUAGES = ["auto", ...Object.keys(locales)];
@@ -52,24 +65,44 @@ export const SETTINGS: Record<string, Setting> = {
 		key: "cli.idleLockMinutes",
 		about: msg`How long an unlocked vault stays open with nothing asked of it`,
 		fallback: 15,
-		takes: (stored): stored is number =>
-			Number.isInteger(stored) &&
-			(stored as number) >= IDLE_LOCK.min &&
-			(stored as number) <= IDLE_LOCK.max,
+		takes: isMinutes,
 		parse(typed) {
 			const value = Number(typed.trim());
 			if (!this.takes(value)) {
-				const { min, max } = IDLE_LOCK;
+				const { min, max } = MINUTES;
 				throw new CliError(msg`idle-lock takes whole minutes from ${min} to ${max}.`);
 			}
 			return value;
 		},
-		shown: (i18n, value) =>
-			i18n._(msg`${plural(value as number, { one: "# minute", other: "# minutes" })}`),
+		shown: minutes,
 		range: (i18n) => {
-			const { min, max } = IDLE_LOCK;
+			const { min, max } = MINUTES;
 			return i18n._(msg`${min} to ${max}`);
 		},
+	},
+	"max-unlock": {
+		key: "cli.maxUnlockMinutes",
+		about: msg`The longest a vault stays open after it's unlocked, even in use`,
+		fallback: OFF,
+		takes: (stored): stored is Value => stored === OFF || isMinutes(stored),
+		parse(typed) {
+			const word = typed.trim().toLowerCase();
+			const value = word === OFF ? OFF : Number(word);
+			if (!this.takes(value)) {
+				const { min, max } = MINUTES;
+				const off = OFF;
+				throw new CliError(msg`max-unlock takes whole minutes from ${min} to ${max}, or ${off}.`);
+			}
+			return value;
+		},
+		shown: (i18n, value) => (value === OFF ? OFF : minutes(i18n, value)),
+		range: (i18n) => {
+			const { min, max } = MINUTES;
+			const off = OFF;
+			return i18n._(msg`${min} to ${max}, or ${off}`);
+		},
+		afterNextUnlock: ({ maxUnlock }, value) =>
+			maxUnlock !== undefined && (value === OFF || Number(value) * 60 > maxUnlock),
 	},
 	language: {
 		key: "cli.language",
@@ -130,8 +163,9 @@ export async function config(ctx: Context, args: z.infer<typeof configArgs>): Pr
 	await ctx.storage.setMeta(setting.key, value);
 	const settingName = args.key;
 	const amount = setting.shown(ctx.i18n, value);
-	return {
-		data: { key: settingName, value },
-		text: ctx.i18n._(msg`${settingName} is ${amount}.`),
-	};
+	const lines = [ctx.i18n._(msg`${settingName} is ${amount}.`)];
+	if (setting.afterNextUnlock?.(ctx, value)) {
+		lines.push(ctx.i18n._(msg`The open vault keeps its shorter limit until it's unlocked again.`));
+	}
+	return { data: { key: settingName, value }, text: lines.join("\n") };
 }

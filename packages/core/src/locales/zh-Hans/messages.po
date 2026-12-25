@@ -866,6 +866,10 @@ msgstr "另一个条目使用了此密码"
 msgid "Another login uses this password"
 msgstr "另一条登录信息使用了此密码"
 
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "Another save dialog was already open. Try again."
+msgstr "另一个保存对话框已打开。请重试。"
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "API 密钥"
@@ -955,6 +959,19 @@ msgstr "询问是否保存 Bramble 中尚未有的登录信息。"
 msgid "Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it."
 msgstr "请求 macOS 在截屏和屏幕共享中排除 Bramble。许多应用会忽略此请求。"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "最多每 15 分钟一次"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "最多每 15 分钟一次。{keep, plural, one {仅保留最新的备份。} other {仅保留最近的 # 个备份，因此较早的备份会更早被删除。}}"
+
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Attach a file"
@@ -1034,6 +1051,10 @@ msgstr "返回"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "返回保险库"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "每次保存后备份"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"
@@ -1426,8 +1447,12 @@ msgid "Checklist"
 msgstr "清单"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Checks bramble.sh for a new version"
-msgstr "在 bramble.sh 上检查新版本"
+#~ msgid "Checks bramble.sh for a new version"
+#~ msgstr "在 bramble.sh 上检查新版本"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Checks GitHub for a new version"
+msgstr "在 GitHub 上检查新版本"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -1922,6 +1947,7 @@ msgstr "无法验证您的密钥。"
 msgid "Couldn't verify your key. Try again."
 msgstr "无法验证您的密钥。请重试。"
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "无法写入文件。"
@@ -2106,6 +2132,11 @@ msgstr "正在删除…"
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Deny"
 msgstr "拒绝"
+
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "描述"
 
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
@@ -2518,6 +2549,7 @@ msgid "Export selection (.bramble)"
 msgstr "导出所选内容（.bramble）"
 
 #: packages/core/src/app/bulk-actions/export.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 msgid "Exporting…"
 msgstr "正在导出…"
@@ -2550,6 +2582,10 @@ msgstr "获取网站图标"
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Fetches the latest version number from bramble.sh"
 msgstr "从 bramble.sh 获取最新版本号"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Fetches the latest version number from GitHub"
+msgstr "从 GitHub 获取最新版本号"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
@@ -4674,6 +4710,7 @@ msgstr "点击字段后立即显示已保存的登录信息。"
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "已保存。{0} 只能通过创建别名来检查。"
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
@@ -5009,6 +5046,11 @@ msgstr "显示相同密码"
 msgid "Show the logins at risk"
 msgstr "显示有风险的登录信息"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Show the sync log"
+msgstr "显示同步日志"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown."
 msgstr "在自动填充下拉列表中显示此条目。"
@@ -5294,9 +5336,9 @@ msgstr "已同步"
 msgid "Synced · {0} devices"
 msgstr "已同步 · {0} 台设备"
 
+#. placeholder {0}: formatAgo(at)
 #. placeholder {0}: formatAgo(lastSynced)
 #. placeholder {0}: formatAgo(record.at)
-#. placeholder {0}: formatAgo(sync.at)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
@@ -5541,6 +5583,14 @@ msgstr "桌面应用的保险库有自己的电子邮件别名提供商，因此
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "保险库锁定期间，密钥会保留在内存中。重启后，请使用您的主密码。"
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "登录信息的名称"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "登录信息的名称可让地址在 Fastmail 中轻松找到。"
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The mailbox doesn't recognize this account number"
@@ -5581,6 +5631,10 @@ msgstr "PIN 不匹配。"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "The relay that introduces your devices. Any Nostr relay works."
 msgstr "用于让您的设备相互发现的中继。任何 Nostr 中继均可。"
+
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "The save dialog didn't open. Try again."
+msgstr "保存对话框未能打开。请重试。"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

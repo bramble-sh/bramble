@@ -1,9 +1,8 @@
 What's new in this release:
 
-- Bramble is now in Russian, Simplified Chinese, Arabic, Persian and Hebrew.
-- Setup can make your vault from another app's export, one vault for each vault in it.
-- Tap a detail in an item to copy it.
-- Firefox Beta fills your logins.
+- Cloud backups can run after each save, at most every 15 minutes.
+- Exports, backups and the emergency code open Android's save dialog, so you can pick any folder.
+- Saving a file over a longer one now replaces all of it.
 - Various fixes and UI improvements.
 
 No account needed, and anything that leaves your device is end-to-end encrypted.

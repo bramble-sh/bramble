@@ -155,6 +155,9 @@ desktop or command-line release. In order:
 1. A release logged its artifacts in the last half hour and has not published yet: the monitor
    waits 30 minutes and checks again, so this should clear on its own. A failed release that
    logged but never published leaves entries for good; say so publicly, naming the run.
+   Hash that run's own files, list them under
+   [Logged but never published](#logged-but-never-published), and add their checksums to
+   `NEVER_PUBLISHED` in `scripts/sigsum-monitor.ts`.
 2. Otherwise, assume the signing key has been used by someone other than the release workflow.
    Say so publicly, rotate it (above), and find out how.
 
@@ -171,3 +174,9 @@ Then wrap the private key with `age` to the release recipients, `gh secret set` 
 rate-limit key, plus its DNS record. The test fixture in
 `clients/desktop/src-tauri/fixtures/update-log/` shows the whole round trip against Sigsum's test
 log.
+
+## Logged but never published
+
+- **23 December 2026, command-line app 0.2.1:** a release failed after logging its three archives
+  ([run 51190326124](https://github.com/bramble-sh/bramble/actions/runs/51190326124)). Nobody
+  received them. The published 0.2.1 came from a later run.

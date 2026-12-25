@@ -22,7 +22,7 @@ const h = vi.hoisted(() => ({
 	selfUpdatable: true,
 	/** The Settings toggle. */
 	checkOnLaunch: true,
-	/** Requests to bramble.sh, which is what the toggle promises to stop. */
+	/** Requests for the update manifest, which is what the toggle promises to stop. */
 	checks: 0,
 	focused: true,
 	onFocus: undefined as ((event: { payload: boolean }) => void) | undefined,

@@ -49,7 +49,7 @@ describe("getStoredRelay", () => {
 	it("uses the hosted relay when the saved one is only spaces", async () => {
 		stubChrome({ "sync.relay": "   " });
 		const { getStoredRelay } = await loadConfig();
-		expect(await getStoredRelay()).toBe("wss://bramble-relay.flythenimbus.workers.dev");
+		expect(await getStoredRelay()).toBe("wss://relay.bramble.sh");
 	});
 });
 

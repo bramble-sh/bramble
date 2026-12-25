@@ -34,6 +34,14 @@ describe("extensionBrowserName", () => {
 		expect(await extensionBrowserName({}, {}, CHROME_UA)).toBe("Orion");
 	});
 
+	it("names Safari by its extension pages' scheme, though it has Orion's vendor", async () => {
+		const page = { vendor: "Apple Computer, Inc." };
+		const SAFARI_UA =
+			"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15";
+		expect(await extensionBrowserName({}, page, SAFARI_UA, "safari-web-extension:")).toBe("Safari");
+		expect(await extensionBrowserName({}, page, CHROME_UA, "chrome-extension:")).toBe("Orion");
+	});
+
 	it("reads Chromium browsers from the user agent, in a page or a service worker", async () => {
 		expect(await extensionBrowserName({}, CHROMIUM_PAGE, CHROME_UA)).toBe("Chrome");
 		expect(await extensionBrowserName({}, { ...CHROMIUM_PAGE, brave: {} }, CHROME_UA)).toBe(

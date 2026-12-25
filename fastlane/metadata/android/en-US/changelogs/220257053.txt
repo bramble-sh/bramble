@@ -1,0 +1,10 @@
+What's new in this release:
+
+- Import from NordPass, and import files of up to 200 MB.
+- Self-hosted servers can use a certificate authority you installed on your phone.
+- Fastmail can name each masked email after its login.
+- Tap the vault's sync line to open the sync log.
+- Fixed: one unreadable passkey no longer hides the others.
+- A smaller app, with security updates to its libraries.
+
+No account needed, and anything that leaves your device is end-to-end encrypted.

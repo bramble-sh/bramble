@@ -173,9 +173,9 @@ this started: team `BHGR3PP64J` had no macOS bundle IDs and no Developer ID prof
 Since then desktop Touch ID unlock (`8b135a8f`) made every signed release carry a restricted
 entitlement and embed the app profile below, so the app-side half of this is already in
 production. The signing identity comes
-from `APPLE_SIGNING_IDENTITY` in `.env.local`, against `Developer ID Application: Webvana Inc.
-(BHGR3PP64J)`, certificate `85Y6Y7ZV23`. All of the following was then created through the App
-Store Connect API and verified locally:
+from `APPLE_SIGNING_IDENTITY` in `.env.local`, against team `BHGR3PP64J`'s
+`Developer ID Application` identity, certificate `85Y6Y7ZV23`. All of the following was then
+created through the App Store Connect API and verified locally:
 
 | Thing | Identifier | ASC id |
 |---|---|---|

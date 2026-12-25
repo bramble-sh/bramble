@@ -3,7 +3,7 @@ import { type AddyFormat, createAddyClient } from "./addy";
 import { type CatchAllStyle, createCatchAllClient } from "./catchall";
 import type { AliasConfig } from "./config";
 import { createDuckDuckGoClient } from "./duckduckgo";
-import { createFastmailClient } from "./fastmail";
+import { createFastmailClient, type FastmailDescription } from "./fastmail";
 import { createRelayClient } from "./relay";
 import { createSimpleLoginClient, type SimpleLoginMode } from "./simplelogin";
 import type { AliasClient, AliasProviderId } from "./types";
@@ -101,8 +101,12 @@ export function createAliasClient(
 			// No options at all: the API takes no domain, no format, and no site.
 			return createDuckDuckGoClient({ baseUrl }, apiKey, transport);
 		case "fastmail":
-			// No options: Fastmail picks the address domain from the account's Masked Email setting.
-			return createFastmailClient({ baseUrl }, apiKey, transport);
+			// Fastmail picks the address domain from the account's Masked Email setting.
+			return createFastmailClient(
+				{ baseUrl, description: options.description as FastmailDescription | undefined },
+				apiKey,
+				transport,
+			);
 		case "relay":
 			return createRelayClient({ baseUrl }, apiKey, transport);
 		case "simplelogin":

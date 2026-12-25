@@ -3,7 +3,7 @@
 	"version": "0.0.0",
 	"private": true,
 	"license": "AGPL-3.0-only",
-	"author": "Webvana Inc.",
+	"author": "Bramble",
 	"description": "The Worker that answers bramble.sh: the app side's paths go to this repo's website, the rest to the marketing pages (docs/website-split.md). Deployed only by service-deploy.yml.",
 	"scripts": {
 		"test": "node --test src/*.test.ts"

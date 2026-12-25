@@ -107,8 +107,17 @@ function patchCapabilities(): void {
 function install(): void {
 	const creds = navigator.credentials;
 	if (!creds || typeof creds.create !== "function" || typeof creds.get !== "function") return;
-	const nativeCreate = creds.create.bind(creds);
-	const nativeGet = creds.get.bind(creds);
+	// On the prototype where there is one: WebKit can drop navigator.credentials' wrapper once no
+	// script holds it, and anything set on that object goes with it (docs/safari-port.md).
+	const target: Pick<CredentialsContainer, "create" | "get"> =
+		typeof CredentialsContainer === "function" && creds instanceof CredentialsContainer
+			? CredentialsContainer.prototype
+			: creds;
+	const { create: origCreate, get: origGet } = target;
+	const nativeCreate = (options?: CredentialCreationOptions) =>
+		origCreate.call(navigator.credentials, options);
+	const nativeGet = (options?: CredentialRequestOptions) =>
+		origGet.call(navigator.credentials, options);
 
 	const createOverride = async (
 		options?: CredentialCreationOptions,
@@ -159,12 +168,12 @@ function install(): void {
 	try {
 		// defineProperty (not assignment) so a wedged descriptor throws here and we degrade
 		// to the native behaviour rather than half-patching.
-		Object.defineProperty(creds, "create", {
+		Object.defineProperty(target, "create", {
 			configurable: true,
 			writable: true,
 			value: createOverride,
 		});
-		Object.defineProperty(creds, "get", {
+		Object.defineProperty(target, "get", {
 			configurable: true,
 			writable: true,
 			value: getOverride,

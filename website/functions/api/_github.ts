@@ -86,7 +86,7 @@ async function readReleases(env: Env): Promise<Snapshot> {
 
 	for (let page = 1; page <= 10; page++) {
 		const url = `https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`;
-		const response = await fetch(url, { headers });
+		const response = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) });
 		if (!response.ok) throw new Error(`github ${response.status}`);
 		const releases = (await response.json()) as Release[];
 

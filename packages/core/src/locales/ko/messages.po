@@ -1037,6 +1037,10 @@ msgstr "다른 항목이 이 비밀번호를 사용합니다."
 msgid "Another login uses this password"
 msgstr "다른 로그인이 이 비밀번호를 사용합니다"
 
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "Another save dialog was already open. Try again."
+msgstr "다른 저장 대화상자가 이미 열려 있었습니다. 다시 시도해 주세요."
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "API 키"
@@ -1150,6 +1154,19 @@ msgstr "macOS에 Bramble을 스크린샷과 화면 공유에서 제외하도록 
 #~ msgid "Asks once on the vault list."
 #~ msgstr "보관함 목록에서 한 번만 묻습니다."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "최대 15분마다"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "최대 15분마다. {keep, plural, other {최근 #개만 보관되므로 이전 백업이 더 빨리 삭제됩니다.}}"
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "At Risk"
 #~ msgstr "위험"
@@ -1245,6 +1262,10 @@ msgstr "뒤로"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "보관함으로 돌아가기"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "저장할 때마다 백업"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"
@@ -1718,8 +1739,12 @@ msgid "Checklist"
 msgstr "체크리스트"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Checks bramble.sh for a new version"
-msgstr "bramble.sh에서 새 버전 확인"
+#~ msgid "Checks bramble.sh for a new version"
+#~ msgstr "bramble.sh에서 새 버전 확인"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Checks GitHub for a new version"
+msgstr "GitHub에서 새 버전 확인"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -2280,6 +2305,7 @@ msgstr "키를 확인할 수 없습니다."
 msgid "Couldn't verify your key. Try again."
 msgstr "키를 확인할 수 없습니다. 다시 시도해 주세요."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "파일에 기록할 수 없습니다."
@@ -2490,6 +2516,11 @@ msgstr "삭제 중…"
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Deny"
 msgstr "거부"
+
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "설명"
 
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
@@ -2970,6 +3001,7 @@ msgid "Export selection (.bramble)"
 msgstr "선택 항목 내보내기(.bramble)"
 
 #: packages/core/src/app/bulk-actions/export.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 msgid "Exporting…"
 msgstr "내보내는 중…"
@@ -3006,6 +3038,10 @@ msgstr "bramble.sh에서 최신 버전 번호 가져오기"
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 #~ msgid "Fetches the latest version number from bramble.sh. Nothing from your vault is sent."
 #~ msgstr "bramble.sh에서 최신 버전 번호를 가져옵니다. 보관함의 내용은 전송되지 않습니다."
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Fetches the latest version number from GitHub"
+msgstr "GitHub에서 최신 버전 번호 가져오기"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
@@ -5536,6 +5572,7 @@ msgstr "Saved logins open as soon as you click into a field."
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "저장했습니다. {0}은(는) 별칭을 생성해야만 확인할 수 있습니다."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
@@ -5931,6 +5968,11 @@ msgstr "동일한 비밀번호 표시"
 msgid "Show the logins at risk"
 msgstr "위험한 로그인 보기"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Show the sync log"
+msgstr "동기화 로그 보기"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown."
 msgstr "자동 완성 드롭다운에 이 항목을 표시합니다."
@@ -6264,9 +6306,9 @@ msgstr "동기화됨"
 msgid "Synced · {0} devices"
 msgstr "동기화됨 · 기기 {0}대"
 
+#. placeholder {0}: formatAgo(at)
 #. placeholder {0}: formatAgo(lastSynced)
 #. placeholder {0}: formatAgo(record.at)
-#. placeholder {0}: formatAgo(sync.at)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
@@ -6575,6 +6617,14 @@ msgstr "데스크톱의 보관함에는 자체 이메일 별칭 제공자가 있
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "보관함이 잠겨 있는 동안 키는 메모리에 남아 있습니다. 다시 시작한 후에는 마스터 비밀번호를 사용하세요."
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "로그인 이름"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "로그인 이름은 Fastmail에서 주소를 쉽게 찾을 수 있게 합니다."
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The mailbox doesn't recognize this account number"
@@ -6623,6 +6673,10 @@ msgstr "기기를 서로 연결해 주는 릴레이입니다. 모든 Nostr 릴�
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "The relay that introduces your devices. Bramble's by default; any Nostr relay works."
 #~ msgstr "기기를 연결해 주는 릴레이입니다. 기본적으로 Bramble이 사용되며, 모든 Nostr 릴레이가 작동합니다."
+
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "The save dialog didn't open. Try again."
+msgstr "저장 대화상자가 열리지 않았습니다. 다시 시도해 주세요."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

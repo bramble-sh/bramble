@@ -1,0 +1,8 @@
+name,url,additional_urls,username,password,note,cardholdername,cardnumber,cvc,pin,expirydate,zipcode,folder,full_name,phone_number,email,address1,address2,city,country,state,type,custom_fields
+Work,,,,,,,,,,,,,,,,,,,,,folder,
+GitHub,https://github.com/login,"[""https://gist.github.com""]",amaowusu,123456,Work account,,,,,,,Work,,,,,,,,,password,"[{""label"":""Team"",""type"":""text"",""value"":""Core""},{""label"":""Recovery code"",""type"":""hidden"",""value"":""1111-2222""}]"
+Amazon,https://www.amazon.com,,ama.owusu@example.com,123456,,,,,,,,,,,,,,,,,password,
+Home Wi-Fi,,,,,"Network: Bramble
+Key: 123456",,,,,,,,,,,,,,,,note,
+Visa,,,,,,Ama Owusu,4111111111111111,123,4321,07/29,M5V 2T6,Work,,,,,,,,,credit_card,
+Home,,,,,,,,,,,M5V 2T6,,Ama Owusu,+1 416 555 0100,ama.owusu@example.com,1 Main Street,Unit 2,Toronto,Canada,Ontario,identity,

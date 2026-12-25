@@ -4,7 +4,7 @@
 #   docker run -p 7400:7400 bramble-relay          # ws://localhost:7400
 #   docker run -p 9000:9000 -e PORT=9000 bramble-relay
 # node:22-alpine, by digest so a rebuild gets the same base.
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
 
 ENV NODE_ENV=production
 WORKDIR /app
@@ -12,7 +12,9 @@ WORKDIR /app
 # Install the single dependency (ws) before copying the app, so it stays cached.
 # npm ci + the committed lockfile keep the image reproducible.
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# npm's logs and Node's compile cache would carry the build's time: gone, so the same commit
+# builds the same image.
+RUN npm ci --omit=dev && npm cache clean --force && rm -rf /root/.npm /tmp/node-compile-cache
 
 COPY LICENSE ./
 COPY --chown=node:node relay.mjs ./

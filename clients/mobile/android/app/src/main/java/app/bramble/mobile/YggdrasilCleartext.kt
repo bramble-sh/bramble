@@ -8,9 +8,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  * Cleartext (http://, ws://) is allowed to a Yggdrasil address only.
  *
  * A Yggdrasil address (200::/7) is derived from the node's key, so the overlay authenticates the
- * host and encrypts the link without TLS, the way a browser treats localhost. The manifest has to
- * allow cleartext for this to work at all, since a network security config cannot name an address
- * range; so this is where every other cleartext request is refused, with the code TLS policy would
+ * host and encrypts the link without TLS, the way a browser treats localhost. The network security
+ * config has to allow cleartext for this to work at all, since it cannot name an address range; so
+ * this is where every other cleartext request is refused, with the code TLS policy would
  * have given (`https_required`, TransportRefusal in core).
  */
 internal object YggdrasilCleartext {

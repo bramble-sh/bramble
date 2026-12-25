@@ -30,7 +30,7 @@ const answers = (overrides: Record<string, unknown> = {}): Record<string, unknow
 	"/actions/runs/1/jobs?per_page=100": {
 		jobs: [job("Rebuild android", "success", "2026-11-30T10:00:00Z")],
 	},
-	"/actions/workflows/service-watch.yml/runs?branch=main&status=completed&per_page=5": null,
+	"/actions/workflows/server-watch.yml/runs?branch=main&status=completed&per_page=5": null,
 	...overrides,
 });
 
@@ -67,7 +67,7 @@ describe("readChecks", () => {
 	it("stops reading runs once every check of a workflow is answered", async () => {
 		const { get, asked } = reader(
 			answers({
-				"/actions/workflows/service-watch.yml/runs?branch=main&status=completed&per_page=5": {
+				"/actions/workflows/server-watch.yml/runs?branch=main&status=completed&per_page=5": {
 					workflow_runs: [{ id: 9 }, { id: 8 }],
 				},
 				"/actions/runs/9/jobs?per_page=100": {

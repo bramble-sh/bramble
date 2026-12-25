@@ -68,7 +68,8 @@ describe("provider descriptors", () => {
 		expect(missingRequiredFields("duckduckgo", {})).toEqual([]);
 		expect(missingRequiredFields("relay", {})).toEqual([]);
 		// Fastmail's address domain is the account's own Masked Email setting; the API takes none.
-		expect(describeProvider("fastmail").fields).toEqual([]);
+		// The one optional choice is what goes in the description (#406).
+		expect(describeProvider("fastmail").fields.map((f) => f.key)).toEqual(["description"]);
 		expect(missingRequiredFields("fastmail", {})).toEqual([]);
 	});
 

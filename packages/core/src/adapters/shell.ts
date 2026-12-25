@@ -130,12 +130,16 @@ export interface ShellAdapter {
 	 * The bytes are the encrypted vault, so the file is safe at rest (still needs the master
 	 * password to open). A backup arrives as a body source, read on demand, since a vault with
 	 * attachments has no size limit: written a chunk at a time, never held whole.
+	 *
+	 * True once the file is saved or handed to the OS (a download, which can't say more), false if
+	 * the user cancelled the save dialog or the share sheet: a cancel must never read as a saved
+	 * file. Rejects only when the save itself failed.
 	 */
 	exportBytes?(
 		suggestedName: string,
 		bytes: Uint8Array | HttpBodySource,
 		mimeType: string,
-	): Promise<void>;
+	): Promise<boolean>;
 	/**
 	 * Origin (protocol + hostname[:port]) of the active tab, to pre-populate "Website URL".
 	 * Null for chrome://, about:, non-http(s) pages, or when the tab can't be read.

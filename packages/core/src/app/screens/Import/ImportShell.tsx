@@ -61,9 +61,10 @@ import { countLine } from "./util/count-line";
 import { kdbxErrorMessage } from "./util/kdbx-error";
 import { keptVaults, plannedVaults, splitEachVault } from "./util/source-vaults";
 
-// File-size ceiling for any import: above any realistic export, guards against
-// OOM from a hostile or corrupt file.
-const MAX_IMPORT_FILE_MB = 50;
+// File-size ceiling for any import, against OOM from a hostile or corrupt file. The same 200 MB
+// the zip importers and KeePass allow decompressed: a 1Password export with its documents ran
+// past 50 MB (#320). The whole file is held in memory a few times over until imports stream.
+const MAX_IMPORT_FILE_MB = 200;
 const MAX_IMPORT_FILE_BYTES = MAX_IMPORT_FILE_MB * 1024 * 1024;
 const ATTACHMENT_LIMIT_MB = Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024));
 

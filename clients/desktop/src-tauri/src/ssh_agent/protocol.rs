@@ -8,7 +8,7 @@
 use std::io::{self, Read, Write};
 
 use serde::Serialize;
-use ssh_encoding::{Decode, Encode};
+use ssh_encoding::{Decode, Decoder, Encode};
 
 /// Nothing a client sends comes near this; a larger frame is a bug or an attempt to exhaust
 /// memory.
@@ -69,7 +69,8 @@ pub fn read_request(r: &mut impl Read) -> io::Result<Option<Request>> {
     }
     let mut body = vec![0u8; len as usize];
     r.read_exact(&mut body)?;
-    let (kind, mut fields) = (body[0], &body[1..]);
+    let kind = body[0];
+    let mut fields = Decoder::from_bytes(&body[1..]).map_err(malformed)?;
     let request = match kind {
         REQUEST_IDENTITIES => Request::Identities,
         SIGN_REQUEST => Request::Sign {
@@ -123,10 +124,10 @@ pub fn write_reply(w: &mut impl Write, reply: &Reply) -> io::Result<()> {
 /// An SSHSIG request (`ssh-keygen -Y sign`, which git commit signing uses) carries its namespace;
 /// anything else is a sign-in's session data.
 pub fn purpose(data: &[u8]) -> Purpose {
-    let Some(mut rest) = data.strip_prefix(b"SSHSIG") else {
+    let Some(rest) = data.strip_prefix(b"SSHSIG") else {
         return Purpose::SignIn;
     };
-    match Vec::<u8>::decode(&mut rest) {
+    match Decoder::from_bytes(rest).and_then(|mut d| Vec::<u8>::decode(&mut d)) {
         Ok(ns) if ns == b"git" => Purpose::Git,
         _ => Purpose::Message,
     }

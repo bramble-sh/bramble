@@ -866,6 +866,10 @@ msgstr "פריט אחר משתמש בסיסמה הזו"
 msgid "Another login uses this password"
 msgstr "פרטי כניסה אחרים משתמשים בסיסמה הזו"
 
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "Another save dialog was already open. Try again."
+msgstr "חלון שמירה אחר כבר היה פתוח. יש לנסות שוב."
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "מפתח API"
@@ -955,6 +959,19 @@ msgstr "הצעה לשמור פרטי כניסה ש־Bramble עדיין לא שו
 msgid "Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it."
 msgstr "מבקש מ־macOS להשאיר את Bramble מחוץ לצילומי מסך ולשיתוף מסך. אפליקציות רבות מתעלמות מכך."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "כל 15 דקות לכל היותר"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "כל 15 דקות לכל היותר. {keep, plural, one {רק הגיבוי האחרון נשמר.} other {נשמרים רק # הגיבויים האחרונים, ולכן גיבויים ישנים יותר נמחקים מוקדם יותר.}}"
+
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Attach a file"
@@ -1034,6 +1051,10 @@ msgstr "חזרה"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "חזרה לכספת"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "גיבוי אחרי כל שמירה"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"
@@ -1426,8 +1447,12 @@ msgid "Checklist"
 msgstr "רשימת משימות"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Checks bramble.sh for a new version"
-msgstr "בדיקה ב־bramble.sh אם יש גרסה חדשה"
+#~ msgid "Checks bramble.sh for a new version"
+#~ msgstr "בדיקה ב־bramble.sh אם יש גרסה חדשה"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Checks GitHub for a new version"
+msgstr "בדיקה ב־GitHub אם יש גרסה חדשה"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -1922,6 +1947,7 @@ msgstr "לא ניתן היה לאמת את המפתח."
 msgid "Couldn't verify your key. Try again."
 msgstr "לא ניתן היה לאמת את המפתח. יש לנסות שוב."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "לא ניתן היה לכתוב את הקובץ."
@@ -2106,6 +2132,11 @@ msgstr "מתבצעת מחיקה…"
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Deny"
 msgstr "דחייה"
+
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "תיאור"
 
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
@@ -2518,6 +2549,7 @@ msgid "Export selection (.bramble)"
 msgstr "ייצוא הבחירה (.bramble)"
 
 #: packages/core/src/app/bulk-actions/export.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 msgid "Exporting…"
 msgstr "מתבצע ייצוא…"
@@ -2550,6 +2582,10 @@ msgstr "הבאת סמלי אתרים"
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Fetches the latest version number from bramble.sh"
 msgstr "הבאת מספר הגרסה העדכנית מ־bramble.sh"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Fetches the latest version number from GitHub"
+msgstr "הבאת מספר הגרסה העדכנית מ־GitHub"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
@@ -4674,6 +4710,7 @@ msgstr "פרטי הכניסה השמורים נפתחים מיד בלחיצה ע
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "נשמר. אפשר לבדוק את {0} רק על ידי יצירת כינוי."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
@@ -5009,6 +5046,11 @@ msgstr "הצגת אותה סיסמה"
 msgid "Show the logins at risk"
 msgstr "הצגת פרטי הכניסה שבסיכון"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Show the sync log"
+msgstr "הצגת יומן הסנכרון"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown."
 msgstr "הצגת הפריט הזה ברשימת המילוי האוטומטי."
@@ -5294,9 +5336,9 @@ msgstr "מסונכרן"
 msgid "Synced · {0} devices"
 msgstr "מסונכרן · {0} מכשירים"
 
+#. placeholder {0}: formatAgo(at)
 #. placeholder {0}: formatAgo(lastSynced)
 #. placeholder {0}: formatAgo(record.at)
-#. placeholder {0}: formatAgo(sync.at)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
@@ -5541,6 +5583,14 @@ msgstr "לכספת של שולחן העבודה יש ספק כינויי דוא�
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "המפתח נשאר בזיכרון כל עוד הכספת נעולה. לאחר הפעלה מחדש, יש להשתמש בסיסמה הראשית."
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "השם של פרטי הכניסה"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "השם של פרטי הכניסה מקל על מציאת הכתובת ב-Fastmail."
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The mailbox doesn't recognize this account number"
@@ -5581,6 +5631,10 @@ msgstr "קודי ה־PIN אינם תואמים."
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "The relay that introduces your devices. Any Nostr relay works."
 msgstr "שרת הממסר שמחבר בין המכשירים. כל שרת ממסר של Nostr מתאים."
+
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "The save dialog didn't open. Try again."
+msgstr "חלון השמירה לא נפתח. יש לנסות שוב."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

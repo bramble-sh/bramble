@@ -4,9 +4,10 @@ import type { CryptoAdapter, SavedKdbx, SaveKdbxInput } from "@core/adapters/cry
 import { buildCryptoAdapter } from "@core/index";
 import { base64ToBytes } from "@core/util/bytes";
 import { wellFormedJson } from "@core/util/well-formed";
-import { loadNativeCrypto, nativeFileCrypto, newKdbxFolder } from "../native-crypto";
+import { loadNativeCrypto, nativeFileCrypto } from "../native-crypto";
 import { loadWasm } from "../wasm-loader";
 import { blobDirFor } from "./blob-store";
+import { newExportFolder } from "./export-folder";
 import { pathFromUri } from "./paths";
 import { markLocked, markUnlocked, onExternalChange, onExternalLock } from "./vault-session";
 
@@ -25,8 +26,10 @@ const shared = buildCryptoAdapter(native ? loadNativeCrypto : loadWasm, {
 
 /**
  * A KeePass export written natively: each attachment opened from its blob file, the database
- * written to a cache folder the lock sweeps, and shared from there (see shell.ts). Neither the
- * database nor an attachment crosses the bridge.
+ * written to a cache folder of its own among the staged exports, and saved or shared from there
+ * (see shell.ts). Neither the database nor an attachment crosses the bridge. Not among the
+ * decrypted copies, which the lock sweeps: a lock can come while the save dialog is open, and
+ * would delete the file it is about to copy (see export-folder.ts).
  */
 async function saveKdbx(input: SaveKdbxInput): Promise<SavedKdbx> {
 	const blobs = blobDirFor(input.vaultId);
@@ -46,7 +49,7 @@ async function saveKdbx(input: SaveKdbxInput): Promise<SavedKdbx> {
 			name,
 		});
 	}
-	const folder = await newKdbxFolder();
+	const folder = await newExportFolder();
 	try {
 		const path = `${folder.path}/${input.name}`;
 		const { value: size } = await nativeFileCrypto.saveKdbx4({

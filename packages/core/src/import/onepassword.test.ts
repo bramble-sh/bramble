@@ -375,6 +375,45 @@ describe("parseOnePassword: identities", () => {
 		});
 	});
 
+	it("keeps every address, and fields with no id or another field's id", () => {
+		const home = {
+			street: "1 Main St",
+			city: "Toronto",
+			state: "ON",
+			zip: "M5V 1A1",
+			country: "ca",
+		};
+		const blank = { street: "", city: "", state: "", zip: "", country: "" };
+		const several = {
+			categoryUuid: "004",
+			overview: { title: "Ama" },
+			details: {
+				sections: [
+					{
+						fields: [
+							{ id: "address", title: "address", value: { address: home } },
+							{ id: "a2", title: "work", value: { address: { ...home, street: "2 King St" } } },
+							{ id: "a3", title: "cottage", value: { address: blank } },
+							{ id: "", title: "nickname", value: { string: "Ama O" } },
+							{ id: "code", title: "locker", value: { string: "12" } },
+							{ id: "code", title: "gate", value: { concealed: "34" } },
+						],
+					},
+				],
+			},
+		};
+		expect(parseOnePassword(pux(items(several)), { identities: true }).imported[0]).toMatchObject({
+			type: "identity",
+			address: { street: "1 Main St", city: "Toronto", country: "CA" },
+			customFields: [
+				{ key: "work", value: "2 King St, Toronto, ON, M5V 1A1, ca" },
+				{ key: "nickname", value: "Ama O" },
+				{ key: "locker", value: "12" },
+				{ key: "gate", value: "34", hidden: true },
+			],
+		});
+	});
+
 	it("writes dates as dates on any item, not as seconds", () => {
 		const licence = {
 			categoryUuid: "103",

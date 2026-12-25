@@ -85,6 +85,49 @@ describe("hosted mode", () => {
 		expect(publicSide.status).toBe(404);
 	});
 
+	it("takes each method's arguments only as the contract types them", async () => {
+		const { accountId } = (await call("open")).body.result as { accountId: string };
+		// A numeric op would be another op than the string billing keeps; "false" isn't false.
+		expect((await call("credit", [accountId, 30, 12345])).status).toBe(400);
+		expect((await call("credit", [accountId, "30", "sale:x"])).status).toBe(400);
+		expect((await call("freeze", [accountId, "false"])).status).toBe(400);
+		expect((await call("stats", [0])).status).toBe(400);
+		expect((await call("status")).status).toBe(400);
+		// What billing's client sends for list() with nothing: nulls.
+		const page = await call("list", [null, null]);
+		expect(page.status).toBe(200);
+		expect((page.body.result as { accounts: unknown[] }).accounts).toHaveLength(1);
+		expect((await call("list", [null, 0])).status).toBe(400);
+	});
+
+	it("wants the token as a bearer token, nothing else", async () => {
+		const res = await fetch(`${server.accountsUrl}/v1/accounts/open`, {
+			method: "POST",
+			headers: { "content-type": "application/json", authorization: TOKEN },
+			body: JSON.stringify({ args: [] }),
+		});
+		expect(res.status).toBe(401);
+	});
+
+	it("limits a request that names no address by its socket, not under one shared key", async () => {
+		const ask = (address?: string) =>
+			fetch(`${server.url.replace("localhost", "127.0.0.1")}/v1/accounts/status`, {
+				headers: {
+					[HEADERS.account]: "00000 00000 00000 00000 00000",
+					...(address ? { "x-forwarded-for": address } : {}),
+				},
+			});
+		// Sixty lookups a minute per address: the bare requests use up their socket's allowance,
+		// which is the socket's address's (as the proxy would have named it), and one from
+		// somewhere else still gets its own.
+		let last = 0;
+		for (let i = 0; i < 61; i++) last = (await ask()).status;
+		expect(last).toBe(429);
+		const asSocket = [(await ask("127.0.0.1")).status, (await ask("::ffff:127.0.0.1")).status];
+		expect(asSocket).toContain(429);
+		expect((await ask("203.0.113.9")).status).not.toBe(429);
+	});
+
 	it("an error crosses as its message alone, never the query and its values", async () => {
 		const res = await call("credit", ["no-such-account", 30, "sale:x"]);
 		expect(res.status).toBe(500);

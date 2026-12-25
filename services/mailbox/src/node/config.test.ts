@@ -5,12 +5,13 @@ import { describe, expect, it } from "vitest";
 import { ConfigError, parseConfig } from "./config.ts";
 
 describe("parseConfig", () => {
-	it("defaults to port 7401, ./data, 365 days, no token and no quota", () => {
+	it("defaults to port 7401, ./data, 365 days, no token, not frozen and no quota", () => {
 		expect(parseConfig({})).toEqual({
 			port: 7401,
 			dataDir: "./data",
 			token: null,
 			retentionMaxDays: 365,
+			frozen: false,
 			quotaBytes: null,
 			hosted: null,
 		});
@@ -23,6 +24,7 @@ describe("parseConfig", () => {
 				DATA_DIR: "/var/lib/mailbox",
 				MAILBOX_TOKEN: "a-private-token-0123",
 				RETENTION_MAX_DAYS: "30",
+				FROZEN: "1",
 				QUOTA_BYTES: "1073741824",
 			}),
 		).toEqual({
@@ -30,9 +32,14 @@ describe("parseConfig", () => {
 			dataDir: "/var/lib/mailbox",
 			token: "a-private-token-0123",
 			retentionMaxDays: 30,
+			frozen: true,
 			quotaBytes: 1073741824,
 			hosted: null,
 		});
+	});
+
+	it("takes FROZEN as 0 or 1 only", () => {
+		expect(() => parseConfig({ FROZEN: "yes" })).toThrow(ConfigError);
 	});
 
 	it("treats an empty variable as unset", () => {
@@ -128,10 +135,24 @@ describe("hosted mode", () => {
 			accountKey: KEY,
 			accountsToken: TOKEN,
 			accountsPort: 7402,
+			accountsHost: undefined,
 			quotaBytes: 1_000_000_000,
 			maxMailboxes: 20,
 			addressHeader: "x-forwarded-for",
 		});
+	});
+
+	it("takes no mailbox token, and an accounts port of its own", () => {
+		expect(() =>
+			parseConfig({ ACCOUNT_KEY: KEY, ACCOUNTS_TOKEN: TOKEN, MAILBOX_TOKEN: "m".repeat(20) }),
+		).toThrow(/Hosted mode takes no MAILBOX_TOKEN/);
+		expect(() =>
+			parseConfig({ ACCOUNT_KEY: KEY, ACCOUNTS_TOKEN: TOKEN, PORT: "7401", ACCOUNTS_PORT: "7401" }),
+		).toThrow(/ACCOUNTS_PORT/);
+		expect(
+			parseConfig({ ACCOUNT_KEY: KEY, ACCOUNTS_TOKEN: TOKEN, ACCOUNTS_HOST: "172.31.0.10" }).hosted
+				?.accountsHost,
+		).toBe("172.31.0.10");
 	});
 
 	it("needs both, and names what's missing", () => {

@@ -17,7 +17,7 @@ The recipe is [`fdroid/app.bramble.mobile.yml`](fdroid/app.bramble.mobile.yml). 
 
 - **The build reproduces.** Android releases build on CI as x86_64 Linux and are checked daily
   against a rebuild ([reproducible-builds.md](reproducible-builds.md)). The recipe installs the
-  same pinned tools as `docker/reproducible-android.sh`: Rust 1.95.0, cargo-ndk 4.1.2, wasm-pack
+  same pinned tools as `docker/reproducible-android.sh`: Rust 1.100.1, cargo-ndk 4.1.2, wasm-pack
   0.13.1, NDK 27.3.13750724, Node 24. A bump to any of them in `android-release.yml` goes in the
   recipe too. So does pnpm: the recipe installs the version `packageManager` names at the built
   commit (10.33.0 for 0.40.0, 12.29.0 for later releases).
@@ -41,7 +41,18 @@ The recipe is [`fdroid/app.bramble.mobile.yml`](fdroid/app.bramble.mobile.yml). 
   so a rebuild of a tag carries the same number.
 - **The store listing is in the repo.** fdroidserver reads `fastlane/metadata/android/<locale>/`
   at the repo root only, so it must stay there. Each release writes its notes to
-  `changelogs/<versionCode>.txt`.
+  `changelogs/<versionCode>.txt`. F-Droid shows only the first 500 characters and reports longer
+  notes, so `pnpm release android` refuses them.
+- **The same native libraries for every ABI.** JNA's AAR carries `libjnidispatch.so` for seven
+  ABIs, and `vault_crypto` is built for four. F-Droid reports an APK whose ABIs hold different
+  libraries, so `build.gradle` keeps only the four in `abiFilters`. A new ABI goes in both
+  `scripts/build-crypto-ffi.sh` and that list. 0.42.0 is the first release with the filter.
+- **R8 shrinks the release build but renames nothing.** F-Droid asked for R8, for the size, so
+  `build.gradle` sets `minifyEnabled` and `shrinkResources`, and `proguard-rules.pro` has
+  `-dontobfuscate` and keeps JNA and the uniffi bindings whole: JNA binds the Rust functions and
+  reads its structures by name. A new library that finds code by name needs a keep rule there. It
+  took the 0.42.0 tree's APK from 17.7 to 15.0 MB (`classes.dex` from 9.9 to 2.0 MB unpacked), and
+  two builds of the same tree came out byte-identical.
 - **No update card.** An install from F-Droid or Obtainium makes no update check and shows no card
   ([mobile-update-notice.md](mobile-update-notice.md)).
 
@@ -69,12 +80,16 @@ path must cover at least one file the scanner flags when it runs, or the scan fa
   entry-icons sources (`notion.so.png` reads as a shared library). They're deleted before `build`
   runs, so the build mustn't read them. A new binary fixture anywhere in the repo, or a file whose
   name contains `.so.`, `.jar` or `.apk`, needs adding here.
+- `scandelete: clients/desktop/vendor`: the scanner fails a `Cargo.toml` or `package.json` with no
+  lockfile in its own folder or any folder above it. The desktop app's patched `authenticator`
+  crate is locked by `clients/desktop/src-tauri/Cargo.lock`, a sibling folder, which the scanner
+  doesn't look in. A new crate or npm package outside a locked folder needs adding here too.
 
 ## Submitting
 
 The first merge request, [!43708](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/43708), was
 closed on 2026-08-11, reopened on 2026-12-15 with the recipe for 0.40.0, and moved to 0.41.0 on
-2026-12-18. To send a new recipe:
+2026-12-18 and to 0.42.0 on 2026-12-19. To send a new recipe:
 
 1. Cut an Android release. 0.40.0 was the first with `--alignment-preserved` signing and the JSON
    Capacitor config.
@@ -85,6 +100,9 @@ closed on 2026-08-11, reopened on 2026-12-15 with the recipe for 0.40.0, and mov
    nothing), commit, push to `app.bramble.mobile`.
 4. Open or update the merge request. Its `fdroid build` job builds the tag and compares it with
    the GitHub APK. A green pipeline that produced no APK means the build was skipped.
+5. Read the merge request's **Reports** tab as well. `check_apk` and `check_source_code` pass even
+   with findings, and list them only there; reviewers ask for them to be fixed. On 0.41.0 they
+   were the extra ABIs, the notes length and R8.
 
 After it's merged, F-Droid finds each new `<version>-android` tag by itself (`UpdateCheckMode:
 Tags`) and reads the version from `build.gradle`, copying the last build entry. A release that
@@ -95,7 +113,7 @@ entry instead.
 
 `docker/fdroid-build.sh` replays fdroiddata's `fdroid build` CI job: F-Droid's buildserver image,
 the fdroidserver commit that job pins, the scanner, and the comparison with the GitHub APK. It needs
-Docker and about 12 GB, and takes about an hour under emulation on Apple silicon.
+Docker and about 12 GB, and takes 20 minutes to an hour under emulation on Apple silicon.
 
 ```sh
 cd <roomy directory>
@@ -109,7 +127,7 @@ docker run --rm --platform linux/amd64 -v "$PWD":/work \
   bash /work/fdroid-build.sh app.bramble.mobile:<versionCode>
 ```
 
-F-Droid's unsigned APK lands in `fdroiddata/tmp/`. With `binary:` in the recipe, the build itself
+F-Droid's unsigned APK lands in `fdroiddata/tmp/`. With `Binaries:` in the recipe, the build itself
 compares it with the release and fails with "compared built binary to supplied reference binary but
 failed" when they differ.
 
@@ -119,8 +137,13 @@ successfully" with our signer. Checked again 2026-12-16 after moving the build f
 `build`, and again after deleting `node_modules` binaries and building wasm-bindgen from source,
 with the same result. Checked 2026-12-18 on 0.41.0, the first release built with
 `scripts/install-wasm-bindgen.sh` and pnpm 12: the scan passed, and its build matched the release
-with our signer. Before that, 0.39.1 matched byte for byte only once padded the way `apksigner`
-padded it.
+with our signer. Checked 2026-12-19 on 0.42.0, the first release with `abiFilters`: the same 45
+scanner removals, and its build matched the release with our signer, in 18 minutes from an
+empty cache. Checked 2026-12-22 on 0.42.1: one more removal, its new import fixture, and a match
+in 14 minutes with the tools cached. Checked 2026-12-24 on 0.42.2, the first release with R8 and
+Rust 1.100.1: the scan failed on the desktop app's vendored crate until the recipe deleted it, and
+then the build matched the release with our signer, in 19 minutes with no Rust tools cached.
+Before that, 0.39.1 matched byte for byte only once padded the way `apksigner` padded it.
 
 The replay keeps `home-vagrant/` between runs for its caches, so `cargo install` skips a tool
 already there ("Ignored package ... is already installed"). After changing how the recipe builds a

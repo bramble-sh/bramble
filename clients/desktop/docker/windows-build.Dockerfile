@@ -50,6 +50,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN printf '#!/bin/sh\nexec /usr/bin/makensis "-XSetDateSave off" "$@"\n' > /usr/local/bin/makensis \
     && chmod +x /usr/local/bin/makensis
 
+# Tauri packs the NSIS plugins from here, on Linux whatever NSIS_PATH says. windows-build.sh, which
+# isn't root, puts their signed copies in.
+RUN chmod -R a+rwX /usr/share/nsis/Plugins
+
 ARG NODE_VERSION=24.21.0
 ARG NODE_SHA256=6ad1325edbdb5649c379b75a237147a666c95d4f9ae8d340fef2d1575d289ad2
 # Node 24 ships a corepack too old for pnpm 12.
@@ -66,7 +70,7 @@ ENV RUSTUP_HOME=/opt/rustup \
     CARGO_HOME=/opt/cargo \
     PATH=/opt/cargo/bin:/usr/local/bin:$PATH
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-      | sh -s -- -y --no-modify-path --default-toolchain 1.95.0 --profile minimal \
+      | sh -s -- -y --no-modify-path --default-toolchain 1.100.1 --profile minimal \
     && rustup target add x86_64-pc-windows-msvc \
     && cargo install --locked cargo-xwin --version 0.23.1 \
     && rm -rf /opt/cargo/registry \

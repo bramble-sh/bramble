@@ -9,31 +9,25 @@ import { formatPostDate } from "@site/post-date";
 import source from "./privacy.astro?raw";
 
 const CLOUDFLARE = "https://www.cloudflare.com/privacypolicy/";
+const NETCUP = "https://www.netcup.com/en/contact/data-privacy";
 
 // The services Bramble runs on or pays through. Change these with the sections below.
 const vendors = [
 	{
-		name: "Cloudflare",
+		name: "netcup",
 		use: resolveGates(
-			`Hosting bramble.sh, the iPhone app's update check, and the APT repository`,
+			`Our server in Germany: bramble.sh, the iPhone app's update check, the APT repository, the mailbox and its billing, and the sync relays`,
 			gateStatus,
 		),
 		limits:
-			"It sees your network address, as any host does. The site has no analytics or tracking scripts, and sets no cookies of its own.",
-		policy: CLOUDFLARE,
+			"It sees your network address, as any host does. No analytics, no tracking scripts, no cookies of our own. The mailbox and relays carry only end-to-end encrypted data. We keep no request logs. To ration TURN, the relay counts requests per address in memory, a minute at a time, never written down.",
+		policy: NETCUP,
 	},
 	{
 		name: "Cloudflare",
-		use: "Sync: the relay that helps your devices find each other, and the TURN relay for when they can't connect directly",
+		use: "bramble.sh's DNS, the relay address older app versions use, and our server's nightly backups",
 		limits:
-			"Both carry only data encrypted end to end, which they can't read. To ration TURN, the relay keeps a salted hash of the address that asked, never the address, for a day at most. You can swap both for your own.",
-		policy: CLOUDFLARE,
-	},
-	{
-		name: "Cloudflare",
-		use: "Bramble's mailbox, and billing for it",
-		limits:
-			"The mailbox holds only encrypted changes, deleted once delivered. It and the payment records are stored in Cloudflare's EU jurisdiction. An account is a number, with no email or name. No request logs, and rate limits use keyed hashes, never addresses. Or run your own mailbox, and none of this involves us.",
+			"Those older apps reach our relay through it, so it sees their network address. The backups are encrypted on our server before they're sent, with a key Cloudflare never has, and kept for 14 days.",
 		policy: CLOUDFLARE,
 	},
 	{
@@ -45,10 +39,10 @@ const vendors = [
 	},
 	{
 		name: "netcup",
-		use: "The server in Germany that runs our support desk, where emails to support@bramble.sh are answered",
+		use: "The server in Austria that runs our support desk, where emails to support@bramble.sh are answered",
 		limits:
 			"Only we can sign in to it. It holds your messages and email address, and nothing from your vault or your account number.",
-		policy: "https://www.netcup.com/en/contact/data-privacy",
+		policy: NETCUP,
 	},
 	{
 		name: "GitHub",
@@ -124,7 +118,7 @@ const description = resolveGates(
 	gateStatus,
 );
 // The policy changes when a release switches text that waits for it, so the date moves then.
-const POSTED = new Date("2026-12-22T00:00:00Z");
+const POSTED = new Date("2026-12-24T00:00:00Z");
 const switched = changedOn(source, gateStatus, "privacy.astro");
 const effective = switched && switched > POSTED ? switched : POSTED;
 ---
@@ -296,7 +290,7 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			<strong>What is sent.</strong> An ordinary web request for that file, the same for everyone.
 			Nothing from your vault, your settings, or your device is included. Like any web request it
 			shows your IP address to the server: GitHub for the desktop, Android and command-line apps, and bramble.sh
-			(hosted by Cloudflare) for the iPhone app. Older versions of the desktop and Android apps
+			(our own server) for the iPhone app. Older versions of the desktop and Android apps
 			still check bramble.sh.
 		</li>
 		<li>
@@ -368,7 +362,7 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		<li>
 			<strong>When a direct connection is not possible, it is relayed.</strong> Two devices on
 			different networks (a phone on mobile data and a laptop at home, say) often cannot reach each
-			other directly. Then the connection runs through a TURN relay server, Cloudflare's by default,
+			other directly. Then the connection runs through a TURN relay server, ours by default,
 			which the signaling relay arranges. The relayed traffic is the same end-to-end encrypted
 			connection, which the TURN server cannot read; it sees your network addresses and how much data
 			passes. File attachments can travel this way too, still encrypted, so for those it learns about
@@ -411,11 +405,12 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		<li>
 			<strong>Delivered means deleted.</strong> A change is deleted as soon as every device it was
 			meant for has collected it, and after 365 days at the most. A mailbox none of whose devices
-			has checked in for 365 days is deleted with everything in it.
+			has checked in for 365 days is deleted with everything in it. Our encrypted backups keep it
+			for 14 days at most.
 		</li>
 		<li>
-			<strong>Where it runs.</strong> On Cloudflare Workers, with its data stored in Cloudflare's EU
-			jurisdiction. Cloudflare sees the network address each request comes from, as any host does.
+			<strong>Where it runs.</strong> On our own server in Germany, rented from netcup. It sees the
+			network address each request comes from, as any host does.
 			Bramble keeps no request logs: when something fails, it records the error, never the request,
 			a network address, or an account.
 		</li>
@@ -442,8 +437,8 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			appears in a web address a server sees, or in a cookie.
 		</li>
 		<li>
-			<strong>No CAPTCHA.</strong> Opening an account or starting a payment asks your browser to
-			solve a small puzzle, so no third party is involved. To limit abuse, those requests are also
+			<strong>No CAPTCHA.</strong> Opening an account, starting a payment, seeing a Monero price or
+			redeeming a code asks your browser to solve a small puzzle, so no third party is involved. To limit abuse, those requests are also
 			rate-limited using a hash of your network address keyed with a secret and the day; neither
 			the address nor the hash is stored.
 		</li>
@@ -461,8 +456,9 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			Stripe, for the tax. The Monero price comes from Kraken's public rate, which Bramble fetches
 			itself, so Kraken never sees you. After paying, you email support@bramble.sh the transaction
 			ID, and we send you a code to enter on the account page. Your account number is never asked
-			for. Billing keeps only scrambled forms of the code and transaction ID, plus the sale's date,
-			amount, tax and country. Your email stays in our support inbox, so a throwaway address is
+			for. For 120 days after you enter the code, our records can link your email, the transaction
+			ID and your account; after that, billing keeps only a scrambled transaction ID, so it can't
+			pay twice. Your email stays in our support inbox, so a throwaway address is
 			fine. Monero payments can't be refunded.
 		</li>
 		<li>
@@ -473,7 +469,7 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			These are deleted after 120 days, after which nothing on our side connects a payment to an
 			account. For our accounts and tax returns, Bramble keeps a record of each sale, refund, and
 			lost dispute with its date, country, currency, amount, tax, and how it was paid, and no
-			account. These records are stored, like the mailbox's, in Cloudflare's EU jurisdiction. A
+			account. These records are stored, like the mailbox's, on our server in Germany. A
 			Monero sale's code is kept, scrambled, until 120 days after it's entered.
 		</li>
 		<li>
@@ -789,17 +785,18 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		<li>
 			<strong>Donations.</strong> On the donate page you can give by card through Stripe, once or
 			monthly, or in Monero, sent to the address on the page. A donation
-			needs no account and is never linked to a vault or a mailbox account. Choosing how to give asks
-			billing.bramble.sh for a small puzzle your browser solves, to keep bots out, rate-limited as
-			the mailbox's billing is, with no network address stored. A card donation stays at Stripe,
+			needs no account and is never linked to a vault or a mailbox account. Choosing a card asks
+			billing.bramble.sh for a small puzzle your browser solves; choosing Monero asks it for today's
+			rate. Neither stores your network address. A card donation stays at Stripe,
 			with your email if you give one: for the receipt, and for a monthly donation the link to
 			change the card or stop it. A Monero donation reaches our wallet with no name, email, or
-			address, and Monero hides it from everyone else. For our accounts, Bramble keeps each donation's date, amount,
-			and currency, and nothing about who gave it.
+			address, and Monero hides it from everyone else. For our accounts, Bramble keeps each card
+			donation's date, amount and currency, and nothing about who gave it; a Monero gift isn't
+			recorded at all.
 		</li>
 		<li>
-			<strong>Hosting.</strong> Cloudflare serves the site. Like any host, it sees your network
-			address, and it keeps the standard traffic statistics it keeps for every site it serves.
+			<strong>Hosting.</strong> Our own server serves the site. It sees your network address, as any
+			host does, and keeps no log of it.
 		</li>
 		<li>
 			<strong>The newsletter.</strong> If you subscribe, your email address goes to

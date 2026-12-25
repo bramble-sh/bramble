@@ -1,8 +1,10 @@
 /** @vitest-environment happy-dom */
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { runBackup } from "../backup";
 import { backupFingerprint, openBackup, restoreAttachments } from "../backup/archive";
 import { type BackupTargetConfig, backupTargetsKeyFor, sealedSecrets } from "../backup/config";
+import { savedAtKeyFor } from "../backup/on-save";
 import type { Platform } from "../context/PlatformContext";
 import { memoryBlobStore, sha256Hex } from "../test/memory-blob-store";
 import { fileRecord, fill, testVaultBytes } from "../test/vault-fixtures";
@@ -130,4 +132,35 @@ it("hands the run the target's snapshot record and keeps the one it returns", as
 	expect(handed[0]).toMatchObject({ snapshots: ["bramble/old"], olderSnapshots: [] });
 	const saved = (store.get(backupTargetsKeyFor(VAULT)) as BackupTargetConfig[])[0];
 	expect(saved).toMatchObject({ snapshots: ["bramble/new", "bramble/old"], olderSnapshots: [] });
+});
+
+// Dated from before the vault was read, so a save made during the upload is newer than it and
+// still goes up.
+it("dates a manual backup from its start", async () => {
+	const { platform, store } = await makePlatform();
+	const hook = mountBackup(platform);
+	await act(async () => {});
+	const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+	vi.mocked(runBackup).mockImplementationOnce(async () => {
+		clock.mockReturnValue(9000);
+		return { key: "k", hash: "h", uploaded: 1, prunedKeys: [], record: {} };
+	});
+	await act(async () => {
+		await hook.current?.backupNow();
+	});
+	clock.mockRestore();
+	const saved = (store.get(backupTargetsKeyFor(VAULT)) as BackupTargetConfig[])[0];
+	expect(saved?.lastBackupAt).toBe(1000);
+});
+
+it("turning on backups after a save counts as one", async () => {
+	const { platform, store } = await makePlatform();
+	const hook = mountBackup(platform);
+	await act(async () => {});
+	await act(async () => {
+		await hook.current?.setOnSave("t1", true);
+	});
+	const saved = (store.get(backupTargetsKeyFor(VAULT)) as BackupTargetConfig[])[0];
+	expect(saved).toMatchObject({ onSave: true, frequency: "daily" });
+	expect(store.get(savedAtKeyFor(VAULT))).toBeTypeOf("number");
 });

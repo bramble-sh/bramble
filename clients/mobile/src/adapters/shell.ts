@@ -1,5 +1,5 @@
 import { App } from "@capacitor/app";
-import { SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import type { OptionsScreen, ShellAdapter } from "@core/index";
@@ -37,6 +37,8 @@ import {
 	syncDevicePublicKey,
 	syncSigningPublicKey,
 } from "../sync/sync-manager";
+import { newExportFolder } from "./export-folder";
+import { FileSaver } from "./file-saver";
 import { uriFromPath } from "./paths";
 import { spoolToCache } from "./spool";
 import { mobileStorage } from "./storage";
@@ -52,6 +54,39 @@ export function registerOpenSetup(fn: OpenSetupHandler): () => void {
 	return () => {
 		if (openSetupHandler === fn) openSetupHandler = null;
 	};
+}
+
+/** Offer a file on the share sheet. True once the user picked where it goes, false if they
+ * dismissed it: that rejects, and is a normal cancel, not a failure. */
+async function shareFile(title: string, uri: string): Promise<boolean> {
+	try {
+		// `files` (not `url`) is the cross-platform file-share path: on Android it routes the
+		// file:// URI through a FileProvider (a raw file:// url would throw FileUriExposedException).
+		await Share.share({ title, files: [uri] });
+		return true;
+	} catch (e) {
+		if (/cancel/i.test(String((e as Error)?.message))) return false;
+		throw e;
+	}
+}
+
+/** Save a file on disk where the user picks, in Android's system save dialog (./file-saver).
+ * True once the copy there is whole, false if they backed out; a failed copy rejects, and so
+ * does a dialog that couldn't open, saying why. */
+async function saveFile(path: string, name: string, mime: string): Promise<boolean> {
+	const { saved } = await FileSaver.saveAs({ srcPath: path, name, mime });
+	return saved;
+}
+
+/** Hand a file on disk to the OS, to save where the user picks. Both the dialog and the sheet
+ * background the app, which would trip "Immediate" auto-lock, so the file-pick grace is armed
+ * first (see ../auto-lock.ts). */
+async function handOff(path: string, name: string, mime: string): Promise<boolean> {
+	armFilePickGrace();
+	// Per call: getPlatform() answers "web" until the bridge is injected (see biometric.ts).
+	return Capacitor.getPlatform() === "android"
+		? saveFile(path, name, mime)
+		: shareFile(name, uriFromPath(path));
 }
 
 // Mobile is a single-window app: the pop-out / detached-window machinery and the
@@ -142,41 +177,37 @@ export const mobileShell: ShellAdapter = {
 		};
 	},
 
-	// Save bytes the user keeps (recovery code, encrypted vault export) via the native share
-	// sheet, so "Save to Files", Mail, etc. are offered - WKWebView has no <a download> or
-	// navigator.share. Stage the file in the cache dir, hand its URL to the share sheet, then
-	// clean up. A KeePass export the native core already wrote is shared from where it is, and
-	// its owner deletes it. The sheet backgrounds the app, which would trip "Immediate"
-	// auto-lock, so arm the file-pick grace first (see ./auto-lock.ts).
-	async exportBytes(suggestedName, bytes, _mimeType) {
+	// Save a file the user keeps (the emergency code, a backup, a KeePass or selection export).
+	// Neither webview saves a download (WKWebView has no <a download> or navigator.share), so
+	// stage the file in the cache dir and hand it to the OS from there. Android gets its system
+	// save dialog, since its share sheet has no reliable "save to device" target (#217); the
+	// dialog copies the file natively, so a large backup never comes back over the bridge. iOS
+	// gets the share sheet, whose Save to Files sits beside Mail and the rest. A KeePass export
+	// the native core already wrote goes from where it is, and its owner deletes it. Anything
+	// else is staged in a folder of its own (./export-folder), deleted once the save or share
+	// resolves, however it went. The dialog resolves only once its copy is whole, which for a
+	// large backup is well after it has closed, with the app usable again: a second export
+	// staged at the same path would cut that copy short, and this one's cleanup would delete the
+	// second's file.
+	async exportBytes(suggestedName, bytes, mimeType) {
 		const written = bytes instanceof Uint8Array ? undefined : bytes.path;
-		if (bytes instanceof Uint8Array) {
-			await Filesystem.writeFile({
-				path: suggestedName,
-				data: bytesToBase64(bytes),
-				directory: Directory.Cache,
-			});
-		} else if (!written) {
-			// A backup of any size is written a chunk at a time.
-			await spoolToCache(suggestedName, bytes);
-		}
-		const uri = written
-			? uriFromPath(written)
-			: (await Filesystem.getUri({ path: suggestedName, directory: Directory.Cache })).uri;
-		armFilePickGrace();
+		if (written) return handOff(written, suggestedName, mimeType);
+		const folder = await newExportFolder();
 		try {
-			// `files` (not `url`) is the cross-platform file-share path: on Android it routes the
-			// file:// URI through a FileProvider (a raw file:// url would throw FileUriExposedException).
-			await Share.share({ title: suggestedName, files: [uri] });
-		} catch (e) {
-			// Dismissing the share sheet rejects; that's a normal cancel, not a failure.
-			if (!/cancel/i.test(String((e as Error)?.message))) throw e;
-		} finally {
-			if (!written) {
-				await Filesystem.deleteFile({ path: suggestedName, directory: Directory.Cache }).catch(
-					() => {},
-				);
+			const staged = `${folder.folder}/${suggestedName}`;
+			if (bytes instanceof Uint8Array) {
+				await Filesystem.writeFile({
+					path: staged,
+					data: bytesToBase64(bytes),
+					directory: Directory.Cache,
+				});
+			} else {
+				// A backup of any size is written a chunk at a time.
+				await spoolToCache(staged, bytes);
 			}
+			return await handOff(`${folder.path}/${suggestedName}`, suggestedName, mimeType);
+		} finally {
+			await folder.release();
 		}
 	},
 

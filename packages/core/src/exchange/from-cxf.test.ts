@@ -467,10 +467,97 @@ describe("parseCxf: identities", () => {
 		]);
 	});
 
+	/** The first entry, with the identities flag on. */
+	const on = async (...credentials: unknown[]) => ({
+		entry: (await parseCxf(payload(...credentials), { ...testParserContext, identities: true }))
+			.imported[0],
+	});
+
+	it("stay details of an entry that signs in, pays or connects, which keeps its credential", async () => {
+		const card = {
+			type: "credit-card",
+			number: { fieldType: "concealed-string", value: "4111111111111111" },
+		};
+		const ssh = { type: "ssh-key", keyType: "ssh-ed25519", privateKey: "AAAA" };
+		for (const [credential, kept] of [
+			[basicAuth, { type: "login", password: basicAuth.password.value }],
+			[card, { type: "card", number: "4111111111111111" }],
+			[ssh, { type: "ssh-key" }],
+		] as const) {
+			for (const read of [on, first]) {
+				const { entry } = await read(personName, address, credential);
+				expect(entry).toMatchObject(kept);
+				expect(entry?.customFields).toContainEqual({ key: "Last name", value: "Lovelace" });
+				expect(entry?.customFields).toContainEqual({ key: "City", value: "London" });
+			}
+		}
+	});
+
+	it("keep a second name or address as custom fields", async () => {
+		const { entry } = await on(
+			personName,
+			address,
+			{ ...personName, surname: { fieldType: "string", value: "Byron" } },
+			{ ...address, city: { fieldType: "string", value: "Ockham" } },
+		);
+		expect(entry).toMatchObject({
+			type: "identity",
+			person: { last: "de Lovelace" },
+			address: { city: "London" },
+		});
+		expect(entry?.customFields).toContainEqual({ key: "Last name", value: "Byron" });
+		expect(entry?.customFields).toContainEqual({ key: "City", value: "Ockham" });
+	});
+
+	it("take no country, email, company or birthday from another record on the item", async () => {
+		const { country: _, ...noCountry } = address;
+		const text = (value: string) => ({ fieldType: "string", value });
+		const accra = { type: "address", city: text("Accra"), country: text("GH") };
+		const licence = { type: "drivers-license", country: text("GH") };
+		for (const other of [accra, licence]) {
+			const { entry } = await on(personName, noCountry, other);
+			expect(entry).toMatchObject({ type: "identity", address: { city: "London" } });
+			expect(entry).not.toHaveProperty("address.country");
+			expect(entry?.customFields).toContainEqual({ key: "Country", value: "GH" });
+		}
+
+		const gym = {
+			type: "gym-card",
+			email: text("desk@gym.example"),
+			company: text("Gym"),
+			birthday: text("1990-01-02"),
+			country: text("GH"),
+		};
+		const { entry } = await on(personName, gym);
+		for (const part of ["address", "email", "company", "birthday"]) {
+			expect(entry).not.toHaveProperty(part);
+		}
+		for (const key of ["email", "company", "birthday", "country"] as const) {
+			expect(entry?.customFields).toContainEqual({ key, value: gym[key].value });
+		}
+	});
+
+	it("take a country with no code from the item's own custom fields, past another record's", async () => {
+		const { country: _, ...noCountry } = address;
+		const { entry } = await on(
+			personName,
+			noCountry,
+			{ type: "drivers-license", country: { fieldType: "string", value: "GH" } },
+			{
+				type: "custom-fields",
+				fields: [{ fieldType: "string", value: "Freedonia", label: "Country" }],
+			},
+		);
+		expect(entry).toMatchObject({ address: { city: "London", country: "Freedonia" } });
+		expect(entry?.customFields).toContainEqual({ key: "Country", value: "GH" });
+	});
+
 	it("keep every value as a custom field while identities are off", async () => {
-		const { entry } = await first(address);
+		const accra = { type: "address", city: { fieldType: "string", value: "Accra" } };
+		const { entry } = await first(address, accra);
 		expect(entry?.type).toBe("note");
 		expect(entry?.customFields).toContainEqual({ key: "City", value: "London" });
+		expect(entry?.customFields).toContainEqual({ key: "City", value: "Accra" });
 		expect(entry?.customFields).toContainEqual({ key: "Country", value: "GB" });
 	});
 });

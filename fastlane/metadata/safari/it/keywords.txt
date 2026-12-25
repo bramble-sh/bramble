@@ -1,0 +1,1 @@
+password,passkey,2fa,totp,autenticatore,generatore,cassaforte,login,estensione,crittografia,sicuro

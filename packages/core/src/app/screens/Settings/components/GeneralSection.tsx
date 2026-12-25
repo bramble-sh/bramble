@@ -44,6 +44,7 @@ const keepUnlockedWindow = (autoLockMinutes: number) =>
 export function GeneralSection() {
 	const { prefs, loaded, update } = usePrefs();
 	const { autofill, shell, target } = usePlatform();
+	const inBrowser = target === "chromium" || target === "firefox" || target === "safari";
 	const hasAutofillToggle = useCan("autofillToggle");
 	const hasPasskeyProviderToggle = useCan("passkeyProviderToggle");
 	const hasLockOnScreenLock = useCan("lockOnScreenLock");
@@ -137,7 +138,7 @@ export function GeneralSection() {
 					subtitle={
 						// "Never" still ends with the session: the key is only ever held in memory (#146).
 						prefs.autoLockMinutes === 0
-							? target === "chromium" || target === "firefox"
+							? inBrowser
 								? t`Stays unlocked until you lock it or quit the browser.`
 								: target === "desktop"
 									? t`Stays unlocked until you lock it or quit Bramble.`
@@ -164,7 +165,7 @@ export function GeneralSection() {
 							{/* No timeout: hold the vault open until a manual lock or the session ends
 							    (#188). OS screen-lock is governed by the separate toggle below. */}
 							<option value="0">
-								{target === "chromium" || target === "firefox"
+								{inBrowser
 									? t`Until browser closes`
 									: target === "desktop"
 										? t`Until Bramble quits`

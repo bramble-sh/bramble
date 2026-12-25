@@ -27,7 +27,7 @@ FEATURES
 - Built-in password generator.
 - Optional breach checking. Have I Been Pwned lookup using k-anonymity: only a short prefix of the password's hash is sent, never the password. Off by default.
 - Auto-lock after 15 minutes idle (configurable).
-- Import from 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords and Google Password Manager.
+- Import from 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, NordPass, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords and Google Password Manager.
 
 WHY LOCAL-FIRST
 

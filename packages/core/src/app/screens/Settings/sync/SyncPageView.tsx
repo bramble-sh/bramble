@@ -7,11 +7,12 @@ import { MailboxSection } from "../components/MailboxSection";
 import { SyncConnectSection } from "../components/SyncConnectSection";
 import type { SyncPage } from "../settings-search";
 
-/** One of the Sync tab's pages, where its part is set up and looked after. */
-export function SyncPageView({ page }: { page: SyncPage }) {
+/** One of the Sync tab's pages, where its part is set up and looked after. `showLog` opens the
+ * Devices page's Advanced, where the sync log is. */
+export function SyncPageView({ page, showLog }: { page: SyncPage; showLog?: boolean }) {
 	switch (page) {
 		case "devices":
-			return <SyncConnectSection />;
+			return <SyncConnectSection showLog={showLog} />;
 		case "mailbox":
 			return <MailboxPage />;
 		case "desktop":

@@ -13,7 +13,7 @@ import { flushSources, recordSource, sourceChanged } from "./source-hash.mjs";
 const RULES =
 	"These are the lines of release notes shown inside the app: headlines and list items. " +
 	"Translate each as one line. Keep product and service names (Bramble, Firefox, Safari, " +
-	"1Password, KeePass, KeePassXC, Google Drive, Dropbox, Catppuccin, mSecure) as they are.";
+	"1Password, KeePass, KeePassXC, Google Drive, Dropbox, Catppuccin, mSecure, NordPass) as they are.";
 
 /** The front matter block and the text under it. */
 export function splitFrontMatter(md) {

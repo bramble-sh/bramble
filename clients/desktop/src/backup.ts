@@ -26,6 +26,7 @@ import {
 	targetPrefixFor,
 	toProviderConfig,
 } from "@core/backup/config";
+import { createSaveTrigger, onSaveNoted, readSavedAt, timerWake } from "@core/backup/on-save";
 import {
 	backupPlanner,
 	runScheduledBackups,
@@ -39,7 +40,7 @@ import { listen } from "@tauri-apps/api/event";
 import { desktopBackupCreds } from "./adapters/backup-creds";
 import { desktopCrypto } from "./adapters/crypto";
 import { desktopFiles } from "./adapters/files";
-import { desktopStorage } from "./adapters/storage";
+import { desktopStorage, onVaultWritten } from "./adapters/storage";
 
 /** The shell's 5-minute tick (backup.rs), which the mailbox runs on too. */
 export const TICK_EVENT = "backup://tick";
@@ -79,6 +80,17 @@ async function listVaults(): Promise<VaultBackup[]> {
 
 let running = false;
 
+const runQuietly = () => {
+	void runDueBackups().catch((e) => console.warn("[bramble] backup run failed:", e));
+};
+
+// Sooner than the shell's tick, which still catches a save this window was too throttled to wake for.
+const afterSave = createSaveTrigger(
+	desktopStorage,
+	async () => (await registeredVaults()).map((v) => v.id),
+	timerWake(runQuietly),
+);
+
 // Tags each vault's cached attachment list, from the OS credential store: the list itself sits in
 // a plain file, and a locked vault's backup carries what it names (see metaListCache).
 const LIST_TAG_KEY = "backup.attachmentListKey";
@@ -87,20 +99,28 @@ const listTagKey = storedTagKey({
 	set: (value) => invoke("secure_set", { key: LIST_TAG_KEY, value }),
 });
 
+const planVault = (vault: Pick<VaultBackup, "id" | "blob">) =>
+	planBackup({
+		vault: vault.blob,
+		blobs: desktopFiles.forVault(vault.id).blobs,
+		// One VEK in the shell, the active vault's; any other vault's list cannot be read, and
+		// is the one cached at its last unlock, valid only while its bytes are unchanged.
+		decryptWithVek: (iv, ct) => desktopCrypto.decryptWithVek(iv, ct),
+		listCache: metaListCache(desktopStorage, vault.id, listTagKey),
+	});
+
+/** Planning caches the attachment list for the bytes just written, while the key is here: a save
+ * waiting out its cooldown can then go up after a lock. */
+async function keepAttachmentList(vaultId: string): Promise<void> {
+	if (!(await loadTargets(vaultId)).some((t) => t.onSave)) return;
+	await planVault({ id: vaultId, blob: await desktopStorage.readVaultBlob(vaultId) });
+}
+
 /** Run whatever is due. Safe to call at any time; it no-ops unless a target is due and changed. */
 export async function runDueBackups(): Promise<void> {
 	if (running) return;
 	running = true;
-	const planner = backupPlanner((vault) =>
-		planBackup({
-			vault: vault.blob,
-			blobs: desktopFiles.forVault(vault.id).blobs,
-			// One VEK in the shell, the active vault's; any other vault's list cannot be read, and
-			// is the one cached at its last unlock, valid only while its bytes are unchanged.
-			decryptWithVek: (iv, ct) => desktopCrypto.decryptWithVek(iv, ct),
-			listCache: metaListCache(desktopStorage, vault.id, listTagKey),
-		}),
-	);
+	const planner = backupPlanner(planVault);
 	try {
 		const result = await runScheduledBackups(
 			{
@@ -108,6 +128,7 @@ export async function runDueBackups(): Promise<void> {
 				loadTargets,
 				saveTargets: (vaultId, targets) =>
 					desktopStorage.setMeta(backupTargetsKeyFor(vaultId), targets),
+				savedAt: (vaultId) => readSavedAt(desktopStorage, vaultId),
 				// Per vault, so editing one vault does not re-upload the others. The runner plans only
 				// a vault with a target due, so a tick with nothing due decrypts nothing.
 				hashVault: planner.fingerprint,
@@ -151,6 +172,7 @@ export async function runDueBackups(): Promise<void> {
 			},
 			Date.now(),
 		);
+		afterSave.ran(result.nextSaveAt);
 		await report(result);
 	} catch (e) {
 		// A throw here is the runner itself failing rather than one target, which the per-target
@@ -189,14 +211,19 @@ async function report(result: ScheduledBackupResult): Promise<void> {
 
 /** Listen for the shell's tick. Returns an unsubscribe; call once, from the main window. */
 export function startBackupSchedule(): () => void {
-	const run = () => {
-		void runDueBackups().catch((e) => console.warn("[bramble] backup tick failed:", e));
-	};
-	const stop = listen(TICK_EVENT, run);
+	const stop = listen(TICK_EVENT, runQuietly);
 	// A file a waiting backup needed may just have arrived; the run is a no-op if not.
-	const offArrival = onBlobArrived(run);
+	const offArrival = onBlobArrived(runQuietly);
+	const offSave = onSaveNoted(() => void afterSave.saved().catch(() => {}));
+	// One at a time, so the list kept last is the last write's.
+	let listing = Promise.resolve();
+	const offWrite = onVaultWritten((id) => {
+		listing = listing.then(() => keepAttachmentList(id)).catch(() => {});
+	});
 	return () => {
 		offArrival();
+		offSave();
+		offWrite();
 		void stop.then((off) => off());
 	};
 }

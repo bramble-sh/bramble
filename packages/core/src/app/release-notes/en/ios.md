@@ -1,12 +1,12 @@
 ---
-version: 1.37.0
+version: 1.38.0
 ---
 
-Custom fields can be a link, a site's recovery codes or a Login ID, and large vaults open and save faster.
+Cloud backups can now run on their own after you save something.
 
-- Custom fields can be a link, a site's recovery codes or a login's Login ID, and you can drag them into any order.
-- Large vaults open and save faster.
-- Fetch site icons in Settings gets the icon from a site Bramble has none for. It's off by default.
-- Uploading an image for an item's icon no longer fails with "Couldn't read that image".
-- A device restored from another one's backup can now set up sync again in Settings → Sync.
+- Turn on Back up after each save for a cloud backup, and changes go up at most every 15 minutes.
+- Import from NordPass, and import files of up to 200 MB.
+- Security updates to the libraries the app is built on.
+- Fastmail can name each masked email after its login.
+- The vault's sync line opens the sync log.
 - Various fixes and UI improvements.

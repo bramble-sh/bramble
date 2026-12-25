@@ -1,7 +1,7 @@
 # Identities
 
 Status: phases 0 to 2 built, 2026-12-03, behind the `identityEntries` flag (off). Android (phase 3)
-and iOS (phase 4) are not started. Issue #175.
+is not started; iOS (phase 4) inserts one value at a time. Issue #175.
 
 An **identity** is an entry that answers what forms ask about a person: name, email, phone,
 company, postal address and birthday. People keep more than one (personal, work, a parent they fill
@@ -125,9 +125,10 @@ So identities ship in this order:
 2. **A build flag**, `identityEntries` in `flags.json`, default off and overridable in the dev flags
    panel. Off hides Identity from the add menu and the type filter, and importers keep making notes.
    Detection and fill code can ship dark behind it.
-3. **The flip**, once G has been out on every target for at least four weeks. Desktop and extension
-   builds update themselves, TestFlight builds expire after 90 days, and the Android app shows its
-   update card.
+3. **The flip**, once G has been out on every target for at least four weeks. G went out on
+   2026-12-04 (Chrome 1.47.0, Firefox 1.44.0, Android 0.38.0, desktop 0.25.0, iOS 1.33.0), so that
+   is 2027-01-01 at the earliest. Desktop and extension builds update themselves, TestFlight builds
+   expire after 90 days, and the Android app shows its update card.
 
 A device still on a build older than G when the flag flips can't open its vault list until it
 updates. That failure is loud and loses nothing, where a quiet rewrite of the entry would not be.
@@ -597,6 +598,7 @@ the page's run-to-run noise.
   | Enpass | the `identity.default` template, read by the template's field ids (the same in every language), by label only in an export without them; the work address stays custom fields named with its section (`Street (Work address)`) |
   | LastPass | `Address` notes |
   | Dashlane | personal info rows: where the export names one person, an identity at each of their addresses with their name, birthday and first email, phone and company (the rest as fields on the first); where it names several, an identity per name and per address, and the emails, phones, companies and websites stay notes with a warning |
+  | NordPass | `identity` rows: the full name split into first and last, the two address lines as the street, custom fields kept as fields |
   | mSecure | records with the Identity template's field types in its order, the same in every language, read by position; dates are MM/DD/YYYY |
   | KeePass (XML, `.kdbx`) | an entry with no sign-in and two or more of the names Bramble exports an identity's details under; one with a passkey stays a login |
   | Credential exchange | an item with a `person-name` or `address` credential; a passport, licence or identity document beside it as fields, its number hidden |

@@ -1,0 +1,233 @@
+name: Server deploy
+# Deploys a hosted service to app1, the server that runs it since it left Cloudflare
+# (docs/hosted-service-transparency.md). From main, once CI has passed, with one approval, as
+# service-deploy.yml does for what stays on Cloudflare.
+#
+# The mailbox and the relay: built from main for amd64, reproducibly (every timestamp is the
+# commit's), pushed to GitHub's registry by digest, their provenance attested, then app1 is asked to
+# run that digest. Each deploy is a line on this repository's `deploys` branch, which the hourly
+# watch (server-watch.yml) holds what's live against. site-fns: built the same way and sent to app1
+# over the connection, as nothing public depends on it.
+#
+# app1's deploy key can do nothing else (bramble-infra, role deploy): run an image of these names
+# by digest, take an image it's sent, or put up the website's next release. Secrets, in the
+# service-deploy environment: APP1_DEPLOY_KEY and APP1_KNOWN_HOSTS; variable APP1_HOST.
+#
+#   gh workflow run server-deploy.yml -f service=mailbox     # or relay, site-fns
+#
+# `dry_run` builds and smoke-tests the image, then stops before the approval.
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: "Which service"
+        required: true
+        type: choice
+        options: [mailbox, relay, site-fns]
+      dry_run:
+        description: "Build and smoke-test, but deploy nothing"
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+# One at a time: every deploy appends to the same branch.
+concurrency:
+  group: server-deploy
+  cancel-in-progress: false
+
+jobs:
+  tested:
+    name: Tested
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/release-tested.yml
+
+  build:
+    name: Build
+    needs: tested
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    outputs:
+      context: ${{ steps.which.outputs.context }}
+      file: ${{ steps.which.outputs.file }}
+      published: ${{ steps.which.outputs.published }}
+    steps:
+      - name: Only from main
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::servers deploy from main only, not $GITHUB_REF"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pick the Dockerfile
+        id: which
+        env:
+          SERVICE: ${{ inputs.service }}
+        run: |
+          set -euo pipefail
+          case "$SERVICE" in
+            mailbox) echo "context=." ; echo "file=services/mailbox/Dockerfile" ; echo "published=true"
+                     echo "port=7401" ; echo "health=/health" ;;
+            relay)   echo "context=services/nostr-relay/node" ; echo "file=services/nostr-relay/node/Dockerfile"
+                     echo "published=true" ; echo "port=7400" ; echo "health=/" ;;
+            site-fns) echo "context=." ; echo "file=services/site-fns/Dockerfile" ; echo "published=false"
+                     echo "port=8080" ; echo "health=/latest/desktop" ;;
+          esac >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ steps.which.outputs.context }}
+          file: ${{ steps.which.outputs.file }}
+          platforms: linux/amd64
+          load: true
+          tags: smoke:test
+
+      - name: Smoke test
+        env:
+          PORT: ${{ steps.which.outputs.port }}
+          HEALTH: ${{ steps.which.outputs.health }}
+        run: bash scripts/smoke-server-image.sh
+
+  deploy:
+    name: Deploy
+    needs: build
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-24.04
+    environment: service-deploy
+    permissions:
+      contents: write # the line on the deploys branch
+      packages: write # the push to ghcr.io
+      id-token: write # the provenance attestation's signing identity
+      attestations: write # storing that attestation
+    timeout-minutes: 30
+    env:
+      SERVICE: ${{ inputs.service }}
+      IMAGE: ghcr.io/bramble-sh/${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Every timestamp in the image is the commit's, so the same commit builds the same digest.
+      - name: The commit's time
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: ${{ needs.build.outputs.published == 'true' }}
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Built again rather than carried over: a release build takes no cache, as server-images.yml
+      # explains. By digest, with no tag, in OCI's media types as a rebuild's (server-watch.ts) are;
+      # buildx's own attestations off, GitHub's below instead.
+      - name: Build and push
+        id: push
+        if: ${{ needs.build.outputs.published == 'true' }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ needs.build.outputs.context }}
+          file: ${{ needs.build.outputs.file }}
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true,oci-mediatypes=true,rewrite-timestamp=true
+
+      - name: Attest provenance
+        if: ${{ needs.build.outputs.published == 'true' }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: Build to send
+        if: ${{ needs.build.outputs.published != 'true' }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ needs.build.outputs.context }}
+          file: ${{ needs.build.outputs.file }}
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          load: true
+          tags: bramble/${{ inputs.service }}:${{ github.sha }}
+
+      - name: The key to app1
+        env:
+          KEY: ${{ secrets.APP1_DEPLOY_KEY }}
+          KNOWN: ${{ secrets.APP1_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/app1 && chmod 600 ~/.ssh/app1
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+
+      - name: Deploy
+        id: deploy
+        env:
+          HOST: ${{ vars.APP1_HOST }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          PUBLISHED: ${{ needs.build.outputs.published }}
+        run: |
+          set -euo pipefail
+          ssh=(ssh -i ~/.ssh/app1 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "deploy@$HOST")
+          if [ "$PUBLISHED" = true ]; then
+            ref="$IMAGE@$DIGEST"
+            answer=$("${ssh[@]}" image "$SERVICE" "$ref" "$GITHUB_SHA")
+          else
+            id=$(docker image inspect -f '{{.Id}}' "bramble/$SERVICE:$GITHUB_SHA")
+            ref="$id"
+            answer=$(docker save "bramble/$SERVICE:$GITHUB_SHA" | "${ssh[@]}" load "$SERVICE" "$id" "$GITHUB_SHA")
+          fi
+          echo "$answer"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "$answer" | jq -e '.ok' >/dev/null
+
+      # The public record the hourly watch reads: what was deployed, from which commit, by which run.
+      - name: Record it on the deploys branch
+        if: ${{ needs.build.outputs.published == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ steps.deploy.outputs.ref }}
+        run: |
+          set -euo pipefail
+          line=$(jq -cn --arg service "$SERVICE" --arg image "$REF" --arg commit "$GITHUB_SHA" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --arg time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{time: $time, service: $service, image: $image, commit: $commit, run: $run}')
+          for attempt in 1 2 3; do
+            rm -rf "$RUNNER_TEMP/log" && git init -q "$RUNNER_TEMP/log" && cd "$RUNNER_TEMP/log"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY"
+            # The branch's first deploy starts it; after that, each is a commit on top.
+            if git fetch -q --depth=1 origin deploys 2>/dev/null; then git checkout -q FETCH_HEAD; fi
+            echo "$line" >> deploys.jsonl
+            git add deploys.jsonl
+            git commit -q -m "$SERVICE: ${REF##*@}"
+            git push -q origin HEAD:refs/heads/deploys && exit 0
+            cd / && sleep 5
+          done
+          echo "::error::the deploy is live but couldn't be recorded; the hourly watch will say so"
+          exit 1
+
+      - name: Forget the key
+        if: ${{ always() }}
+        run: rm -f ~/.ssh/app1

@@ -66,6 +66,11 @@ export function AliasSection() {
 		if (key === "format") return t`Alias format`;
 		if (key === "mode") return t`Alias style`;
 		if (key === "style") return t`Alias style`;
+		if (key === "description")
+			return t({
+				message: "Description",
+				comment: "Fastmail setting: the note Fastmail keeps beside each masked email address",
+			});
 		return key;
 	};
 	const fieldHint = (key: string): string | undefined => {
@@ -88,6 +93,8 @@ export function AliasSection() {
 		// Stated because it is a privacy choice rather than a cosmetic one: a word alias carries
 		// the site's name, so the address itself discloses where it is used.
 		if (key === "mode") return t`Word aliases show which site they're for. UUID aliases don't.`;
+		if (key === "description")
+			return t`The login's name makes the address easy to find in Fastmail.`;
 		return undefined;
 	};
 	const choiceLabel = (key: string, choice: string): string => {
@@ -96,6 +103,7 @@ export function AliasSection() {
 			if (choice === "characters") return t`Characters`;
 			if (choice === "site") return t`Site name`;
 		}
+		if (key === "description" && choice === "login") return t`The login's name`;
 		return choice;
 	};
 

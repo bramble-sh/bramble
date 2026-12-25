@@ -27,7 +27,7 @@ RECURSOS
 - Gerador de senhas integrado.
 - Verificação de vazamentos opcional. Consulta ao Have I Been Pwned usando k-anonimato: apenas um prefixo curto do hash da senha é enviado, nunca a senha. Desativada por padrão.
 - Bloqueio automático após 15 minutos de inatividade (configurável).
-- Importação de 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords e Google Password Manager.
+- Importação de 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, NordPass, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords e Google Password Manager.
 
 POR QUE LOCAL-FIRST
 

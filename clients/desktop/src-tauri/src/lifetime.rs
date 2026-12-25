@@ -196,11 +196,8 @@ pub fn install_tray(app: &AppHandle) -> tauri::Result<()> {
     let dark = remembered_dark(app);
     match Image::from_bytes(tray_icon_bytes(dark)) {
         Ok(icon) => {
-            builder = builder.icon(icon);
-            #[cfg(target_os = "macos")]
-            {
-                builder = builder.icon_as_template(true);
-            }
+            // A template image on macOS; drawn as it is everywhere else.
+            builder = builder.icon_templated(icon);
             #[cfg(not(target_os = "macos"))]
             {
                 *tray_applied() = Some(dark);

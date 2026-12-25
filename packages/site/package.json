@@ -4,7 +4,7 @@
 	"private": true,
 	"type": "module",
 	"license": "GPL-3.0-only",
-	"author": "Webvana Inc.",
+	"author": "Bramble",
 	"description": "The layout, header, footer, Starwind components, styles and release gates both halves of bramble.sh share (docs/website-split.md). Imported as @site/* through each site's tsconfig paths.",
 	"dependencies": {
 		"@vault/theme": "workspace:*",

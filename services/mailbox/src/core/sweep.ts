@@ -74,6 +74,8 @@ export async function sweep(deps: AppDeps, opts: SweepOptions = {}): Promise<Swe
 		orphans: 0,
 		more: false,
 	};
+	// While the data moves (FROZEN), the copy that's live next runs it.
+	if (deps.config.frozen) return report;
 	/** `take(n)` before a step that makes n queries; false once they don't fit, and the run says so. */
 	const budget = (left: number) => (n: number) => {
 		if (n > left) {

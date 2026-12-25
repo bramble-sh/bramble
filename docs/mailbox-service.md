@@ -82,8 +82,9 @@ Any of these is a failure even if everything else works:
 | Hosted on a Cloudflare Worker with D1 and Drizzle | owner |
 | Mullvad-style random account number as the only customer identifier | owner |
 | Cards through Stripe directly, not a merchant of record; tax handled with an accountant | owner |
-| Crypto payments accepted: Bitcoin on-chain and Monero; no Lightning (2026-11-24) | owner |
-| BTCPay Server as the crypto processor | design call |
+| Crypto payments accepted: Bitcoin on-chain and Monero; no Lightning (2026-11-24) | owner, replaced 2026-12-22 |
+| BTCPay Server as the crypto processor | design call, replaced 2026-12-22 |
+| BTCPay off; Monero by hand, paid first, as a code redeemed on the account page; no Bitcoin (2026-12-22) | owner |
 | No mailed cash or reseller codes for now | owner |
 | Payment-to-account link kept 120 days | owner |
 | ...stored as a keyed hash, not the charge id | design call |
@@ -108,7 +109,7 @@ Any of these is a failure even if everything else works:
 | ...charged 7 days early, retried twice, and everything deleted when it gives up | design call |
 | The hosted services answer at `mailbox.bramble.sh` and `billing.bramble.sh`, so moving them off Cloudflare is a DNS change | owner |
 | Hosted on Cloudflare, with D1 and R2 in the EU jurisdiction (fixed when each is created) | owner |
-| BTCPay (crypto payments) runs on the owner's netcup server | owner |
+| BTCPay (crypto payments) runs on the owner's netcup server | owner, replaced 2026-12-22: removed |
 | Billing keeps purchase times to the millisecond | owner |
 | The billing Worker is closed source, in its own private repo | owner |
 | ...reaching accounts only through the mailbox's `Accounts` RPC | design call |
@@ -868,6 +869,11 @@ it and this account until you turn it off."
   permissions and webhook event) were deployed.
 
 ### Crypto: BTCPay Server
+
+**Off since 2026-12-22** (owner): no payment came through it, and its server was half the running
+costs. Monero is now sold by hand, as a code: bramble-billing's docs/admin-dashboard.md, "Monero by
+hand". Bitcoin isn't offered. What follows is how it was built; billing's code for it stays, off
+without its configuration.
 
 - **Self-hosted BTCPay Server.** No KYC, no third party, Bitcoin on-chain, and Monero through a
   plugin. No Lightning (owner, 2026-11-24): a node needs inbound channel capacity bought and

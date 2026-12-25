@@ -44,7 +44,7 @@ export const CLI_GUIDANCE =
 	"These are a command-line program's help texts, prompts and messages. Keep every {placeholder} " +
 	"exactly as written, braces included, and place it where the target language wants it. Never " +
 	"translate what is in backticks, command names (bramble, pair, vault create), flags " +
-	"(--json, --vault), setting names (idle-lock), environment variables, file extensions or " +
+	"(--json, --vault), setting names (idle-lock, max-unlock), environment variables, file extensions or " +
 	"upper-case value names (FILE, NAME). A command's one-line description in its help is a label, " +
 	"like a button: write it as native help does, the infinitive or a noun phrase (\"Einen Tresor " +
 	"erstellen\", \"Créer un coffre-fort\"), never addressed to the user. Prompts, errors and " +
@@ -59,6 +59,8 @@ export const PO_CATALOGS = [
 // beside Android's. The Fastfile hands this exact path to deliver; deliver's default
 // (fastlane/metadata) would reject the non-locale `ios` child.
 export const FASTLANE_DIR = repo("fastlane/metadata/ios");
+/** Bramble for Safari's Mac App Store listing, translated the way the iOS one is. */
+export const SAFARI_FASTLANE_DIR = repo("fastlane/metadata/safari");
 // App Store localizations that exist only for search: a storefront indexes them as well as its
 // own language (the US store reads es-MX beside en-US), so each holds its own `own` files and
 // symlinks the rest to `from`, which the translation run already keeps current.

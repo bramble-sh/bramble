@@ -25,12 +25,19 @@ describe("the Windows installer template", () => {
 	});
 
 	it("installs an upgrade over the old version without uninstalling it", () => {
-		expect(template).toContain("${IfThen} $WixMode <> 1 ${|} Abort ${|}");
+		expect(template).toMatch(
+			/\$VersionCompareResult = 1\n(?:\s*;.*\n)*\s*\$\{IfThen\} \$WixUninstallKey == "" \$\{\|\} Abort/,
+		);
+		expect(template).not.toContain('!include "pages\\');
 	});
 
 	it("keeps the app's data when an installer runs the uninstaller in place", () => {
 		expect(template).toContain("${IfThen} $EXEDIR == $INSTDIR ${|} StrCpy $UpdateMode 1 ${|}");
 		expect(hooks).toMatch(/NSIS_HOOK_PREUNINSTALL[\s\S]*\$UpdateMode = 1\s+Goto keep_data/);
+		// Tauri's own data removal, which the uninstaller's /DELETEAPPDATA asks for without a question.
+		expect(template).toMatch(
+			/\$DeleteAppDataCheckboxState = 1\s+\$\{AndIf\} \$UpdateMode <> 1[\s\S]*RmDir \/r "\$APPDATA/,
+		);
 		expect(hooks).toMatch(/NSIS_HOOK_POSTUNINSTALL\s+\$\{If\} \$UpdateMode <> 1/);
 	});
 });

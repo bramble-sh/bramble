@@ -1,0 +1,1 @@
+Logins und 2FA-Codes in Safari ausfüllen, neue beim Registrieren speichern und mit Passkeys anmelden. Ihr Tresor bleibt auf Ihrem Mac verschlüsselt, ohne Konto.

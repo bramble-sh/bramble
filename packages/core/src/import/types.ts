@@ -18,6 +18,7 @@ export type ImportProvider =
 	| "roboform"
 	| "msecure"
 	| "dashlane"
+	| "nordpass"
 	| "firefox";
 
 /** Normalized parse result. `imported` is id-less (the vault assigns ids); `warnings` flags lossy mappings. */

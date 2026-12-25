@@ -8,9 +8,9 @@ import { day, eur, fetchKept, pct } from "@/scripts/audit";
 
 // Amounts in euros, the currency of Cure53's quote. The goal and Bramble's pledge are set by hand:
 // the pledge is US$10,000, converted at 0.927 on 2026-12-12. What came from users is what Bramble
-// kept from donations and the mailbox, published once a day (src/scripts/audit.ts): read when the
-// site is built, and again by the browser. A dev server leaves it to the browser, so the tests
-// can give it one.
+// kept from donations and the mailbox, published once every five days (src/scripts/audit.ts): read
+// when the site is built, and again by the browser. A dev server leaves it to the browser, so the
+// tests can give it one.
 const GOAL = 27_300;
 const PLEDGE = 9_270;
 const kept = import.meta.env.PROD ? await fetchKept() : null;

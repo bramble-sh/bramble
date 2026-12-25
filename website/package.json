@@ -4,7 +4,7 @@
 	"version": "0.0.0",
 	"private": true,
 	"license": "GPL-3.0-only",
-	"author": "Webvana Inc.",
+	"author": "Bramble",
 	"scripts": {
 		"dev": "astro dev",
 		"start": "astro dev",

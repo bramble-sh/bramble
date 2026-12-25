@@ -62,6 +62,8 @@ export interface BackupTargetConfig extends SnapshotRecord {
 	serverUrl?: string;
 	path?: string;
 	frequency: BackupFrequency;
+	/** Also back up after a save, whatever the frequency (see on-save.ts). */
+	onSave?: boolean;
 	keep: number;
 	creds: TargetCreds; // VEK-wrapped secret fields, or a marker that the OS holds them
 	/** The account a one-click sign-in was approved for, as its provider names it. */

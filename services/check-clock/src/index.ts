@@ -5,7 +5,8 @@ export const REPO = "bramble-sh/bramble";
 
 /** Each Cron Trigger in wrangler.jsonc, and the workflows it starts. */
 export const SCHEDULE: Record<string, string[]> = {
-	"41 * * * *": ["service-watch.yml"],
+	// The hosted services on our server, and the relay's old address still on Cloudflare.
+	"41 * * * *": ["server-watch.yml", "service-watch.yml"],
 	"17 6 * * *": ["verify-releases.yml"],
 };
 

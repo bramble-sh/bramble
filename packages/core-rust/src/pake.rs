@@ -13,7 +13,7 @@ use curve25519_dalek::ristretto::{CompressedRistretto, RistrettoPoint};
 use curve25519_dalek::scalar::Scalar;
 use curve25519_dalek::traits::IsIdentity;
 use hkdf::Hkdf;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256, Sha512};
 use zeroize::{Zeroize, Zeroizing};
 
@@ -70,7 +70,7 @@ fn calculate_generator(prs: &[u8], ci: &[u8], sid: &[u8]) -> RistrettoPoint {
 
 fn sample_scalar() -> Result<Scalar, CryptoError> {
     let mut bytes = Zeroizing::new([0u8; 32]);
-    getrandom::getrandom(&mut bytes[..]).map_err(|e| ce(format!("rng: {e}")))?;
+    getrandom::fill(&mut bytes[..]).map_err(|e| ce(format!("rng: {e}")))?;
     bytes[31] &= 0x0f;
     Ok(Scalar::from_bytes_mod_order(*bytes))
 }
@@ -102,7 +102,7 @@ fn mac_key(sid: &[u8], isk: &[u8]) -> Zeroizing<[u8; 64]> {
 }
 
 fn tag_mac(key: &[u8], y: &[u8], ad: &[u8]) -> HmacSha512 {
-    let mut mac = <HmacSha512 as Mac>::new_from_slice(key).expect("HMAC takes any key length");
+    let mut mac = <HmacSha512 as KeyInit>::new_from_slice(key).expect("HMAC takes any key length");
     mac.update(&lv_cat(&[y, ad]));
     mac
 }

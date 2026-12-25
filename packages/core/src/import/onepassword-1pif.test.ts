@@ -541,6 +541,56 @@ describe("1pif identities", () => {
 		});
 	});
 
+	it("keep every address, and fields with no id or another field's id", () => {
+		const home = {
+			street: "1 Main St",
+			city: "Toronto",
+			state: "ON",
+			zip: "M5V 1A1",
+			country: "ca",
+		};
+		const blank = { street: "", city: "", state: "", zip: "", country: "" };
+		const several = {
+			typeName: "identities.Identity",
+			title: "Ama",
+			secureContents: {
+				sections: [
+					{
+						fields: [
+							{ k: "address", n: "address", t: "address", v: home },
+							{ k: "address", n: "a2", t: "work", v: { ...home, street: "2 King St" } },
+							{ k: "address", n: "a3", t: "cottage", v: blank },
+							{ k: "string", t: "nickname", v: "Ama O" },
+							{ k: "string", n: "code", t: "locker", v: "12" },
+							{ k: "concealed", n: "code", t: "gate", v: "34" },
+						],
+					},
+				],
+			},
+		};
+		expect(parseOnePassword(pif(several), { identities: true }).imported[0]).toMatchObject({
+			type: "identity",
+			address: { street: "1 Main St", city: "Toronto", country: "CA" },
+			customFields: [
+				{ key: "work", value: "2 King St, Toronto, ON, M5V 1A1, ca" },
+				{ key: "nickname", value: "Ama O" },
+				{ key: "locker", value: "12" },
+				{ key: "gate", value: "34", hidden: true },
+			],
+		});
+	});
+
+	it("hide a secret in the oldest exports' flat keys", () => {
+		const flat = {
+			typeName: "identities.Identity",
+			title: "Ama",
+			secureContents: { firstname: "Ama", forumpass: "hunter2" },
+		};
+		expect(parseOnePassword(pif(flat), { identities: true }).imported[0]?.customFields).toEqual([
+			{ key: "forumpass", value: "hunter2", hidden: true },
+		]);
+	});
+
 	it("stay notes while identities are off", () => {
 		expect(parseOnePassword(pif(record)).imported[0]?.type).toBe("note");
 	});

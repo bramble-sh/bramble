@@ -25,7 +25,7 @@ import { useSyncPages } from "./sync/sync-pages";
 export function Settings() {
 	const { t } = useLingui();
 	const canCloudBackup = useCan("cloudBackup");
-	const { tab, page: requestedPage } = useSearch({ from: "/_app/settings" });
+	const { tab, page: requestedPage, highlight } = useSearch({ from: "/_app/settings" });
 	const syncPages = useSyncPages();
 	// A Sync page this platform doesn't have (a link from another one) shows the list instead.
 	const page =
@@ -109,7 +109,12 @@ export function Settings() {
 					</>
 				)}
 				{tab === "aliases" && <AliasSection />}
-				{tab === "sync" && (page ? <SyncPageView page={page} /> : <SyncOverview />)}
+				{tab === "sync" &&
+					(page ? (
+						<SyncPageView page={page} showLog={highlight === "sync-log"} />
+					) : (
+						<SyncOverview />
+					))}
 				{tab === "about" && (
 					<>
 						<AboutSection />

@@ -491,7 +491,7 @@ describe("the relay", () => {
 		h.meta.set("sync.relay", "");
 		await startSession(await loadRoster());
 
-		expect(h.starts[0]?.relayUrl).toBe("wss://bramble-relay.flythenimbus.workers.dev");
+		expect(h.starts[0]?.relayUrl).toBe("wss://relay.bramble.sh");
 	});
 
 	// For the Devices page, which says why on its status line until a start succeeds.

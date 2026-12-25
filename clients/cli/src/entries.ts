@@ -7,7 +7,14 @@ import {
 	type SearchableEntry,
 	type TypeFilter,
 } from "@core/app/screens/VaultHome/vault-search";
-import type { CustomField, Entry, EntryData } from "@core/hooks/useVault";
+import type {
+	CustomField,
+	Entry,
+	EntryData,
+	IdentityAddress,
+	IdentityPerson,
+} from "@core/hooks/useVault";
+import { fullName } from "@core/identity/names";
 import { parseTotp, totpAt } from "@core/util/totp";
 import { tagKey } from "@core/vault/tags";
 import type { I18n, MessageDescriptor } from "@lingui/core";
@@ -39,9 +46,38 @@ const FIELDS: Record<string, readonly string[]> = {
 	login: ["username", "password", "url", "totp"],
 	card: ["cardholder", "number", "expiry", "cvv", "brand"],
 	note: [],
-	identity: ["email", "phone", "company", "birthday"],
+	identity: [
+		"title",
+		"first-name",
+		"middle-name",
+		"last-name",
+		"email",
+		"phone",
+		"company",
+		"street",
+		"city",
+		"region",
+		"postal-code",
+		"country",
+		"birthday",
+	],
 	"ssh-key": ["public-key", "private-key", "passphrase", "hosts"],
 };
+
+/** An identity's name and address, by the field each part goes by here. */
+const PERSON = new Map<string, keyof IdentityPerson>([
+	["title", "title"],
+	["first-name", "first"],
+	["middle-name", "middle"],
+	["last-name", "last"],
+]);
+const ADDRESS = new Map<string, keyof IdentityAddress>([
+	["street", "street"],
+	["city", "city"],
+	["region", "region"],
+	["postal-code", "postalCode"],
+	["country", "country"],
+]);
 
 /** Fields shown masked in text output unless asked for by name. */
 export const SECRET_FIELDS = new Set([
@@ -81,12 +117,17 @@ export function fieldValue(entry: Entry, field: string, now = Date.now()): strin
 			if (f === "cvv") return entry.cvv;
 			if (f === "brand") return entry.brand ?? "";
 			break;
-		case "identity":
+		case "identity": {
+			const person = PERSON.get(f);
+			if (person) return entry.person?.[person] ?? "";
+			const address = ADDRESS.get(f);
+			if (address) return entry.address?.[address] ?? "";
 			if (f === "email") return entry.email ?? "";
 			if (f === "phone") return entry.phone ?? "";
 			if (f === "company") return entry.company ?? "";
 			if (f === "birthday") return entry.birthday ?? "";
 			break;
+		}
 		case "ssh-key":
 			if (f === "public-key") return entry.publicKey;
 			if (f === "private-key") return entry.privateKey;
@@ -155,9 +196,18 @@ const LABELS: Record<string, MessageDescriptor> = {
 	expiry: msg`Expiry`,
 	cvv: msg`CVV`,
 	brand: msg({ message: "Brand", comment: "A payment card's brand, such as Visa" }),
+	title: msg({ message: "Title", comment: "A person's title, such as Mrs or Dr" }),
+	"first-name": msg`First name`,
+	"middle-name": msg`Middle name`,
+	"last-name": msg`Last name`,
 	email: msg`Email`,
 	phone: msg`Phone`,
 	company: msg`Company`,
+	street: msg`Street address`,
+	city: msg`City`,
+	region: msg({ message: "Region", comment: "The state, province or region of a postal address" }),
+	"postal-code": msg`Postal code`,
+	country: msg`Country or region`,
 	birthday: msg`Birthday`,
 	"public-key": msg`Public key`,
 	"private-key": msg`Private key`,
@@ -285,11 +335,16 @@ export function withField(entry: Entry, field: string, value: string): EntryData
 				return { ...data, expMonth: m.trim(), expYear: y.trim() };
 			}
 			break;
-		case "identity":
+		case "identity": {
+			const person = PERSON.get(f);
+			if (person) return { ...data, person: { ...data.person, [person]: value } };
+			const address = ADDRESS.get(f);
+			if (address) return { ...data, address: { ...data.address, [address]: value } };
 			if (f === "email" || f === "phone" || f === "company" || f === "birthday") {
 				return { ...data, [f]: value };
 			}
 			break;
+		}
 		case "ssh-key":
 			if (f === "public-key") return { ...data, publicKey: value };
 			if (f === "private-key") return { ...data, privateKey: value };
@@ -320,7 +375,10 @@ function searchable(entry: Entry): Searchable {
 	const name = entry.name.toLowerCase();
 	const detail = lower([
 		...(entry.type === "login" ? [entry.username, ...entry.urls] : []),
-		...(entry.type === "identity" ? [entry.email, entry.phone, entry.company] : []),
+		...(entry.type === "identity"
+			? [fullName(entry.person), entry.email, entry.phone, entry.company]
+			: []),
+		...(entry.type === "identity" ? Object.values(entry.address ?? {}) : []),
 		...(entry.type === "card" ? [entry.cardholderName, entry.brand] : []),
 		...(entry.customFields ?? []).filter((f) => !f.hidden).map((f) => `${f.key} ${f.value}`),
 	]);

@@ -1,0 +1,1 @@
+palavra-passe,passkey,preenchimento automático,2FA,TOTP,autenticador,gerador,cofre,encriptação,login

@@ -4,7 +4,7 @@
 	"private": true,
 	"type": "module",
 	"license": "GPL-3.0-only",
-	"author": "Webvana Inc.",
+	"author": "Bramble",
 	"description": "Bramble's shared look (Tailwind v4 theme layer and its typefaces) for the apps, the extension and the website.",
 	"exports": {
 		"./theme.css": "./theme.css",

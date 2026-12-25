@@ -1,0 +1,22 @@
+Bramble es un gestor de contraseñas que prioriza lo local, y esto es Bramble en Safari. Sus contraseñas se guardan en una caja fuerte cifrada en su Mac, y no necesita una cuenta para usarlo. Todo lo que sale de su Mac para sincronizar se cifra primero de extremo a extremo, así que ningún servidor puede leerlo.
+
+Todo lo relacionado con la criptografía se ejecuta en un núcleo escrito en Rust: Argon2id deriva su clave, AES-256-GCM cifra sus datos y el cifrado de sobre da a cada entrada su propia clave. Los nombres de los sitios, los nombres de usuario y las notas están todos cifrados.
+
+FUNCIONES
+- Rellene inicios de sesión desde un menú en el campo o con un atajo de teclado.
+- Guarde inicios de sesión nuevos al registrarse y actualice una contraseña cuando la cambie.
+- Claves de acceso: cree e inicie sesión con llaves de acceso, con Bramble como su propio autenticador.
+- TOTP / 2FA: Bramble genera los códigos de seis dígitos y los rellena por usted.
+- Alias de correo: regístrese con un alias nuevo para cada sitio, para que su dirección personal permanezca privada.
+- Guarde inicios de sesión, tarjetas de pago, notas seguras y claves SSH.
+- Generador de contraseñas seguras integrado.
+- Sincronice con Bramble en sus otros dispositivos, cifrado de extremo a extremo: directamente entre dispositivos, o a través de un servidor de buzón opcional que solo guarda datos sellados.
+- Código de emergencia: una copia de seguridad imprimible que desbloquea su caja fuerte con independencia de su contraseña maestra.
+- Comprobación opcional de filtraciones con k-anonimato: solo se envía un prefijo corto del hash de la contraseña, nunca la contraseña.
+- Bloqueo automático tras periodos de inactividad.
+
+PRIMEROS PASOS
+Abra Bramble for Safari una vez y, después, active Bramble en Safari > Ajustes > Extensiones y permítalo en todos los sitios web. Bramble rellena los datos en lugar de Safari, así que desactive Safari > Ajustes > Autorrelleno > Nombres de usuario y contraseñas.
+
+PRIVACIDAD
+Bramble es gratuito y de código abierto (GPLv3) y no recopila telemetría. No necesita una cuenta: todo el cifrado se realiza en su Mac y solo sus dispositivos pueden leer su caja fuerte.

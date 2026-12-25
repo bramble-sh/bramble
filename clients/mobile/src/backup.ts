@@ -23,6 +23,7 @@ import {
 	targetPrefixFor,
 	toProviderConfig,
 } from "@core/backup/config";
+import { createSaveTrigger, onSaveNoted, readSavedAt, timerWake } from "@core/backup/on-save";
 import { backupPlanner, runScheduledBackups, type VaultBackup } from "@core/backup/run";
 import { onBlobArrived } from "@core/sync/blob-arrivals";
 import type { BlobStore } from "@core/vault/blob-store";
@@ -48,6 +49,14 @@ const listTagKey = storedTagKey({
 		listTagSecret = value;
 	},
 });
+
+// While the app is open. A save still waiting when it's left goes at the next unlock or resume.
+const afterSave = createSaveTrigger(
+	mobileStorage,
+	async () =>
+		parseRegistry(await mobileStorage.getMeta(VAULT_REGISTRY_KEY)).vaults.map((v) => v.id),
+	timerWake(() => void runDueBackups()),
+);
 
 /** Targets this runner is uploading right now, for the settings screen to show. */
 const uploading = new Set<string>();
@@ -139,6 +148,7 @@ export async function runDueBackups(): Promise<void> {
 				loadTargets: loadTargets,
 				saveTargets: (vaultId, targets) =>
 					mobileStorage.setMeta(backupTargetsKeyFor(vaultId), targets),
+				savedAt: (vaultId) => readSavedAt(mobileStorage, vaultId),
 				hashVault: planner.fingerprint,
 				blocked: planner.blocked,
 				openCreds: async (_vaultId, creds) => {
@@ -183,6 +193,7 @@ export async function runDueBackups(): Promise<void> {
 			},
 			Date.now(),
 		);
+		afterSave.ran(result.nextSaveAt);
 		if (result.attempted > 0) {
 			console.info(
 				`[bramble] backup: ${result.succeeded.length} ok, ${result.failed.length} failed`,
@@ -197,7 +208,8 @@ export async function runDueBackups(): Promise<void> {
 }
 
 /**
- * Listen for the two moments a backup can happen. Returns an unsubscribe; call once.
+ * Listen for the moments a backup can happen: an unlock, a resume, and a save. Returns an
+ * unsubscribe; call once.
  *
  * Resume matters as much as unlock: someone who leaves Bramble open for days would otherwise
  * never pass a trigger, and the app is commonly resumed while already unlocked (autofill, a
@@ -212,9 +224,11 @@ export function startBackupRuns(): () => void {
 	const resume = CapacitorApp.addListener("resume", () => void runDueBackups());
 	// A file a waiting backup needed may just have arrived; the run is a no-op if not.
 	const offArrival = onBlobArrived(() => void runDueBackups());
+	const offSave = onSaveNoted(() => void afterSave.saved().catch(() => {}));
 	return () => {
 		offState();
 		offArrival();
+		offSave();
 		void resume.then((h) => h.remove());
 	};
 }

@@ -9,6 +9,7 @@ import type { FileAdapter } from "../adapters/files";
 import type { StorageAdapter } from "../adapters/storage";
 import { aliasConfigKeyFor, aliasConfiguredHintKeyFor } from "../aliases/config";
 import { backupTargetsKeyFor } from "../backup/config";
+import { savedAtKeyFor } from "../backup/on-save";
 import { PER_VAULT_SYNC_KEYS, syncKeyFor } from "../sync/sync-keys";
 import { TRANSFER_LANDED_KEY, TRANSFER_OUT_KEY } from "./transfer";
 
@@ -64,6 +65,7 @@ export async function eraseVaultData(deps: EraseVaultDeps, id: string): Promise<
 		await backupCreds?.remove(id, t.id).catch(() => {});
 	}
 	await storage.removeMeta(backupTargetsKeyFor(id)).catch(() => {});
+	await storage.removeMeta(savedAtKeyFor(id)).catch(() => {});
 	// Its alias provider, whose API key can spend the user's allowance at a third party and
 	// delete the aliases already made. VEK-wrapped, so it is unreadable the moment the blob
 	// above is gone, but the same rule applies as to the settings above: a delete leaves

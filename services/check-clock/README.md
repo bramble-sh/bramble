@@ -1,7 +1,7 @@
 # Check clock
 
 A Cloudflare Worker with no address that starts the public checks on bramble.sh/transparency on
-time: `service-watch.yml` every hour at :41 and `verify-releases.yml` every day at 06:17 UTC.
+time: `server-watch.yml` and `service-watch.yml` every hour at :41 and `verify-releases.yml` every day at 06:17 UTC.
 GitHub starts this repository's scheduled workflows hours late, and the hourly one not at all. The
 workflows keep their own schedules as a fallback.
 

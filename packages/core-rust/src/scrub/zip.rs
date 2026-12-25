@@ -197,8 +197,8 @@ fn empty_root(xml: &[u8], odf: bool) -> Result<Vec<u8>, KeptReason> {
     loop {
         let before = usize::try_from(reader.buffer_position()).map_err(|_| BAD)?;
         let (empty, name) = match reader.read_event().map_err(|_| BAD)? {
-            Event::Start(e) => (false, e.name().as_ref().to_vec()),
-            Event::Empty(e) => (true, e.name().as_ref().to_vec()),
+            Event::Start(e) => (false, e.name().as_ref().as_bytes().to_vec()),
+            Event::Empty(e) => (true, e.name().as_ref().as_bytes().to_vec()),
             Event::Eof => return Err(BAD),
             _ => continue,
         };

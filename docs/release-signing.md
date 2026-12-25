@@ -619,6 +619,53 @@ and never collide, and TestFlight happily carries many builds under one marketin
 Neither writes to the repository, so a build handed to a tester is not a release and leaves no
 trace claiming it was.
 
+## Bramble for Safari (the Mac App Store)
+
+Safari takes an extension only inside a Mac app, so the Safari extension ships in a small one of
+its own, Bramble for Safari (`app.bramble.safari`, with the extension as
+`app.bramble.safari.extension`). The app is `clients/safari/`, made by Apple's
+`safari-web-extension-packager` and committed; the extension in it is `clients/extension`'s
+`TARGET=safari` build. Why its own app, and the desktop app's part later: docs/safari-port.md.
+
+It releases the way iOS does from a runner, through `safari-release.yml`, the same `ios-release`
+environment and the same secrets: the App Store Connect key and the match certificates repo. The
+lanes are the iOS ones under `fastlane mac`: `pkg`, `identities`, `certs`, `beta_ci`, `metadata`.
+
+### One-time setup
+
+1. **The App IDs and the app record.** In Certificates, Identifiers & Profiles, two explicit App
+   IDs, `app.bramble.safari` and `app.bramble.safari.extension`, no capabilities. In App Store
+   Connect, a macOS app on `app.bramble.safari`.
+2. **The identities**, from here, as for iOS (it writes to the certificates repo):
+
+   ```sh
+   MATCH_GIT_URL=git@github.com:<you>/bramble-certificates.git fastlane mac certs
+   ```
+
+   It makes the Mac App Store profiles for both bundle ids and the Mac Installer Distribution
+   certificate that signs the `.pkg` App Store Connect takes; the `.app` is signed with Apple
+   Distribution, as iOS is.
+3. **Check it** before a release: `gh workflow run safari-release.yml --ref main -f check_only=true`.
+4. **Before the first submission**, in App Store Connect: the App Privacy answers, the age rating,
+   the price (free), and App Review notes saying how to turn the extension on (open the app once,
+   then Safari > Settings > Extensions). The listing text is `fastlane/metadata/safari`;
+   screenshots go in `fastlane/screenshots-safari/en-US`.
+
+### Each release
+
+```sh
+pnpm run release safari patch
+```
+
+It runs the gate, bumps `packages/manifests/safari/manifest.json` (the app's version is the
+extension's), commits and tags through GitHub's API, and dispatches two runs from the tag: the build
+and TestFlight upload, then the listing upload and App Store submission, which waits for App Store
+Connect to process the build and releases as soon as Apple approves it. Each asks for its own
+`ios-release` approval, and approving the second is approving the submission.
+
+`fastlane mac pkg` builds a signed `.pkg` to the Desktop with Xcode's own account and uploads
+nothing.
+
 ## Desktop app (GitHub-released and self-updating)
 
 Two different signings, and they protect different things.
@@ -873,8 +920,8 @@ updating silently broke.
 `pnpm build:macos` checks the Apple signing material before compiling and before any YubiKey
 prompt. It warns inside 30 days and fails once expired.
 
-**The certificate is what expires.** `Developer ID Application: Webvana Inc. (BHGR3PP64J)` runs to
-2027-02-01. Renew it at
+**The certificate is what expires.** The `Developer ID Application` certificate of team `BHGR3PP64J`
+runs to 2027-02-01. Renew it at
 [developer.apple.com/account/resources/certificates](https://developer.apple.com/account/resources/certificates),
 then re-export it into the login keychain and the `APPLE_CERTIFICATE` secret.
 
@@ -929,7 +976,8 @@ would put the token beside the build, so builds and signing take turns instead
 (`windows-build-round.yml`, `windows-sign-round.yml`). Tauri's sign command is
 `scripts/windows-sign-handoff.ts`, which hands files across rather than signing them. Tauri signs
 only the NSIS plugins on its own list, and the uninstaller packs others (`LangDLL`, `nsExec`), so
-`windows-build.sh` puts every plugin in its copy of NSIS through the handoff too.
+`windows-build.sh` puts every plugin in the container's NSIS, where Tauri packs them from, through
+the handoff too.
 
 1. **Build**, collecting every file Tauri would sign. **Sign** them.
 2. **Rebuild**, swapping the signed copies in, matched by their bytes with the signature off. The
@@ -970,8 +1018,8 @@ for *the updater*, and only the second is the root of trust for updates.
 2. Register the `Microsoft.CodeSigning` resource provider on the subscription, then create an
    **Artifact Signing account** (Basic). Its overview shows the **Account URI**, the endpoint.
 3. Give yourself the **Artifact Signing Identity Verifier** role on the account, then
-   **Identity validation → New → Public → Organization**, as **Webvana Inc.** (the copyright
-   holder), so Windows names the company rather than a person. Microsoft validates it, which can
+   **Identity validation → New → Public → Organization**, under the company's **legal
+   name**, so Windows names the company rather than a person. Microsoft validates it, which can
    take a few days. Individual validation also exists (Canada and the US, needs an Individual
    billing account) but puts the maintainer's legal name on every installer.
 4. Once it is completed, **Certificate profiles → Create → Public Trust**, picking that validation.

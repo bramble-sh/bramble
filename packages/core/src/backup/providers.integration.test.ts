@@ -13,7 +13,7 @@
 // green rather than failing for a reason that is not about the code.
 
 import { describe, expect, it } from "vitest";
-import { runBackup as runBackupWith, selectForPruning } from "./orchestrator";
+import { runBackup as runBackupWith, type SnapshotRecord, selectForPruning } from "./orchestrator";
 import { createS3Target } from "./s3";
 import { sha256Hex } from "./sigv4";
 import { type BackupTarget, PART_SIZE } from "./types";
@@ -115,12 +115,14 @@ function contract(name: string, make: () => BackupTarget) {
 			const target = make();
 			const prefix = folder();
 			try {
+				let record: SnapshotRecord | undefined;
 				for (let day = 1; day <= 4; day++) {
-					await runBackup(target, blob(`vault-${day}`), {
+					({ record } = await runBackup(target, blob(`vault-${day}`), {
 						prefix,
 						keep: 2,
 						now: new Date(Date.UTC(2026, 0, day)),
-					});
+						record,
+					}));
 				}
 				const left = (await target.list(`${prefix}/`)).map((o) => o.key).sort();
 				expect(left).toHaveLength(2);
@@ -138,19 +140,21 @@ function contract(name: string, make: () => BackupTarget) {
 			const A = "aaaaaaaa-0000-4000-8000-000000000000";
 			const B = "bbbbbbbb-0000-4000-8000-000000000000";
 			try {
-				await runBackup(target, blob("vault-A"), {
+				const { record: ofA } = await runBackup(target, blob("vault-A"), {
 					prefix,
 					keep: 1,
 					vaultId: A,
 					now: new Date(Date.UTC(2026, 0, 1)),
 				});
+				let ofB: SnapshotRecord | undefined;
 				for (let day = 2; day <= 4; day++) {
-					await runBackup(target, blob(`vault-B-${day}`), {
+					({ record: ofB } = await runBackup(target, blob(`vault-B-${day}`), {
 						prefix,
 						keep: 1,
 						vaultId: B,
 						now: new Date(Date.UTC(2026, 0, day)),
-					});
+						record: ofB,
+					}));
 				}
 				const keys = (await target.list(`${prefix}/`)).map((o) => o.key);
 				// B kept its newest and pruned its own older two; A's single snapshot survived all of
@@ -159,7 +163,8 @@ function contract(name: string, make: () => BackupTarget) {
 				expect(keys.filter((k) => k.includes("-vbbbbbbbb."))).toHaveLength(1);
 				// And the pure function agrees with what the server actually holds.
 				const objects = await target.list(`${prefix}/`);
-				expect(selectForPruning(objects, 1, { prefix, now: new Date(), vaultId: A })).toEqual([]);
+				const scope = { prefix, now: new Date(), vaultId: A, record: ofA };
+				expect(selectForPruning(objects, 1, scope).prune).toEqual([]);
 			} finally {
 				await cleanup(target, prefix);
 			}

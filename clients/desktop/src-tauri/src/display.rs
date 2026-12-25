@@ -188,14 +188,15 @@ mod platform {
         if let Some(scale) = read(&bus) {
             SCALE.store(scale.to_bits(), Ordering::Relaxed);
         }
-        let _ = bus.signal_subscribe(
+        let subscription = bus.subscribe_to_signal(
             Some(PORTAL),
             Some(SETTINGS),
             Some("SettingChanged"),
             Some(PATH),
             Some(NAMESPACE),
             DBusSignalFlags::NONE,
-            move |_, _, _, _, _, body| {
+            move |signal| {
+                let body = signal.parameters;
                 let key = body.try_child_value(1).and_then(|k| k.get::<String>());
                 if key.as_deref() != Some(KEY) {
                     return;
@@ -206,6 +207,8 @@ mod platform {
                 }
             },
         );
+        // Dropping it would unsubscribe; it lasts as long as the app.
+        std::mem::forget(subscription);
     }
 }
 
@@ -249,7 +252,7 @@ mod tests {
     #[test]
     fn falls_back_to_read_only_when_read_one_is_unknown() {
         use gio::{
-            glib::{self, ToVariant},
+            glib::{self, prelude::ToVariant},
             IOErrorEnum,
         };
         use platform::UnknownMethod;
@@ -298,7 +301,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn reads_the_scale_from_both_portal_reply_shapes() {
-        use gio::glib::{ToVariant, Variant};
+        use gio::glib::{prelude::ToVariant, Variant};
         let plain = 1.25.to_variant();
         assert_eq!(platform::number(&plain), Some(1.25));
         assert_eq!(platform::number(&Variant::from_variant(&plain)), Some(1.25));

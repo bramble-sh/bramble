@@ -27,6 +27,7 @@ import {
 	type WrappedCreds,
 } from "../backup/config";
 import type { OAuthProviderId } from "../backup/oauth";
+import { noteSave } from "../backup/on-save";
 import type { SnapshotRecord } from "../backup/orchestrator";
 import { usePlatform } from "../context/PlatformContext";
 import { useVaultRegistry } from "./useVaultRegistry";
@@ -280,6 +281,15 @@ export function useBackup() {
 		[persist, targets],
 	);
 
+	const setOnSave = useCallback(
+		async (id: string, onSave: boolean) => {
+			await persist((targets ?? []).map((t) => (t.id === id ? { ...clearBackoff(t), onSave } : t)));
+			// Counts as a save, so changes made while it was off go up now.
+			if (onSave) await noteSave(storage, vaultId);
+		},
+		[persist, targets, storage, vaultId],
+	);
+
 	// A one-click sign-in waiting for the user to approve the account it names. The extension
 	// keeps it in its background (the popup closes during sign-in), so it is read on open too.
 	const [pendingSignIn, setPendingSignIn] = useState<PendingSignIn | null>(null);
@@ -333,6 +343,8 @@ export function useBackup() {
 			const list = targets ?? [];
 			const toRun = id ? list.filter((t) => t.id === id) : list;
 			if (toRun.length === 0) return;
+			// Before the vault is read, as the scheduler does: a save made during the upload is newer.
+			const startedAt = Date.now();
 			// This vault's own targets: read its blob and place snapshots in its own folder,
 			// matching where scheduled backups put this vault.
 			const blob = await storage.readVaultBlob(vaultId);
@@ -351,7 +363,7 @@ export function useBackup() {
 				const latest = vaultId
 					? ((await storage.getMeta<BackupTargetConfig[]>(backupTargetsKeyFor(vaultId))) ?? list)
 					: list;
-				await persist(applyBackupOutcomes(latest, waiting, Date.now()));
+				await persist(applyBackupOutcomes(latest, waiting, startedAt));
 				return;
 			}
 			const body = await plan.body();
@@ -432,7 +444,7 @@ export function useBackup() {
 			const latest = vaultId
 				? ((await storage.getMeta<BackupTargetConfig[]>(backupTargetsKeyFor(vaultId))) ?? list)
 				: list;
-			await persist(applyBackupOutcomes(latest, byId, Date.now()));
+			await persist(applyBackupOutcomes(latest, byId, startedAt));
 			setRunningIds(new Set());
 		},
 		[targets, storage, crypto, persist, vaultId, isDefault, backupCreds, http, files],
@@ -451,6 +463,7 @@ export function useBackup() {
 		addTarget,
 		updateTarget,
 		setFrequency,
+		setOnSave,
 		removeTarget,
 		backupNow,
 		connectOAuth,

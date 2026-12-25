@@ -368,7 +368,23 @@ let connSeq = 0;
 
 // Plain HTTP for the health probe, the ICE mint and (in tests) the byte count; the WS server
 // shares the same listener and handles the Upgrade handshake itself.
+// What runs, as the deploy set it: the hosted relay's public check holds it against the deploy log
+// (docs/hosted-service-transparency.md). Nulls on a server deployed any other way.
+const VERSION = JSON.stringify({
+	image: process.env.BRAMBLE_IMAGE || null,
+	commit: process.env.BRAMBLE_COMMIT || null,
+});
+
 const httpServer = createServer((req, res) => {
+	if (req.method === "GET" && req.url.split("?")[0] === "/version") {
+		res.writeHead(200, {
+			"content-type": "application/json",
+			"cache-control": "no-store",
+			"access-control-allow-origin": "*",
+		});
+		res.end(VERSION);
+		return;
+	}
 	if (STATS && req.url.split("?")[0] === "/stats") {
 		const id = new URL(req.url, "http://relay").searchParams.get("event");
 		res.writeHead(200, { "content-type": "application/json" });

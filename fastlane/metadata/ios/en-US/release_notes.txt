@@ -1,9 +1,10 @@
 What's new in this release:
 
-- Bramble is now in Russian, Simplified Chinese, Arabic, Persian and Hebrew.
-- Setup can make your vault from another app's export, one vault for each vault in it.
-- Tap a detail in an item to copy it.
-- When a sign-in page asks for a passkey, AutoFill lists your logins for the site too.
+- Cloud backups can run after each save, at most every 15 minutes.
+- Import from NordPass, and import files of up to 200 MB.
+- Fastmail can name each masked email after its login.
+- Tap the vault's sync line to open the sync log.
+- Security updates to the libraries the app is built on.
 - Various fixes and UI improvements.
 
 No account needed, and anything that leaves your device is end-to-end encrypted.

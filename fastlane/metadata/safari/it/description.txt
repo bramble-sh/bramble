@@ -1,0 +1,22 @@
+Bramble è un password manager local-first e questa è Bramble in Safari. Le sue password si trovano in una cassaforte crittografata sul suo Mac e per usarla non serve un account. Tutto ciò che esce dal suo Mac per la sincronizzazione viene prima crittografato end-to-end, quindi nessun server può leggerlo.
+
+Tutta la crittografia gira su un core in Rust: Argon2id deriva la sua chiave, AES-256-GCM crittografa i suoi dati e la crittografia a busta assegna a ogni voce una chiave propria. I nomi dei siti, i nomi utente e le note sono tutti crittografati.
+
+FUNZIONI
+- Compila i dati di accesso da un menu nel campo, oppure con una scorciatoia da tastiera.
+- Salva i nuovi dati di accesso durante la registrazione e aggiorna una password quando la cambia.
+- Chiavi di accesso: creare e accedere con le chiavi di accesso, con Bramble come suo autenticatore personale.
+- TOTP / 2FA: Bramble genera i codici di sei cifre e li compila al suo posto.
+- Alias email: si registri con un alias nuovo per ogni sito, così il suo indirizzo resta privato.
+- Conserva dati di accesso, carte di pagamento, note sicure e chiavi SSH.
+- Generatore di password robuste integrato.
+- Sincronizzazione con Bramble sugli altri suoi dispositivi, crittografata end-to-end: direttamente tra dispositivi, oppure tramite un server Casella facoltativo che conserva solo dati sigillati.
+- Codice di emergenza: un backup stampabile che sblocca la cassaforte indipendentemente dalla Password principale.
+- Controllo facoltativo delle violazioni dei dati con k-anonimato: viene inviato solo un breve prefisso dell'hash della password, mai la password.
+- Blocco automatico dopo l'inattività.
+
+PRIMI PASSI
+Apra Bramble for Safari una volta, poi attivi Bramble in Safari > Impostazioni > Estensioni e lo consenta su ogni sito web. Bramble compila al posto di Safari, quindi disattivi Safari > Impostazioni > Inserimento automatico > Nomi utente e password.
+
+PRIVACY
+Bramble è gratuito e open source (GPLv3) e non raccoglie telemetria. Non serve un account, tutta la crittografia avviene sul suo Mac e solo i suoi dispositivi possono leggere la sua cassaforte.

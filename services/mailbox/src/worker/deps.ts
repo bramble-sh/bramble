@@ -46,6 +46,10 @@ export function workerDeps(env: Env, now: () => number = Date.now): AppDeps {
 		limitRequests: async (address) =>
 			(await env.ADDRESS_LIMIT.limit({ key: await addressHash(await key(), address) })).success,
 		now,
-		config: { retentionMaxDays: Number(env.RETENTION_MAX_DAYS), token: null },
+		config: {
+			retentionMaxDays: Number(env.RETENTION_MAX_DAYS),
+			token: null,
+			frozen: env.FROZEN === "1",
+		},
 	};
 }

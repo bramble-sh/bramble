@@ -1,0 +1,35 @@
+{
+	// bramble-relay once the relay runs on app1: at the switch this file becomes wrangler.jsonc, in a
+	// commit deployed by service-deploy.yml (bramble-infra docs/stack.md, phase 6). Released apps
+	// keep their workers.dev address; everything goes on to relay.bramble.sh (src/forwarder.ts).
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "bramble-relay",
+	"main": "src/forwarder-worker.ts",
+	"compatibility_date": "2026-06-18",
+	"workers_dev": true,
+	"preview_urls": false,
+	// The relay's classes stay, unbound: nothing is deleted, and switching back is a deploy.
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["Relay"]
+		},
+		{
+			"tag": "v2",
+			"new_sqlite_classes": ["IceGuard"]
+		}
+	],
+	// The key app1's Caddy believes the requester header with (bramble-infra
+	// /srv/secrets/relay_forwarder_key), from service-deploy's environment.
+	// No cron: the relay's ran its TURN guard, which the forwarder has none of. Wrangler keeps a
+	// Worker's crons unless this says, so it says.
+	"triggers": { "crons": [] },
+	"secrets": { "required": ["FORWARDER_KEY"] },
+	"vars": {
+		"UPSTREAM": "https://relay.bramble.sh"
+	},
+	"observability": {
+		"enabled": true,
+		"logs": { "invocation_logs": false }
+	}
+}

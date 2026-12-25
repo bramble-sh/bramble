@@ -27,7 +27,7 @@ Bramble 是一款免费、开源的密码管理器，将您的秘密保存在您
 - 内置密码生成器。
 - 可选的泄露检查。使用 k 匿名性查询 Have I Been Pwned：只发送密码哈希的一小段前缀，绝不发送密码本身。默认关闭。
 - 闲置 15 分钟后自动锁定（可配置）。
-- 支持从 1Password、Bitwarden、Proton Pass、LastPass、Dashlane、Enpass、AliasVault、RoboForm、mSecure、KeePass、Firefox、Apple Passwords 和 Google Password Manager 导入。
+- 支持从 1Password、Bitwarden、Proton Pass、LastPass、Dashlane、NordPass、Enpass、AliasVault、RoboForm、mSecure、KeePass、Firefox、Apple Passwords 和 Google Password Manager 导入。
 
 为什么本地优先
 

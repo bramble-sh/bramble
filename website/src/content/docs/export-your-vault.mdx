@@ -45,7 +45,7 @@ keywords:
   - Those passwords don't match.
   - Couldn't write the file.
   - is damaged, so it can't be exported
-updatedDate: 2026-12-15
+updatedDate: 2026-12-24
 ---
 
 Every export Bramble makes is encrypted. A backup opens with your master password, and every other file with a password you pick for it. Bramble doesn't export plain-text CSV or JSON.
@@ -76,7 +76,8 @@ If an entry has a sync conflict, the KeePass and selection exports carry only th
 ## Where the file goes
 
 - **Browser extension**: your browser's downloads folder.
-- **Phone**: the share sheet opens. Pick where to save it.
+- **iPhone**: the share sheet opens. Pick where to save it.
+- **Android**: <Since commit="431bd07a" on="android">the save dialog opens. Pick where to save it, like Downloads, and choose **Save**.</Since><Until commit="431bd07a" on="android">the share sheet opens. Pick where to save it.</Until>
 - **Desktop app**: you choose where to save it.
 
 ## Export a backup

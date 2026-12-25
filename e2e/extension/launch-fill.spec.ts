@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+	clickCornerAction,
 	countBackgroundMessages,
 	createVault,
 	markOn,
@@ -254,4 +255,40 @@ test("the top page's form wins over a frame's", async ({ context, extensionId })
 	const { tab } = await launch(context, extensionId);
 	await expect(tab.locator("#pass")).toHaveValue(PASSWORD);
 	await expect(tab.frameLocator("#f").locator("#pass")).toHaveValue("");
+});
+
+// The card used to save https:// and the bare host, so the link went to a page that isn't there.
+test("a login saved on a local port opens and fills on that port", async ({
+	context,
+	extensionId,
+}) => {
+	const local = `http://localhost:${port}/`;
+	// Signs in without navigating, so the card lands on this document.
+	const signIn = `${LOGIN}<script>
+		document.querySelector("form").addEventListener("submit", (e) => {
+			e.preventDefault();
+			setTimeout(() => document.querySelector("form").remove(), 100);
+		});
+	</script>`;
+	pages = { [local]: signIn };
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	const page = await context.newPage();
+	await page.goto(local);
+	await page.locator("#user").fill(USERNAME);
+	await page.locator("#pass").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	const card = page.locator("#bramble-corner-prompt");
+	await expect(card).toBeAttached();
+	await clickCornerAction(page, "save");
+	await expect(card).toHaveCount(0);
+
+	await openPopup(popup, extensionId);
+	const [tab] = await Promise.all([
+		context.waitForEvent("page"),
+		popup.getByRole("link", { name: "Open website" }).first().click(),
+	]);
+	await expect(tab).toHaveURL(local);
+	await expect(tab.locator("#pass")).toHaveValue(PASSWORD);
+	await expect(tab.locator("#user")).toHaveValue(USERNAME);
 });

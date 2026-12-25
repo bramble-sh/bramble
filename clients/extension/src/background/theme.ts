@@ -6,6 +6,7 @@
 // document detects the scheme and reports it via THEME_ICON_SET; we swap the
 // action icon to the matching monochrome variant.
 
+import { onSafari } from "../browser-name";
 import { api } from "../platform-api";
 import { type MessageEnvelope, on } from "./router";
 
@@ -13,11 +14,23 @@ import { type MessageEnvelope, on } from "./router";
 // mode shows the near-black mark (the manifest's static default_icon).
 const LIGHT_ICONS = { 16: "icons/icon-16.png", 32: "icons/icon-32.png" };
 const DARK_ICONS = { 16: "icons/icon-16-dark.png", 32: "icons/icon-32-dark.png" };
+// Safari has chrome.offscreen too, so it lands here. It paints a greyscale icon in the accent
+// colour while the extension can read the page, so it gets the marks its build tints faintly
+// (scripts/safari-toolbar-icons.mjs).
+const safariMarks = (scheme: "light" | "dark") =>
+	Object.fromEntries([16, 19, 32, 38].map((n) => [n, `icons/safari-${scheme}-${n}.png`]));
+const SAFARI_LIGHT_ICONS = safariMarks("light");
+const SAFARI_DARK_ICONS = safariMarks("dark");
+
+function iconsFor(dark: boolean) {
+	if (onSafari()) return dark ? SAFARI_DARK_ICONS : SAFARI_LIGHT_ICONS;
+	return dark ? DARK_ICONS : LIGHT_ICONS;
+}
 
 async function setThemeIcon(message: unknown): Promise<MessageEnvelope> {
 	const dark = (message as { payload?: { dark?: boolean } })?.payload?.dark;
 	if (typeof dark !== "boolean") return { ok: false, error: "missing dark flag" };
-	await api.action.setIcon({ path: dark ? DARK_ICONS : LIGHT_ICONS });
+	await api.action.setIcon({ path: iconsFor(dark) });
 	return { ok: true };
 }
 

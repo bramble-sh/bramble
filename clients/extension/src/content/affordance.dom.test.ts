@@ -9,10 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
 	teardown: null as (() => void) | null,
 	hintShown: 0,
+	extensionUrl: "chrome-extension://test/",
 }));
 
 vi.mock("./content-api", () => ({
-	api: { runtime: { getURL: () => "chrome-extension://test/autofill-ui.html" } },
+	api: { runtime: { getURL: (path: string) => `${h.extensionUrl}${path}` } },
 }));
 vi.mock("./detection", () => ({
 	anchorIsLive: () => true,
@@ -81,6 +82,7 @@ beforeEach(async () => {
 	boxes.clear();
 	h.teardown = null;
 	h.hintShown = 0;
+	h.extensionUrl = "chrome-extension://test/";
 	// jsdom has no layout. A field answers with its box; other elements measure 20px.
 	vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
 		const known = boxes.get(this);
@@ -124,7 +126,7 @@ describe("affordance: the in-field mark", () => {
 		// Closed: the page gets null, which is what keeps the entry name unreadable.
 		expect(host.shadowRoot).toBeNull();
 		expect(host.style.display).toBe("block");
-		expect(host.style.transform).toBe("translate3d(10px, 20px, 0)");
+		expect(host.style.transform).toBe("translate3d(10px, 20px, 0px)");
 		expect(host.style.width).toBe("200px");
 		expect(host.style.height).toBe("40px");
 		expect(part(".mark", field)).toBeTruthy();
@@ -142,7 +144,7 @@ describe("affordance: the in-field mark", () => {
 			{ field: pass, count: 2 },
 		]);
 		expect(markHosts()).toHaveLength(2);
-		expect(hostOf(pass).style.transform).toBe("translate3d(10px, 80px, 0)");
+		expect(hostOf(pass).style.transform).toBe("translate3d(10px, 80px, 0px)");
 		expect(user.getAttribute("aria-haspopup")).toBe("listbox");
 		expect(pass.getAttribute("aria-haspopup")).toBe("listbox");
 
@@ -360,6 +362,23 @@ describe("affordance: the in-field mark", () => {
 		expect(hostOf(card).style.getPropertyValue("--mark-inset")).toBe("6px");
 	});
 
+	it("keeps the edge on Safari, focused or not, so a click on the mark stays on it", async () => {
+		vi.stubGlobal("GestureEvent", class {});
+		// Focus moves the mark on the next frame, if anything does.
+		vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) =>
+			setTimeout(() => cb(performance.now()), 16),
+		);
+		h.extensionUrl = "safari-web-extension://test/";
+		vi.resetModules();
+		mod = await import("./affordance");
+		const login = input();
+		mod.affordance.show(login, { count: 1, login: true });
+		expect(hostOf(login).style.getPropertyValue("--mark-inset")).toBe("6px");
+		login.focus();
+		await vi.advanceTimersByTimeAsync(500);
+		expect(hostOf(login).style.getPropertyValue("--mark-inset")).toBe("6px");
+	});
+
 	it("keeps a login field's mark at the edge outside WebKit", () => {
 		const field = input();
 		mod.affordance.show(field, { count: 1, login: true });
@@ -529,7 +548,7 @@ describe("affordance: the in-field mark", () => {
 		boxes.set(field, box(10, 120, 200, 40));
 		now += 400;
 		vi.advanceTimersByTime(400);
-		expect(hostOf(field).style.transform).toBe("translate3d(10px, 120px, 0)");
+		expect(hostOf(field).style.transform).toBe("translate3d(10px, 120px, 0px)");
 		expect(frames).toHaveLength(1);
 	});
 

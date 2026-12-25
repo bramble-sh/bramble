@@ -38,6 +38,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { app1 } from "./app1.ts";
 import {
 	indexHashes,
 	packageFiles,
@@ -322,6 +323,15 @@ for (const file of ["keys.asc", "bramble.sources"]) {
 	execFileSync("rclone", ["copyto", join(publishedDir, file), `r2:${BUCKET}/${file}`, ...RCLONE], {
 		stdio: "inherit",
 	});
+}
+// app1 too, once it's configured, in the same order.
+const server = app1(process.env);
+if (server) {
+	console.log("copying to app1…");
+	server.sync(join(publishedDir, "pool"), "pool", { remove: true });
+	server.sync(join(publishedDir, "dists"), "dists", { remove: true });
+	for (const file of ["keys.asc", "bramble.sources"]) server.put(join(publishedDir, file), file);
+	server.done();
 }
 
 await purgeEdge(packages.map((deb) => `https://apt.bramble.sh/${poolPath(deb)}`));

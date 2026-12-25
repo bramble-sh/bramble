@@ -114,6 +114,10 @@ msgstr "{lookAlike, plural, one {# مورد شبیه موردی است که از
 msgid "{min} to {max}"
 msgstr "{min} تا {max}"
 
+#: clients/cli/src/commands/config.ts
+msgid "{min} to {max}, or {off}"
+msgstr "{min} تا {max}، یا {off}"
+
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {# کارت} other {# کارت}}"
@@ -380,6 +384,10 @@ msgstr "تغییر کلید گاوصندوق در برنامه خط فرمان �
 msgid "Check that your other device shows these, then approve there:"
 msgstr "بررسی کنید که دستگاه دیگر شما این‌ها را نشان دهد، سپس آنجا تأیید کنید:"
 
+#: clients/cli/src/entries.ts
+msgid "City"
+msgstr "شهر"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Clock"
 msgstr "ساعت"
@@ -403,6 +411,10 @@ msgstr "در حال اتصال به دستگاه دیگر شما..."
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Corn"
 msgstr "ذرت"
+
+#: clients/cli/src/entries.ts
+msgid "Country or region"
+msgstr "کشور یا منطقه"
 
 #: clients/cli/src/commands/create-from-export.ts
 msgid "Created {vaultCount} vaults from the export, tagged {importTag}:"
@@ -468,6 +480,10 @@ msgstr "نام فیلد:"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Fire"
 msgstr "آتش"
+
+#: clients/cli/src/entries.ts
+msgid "First name"
+msgstr "نام"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Fish"
@@ -559,6 +575,10 @@ msgstr "رمز عبور اصلی نادرست است. دوباره تلاش کن
 msgid "Key"
 msgstr "کلید"
 
+#: clients/cli/src/entries.ts
+msgid "Last name"
+msgstr "نام خانوادگی"
+
 #: clients/cli/src/commands/sync.ts
 msgid "Last synced {when}."
 msgstr "آخرین همگام‌سازی {when}."
@@ -633,6 +653,14 @@ msgstr "رمز عبور اصلی گاوصندوقی که به آن می‌پیو
 #: clients/cli/src/commands/vaults.ts
 msgid "Master password the backup was made with:"
 msgstr "رمز عبور اصلی‌ای که نسخه پشتیبان با آن ساخته شد:"
+
+#: clients/cli/src/commands/config.ts
+msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
+msgstr "max-unlock دقیقه‌های کامل را از {min} تا {max} می‌پذیرد، یا {off}."
+
+#: clients/cli/src/entries.ts
+msgid "Middle name"
+msgstr "نام میانی"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
@@ -880,6 +908,10 @@ msgstr "شماره حساب را از طریق ورودی لوله‌ای بده
 msgid "Pizza"
 msgstr "پیتزا"
 
+#: clients/cli/src/entries.ts
+msgid "Postal code"
+msgstr "کد پستی"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "Posting is paused for this account"
 msgstr "ارسال برای این حساب متوقف شده است"
@@ -895,6 +927,11 @@ msgstr "کلید عمومی"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Rabbit"
 msgstr "خرگوش"
+
+#. The state, province or region of a postal address
+#: clients/cli/src/entries.ts
+msgid "Region"
+msgstr "منطقه"
 
 #: clients/cli/src/commands/vaults.ts
 msgid "Removed {vaultName} from this device."
@@ -993,6 +1030,10 @@ msgstr "متوقف شد: ترمینال بسته شد."
 msgid "Strawberry"
 msgstr "توت‌فرنگی"
 
+#: clients/cli/src/entries.ts
+msgid "Street address"
+msgstr "نشانی خیابان"
+
 #: clients/cli/src/commands/sync.ts
 msgid "Sync isn't available here."
 msgstr "همگام‌سازی در اینجا در دسترس نیست."
@@ -1072,6 +1113,10 @@ msgstr "فایل KeePass به رمز عبور نیاز دارد. چیزی برو
 msgid "The language bramble speaks; auto follows the terminal's"
 msgstr "زبانی که bramble با آن صحبت می‌کند؛ auto از زبان ترمینال پیروی می‌کند"
 
+#: clients/cli/src/commands/config.ts
+msgid "The longest a vault stays open after it's unlocked, even in use"
+msgstr "حداکثر زمانی که گاوصندوق پس از باز شدن باز می‌ماند، حتی هنگام استفاده"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "The mailbox doesn't recognize this account number"
 msgstr "صندوق پیام این شماره حساب را نمی‌شناسد"
@@ -1095,6 +1140,10 @@ msgstr "نام نمی‌تواند خالی باشد. چیزی افزوده نش
 #: clients/cli/src/commands/vaults.ts
 msgid "The name didn't match. Nothing was removed."
 msgstr "نام مطابقت نداشت. چیزی حذف نشد."
+
+#: clients/cli/src/commands/config.ts
+msgid "The open vault keeps its shorter limit until it's unlocked again."
+msgstr "گاوصندوق باز محدودیت کوتاه‌تر خود را نگه می‌دارد تا دوباره باز شود."
 
 #: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."
@@ -1217,6 +1266,11 @@ msgstr "شست بالا"
 #: clients/cli/src/commands/pick.ts
 msgid "Tip: run this directly with `{commandLine}`"
 msgstr "نکته: این را مستقیماً با `{commandLine}` اجرا کنید"
+
+#. A person's title, such as Mrs or Dr
+#: clients/cli/src/entries.ts
+msgid "Title"
+msgstr "عنوان"
 
 #: clients/cli/src/commands/sync.ts
 msgid "Too many wrong codes were tried, so this one stopped working. Run `bramble pair --invite` for a new one."

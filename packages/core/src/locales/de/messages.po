@@ -1121,6 +1121,10 @@ msgstr "Ein anderer Eintrag verwendet dieses Passwort"
 msgid "Another login uses this password"
 msgstr "Ein anderes Login verwendet dieses Passwort"
 
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "Another save dialog was already open. Try again."
+msgstr "Ein anderer Speicherdialog war bereits geöffnet. Versuchen Sie es erneut."
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "API-Schlüssel"
@@ -1238,6 +1242,19 @@ msgstr "Bittet macOS darum, Bramble von Screenshots und Bildschirmfreigabe fernz
 #~ msgid "Asks once on the vault list."
 #~ msgstr "Fragt einmal auf der Tresorliste."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "Höchstens alle 15 Minuten"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "Höchstens alle 15 Minuten. {keep, plural, one {Nur die neueste Sicherung wird aufbewahrt.} other {Nur die letzten # Sicherungen werden aufbewahrt, ältere Sicherungen werden daher früher gelöscht.}}"
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "At Risk"
 #~ msgstr "Risiko besteht"
@@ -1337,6 +1354,10 @@ msgstr "Zurück"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "Zurück zum Tresor"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "Nach jedem Speichern sichern"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"
@@ -1822,8 +1843,12 @@ msgid "Checklist"
 msgstr "Checkliste"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Checks bramble.sh for a new version"
-msgstr "Prüft bramble.sh auf eine neue Version"
+#~ msgid "Checks bramble.sh for a new version"
+#~ msgstr "Prüft bramble.sh auf eine neue Version"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Checks GitHub for a new version"
+msgstr "Prüft GitHub auf eine neue Version"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -2408,6 +2433,7 @@ msgstr "Ihr Schlüssel konnte nicht verifiziert werden. Versuchen Sie es erneut.
 #~ msgid "Couldn't write the .kdbx file."
 #~ msgstr "Die .kdbx-Datei konnte nicht geschrieben werden."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "Die Datei konnte nicht geschrieben werden."
@@ -2626,6 +2652,11 @@ msgstr "Lösche..."
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Deny"
 msgstr "Verweigern"
+
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "Beschreibung"
 
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
@@ -3126,6 +3157,7 @@ msgid "Export selection (.bramble)"
 msgstr "Auswahl exportieren (.bramble)"
 
 #: packages/core/src/app/bulk-actions/export.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 msgid "Exporting…"
 msgstr "Exportieren …"
@@ -3166,6 +3198,10 @@ msgstr "Ruft die neueste Versionsnummer von bramble.sh ab"
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 #~ msgid "Fetches the latest version number from bramble.sh. Nothing from your vault is sent."
 #~ msgstr "Ruft die neueste Versionsnummer von bramble.sh ab. Es werden keine Daten aus Ihrem Tresor gesendet."
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Fetches the latest version number from GitHub"
+msgstr "Ruft die neueste Versionsnummer von GitHub ab"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
@@ -5841,11 +5877,12 @@ msgstr "Gespeicherte Anmeldungen öffnen sich, sobald du in ein Feld klickst."
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "Gespeichert. {0} kann nur durch Erstellen eines Alias überprüft werden."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Saving…"
-msgstr "Speicheren…"
+msgstr "Wird gespeichert …"
 
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 msgid "Say something nice?"
@@ -6248,6 +6285,11 @@ msgstr "Gleiches Passwort anzeigen"
 msgid "Show the logins at risk"
 msgstr "Gefährdete Logins anzeigen"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Show the sync log"
+msgstr "Synchronisierungsprotokoll anzeigen"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown."
 msgstr "Diesen Eintrag im Autofill-Dropdown anzeigen."
@@ -6585,9 +6627,9 @@ msgstr "Synchronisiert"
 msgid "Synced · {0} devices"
 msgstr "Synchronisiert · {0} Geräte"
 
+#. placeholder {0}: formatAgo(at)
 #. placeholder {0}: formatAgo(lastSynced)
 #. placeholder {0}: formatAgo(record.at)
-#. placeholder {0}: formatAgo(sync.at)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
@@ -6920,6 +6962,14 @@ msgstr "Der Desktop-Tresor verfügt über einen eigenen E-Mail-Alias-Anbieter; d
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "Der Schlüssel bleibt im Arbeitsspeicher, solange der Tresor gesperrt ist. Verwenden Sie nach einem Neustart Ihr Master-Passwort."
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "Der Name des Logins"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "Der Name des Logins macht die Adresse in Fastmail leicht auffindbar."
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The mailbox doesn't recognize this account number"
@@ -6972,6 +7022,10 @@ msgstr "Das Relay, das Ihre Geräte einander vorstellt. Jedes Nostr-Relay funkti
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "The relay that introduces your devices. Bramble's by default; any Nostr relay works."
 #~ msgstr "Das Relay, das Ihre Geräte miteinander bekannt macht. Standardmäßig das von Bramble; jedes Nostr-Relay funktioniert."
+
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "The save dialog didn't open. Try again."
+msgstr "Der Speicherdialog hat sich nicht geöffnet. Versuchen Sie es erneut."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

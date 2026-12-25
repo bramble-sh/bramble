@@ -19,6 +19,11 @@
 //        --submit    also dispatch the listing upload, which then submits this build for App
 //                    Store review, released as soon as Apple approves it. It queues behind the
 //                    build and asks for its own ios-release approval.
+//   pnpm run release safari   <version|patch|minor|major>
+//        Bramble for Safari, the Mac App Store app that carries the Safari extension. From GitHub
+//        only (safari-release.yml): builds and uploads to TestFlight, then a second run uploads
+//        the listing and submits the build for App Store review, released once Apple approves it.
+//        Each run asks for its own ios-release approval. docs/safari-port.md.
 //   pnpm run release browser  <patch|minor|major>   chromium, then firefox
 //   pnpm run release mobile   <patch|minor|major>   ios, then android
 //        Each target keeps its own version, so these take a bump keyword, never a version.
@@ -158,6 +163,7 @@ const FIREFOX_DIST = "clients/extension/dist-firefox";
 const FIREFOX_ZIP = "clients/extension/bramble-firefox.zip";
 
 const CHROME_MANIFEST = "packages/manifests/chromium/manifest.json";
+const SAFARI_MANIFEST = "packages/manifests/safari/manifest.json";
 /** What crx3 packs, with the dev `key` already stripped from its manifest. */
 const CHROME_DIST = "clients/extension/dist-chromium";
 const CHROME_ZIP = "clients/extension/bramble.zip";
@@ -187,10 +193,11 @@ const PLATFORM_SCOPES: Record<string, string[]> = {
 	ios: ["ios"],
 	android: ["android"],
 	fdroid: ["android"],
-	extension: ["chromium", "firefox"],
-	ext: ["chromium", "firefox"],
+	extension: ["chromium", "firefox", "safari"],
+	ext: ["chromium", "firefox", "safari"],
 	chromium: ["chromium"],
 	firefox: ["firefox"],
+	safari: ["safari"],
 	"firefox-port": ["firefox"],
 	cli: ["cli"],
 };
@@ -237,7 +244,7 @@ const skip = new Set(
 );
 if (!platform)
 	fail(
-		"usage: pnpm run release <chromium|firefox|android|ios|desktop|cli> <version|patch|minor|major>",
+		"usage: pnpm run release <chromium|firefox|safari|android|ios|desktop|cli> <version|patch|minor|major>",
 	);
 if (!rawVersion)
 	fail(`missing version. usage: pnpm run release ${platform} <version|patch|minor|major>`);
@@ -318,7 +325,7 @@ if (skipArg) {
 // (docs/ci-releases.md); --local is the fallback that does it all on this machine with the
 // YubiKey. --resume re-signs a build this machine made, so it is local by definition, and so is
 // --ipa, which builds a signed iOS build here and uploads nothing.
-const CI_TARGETS = new Set(["android", "firefox", "chromium", "desktop", "ios", "cli"]);
+const CI_TARGETS = new Set(["android", "firefox", "chromium", "desktop", "ios", "cli", "safari"]);
 const onRunner = [
 	"--runner-build",
 	"--runner-publish",
@@ -396,6 +403,7 @@ else if (platform === "firefox") await releaseFirefox(version);
 else if (platform === "desktop")
 	await releaseDesktop(version, !flags.has("--aarch64"), flags.has("--resume"));
 else if (platform === "cli") await releaseCli(version);
+else if (platform === "safari") await releaseSafari(version, viaCi);
 else await releaseExtension(platform, version);
 
 // ----- extension: Chrome Web Store, signed .crx -----
@@ -2261,6 +2269,73 @@ async function releaseIos(version: string, ipaOnly: boolean, ci = false) {
 	);
 }
 
+// ----- safari: Bramble for Safari on the Mac App Store (no GitHub release) -----
+
+/**
+ * The iOS GitHub route for the Mac App Store app (safari-release.yml), always with the submit: the
+ * Safari manifest's version is bumped and committed through the API, a tag names the build, and
+ * two runs are dispatched from it, the build and then the listing upload + review submission.
+ * There is no local route: the identities live in the match repo and a runner signs with them.
+ */
+async function releaseSafari(version: string, ci: boolean) {
+	if (!ci)
+		fail("Safari releases from GitHub only; for a local signed .pkg, run `fastlane mac pkg`");
+	// CFBundleShortVersionString: 1-3 dot-separated ints, which the manifest's version also is.
+	if (!/^\d+(\.\d+){0,2}$/.test(version))
+		fail(`invalid version "${version}". want 1-3 ints (e.g. 1.1 or 1.1.0)`);
+	if (capture("git status --porcelain")) fail("working tree is dirty; commit or stash first");
+	gate();
+
+	// Seconds since 2020, as iOS: strictly increasing, and passed to the lane so the tag names the
+	// build TestFlight receives. Nothing in the repo records it but the tag.
+	const build = Math.floor(Date.now() / 1000) - 1_577_836_800;
+	const tag = `${version}-build${build}-safari`;
+	if (ok(`gh api repos/${REPO}/git/ref/tags/${tag}`)) fail(`tag ${tag} already exists`);
+
+	// From main, as iOS does: this clone lags a release behind what runners commit.
+	const before = readFromMain(SAFARI_MANIFEST);
+	writeFileSync(SAFARI_MANIFEST, before);
+	const bumped = bumpManifestVersion(SAFARI_MANIFEST, version).length > 0;
+	try {
+		const head = capture(`gh api repos/${REPO}/git/ref/heads/main --jq .object.sha`);
+		const sha = bumped
+			? commitOverReleases({
+					repo: REPO,
+					branch: "main",
+					base: head,
+					headline: `chore(release): safari ${version} (build ${build})`,
+					files: [SAFARI_MANIFEST],
+					isReleaseFile,
+				})
+			: head;
+		createTag(REPO, tag, sha);
+	} finally {
+		run(`git checkout ${SAFARI_MANIFEST}`);
+	}
+
+	const dispatch = `gh workflow run safari-release.yml --repo ${REPO} --ref ${tag} -f build=${build}`;
+	try {
+		run(dispatch);
+	} catch {
+		fail(`dispatch failed. The tag ${tag} exists, so retry:\n  ${dispatch}`);
+	}
+	// Queued behind the build by the workflow's concurrency group; it waits for App Store Connect
+	// to process the build before it uploads the listing and submits.
+	const submit = `${dispatch} -f metadata_only=true -f submit=true`;
+	try {
+		run(submit);
+	} catch {
+		fail(`the build is dispatched, but the listing and submit run is not. Retry:\n  ${submit}`);
+	}
+	console.log(
+		`\ndispatched Bramble for Safari ${version} (build ${build}) from ${tag}, and its App Store` +
+			"\nsubmission. Each waits for your ios-release approval; approving the second submits the" +
+			"\nversion for review, released as soon as Apple approves it. Reject it if the build failed." +
+			"\n  gh run watch  (or the Actions tab, Safari App Store)" +
+			"\nThis clone is now a commit behind main; `git pull` when convenient.",
+	);
+}
+
 // ----- desktop: GitHub release (.dmg + updater archive), manifest served from the website -----
 
 async function releaseDesktop(version: string, universal: boolean, resume = false) {
@@ -2875,8 +2950,10 @@ function currentVersion(
 		return readCliVersion(read(CLI_CARGO)) ?? fail(`couldn't read the version in ${CLI_CARGO}`);
 	const manifest =
 		platform === "firefox"
-			? "packages/manifests/firefox/manifest.json"
-			: "packages/manifests/chromium/manifest.json";
+			? FIREFOX_MANIFEST
+			: platform === "safari"
+				? SAFARI_MANIFEST
+				: CHROME_MANIFEST;
 	return matchVersion(read(manifest), /"version"\s*:\s*"([^"]+)"/, `version in ${manifest}`);
 }
 

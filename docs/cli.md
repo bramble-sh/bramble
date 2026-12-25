@@ -10,14 +10,17 @@ the foot, each lands on main when its checks pass.
 
 People asked for a Bramble they can use from a terminal and from scripts: read a password or a
 code in a shell, fill a config file, run on a server with no desktop. The earlier idea on #114, a
-thin client that asks the desktop app for every secret, is dropped: the CLI is a full Bramble
-device of its own, so it works where the desktop app isn't installed.
+thin client that asks the desktop app for every secret, is dropped: the CLI is a full Bramble that
+opens vaults itself, so it works where the desktop app isn't installed. Where it is, the two share
+its vaults and nothing is paired (Sharing the desktop app's vaults).
 
 ## Goals
 
 - A standalone binary, `bramble`, for macOS and Linux. On Windows, the Linux build in WSL, or a
   native build, unsigned, for those who prefer it ("Windows").
-- Its own device in a sync group: create a vault, or pair with an existing one, and stay in sync.
+- With the desktop app on the same computer, the same vaults, with no pairing.
+- Without it (or in WSL), its own device in a sync group: create a vault, or pair with an existing
+  one, and stay in sync.
 - Read and write the vault from the terminal and from scripts: list, search, get a field, a 2FA
   code, add, edit, delete, generate, import, export. Output for people and `--json` for scripts.
 - Signed on macOS and Linux, released on its own schedule, later in Homebrew, apt, dnf and Nix.
@@ -117,7 +120,8 @@ through its old name, `storage::ops`.
   first use. One process owning the files means no two writers and no cross-process locks; a lock
   file in the data dir stops a second agent from starting.
 - The agent holds the open vault (key in Rust), one at a time, runs sync while unlocked, and
-  locks after an idle timeout (default 15 minutes, configurable). `bramble lock` locks at once. A
+  locks after an idle timeout (default 15 minutes, configurable), or once it has been open for
+  `max-unlock`, when that is set. `bramble lock` locks at once. A
   locked agent exits once it has been idle for a few seconds, so a run of commands doesn't start
   one each time.
 - An update replaces or moves the program file while its agent runs on with the old code. So a
@@ -139,7 +143,11 @@ through its old name, `storage::ops`.
   executable and pid) to `agent.log`, by command name only, never the arguments.
 - The idle lock defaults to 15 minutes and a locked agent exits after 10 seconds;
   `BRAMBLE_CLI_IDLE_LOCK_SECONDS` and `BRAMBLE_CLI_EXIT_AFTER_SECONDS` change them (scripts, tests).
-  `config idle-lock` sets the idle lock (Config, below).
+  `config idle-lock` sets the idle lock (Config, below). Every command the agent runs starts it
+  over, a script's as much as a person's, so a loop can keep a vault open for good: `config
+  max-unlock` is the limit that use doesn't move.
+- The agent refuses `selftest`, which runs in a process and a folder of its own: in the agent it
+  would wipe the open vault's key and write a vault into the real folder.
 - Hardening in the agent: no core dumps; not dumpable on Linux (so other programs of the same user
   can't read its memory); no debugger attach on macOS; the vault key is wiped on lock.
 - The agent starts with nothing open but `/dev/null` on its standard streams: the client marks
@@ -147,7 +155,8 @@ through its old name, `storage::ops`.
   whatever ran the client leaked (a CI runner, `expect`) would stay open as long as the agent ran,
   and the program reading it would wait.
 - What this does not stop: a program running as you can still ask the unlocked agent for a
-  secret, or replace the `bramble` command. The idle lock and the record of callers narrow it.
+  secret, or replace the `bramble` command. The idle lock, `max-unlock` and the record of callers
+  narrow it.
   Later: an allow-list of programs that may ask.
 
 ## Non-interactive use
@@ -165,8 +174,10 @@ Every question has a flag, so scripts and servers never need a terminal:
 
 ## Pairing
 
-The CLI is usually the new device: a server or a laptop joining a vault a phone or a browser
-already has. The device that has the vault shows a code; the CLI takes it.
+Not needed with the desktop app on the same computer, whose vaults the CLI opens as they are
+(Sharing the desktop app's vaults). Elsewhere the CLI is usually the new device: a server or a
+laptop joining a vault a phone or a browser already has. The device that has the vault shows a
+code; the CLI takes it.
 
 ```
 bramble pair 4821-0937-5562-1847 [@ relay.example.org] [--master-password P] [--device-name N]
@@ -273,8 +284,8 @@ bramble export <file> [--format bramble|kdbx] [--file-password P] [--force]
 same core code (`packages/core/src/import`):
 
 - From every app the Import screen reads: `bitwarden`, `1password`, `proton-pass`, `lastpass`,
-  `dashlane`, `enpass`, `roboform`, `msecure`, `aliasvault`, `keepass` (a .kdbx), `keepass-xml`,
-  `apple`, `google`, `firefox`, and `bramble` (a Bramble export or backup). The file comes first
+  `dashlane`, `nordpass`, `enpass`, `roboform`, `msecure`, `aliasvault`, `keepass` (a .kdbx),
+  `keepass-xml`, `apple`, `google`, `firefox`, and `bramble` (a Bramble export or backup). The file comes first
   and `--from` names its app, which the file's name settles for .1pux, .1pif, .kdbx, .xml and
   .bramble. A .csv, .json or .zip could be several apps', so in a terminal a picker asks (then the
   tip shows the line with `--from`); a script gets an error listing the names. A file left out is
@@ -319,6 +330,7 @@ same core code (`packages/core/src/import`):
 bramble config                      every setting, its value and what it can be
 bramble config idle-lock            one setting's value
 bramble config idle-lock 30         change it
+bramble config max-unlock 480       lock 8 hours after the unlock, even in use; `off` is the default
 bramble config language de          the language bramble speaks; `auto` follows the terminal
 ```
 
@@ -328,14 +340,29 @@ setting, and the one a script can't get wrong.
 - `idle-lock`: how many minutes an unlocked vault stays open with nothing asked of it. Whole
   minutes from 1 to 1440, 15 by default. No "never": an agent holding the key until logout is a
   standing risk, and a day covers a working session.
+- `max-unlock`: how many minutes a vault stays open after it's unlocked, whatever is asked of it.
+  Whole minutes from 1 to 1440, or `off`, the default: scripts that run for days work today, and a
+  lock they don't expect would stop them. It's gpg-agent's `max-cache-ttl` beside `idle-lock`'s
+  `default-cache-ttl`.
+  - The agent locks when the time is up, without waiting for a command to refuse. A command
+    already running finishes first, but its questions share what is left between them, and a reply
+    nobody reads is given up on.
+  - It counts from the master password being checked (or the vault being made), not from
+    `bramble unlock` on a vault already open, nor from sync reading the vault again.
+  - A shorter limit applies at once to an open vault. A longer one, or `off`, waits for the next
+    unlock, or a script could lift the limit it runs under. The agent keeps the shortest one since
+    the unlock (`VaultTime`, src/agent/timers.rs), and `config` says so when it's the one in force.
+  - A script that has the master password can unlock again. This limits how long an unlock lasts,
+    not who may unlock.
 - `language`: `auto` (the default, the terminal's language) or one the apps ship, by its code,
   the language alone (`pt` is `pt-BR`) or its own name (`Deutsch`). It wins over the terminal's; `--json` stays English.
-- Kept in `meta.json` under the CLI's own keys (`cli.idleLockMinutes`, `cli.language`), so in the
-  desktop app's folder they sit apart from the app's settings. The agent reads the idle lock
-  afresh each time it sets its timer, so a change applies from the next command; the client reads
-  the language itself, since `--help` and the menu are drawn before any agent runs. A value edited
-  by hand to something the setting doesn't take is ignored. `BRAMBLE_CLI_IDLE_LOCK_SECONDS` still
-  overrides the idle lock (tests, scripts).
+- Kept in `meta.json` under the CLI's own keys (`cli.idleLockMinutes`,
+  `cli.maxUnlockMinutes`, `cli.language`), so in the desktop app's folder they sit apart from the
+  app's settings. The agent reads the first two afresh each time it sets its timer, so a
+  change applies from the next command; the client reads the language itself, since `--help` and
+  the menu are drawn before any agent runs. A value edited by hand to something the setting
+  doesn't take is ignored. `BRAMBLE_CLI_IDLE_LOCK_SECONDS` and
+  `BRAMBLE_CLI_MAX_UNLOCK_SECONDS` still override them (tests, scripts).
 
 ## Output
 
@@ -433,6 +460,9 @@ the other's half-written temp file into place.
   read or wrote it; `changed_elsewhere` says when another process has replaced it since. The
   desktop asks when its window comes forward and reloads the open vault, as after a sync merge.
   The CLI asks before each command.
+- **The app's backups take in the CLI's saves.** An add, an edit or an import is noted as the apps
+  note theirs (`noteSave`), for a target that backs up after each save. The desktop finds it at its
+  next five-minute check (docs/cloud-storage-backups.md, "Backing up after a save").
 - **Only a desktop that takes the lock.** The desktop records `storage.sharedWrites` in its
   meta.json at startup. Until the CLI sees it, it keeps to its own folder, so a desktop from
   before the lock is never written under. Vaults already made in the CLI's own folder stay there.
@@ -873,7 +903,7 @@ Updates add `sigsum` (the desktop's verifier, with the `ed25519-dalek` and `sha2
 brings) and name `ed25519-dalek` and `flate2` directly, at the versions core-rust already brings.
 Phase 3 adds a WebSocket client (tokio-tungstenite on rustls) and reqwest (already in the
 desktop), with rustls, rustls-platform-verifier and futures-util named directly at the versions
-those already bring. keyring comes in through `vault-store`'s `credentials` feature
+those already bring. The keyring crates come in through `vault-store`'s `credentials` feature
 (the version and per-platform backends the desktop already uses), for the desktop's sync keys in a
 shared folder. On Linux the CLI builds libdbus in (`credentials-vendored`, the dbus crate's own
 `vendored`), so the binary needs no libdbus on a server or in a container, and building it needs

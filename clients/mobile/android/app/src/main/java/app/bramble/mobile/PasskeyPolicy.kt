@@ -12,6 +12,11 @@ object PasskeyPolicy {
     fun allows(allowIds: List<String>?, credentialIdUrl: String): Boolean =
         allowIds == null || allowIds.any { B64Url.canonical(it) == credentialIdUrl }
 
+    /** A stored passkey's id (STANDARD base64, base64url accepted) against [allows]; an unreadable id is never offered. */
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun offers(allowIds: List<String>?, storedId: String): Boolean =
+        B64Url.canonical(storedId)?.let { allows(allowIds, it) } ?: false
+
     /** A browser origin may use rpId when it is that site or a subdomain, over https (http only for localhost). */
     fun originMayUse(origin: String, rpId: String): Boolean {
         val uri = runCatching { URI(origin) }.getOrNull() ?: return false

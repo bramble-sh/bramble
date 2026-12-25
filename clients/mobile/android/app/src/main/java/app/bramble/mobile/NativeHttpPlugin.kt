@@ -179,7 +179,7 @@ class NativeHttpPlugin : Plugin() {
             reply(response, response.body?.bytes() ?: ByteArray(0))
         },
     ) {
-        // The manifest allows cleartext for Yggdrasil's sake; anything else still needs TLS.
+        // The network security config allows cleartext for Yggdrasil's sake; anything else still needs TLS.
         if (!YggdrasilCleartext.allows(url)) {
             return call.reject("CLEARTEXT communication to this host is not permitted", "https_required")
         }

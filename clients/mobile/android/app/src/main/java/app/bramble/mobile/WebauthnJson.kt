@@ -17,9 +17,9 @@ object WebauthnJson {
 
     private const val URL_FLAGS = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
 
-    /** STANDARD base64 (Rust/stored) -> base64url no-pad, via the raw bytes. */
+    /** STANDARD base64 (Rust/stored; a stored id spelled base64url too) -> base64url no-pad, via the raw bytes. */
     fun stdToUrl(stdB64: String): String =
-        Base64.encodeToString(Base64.decode(stdB64, Base64.DEFAULT), URL_FLAGS)
+        Base64.encodeToString(Base64.decode(stdB64.replace('-', '+').replace('_', '/'), Base64.DEFAULT), URL_FLAGS)
 
     /** base64url (request JSON, e.g. user.id) -> STANDARD base64, the form we store. */
     fun urlToStd(urlB64: String): String =

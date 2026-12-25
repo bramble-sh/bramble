@@ -22,7 +22,7 @@ import {
 	rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
@@ -36,8 +36,11 @@ export interface Service {
 	script: string;
 	project: string;
 	package: string;
-	/** Its public address, a custom domain on this Worker alone. */
-	host: string;
+	/** Its public address, a custom domain on this Worker alone; none for a Worker reached only at
+	 * its workers.dev address (the relay's forwarder) or not at all (the mailbox, kept frozen). */
+	host?: string;
+	/** Its wrangler file in `project`, when that isn't wrangler.jsonc (which self-hosters deploy). */
+	config?: string;
 	/** Secret names wrangler.jsonc can't require: self-hosters deploy the same file without them. */
 	secrets?: string[];
 	/**
@@ -52,7 +55,8 @@ export const SERVICES: Record<string, Service> = {
 		script: "bramble-mailbox",
 		project: "services/mailbox",
 		package: "bramble-mailbox-server",
-		host: "mailbox.bramble.sh",
+		// On app1 since 2026-12-24 (scripts/server-watch.ts): this Worker is kept, frozen and with no
+		// address, as the way back.
 		// Billing (docs/hosted-service-transparency.md, "What it does not cover").
 		boundBy: [{ script: "bramble-billing", entrypoint: "Accounts" }],
 	},
@@ -60,8 +64,9 @@ export const SERVICES: Record<string, Service> = {
 		script: "bramble-relay",
 		project: "services/nostr-relay/cf-worker",
 		package: "@vault/signaling-relay",
-		host: "relay.bramble.sh",
-		secrets: ["CF_ACCOUNT_ID", "TURN_ANALYTICS_TOKEN", "TURN_KEY_API_TOKEN", "TURN_KEY_TOKEN_ID"],
+		// On app1 since 2026-12-24 (scripts/server-watch.ts): here only the forwarder for the address
+		// older apps use, which passes everything on to relay.bramble.sh.
+		config: "wrangler.forwarder.jsonc",
 	},
 	// bramble.sh itself, and www.bramble.sh from its wrangler.jsonc (docs/website-split.md).
 	"site-router": {
@@ -81,6 +86,7 @@ export type Line = { ok: boolean; text: string };
 
 export interface WranglerConfig {
 	name?: string;
+	main?: string;
 	compatibility_date?: string;
 	compatibility_flags?: string[];
 	routes?: { pattern: string; custom_domain?: boolean }[];
@@ -310,7 +316,7 @@ export function configFindings(c: WranglerConfig, live: Live, service: Service):
 
 	const hosts = [
 		...new Set([
-			service.host,
+			...(service.host ? [service.host] : []),
 			...(c.routes ?? []).filter((r) => r.custom_domain).map((r) => r.pattern),
 		]),
 	];
@@ -356,14 +362,24 @@ export interface SourceMap {
 	mappings: string;
 }
 
+/** The bundle's module, which wrangler names after the entry file: src/index.ts is index.js, the
+ * relay's forwarder (src/forwarder-worker.ts) forwarder-worker.js. */
+export const moduleName = (config: WranglerConfig) =>
+	`${basename(config.main ?? "index.ts").replace(/\.[cm]?[jt]sx?$/, "")}.js`;
+
 /** The map `wrangler deploy` uploads for a bundle `--dry-run --outdir` wrote: sources relative to
  * the project, no root. Only paths differ between builds on different machines. */
-export function uploadedMap(built: SourceMap, outDir: string, projectDir: string): SourceMap {
+export function uploadedMap(
+	built: SourceMap,
+	outDir: string,
+	projectDir: string,
+	file = "index.js",
+): SourceMap {
 	const { sourceRoot, ...rest } = built;
 	const root = resolve(outDir, sourceRoot ?? "");
 	return {
 		...rest,
-		file: "index.js",
+		file,
 		sources: built.sources.map((s) => relative(projectDir, resolve(root, s))),
 	};
 }
@@ -376,24 +392,26 @@ export function bundleDifferences(
 	live: Map<string, Buffer>,
 	outDir: string,
 	projectDir: string,
+	name = "index.js",
 ): string[] {
 	const out: string[] = [];
 	const names = [...live.keys()].sort();
-	if (names.join() !== "index.js,index.js.map")
-		out.push(`the live version is made of ${names.join(", ")}, not index.js and its map`);
-	const built = readFileSync(join(outDir, "index.js"));
-	const js = live.get("index.js");
+	if (names.join() !== `${name},${name}.map`)
+		out.push(`the live version is made of ${names.join(", ")}, not ${name} and its map`);
+	const built = readFileSync(join(outDir, name));
+	const js = live.get(name);
 	if (!js?.equals(built))
-		out.push(`index.js is not the build: live ${sha256(js)}, built ${sha256(built)}`);
-	const map = live.get("index.js.map");
+		out.push(`${name} is not the build: live ${sha256(js)}, built ${sha256(built)}`);
+	const map = live.get(`${name}.map`);
 	// Real paths: esbuild records them, and a temp folder can sit behind a symlink (macOS /var).
 	const want = uploadedMap(
-		JSON.parse(readFileSync(join(outDir, "index.js.map"), "utf8")),
+		JSON.parse(readFileSync(join(outDir, `${name}.map`), "utf8")),
 		realpathSync(outDir),
 		realpathSync(projectDir),
+		name,
 	);
 	if (!map || !isDeepStrictEqual(JSON.parse(map.toString("utf8")), want))
-		out.push("index.js.map is not the build's");
+		out.push(`${name}.map is not the build's`);
 	return out;
 }
 
@@ -610,7 +628,17 @@ function run(cmd: string, args: string[], cwd: string): string {
 export function build(root: string, outDir: string, service: Service): void {
 	run(
 		"pnpm",
-		["exec", "wrangler", "deploy", "--dry-run", "--env=", "--outdir", outDir],
+		[
+			"exec",
+			"wrangler",
+			"deploy",
+			"--dry-run",
+			"--env=",
+			"--config",
+			configFile(service),
+			"--outdir",
+			outDir,
+		],
 		join(root, service.project),
 	);
 }
@@ -744,11 +772,12 @@ async function watch(service: Service, mode: { deployed?: string }): Promise<Lin
 			}
 			const modules = await liveModules(res);
 			if (!outDir) return;
-			const problems = bundleDifferences(modules, outDir, projectDir);
+			const name = moduleName(config);
+			const problems = bundleDifferences(modules, outDir, projectDir, name);
 			for (const p of problems) fail(p);
 			if (!problems.length)
 				ok(
-					`Code: the build of that commit, byte for byte (index.js sha256 ${sha256(modules.get("index.js"))})`,
+					`Code: the build of that commit, byte for byte (${name} sha256 ${sha256(modules.get(name))})`,
 				);
 		});
 
@@ -846,8 +875,12 @@ function report(name: string, lines: Line[]): boolean {
 	return lines.every((l) => l.ok);
 }
 
+const configFile = (service: Service) => service.config ?? "wrangler.jsonc";
+
 const readConfig = (root: string, service: Service) =>
-	parseJsonc(readFileSync(join(root, service.project, "wrangler.jsonc"), "utf8")) as WranglerConfig;
+	parseJsonc(
+		readFileSync(join(root, service.project, configFile(service)), "utf8"),
+	) as WranglerConfig;
 
 async function main(args: string[]): Promise<boolean> {
 	if (args[0] === "--token-id") {
@@ -864,12 +897,15 @@ async function main(args: string[]): Promise<boolean> {
 	const service = SERVICES[name];
 	if (service && flag === "--build" && dir) {
 		build(ROOT, resolve(dir), service);
-		console.log(`index.js sha256 ${sha256(readFileSync(join(resolve(dir), "index.js")))}`);
+		const name = moduleName(readConfig(ROOT, service));
+		console.log(`${name} sha256 ${sha256(readFileSync(join(resolve(dir), name)))}`);
 		return true;
 	}
 	if (service && flag === "--describe") {
 		const d1 = readConfig(ROOT, service).d1_databases?.[0]?.database_name ?? "";
-		console.log(`project=${service.project}\npackage=${service.package}\nd1=${d1}`);
+		console.log(
+			`project=${service.project}\npackage=${service.package}\nd1=${d1}\nconfig=${configFile(service)}`,
+		);
 		return true;
 	}
 	if (service && flag === "--deployed" && dir)

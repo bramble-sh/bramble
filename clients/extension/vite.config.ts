@@ -4,17 +4,22 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { linguiMacroPlugin } from "../../scripts/vite-lingui.mjs";
+import { TOOLBAR_SIZES, toolbarMark } from "./scripts/safari-toolbar-icons.mjs";
 
 const root = resolve(import.meta.dirname, "src");
 
 // TARGET=firefox builds the Gecko variant into dist-firefox with the Firefox
-// manifest (event-page background, no offscreen/webAuthenticationProxy). Default is
-// the Chromium build into dist. The two outputs never clobber each other.
-const target = process.env.TARGET === "firefox" ? "firefox" : "chromium";
-const outDir = resolve(
-	import.meta.dirname,
-	target === "firefox" ? "dist-firefox" : "dist-chromium",
-);
+// manifest (event-page background, no offscreen/webAuthenticationProxy). TARGET=safari
+// builds the same event-page variant into dist-safari with Safari's manifest (no idle,
+// identity or privacy). Default is the Chromium build into dist-chromium. The outputs never
+// clobber each other. See docs/safari-port.md.
+const target =
+	process.env.TARGET === "firefox" || process.env.TARGET === "safari"
+		? process.env.TARGET
+		: "chromium";
+// Both deliver passkeys through the MAIN-world content scripts.
+const eventPage = target !== "chromium";
+const outDir = resolve(import.meta.dirname, `dist-${target}`);
 const manifestSrc = resolve(
 	import.meta.dirname,
 	`../../packages/manifests/${target}/manifest.json`,
@@ -48,6 +53,24 @@ export default defineConfig({
 					readFileSync(resolve(import.meta.dirname, "public/icons", name)).toString("base64");
 				const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><style>.d{display:none}@media (prefers-color-scheme: dark){.l{display:none}.d{display:inline}}</style><image class="l" width="32" height="32" href="data:image/png;base64,${png("icon-32.png")}"/><image class="d" width="32" height="32" href="data:image/png;base64,${png("icon-32-dark.png")}"/></svg>\n`;
 				writeFileSync(resolve(outDir, "icons/icon-themed.svg"), svg);
+			},
+		},
+		{
+			// Safari's toolbar marks, named in its manifest's icon_variants and set by
+			// background/theme.ts: black for a light scheme, white for a dark one, with a little colour
+			// so Safari doesn't paint them in the accent colour. See scripts/safari-toolbar-icons.mjs.
+			name: "safari-toolbar-icons",
+			writeBundle() {
+				if (target !== "safari") return;
+				const source = readFileSync(resolve(import.meta.dirname, "public/icons/icon-128.png"));
+				for (const size of TOOLBAR_SIZES) {
+					for (const scheme of ["light", "dark"]) {
+						writeFileSync(
+							resolve(outDir, `icons/safari-${scheme}-${size}.png`),
+							toolbarMark(source, size, scheme === "dark"),
+						);
+					}
+				}
 			},
 		},
 		{
@@ -94,11 +117,11 @@ export default defineConfig({
 				"corner-field": resolve(root, "corner-field.html"),
 				background: resolve(root, "background/background.ts"),
 				"content-script": resolve(root, "content/content.ts"),
-				// Firefox-only passkey-provider transport (Chrome uses webAuthenticationProxy):
+				// Firefox and Safari passkey-provider transport (Chrome uses webAuthenticationProxy):
 				// the MAIN-world override + its isolated-world relay. Each must bundle flat (no
 				// chunk imports) since content scripts load as classic scripts; keep them import-
 				// light. See docs/firefox-port.md.
-				...(target === "firefox"
+				...(eventPage
 					? {
 							"webauthn-inpage": resolve(root, "content/webauthn-inpage.ts"),
 							"webauthn-bridge": resolve(root, "content/webauthn-bridge.ts"),

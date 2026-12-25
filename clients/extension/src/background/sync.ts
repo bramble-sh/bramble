@@ -6,8 +6,10 @@
 // and serves it the local payload + applies peers' payloads here (the background
 // has storage; the offscreen does not). See docs/p2p-sync.md.
 
+import { noteSave } from "@core/backup/on-save";
 import {
 	applyRemotePayload,
+	bringsSaves,
 	type CombineCrypto,
 	combinePayload,
 	decodeEntriesPayload,
@@ -546,15 +548,18 @@ export function makeVaultSyncPort(ctx: SyncVaultCtx): VaultSyncPort {
 			// Into what's on disk now, under the vault write lock: a view's or a corner-prompt save
 			// can't land between this read and the write, and a merge loses nothing by being applied
 			// again.
-			await withVaultWriteLock(async () => {
+			const saves = await withVaultWriteLock(async () => {
 				const current = await readLocalState(ctx);
 				slots = current.blob.slots;
-				const kept = await keepOpenable(merged, current.payload, openable);
+				const next = mergeEntriesPayload(
+					current.payload,
+					await keepOpenable(merged, current.payload, openable),
+				);
 				const enc = await sendToOffscreen({
 					type: "CRYPTO_ENCRYPT_OUTER",
 					vaultId: ctx.vaultId,
 					payload: {
-						plaintext: encodeEntriesPayload(mergeEntriesPayload(current.payload, kept)),
+						plaintext: encodeEntriesPayload(next),
 					},
 				});
 				if (!enc.ok || !enc.data) throw new Error(enc.error ?? "outer encrypt failed");
@@ -565,7 +570,9 @@ export function makeVaultSyncPort(ctx: SyncVaultCtx): VaultSyncPort {
 					entriesCiphertext: base64ToBytes(ciphertext),
 				});
 				await writeVault(newBlob, ctx.vaultId);
+				return bringsSaves(current.payload, next);
 			});
+			if (saves) await noteSave(extensionStorage, ctx.vaultId);
 			await broadcastVaultChanged();
 		},
 		openable,

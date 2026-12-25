@@ -129,6 +129,8 @@ interface VaultHomeProps {
 	onLeave?: (offset: number) => void;
 	/** The vault's sync, for the status bar. */
 	sync?: VaultSyncSummary;
+	/** Opens the sync log, from the status bar's sync line. */
+	onOpenSync?: () => void;
 	/** The entry open beside the list (two panes), marked as the current row. */
 	currentId?: string;
 	/** In the list's place while the vault has nothing in it: the ways to fill it, in one pane. In
@@ -156,6 +158,7 @@ export function VaultHome({
 	initialScrollOffset,
 	onLeave,
 	sync,
+	onOpenSync,
 	currentId,
 	emptyVault,
 }: VaultHomeProps) {
@@ -497,6 +500,7 @@ export function VaultHome({
 				showingAtRisk={showingAtRisk}
 				onToggleAtRisk={toggleAtRisk}
 				sync={sync}
+				onOpenSync={onOpenSync}
 			/>
 		</main>
 	);

@@ -150,7 +150,7 @@ You can run the mailbox server yourself: it's open source, and the instructions 
 2. Enter your server's address in **Server address**. If you set a token, enter it in **Access token, if your server uses one**.
 3. Choose **Use this server**.
 
-Give your phones and tablets an https:// address, with a certificate from a public authority such as Let's Encrypt. Android won't connect over plain http:// or trust a certificate authority you install yourself, and iPhone and iPad won't use plain http:// with a server name. A device that can't use the address says **This device needs an https:// address for the mailbox** or **This device doesn't trust the mailbox's certificate** on its Mailbox card.
+Give your phones and tablets an https:// address, with a certificate from a public authority such as Let's Encrypt. Android won't connect over plain http://<Until commit="86807283" on="android"> or trust a certificate authority you install yourself</Until>, and iPhone and iPad won't use plain http:// with a server name.<Since commit="86807283" on="android"> On Android, a certificate from a certificate authority you installed in Android's settings works too.</Since> A device that can't use the address says **This device needs an https:// address for the mailbox** or **This device doesn't trust the mailbox's certificate** on its Mailbox card.
 
 The address and token are one setting of the vault, so your other devices pick up both on their own the next time they sync with this one. A device that's never online with the others can't learn them from the mailbox, which it doesn't know yet: enter the same address and token on it.
 

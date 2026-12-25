@@ -86,6 +86,7 @@ describe("menuSchemeFor", () => {
 		const host = document.createElement("div");
 		document.body.append(host);
 		const input = document.createElement("input");
+		input.style.background = "transparent";
 		host.attachShadow({ mode: "open" }).append(input);
 		expect(menuSchemeFor(input)).toBe("dark");
 	});
@@ -128,6 +129,7 @@ describe("menuSchemeFor", () => {
 			parent = wrapper;
 		}
 		const input = document.createElement("input");
+		input.style.background = "transparent";
 		parent.append(input);
 		expect(menuSchemeFor(input)).toBe("dark");
 	});
@@ -150,6 +152,7 @@ describe("menuSchemeFor", () => {
 		document.body.append(iframe);
 		const doc = iframe.contentDocument!;
 		const input = doc.createElement("input");
+		input.style.background = "transparent";
 		doc.body.append(input);
 		expect(menuSchemeFor(input)).toBeUndefined();
 	});

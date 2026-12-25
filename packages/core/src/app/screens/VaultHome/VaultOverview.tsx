@@ -1,4 +1,4 @@
-import { Plural, Trans } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { usePrefs } from "../../../hooks/usePrefs";
@@ -12,6 +12,7 @@ import { EntryTile } from "../../components/EntryTile";
 import { FormSectionHeading } from "../../components/ui/form-section";
 import { usePasswordScores } from "../../hooks/usePasswordScores";
 import { useSyncSummary } from "../../hooks/useSyncSummary";
+import { SYNC_LOG_SEARCH } from "../Settings/settings-search";
 import { EmptyVault } from "./EmptyVault";
 import { toListItem } from "./list-item";
 import { isAtRisk } from "./vault-search";
@@ -28,6 +29,7 @@ const RECENT = 5;
  */
 export function VaultOverview() {
 	const navigate = useNavigate();
+	const { t } = useLingui();
 	const { entries, ready } = useVault();
 	const { activeId, vaults } = useVaultRegistry();
 	const { prefs } = usePrefs();
@@ -83,12 +85,21 @@ export function VaultOverview() {
 							{" · "}
 							{sync.kind === "local" ? (
 								<Trans>This device only</Trans>
-							) : sync.kind === "stopped" ? (
-								<Trans>Not syncing</Trans>
-							) : sync.at !== undefined ? (
-								<Trans>Synced {formatAgo(sync.at)}</Trans>
 							) : (
-								<Trans>Synced</Trans>
+								<button
+									type="button"
+									onClick={() => void navigate({ to: "/settings", search: SYNC_LOG_SEARCH })}
+									title={t`Show the sync log`}
+									className="rounded-md hover:underline underline-offset-2"
+								>
+									{sync.kind === "stopped" ? (
+										<Trans>Not syncing</Trans>
+									) : sync.at !== undefined ? (
+										<Trans>Synced {formatAgo(sync.at)}</Trans>
+									) : (
+										<Trans>Synced</Trans>
+									)}
+								</button>
 							)}
 						</>
 					)}

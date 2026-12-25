@@ -41,7 +41,7 @@ i18n.activate("en");
 // hasVaultHandle=false makes the mount effect return early (no crypto/decrypt), which is all
 // exportVault needs: it reads the blob straight from storage and hands it to shell.exportBytes.
 type Exported = Uint8Array | { size: number; read(o: number, l: number): Promise<Uint8Array> };
-function makePlatform(exportBytes?: (n: string, b: Exported, m: string) => Promise<void>) {
+function makePlatform(exportBytes?: (n: string, b: Exported, m: string) => Promise<boolean>) {
 	const storage = {
 		hasVaultHandle: vi.fn(async () => false),
 		readVaultBlob: vi.fn(async () => new Uint8Array([1, 2, 3, 4])),
@@ -84,15 +84,19 @@ function mountActions(platform: Platform) {
 
 describe("exportVault", () => {
 	it("reads the vault blob and hands it to shell.exportBytes as a dated .bramble file", async () => {
-		const exportBytes = vi.fn<(n: string, b: Exported, m: string) => Promise<void>>(async () => {});
+		const exportBytes = vi.fn<(n: string, b: Exported, m: string) => Promise<boolean>>(
+			async () => true,
+		);
 		const { platform, storage } = makePlatform(exportBytes);
 		const getActions = mountActions(platform);
 		await act(async () => {});
 
+		let saved: boolean | undefined;
 		await act(async () => {
-			await getActions().exportVault();
+			saved = await getActions().exportVault();
 		});
 
+		expect(saved).toBe(true);
 		expect(storage.readVaultBlob).toHaveBeenCalledTimes(1);
 		expect(exportBytes).toHaveBeenCalledTimes(1);
 		const call = exportBytes.mock.calls[0];
@@ -103,6 +107,13 @@ describe("exportVault", () => {
 		const body = bytes as Exclude<Exported, Uint8Array>;
 		expect(await body.read(0, body.size)).toEqual(new Uint8Array([1, 2, 3, 4]));
 		expect(mime).toBe("application/octet-stream");
+	});
+
+	it("says when the user backed out of saving it", async () => {
+		const { platform } = makePlatform(async () => false);
+		const getActions = mountActions(platform);
+		await act(async () => {});
+		await expect(getActions().exportVault()).resolves.toBe(false);
 	});
 
 	it("rejects when the platform can't save files (no shell.exportBytes)", async () => {
@@ -116,7 +127,7 @@ describe("exportVault", () => {
 // exportKdbx needs a saveKdbx-capable crypto adapter as well as a save mechanism; both are
 // optional on the CryptoAdapter/ShellAdapter, so each absence has its own guard.
 function makeKdbxPlatform(opts: {
-	exportBytes?: (n: string, b: Uint8Array, m: string) => Promise<void>;
+	exportBytes?: (n: string, b: Uint8Array, m: string) => Promise<boolean>;
 	saveKdbx?: (i: {
 		entries: unknown[];
 		password: string;
@@ -153,7 +164,9 @@ function makeKdbxPlatform(opts: {
 
 describe("exportKdbx", () => {
 	it("saves a dated .kdbx from the file saveKdbx writes", async () => {
-		const exportBytes = vi.fn<(n: string, b: Exported, m: string) => Promise<void>>(async () => {});
+		const exportBytes = vi.fn<(n: string, b: Exported, m: string) => Promise<boolean>>(
+			async () => true,
+		);
 		// Handed on as it came: a source read on demand, never assembled here.
 		const release = vi.fn(async () => {});
 		const written = { size: 4, read: async () => new Uint8Array([222, 173, 190, 239]), release };
@@ -181,6 +194,38 @@ describe("exportKdbx", () => {
 		expect(release).toHaveBeenCalledOnce();
 	});
 
+	// The file written for a save the user backed out of is the vault under a weaker password, so
+	// it goes all the same. Trying again writes a new one rather than reaching for that one.
+	it("says when the save was cancelled, deletes the file anyway, and writes it afresh to retry", async () => {
+		const exportBytes = vi
+			.fn<(n: string, b: Exported, m: string) => Promise<boolean>>()
+			.mockResolvedValueOnce(false)
+			.mockResolvedValueOnce(true);
+		const written: { release: () => Promise<void> }[] = [];
+		const saveKdbx = vi.fn(async () => {
+			const file = { size: 1, read: async () => new Uint8Array(1), release: vi.fn(async () => {}) };
+			written.push(file);
+			return file;
+		});
+		const getActions = mountVaultActions(makeKdbxPlatform({ exportBytes, saveKdbx }));
+		await act(async () => {});
+
+		const tries: boolean[] = [];
+		for (let i = 0; i < 2; i++) {
+			await act(async () => {
+				tries.push(await getActions().exportKdbx("file-password", MASTER));
+			});
+		}
+
+		expect(tries).toEqual([false, true]);
+		expect(saveKdbx).toHaveBeenCalledTimes(2);
+		const [cancelled, saved] = written;
+		expect(exportBytes.mock.calls[0]?.[1]).toBe(cancelled);
+		expect(exportBytes.mock.calls[1]?.[1]).toBe(saved);
+		expect(cancelled?.release).toHaveBeenCalledOnce();
+		expect(saved?.release).toHaveBeenCalledOnce();
+	});
+
 	it("rejects without a save mechanism, before asking for any crypto", async () => {
 		const saveKdbx = vi.fn(async (): Promise<Exported> => new Uint8Array(0));
 		const getActions = mountActions(makeKdbxPlatform({ saveKdbx }));
@@ -190,7 +235,7 @@ describe("exportKdbx", () => {
 	});
 
 	it("rejects where the crypto adapter can't write a .kdbx", async () => {
-		const getActions = mountActions(makeKdbxPlatform({ exportBytes: async () => {} }));
+		const getActions = mountActions(makeKdbxPlatform({ exportBytes: async () => true }));
 
 		await expect(getActions().exportKdbx("pw", MASTER)).rejects.toThrow(
 			/KDBX export isn't available/,
@@ -199,7 +244,7 @@ describe("exportKdbx", () => {
 
 	it("rejects an empty password rather than writing an unopenable file", async () => {
 		const saveKdbx = vi.fn(async (): Promise<Exported> => new Uint8Array(0));
-		const getActions = mountActions(makeKdbxPlatform({ exportBytes: async () => {}, saveKdbx }));
+		const getActions = mountActions(makeKdbxPlatform({ exportBytes: async () => true, saveKdbx }));
 
 		await expect(getActions().exportKdbx("", MASTER)).rejects.toThrow(/Choose a password/);
 		expect(saveKdbx).not.toHaveBeenCalled();

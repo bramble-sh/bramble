@@ -9,9 +9,11 @@ import {
 	isLoggedRelease,
 	leafHash,
 	merkleRoot,
+	NEVER_PUBLISHED,
 	parseLeaves,
 	parseTreeHead,
 	releaseKeys,
+	unexplainedOf,
 	verifyTreeHead,
 } from "./sigsum-monitor.ts";
 
@@ -149,5 +151,15 @@ describe("leaves", () => {
 		for (const tag of ["0.30.0-desktop", "0.2.0-cli"]) assert.ok(isLoggedRelease(tag), tag);
 		for (const tag of ["0.42.0-android", "1.40.0-chromium", "0.2.0-cli-extra", "x-cli"])
 			assert.ok(!isLoggedRelease(tag), tag);
+	});
+
+	it("accounts for published files and a known failed release's, and nothing else", () => {
+		const entry = (checksum: string) => ({ leaf: { checksum, signature: "", keyHash: "" } });
+		const [known] = NEVER_PUBLISHED.keys();
+		const published = new Map([["aa".repeat(32), "0.2.1-cli/file"]]);
+		const stranger = entry("bb".repeat(32));
+		assert.deepEqual(unexplainedOf([entry("aa".repeat(32)), entry(known), stranger], published), [
+			stranger,
+		]);
 	});
 });

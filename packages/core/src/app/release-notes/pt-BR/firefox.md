@@ -1,9 +1,12 @@
 ---
-version: 1.48.0
+version: 1.49.0
 ---
 
-Os campos personalizados podem ser um link, os códigos de recuperação de um site ou, em um login, o seu ID de login, e você pode arrastá-los na ordem que quiser.
+Os backups na nuvem agora podem rodar sozinhos depois que você salva algo.
 
-- Os campos personalizados podem ser um link, os códigos de recuperação de um site ou, em um login, o seu ID de login, e você pode arrastá-los na ordem que quiser.
-- A opção "Buscar ícones dos sites" também busca o ícone de um site que redireciona, como para seu endereço www.
-- Diversas correções e melhorias na interface.
+- Ative “Fazer backup após cada salvamento” em um backup na nuvem, e as alterações são enviadas no máximo a cada 15 minutos.
+- Importar do NordPass e importar arquivos de até 200 MB.
+- Um login salvo de uma página com uma porta no endereço, como localhost:3000, mantém o endereço completo.
+- O Fastmail pode dar a cada e-mail mascarado o nome do login correspondente.
+- A linha de sincronização do cofre abre o log de sincronização.
+- Várias correções e melhorias na interface.

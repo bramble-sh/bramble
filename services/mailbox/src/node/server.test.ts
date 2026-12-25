@@ -30,6 +30,33 @@ describe("startServer", () => {
 		},
 	);
 
+	it("answers /version with what the deploy says runs, and nulls without one", async () => {
+		const image = `ghcr.io/bramble-sh/mailbox@sha256:${"a".repeat(64)}`;
+		const commit = "b".repeat(40);
+		const deployed = await startServer({
+			PORT: "0",
+			DATA_DIR: dataDir,
+			BRAMBLE_IMAGE: image,
+			BRAMBLE_COMMIT: commit,
+		});
+		try {
+			const res = await fetch(`${deployed.url}/version`);
+			expect(res.headers.get("cache-control")).toBe("no-store");
+			expect(await res.json()).toEqual({ image, commit });
+		} finally {
+			await deployed.close();
+		}
+		const plain = await startServer({ PORT: "0", DATA_DIR: dataDir });
+		try {
+			expect(await (await fetch(`${plain.url}/version`)).json()).toEqual({
+				image: null,
+				commit: null,
+			});
+		} finally {
+			await plain.close();
+		}
+	});
+
 	it("serves health, accepts a signed create, and keeps data across a restart", async () => {
 		const env = { PORT: "0", DATA_DIR: dataDir };
 		let server = await startServer(env);

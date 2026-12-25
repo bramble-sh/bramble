@@ -27,7 +27,7 @@ Bramble — бесплатный менеджер паролей с открыт
 - Встроенный генератор паролей.
 - Необязательная проверка утечек. Поиск через Have I Been Pwned с использованием k-анонимности: отправляется только короткий префикс хеша пароля, сам пароль — никогда. По умолчанию отключено.
 - Автоблокировка через 15 минут бездействия (настраивается).
-- Импорт из 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords и Google Password Manager.
+- Импорт из 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, NordPass, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords и Google Password Manager.
 
 ПОЧЕМУ ЛОКАЛЬНО
 

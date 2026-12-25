@@ -167,6 +167,8 @@ export const MAILBOX_ERROR_CODES = [
 	"account_required",
 	"account_unknown",
 	"rate_limited",
+	/** The server is read-only for a while (its data is moving): try again after Retry-After. */
+	"try_again",
 ] as const;
 export const MailboxErrorCodeSchema = z.enum(MAILBOX_ERROR_CODES);
 export type MailboxErrorCode = z.infer<typeof MailboxErrorCodeSchema>;

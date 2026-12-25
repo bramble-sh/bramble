@@ -76,7 +76,7 @@ ground truth of what exists.
 - **Native iOS WebRTC transport: BUILT + device-verified.** iOS WKWebView on the `capacitor://`
   scheme exposes **no `RTCPeerConnection`** (a privileged-context API, and iOS also can't serve
   `https://localhost`), so the shared sync transport died on device with `can't find variable:
-  RTCPeerConnection`. Backed it with a **pure-Rust webrtc-rs (`webrtc` 0.17) data-channel stack**
+  RTCPeerConnection`. Backed it with a **pure-Rust webrtc-rs (`webrtc` crate) data-channel stack**
   through the existing uniffi pipeline, plus a JS shim (`native-webrtc.ts`) that re-creates the
   browser `RTCPeerConnection`/`RTCDataChannel` API so `@core/sync/transport` runs unchanged and
   still interops with the **extension's browser WebRTC** (standard ICE/DTLS/SCTP). iOS-only, behind

@@ -48,6 +48,10 @@ password, covering issue #79.
 `roboform.csv` is invented data in the exact shape of a real RoboForm extension export: a BOM, the
 fields column spilling over into one cell per field, and a safenote row shorter than the header.
 
+`nordpass.csv` is invented data under the header NordPass writes today: a folder's own row, two
+logins (one with an additional URL and custom fields), a note, a card and a personal info item.
+docs/nordpass-import.md lists the samples it was checked against.
+
 `msecure.csv` is invented data in the shape of an mSecure 6 and 7 export from the Mac app: the
 banner, every row padded with commas to the widest, `\n` for a line break, quoted cells only
 where they hold a comma, a multi-tag item, and a German secure note. docs/msecure-import.md lists

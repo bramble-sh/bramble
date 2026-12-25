@@ -160,7 +160,7 @@ export function useAliasProvider() {
 	 * gesture. Missing required settings fail here without a request.
 	 */
 	const generate = useCallback(
-		async (site?: string): Promise<string> => {
+		async (site?: string, name?: string): Promise<string> => {
 			if (!config) throw new AliasError("config", "No alias provider is set up.");
 			if (missingRequiredFields(config.provider, config.options).length > 0) {
 				throw new AliasError("config", "This provider needs more setup in Settings.");
@@ -174,6 +174,7 @@ export function useAliasProvider() {
 			);
 			const { address } = await client.create({
 				site,
+				name,
 				description: site ? `Bramble (${site})` : "Bramble",
 				// Only the catch-all provider reads this: it has no server to reject a duplicate, so
 				// the vault's own addresses are the only thing standing between two logins sharing one.

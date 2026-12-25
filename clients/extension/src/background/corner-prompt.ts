@@ -8,8 +8,9 @@ import type {
 	UpdateLoginPrompt,
 } from "@core/adapters/autofill";
 import { queueIconFetch, savedWantsIcon } from "@core/entry-icons/fetch-queue";
-import type { Entry, EntryData } from "@core/hooks/useVault";
+import type { Entry, EntryData, LoginEntryData } from "@core/hooks/useVault";
 import { heldVersions, nextCausal, nextVersion } from "@core/sync";
+import { loginHosts, pinPortedLogin } from "@core/vault/autofill-index";
 import { loginIdOf } from "@core/vault/custom-fields";
 import { normalizeEntryData } from "@core/vault/entry-normalize";
 import { stampedPlaintext } from "@core/vault/parts";
@@ -45,6 +46,8 @@ interface PendingCapture {
 	/** The tab that captured it: only that tab's top frame is ever offered it. */
 	tabId: number;
 	hostname: string;
+	/** The page's scheme, host and port: the website a new login is saved with. */
+	origin: string;
 	/** The page's effective port, for the "exact" policy's port pin. */
 	port?: string;
 	username: string;
@@ -161,13 +164,12 @@ function buildCornerPayload(
 	return payload;
 }
 
-function newLoginPlaintext(capture: PendingCapture, editedUsername?: string): string {
-	const username = editedUsername ?? capture.username;
-	return JSON.stringify({
+function newLoginData(capture: PendingCapture, editedUsername?: string): LoginEntryData {
+	return pinPortedLogin({
 		type: "login",
 		name: capture.hostname,
-		urls: [`https://${capture.hostname}`],
-		username,
+		urls: [capture.origin],
+		username: editedUsername ?? capture.username,
 		password: capture.password,
 	});
 }
@@ -183,12 +185,8 @@ async function commitCornerSave(
 	const vaultId = requireActiveVaultId();
 	const id = globalThis.crypto.randomUUID();
 	const hlc = await nextStamp();
-	const plaintext = stampedPlaintext(
-		id,
-		JSON.parse(newLoginPlaintext(capture, editedUsername)) as EntryData,
-		undefined,
-		hlc,
-	);
+	const login = newLoginData(capture, editedUsername);
+	const plaintext = stampedPlaintext(id, login, undefined, hlc);
 	// Sealed inside the write lock, under the key the vault has when it is written: sealed before it,
 	// a key change landing meanwhile (Rotate secret, Pair again) would leave the login unreadable.
 	await changeVaultEntries(vaultId, async (entries) => {
@@ -204,17 +202,16 @@ async function commitCornerSave(
 		return [...entries, { id, ...encEntry, hlc, ...nextCausal({ hlc, bases: [], held: [] }) }];
 	});
 
-	const username = editedUsername ?? capture.username;
 	await addLoginEntry({
 		type: "login",
 		id,
-		hostnames: [capture.hostname],
-		name: capture.hostname,
-		username,
-		password: capture.password,
+		...loginHosts(login.urls),
+		name: login.name,
+		username: login.username,
+		password: login.password,
+		subdomainMatch: login.subdomainMatch,
 	} satisfies LoginIndexEntry);
 	// The vault fetches its icon the next time it is open, where fetching is on.
-	const login = { type: "login", urls: [`https://${capture.hostname}`] };
 	if (savedWantsIcon(login)) await queueIconFetch(extensionStorage, [id]).catch(() => {});
 	await broadcastVaultChanged();
 }
@@ -334,12 +331,14 @@ async function cornerPromptCapture(
 ): Promise<MessageEnvelope> {
 	// Hostname is derived from the verified sender, never the message body.
 	let hostname = "";
+	let origin = "";
 	let port = "";
 	try {
 		const src = sender.origin ?? sender.url ?? sender.tab?.url ?? "";
 		if (src) {
 			const url = new URL(src);
 			hostname = url.hostname;
+			origin = url.origin;
 			port = effectivePort(url);
 		}
 	} catch {}
@@ -359,6 +358,7 @@ async function cornerPromptCapture(
 		etld1,
 		tabId,
 		hostname,
+		origin,
 		port,
 		username,
 		password,

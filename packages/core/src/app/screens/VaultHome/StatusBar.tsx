@@ -1,5 +1,5 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { forwardRef } from "react";
+import { forwardRef, type ReactNode } from "react";
 import { formatAgo } from "../../../util/format-date";
 import type { VaultSyncSummary } from "../../../vault/sync-summary";
 import { cn } from "../../components/ui/utils";
@@ -13,6 +13,8 @@ interface StatusBarProps {
 	onToggleAtRisk: () => void;
 	/** The vault's sync; absent until it has been read. */
 	sync?: VaultSyncSummary;
+	/** Opens the sync log, from the sync line. */
+	onOpenSync?: () => void;
 	/** At a large text size, where the screen scrolls as one: stays at the bottom of the screen
 	 * rather than at the end of the list. */
 	pinned: boolean;
@@ -24,7 +26,7 @@ interface StatusBarProps {
  * count says so and the button says how to go back, so it never reads as a switch to work out.
  */
 export const StatusBar = forwardRef<HTMLElement, StatusBarProps>(function StatusBar(
-	{ count, atRisk, showingAtRisk, onToggleAtRisk, sync, pinned },
+	{ count, atRisk, showingAtRisk, onToggleAtRisk, sync, onOpenSync, pinned },
 	ref,
 ) {
 	const { t } = useLingui();
@@ -71,20 +73,56 @@ export const StatusBar = forwardRef<HTMLElement, StatusBarProps>(function Status
 			<span className="ms-auto">
 				{sync === undefined ? null : sync.kind === "local" ? (
 					<Trans>This device only</Trans>
-				) : sync.kind === "stopped" ? (
-					<span className="inline-flex items-center gap-1.5 text-warning">
-						<span aria-hidden className="size-1.5 rounded-full bg-warning" />
-						<Trans>Not syncing</Trans>
-					</span>
-				) : sync.at !== undefined ? (
-					<span className="inline-flex items-center gap-1.5">
-						<span aria-hidden className="size-1.5 rounded-full bg-success" />
-						<Trans>Synced {formatAgo(sync.at)}</Trans>
-					</span>
 				) : (
-					<Trans>Synced</Trans>
+					<SyncState
+						stopped={sync.kind === "stopped"}
+						at={sync.kind === "synced" ? sync.at : undefined}
+						onOpen={onOpenSync}
+					/>
 				)}
 			</span>
 		</footer>
 	);
 });
+
+/** Synced or not syncing: a button to the sync log, which says what happened (#385). */
+function SyncState({
+	stopped,
+	at,
+	onOpen,
+}: {
+	stopped: boolean;
+	at?: number;
+	onOpen?: () => void;
+}) {
+	const { t } = useLingui();
+	const className = cn("inline-flex items-center gap-1.5", stopped && "text-warning");
+	const content: ReactNode = (
+		<>
+			{(stopped || at !== undefined) && (
+				<span
+					aria-hidden
+					className={cn("size-1.5 rounded-full", stopped ? "bg-warning" : "bg-success")}
+				/>
+			)}
+			{stopped ? (
+				<Trans>Not syncing</Trans>
+			) : at !== undefined ? (
+				<Trans>Synced {formatAgo(at)}</Trans>
+			) : (
+				<Trans>Synced</Trans>
+			)}
+		</>
+	);
+	if (!onOpen) return <span className={className}>{content}</span>;
+	return (
+		<button
+			type="button"
+			onClick={onOpen}
+			title={t`Show the sync log`}
+			className={cn(className, "rounded-md text-xs hover:underline underline-offset-2")}
+		>
+			{content}
+		</button>
+	);
+}

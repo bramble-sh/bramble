@@ -508,7 +508,9 @@ test("Monero's price waits for where the buyer lives, then shows the XMR", async
 		body: { amount: 2400, tax: 456, total: 2856, currency: "usd", rate: 375.42, xmr: "0.0761" },
 	});
 	await price.click();
-	await expect(page.getByText("$28.56 with tax, about 0.0761 XMR at today's rate.")).toBeVisible();
+	await expect(
+		page.getByText("$28.56 with tax, at least 0.0761 XMR at today's rate."),
+	).toBeVisible();
 	// The address to pay comes with the price, so what's sent matches it.
 	await expect(page.getByText("Send at least 0.0761 XMR to:")).toBeVisible();
 	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeVisible();
@@ -519,12 +521,37 @@ test("Monero's price waits for where the buyer lives, then shows the XMR", async
 	// The email names the order and the quote, and asks for the transaction ID.
 	await expect(page.getByRole("link", { name: "support@bramble.sh" })).toHaveAttribute(
 		"href",
-		`mailto:support@bramble.sh?subject=${encodeURIComponent("Monero order")}&body=${encodeURIComponent("12 months, Germany\nQuoted: $28.56, about 0.0761 XMR\nTransaction ID: ")}`,
+		`mailto:support@bramble.sh?subject=${encodeURIComponent("Monero order")}&body=${encodeURIComponent("12 months, Germany\nQuoted: $28.56, at least 0.0761 XMR\nTransaction ID: ")}`,
 	);
 	// Another answer takes the old price, and the address with it, away.
 	await months(page, 6).check();
 	await expect(page.getByText(/with tax, about/)).toBeHidden();
 	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeHidden();
+});
+
+test("a price that arrives after the order changed isn't shown, and Pay works again", async ({
+	page,
+}) => {
+	await fromApp(page);
+	await months(page, 12).check();
+	await page.getByLabel("Country").selectOption({ label: "Germany" });
+	let answer: ((reply: { code: number; body: unknown }) => void) | null = null;
+	services.moneroQuote = () => new Promise((resolve) => (answer = resolve));
+	const price = page.getByRole("button", { name: "See the price" });
+	await price.click();
+	// Billing has the question (the puzzle solved first), and holds the answer.
+	await expect.poll(() => answer !== null).toBe(true);
+	// Asked for 12 months; the buyer moves to 6 before the answer comes.
+	await months(page, 6).check();
+	answer?.({
+		code: 200,
+		body: { amount: 2400, tax: 456, total: 2856, currency: "usd", rate: 375.42, xmr: "0.0761" },
+	});
+	await expect(price).toBeEnabled();
+	await expect(page.getByText(/with tax, about/)).toBeHidden();
+	await expect(page.getByText(MONERO_ORDERS_ADDRESS, { exact: true })).toBeHidden();
+	await expect(pay(page)).toHaveText("Pay $12");
+	await expect(pay(page)).toBeEnabled();
 });
 
 test("in Canada, Monero's price needs the province too", async ({ page }) => {

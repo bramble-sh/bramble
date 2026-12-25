@@ -8,6 +8,7 @@ import type {
 	CardEntry,
 	CustomField,
 	Entry,
+	EntryData,
 	IdentityEntryData,
 	LoginEntry,
 } from "../hooks/useVault";
@@ -76,6 +77,17 @@ export function loginHosts(urls: readonly string[]): { hostnames: string[]; port
 		ports.push(urlPort(url));
 	}
 	return ports.some((p) => p !== "") ? { hostnames, ports } : { hostnames };
+}
+
+/**
+ * A login on a port is one service among several on that host, and only `exact` pins the
+ * port (#145). Only for a single website, since `exact` would narrow any others too. A mode
+ * already chosen is kept.
+ */
+export function pinPortedLogin<T extends EntryData>(entry: T): T {
+	if (entry.type !== "login" || entry.subdomainMatch !== undefined) return entry;
+	const { hostnames, ports } = loginHosts(entry.urls);
+	return hostnames.length === 1 && ports ? { ...entry, subdomainMatch: "exact" } : entry;
 }
 
 function urlPort(url: string): string {

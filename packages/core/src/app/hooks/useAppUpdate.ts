@@ -26,7 +26,7 @@ export function resetAppUpdateSession(): void {
 }
 
 /**
- * The mobile update notice: checks bramble.sh at most once a day while `updateCheck` is on, and
+ * The mobile update notice: checks for updates at most once a day while `updateCheck` is on, and
  * returns the newer version until it is taken or dismissed. Null everywhere else, including the
  * desktop, which has its own updater, and an install another app keeps current.
  */

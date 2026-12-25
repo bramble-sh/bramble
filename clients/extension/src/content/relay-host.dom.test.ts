@@ -79,21 +79,21 @@ describe("hosting a descendant's picker", () => {
 	it("parks the host just under the relayed rect", () => {
 		showRelayHost(ANCHOR);
 
-		expect(hostEl()!.style.transform).toBe("translate3d(24px, 354px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(24px, 354px, 0px)");
 	});
 
 	it("centers a wider menu under a narrow relayed field", () => {
 		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, width: 240 } });
 
 		// 300px menu under a 240px field at x=24: 30px each side, clamped to the left edge.
-		expect(hostEl()!.style.transform).toBe("translate3d(0px, 354px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(0px, 354px, 0px)");
 	});
 
 	it("centers a narrower menu under a wide relayed field", () => {
 		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, width: 480 } });
 
 		// 440px menu under a 480px field at x=24: 20px inset each side.
-		expect(hostEl()!.style.transform).toBe("translate3d(44px, 354px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(44px, 354px, 0px)");
 	});
 
 	it("parks from the containing block's origin, not the document's", () => {
@@ -105,7 +105,7 @@ describe("hosting a descendant's picker", () => {
 		showRelayHost(ANCHOR);
 		origin.mockRestore();
 
-		expect(hostEl()!.style.transform).toBe("translate3d(24px, 795px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(24px, 795px, 0px)");
 	});
 
 	it("tells the UI each time it moves the host, and not when it stays put", () => {
@@ -131,7 +131,7 @@ describe("hosting a descendant's picker", () => {
 		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, y: 400 } });
 
 		expect(document.body.querySelectorAll("div[id^='tp-']")).toHaveLength(1);
-		expect(hostEl()!.style.transform).toBe("translate3d(24px, 434px, 0)");
+		expect(hostEl()!.style.transform).toBe("translate3d(24px, 434px, 0px)");
 	});
 
 	it("replaces the host when a different relay takes over", () => {

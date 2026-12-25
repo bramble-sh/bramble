@@ -51,7 +51,7 @@ jobs:
           path-to-document: ${{ github.server_url }}/${{ github.repository }}/blob/main/CLA.md
           branch: cla-signatures
           path-to-signatures: signatures/version1/cla.json
-          # The maintainer (Webvana's code is already covered by APP-STORE-EXCEPTION.md) and bots,
+          # The maintainer (Bramble's own code is already covered by APP-STORE-EXCEPTION.md) and bots,
           # which cannot sign.
           allowlist: flythenimbus,dependabot[bot],github-actions[bot],bramble-release-bot[bot]
           custom-notsigned-prcomment: >-

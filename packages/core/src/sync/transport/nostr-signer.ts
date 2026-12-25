@@ -5,6 +5,7 @@ import { base64ToHex, hexToBase64, hexToBytes } from "../../util/bytes";
 import { sha256Hex } from "../../util/hash";
 import type { NostrSigner, NostrVerifier } from "..";
 import type { Awaitable } from "./handshake";
+import { DEFAULT_RELAY, LEGACY_HOSTED_RELAY } from "./relay-url";
 
 /** The wasm nostr exports. nostr_generate_key returns camelCase (#[serde(rename_all)]).
  * Returns are Awaitable so the native plugin (async bridge) satisfies the same shape. */
@@ -20,11 +21,15 @@ export interface SignerPair {
 	pubkeyHex: string;
 }
 
-const HOSTED_RELAY_HOST = "bramble-relay.flythenimbus.workers.dev";
+// The hosted relay under both its names: what a peer signs depends on it, so a device on an older
+// version (the old address) and one on a newer version must agree.
+const HOSTED_RELAY_HOSTS = new Set(
+	[DEFAULT_RELAY, LEGACY_HOSTED_RELAY].map((u) => new URL(u).host),
+);
 
 function isHostedRelay(relayUrl: string): boolean {
 	try {
-		return new URL(relayUrl).host === HOSTED_RELAY_HOST;
+		return HOSTED_RELAY_HOSTS.has(new URL(relayUrl).host);
 	} catch {
 		return false;
 	}

@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha1::Sha1;
 use sha2::{Sha224, Sha256, Sha384, Sha512};
 use zeroize::Zeroizing;
@@ -19,7 +19,7 @@ const STEAM_ALPHABET: &[u8; 26] = b"23456789BCDFGHJKMNPQRTVWXY";
 macro_rules! hmac {
     ($digest:ty, $key:expr, $message:expr) => {{
         let mut mac =
-            <Hmac<$digest> as Mac>::new_from_slice($key).expect("HMAC takes a key of any length");
+            <Hmac<$digest> as KeyInit>::new_from_slice($key).expect("HMAC takes a key of any length");
         mac.update($message);
         Zeroizing::new(mac.finalize().into_bytes().to_vec())
     }};

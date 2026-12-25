@@ -30,6 +30,7 @@ const CLI_NAMES = {
 	protonpass: "proton-pass",
 	lastpass: "lastpass",
 	dashlane: "dashlane",
+	nordpass: "nordpass",
 	enpass: "enpass",
 	roboform: "roboform",
 	msecure: "msecure",

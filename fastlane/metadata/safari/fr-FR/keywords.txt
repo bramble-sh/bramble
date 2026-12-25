@@ -1,0 +1,1 @@
+mot de passe,coffre,2FA,TOTP,authentificateur,clé d'accès,chiffré,sécurisé,générateur,extension

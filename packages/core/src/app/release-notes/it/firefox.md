@@ -1,9 +1,12 @@
 ---
-version: 1.48.0
+version: 1.49.0
 ---
 
-I campi personalizzati possono essere un link, i codici di recupero di un sito o, in un accesso, il suo ID di accesso, e possono essere trascinati in qualsiasi ordine.
+I backup su cloud ora possono partire da soli dopo un salvataggio.
 
-- I campi personalizzati possono essere un link, i codici di recupero di un sito o, in un accesso, il suo ID di accesso, e possono essere trascinati in qualsiasi ordine.
-- «Recuperare le icone dei siti» ottiene anche l'icona dei siti che reindirizzano, ad esempio al loro indirizzo www.
-- Varie correzioni e miglioramenti all'interfaccia.
+- Attivi «Eseguire il backup dopo ogni salvataggio» per un backup su cloud, e le modifiche vengono caricate al massimo ogni 15 minuti.
+- Importa da NordPass e importa file fino a 200 MB.
+- Un accesso salvato da una pagina con una porta nell'indirizzo, come localhost:3000, conserva l'indirizzo completo.
+- Fastmail può assegnare a ogni email mascherata il nome dell'accesso corrispondente.
+- La riga di sincronizzazione della cassaforte apre il log di sincronizzazione.
+- Diverse correzioni e miglioramenti dell'interfaccia.

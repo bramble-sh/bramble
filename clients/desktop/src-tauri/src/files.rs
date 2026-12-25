@@ -909,8 +909,9 @@ pub enum Presented {
 }
 
 /// Decrypt an attachment to a temporary copy, and open it with the OS default app or show it in
-/// its folder. The copy is deleted by `files_sweep_opened`, on lock and at startup: the other
-/// app reads the file after this returns, so it cannot be deleted here.
+/// its folder. The copy is deleted on lock, at startup and on quit (`files_sweep_opened`,
+/// `sweep_opened_on_quit`): the other app reads the file after this returns, so it cannot be
+/// deleted here.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command(async)]
 pub fn files_open(
@@ -1018,6 +1019,14 @@ pub fn files_sweep_opened(window: tauri::Window) -> CmdResult<()> {
     main_only(&window)?;
     crate::path_grants::clear();
     ops::sweep_opened(&cache_dir(window.app_handle())?)
+}
+
+/// The same sweep on quit, which can come without a lock: the copies would otherwise stay on
+/// disk until the next launch.
+pub fn sweep_opened_on_quit(app: &AppHandle) {
+    if let Err(e) = cache_dir(app).and_then(|cache| ops::sweep_opened(&cache)) {
+        log::warn!("opened attachments not deleted on quit: {e}");
+    }
 }
 
 #[tauri::command(async)]

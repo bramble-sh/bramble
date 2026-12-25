@@ -27,7 +27,7 @@ FUNZIONALITÀ
 - Generatore di password integrato.
 - Verifica facoltativa delle violazioni. Controllo su Have I Been Pwned tramite k-anonymity: viene inviato solo un breve prefisso dell'hash della password, mai la password. Disattivata per impostazione predefinita.
 - Blocco automatico dopo 15 minuti di inattività (configurabile).
-- Importazione da 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords e Google Password Manager.
+- Importazione da 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, NordPass, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords e Google Password Manager.
 
 PERCHÉ LOCAL-FIRST
 

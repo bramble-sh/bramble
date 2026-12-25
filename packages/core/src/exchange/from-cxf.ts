@@ -52,7 +52,8 @@ interface Grouped {
 	address?: Record<string, unknown>;
 	passkeys: Extract<CxfCredential, { type: "passkey" }>[];
 	notes: string[];
-	fields: RawField[];
+	/** `salvaged`: from a credential we don't model, not one of the item's own custom fields. */
+	fields: (RawField & { salvaged?: true })[];
 	unknownTypes: string[];
 }
 
@@ -70,8 +71,10 @@ function group(credentials: readonly unknown[]): Grouped {
 		const kind = (raw as { type?: unknown } | null)?.type;
 		if (kind === "person-name" || kind === "address") {
 			const record = raw as Record<string, unknown>;
-			if (kind === "person-name") g.personName ??= record;
-			else g.address ??= record;
+			const part = kind === "person-name" ? "personName" : "address";
+			// An identity has one of each: another is kept as custom fields.
+			if (g[part]) salvage(record, g);
+			else g[part] = record;
 			continue;
 		}
 		const known = cxfCredentialSchema.safeParse(raw);
@@ -197,13 +200,16 @@ function salvage(raw: unknown, g: Grouped): void {
 		if (key === "type") continue;
 		const label = labels?.[key] ?? key;
 		const number = labels !== undefined && DOCUMENT_NUMBERS.has(key);
-		if (typeof v === "string") g.fields.push({ key: label, value: v, hidden: number || undefined });
+		if (typeof v === "string") {
+			g.fields.push({ key: label, value: v, hidden: number || undefined, salvaged: true });
+		}
 		const field = editable(v);
 		if (field) {
 			g.fields.push({
 				key: label,
 				value: field.value,
 				hidden: field.concealed || number || undefined,
+				salvaged: true,
 			});
 		}
 	}
@@ -402,7 +408,10 @@ async function entryFor(
 		...(tags ? { tags } : {}),
 	};
 
-	if ((g.personName || g.address) && !context.identities) {
+	// A name or address beside a sign-in, a card or an SSH key is a detail of that entry: an identity
+	// has no place for the credential.
+	const credential = g.basicAuth ?? g.totp ?? g.passkeys[0] ?? g.card ?? g.ssh;
+	if (credential || !context.identities) {
 		if (g.personName) salvage(g.personName, g);
 		if (g.address) salvage(g.address, g);
 	}
@@ -411,9 +420,10 @@ async function entryFor(
 		warnings.push(`"${name}" holds a ${t} credential, which became custom fields.`);
 	}
 
-	if ((g.personName || g.address) && context.identities) {
+	if (!credential && context.identities && (g.personName || g.address)) {
 		// Custom fields join the source under their own keys, so the email, company and birthday
 		// Bramble writes there (to-cxf.ts) come back to their places; the rest stay custom fields.
+		// A salvaged field never does: a second address's country isn't the first one's.
 		const source = identitySource(g);
 		const labels = new Map<string, string>();
 		const hidden: string[] = [];
@@ -423,8 +433,12 @@ async function entryFor(
 			labels.set(key, f.key);
 			if (f.hidden) hidden.push(key);
 		});
-		const keyOf = (label: string) =>
-			[...labels].find(([, l]) => l.toLowerCase() === label.toLowerCase())?.[0];
+		const keyOf = (label: string) => {
+			const i = g.fields.findIndex(
+				(f) => !f.salvaged && f.key.toLowerCase() === label.toLowerCase(),
+			);
+			return i < 0 ? undefined : `field:${i}`;
+		};
 		const map: IdentityFieldMap = {
 			...CXF_IDENTITY,
 			email: [keyOf("Email") ?? ""],

@@ -13,6 +13,7 @@
 import type { CryptoAdapter } from "../../adapters/crypto";
 import type { SlotMarkAdapter } from "../../adapters/slot-marks";
 import type { StorageAdapter } from "../../adapters/storage";
+import { noteSave } from "../../backup/on-save";
 import type { BlobStore } from "../../vault/blob-store";
 import { createEntriesBlobStore } from "../../vault/entries-blob";
 import { checkSlotMark } from "../../vault/slot-mark";
@@ -301,6 +302,7 @@ export function createRosterHost(deps: RosterHostDeps) {
 						// Refresh the open list with the peer's edits, rather than leaving the window
 						// showing entries the file no longer matches.
 						onChanged: deps.notifyExternalChange,
+						onSaves: () => noteSave(storage, vaultId),
 					});
 					await applyRemotePayload(port, decodeEntriesPayload(json), { rejected });
 					// The merge may name attachments this device lacks.
@@ -452,6 +454,7 @@ export function createRosterHost(deps: RosterHostDeps) {
 					for (const hlc of stamps) clock.witness(hlc);
 				},
 				onChanged: deps.notifyExternalChange,
+				onSaves: () => noteSave(storage, vaultId),
 			}),
 			readEntries: () => store.readEntriesPayload(),
 			readRoster,

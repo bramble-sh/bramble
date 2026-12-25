@@ -27,7 +27,7 @@ Bramble یک مدیر رمز عبور رایگان و متن‌باز است ک�
 - سازندهٔ رمز عبور داخلی.
 - بررسی اختیاری نشت داده. جست‌وجو در Have I Been Pwned با k-anonymity: فقط پیشوند کوتاهی از هش رمز عبور ارسال می‌شود، نه خود رمز عبور. به‌طور پیش‌فرض خاموش است.
 - قفل خودکار پس از ۱۵ دقیقه بی‌فعالیتی (قابل تنظیم).
-- درون‌ریزی از 1Password، Bitwarden، Proton Pass، LastPass، Dashlane، Enpass، AliasVault، RoboForm، mSecure، KeePass، Firefox، Apple Passwords و Google Password Manager.
+- درون‌ریزی از 1Password، Bitwarden، Proton Pass، LastPass، Dashlane، NordPass، Enpass، AliasVault، RoboForm، mSecure، KeePass، Firefox، Apple Passwords و Google Password Manager.
 
 چرا اول محلی
 

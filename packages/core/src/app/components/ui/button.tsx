@@ -4,9 +4,11 @@ import { cn } from "./utils";
 
 /** Exported so an anchor can wear the same clothes. An external link has to be a real `<a>` (new
  * tab, middle-click, copy link address), which rules out the `<button>` below, and hand-rolling
- * the classes next to it is how two button styles start to drift apart. */
+ * the classes next to it is how two button styles start to drift apart. A busy button is
+ * aria-disabled rather than disabled, which would drop keyboard focus to the page, and looks the
+ * same. */
 export const buttonClasses = cva(
-	"inline-flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed",
+	"inline-flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:cursor-not-allowed",
 	{
 		variants: {
 			variant: {

@@ -2,6 +2,7 @@
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backupTargetsKeyFor } from "../backup/config";
+import { savedAtKeyFor } from "../backup/on-save";
 import type { Platform } from "../context/PlatformContext";
 import { PER_VAULT_SYNC_KEYS } from "../sync/sync-keys";
 import { testVaultBytes } from "../test/vault-fixtures";
@@ -125,6 +126,7 @@ describe("deleteVault erases everything else keyed to the vault", () => {
 		}
 		// The target list holds cloud credentials wrapped under the vek that just went away.
 		expect(storage.removeMeta).toHaveBeenCalledWith(backupTargetsKeyFor(VAULT_ID));
+		expect(storage.removeMeta).toHaveBeenCalledWith(savedAtKeyFor(VAULT_ID));
 	});
 
 	it("drops what it had moving out to another vault", async () => {

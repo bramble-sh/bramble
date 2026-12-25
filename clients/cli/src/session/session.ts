@@ -5,6 +5,7 @@
 import type { CryptoAdapter } from "@core/adapters/crypto";
 import type { StorageAdapter } from "@core/adapters/storage";
 import { buildBackup } from "@core/backup/archive";
+import { noteSave } from "@core/backup/on-save";
 import {
 	checkBackupPassword,
 	commitRestore,
@@ -29,6 +30,7 @@ import {
 } from "@core/vault/entry-mutations";
 import { eraseVaultData } from "@core/vault/erase-vault";
 import { makeReadDecodedBlob, openEntries } from "@core/vault/open-vault";
+import { contentChanged } from "@core/vault/parts";
 import { generateRecoveryCode, normalizeRecoveryCode } from "@core/vault/recovery-code";
 import { makeVaultScopedStorage } from "@core/vault/scoped-storage";
 import { makeSlotGuard } from "@core/vault/slot-mark";
@@ -47,6 +49,8 @@ import {
 
 interface Open {
 	vault: VaultSummary;
+	/** When it was unlocked, or made: reading it again isn't an unlock. */
+	unlockedAt: number;
 	state: VaultEntries;
 	mutations: EntryMutations;
 	/** Its live attachments when opened. This app keeps none, so what would read the whole vault
@@ -83,6 +87,11 @@ export class VaultSession {
 	/** The open vault, or undefined while locked. */
 	get open(): VaultSummary | undefined {
 		return this.#open?.vault;
+	}
+
+	/** When the open vault was unlocked (`Date.now()`), which `max-unlock` counts from. */
+	get unlockedAt(): number | undefined {
+		return this.#open?.unlockedAt;
 	}
 
 	/** Told true when the open vault locks, false when one opens: transitions only, so reading
@@ -222,20 +231,26 @@ export class VaultSession {
 		return visibleEntries(this.#require().state.entries);
 	}
 
+	// Adding, changing and importing note the save, for the desktop app sharing this folder to back up
+	// (core's backup/on-save).
+
 	async add(data: EntryData): Promise<Entry> {
 		const open = this.#require();
 		const before = new Set(open.state.entries.map((e) => e.id));
 		open.state = await open.mutations.add(open.state, data);
 		const added = open.state.entries.find((e) => !before.has(e.id));
 		if (!added) throw new CliError(msg`The entry wasn't saved.`);
+		await noteSave(this.storage, open.vault.id);
 		return added;
 	}
 
 	async update(id: string, data: EntryData): Promise<Entry> {
 		const open = this.#require();
+		const was = open.state.entries.find((e) => e.id === id);
 		open.state = await open.mutations.update(open.state, id, data);
 		const updated = open.state.entries.find((e) => e.id === id);
 		if (!updated) throw new CliError(msg`The entry wasn't saved.`);
+		if (!was || contentChanged(was, updated)) await noteSave(this.storage, open.vault.id);
 		return updated;
 	}
 
@@ -248,6 +263,7 @@ export class VaultSession {
 	async importMany(items: EntryData[]): Promise<void> {
 		const open = this.#require();
 		open.state = await open.mutations.importMany(open.state, items);
+		await noteSave(this.storage, open.vault.id);
 	}
 
 	/** What core's importers ask of the platform: turning another manager's passkey into ours. */
@@ -393,9 +409,15 @@ export class VaultSession {
 			clock: async () => clock,
 		});
 		const attachments = opened.payload ? liveFiles(opened.payload).length : 0;
-		const was = this.#open?.vault.id;
-		this.#open = { vault, state: { ...base, diskSeen: opened.diskSeen }, mutations, attachments };
-		if (was !== vault.id) this.#tell(false);
+		const was = this.#open?.vault.id === vault.id ? this.#open : undefined;
+		this.#open = {
+			vault,
+			unlockedAt: was?.unlockedAt ?? Date.now(),
+			state: { ...base, diskSeen: opened.diskSeen },
+			mutations,
+			attachments,
+		};
+		if (!was) this.#tell(false);
 		if (select) await selectVault(this.storage, vault.id);
 	}
 }

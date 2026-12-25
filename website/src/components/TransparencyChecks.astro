@@ -42,9 +42,9 @@ const groups: Group[] = [
 	},
 	{
 		title: "Our servers run the published code",
-		cadence: "Checked every hour against Cloudflare's own records.",
+		cadence: "Checked every hour against our public deploy log.",
 		every: "hour",
-		report: runs("service-watch.yml"),
+		report: runs("server-watch.yml"),
 		checks: [
 			{ id: "mailbox", label: "Mailbox", detail: "mailbox.bramble.sh" },
 			{ id: "relay", label: "Signalling relay", detail: "relay.bramble.sh" },

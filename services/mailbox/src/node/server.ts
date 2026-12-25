@@ -5,7 +5,7 @@
 import { constants } from "node:fs";
 import { access, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { serve } from "@hono/node-server";
+import { type Http2Bindings, type HttpBindings, serve } from "@hono/node-server";
 import { type AppDeps, createApp } from "../core/app.ts";
 import { HttpError } from "../core/auth.ts";
 import { selfHostedEntitlement } from "../core/entitlement.ts";
@@ -26,10 +26,46 @@ const MAILBOX_PER_MINUTE = 600;
 const ACCOUNT_PER_MINUTE = 60;
 const ADDRESS_PER_MINUTE = 1200;
 
-function listen(fetch: (request: Request) => Response | Promise<Response>, port: number) {
-	return new Promise<{ server: ReturnType<typeof serve>; port: number }>((resolve) => {
-		const s = serve({ fetch, port }, (info) => resolve({ server: s, port: info.port }));
+type Fetch = (request: Request, env: HttpBindings | Http2Bindings) => Response | Promise<Response>;
+
+function listen(fetch: Fetch, port: number, hostname?: string) {
+	return new Promise<{ server: ReturnType<typeof serve>; port: number }>((resolve, reject) => {
+		const s = serve({ fetch, port, ...(hostname ? { hostname } : {}) }, (info) =>
+			resolve({ server: s, port: info.port }),
+		);
+		s.once("error", reject);
 	});
+}
+
+/** A request that didn't come through the proxy names no address: it's limited as its socket's
+ * peer, not under one key every such request would share. */
+function withAddress(header: string, fetch: Fetch): Fetch {
+	return (request, env) => {
+		if (request.headers.get(header)?.trim()) return fetch(request, env);
+		const headers = new Headers(request.headers);
+		headers.set(header, env.incoming.socket.remoteAddress ?? "unknown");
+		return fetch(new Request(request, { headers }), env);
+	};
+}
+
+/** What runs, as the deploy set it (BRAMBLE_IMAGE, BRAMBLE_COMMIT): the hosted mailbox's public
+ * check holds it against the deploy log (docs/hosted-service-transparency.md). Nulls without. */
+function withVersion(env: Record<string, string | undefined>, fetch: Fetch): Fetch {
+	const body = JSON.stringify({
+		image: env.BRAMBLE_IMAGE || null,
+		commit: env.BRAMBLE_COMMIT || null,
+	});
+	return (request, bindings) => {
+		if (request.method !== "GET" || new URL(request.url).pathname !== "/version")
+			return fetch(request, bindings);
+		return new Response(body, {
+			headers: {
+				"content-type": "application/json",
+				"cache-control": "no-store",
+				"access-control-allow-origin": "*",
+			},
+		});
+	};
 }
 
 export async function startServer(env: Record<string, string | undefined>): Promise<{
@@ -60,6 +96,7 @@ export async function startServer(env: Record<string, string | undefined>): Prom
 		config: {
 			retentionMaxDays: config.retentionMaxDays,
 			token: config.token,
+			frozen: config.frozen,
 		},
 	};
 	if (hosted && key) {
@@ -99,29 +136,51 @@ export async function startServer(env: Record<string, string | undefined>): Prom
 	timer.unref();
 
 	const app = createApp(deps);
-	const { server, port } = await listen(app.fetch, config.port);
+	const { server, port } = await listen(
+		withVersion(env, hosted ? withAddress(hosted.addressHeader, app.fetch) : app.fetch),
+		config.port,
+	);
 	const url = `http://localhost:${port}`;
 	console.log(`mailbox listening on ${url}`);
 	const internal =
 		hosted && key
 			? await listen(
-					accountsApi(accountsService(db, key, bodies), hosted.accountsToken).fetch,
+					accountsApi(
+						accountsService(db, key, bodies, Date.now, () => config.frozen),
+						hosted.accountsToken,
+					).fetch,
 					hosted.accountsPort,
+					hosted.accountsHost,
 				)
 			: null;
 	const accountsUrl = internal ? `http://localhost:${internal.port}` : null;
 	if (accountsUrl) console.log(`accounts API listening on ${accountsUrl}`);
 
+	// In-flight requests finish, idle connections go now, and anything still open after 8 seconds
+	// is cut. Both servers stop, and the database closes, even when one of them fails to.
 	const stop = (s: ReturnType<typeof serve>) =>
-		new Promise<void>((resolve, reject) => s.close((err) => (err ? reject(err) : resolve())));
+		new Promise<void>((resolve, reject) => {
+			s.close((err) => (err ? reject(err) : resolve()));
+			if ("closeIdleConnections" in s) s.closeIdleConnections();
+			setTimeout(() => {
+				if ("closeAllConnections" in s) s.closeAllConnections();
+			}, 8_000).unref();
+		});
 	return {
 		url,
 		accountsUrl,
 		async close() {
 			clearInterval(timer);
-			await stop(server);
-			if (internal) await stop(internal.server);
-			closeDb();
+			try {
+				const stopped = await Promise.allSettled([
+					stop(server),
+					...(internal ? [stop(internal.server)] : []),
+				]);
+				const failed = stopped.find((r) => r.status === "rejected");
+				if (failed) throw (failed as PromiseRejectedResult).reason;
+			} finally {
+				closeDb();
+			}
 		},
 	};
 }

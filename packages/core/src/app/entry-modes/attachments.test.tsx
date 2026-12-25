@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
 	asked: [] as string[][],
 	canSaveFiles: false,
 	saved: [] as string[],
+	saveError: null as Error | null,
 	scrubPref: true,
 	attached: [] as unknown[],
 	outcome: null as string | null,
@@ -52,6 +53,7 @@ const actions = {
 	openFile: async () => h.presented,
 	saveFile: async (r: FileRecord) => {
 		h.saved.push(r.hash);
+		if (h.saveError) throw h.saveError;
 		return true;
 	},
 	detachFile: async () => {},
@@ -114,6 +116,7 @@ beforeEach(() => {
 	h.asked = [];
 	h.canSaveFiles = false;
 	h.saved = [];
+	h.saveError = null;
 	h.scrubPref = true;
 	h.attached = [];
 	h.outcome = null;
@@ -129,6 +132,21 @@ describe("saving an attachment", () => {
 		mount("android");
 		(await screen.findByRole("button", { name: "Save attachment" })).click();
 		await waitFor(() => expect(h.saved).toEqual([record(1).hash]));
+	});
+
+	// Android's save dialog opens one at a time, and only for an app on screen. A Save it turns
+	// away says why under the file, as a failed copy does, rather than nothing at all.
+	it("says why under the file when a Save fails, and can be tried again", async () => {
+		h.held = new Set([record(1).hash]);
+		h.canSaveFiles = true;
+		h.saveError = new Error("Another save dialog was already open. Try again.");
+		mount("android");
+		const save = await screen.findByRole("button", { name: "Save attachment" });
+		fireEvent.click(save);
+		expect(
+			await screen.findByText("Another save dialog was already open. Try again."),
+		).toBeTruthy();
+		await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false));
 	});
 
 	it("offers no Save elsewhere", async () => {

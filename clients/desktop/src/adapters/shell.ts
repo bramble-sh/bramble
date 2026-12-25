@@ -86,18 +86,19 @@ export const desktopShell: ShellAdapter = {
 
 	// The shell asks where in its own save dialog and keeps the path, handing back a grant to
 	// write it once. The bytes go through our own commands rather than the fs plugin, so there is
-	// no filesystem scope to configure and widen over time.
+	// no filesystem scope to configure and widen over time. No grant means the user cancelled the
+	// dialog: nothing is written.
 	exportBytes: async (suggestedName, bytes, _mimeType) => {
 		const target = await invoke<string | null>("shell_choose_save", { suggestedName });
-		if (!target) return;
+		if (!target) return false;
 		if (bytes instanceof Uint8Array) {
 			await invoke<void>("shell_export_bytes", { target, bytes: Array.from(bytes) });
-			return;
+			return true;
 		}
 		// A KeePass export the shell already wrote: copied there, not read back through here.
 		if (bytes.path) {
 			await invoke<void>("files_export_kdbx", { src: bytes.path, target });
-			return;
+			return true;
 		}
 		// A backup of any size, written a chunk at a time to a file beside the chosen one and
 		// renamed into place only once whole: a cut-off export never takes the chosen name.
@@ -105,6 +106,7 @@ export const desktopShell: ShellAdapter = {
 			await invoke<number>("shell_export_open", { target, size: bytes.size }),
 			bytes,
 		);
+		return true;
 	},
 
 	// No browser tab to read. Same as mobile.

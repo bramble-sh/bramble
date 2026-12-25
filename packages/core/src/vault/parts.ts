@@ -68,6 +68,15 @@ export function partsEqual(a: unknown, b: unknown): boolean {
 	return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
 }
 
+/** Whether an edit changed anything the user can set, not only what the app keeps beside it. */
+export function contentChanged(prev: EntryData, next: EntryData): boolean {
+	const content = (data: EntryData) => ({
+		parts: Object.fromEntries(partsOf(data)),
+		lists: ITEM_LISTS.map((list) => (data as unknown as Record<string, unknown>)[list]),
+	});
+	return !partsEqual(content(prev), content(next));
+}
+
 /** Part name -> normalized value. Grouped fields are one part; every other field is its own. */
 export function partsOf(data: EntryData): Map<string, unknown> {
 	const record = data as unknown as Record<string, unknown>;

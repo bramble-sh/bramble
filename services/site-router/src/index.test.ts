@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { type Env, isAppPath, route, toVisitor } from "./index.ts";
 
@@ -180,5 +180,16 @@ describe("site router", () => {
 		assert.match(config, /"workers_dev": false/);
 		const patterns = [...config.matchAll(/"pattern":\s*"([^"]+)"/g)].map((m) => m[1]);
 		assert.deepEqual(patterns, ["bramble.sh", "www.bramble.sh"]);
+	});
+
+	it("sends every file in the app side's public folder to the app side", () => {
+		const pages = new Set(["_headers", "_redirects", "_routes.json"]);
+		const entries = readdirSync(new URL("../../../website/public", import.meta.url), {
+			withFileTypes: true,
+		}).filter((e) => !pages.has(e.name));
+		for (const e of entries) {
+			const path = e.isDirectory() ? `/${e.name}/x` : `/${e.name}`;
+			assert.ok(isAppPath(path), `${path} would be answered by the marketing pages`);
+		}
 	});
 });

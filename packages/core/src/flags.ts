@@ -30,15 +30,16 @@ export const flags: Flags = flagsJson;
 
 // Platform capabilities: TS/UI gates resolved per build target via `can()` / `useCan` (from
 // Platform.target). Unlike the Rust-mirrored `flags` above, a value may vary by target; each entry
-// is a bare bool, { extension, mobile }, or { chromium, firefox, android, ios }. Methods stay on the adapter.
+// is a bare bool, { extension, mobile, desktop }, or one value per target. Methods stay on the adapter.
 
-export type Target = "chromium" | "firefox" | "android" | "ios" | "desktop";
+export type Target = "chromium" | "firefox" | "safari" | "android" | "ios" | "desktop";
 /** Input model, and nothing else: hover affordances vs long-press. */
 export type Surface = "pointer" | "touch";
 
 const SURFACE: Record<Target, Surface> = {
 	chromium: "pointer",
 	firefox: "pointer",
+	safari: "pointer",
 	android: "touch",
 	ios: "touch",
 	desktop: "pointer",
@@ -54,6 +55,7 @@ type Family = "extension" | "mobile" | "desktop";
 const FAMILY: Record<Target, Family> = {
 	chromium: "extension",
 	firefox: "extension",
+	safari: "extension",
 	android: "mobile",
 	ios: "mobile",
 	desktop: "desktop",
@@ -67,7 +69,14 @@ export function surfaceOf(target: Target): Surface {
 type Capability =
 	| boolean
 	| Record<Family, boolean>
-	| { chromium: boolean; firefox: boolean; android: boolean; ios: boolean; desktop: boolean };
+	| {
+			chromium: boolean;
+			firefox: boolean;
+			safari: boolean;
+			android: boolean;
+			ios: boolean;
+			desktop: boolean;
+	  };
 
 export const CAPABILITIES = {
 	// Desktop is already a window, so there is nothing to detach into.
@@ -88,26 +97,63 @@ export const CAPABILITIES = {
 	// The desktop and mobile apps talk to the key natively (src-tauri/src/security_key, the
 	// SecurityKey plugin: AuthenticationServices on iOS 26.4+, yubikit on Android), and hide it where
 	// they can't. See docs/security-keys-desktop-firefox.md and docs/security-keys-mobile.md.
-	securityKeys: { chromium: true, firefox: true, android: true, ios: true, desktop: true },
+	// Safari: neither kind of key has been tried there yet (docs/safari-port.md).
+	securityKeys: {
+		chromium: true,
+		firefox: true,
+		safari: false,
+		android: true,
+		ios: true,
+		desktop: true,
+	},
 	// Touch ID / Windows Hello as an unlock slot. Browsers only: the desktop app keeps its own
 	// OS-gated unlock (docs/desktop-biometric-unlock.md). Tap to unlock shows wherever this or
 	// securityKeys is on (useWebauthnUnlock); Firefox needs an explicit rpID, see docs/security-keys.md.
-	platformKeys: { chromium: true, firefox: true, android: false, ios: false, desktop: false },
+	platformKeys: {
+		chromium: true,
+		firefox: true,
+		safari: false,
+		android: false,
+		ios: false,
+		desktop: false,
+	},
 	// Turning the master password off, leaving keys as the only way in. Off in the apps because
 	// their AutoFill extensions unlock with the password slot (or the phone's biometric cache); see
 	// docs/security-keys-desktop-firefox.md and docs/security-keys-mobile.md.
-	keyOnlyUnlock: { chromium: true, firefox: true, android: false, ios: false, desktop: false },
+	keyOnlyUnlock: {
+		chromium: true,
+		firefox: true,
+		safari: false,
+		android: false,
+		ios: false,
+		desktop: false,
+	},
 	// Corner-prompt / Android autofill save; no iOS save surface. Desktop has no page of
 	// its own to capture from; the extension keeps doing this even once the two are paired.
-	saveCapture: { chromium: true, firefox: true, android: true, ios: false, desktop: false },
+	saveCapture: {
+		chromium: true,
+		firefox: true,
+		safari: true,
+		android: true,
+		ios: false,
+		desktop: false,
+	},
 	// Copy a login's 2FA code when the system autofill fills it (#99). Android only: its autofill
 	// service learns which login was chosen; the extension fills the code field itself.
-	copyTotpOnFill: { chromium: false, firefox: false, android: true, ios: false, desktop: false },
+	copyTotpOnFill: {
+		chromium: false,
+		firefox: false,
+		safari: false,
+		android: true,
+		ios: false,
+		desktop: false,
+	},
 	// In-app on/off switch for page autofill (the in-page dropdown). Extension only: mobile's
 	// autofill is enabled in OS settings and desktop has no page of its own to fill.
 	autofillToggle: {
 		chromium: true,
 		firefox: true,
+		safari: true,
 		android: false,
 		ios: false,
 		desktop: false,
@@ -122,6 +168,7 @@ export const CAPABILITIES = {
 	webauthnNeedsWindow: {
 		chromium: false,
 		firefox: true,
+		safari: true,
 		android: false,
 		ios: false,
 		desktop: false,
@@ -130,6 +177,7 @@ export const CAPABILITIES = {
 	passkeyProviderToggle: {
 		chromium: true,
 		firefox: true,
+		safari: true,
 		android: false,
 		ios: false,
 		desktop: false,
@@ -140,6 +188,7 @@ export const CAPABILITIES = {
 	credentialExchange: {
 		chromium: false,
 		firefox: false,
+		safari: false,
 		android: false,
 		ios: true,
 		desktop: false,
@@ -157,8 +206,16 @@ export const CAPABILITIES = {
 	// Adding attachments, by attaching or importing. Off on Firefox, which has no WebRTC in an
 	// extension: the desktop link is its only route for file bytes, so an unlinked Firefox would keep
 	// the file to itself and every other device's backup would wait on it. useCanAddFiles turns it on
-	// once linked. Files already there still list and open. See docs/file-attachments.md.
-	addFiles: { chromium: true, firefox: false, android: true, ios: true, desktop: true },
+	// once linked. Files already there still list and open. See docs/file-attachments.md. Off on
+	// Safari too until its sync is seen carrying file bytes (docs/safari-port.md).
+	addFiles: {
+		chromium: true,
+		firefox: false,
+		safari: false,
+		android: true,
+		ios: true,
+		desktop: true,
+	},
 	// Separate "let the device passcode open the biometric gate" toggle. iOS and macOS: the gate
 	// is a Keychain access control picked at write time, so both options exist there
 	// (.userPresence vs .biometryCurrentSet). Android's Keystore key is biometry-only already -
@@ -168,6 +225,7 @@ export const CAPABILITIES = {
 	biometricPasscodeFallback: {
 		chromium: false,
 		firefox: false,
+		safari: false,
 		android: false,
 		ios: true,
 		desktop: true,
@@ -178,7 +236,14 @@ export const CAPABILITIES = {
 	// Separate "lock when the OS screen locks" toggle. Not Firefox: its idle API never reports
 	// "locked". Not mobile: it locks on app backgrounding via the auto-lock setting. See issue #6.
 	// Desktop also locks when another user takes the screen or the computer slept (autolock.rs).
-	lockOnScreenLock: { chromium: true, firefox: false, android: false, ios: false, desktop: true },
+	lockOnScreenLock: {
+		chromium: true,
+		firefox: false,
+		safari: false,
+		android: false,
+		ios: false,
+		desktop: true,
+	},
 	// SIMULTANEOUS multi-vault sync: several vaults each syncing on their own connection at once.
 	// Extension only. Mobile is single-active - its sync-manager targets the active vault's namespaced
 	// keys, and only the vault you're in syncs. This flag no longer gates any UI (join + per-vault
@@ -192,12 +257,27 @@ export const CAPABILITIES = {
 	// Bramble's hosted mailbox at mailbox.bramble.sh, with its account (Plan 5c). A server of
 	// one's own stays under Advanced.
 	mailboxHosted: { extension: true, mobile: true, desktop: true },
-	// The hosted mailbox's price and every link to the website's account page. Never on iOS, which
-	// shows no price and no purchase path (docs/mailbox-service.md, "Buying from the apps").
-	mailboxPurchase: { chromium: true, firefox: true, android: true, ios: false, desktop: true },
+	// The hosted mailbox's price and every link to the website's account page. Never in an App Store
+	// build (iOS, and Safari's Mac App Store app), which shows no price and no purchase path
+	// (docs/mailbox-service.md, "Buying from the apps").
+	mailboxPurchase: {
+		chromium: true,
+		firefox: true,
+		safari: false,
+		android: true,
+		ios: false,
+		desktop: true,
+	},
 	// Subscribing in the app through the App Store, and deleting the account there
 	// (docs/mailbox-app-store.md). iOS only: the other apps link to the website for both.
-	mailboxAppStore: { chromium: false, firefox: false, android: false, ios: true, desktop: false },
+	mailboxAppStore: {
+		chromium: false,
+		firefox: false,
+		safari: false,
+		android: false,
+		ios: true,
+		desktop: false,
+	},
 	// Ctrl/Cmd with plus, minus and 0 step Settings' Text size. Desktop only: the extension popup
 	// keeps the browser's own zoom, and phones have no keyboard to speak of.
 	textSizeKeys: { extension: false, mobile: false, desktop: true },

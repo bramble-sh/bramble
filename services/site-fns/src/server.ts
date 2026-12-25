@@ -5,6 +5,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import * as checks from "../../../website/functions/api/checks.ts";
+import * as downloads from "../../../website/functions/api/downloads/[platform].ts";
+import * as version from "../../../website/functions/api/version/[platform].ts";
 import * as ios from "../../../website/functions/ios/latest.json.ts";
 import * as latest from "../../../website/functions/latest/[platform].ts";
 import * as whatsNew from "../../../website/functions/whats-new/[target]/[version].ts";
@@ -31,7 +33,18 @@ const ROUTES: [RegExp, string[], Handler][] = [
 	[/^\/ios\/latest\.json$/, [], ios.onRequest],
 	[/^\/whats-new\/([^/]+)\/([^/]+)$/, ["target", "version"], whatsNew.onRequest],
 	[/^\/api\/checks$/, [], checks.onRequest],
+	[/^\/api\/version\/([^/]+)$/, ["platform"], version.onRequest],
+	[/^\/api\/downloads\/([^/]+)$/, ["platform"], downloads.onRequest],
 ];
+
+/** A path segment as the handler sees it, or null for a malformed escape (%zz), which names nothing. */
+function decoded(segment: string): string | null {
+	try {
+		return decodeURIComponent(segment);
+	} catch {
+		return null;
+	}
+}
 
 function publicRequest(req: IncomingMessage): Request {
 	const proto = req.headers["x-forwarded-proto"] === "https" ? "https" : "http";
@@ -43,8 +56,10 @@ function publicRequest(req: IncomingMessage): Request {
 }
 
 async function send(res: ServerResponse, response: Response, head: boolean): Promise<void> {
+	// The body first, so a failure reading it still gets a 500 of its own.
+	const body = head ? undefined : Buffer.from(await response.arrayBuffer());
 	res.writeHead(response.status, Object.fromEntries(response.headers));
-	res.end(head ? undefined : Buffer.from(await response.arrayBuffer()));
+	res.end(body);
 }
 
 export async function startServer(
@@ -62,9 +77,9 @@ export async function startServer(
 			for (const [pattern, names, handler] of ROUTES) {
 				const match = pattern.exec(pathname);
 				if (!match) continue;
-				const params = Object.fromEntries(
-					names.map((n, i) => [n, decodeURIComponent(match[i + 1] ?? "")]),
-				);
+				const values = names.map((_, i) => decoded(match[i + 1] ?? ""));
+				if (values.some((v) => v === null)) break;
+				const params = Object.fromEntries(names.map((n, i) => [n, values[i] as string]));
 				return await send(
 					res,
 					await handler({ request, env, params, waitUntil }),
@@ -83,11 +98,21 @@ export async function startServer(
 	const port = typeof address === "object" && address ? address.port : 0;
 	return {
 		url: `http://127.0.0.1:${port}`,
-		close: () => new Promise((resolve) => server.close(() => resolve())),
+		close: () =>
+			new Promise((resolve) => {
+				server.close(() => resolve());
+				server.closeIdleConnections();
+				setTimeout(() => server.closeAllConnections(), 8_000).unref();
+			}),
 	};
 }
 
 if (import.meta.main) {
-	const { url } = await startServer(process.env);
+	const { url, close } = await startServer(process.env);
 	console.log(`site-fns on ${url}`);
+	// docker stop sends SIGTERM, then SIGKILL after 10 seconds.
+	for (const signal of ["SIGTERM", "SIGINT"] as const)
+		process.once(signal, () => {
+			void close().then(() => process.exit(0));
+		});
 }

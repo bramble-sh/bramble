@@ -78,6 +78,7 @@ function mount(
 		meta?: Record<string, unknown>;
 		syncDevicePublicKey?: () => Promise<string>;
 		synced?: SyncedSettingsAccess;
+		showLog?: boolean;
 		syncNow?: () => Promise<void>;
 		keepUnlockedWhileAway?: (until: number) => void;
 		shareText?: (text: string) => Promise<void>;
@@ -124,10 +125,10 @@ function mount(
 	} as unknown as Platform;
 	const section = opts.synced ? (
 		<SyncedSettingsContext.Provider value={opts.synced}>
-			<SyncConnectSection />
+			<SyncConnectSection showLog={opts.showLog} />
 		</SyncedSettingsContext.Provider>
 	) : (
-		<SyncConnectSection />
+		<SyncConnectSection showLog={opts.showLog} />
 	);
 	render(
 		<I18nProvider i18n={i18n}>
@@ -372,6 +373,17 @@ const removeFromList = async (device: string) => {
 };
 
 describe("the sync log", () => {
+	// #385: a vault's sync line opens this page on the log, not three clicks short of it.
+	it("is open when the page is opened on it", async () => {
+		const { status } = mount({ group: groupOf("me", "peer"), showLog: true });
+		status("relay connected (nostr.example.com)");
+
+		expect(await screen.findByText("relay connected (nostr.example.com)")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Advanced" }).getAttribute("aria-expanded")).toBe(
+			"true",
+		);
+	});
+
 	it("copies every line, dated, with the button in its corner", async () => {
 		const writeText = vi.fn(async (_text: string) => {});
 		Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
@@ -534,7 +546,7 @@ describe("the relay setting", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
 		await vi.waitFor(() => expect(h.inviteDevice).toHaveBeenCalled());
-		expect(h.inviteDevice.mock.calls[0]?.[0]).toBe("wss://bramble-relay.flythenimbus.workers.dev");
+		expect(h.inviteDevice.mock.calls[0]?.[0]).toBe("wss://relay.bramble.sh");
 	});
 
 	// Issue #283: in a one-line field the code looked a few dozen characters long, and the visible

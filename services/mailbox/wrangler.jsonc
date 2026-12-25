@@ -5,8 +5,9 @@
 	"name": "bramble-mailbox",
 	"main": "src/worker/index.ts",
 	"compatibility_date": "2026-10-26",
-	// The address the apps and the website use, and no other.
-	"routes": [{ "pattern": "mailbox.bramble.sh", "custom_domain": true }],
+	// Bramble's hosted mailbox runs on our own server since 2026-12-24
+	// (docs/hosted-service-transparency.md). To run it as a Worker, add your own domain here.
+	"routes": [],
 	"workers_dev": false,
 	"preview_urls": false,
 	"d1_databases": [
@@ -40,7 +41,10 @@
 		"RETENTION_MAX_DAYS": "365",
 		"ACCOUNT_QUOTA_BYTES": "1000000000",
 		// One vault's group is one mailbox; a new group is a new one, kept until it expires.
-		"ACCOUNT_MAX_MAILBOXES": "20"
+		"ACCOUNT_MAX_MAILBOXES": "20",
+		// "1" while the data moves to another server: reads answered, writes refused with 503 and a
+		// time to come back, no sweep. Set in a commit and deployed like any change.
+		"FROZEN": "0"
 	},
 	"observability": {
 		"enabled": true,
@@ -95,7 +99,8 @@
 			"vars": {
 				"RETENTION_MAX_DAYS": "365",
 				"ACCOUNT_QUOTA_BYTES": "1000000000",
-				"ACCOUNT_MAX_MAILBOXES": "20"
+				"ACCOUNT_MAX_MAILBOXES": "20",
+				"FROZEN": "0"
 			}
 		}
 	}

@@ -27,7 +27,7 @@ CARACTERÍSTICAS
 - Generador de contraseñas integrado.
 - Verificación opcional de filtraciones. Consulta en Have I Been Pwned mediante k-anonimato: solo se envía un prefijo corto del hash de la contraseña, nunca la contraseña. Desactivada de forma predeterminada.
 - Bloqueo automático tras 15 minutos de inactividad (configurable).
-- Importación desde 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords y Google Password Manager.
+- Importación desde 1Password, Bitwarden, Proton Pass, LastPass, Dashlane, NordPass, Enpass, AliasVault, RoboForm, mSecure, KeePass, Firefox, Apple Passwords y Google Password Manager.
 
 POR QUÉ LO LOCAL PRIMERO
 

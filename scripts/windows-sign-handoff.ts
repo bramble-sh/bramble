@@ -13,7 +13,14 @@
 // The installer is left alone: it is signed last, on its own. See docs/reproducible-builds.md.
 
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+	copyFileSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { basename, extname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hasAuthenticode, stripAuthenticode } from "./pe-normalize.ts";
@@ -62,7 +69,8 @@ export function handOff(file: string, opts: Handoff): Outcome {
 	const key = contentKey(pe);
 	const match = opts.signed ? indexSigned(opts.signed).get(key) : undefined;
 	if (match) {
-		copyFileSync(match, file);
+		// Not copyFileSync, which also sets the mode: refused on the image's own NSIS plugins, root's files.
+		writeFileSync(file, readFileSync(match));
 		return "signed";
 	}
 	if (opts.collect) {

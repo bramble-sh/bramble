@@ -7,6 +7,8 @@ import type { CryptoAdapter } from "@core/adapters/crypto";
 import { buildCryptoAdapter } from "@core/adapters/crypto-wasm";
 import type { SyncEvent } from "@core/adapters/shell";
 import type { StorageAdapter } from "@core/adapters/storage";
+import { backupTargetsKeyFor } from "@core/backup/config";
+import { savedAtKeyFor } from "@core/backup/on-save";
 import { sealPortableVaultFile } from "@core/export/portable-vault";
 import { createSyncBus } from "@core/sync/host/bus";
 import {
@@ -22,7 +24,7 @@ import { bytesToBase64 } from "@core/util/bytes";
 import { normalizeRecoveryCode } from "@core/vault/recovery-code";
 import { decodeVaultBlob, findRecoverySlots, verifierPrefix } from "@core/vault-format";
 import type { VaultCrypto } from "@core/wasm";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Host, setHost } from "../host";
 import { i18nFor } from "../i18n";
 import { VaultSession, WrongPasswordError } from "../session/session";
@@ -426,9 +428,29 @@ describe("entries", () => {
 });
 
 describe("config", () => {
+	it("keeps when the vault was unlocked through a reload, and starts over at an unlock", async () => {
+		const { run, session } = setup(scriptedUi(), { password: PW });
+		vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
+		try {
+			await run("vault.create", { name: "V" });
+			vi.setSystemTime(2_000);
+			await session.reload();
+			await run("unlock", {});
+			expect(session.unlockedAt).toBe(1_000);
+			await run("lock");
+			expect(session.unlockedAt).toBeUndefined();
+			await run("unlock", {});
+			expect(session.unlockedAt).toBe(2_000);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("shows, reads and sets the idle lock, within its bounds, under the CLI's own key", async () => {
 		const { run, storage } = setup();
-		expect(await run("config")).toEqual({ config: { "idle-lock": 15, language: "auto" } });
+		expect(await run("config")).toEqual({
+			config: { "idle-lock": 15, "max-unlock": "off", language: "auto" },
+		});
 		expect(await run("config", { key: "idle-lock", value: "30" })).toEqual({
 			key: "idle-lock",
 			value: 30,
@@ -441,8 +463,30 @@ describe("config", () => {
 			);
 		}
 		await expect(run("config", { key: "constructor" })).rejects.toThrow(
-			'There\'s no setting called "constructor". Settings: idle-lock, language.',
+			'There\'s no setting called "constructor". Settings: idle-lock, max-unlock, language.',
 		);
+	});
+
+	it("sets the longest a vault stays open, off by default, and says when an open one keeps its own", async () => {
+		const { run, storage, ctx } = setup(scriptedUi(), { password: PW });
+		await run("vault.create", { name: "V" });
+		/** `maxUnlock` is what the agent says the open vault is under, in seconds. */
+		const text = async (value: string, maxUnlock?: number) =>
+			(await runCommand("config", { key: "max-unlock", value }, ctx({ maxUnlock }))).text;
+		expect(await run("config", { key: "max-unlock" })).toEqual({ key: "max-unlock", value: "off" });
+		expect(await text("60")).toBe("max-unlock is 60 minutes.");
+		expect(await storage.getMeta("cli.maxUnlockMinutes")).toBe(60);
+		expect(await text("30", 3600)).toBe("max-unlock is 30 minutes.");
+		const kept = "The open vault keeps its shorter limit until it's unlocked again.";
+		expect(await text("90", 1800)).toBe(`max-unlock is 90 minutes.\n${kept}`);
+		expect(await text("60", 1800)).toBe(`max-unlock is 60 minutes.\n${kept}`);
+		expect(await text("OFF", 1800)).toBe(`max-unlock is off.\n${kept}`);
+		expect(await storage.getMeta("cli.maxUnlockMinutes")).toBe("off");
+		for (const bad of ["0", "1441", "2.5", "never"]) {
+			await expect(run("config", { key: "max-unlock", value: bad })).rejects.toThrow(
+				"max-unlock takes whole minutes from 1 to 1440, or off.",
+			);
+		}
 	});
 
 	it("sets the language to a shipped one, by code or the language alone, or back to auto", async () => {
@@ -475,8 +519,9 @@ describe("config", () => {
 		const { ctx } = setup();
 		const { text } = await runCommand("config", {}, ctx());
 		expect(text.split("\n")).toEqual([
-			"idle-lock  15 minutes  How long an unlocked vault stays open with nothing asked of it (1 to 1440)",
-			"language   auto        The language bramble speaks; auto follows the terminal's (auto, en, de, es, fr, pt-BR, it, ko, bn, ru, zh-Hans, ar, fa, he)",
+			"idle-lock   15 minutes  How long an unlocked vault stays open with nothing asked of it (1 to 1440)",
+			"max-unlock  off         The longest a vault stays open after it's unlocked, even in use (1 to 1440, or off)",
+			"language    auto        The language bramble speaks; auto follows the terminal's (auto, en, de, es, fr, pt-BR, it, ko, bn, ru, zh-Hans, ar, fa, he)",
 		]);
 	});
 });
@@ -668,6 +713,44 @@ describe("import and export", () => {
 		};
 		expect(call.password).toBe("fp");
 		expect(call.entries[0]?.strings.some((f) => f.value === "secret")).toBe(true);
+	});
+});
+
+// The desktop app, sharing the folder, backs up after these (core's backup/on-save).
+describe("saves noted for the desktop app's backups", () => {
+	async function withTarget() {
+		const s = setup(scriptedUi(), { password: PW });
+		const vaultId = id((await s.run("vault.create", { name: "V" })).vault);
+		s.storage.meta.set(backupTargetsKeyFor(vaultId), [{ id: "t", frequency: "off", onSave: true }]);
+		/** Whether a save was noted since the last call. */
+		const noted = () => s.storage.meta.delete(savedAtKeyFor(vaultId));
+		return { ...s, noted };
+	}
+
+	afterEach(() => setHost(undefined));
+
+	it("notes what is added, changed or imported", async () => {
+		const items = [{ type: 2, name: "Wifi", notes: "the code", secureNote: { type: 0 } }];
+		const file = JSON.stringify({ encrypted: false, items });
+		fakeFiles(new Map([["/in/bw.json", new TextEncoder().encode(file)]]));
+		const { run, noted } = await withTarget();
+		expect(noted()).toBe(false);
+		await run("add", { type: "note", name: "Door" });
+		expect(noted()).toBe(true);
+		await run("edit", { entry: "Door", set: ["notes=1234"] });
+		expect(noted()).toBe(true);
+		await run("import", { file: "/in/bw.json", from: "bitwarden" });
+		expect(noted()).toBe(true);
+	});
+
+	it("notes nothing for a read, an edit that changed nothing or a deletion", async () => {
+		const { run, noted } = await withTarget();
+		await run("add", { type: "note", name: "Door", notes: "1234" });
+		expect(noted()).toBe(true);
+		await run("get", { entry: "Door", field: "notes" });
+		await run("edit", { entry: "Door", set: ["notes=1234"] });
+		await run("rm", { entry: "Door", yes: true });
+		expect(noted()).toBe(false);
 	});
 });
 

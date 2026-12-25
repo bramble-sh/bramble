@@ -27,6 +27,8 @@ interface Request {
 	password?: string | null;
 	/** The terminal's language ("de-DE"), from its environment; empty for English. */
 	locale?: string;
+	/** The `max-unlock` the open vault is under, in seconds, whatever the setting says now. */
+	maxUnlock?: number;
 }
 
 /** The agent's one session: one open vault at a time, its key in Rust. */
@@ -65,8 +67,9 @@ setProcessWriteLock({
 });
 
 /**
- * Resolves to `{ data, text, unlocked }`, or `{ error, unlocked }` when the command failed: the agent
- * follows `unlocked` either way, since a command can fail after it unlocked the vault.
+ * Resolves to `{ data, text, unlockedAt }`, or `{ error, unlockedAt }` when the command failed: the
+ * agent follows `unlockedAt` (absent while locked) either way, since a command can fail after it
+ * unlocked the vault.
  */
 async function handle(requestJson: string): Promise<string> {
 	const request = JSON.parse(requestJson) as Request;
@@ -74,23 +77,29 @@ async function handle(requestJson: string): Promise<string> {
 	try {
 		if (request.command === "selftest") {
 			const report = await selftest();
-			return JSON.stringify({ data: report, text: "ok", unlocked: false });
+			return JSON.stringify({ data: report, text: "ok" });
 		}
 		const result = await runCommand(request.command, request.args, {
 			session,
 			storage: cliStorage,
-			ui: terminalUi(i18n, request.interactive === true, request.pickers === true),
+			ui: terminalUi(
+				i18n,
+				request.interactive === true,
+				request.pickers === true,
+				() => session.unlockedAt,
+			),
 			i18n,
 			// Null and absent both mean "not given".
 			vault: request.vault ?? undefined,
 			password: request.password ?? undefined,
+			maxUnlock: request.maxUnlock,
 			changedElsewhere: () => invoke<boolean>("storage_changed_elsewhere"),
 			where,
 			sync,
 		});
-		return JSON.stringify({ ...result, unlocked: session.open !== undefined });
+		return JSON.stringify({ ...result, unlockedAt: session.unlockedAt });
 	} catch (e) {
-		return JSON.stringify({ error: errorText(e, i18n), unlocked: session.open !== undefined });
+		return JSON.stringify({ error: errorText(e, i18n), unlockedAt: session.unlockedAt });
 	}
 }
 

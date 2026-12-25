@@ -9,7 +9,7 @@ import {
 	type WrappedCreds,
 } from "./config";
 import type { SnapshotRecord } from "./orchestrator";
-import { isDue, selectDueTargets } from "./schedule";
+import { isDue, nextSaveBackup, selectDueTargets } from "./schedule";
 
 /**
  * The I/O a scheduled run needs, injected so the orchestration is testable without
@@ -35,6 +35,8 @@ export interface ScheduledBackupDeps {
 	listVaults(): Promise<VaultBackup[]>;
 	loadTargets(vaultId: string): Promise<BackupTargetConfig[]>;
 	saveTargets(vaultId: string, targets: BackupTargetConfig[]): Promise<void>;
+	/** When something was last saved in this vault (see on-save.ts). */
+	savedAt?(vaultId: string): Promise<number | undefined>;
 	/** One vault's fingerprint, so an unchanged vault skips re-upload. */
 	hashVault(vault: VaultBackup): Promise<string>;
 	/** Why this vault cannot be backed up whole right now, if it cannot. Its due targets are then
@@ -64,6 +66,8 @@ export interface ScheduledBackupResult {
 	skipped: number;
 	/** Due targets not backed up because their vault could not be backed up whole. */
 	waiting: number;
+	/** The earliest a save still waiting may go up, when only time is in its way. */
+	nextSaveAt?: number;
 }
 
 /**
@@ -117,14 +121,25 @@ export async function runScheduledBackups(
 		waiting: 0,
 	};
 	const vaults = await deps.listVaults();
+	const savedAtOf = async (vaultId: string, targets: BackupTargetConfig[]) =>
+		targets.some((t) => t.onSave) ? deps.savedAt?.(vaultId) : undefined;
+	// A save that could go up already is left out: a lock or a missing file holds it, not the clock.
+	const noteNextSave = (targets: BackupTargetConfig[], savedAt: number | undefined) => {
+		const at = nextSaveBackup(targets, savedAt, now);
+		if (at !== undefined && at > now) result.nextSaveAt = Math.min(at, result.nextSaveAt ?? at);
+	};
 
 	for (const vault of vaults) {
 		const targets = await deps.loadTargets(vault.id);
-		if (!targets.some((t) => isDue(t, now))) continue;
+		const savedAt = await savedAtOf(vault.id, targets);
+		if (!targets.some((t) => isDue(t, now, savedAt))) {
+			noteNextSave(targets, savedAt);
+			continue;
+		}
 
 		const blocked = await deps.blocked?.(vault);
 		if (blocked) {
-			const due = targets.filter((t) => isDue(t, now));
+			const due = targets.filter((t) => isDue(t, now, savedAt));
 			const latest = await deps.loadTargets(vault.id);
 			await deps.saveTargets(
 				vault.id,
@@ -135,7 +150,7 @@ export async function runScheduledBackups(
 		}
 
 		const hash = await deps.hashVault(vault);
-		const toRun = selectDueTargets(targets, now, hash);
+		const toRun = selectDueTargets(targets, now, hash, savedAt);
 		if (toRun.length === 0) {
 			// Every due target already holds this vault. One that was waiting no longer is.
 			if (targets.some((t) => t.waiting)) {
@@ -180,8 +195,11 @@ export async function runScheduledBackups(
 		if (outcome.size === 0) continue;
 
 		// Re-read the list (it may have changed during the uploads) and fold results in by id.
-		const latest = await deps.loadTargets(vault.id);
-		await deps.saveTargets(vault.id, applyBackupOutcomes(latest, outcome, now));
+		const latest = applyBackupOutcomes(await deps.loadTargets(vault.id), outcome, now);
+		// None left: the vault, or its last target, was deleted meanwhile.
+		if (latest.length > 0) await deps.saveTargets(vault.id, latest);
+		// Read again: a save made during the uploads waits for the cooldown they started.
+		noteNextSave(latest, await savedAtOf(vault.id, latest));
 
 		for (const [id, r] of outcome) {
 			result.attempted += 1;

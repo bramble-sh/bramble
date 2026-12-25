@@ -1,0 +1,3 @@
+name,url,additional_urls,username,password,note,cardholdername,cardnumber,cvc,pin,expirydate,zipcode,folder,full_name,phone_number,email,address1,address2,city,country,state,type,custom_fields
+Shop,https://shop.example.com,,ama.owusu@example.com,123456,,,,,,,,,,,,,,,,,password,
+Home,,,,,,,,,,,M5V 2T6,,Ama Owusu,+1 416 555 0100,ama.owusu@example.com,1 Main Street,Unit 2,Toronto,Canada,Ontario,identity,"[{""label"":""Buzzer code"",""type"":""hidden"",""value"":""0042""}]"

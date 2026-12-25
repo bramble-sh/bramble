@@ -32,7 +32,7 @@ test("a backup target's address can't be changed without its credentials", async
 		await popup.getByLabel("Username").fill("alice");
 		await popup.getByLabel("Password", { exact: true }).fill("Correct-horse-9");
 		await popup.getByLabel(/Backup folder/i).fill("backups");
-		await popup.getByRole("button", { name: "Save" }).click();
+		await popup.getByRole("button", { name: "Save", exact: true }).click();
 
 		// An unlock starts the scheduled run, in the background.
 		await lock(popup);
@@ -91,10 +91,10 @@ test("a backup target's address can't be changed without its credentials", async
 		await expect(
 			popup.getByText(/A new address needs its credentials entered again/),
 		).toBeVisible();
-		await expect(popup.getByRole("button", { name: "Save" })).toBeDisabled();
+		await expect(popup.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
 		await popup.getByLabel("Username").fill("alice");
 		await popup.getByLabel("Password", { exact: true }).fill("Correct-horse-9");
-		await popup.getByRole("button", { name: "Save" }).click();
+		await popup.getByRole("button", { name: "Save", exact: true }).click();
 		await lock(popup);
 		await unlock(popup);
 		await expect.poll(() => own.snapshots().length, { timeout: 60_000 }).toBe(2);

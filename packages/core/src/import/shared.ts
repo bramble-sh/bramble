@@ -6,7 +6,7 @@ import {
 	type EntryType,
 	entryDataSchema,
 } from "../hooks/useVault";
-import { loginHosts } from "../vault/autofill-index";
+import { pinPortedLogin } from "../vault/autofill-index";
 import type { ImportAttachment, ImportResult, SourceVault } from "./types";
 
 /** Raw key/value pairs collected by a parser before they become CustomFields. */
@@ -31,17 +31,6 @@ export function tallyByType(entries: readonly EntryData[]): Partial<Record<Entry
 	const byType: Partial<Record<EntryType, number>> = {};
 	for (const e of entries) byType[e.type] = (byType[e.type] ?? 0) + 1;
 	return byType;
-}
-
-/**
- * A login on a port is one service among several on that host, and only `exact` pins the
- * port (#145). Only for a single website, since `exact` would narrow any others too. A mode
- * the source file chose is kept.
- */
-function pinPortedLogin(entry: EntryData): EntryData {
-	if (entry.type !== "login" || entry.subdomainMatch !== undefined) return entry;
-	const { hostnames, ports } = loginHosts(entry.urls);
-	return hostnames.length === 1 && ports ? { ...entry, subdomainMatch: "exact" } : entry;
 }
 
 /**
@@ -186,8 +175,8 @@ function asBytes(raw: string | Uint8Array): Uint8Array {
 	return raw;
 }
 
-// Decompressed-size ceiling for zip importers: the 50 MB input cap doesn't stop
-// a high-ratio zip bomb, so bound the decompressed total too.
+// Decompressed-size ceiling for zip importers: the input cap doesn't stop a high-ratio
+// zip bomb, so bound the decompressed total too.
 const MAX_DECOMPRESSED_BYTES = 200 * 1024 * 1024;
 
 const TOO_BIG = `This archive decompresses to more than ${MAX_DECOMPRESSED_BYTES / 1024 / 1024} MB and looks unsafe to process.`;

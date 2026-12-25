@@ -112,8 +112,9 @@ pub enum ToClient {
     },
 }
 
-/// What the TypeScript half's `__brambleHandle` resolves to. `unlocked` is whether a vault is open
-/// afterwards, success or not, which the agent's timers follow.
+/// What the TypeScript half's `__brambleHandle` resolves to. `unlocked_at` is when the vault open
+/// afterwards was unlocked (ms since the epoch), success or not, which the agent's timers follow;
+/// absent when none is open.
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum Handled {
@@ -122,11 +123,13 @@ pub enum Handled {
         text: String,
         #[serde(default)]
         bare: bool,
-        unlocked: bool,
+        #[serde(rename = "unlockedAt")]
+        unlocked_at: Option<u64>,
     },
     Failed {
         error: String,
-        unlocked: bool,
+        #[serde(rename = "unlockedAt")]
+        unlocked_at: Option<u64>,
     },
 }
 

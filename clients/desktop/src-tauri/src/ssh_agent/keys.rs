@@ -5,7 +5,7 @@
 //! pure: no I/O, no global state. A key that can't be used says why, for the Settings list.
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
+use p256::elliptic_curve::sec1::ToSec1Point;
 use rsa::{
     pkcs1::der::Decode as _,
     signature::{SignatureEncoding, Signer as _},
@@ -148,18 +148,14 @@ fn parse_openssh(pem: &str, passphrase: Option<&str>) -> Result<AgentKey, Unusab
             kind: Kind::Ssh(key),
         }),
         KeypairData::Rsa(rsa) => rsa_key(
-            part(&rsa.public.n)?,
-            part(&rsa.public.e)?,
-            part(&rsa.private.d)?,
-            part(&rsa.private.p)?,
-            part(&rsa.private.q)?,
+            rsa.public().n().as_bytes(),
+            rsa.public().e().as_bytes(),
+            rsa.private().d().as_bytes(),
+            rsa.private().p().as_bytes(),
+            rsa.private().q().as_bytes(),
         ),
         _ => Err(Unusable::Unreadable),
     }
-}
-
-fn part(m: &Mpint) -> Result<&[u8], Unusable> {
-    m.as_positive_bytes().ok_or(Unusable::Unreadable)
 }
 
 fn parse_pkcs1(der: &[u8]) -> Result<AgentKey, Unusable> {
@@ -176,19 +172,19 @@ fn parse_pkcs1(der: &[u8]) -> Result<AgentKey, Unusable> {
 fn parse_sec1(der: &[u8]) -> Result<AgentKey, Unusable> {
     if let Ok(secret) = p256::SecretKey::from_sec1_der(der) {
         return ecdsa_key(EcdsaKeypair::NistP256 {
-            public: secret.public_key().to_encoded_point(false),
+            public: secret.public_key().to_sec1_point(false),
             private: EcdsaPrivateKey::from(secret),
         });
     }
     if let Ok(secret) = p384::SecretKey::from_sec1_der(der) {
         return ecdsa_key(EcdsaKeypair::NistP384 {
-            public: secret.public_key().to_encoded_point(false),
+            public: secret.public_key().to_sec1_point(false),
             private: EcdsaPrivateKey::from(secret),
         });
     }
     if let Ok(secret) = p521::SecretKey::from_sec1_der(der) {
         return ecdsa_key(EcdsaKeypair::NistP521 {
-            public: secret.public_key().to_encoded_point(false),
+            public: secret.public_key().to_sec1_point(false),
             private: EcdsaPrivateKey::from(secret),
         });
     }
@@ -204,19 +200,19 @@ fn parse_pkcs8(der: &[u8]) -> Result<AgentKey, Unusable> {
     }
     if let Ok(secret) = p256::SecretKey::from_pkcs8_der(der) {
         return ecdsa_key(EcdsaKeypair::NistP256 {
-            public: secret.public_key().to_encoded_point(false),
+            public: secret.public_key().to_sec1_point(false),
             private: EcdsaPrivateKey::from(secret),
         });
     }
     if let Ok(secret) = p384::SecretKey::from_pkcs8_der(der) {
         return ecdsa_key(EcdsaKeypair::NistP384 {
-            public: secret.public_key().to_encoded_point(false),
+            public: secret.public_key().to_sec1_point(false),
             private: EcdsaPrivateKey::from(secret),
         });
     }
     if let Ok(secret) = p521::SecretKey::from_pkcs8_der(der) {
         return ecdsa_key(EcdsaKeypair::NistP521 {
-            public: secret.public_key().to_encoded_point(false),
+            public: secret.public_key().to_sec1_point(false),
             private: EcdsaPrivateKey::from(secret),
         });
     }
@@ -257,11 +253,12 @@ fn rsa_key(n: &[u8], e: &[u8], d: &[u8], p: &[u8], q: &[u8]) -> Result<AgentKey,
         vec![uint(p, bits)?, uint(q, bits)?],
     )
     .map_err(|_| Unusable::Unreadable)?;
-    let public = wire(&KeyData::Rsa(RsaPublicKey {
-        e: Mpint::from_positive_bytes(e_bytes).map_err(|_| Unusable::Unreadable)?,
-        n: Mpint::from_positive_bytes(n).map_err(|_| Unusable::Unreadable)?,
-    }))
+    let public = RsaPublicKey::new(
+        Mpint::from_bytes(e_bytes).map_err(|_| Unusable::Unreadable)?,
+        Mpint::from_bytes(n).map_err(|_| Unusable::Unreadable)?,
+    )
     .map_err(|_| Unusable::Unreadable)?;
+    let public = wire(&KeyData::Rsa(public)).map_err(|_| Unusable::Unreadable)?;
     Ok(AgentKey {
         public,
         kind: Kind::Rsa(Box::new(key)),
@@ -412,7 +409,8 @@ mod tests {
             let blob = key
                 .sign(data, flags)
                 .unwrap_or_else(|_| panic!("{name}: sign"));
-            let sig = ssh_key::Signature::decode(&mut &blob[..]).unwrap();
+            let mut decoder = ssh_encoding::Decoder::from_bytes(&blob).unwrap();
+            let sig = ssh_key::Signature::decode(&mut decoder).unwrap();
             if rsa {
                 use rsa::signature::Verifier;
                 let public = key.rsa_for_tests().unwrap().to_public_key();
@@ -492,7 +490,8 @@ mod tests {
             (RSA_SHA2_512, "rsa-sha2-512"),
         ] {
             let blob = key.sign(b"x", flags).unwrap();
-            let sig = ssh_key::Signature::decode(&mut &blob[..]).unwrap();
+            let mut decoder = ssh_encoding::Decoder::from_bytes(&blob).unwrap();
+            let sig = ssh_key::Signature::decode(&mut decoder).unwrap();
             assert_eq!(sig.algorithm().as_str(), algo);
         }
     }

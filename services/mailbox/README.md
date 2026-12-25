@@ -28,6 +28,7 @@ app.
 | `MAILBOX_TOKEN` | unset | When set (at least 16 of `A-Z a-z 0-9 _ -`), every `/v1` request must carry it, which makes the mailbox private to whoever has the token. A request without it gets `403 token_required`, which the app shows as "The server didn't accept the access token". `/health` stays open. |
 | `MAILBOX_TOKEN_FILE` | unset | A file holding `MAILBOX_TOKEN` instead (one final newline is ignored), so the token stays out of the environment and the service file. Set one or the other, not both. Read once at start: restart to change it. |
 | `RETENTION_MAX_DAYS` | `365` | The longest anything is held for a device that never collects it. Clients can ask for less, never more. |
+| `FROZEN` | `0` | `1` while the data moves to another server: reads are answered, anything that writes gets 503 with `Retry-After` (the apps try again later), and the sweep waits. The hosted Worker reads it from `wrangler.jsonc`, so a freeze is a commit. |
 | `QUOTA_BYTES` | unset | The most one mailbox may hold at once. Unset means no limit. |
 
 An invalid value stops the server before it listens, naming the variable (never its value).
@@ -78,6 +79,11 @@ health from `/health`. A named volume gets the right owner by itself; a bind-mou
 must be writable by uid 1000 (`chown 1000:1000`), or the server stops at start with "Can't write to
 DATA_DIR".
 
+To run it as a uid no person on the host has, give Docker that uid with group 0:
+`docker run --user 1234:0 ...`, or `user: "1234:0"` in Compose. The image's `/data` is writable by
+group 0, so a new named volume works as it is. A bind-mounted data directory or token file then needs
+that uid where this section says 1000, and so does a volume an older image made.
+
 For a private mailbox, mount the token as a file, as Docker and Compose secrets do. Compose mounts
 a file secret with its owner and mode from the host, so the file must be readable by uid 1000 too,
 or the server stops with "Unreadable MAILBOX_TOKEN_FILE (EACCES)":
@@ -101,9 +107,9 @@ volumes:
 For phones and tablets, and devices off your network, put it behind a TLS reverse proxy and give
 the app `https://<host>`. The phone apps can't use a plain `http://` address: Android refuses
 cleartext to any host but a Yggdrasil address (below), and iOS to a host name. Use a publicly
-trusted certificate (Let's Encrypt, say): Android ignores certificate authorities you install
-yourself. The token goes in the app's mailbox settings, never in the URL, so it cannot end up in a
-proxy's access log.
+trusted certificate (Let's Encrypt, say). A certificate authority you install yourself works on
+Android from the app's release after 0.42.1; earlier ones ignore it. The token goes in the app's
+mailbox settings, never in the URL, so it cannot end up in a proxy's access log.
 
 The one exception is a server reached over [Yggdrasil](https://yggdrasil-network.github.io/): a
 `200::/7` address is derived from the node's key, so the overlay already authenticates the host
@@ -143,13 +149,17 @@ accounts as on the Worker (`src/hosted`), and billing reaches the accounts on a 
 |---|---|
 | `ACCOUNT_KEY` (or `_FILE`) | 32 random bytes, base64: keys the hash an account number is stored as. |
 | `ACCOUNTS_TOKEN` (or `_FILE`) | At least 32 of A-Z a-z 0-9 _ -: billing's bearer token for the accounts API. |
-| `ACCOUNTS_PORT` | The accounts API, default 7402. Reachable from billing's network only; never publish it. |
+| `ACCOUNTS_PORT` | The accounts API, default 7402, not `PORT`. Reachable from billing's network only; never publish it. |
+| `ACCOUNTS_HOST` | The address the accounts API listens on, default every interface: set it to the address on billing's network. |
 | `ACCOUNT_QUOTA_BYTES`, `ACCOUNT_MAX_MAILBOXES` | Per account, default 1 GB and 20. |
-| `ADDRESS_HEADER` | Where the reverse proxy names the requester, default `x-forwarded-for`. |
+| `ADDRESS_HEADER` | Where the reverse proxy names the requester (its last entry), default `x-forwarded-for`. A request without it is limited by its connection's address. |
+
+`MAILBOX_TOKEN` isn't taken in hosted mode: accounts decide who may open a mailbox.
 
 The accounts API is `POST /v1/accounts/<method>` with `{"args": [...]}`, the methods of
-`AccountsRpc` (`src/hosted/service.ts`), answering `{"result": ...}` or `{"error": "<message>"}`.
-Rate limits are the Worker's thresholds, counted in the process.
+`AccountsRpc` (`src/hosted/service.ts`), each argument checked against its type, answering
+`{"result": ...}` or `{"error": "<message>"}`. Rate limits are the Worker's thresholds, counted in
+the process.
 
 ## Hosted (Cloudflare)
 

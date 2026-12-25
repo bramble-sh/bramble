@@ -7,13 +7,13 @@
 // crash left behind). Cache rather than Data: the OS may reclaim it, and it is never the only
 // copy of anything.
 
-import { registerPlugin } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import type { FileRecord, FileSealer } from "@core/index";
 import { armFilePickGrace } from "../auto-lock";
 import { nativeFileCrypto } from "../native-crypto";
 import { blobDirFor } from "./blob-store";
+import { FileSaver } from "./file-saver";
 import { pathFromUri, uriFromPath } from "./paths";
 import { onVaultStateChange } from "./vault-session";
 
@@ -25,11 +25,6 @@ const OPEN_DIR = "open";
 function fileNameFor(name: string): string {
 	return name.replace(/[/\\]/g, "_").trim() || "attachment";
 }
-
-/** Android's system save dialog, fed a file already on disk (FileSaverPlugin.kt). */
-const FileSaver = registerPlugin<{
-	saveAs(o: { srcPath: string; name: string; mime: string }): Promise<{ saved: boolean }>;
-}>("FileSaver");
 
 /** Decrypt an attachment to a fresh folder under OPEN_DIR. */
 async function decryptCopy(vaultId: string, sealer: FileSealer, record: FileRecord) {

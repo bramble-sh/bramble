@@ -1,11 +1,10 @@
 ---
-version: 0.2.0
+version: 0.3.0
 ---
 
-Die Befehlszeilen-App wird jetzt mit einem einzigen Befehl installiert und hält sich selbst auf dem neuesten Stand.
+Ein Tresor kann jetzt eine festgelegte Zeit nach dem Entsperren gesperrt werden, auch während er in Gebrauch ist.
 
-- Installation: curl -fsSL https://bramble.sh/install-cli.sh | sh
-- bramble update installiert eine neue Version, sobald sie signiert ist und im öffentlichen Protokoll steht.
-- Einmal täglich teilt es Ihnen in einem Terminal mit, wenn eine neue verfügbar ist.
-- Mit apt oder dnf installiert? Ihr Paketmanager aktualisiert sie weiterhin.
-- 0.1.0 heruntergeladen? Führen Sie den Installationsbefehl einmal aus.
+- bramble config max-unlock 480 sperrt ihn 8 Stunden nach dem Entsperren. Standardmäßig ist die Option deaktiviert.
+- bramble import liest den Export von NordPass.
+- Was Sie hier speichern, wird auch mit „Nach jedem Speichern sichern“ hochgeladen; die Option stellen Sie in der Desktop-App ein.
+- Sicherheitsupdates der Bibliotheken, auf denen es basiert.

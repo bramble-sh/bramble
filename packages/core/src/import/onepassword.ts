@@ -137,22 +137,26 @@ function mapIdentity(item: OpItem, name: string, notes: string | undefined): Ent
 	// A person may keep their email or phone in a field they added rather than the built-in one.
 	const emails: string[] = [];
 	const phones: string[] = [];
+	let hasAddress = false;
+	let unnamed = 0;
 	for (const section of item.details?.sections ?? []) {
 		for (const f of section.fields ?? []) {
-			const id = f.id ?? "";
-			if (!id) continue;
-			if (f.value?.email) emails.push(id);
-			if (typeof f.value?.phone === "string") phones.push(id);
+			const value = readValue(f.value);
+			if (!value.text) continue;
 			const address = f.value?.address;
-			if (address) {
+			// An identity has one address: any other stays a custom field, as one line.
+			if (address && !hasAddress) {
+				hasAddress = true;
 				for (const part of ["street", "city", "state", "zip", "country"] as const) {
 					source[`address.${part}`] = address[part] ?? "";
 				}
 				continue;
 			}
-			const value = readValue(f.value);
+			const id = f.id && !(f.id in source) ? f.id : `unnamed.${unnamed++}`;
+			if (f.value?.email) emails.push(id);
+			if (typeof f.value?.phone === "string") phones.push(id);
 			source[id] = value.text;
-			titles.set(id, f.title || id);
+			titles.set(id, f.title || f.id || "Field");
 			if (value.hidden) hidden.push(id);
 		}
 	}

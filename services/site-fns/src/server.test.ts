@@ -92,3 +92,34 @@ test("the cache survives a restart", async () => {
 	assert.deepEqual(await b.get("k", "json"), { stored: 1, value: "v" });
 	assert.equal(await b.get("missing", "json"), null);
 });
+
+test("the README's badges answer as on Pages, and an unknown one is the function's 404", async () => {
+	const version = await get("/api/version/nope");
+	assert.equal(version.status, 404);
+	assert.deepEqual(await version.json(), { error: "unknown platform" });
+	const downloads = await get("/api/downloads/nope");
+	assert.equal(downloads.status, 404);
+	// With GitHub down and nothing cached, a badge that says so, not an error.
+	const unavailable = await get("/api/version/desktop");
+	assert.equal(unavailable.status, 200);
+	assert.match(await unavailable.text(), /unavailable/);
+});
+
+test("a malformed escape in a path names nothing: 404, not 500", async () => {
+	const res = await get("/latest/%zz");
+	assert.equal(res.status, 404);
+	assert.deepEqual(outside, []);
+});
+
+test("a failed write doesn't fail the writes after it", async () => {
+	const kv = await fileKv(join(dir, "no-such-folder", "kv.json"));
+	await assert.rejects(kv.put("a", "1"));
+	const ok = await fileKv(join(dir, "kv-ok.json"));
+	await ok.put("a", "1");
+	// The same store, once its folder exists, writes again.
+	const { mkdir } = await import("node:fs/promises");
+	await mkdir(join(dir, "no-such-folder"));
+	await kv.put("b", "2");
+	const reread = await fileKv(join(dir, "no-such-folder", "kv.json"));
+	assert.equal(await reread.get("b", "json"), 2);
+});

@@ -42,9 +42,10 @@ const doc = (path: string) => `${LINKS.github}/blob/main/${path}`;
 	<h3>Our servers run the published code</h3>
 	<p>
 		The mailbox and the relay only ever see encrypted data, but what they keep about it, and for how
-		long, is up to their code. They're deployed only from the public source, and every hour a check
-		rebuilds the code that's live, compares it with what Cloudflare serves, and reports any change made
-		another way. Cloudflare itself still has to be trusted.
+		long, is up to their code. They're deployed only from the public source, and every deploy is
+		recorded in a public log. Every hour, a check confirms each server runs the newest build in that
+		log, built from the public source. Once a day, it also rebuilds that build and compares it byte for
+		byte.
 		<a href={doc("docs/hosted-service-transparency.md")}>What the check covers</a>.
 	</p>
 

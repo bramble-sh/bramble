@@ -1,21 +1,13 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 shrinks and optimizes the release build but renames nothing: stack traces stay readable, and
+# nothing that finds code by name can miss it.
+-dontobfuscate
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# JNA calls into libvault_crypto by reflection: Native.register binds the uniffi bindings'
+# `external fun` declarations by name, reads Structure fields by name, and finds Callback methods
+# by reflection. Keep both whole.
+-keep class com.sun.jna.** { *; }
+-keep class uniffi.** { *; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# JNA's desktop-only window helpers (Native$AWT) name java.awt classes that Android doesn't have.
+# Nothing on Android calls them.
+-dontwarn java.awt.**

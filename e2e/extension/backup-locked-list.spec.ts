@@ -39,7 +39,7 @@ async function addNextcloud(popup: Page, url: string, folder: string) {
 	await popup.getByLabel("Username").fill("alice");
 	await popup.getByLabel("Password", { exact: true }).fill("Correct-horse-9");
 	await popup.getByLabel(/Backup folder/i).fill(folder);
-	await popup.getByRole("button", { name: "Save" }).click();
+	await popup.getByRole("button", { name: "Save", exact: true }).click();
 }
 
 test("a locked vault's backup carries the attachments only the list the app wrote names", async ({

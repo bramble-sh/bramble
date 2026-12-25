@@ -2,6 +2,7 @@
 // offer carries its own mark, in a closed shadow root pinned to that field; the hint and the chip
 // ride the host of the field they belong to. A mark opens the list; it never fills.
 
+import { api } from "./content-api";
 import { anchorIsLive, deepActiveElement } from "./detection";
 import { hostOffset } from "./host-offset";
 import { t } from "./i18n";
@@ -105,11 +106,30 @@ function edgeRevealShown(target: HTMLInputElement): boolean {
 
 // Orion, on WebKit, draws its AutoFill key inside the end of a login field, out of a hit test's
 // reach like Edge's button, and no style or size says it's there. WebKit names Apple as vendor;
-// so does jsdom, which has no GestureEvent.
+// so does jsdom, which has no GestureEvent. Safari draws it only with its own password AutoFill on,
+// which nothing can read, and setup asks for that off, so the mark keeps the edge there
+// (docs/safari-port.md).
 function autoFillKeyShown(target: HTMLInputElement): boolean {
 	return (
-		marks.get(target)?.login === true && /^Apple/.test(navigator.vendor) && "GestureEvent" in window
+		marks.get(target)?.login === true &&
+		/^Apple/.test(navigator.vendor) &&
+		"GestureEvent" in window &&
+		!onSafari()
 	);
+}
+
+let safari: boolean | undefined;
+/** Safari, whose extension URLs have their own scheme. Here rather than shared with
+ * ../browser-name, which would pull a chunk into this classic script (see content-api.ts). */
+function onSafari(): boolean {
+	if (safari === undefined) {
+		try {
+			safari = new URL(api.runtime.getURL("")).protocol === "safari-web-extension:";
+		} catch {
+			safari = false;
+		}
+	}
+	return safari;
 }
 
 function endStyle(target: HTMLInputElement, rect: DOMRect): FieldEndStyle {

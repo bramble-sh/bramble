@@ -1,0 +1,1 @@
+Compili login e codici 2FA in Safari, salvi quelli nuovi alla registrazione e acceda con le passkey. Cassaforte cifrata sul suo Mac, senza account.

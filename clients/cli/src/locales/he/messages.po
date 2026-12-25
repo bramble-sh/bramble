@@ -114,6 +114,10 @@ msgstr "{lookAlike, plural, one {פריט אחד נראה כמו פריט שכב
 msgid "{min} to {max}"
 msgstr "{min} עד {max}"
 
+#: clients/cli/src/commands/config.ts
+msgid "{min} to {max}, or {off}"
+msgstr "{min} עד {max}, או {off}"
+
 #: clients/cli/src/commands/import.ts
 msgid "{n, plural, one {# card} other {# cards}}"
 msgstr "{n, plural, one {כרטיס אחד} two {שני כרטיסים} other {# כרטיסים}}"
@@ -380,6 +384,10 @@ msgstr "החלפת מפתח הכספת לא זמינה באפליקציית שו
 msgid "Check that your other device shows these, then approve there:"
 msgstr "יש לוודא שהמכשיר האחר מציג את אלה, ולאשר שם:"
 
+#: clients/cli/src/entries.ts
+msgid "City"
+msgstr "עיר"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Clock"
 msgstr "שעון"
@@ -403,6 +411,10 @@ msgstr "מתבצע חיבור למכשיר האחר..."
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Corn"
 msgstr "תירס"
+
+#: clients/cli/src/entries.ts
+msgid "Country or region"
+msgstr "מדינה או אזור"
 
 #: clients/cli/src/commands/create-from-export.ts
 msgid "Created {vaultCount} vaults from the export, tagged {importTag}:"
@@ -468,6 +480,10 @@ msgstr "שם השדה:"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Fire"
 msgstr "אש"
+
+#: clients/cli/src/entries.ts
+msgid "First name"
+msgstr "שם פרטי"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Fish"
@@ -559,6 +575,10 @@ msgstr "סיסמה ראשית שגויה. יש לנסות שוב."
 msgid "Key"
 msgstr "מפתח"
 
+#: clients/cli/src/entries.ts
+msgid "Last name"
+msgstr "שם משפחה"
+
 #: clients/cli/src/commands/sync.ts
 msgid "Last synced {when}."
 msgstr "סנכרון אחרון: {when}."
@@ -633,6 +653,14 @@ msgstr "הסיסמה הראשית של הכספת שמצטרפים אליה:"
 #: clients/cli/src/commands/vaults.ts
 msgid "Master password the backup was made with:"
 msgstr "הסיסמה הראשית שאיתה נוצר הגיבוי:"
+
+#: clients/cli/src/commands/config.ts
+msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
+msgstr "max-unlock מקבל דקות שלמות מ-{min} עד {max}, או {off}."
+
+#: clients/cli/src/entries.ts
+msgid "Middle name"
+msgstr "שם אמצעי"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
@@ -880,6 +908,10 @@ msgstr "יש להעביר את מספר החשבון בצינור, כמו ב־`b
 msgid "Pizza"
 msgstr "פיצה"
 
+#: clients/cli/src/entries.ts
+msgid "Postal code"
+msgstr "מיקוד"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "Posting is paused for this account"
 msgstr "השליחה מושהית עבור החשבון הזה"
@@ -895,6 +927,11 @@ msgstr "מפתח ציבורי"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Rabbit"
 msgstr "ארנב"
+
+#. The state, province or region of a postal address
+#: clients/cli/src/entries.ts
+msgid "Region"
+msgstr "אזור"
 
 #: clients/cli/src/commands/vaults.ts
 msgid "Removed {vaultName} from this device."
@@ -993,6 +1030,10 @@ msgstr "נעצר: המסוף נסגר."
 msgid "Strawberry"
 msgstr "תות"
 
+#: clients/cli/src/entries.ts
+msgid "Street address"
+msgstr "כתובת רחוב"
+
 #: clients/cli/src/commands/sync.ts
 msgid "Sync isn't available here."
 msgstr "הסנכרון לא זמין כאן."
@@ -1072,6 +1113,10 @@ msgstr "קובץ ה־KeePass צריך סיסמה. לא בוצע ייצוא."
 msgid "The language bramble speaks; auto follows the terminal's"
 msgstr "השפה של bramble; auto עוקב אחרי שפת המסוף"
 
+#: clients/cli/src/commands/config.ts
+msgid "The longest a vault stays open after it's unlocked, even in use"
+msgstr "הזמן המרבי שבו הכספת נשארת פתוחה אחרי שנפתחה, גם בשימוש"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "The mailbox doesn't recognize this account number"
 msgstr "תיבת הדואר אינה מזהה את מספר החשבון הזה"
@@ -1095,6 +1140,10 @@ msgstr "השם לא יכול להיות ריק. שום דבר לא נוסף."
 #: clients/cli/src/commands/vaults.ts
 msgid "The name didn't match. Nothing was removed."
 msgstr "השם לא תאם. שום דבר לא הוסר."
+
+#: clients/cli/src/commands/config.ts
+msgid "The open vault keeps its shorter limit until it's unlocked again."
+msgstr "הכספת הפתוחה שומרת על המגבלה הקצרה יותר שלה עד שתיפתח שוב."
 
 #: clients/cli/src/commands/context.ts
 msgid "The passwords didn't match. Nothing was created."
@@ -1217,6 +1266,11 @@ msgstr "אגודל למעלה"
 #: clients/cli/src/commands/pick.ts
 msgid "Tip: run this directly with `{commandLine}`"
 msgstr "עצה: אפשר להריץ את זה ישירות באמצעות `{commandLine}`"
+
+#. A person's title, such as Mrs or Dr
+#: clients/cli/src/entries.ts
+msgid "Title"
+msgstr "תואר"
 
 #: clients/cli/src/commands/sync.ts
 msgid "Too many wrong codes were tried, so this one stopped working. Run `bramble pair --invite` for a new one."

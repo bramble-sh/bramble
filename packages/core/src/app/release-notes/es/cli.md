@@ -1,11 +1,10 @@
 ---
-version: 0.2.0
+version: 0.3.0
 ---
 
-La aplicación de línea de comandos ahora se instala con un solo comando y se mantiene actualizada.
+Ahora una caja fuerte puede bloquearse al cabo de un tiempo fijo desde que la desbloquea, incluso mientras está en uso.
 
-- Instalación: curl -fsSL https://bramble.sh/install-cli.sh | sh
-- bramble update instala una nueva versión en cuanto está firmada y aparece en el registro público.
-- Una vez al día, en un terminal, le avisa cuando hay una disponible.
-- ¿La instaló con apt o dnf? Su gestor de paquetes seguirá actualizándola.
-- ¿Descargó 0.1.0? Ejecute una vez el comando de instalación.
+- bramble config max-unlock 480 la bloquea 8 horas después del desbloqueo. Viene desactivado de forma predeterminada.
+- bramble import lee la exportación de NordPass.
+- Lo que guarde aquí también se sube con «Hacer una copia de seguridad tras cada guardado», que se configura en la aplicación de escritorio.
+- Actualizaciones de seguridad en las bibliotecas en las que se basa.

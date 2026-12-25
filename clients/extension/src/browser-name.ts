@@ -12,12 +12,15 @@ type Nav = { vendor?: string; userAgentData?: unknown; brave?: unknown };
  * Firefox's: getBrowserInfo names a fork that renames itself, and Zen keeps "Firefox" there but adds
  * its own field. Orion runs both add-ons on WebKit behind a Firefox or Chrome user agent: it has
  * neither Firefox's getBrowserInfo nor Chromium's userAgentData, and WebKit names Apple as vendor.
+ * Safari looks the same, but serves extension pages from its own scheme.
  */
 export async function extensionBrowserName(
 	runtime: Runtime = api.runtime as Runtime,
 	nav: Nav = navigator as Nav,
 	ua: string = navigator.userAgent,
+	protocol: string = globalThis.location?.protocol ?? "",
 ): Promise<string> {
+	if (onSafari(protocol)) return "Safari";
 	if (typeof runtime.getBrowserInfo === "function") {
 		const info = await runtime.getBrowserInfo().catch(() => undefined);
 		if (info?.zen) return "Zen";
@@ -25,6 +28,11 @@ export async function extensionBrowserName(
 		return "Firefox";
 	}
 	return appleVendor(nav) ? "Orion" : browserName(ua, nav);
+}
+
+/** Safari, which serves extension pages from its own scheme. */
+export function onSafari(protocol: string = globalThis.location?.protocol ?? ""): boolean {
+	return protocol === "safari-web-extension:";
 }
 
 /** WebKit names Apple as vendor. A service worker has no vendor, and lacks Chromium's userAgentData. */

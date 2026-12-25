@@ -1,6 +1,6 @@
 [package]
 name = "bramble-cli"
-version = "0.2.1"
+version = "0.3.0"
 description = "Bramble password manager, on the command line"
 authors = ["Bramble <support@bramble.sh>"]
 license = "GPL-3.0-only"
@@ -35,11 +35,11 @@ clap = { version = "4.6", features = ["derive", "env"] }
 # The interactive mode: the picker's keys and drawing, and the header's colours.
 crossterm = "0.29"
 # The web layer's crypto.subtle, URL and TextDecoder, from the crates core-rust already uses.
-sha2 = "0.10"
-hmac = "0.12"
-hkdf = "0.12"
-aes-gcm = "0.10"
-getrandom = "0.2"
+sha2 = "0.11"
+hmac = "0.13"
+hkdf = "0.13"
+aes-gcm = "0.11"
+getrandom = "0.4"
 url = "2.5"
 zeroize = { version = "1.8", features = ["serde"] }
 clap_complete = "4"
@@ -51,7 +51,7 @@ futures-util = { version = "0.3", default-features = false, features = ["sink"] 
 # `bramble update` (docs/cli.md, "Install and updates"): the desktop app's Sigsum proof check, the
 # update key's signature, and the release tarball's gzip; the last two at core-rust's versions.
 sigsum = "0.4.0"
-ed25519-dalek = { version = "2", default-features = false }
+ed25519-dalek = { version = "3", default-features = false }
 flate2 = "1"
 
 [target.'cfg(unix)'.dependencies]

@@ -380,7 +380,7 @@ pub enum Command {
 
     /// Show or change this app's settings: `config`, `config language`, `config idle-lock 30`
     Config {
-        /// A setting's name (idle-lock, language)
+        /// A setting's name (idle-lock, max-unlock, language)
         key: Option<String>,
         /// Its new value
         value: Option<String>,
@@ -614,6 +614,7 @@ pub enum ImportFrom {
     ProtonPass,
     Lastpass,
     Dashlane,
+    Nordpass,
     Enpass,
     Roboform,
     Msecure,
@@ -638,6 +639,7 @@ impl ImportFrom {
             ImportFrom::ProtonPass => "protonpass",
             ImportFrom::Lastpass => "lastpass",
             ImportFrom::Dashlane => "dashlane",
+            ImportFrom::Nordpass => "nordpass",
             ImportFrom::Enpass => "enpass",
             ImportFrom::Roboform => "roboform",
             ImportFrom::Msecure => "msecure",
@@ -1104,6 +1106,7 @@ mod tests {
             "1password",
             "keepass-xml",
             "idle-lock",
+            "max-unlock",
         ] {
             assert!(zsh.contains(word), "{word}");
         }

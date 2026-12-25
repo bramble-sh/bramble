@@ -15,6 +15,7 @@ export const SHARED_PATHS = ["packages/core", "packages/core-rust", "packages/th
 export const PLATFORM_PATHS: Record<string, string[]> = {
 	chromium: ["clients/extension", "packages/manifests/chromium"],
 	firefox: ["clients/extension", "packages/manifests/firefox"],
+	safari: ["clients/extension", "packages/manifests/safari", "clients/safari"],
 	desktop: ["clients/desktop"],
 	// One mobile package builds both, so each excludes the other's native half and keeps the
 	// shared src/. Order matters to git: the exclude has to follow what it subtracts from.
@@ -36,6 +37,7 @@ export const RELEASE_FILES = new Set([
 	"clients/mobile/ios/App/App.xcodeproj/project.pbxproj",
 	"packages/manifests/firefox/manifest.json",
 	"packages/manifests/chromium/manifest.json",
+	"packages/manifests/safari/manifest.json",
 	"clients/desktop/src-tauri/tauri.conf.json",
 	"updates/desktop/latest.json",
 	"updates/android/latest.json",

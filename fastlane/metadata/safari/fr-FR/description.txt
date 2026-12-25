@@ -1,0 +1,22 @@
+Bramble est un gestionnaire de mots de passe local-first, et voici Bramble dans Safari. Vos mots de passe sont stockés dans un coffre-fort chiffré sur votre Mac, et vous n'avez pas besoin d'un compte pour l'utiliser. Tout ce qui quitte votre Mac, pour la synchronisation, est d'abord chiffré de bout en bout : aucun serveur ne peut le lire.
+
+Tout ce qui relève de la cryptographie s'exécute dans un cœur Rust : Argon2id dérive votre clé, AES-256-GCM chiffre vos données et le chiffrement en enveloppe donne à chaque entrée sa propre clé. Les noms de sites, les noms d'utilisateur et les notes sont tous chiffrés.
+
+FONCTIONNALITÉS
+- Remplir les identifiants depuis un menu dans le champ, ou avec un raccourci clavier.
+- Enregistrer de nouveaux identifiants lors de votre inscription, et mettre à jour un mot de passe quand vous le changez.
+- Clés de passe : créer et se connecter avec des clés de passe, avec Bramble comme votre propre authentificateur.
+- TOTP / 2FA : Bramble génère les codes à six chiffres et les remplit pour vous.
+- Alias d'e-mail : vous inscrire avec un alias différent pour chaque site, afin que votre adresse reste privée.
+- Stocker les identifiants, les cartes de paiement, les notes sécurisées et les clés SSH.
+- Générateur de mots de passe forts intégré.
+- Se synchroniser avec Bramble sur vos autres appareils, de bout en bout : directement en pair à pair, ou via un serveur de boîte aux lettres facultatif qui ne contient que des données scellées.
+- Code d'urgence : une sauvegarde imprimable qui déverrouille votre coffre-fort indépendamment de votre mot de passe maître.
+- Vérification facultative des fuites de données grâce au k-anonymat : seul un court préfixe du hachage du mot de passe est envoyé, jamais le mot de passe.
+- Verrouillage automatique après une période d'inactivité.
+
+PREMIERS PAS
+Ouvrez Bramble for Safari une fois, puis activez Bramble dans Safari > Réglages > Extensions et autorisez-le sur tous les sites web. Bramble remplit à la place de Safari, désactivez donc Safari > Réglages > Remplissage automatique > Noms et mots de passe d’utilisateurs.
+
+CONFIDENTIALITÉ
+Bramble est gratuit et open source (GPLv3) et ne comporte aucune télémétrie. Vous n'avez pas besoin de compte : tout le chiffrement a lieu sur votre Mac, et seuls vos appareils peuvent lire votre coffre-fort.

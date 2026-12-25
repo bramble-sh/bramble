@@ -23,9 +23,10 @@ interface FilePasswordDialogProps {
 	busyLabel: ReactNode;
 	/** Ask again who is at the device too (see useReauth), above the file's own password. */
 	reauth?: Reauth;
-	/** Rejections surface as the field error (a failed reauth on its own field); resolving shows
-	 * the reminder to delete the file. */
-	onSubmit: (password: string) => Promise<void>;
+	/** Rejections surface as the field error (a failed reauth on its own field). True once the
+	 * file is saved, which shows the reminder to delete it; false if the user cancelled the save,
+	 * which leaves the form as it was for another try. */
+	onSubmit: (password: string) => Promise<boolean>;
 	/** The file was written and the user has read the reminder. Defaults to `onClose`. */
 	onDone?: () => void;
 }
@@ -97,8 +98,9 @@ export function FilePasswordDialog({
 		setError(null);
 		setBusy(true);
 		try {
-			await onSubmit(password);
-			setSaved(true);
+			// A cancelled save wrote nothing, so there is no file to delete: the form stays as it
+			// was, for another try.
+			if (await onSubmit(password)) setSaved(true);
 		} catch (err) {
 			if (!reauth?.takeError(err)) {
 				setError(err instanceof Error ? err.message : t`Couldn't write the file.`);

@@ -1,12 +1,10 @@
 ---
-version: 0.42.0
+version: 0.43.0
 ---
 
-Las cajas fuertes grandes se abren varias veces más rápido, y los campos personalizados pueden ser un enlace, los códigos de recuperación de un sitio o un ID de inicio de sesión.
+Las copias de seguridad en la nube ya pueden ejecutarse por sí solas después de guardar algo, y las exportaciones se guardan directamente en su teléfono.
 
-- Los campos personalizados pueden ser un enlace, los códigos de recuperación de un sitio o, en un inicio de sesión, su ID de inicio de sesión, y puede arrastrarlos para ordenarlos como quiera.
-- Las cajas fuertes grandes se abren varias veces más rápido y se guardan más rápido.
-- La opción «Obtener iconos de sitios web» de Configuración obtiene el icono de un sitio para el que Bramble no tiene ninguno. Está desactivada de forma predeterminada.
-- Subir una imagen como icono de un elemento ya no falla con «No se pudo leer esa imagen».
-- Un dispositivo restaurado desde la copia de seguridad de otro ya puede volver a configurar la sincronización en Configuración → Sincronización.
-- Diversas correcciones y mejoras de la interfaz.
+- Active «Hacer una copia de seguridad tras cada guardado» en una copia de seguridad en la nube y los cambios se subirán como máximo cada 15 minutos.
+- Las exportaciones, las copias de seguridad y el código de emergencia abren el diálogo de guardado de Android, para que pueda elegir cualquier carpeta.
+- Guardar un archivo sobre otro más largo ahora reemplaza todo su contenido.
+- Varias correcciones y mejoras de la interfaz.

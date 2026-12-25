@@ -1121,6 +1121,10 @@ msgstr "অন্য একটি আইটেমেও এই পাসওয�
 msgid "Another login uses this password"
 msgstr "অন্য একটি লগইন এই পাসওয়ার্ডটি ব্যবহার করে"
 
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "Another save dialog was already open. Try again."
+msgstr "আরেকটি সেভ ডায়ালগ আগে থেকেই খোলা ছিল। আবার চেষ্টা করুন।"
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "API কি"
@@ -1238,6 +1242,19 @@ msgstr "Bramble-কে স্ক্রিনশট ও স্ক্রিন শ
 #~ msgid "Asks once on the vault list."
 #~ msgstr "ভল্ট তালিকায় একবার জিজ্ঞাসা করে।"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes"
+msgstr "সর্বোচ্চ প্রতি ১৫ মিনিটে"
+
+#. placeholder {0}: target.keep
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "At most every 15 minutes. {0, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "At most every 15 minutes. {keep, plural, one {Only the latest backup is kept.} other {Only the last # are kept, so older backups are deleted sooner.}}"
+msgstr "সর্বোচ্চ প্রতি ১৫ মিনিটে। {keep, plural, one {কেবল সর্বশেষ ব্যাকআপটিই রাখা হয়।} other {কেবল শেষ #টিই রাখা হয়, তাই পুরনো ব্যাকআপগুলো দ্রুত মুছে ফেলা হয়।}}"
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "At Risk"
 #~ msgstr "ঝুঁকিতে"
@@ -1337,6 +1354,10 @@ msgstr "ফিরে যান"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Back to vault"
 msgstr "ভল্টে ফিরে যান"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Back up after each save"
+msgstr "প্রতিটি সংরক্ষণের পরে ব্যাকআপ"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Back up now"
@@ -1818,8 +1839,12 @@ msgid "Checklist"
 msgstr "চেকলিস্ট"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
-msgid "Checks bramble.sh for a new version"
-msgstr "নতুন সংস্করণের জন্য bramble.sh পরীক্ষা করে"
+#~ msgid "Checks bramble.sh for a new version"
+#~ msgstr "নতুন সংস্করণের জন্য bramble.sh পরীক্ষা করে"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Checks GitHub for a new version"
+msgstr "নতুন সংস্করণের জন্য GitHub পরীক্ষা করে"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -2404,6 +2429,7 @@ msgstr "আপনার সিকিউরিটি কি যাচাই ক�
 #~ msgid "Couldn't write the .kdbx file."
 #~ msgstr "Couldn't write the .kdbx file."
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Couldn't write the file."
 msgstr "ফাইলটি সেভ করা যায়নি।"
@@ -2622,6 +2648,11 @@ msgstr "মোছা হচ্ছে…"
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Deny"
 msgstr "প্রত্যাখ্যান করুন"
+
+#. Fastmail setting: the note Fastmail keeps beside each masked email address
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Description"
+msgstr "বিবরণ"
 
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Deselect all"
@@ -3126,6 +3157,7 @@ msgid "Export selection (.bramble)"
 msgstr "সিলেক্ট করাগুলো এক্সপোর্ট করুন (.bramble)"
 
 #: packages/core/src/app/bulk-actions/export.tsx
+#: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #: packages/core/src/app/screens/Settings/components/KdbxExportDialog.tsx
 msgid "Exporting…"
 msgstr "এক্সপোর্ট হচ্ছে…"
@@ -3166,6 +3198,10 @@ msgstr "bramble.sh থেকে সর্বশেষ সংস্করণ ন�
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 #~ msgid "Fetches the latest version number from bramble.sh. Nothing from your vault is sent."
 #~ msgstr "bramble.sh থেকে সর্বশেষ ভার্সন নম্বর আনে। আপনার ভল্টের কিছুই পাঠানো হয় না।"
+
+#: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
+msgid "Fetches the latest version number from GitHub"
+msgstr "GitHub থেকে সর্বশেষ সংস্করণ নম্বর আনে"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
@@ -5833,6 +5869,7 @@ msgstr "আপনি একটি ফিল্ডে ক্লিক করল�
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "সেভ হয়েছে। {0} শুধু একটি বিকল্প নাম তৈরি করেই যাচাই করা যায়।"
 
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
@@ -6240,6 +6277,11 @@ msgstr "একই পাসওয়ার্ড দেখান"
 msgid "Show the logins at risk"
 msgstr "ঝুঁকিতে থাকা লগইনগুলো দেখুন"
 
+#: packages/core/src/app/screens/VaultHome/StatusBar.tsx
+#: packages/core/src/app/screens/VaultHome/VaultOverview.tsx
+msgid "Show the sync log"
+msgstr "সিঙ্ক লগ দেখান"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown."
 msgstr "অটোফিল ড্রপডাউনে এই এন্ট্রিটি দেখান।"
@@ -6577,9 +6619,9 @@ msgstr "সিঙ্ক হয়েছে"
 msgid "Synced · {0} devices"
 msgstr "সিঙ্ক হয়েছে · {0}টি ডিভাইস"
 
+#. placeholder {0}: formatAgo(at)
 #. placeholder {0}: formatAgo(lastSynced)
 #. placeholder {0}: formatAgo(record.at)
-#. placeholder {0}: formatAgo(sync.at)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 #: packages/core/src/app/screens/VaultHome/StatusBar.tsx
@@ -6916,6 +6958,14 @@ msgstr "ডেস্কটপের ভল্টের নিজস্ব বি
 msgid "The key stays in memory while the vault is locked. After a restart, use your master password."
 msgstr "ভল্ট লক থাকা অবস্থায় কী মেমরিতে থাকে। রিস্টার্টের পরে আপনার মাস্টার পাসওয়ার্ড ব্যবহার করুন।"
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name"
+msgstr "লগইনের নাম"
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "The login's name makes the address easy to find in Fastmail."
+msgstr "লগইনের নাম থাকলে Fastmail-এ ঠিকানা খুঁজে পাওয়া সহজ হয়।"
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The mailbox doesn't recognize this account number"
@@ -6968,6 +7018,10 @@ msgstr "যে রিলে আপনার ডিভাইসগুলোকে
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "The relay that introduces your devices. Bramble's by default; any Nostr relay works."
 #~ msgstr "যে রিলে আপনার ডিভাইসগুলিকে পরিচয় করিয়ে দেয়। ডিফল্টভাবে Bramble-এর; যেকোনো Nostr রিলে কাজ করে।"
+
+#: packages/core/src/app/save-dialog-copy.tsx
+msgid "The save dialog didn't open. Try again."
+msgstr "সেভ ডায়ালগটি খোলেনি। আবার চেষ্টা করুন।"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"
