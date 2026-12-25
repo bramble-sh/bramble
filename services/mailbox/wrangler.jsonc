@@ -43,7 +43,7 @@
 		"ACCOUNT_MAX_MAILBOXES": "20",
 		// "1" while the data moves to another server: reads answered, writes refused with 503 and a
 		// time to come back, no sweep. Set in a commit and deployed like any change.
-		"FROZEN": "0"
+		"FROZEN": "1"
 	},
 	"observability": {
 		"enabled": true,
