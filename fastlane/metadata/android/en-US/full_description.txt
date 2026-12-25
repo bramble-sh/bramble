@@ -17,4 +17,4 @@ FEATURES
 - Optional encrypted backups to storage you choose, such as an S3-compatible bucket or a WebDAV server.
 
 PRIVACY
-Bramble is free and open source (GPLv3) and has no telemetry. You don't need an account, all encryption happens on your device, and only your devices can read your vault. The one request Bramble makes on its own is a daily check for updates, which you can turn off in Settings. Installing from F-Droid or Obtainium disables the built-in update check. Android's system WebView, which shows Bramble's screens, sends Google hashes of a screen's form fields, with your phone's model and languages (never what you type), to look up what kind of fields they are, and Bramble can't turn this off.
+Bramble is free and open source (GPLv3) and has no telemetry. You don't need an account, all encryption happens on your device, and only your devices can read your vault. The one request Bramble makes on its own is a daily check for updates, which you can turn off in Settings. Installing from F-Droid or Obtainium disables built-in update check.
