@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { EntryType } from "../../hooks/useVault";
-import { modeList } from "../entry-modes";
+import { useModeList } from "../entry-modes/use-mode-list";
 import { Button } from "./ui/button";
 import { useMenuPlacement } from "./ui/menu-placement";
 
@@ -14,6 +14,7 @@ interface AddDropdownProps {
 
 export function AddDropdown({ onCreate, first = false }: AddDropdownProps) {
 	const { t } = useLingui();
+	const modes = useModeList();
 	const [isOpen, setIsOpen] = useState(false);
 	const dropdownRef = useRef<HTMLDivElement>(null);
 	const menuRef = useRef<HTMLDivElement>(null);
@@ -73,7 +74,7 @@ export function AddDropdown({ onCreate, first = false }: AddDropdownProps) {
 					ref={menuRef}
 					className={`absolute ${side} ${first ? "inset-x-0" : "inset-e-0 w-[16rem]"} max-w-[calc(100vw_-_2rem)] rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50 text-start`}
 				>
-					{modeList.map((mode) => {
+					{modes.map((mode) => {
 						const Icon = mode.icon;
 						return (
 							<button

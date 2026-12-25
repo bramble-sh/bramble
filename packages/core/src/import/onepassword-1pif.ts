@@ -10,7 +10,7 @@ import { normalizeTags } from "../vault/tags";
 import { z } from "../zod";
 import { type IdentityFieldMap, toIdentity } from "./identity";
 import { hostLabel, type RawField, summarize, toCustomFields } from "./shared";
-import type { ImportAttachment, ImportResult } from "./types";
+import type { ImportAttachment, ImportParserContext, ImportResult } from "./types";
 
 export const PIF_FORMAT_ERROR = "This doesn't look like a 1Password .1pux or .1pif export.";
 
@@ -459,6 +459,7 @@ export function pifPaths(files: Record<string, Uint8Array>): string[] {
 export function parseOnePif(
 	text: string,
 	zipped?: { files: Record<string, Uint8Array>; path: string },
+	context: Pick<ImportParserContext, "identities"> = {},
 ): ImportResult {
 	const { items, unreadable } = readRecords(text);
 	if (items.length === 0) throw new Error(PIF_FORMAT_ERROR);
@@ -492,7 +493,7 @@ export function parseOnePif(
 				? mapLogin(item, c, base)
 				: CARD.has(kind)
 					? mapCard(c, base)
-					: IDENTITY.has(kind)
+					: IDENTITY.has(kind) && context.identities
 						? mapIdentity(item, c, base)
 						: mapNote(item, c, base);
 		imported.push(entry);

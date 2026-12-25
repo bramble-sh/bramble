@@ -11,6 +11,7 @@ import {
 	exchangeBlockedReason,
 	useExchangeAvailability,
 } from "../../../hooks/useExchangeAvailability";
+import { useFlag } from "../../../hooks/useFlag";
 import { type CreatedVault, type EntryData, useVault } from "../../../hooks/useVault";
 import { useVaultRegistry } from "../../../hooks/useVaultRegistry";
 import type {
@@ -226,9 +227,10 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 	}, [exchange, into]);
 
 	// Crypto the importers may need: converting a foreign passkey key runs in the Rust core.
+	const identities = useFlag("identityEntries");
 	const parserContext = useMemo<ImportParserContext>(
-		() => ({ passkeyImportPkcs8: (b64) => crypto.passkeyImportPkcs8(b64) }),
-		[crypto],
+		() => ({ passkeyImportPkcs8: (b64) => crypto.passkeyImportPkcs8(b64), identities }),
+		[crypto, identities],
 	);
 
 	// Re-importing the same file is the common accident (github issue #39), so drop what the

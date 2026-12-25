@@ -47,7 +47,7 @@ interface Grouped {
 	totp?: Extract<CxfCredential, { type: "totp" }>;
 	card?: Extract<CxfCredential, { type: "credit-card" }>;
 	ssh?: Extract<CxfCredential, { type: "ssh-key" }>;
-	/** Not in the modelled schema: read field by field. */
+	/** Not in the modelled schema: read field by field when identities are on. */
 	personName?: Record<string, unknown>;
 	address?: Record<string, unknown>;
 	passkeys: Extract<CxfCredential, { type: "passkey" }>[];
@@ -411,7 +411,7 @@ async function entryFor(
 	// A name or address beside a sign-in, a card or an SSH key is a detail of that entry: an identity
 	// has no place for the credential.
 	const credential = g.basicAuth ?? g.totp ?? g.passkeys[0] ?? g.card ?? g.ssh;
-	if (credential) {
+	if (credential || !context.identities) {
 		if (g.personName) salvage(g.personName, g);
 		if (g.address) salvage(g.address, g);
 	}
@@ -420,7 +420,7 @@ async function entryFor(
 		warnings.push(`"${name}" holds a ${t} credential, which became custom fields.`);
 	}
 
-	if (!credential && (g.personName || g.address)) {
+	if (!credential && context.identities && (g.personName || g.address)) {
 		// Custom fields join the source under their own keys, so the email, company and birthday
 		// Bramble writes there (to-cxf.ts) come back to their places; the rest stay custom fields.
 		// A salvaged field never does: a second address's country isn't the first one's.

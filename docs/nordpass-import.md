@@ -34,7 +34,7 @@ fields.
 | `password` | login |
 | `note` | note |
 | `credit_card` | card; the PIN and postcode are fields, the PIN hidden |
-| `identity` | identity ([identities.md](identities.md)) |
+| `identity` | identity, or a note with every detail when identities are off |
 | `folder` | nothing: the items in it name it in `folder` |
 | anything else | note with every filled column as a field, and the type as a `Type` field |
 | blank | by the filled columns; a row with only a name is a folder's |

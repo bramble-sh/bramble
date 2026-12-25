@@ -78,7 +78,7 @@ describe("parse-worker", () => {
 			skipped: 0,
 			warnings: [JSON.stringify(await context.passkeyImportPkcs8("MIGH"))],
 		});
-		const done = send({ provider: "proton", raw: "{}" });
+		const done = send({ provider: "proton", raw: "{}", identities: true });
 		await vi.waitFor(() => expect(worker.posted).toHaveLength(1));
 		const [{ call, pkcs8 }] = worker.posted as [{ call: number; pkcs8: string }];
 		expect(pkcs8).toBe("MIGH");

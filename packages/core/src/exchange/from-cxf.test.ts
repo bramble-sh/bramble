@@ -428,7 +428,10 @@ describe("parseCxf: identities", () => {
 	};
 
 	it("make an identity from a name and an address", async () => {
-		const res = await parseCxf(payload(personName, address), testParserContext);
+		const res = await parseCxf(payload(personName, address), {
+			...testParserContext,
+			identities: true,
+		});
 		expect(res.imported[0]).toMatchObject({
 			type: "identity",
 			name: "GitHub",
@@ -452,13 +455,22 @@ describe("parseCxf: identities", () => {
 			licenseNumber: { fieldType: "string", value: "LOVEL815" },
 			licenseClass: { fieldType: "string", value: "B" },
 		};
-		const res = await parseCxf(payload(personName, address, licence), testParserContext);
+		const res = await parseCxf(payload(personName, address, licence), {
+			...testParserContext,
+			identities: true,
+		});
 		expect(res.imported[0]).toMatchObject({ type: "identity", person: { first: "Ada" } });
 		expect(res.imported[0]?.customFields).toEqual([
 			{ key: "Suffix", value: "II" },
 			{ key: "License number", value: "LOVEL815", hidden: true },
 			{ key: "License class", value: "B" },
 		]);
+	});
+
+	/** The first entry, with the identities flag on. */
+	const on = async (...credentials: unknown[]) => ({
+		entry: (await parseCxf(payload(...credentials), { ...testParserContext, identities: true }))
+			.imported[0],
 	});
 
 	it("stay details of an entry that signs in, pays or connects, which keeps its credential", async () => {
@@ -472,15 +484,17 @@ describe("parseCxf: identities", () => {
 			[card, { type: "card", number: "4111111111111111" }],
 			[ssh, { type: "ssh-key" }],
 		] as const) {
-			const { entry } = await first(personName, address, credential);
-			expect(entry).toMatchObject(kept);
-			expect(entry?.customFields).toContainEqual({ key: "Last name", value: "Lovelace" });
-			expect(entry?.customFields).toContainEqual({ key: "City", value: "London" });
+			for (const read of [on, first]) {
+				const { entry } = await read(personName, address, credential);
+				expect(entry).toMatchObject(kept);
+				expect(entry?.customFields).toContainEqual({ key: "Last name", value: "Lovelace" });
+				expect(entry?.customFields).toContainEqual({ key: "City", value: "London" });
+			}
 		}
 	});
 
 	it("keep a second name or address as custom fields", async () => {
-		const { entry } = await first(
+		const { entry } = await on(
 			personName,
 			address,
 			{ ...personName, surname: { fieldType: "string", value: "Byron" } },
@@ -501,7 +515,7 @@ describe("parseCxf: identities", () => {
 		const accra = { type: "address", city: text("Accra"), country: text("GH") };
 		const licence = { type: "drivers-license", country: text("GH") };
 		for (const other of [accra, licence]) {
-			const { entry } = await first(personName, noCountry, other);
+			const { entry } = await on(personName, noCountry, other);
 			expect(entry).toMatchObject({ type: "identity", address: { city: "London" } });
 			expect(entry).not.toHaveProperty("address.country");
 			expect(entry?.customFields).toContainEqual({ key: "Country", value: "GH" });
@@ -514,7 +528,7 @@ describe("parseCxf: identities", () => {
 			birthday: text("1990-01-02"),
 			country: text("GH"),
 		};
-		const { entry } = await first(personName, gym);
+		const { entry } = await on(personName, gym);
 		for (const part of ["address", "email", "company", "birthday"]) {
 			expect(entry).not.toHaveProperty(part);
 		}
@@ -525,7 +539,7 @@ describe("parseCxf: identities", () => {
 
 	it("take a country with no code from the item's own custom fields, past another record's", async () => {
 		const { country: _, ...noCountry } = address;
-		const { entry } = await first(
+		const { entry } = await on(
 			personName,
 			noCountry,
 			{ type: "drivers-license", country: { fieldType: "string", value: "GH" } },
@@ -536,5 +550,14 @@ describe("parseCxf: identities", () => {
 		);
 		expect(entry).toMatchObject({ address: { city: "London", country: "Freedonia" } });
 		expect(entry?.customFields).toContainEqual({ key: "Country", value: "GH" });
+	});
+
+	it("keep every value as a custom field while identities are off", async () => {
+		const accra = { type: "address", city: { fieldType: "string", value: "Accra" } };
+		const { entry } = await first(address, accra);
+		expect(entry?.type).toBe("note");
+		expect(entry?.customFields).toContainEqual({ key: "City", value: "London" });
+		expect(entry?.customFields).toContainEqual({ key: "City", value: "Accra" });
+		expect(entry?.customFields).toContainEqual({ key: "Country", value: "GB" });
 	});
 });

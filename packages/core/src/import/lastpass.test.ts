@@ -136,14 +136,15 @@ describe("secure notes", () => {
 		const entry = first<{ customFields?: { key: string; value: string }[] }>(
 			csv(
 				note(
-					"NoteType:Passport\nLanguage:en-GB\nType:\nName:Zoë\nCountry:\nNumber:AB:12,3\nSex:\nNationality:\nIssuing Authority:\nDate of Birth:August,23,1990\nIssued Date:\nExpiration Date:\nNotes:",
+					'NoteType:Address\nLanguage:en-GB\nTitle:mrs\nFirst Name:Zoë\nMiddle Name:\nLast Name:\nUsername:\nGender:\nBirthday:August,23,1990\nCompany:\nAddress 1:\nAddress 2:\nAddress 3:\nCity / Town:\nCounty:\nState:\nZip / Postal Code:\nCountry:\nTimezone:+01:00,1\nEmail Address:\nPhone:{"num":"48404505606","ext":"11"}\nEvening Phone:\nMobile Phone:\nFax:\nNotes:',
 					"Zoë",
 				),
 			),
 		);
 		expect(fields(entry)).toMatchObject({
-			Number: "AB:12,3",
-			"Date of Birth": "August,23,1990",
+			Birthday: "August,23,1990",
+			Timezone: "+01:00,1",
+			Phone: '{"num":"48404505606","ext":"11"}',
 		});
 	});
 });
@@ -295,7 +296,7 @@ describe("Address notes as identities", () => {
 	);
 
 	it("become identities, with phones read from LastPass's JSON", () => {
-		const entry = parseLastPass(csv(address)).imported[0];
+		const entry = parseLastPass(csv(address), { identities: true }).imported[0];
 		expect(entry).toEqual({
 			type: "identity",
 			name: "Zoë Example",
@@ -319,5 +320,9 @@ describe("Address notes as identities", () => {
 				{ key: "Mobile Phone", value: "+44111222333 ext 12" },
 			],
 		});
+	});
+
+	it("stay notes while identities are off", () => {
+		expect(parseLastPass(csv(address)).imported[0]?.type).toBe("note");
 	});
 });

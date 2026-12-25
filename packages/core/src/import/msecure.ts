@@ -24,7 +24,7 @@ import {
 	summarize,
 	toCustomFields,
 } from "./shared";
-import type { ImportResult } from "./types";
+import type { ImportParserContext, ImportResult } from "./types";
 
 /** The field types that decide anything. The rest (text, phone, email, date…) stay text. */
 const TYPE = {
@@ -263,13 +263,18 @@ function toIdentityEntry(fields: readonly Field[], base: Base): EntryData {
 }
 
 /**
- * An identity if it has the Identity template's fields, a card if it has a
+ * An identity if it has the Identity template's fields and identities are on, a card if it has a
  * card number field, a login if it has a username or one-time password field or is the Login
  * template, else a note with every field. Empty fields count, since a template writes all of its
  * own. A licence key with the vendor's website is no login to offer there.
  */
-function toEntry(template: string, fields: readonly Field[], base: Base): EntryData {
-	if (isIdentity(fields)) return toIdentityEntry(fields, base);
+function toEntry(
+	template: string,
+	fields: readonly Field[],
+	base: Base,
+	identities: boolean,
+): EntryData {
+	if (identities && isIdentity(fields)) return toIdentityEntry(fields, base);
 	const has = (type: number) => fields.some((f) => f.type === type);
 	const filled = fields.filter((f) => f.value);
 	if (has(TYPE.cardNumber)) return toCard(filled, base);
@@ -284,7 +289,10 @@ function toEntry(template: string, fields: readonly Field[], base: Base): EntryD
 }
 
 /** Parse an mSecure 6 or 7 CSV export (`Title|id,Type,Tags,Notes,Label|type|value,…`). */
-export function parseMsecure(raw: string | Uint8Array): ImportResult {
+export function parseMsecure(
+	raw: string | Uint8Array,
+	context: Pick<ImportParserContext, "identities"> = {},
+): ImportResult {
 	const text = asText(raw).replace(/^﻿/, "");
 	const lines = text.split(/\r\n|\r|\n/);
 	const banner = MSECURE_BANNER.test(lines[0]?.trim() ?? "");
@@ -313,7 +321,7 @@ export function parseMsecure(raw: string | Uint8Array): ImportResult {
 			skipped++;
 			continue;
 		}
-		imported.push(toEntry(template, fields, base));
+		imported.push(toEntry(template, fields, base, context.identities === true));
 	}
 	return summarize(imported, skipped, []);
 }

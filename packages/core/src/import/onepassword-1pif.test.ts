@@ -495,7 +495,7 @@ describe("1pif identities", () => {
 	};
 
 	it("become identities, their other fields kept under their labels", () => {
-		const res = parseOnePassword(pif(record));
+		const res = parseOnePassword(pif(record), { identities: true });
 		expect(res.imported[0]).toEqual({
 			type: "identity",
 			name: "Personal",
@@ -534,7 +534,7 @@ describe("1pif identities", () => {
 				],
 			},
 		};
-		expect(parseOnePassword(pif(added)).imported[0]).toMatchObject({
+		expect(parseOnePassword(pif(added), { identities: true }).imported[0]).toMatchObject({
 			type: "identity",
 			email: "g@example.com",
 			phone: "4585555555",
@@ -568,7 +568,7 @@ describe("1pif identities", () => {
 				],
 			},
 		};
-		expect(parseOnePassword(pif(several)).imported[0]).toMatchObject({
+		expect(parseOnePassword(pif(several), { identities: true }).imported[0]).toMatchObject({
 			type: "identity",
 			address: { street: "1 Main St", city: "Toronto", country: "CA" },
 			customFields: [
@@ -586,9 +586,13 @@ describe("1pif identities", () => {
 			title: "Ama",
 			secureContents: { firstname: "Ama", forumpass: "hunter2" },
 		};
-		expect(parseOnePassword(pif(flat)).imported[0]?.customFields).toEqual([
+		expect(parseOnePassword(pif(flat), { identities: true }).imported[0]?.customFields).toEqual([
 			{ key: "forumpass", value: "hunter2", hidden: true },
 		]);
+	});
+
+	it("stay notes while identities are off", () => {
+		expect(parseOnePassword(pif(record)).imported[0]?.type).toBe("note");
 	});
 });
 

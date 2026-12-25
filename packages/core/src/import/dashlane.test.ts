@@ -57,13 +57,7 @@ describe("the zip", () => {
 				}),
 			}),
 		);
-		expect(result.imported.map((e) => e.type)).toEqual([
-			"login",
-			"note",
-			"card",
-			"note",
-			"identity",
-		]);
+		expect(result.imported.map((e) => e.type)).toEqual(["login", "note", "card", "note", "note"]);
 		expect(result.warnings).toEqual([]);
 	});
 
@@ -321,10 +315,60 @@ describe("IDs", () => {
 	});
 });
 
+describe("personal info", () => {
+	it("names a name row after the person and keeps the rest as fields", () => {
+		const entry = one<NoteEntryData>(PERSONAL, {
+			type: "name",
+			title: "MS",
+			first_name: "Jane",
+			last_name: "Sample",
+			login: "jsample",
+			date_of_birth: "1990-03-14",
+		});
+		expect(entry).toMatchObject({ type: "note", name: "Jane Sample" });
+		expect(fields(entry)).toEqual([
+			{ key: "Title", value: "MS" },
+			{ key: "First name", value: "Jane" },
+			{ key: "Last name", value: "Sample" },
+			{ key: "Username", value: "jsample" },
+			{ key: "Date of birth", value: "1990-03-14" },
+		]);
+	});
+
+	it("names a row with no item name by its kind", () => {
+		// A real export leaves `item_name` empty on an email row.
+		const entry = one<NoteEntryData>(PERSONAL, {
+			type: "email",
+			email: "jane.sample@example.com",
+			email_type: "personal",
+		});
+		expect(entry.name).toBe("Email");
+	});
+
+	it("names any other row by its item name", () => {
+		const entry = one<NoteEntryData>(PERSONAL, {
+			type: "address",
+			item_name: "Home",
+			address: "1 Sample Street",
+			city: "Sampleton",
+			zip: "12345",
+			country: "US",
+		});
+		expect(entry).toMatchObject({ type: "note", name: "Home" });
+		expect(fields(entry)).toEqual([
+			{ key: "Address", value: "1 Sample Street" },
+			{ key: "Country", value: "US" },
+			{ key: "City", value: "Sampleton" },
+			{ key: "Postcode", value: "12345" },
+		]);
+	});
+});
+
 // docs/identities.md, "Importing and exporting". Dashlane writes one row per detail and never
 // says which rows belong together, so they come together only where there is one person.
 describe("personal info as identities", () => {
-	const parse = (...rows: Row[]) => parseDashlane(bytes(csv(PERSONAL, ...rows)));
+	const on = { identities: true };
+	const parse = (...rows: Row[]) => parseDashlane(bytes(csv(PERSONAL, ...rows)), on);
 	const NAME: Row = {
 		type: "name",
 		title: "MR",
@@ -421,12 +465,13 @@ describe("personal info as identities", () => {
 			person: { first: "John" },
 			address: { city: "Hamburg" },
 		});
-		expect(res.imported[3]?.customFields).toEqual([
-			{ key: "Email", value: "john@example.com" },
-			{ key: "Email type", value: "personal" },
-		]);
 		expect(res.warnings).toContain(
 			"Dashlane's export doesn't say whose each email, phone, company or website is when it names more than one person, so 2 of them came in as notes.",
 		);
+	});
+
+	it("keeps every row a note while identities are off", () => {
+		const res = parseDashlane(bytes(csv(PERSONAL, NAME, EMAIL, HOME)));
+		expect(res.imported.map((e) => e.type)).toEqual(["note", "note", "note"]);
 	});
 });

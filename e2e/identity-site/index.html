@@ -11,6 +11,7 @@
 <p class="about">Forms to try Bramble's identity autofill on, and export files with identities in them to import. Every person here is made up.</p>
 
 <div class="expect"><b>Before you start</b><ul>
+	<li>Turn identities on: in the Bramble popup press <b>⌘⇧⌥F</b> (Ctrl+Shift+Alt+F elsewhere) and switch on <code>identityEntries</code>.</li>
 	<li>Import <a href="imports/keepass.xml" download>keepass.xml</a> through <b>Settings → Backups → Import from another manager → KeePass (XML)</b>. It brings the three people these pages expect: Jane (Toronto), Max (Berlin) and Taro (Tokyo).</li>
 	<li>Open a page, click the Bramble mark in its first box (or press Alt+↓ in any box) and pick an identity. Each page says what should happen.</li>
 </ul></div>
@@ -34,7 +35,7 @@
 </table>
 
 <h2>Import files</h2>
-<p>Each is an export from another app with identity records in it, made up for these tests. Import it with the card for that app; the preview counts the identities, and each arrives as described.</p>
+<p>Each is an export from another app with identity records in it, made up for these tests. Import it with the card for that app; with identities on, the preview counts the identities, and each arrives as described.</p>
 <table>
 	<tr><th>File</th><th>Card</th><th>What should arrive</th></tr>
 	<tr><td><a href="imports/keepass.xml" download>keepass.xml</a></td><td>KeePass (XML)</td><td>Jane, Max and Taro as identities (everything filled, birthdays included), and one login.</td></tr>

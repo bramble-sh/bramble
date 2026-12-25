@@ -225,7 +225,7 @@ describe("identities", () => {
 		}));
 
 	it("come back from Bramble's own KeePass export as they went", () => {
-		expect(mapKeepassFields(exported(ada))).toEqual(ada);
+		expect(mapKeepassFields(exported(ada), true)).toEqual(ada);
 	});
 
 	it("read an entry of contact details someone kept themselves", () => {
@@ -238,7 +238,7 @@ describe("identities", () => {
 			{ key: "Country", value: "United Kingdom", hidden: false },
 			{ key: "Fax", value: "+44 20 7946 0009", hidden: false },
 		];
-		expect(mapKeepassFields(fields)).toEqual({
+		expect(mapKeepassFields(fields, true)).toEqual({
 			type: "identity",
 			name: "Home",
 			person: { first: "Ada", last: "Lovelace" },
@@ -247,7 +247,7 @@ describe("identities", () => {
 		});
 	});
 
-	it("leave an entry with a password, or one detail, a login", () => {
+	it("leave an entry with a password, or one detail, a login, and every entry while identities are off", () => {
 		const login: RawField[] = [
 			{ key: "Title", value: "Mail", hidden: false },
 			{ key: "Password", value: "pw", hidden: true },
@@ -258,7 +258,8 @@ describe("identities", () => {
 			{ key: "Title", value: "Recovery", hidden: false },
 			{ key: "Email", value: "ada@example.com", hidden: false },
 		];
-		expect(mapKeepassFields(login).type).toBe("login");
-		expect(mapKeepassFields(oneDetail).type).toBe("login");
+		expect(mapKeepassFields(login, true).type).toBe("login");
+		expect(mapKeepassFields(oneDetail, true).type).toBe("login");
+		expect(mapKeepassFields(exported(ada)).type).toBe("login");
 	});
 });

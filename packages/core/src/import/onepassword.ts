@@ -15,7 +15,7 @@ import {
 	toCustomFields,
 	unzipCapped,
 } from "./shared";
-import type { ImportAttachment, ImportResult, SourceVault } from "./types";
+import type { ImportAttachment, ImportParserContext, ImportResult, SourceVault } from "./types";
 
 // 1Password .1pux = a zip whose export.data is JSON (accounts > vaults > items), with each file
 // under files/, named by the documentId export.data refers to it by.
@@ -426,8 +426,11 @@ function sourceVaults(
  * Parse a 1Password export: a .1pux (1Password 8), or 1Password 7's .1pif, picked as its
  * data.1pif or as the export folder zipped up, which brings its attachments too.
  */
-export function parseOnePassword(raw: string | Uint8Array): ImportResult {
-	if (!isZip(raw)) return parseOnePif(asText(raw));
+export function parseOnePassword(
+	raw: string | Uint8Array,
+	context: Pick<ImportParserContext, "identities"> = {},
+): ImportResult {
+	if (!isZip(raw)) return parseOnePif(asText(raw), undefined, context);
 	const files = unzipCapped(raw, "Couldn't read this file. It may be corrupt.");
 	const exportData =
 		files["export.data"] ?? Object.entries(files).find(([p]) => p.endsWith("export.data"))?.[1];
@@ -437,7 +440,7 @@ export function parseOnePassword(raw: string | Uint8Array): ImportResult {
 	}
 	const pif = pifs[0];
 	if (!exportData && pif) {
-		return parseOnePif(asText(files[pif] ?? new Uint8Array()), { files, path: pif });
+		return parseOnePif(asText(files[pif] ?? new Uint8Array()), { files, path: pif }, context);
 	}
 	const parsed = parseZippedJson(files, {
 		findData: () => exportData,
@@ -474,7 +477,9 @@ export function parseOnePassword(raw: string | Uint8Array): ImportResult {
 						entry = mapSshKey(item, name, notes);
 						break;
 					case CAT_IDENTITY:
-						entry = mapIdentity(item, name, notes);
+						entry = context.identities
+							? mapIdentity(item, name, notes)
+							: mapNote(item, name, notes);
 						break;
 					default:
 						entry = mapNote(item, name, notes);

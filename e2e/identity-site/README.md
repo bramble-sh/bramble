@@ -15,9 +15,11 @@ To try it by hand:
 
 1. Build the extension (`pnpm --filter @vault/platform-extension build:chromium`) and load
    `clients/extension/dist-chromium` unpacked.
-2. Import `imports/keepass.xml` with the KeePass (XML) card. It brings the three people the pages
+2. Turn identities on: ⌘⇧⌥F (Ctrl+Shift+Alt+F) in the popup opens the flags panel; switch on
+   `identityEntries`.
+3. Import `imports/keepass.xml` with the KeePass (XML) card. It brings the three people the pages
    use: Jane (Toronto), Max (Berlin) and Taro (Tokyo).
-3. Open the pages from the index. Each says what should happen.
+4. Open the pages from the index. Each says what should happen.
 
 The other files in `imports/` each try one importer's identity mapping; the index says what should
 arrive from each.

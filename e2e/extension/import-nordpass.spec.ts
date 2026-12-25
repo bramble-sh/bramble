@@ -1,7 +1,14 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures";
-import { createVault, entryRow, expectUnlocked, openPopup, optionsUrl } from "./helpers";
+import {
+	createVault,
+	enableIdentities,
+	entryRow,
+	expectUnlocked,
+	openPopup,
+	optionsUrl,
+} from "./helpers";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) =>
@@ -21,10 +28,9 @@ test("imports a NordPass CSV export end to end", async ({ context, extensionId }
 	await expect(card).toBeVisible();
 	await card.locator('input[type="file"]').setInputFiles(fixture("nordpass.csv"));
 
-	// 6 rows in, 5 entries out: 2 logins, a card, a note and the personal info as an identity
-	// (docs/identities.md). The sixth row is the folder itself.
+	// 6 rows in, 5 entries out: 2 logins, a card, a note and the personal info as a note. The
+	// sixth row is the folder itself.
 	await expect(page.getByRole("button", { name: /Import 5 items/i })).toBeVisible();
-	await expect(page.getByText(/1 Identity\b/)).toBeVisible();
 	await expect(
 		page.getByText(/2 item\(s\) were in a NordPass folder, imported as tags/i),
 	).toBeVisible();
@@ -35,11 +41,34 @@ test("imports a NordPass CSV export end to end", async ({ context, extensionId }
 	const popup = await context.newPage();
 	await openPopup(popup, extensionId);
 	await expectUnlocked(popup);
-	const search = popup.getByLabel(/Search vault/i);
-	await search.fill("#work");
+	await popup.getByLabel(/Search vault/i).fill("#work");
 	await expect(popup.getByText("2 items", { exact: true })).toBeVisible();
+});
 
-	await search.fill("");
+// docs/identities.md, "Importing and exporting".
+test("brings NordPass's personal info in as an identity, with identities on", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await enableIdentities(popup);
+
+	const page = await context.newPage();
+	await page.goto(`${optionsUrl(extensionId)}?screen=import`);
+	const card = page
+		.locator("label")
+		.filter({ hasText: /NordPass/ })
+		.first();
+	await card.locator('input[type="file"]').setInputFiles(fixture("nordpass.csv"));
+
+	await expect(page.getByText(/1 Identity\b/)).toBeVisible();
+	await page.getByRole("button", { name: /Import 5 items/i }).click();
+	await expect(page.getByRole("heading", { name: /Imported 5 items/i })).toBeVisible();
+
+	await popup.reload();
+	await expectUnlocked(popup);
 	await entryRow(popup, "Home").click();
 	await expect(popup.getByText(/1 Main Street/)).toBeVisible();
 });

@@ -425,6 +425,16 @@ export async function enableSecurityKeySync(page: Page) {
 	});
 }
 
+/** Turn identities on for this install (the identityEntries flag is off until its flip) and reload
+ *  the popup so its add menu offers them. */
+export async function enableIdentities(popup: Page) {
+	await popup.evaluate(() =>
+		chrome.storage.local.set({ "dev.flagOverrides": { identityEntries: true } }),
+	);
+	await popup.reload();
+	await expect(popup.locator("#root")).not.toBeEmpty();
+}
+
 export interface SeededIdentity {
 	name: string;
 	first: string;

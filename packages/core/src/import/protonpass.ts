@@ -359,7 +359,11 @@ export async function parseProtonPass(
 					break;
 				}
 				case "identity":
-					entry = protonIdentity(content, name, notes, tags, extra);
+					if (context.identities) {
+						entry = protonIdentity(content, name, notes, tags, extra);
+						break;
+					}
+					entry = foldedNote(content, name, notes, tags, extra);
 					break;
 				case "note":
 					entry = {

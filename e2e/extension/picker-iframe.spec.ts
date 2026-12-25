@@ -2,6 +2,7 @@ import type { Frame, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
 	createVault,
+	enableIdentities,
 	extensionSees,
 	lock,
 	openPopup,
@@ -151,6 +152,7 @@ const HOSTILE_CONTACT = CONTACT.replace(
 );
 
 async function seedJane(popup: Page): Promise<void> {
+	await enableIdentities(popup);
 	await seedIdentity(popup, {
 		name: "Jane",
 		first: "Jane",

@@ -14,7 +14,7 @@
 import { type Flags, flags } from "./flags";
 
 /** Flags a runtime override may touch. UI gates only; see the note above. */
-export const OVERRIDABLE = ["rotateVaultSecret", "securityKeySync"] as const;
+export const OVERRIDABLE = ["rotateVaultSecret", "identityEntries", "securityKeySync"] as const;
 
 export type OverridableFlag = (typeof OVERRIDABLE)[number];
 

@@ -1,7 +1,7 @@
 # Identities
 
-Status: phases 0 to 2 built, 2026-12-03, behind an `identityEntries` flag until 2026-12-24, when the
-flag came out. Android (phase 3) is not started; iOS (phase 4) inserts one value at a time. Issue #175.
+Status: phases 0 to 2 built, 2026-12-03, behind the `identityEntries` flag (off). Android (phase 3)
+is not started; iOS (phase 4) inserts one value at a time. Issue #175.
 
 An **identity** is an entry that answers what forms ask about a person: name, email, phone,
 company, postal address and birthday. People keep more than one (personal, work, a parent they fill
@@ -122,15 +122,15 @@ So identities ship in this order:
    between vaults, combine vaults, sync. Exports carry it: `.bramble` as it is, KDBX and CXF with
    each of its fields as a custom field (nested ones flattened), so no export drops data it doesn't
    understand.
-2. **A build flag**, `identityEntries`, off. It hid Identity from the add menu and the type filter,
-   and importers kept making notes, while detection and fill code shipped dark behind it.
-3. **The release without the flag**, once G has been out on every target for at least four weeks. G
-   went out on 2026-12-04 (Chrome 1.47.0, Firefox 1.44.0, Android 0.38.0, desktop 0.25.0, iOS
-   1.33.0), so that is 2027-01-01 at the earliest. Desktop and extension builds update themselves,
-   TestFlight builds expire after 90 days, and the Android app shows its update card. The flag came
-   out of the code on 2026-12-24.
+2. **A build flag**, `identityEntries` in `flags.json`, default off and overridable in the dev flags
+   panel. Off hides Identity from the add menu and the type filter, and importers keep making notes.
+   Detection and fill code can ship dark behind it.
+3. **The flip**, once G has been out on every target for at least four weeks. G went out on
+   2026-12-04 (Chrome 1.47.0, Firefox 1.44.0, Android 0.38.0, desktop 0.25.0, iOS 1.33.0), so that
+   is 2027-01-01 at the earliest. Desktop and extension builds update themselves, TestFlight builds
+   expire after 90 days, and the Android app shows its update card.
 
-A device still on a build older than G when identities ship can't open its vault list until it
+A device still on a build older than G when the flag flips can't open its vault list until it
 updates. That failure is loud and loses nothing, where a quiet rewrite of the entry would not be.
 A capability each device advertises in the roster would let the app refuse to create identities
 until every paired device can show them. It adds a roster field and a refusal path for one rollout,
@@ -588,7 +588,7 @@ the page's run-to-run noise.
   ways). A title written in capitals or lower case reads as people write it (`MR` and `mrs` as `Mr`
   and `Mrs`). Everything else becomes a custom field under the name the source app shows it by
   (`Passport number`, not `passportNumber`), a full name that says more than its parts included, and
-  identity document numbers become hidden ones. Per format:
+  identity document numbers become hidden ones. Per format, with the identities flag on:
 
   | Format | Identity records |
   | --- | --- |
@@ -604,6 +604,7 @@ the page's run-to-run noise.
   | Credential exchange | an item with a `person-name` or `address` credential; a passport, licence or identity document beside it as fields, its number hidden |
 
   Identity documents on their own (a passport item, a driving licence) stay notes in every format.
+  With the flag off, every importer makes notes as before.
 - **Duplicates.** An identity with the same full name, email, first street line and postal code as
   one already in the vault is held back for the person to confirm, as a card with the same number is
   ([encrypted-import.md](encrypted-import.md)).
@@ -665,11 +666,11 @@ designed it, not a gap to close.
 ## Phases
 
 0. **The guard.** Ships alone, in the next release.
-1. **The entry type**, behind a flag: data, schema, editor, detail, list row, search, filter, copy,
+1. **The entry type**, behind the flag: data, schema, editor, detail, list row, search, filter, copy,
    archive, import, export (CXF, KDBX), duplicates, and the help article (release gated).
 2. **Extension detection, fill and menu**, with the corpus and fixtures and the browser's address
    autofill switch.
 3. **Android.**
 4. **iOS text insertion.**
 
-Identities ship after phase 2, once the guard has been out for four weeks on every target.
+The flag flips after phase 2, once the guard has been out for four weeks on every target.

@@ -16,7 +16,7 @@ const entryModes: Record<VisibleEntryType, EntryMode> = {
 	"ssh-key": sshKeyMode,
 };
 
-/** Display order for the "Add new" menu. */
+/** Display order for the "Add new" menu. Identity is offered only with its flag on (useModeList). */
 export const modeList: EntryMode[] = [loginMode, cardMode, identityMode, noteMode, sshKeyMode];
 
 /** True for a type this build has a mode for. */

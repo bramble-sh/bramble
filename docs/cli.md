@@ -102,10 +102,8 @@ through its old name, `storage::ops`.
   `importKey("raw")`, `sign`/`verify` for HMAC, `deriveBits` for HKDF, `encrypt`/`decrypt` for
   AES-GCM; anything else throws `NotSupportedError`), `URL`, `URLSearchParams`, timers,
   `EventTarget`, `AbortController`, `WebSocket` and `fetch` (phase 3).
-- No `Intl`. Core uses it for display (dates, sizes, country names); the CLI formats those
-  itself. An import also reads a country's name with it: here a code or one of the names in core's
-  own table (`UK`, `United States of America`) becomes the code, and any other name is kept as
-  written, which the apps show and the extension resolves when it fills. `localeCompare` falls back to code-point order, which only affects sorting for display;
+- No `Intl`. Core uses it only for display (dates, sizes, country names); the CLI formats those
+  itself. `localeCompare` falls back to code-point order, which only affects sorting for display;
   the merge code folds tags without the locale.
 - Limits: a memory cap and a stack cap on the runtime. Later, the bundle is compiled to bytecode
   at build time so the context can run without the `Eval` built-in.

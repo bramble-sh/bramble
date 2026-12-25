@@ -584,10 +584,10 @@ describe("parseProtonPass identities", () => {
 	};
 
 	it("makes an identity, with extras and identity documents as custom fields", async () => {
-		const res = await parseProtonPass(
-			ppx({ vaults: { v1: { items: [identityItem] } } }),
-			testParserContext,
-		);
+		const res = await parseProtonPass(ppx({ vaults: { v1: { items: [identityItem] } } }), {
+			...testParserContext,
+			identities: true,
+		});
 		expect(res.imported[0]).toEqual({
 			type: "identity",
 			name: "Personal",
@@ -634,10 +634,10 @@ describe("parseProtonPass identities", () => {
 				},
 			},
 		};
-		const res = await parseProtonPass(
-			ppx({ vaults: { v1: { items: [item] } } }),
-			testParserContext,
-		);
+		const res = await parseProtonPass(ppx({ vaults: { v1: { items: [item] } } }), {
+			...testParserContext,
+			identities: true,
+		});
 		const entry = res.imported[0] as { customFields?: unknown; address?: unknown };
 		expect(entry.address).toEqual({ country: "GB" });
 		expect(entry.customFields).toEqual([
@@ -649,10 +649,9 @@ describe("parseProtonPass identities", () => {
 		]);
 	});
 
-	it("keeps the extra details of a kind it doesn't know, on a note", async () => {
-		const item = { ...identityItem, data: { ...identityItem.data, type: "membership" } };
+	it("still makes a note while identities are off, keeping the extra details", async () => {
 		const res = await parseProtonPass(
-			ppx({ vaults: { v1: { items: [item] } } }),
+			ppx({ vaults: { v1: { items: [identityItem] } } }),
 			testParserContext,
 		);
 		expect(res.imported[0]?.type).toBe("note");

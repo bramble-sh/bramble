@@ -75,6 +75,6 @@ export function parseOffThread(
 			crashed();
 		};
 		worker.onmessageerror = crashed;
-		worker.postMessage({ provider, raw });
+		worker.postMessage({ provider, raw, identities: context.identities });
 	});
 }

@@ -304,7 +304,7 @@ describe("parseOnePassword: identities", () => {
 	};
 
 	it("makes an identity, its other fields kept under their titles", () => {
-		const res = parseOnePassword(pux(items(identity)));
+		const res = parseOnePassword(pux(items(identity)), { identities: true });
 		expect(res.imported[0]).toEqual({
 			type: "identity",
 			name: "Personal",
@@ -362,7 +362,7 @@ describe("parseOnePassword: identities", () => {
 				],
 			},
 		};
-		const res = parseOnePassword(pux(items(added)));
+		const res = parseOnePassword(pux(items(added)), { identities: true });
 		expect(res.imported[0]).toMatchObject({
 			type: "identity",
 			person: { first: "George" },
@@ -402,7 +402,7 @@ describe("parseOnePassword: identities", () => {
 				],
 			},
 		};
-		expect(parseOnePassword(pux(items(several))).imported[0]).toMatchObject({
+		expect(parseOnePassword(pux(items(several)), { identities: true }).imported[0]).toMatchObject({
 			type: "identity",
 			address: { street: "1 Main St", city: "Toronto", country: "CA" },
 			customFields: [
@@ -435,8 +435,8 @@ describe("parseOnePassword: identities", () => {
 		]);
 	});
 
-	it("keeps an address on an item of any other kind as one line", () => {
-		const res = parseOnePassword(pux(items({ ...identity, categoryUuid: "105" })));
+	it("keeps the address on the note while identities are off", () => {
+		const res = parseOnePassword(pux(items(identity)));
 		expect(res.imported[0]?.type).toBe("note");
 		expect(res.imported[0]?.customFields).toContainEqual({
 			key: "address",

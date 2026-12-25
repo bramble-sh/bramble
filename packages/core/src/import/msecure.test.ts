@@ -353,7 +353,7 @@ describe("identities", () => {
 		"Téléphone mobile|4|+33 6 12 34 56 78,E-mail|5|ada@example.fr,E-mail 2|5|,Skype|1|,Site web|2|";
 
 	it("make the Identity template an identity, read by its field types", () => {
-		const res = parseMsecure(csv(ENGLISH));
+		const res = parseMsecure(csv(ENGLISH), { identities: true });
 		expect(res.imported[0]).toEqual({
 			type: "identity",
 			name: "Personal",
@@ -380,7 +380,7 @@ describe("identities", () => {
 	});
 
 	it("read the template the same way in another language", () => {
-		const res = parseMsecure(csv(FRENCH));
+		const res = parseMsecure(csv(FRENCH), { identities: true });
 		expect(res.imported[0]).toEqual({
 			type: "identity",
 			name: "Perso",
@@ -390,5 +390,9 @@ describe("identities", () => {
 			address: { street: "1 rue de Rivoli", city: "Paris", postalCode: "75001", country: "FR" },
 			birthday: "1990-08-15",
 		});
+	});
+
+	it("stay notes while identities are off", () => {
+		expect(parseMsecure(csv(ENGLISH)).imported[0]?.type).toBe("note");
 	});
 });

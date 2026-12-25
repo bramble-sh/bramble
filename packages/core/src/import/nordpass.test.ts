@@ -153,7 +153,7 @@ describe("custom fields", () => {
 			type,
 			custom_fields,
 		}));
-		const { imported } = parseNordPass(csv(rows));
+		const { imported } = parseNordPass(csv(rows), { identities: true });
 		expect(imported.map((e) => e.type)).toEqual(["login", "note", "card", "identity"]);
 		for (const e of imported) expect(e.customFields).toEqual([{ key: "A", value: "b" }]);
 	});
@@ -202,8 +202,9 @@ describe("cards", () => {
 });
 
 describe("personal info", () => {
-	it("becomes an identity", () => {
-		const entry = parseNordPass(csv([PERSON])).imported[0] as IdentityEntryData;
+	it("becomes an identity with identities on", () => {
+		const entry = parseNordPass(csv([PERSON]), { identities: true })
+			.imported[0] as IdentityEntryData;
 		expect(entry).toMatchObject({
 			type: "identity",
 			name: "Home",
@@ -222,17 +223,33 @@ describe("personal info", () => {
 		expect(entry.customFields).toBeUndefined();
 	});
 
+	it("becomes a note with every detail otherwise", () => {
+		const entry = first<NoteEntryData>(PERSON);
+		expect(entry).toMatchObject({ type: "note", name: "Home", notes: "a note" });
+		expect(entry.customFields).toEqual([
+			{ key: "Postcode", value: "M5V 2T6" },
+			{ key: "Full name", value: "Ama Owusu" },
+			{ key: "Phone", value: "+1 416 555 0100" },
+			{ key: "Email", value: "ama.owusu@example.com" },
+			{ key: "Address 1", value: "1 Main Street" },
+			{ key: "Address 2", value: "Unit 2" },
+			{ key: "City", value: "Toronto" },
+			{ key: "Country", value: "Canada" },
+			{ key: "State", value: "Ontario" },
+		]);
+	});
+
 	it("keeps what an identity has no place for, a secret masked", () => {
 		const row = { ...PERSON, pin: "4321", Shared_Folder: "Family" };
 		const file = csv([row], `${HEADER},Shared_Folder`);
-		expect(parseNordPass(file).imported[0]?.customFields).toEqual([
+		expect(parseNordPass(file, { identities: true }).imported[0]?.customFields).toEqual([
 			{ key: "PIN", value: "4321", hidden: true },
 			{ key: "Shared_Folder", value: "Family" },
 		]);
 	});
 
 	it("falls back to the person's name", () => {
-		const { imported } = parseNordPass(csv([{ ...PERSON, name: "" }]));
+		const { imported } = parseNordPass(csv([{ ...PERSON, name: "" }]), { identities: true });
 		expect(imported[0]?.name).toBe("Ama Owusu");
 	});
 });
@@ -266,7 +283,7 @@ describe("rows with no type, or one it doesn't know", () => {
 			{ name: "Person", full_name: "Ama Owusu" },
 			{ name: "Note", note: "body" },
 		];
-		const result = parseNordPass(csv(rows, header));
+		const result = parseNordPass(csv(rows, header), { identities: true });
 		// The row with only a name is a folder's.
 		expect(result.imported.map((e) => e.type)).toEqual(["login", "card", "identity", "note"]);
 		expect(result.skipped).toBe(0);

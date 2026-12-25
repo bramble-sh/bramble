@@ -298,7 +298,7 @@ describe("the XML and .kdbx paths agree byte for byte", () => {
 });
 
 describe("a passkey on an entry of contact details", () => {
-	it("keeps the entry a login, so the passkey has a home", async () => {
+	it("keeps the entry a login, so the passkey has a home, with identities on", async () => {
 		const fields = attrs({ UserName: undefined, "First name": "Ada", "Last name": "Lovelace" });
 		const result = await kdbxEntriesToResult(
 			{
@@ -313,7 +313,7 @@ describe("a passkey on an entry of contact details", () => {
 				],
 				attachments: [],
 			},
-			{ passkeyImportPkcs8: converter() },
+			{ passkeyImportPkcs8: converter(), identities: true },
 		);
 		expect(result.imported[0]).toMatchObject({
 			type: "login",

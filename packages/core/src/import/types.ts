@@ -80,6 +80,8 @@ export interface PlacedAttachment extends Omit<ImportAttachment, "entry"> {
 /** Narrow async services available to importers; ordinary parsers ignore this context. */
 export interface ImportParserContext {
 	passkeyImportPkcs8(pkcs8StandardB64: string): Promise<PasskeyImportResult>;
+	/** Identity records become identities (the identityEntries flag); otherwise notes, as before. */
+	identities?: boolean;
 }
 
 /** String for text formats, bytes for containers. Crypto-backed parsers may be asynchronous. */

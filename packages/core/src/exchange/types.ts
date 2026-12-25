@@ -103,7 +103,7 @@ const customFieldsSchema = z.looseObject({
 	fields: z.array(cxfEditableFieldSchema).optional(),
 });
 
-// An identity: from-cxf.ts reads these field by field, to-cxf.ts writes them.
+// An identity: from-cxf.ts reads these field by field (with the identities flag), to-cxf.ts writes them.
 const personNameSchema = z.looseObject({
 	type: z.literal("person-name"),
 	title: cxfEditableFieldSchema.optional(),

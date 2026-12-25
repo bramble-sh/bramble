@@ -17,7 +17,7 @@ import {
 	summarize,
 	toCustomFields,
 } from "./shared";
-import type { ImportResult } from "./types";
+import type { ImportParserContext, ImportResult } from "./types";
 
 // 0/1 in every export seen; booleans tolerated.
 const flag = z.union([z.number(), z.boolean()]).nullish();
@@ -325,7 +325,10 @@ function folderPaths(folders: Folders): (uuid: string) => string[] {
 const seconds = (s: number | null | undefined): number | undefined => (s ? s * 1000 : undefined);
 
 /** Parse an Enpass .json export into Bramble entries. Throws on non-Enpass input. */
-export function parseEnpass(raw: string | Uint8Array): ImportResult {
+export function parseEnpass(
+	raw: string | Uint8Array,
+	context: Pick<ImportParserContext, "identities"> = {},
+): ImportResult {
 	let json: unknown;
 	try {
 		json = JSON.parse(asText(raw));
@@ -362,7 +365,7 @@ export function parseEnpass(raw: string | Uint8Array): ImportResult {
 		const template = item.template_type ?? "";
 		if (template.startsWith("creditcard.")) {
 			imported.push(toCard(fields, base));
-		} else if (template === "identity.default") {
+		} else if (template === "identity.default" && context.identities) {
 			imported.push(toIdentityEntry(item, base));
 		} else if (
 			template.startsWith("login.") ||

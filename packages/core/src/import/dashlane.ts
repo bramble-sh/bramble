@@ -17,7 +17,7 @@ import {
 	toCustomFields,
 	unzipCapped,
 } from "./shared";
-import type { ImportResult } from "./types";
+import type { ImportParserContext, ImportResult } from "./types";
 
 type Kind = "credentials" | "securenotes" | "payments" | "ids" | "personalInfo";
 
@@ -84,6 +84,7 @@ const ID_NAMES: Record<string, string> = {
 const PERSONAL_NAMES: Record<string, string> = {
 	email: "Email",
 	number: "Phone",
+	address: "Address",
 	website: "Website",
 	company: "Company",
 };
@@ -211,10 +212,15 @@ function toEntry(kind: Kind, r: Row, tags: string[] | undefined): EntryData {
 			};
 		}
 		case "personalInfo": {
-			// A detail no identity could take (see personalIdentities): its own note.
+			// One row per detail (a name, an email, an address), each its own note.
 			const type = r.get("type");
-			const name = r.get("item_name").trim() || PERSONAL_NAMES[type] || type;
-			const used = ["type", "item_name", "note", "category"];
+			const person = ["first_name", "middle_name", "last_name"].map((c) => r.get(c).trim());
+			const name =
+				type === "name"
+					? person.filter(Boolean).join(" ")
+					: r.get("item_name").trim() || PERSONAL_NAMES[type] || type;
+			const used =
+				type === "name" ? ["type", "note", "category"] : ["type", "item_name", "note", "category"];
 			return { type: "note", name, notes, customFields: toCustomFields(r.rest(used)), tags };
 		}
 	}
@@ -353,7 +359,11 @@ function personalIdentities(rows: readonly Row[], warnings: string[]): EntryData
 	return out;
 }
 
-function fromSheets(sheets: readonly Sheet[], warnings: string[]): ImportResult {
+function fromSheets(
+	sheets: readonly Sheet[],
+	warnings: string[],
+	identities: boolean,
+): ImportResult {
 	const imported: EntryData[] = [];
 	let skipped = 0;
 	let categorised = 0;
@@ -366,7 +376,7 @@ function fromSheets(sheets: readonly Sheet[], warnings: string[]): ImportResult 
 					continue;
 				}
 				const r = rowOf(sheet, row);
-				if (kind === "personalInfo") {
+				if (kind === "personalInfo" && identities) {
 					personal.push(r);
 					continue;
 				}
@@ -389,7 +399,11 @@ function isZip(raw: string | Uint8Array): raw is Uint8Array {
 }
 
 /** Parse a Dashlane CSV export: the .zip, or any one CSV from it. */
-export function parseDashlane(raw: string | Uint8Array): ImportResult {
+export function parseDashlane(
+	raw: string | Uint8Array,
+	context: Pick<ImportParserContext, "identities"> = {},
+): ImportResult {
+	const identities = context.identities === true;
 	const warnings: string[] = [];
 
 	if (!isZip(raw)) {
@@ -399,7 +413,7 @@ export function parseDashlane(raw: string | Uint8Array): ImportResult {
 			throw new Error(FORMAT_ERROR);
 		}
 		warnings.push(LONE_CSV);
-		return fromSheets([{ ...sheet, kind: sheet.kind }], warnings);
+		return fromSheets([{ ...sheet, kind: sheet.kind }], warnings, identities);
 	}
 
 	const sheets: Sheet[] = [];
@@ -412,5 +426,5 @@ export function parseDashlane(raw: string | Uint8Array): ImportResult {
 		else warnings.push(`${base} isn't a Dashlane file Bramble knows, so it wasn't imported.`);
 	}
 	if (sheets.length === 0) throw new Error(FORMAT_ERROR);
-	return fromSheets(sheets, warnings);
+	return fromSheets(sheets, warnings, identities);
 }

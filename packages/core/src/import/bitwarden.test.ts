@@ -41,7 +41,7 @@ function validPasskey(over: Record<string, unknown> = {}) {
 }
 
 describe("parseBitwarden", () => {
-	it("maps each item type", async () => {
+	it("maps each item type and folds identities into notes", async () => {
 		const { context } = importContext();
 		const res = await parseBitwarden(
 			json({
@@ -88,7 +88,7 @@ describe("parseBitwarden", () => {
 			context,
 		);
 
-		expect(res.byType).toEqual({ login: 1, card: 1, note: 1, "ssh-key": 1, identity: 1 });
+		expect(res.byType).toEqual({ login: 1, card: 1, note: 2, "ssh-key": 1 });
 
 		expect(res.imported[0]).toMatchObject({
 			type: "login",
@@ -111,8 +111,9 @@ describe("parseBitwarden", () => {
 			expYear: "2027",
 		});
 		expect(res.imported[3]).toMatchObject({ type: "ssh-key", keyType: "ed25519" });
-		// The empty ssn is dropped.
-		expect(res.imported[4]).toEqual({ type: "identity", name: "Me", person: { first: "Jane" } });
+		// identity folded: empty ssn dropped, firstName kept.
+		expect(res.imported[4]).toMatchObject({ type: "note", name: "Me" });
+		expect(res.imported[4]?.customFields).toEqual([{ key: "firstName", value: "Jane" }]);
 	});
 
 	it("maps per-URI match detection onto the entry's subdomainMatch", async () => {
@@ -675,7 +676,7 @@ describe("parseBitwarden: identities", () => {
 
 	it("makes an identity, keeping what it doesn't map and hiding document numbers", async () => {
 		const { context } = importContext();
-		const res = await parseBitwarden(json({ items: [item] }), context);
+		const res = await parseBitwarden(json({ items: [item] }), { ...context, identities: true });
 		expect(res.imported[0]).toEqual({
 			type: "identity",
 			name: "Personal",
@@ -699,5 +700,11 @@ describe("parseBitwarden: identities", () => {
 				{ key: "Loyalty", value: "123" },
 			],
 		});
+	});
+
+	it("still makes a note while identities are off", async () => {
+		const { context } = importContext();
+		const res = await parseBitwarden(json({ items: [item] }), context);
+		expect(res.imported[0]?.type).toBe("note");
 	});
 });
