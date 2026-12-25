@@ -137,6 +137,49 @@ describe("commit: save a new login (corner prompt, unlocked)", () => {
 	});
 });
 
+describe("commit: a new login keeps the address it was captured on", () => {
+	const at = (origin: string) => {
+		const url = `${origin}/login`;
+		return { origin, url, frameId: 0, tab: { id: 5, windowId: 1, url } };
+	};
+	const capture = async (bg: BackgroundHarness, origin: string, password: string) =>
+		(
+			await bg.send(
+				{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "admin", password } },
+				at(origin),
+			)
+		).resp.data;
+	async function saveOn(origin: string) {
+		const bg = await unlocked();
+		const { promptId } = await capture(bg, origin, "secret");
+		await bg.send(
+			{ type: "CORNER_PROMPT_RESPONSE", payload: { promptId, action: "save" } },
+			at(origin),
+		);
+		const sealed = bg.state.offscreenCalls.filter((m) => m.type === "CRYPTO_ENCRYPT");
+		expect(sealed).toHaveLength(1);
+		return { bg, login: JSON.parse(sealed[0]!.payload.plaintextJson) };
+	}
+
+	it.each([
+		["http://localhost:3000", "exact"],
+		["http://192.168.1.10:8080", "exact"],
+		["https://nas.test:5001", "exact"],
+		["http://router.test", undefined],
+		["https://newsite.com", undefined],
+	])("%s", async (origin, mode) => {
+		const { login } = await saveOn(origin);
+		expect(login.urls).toEqual([origin]);
+		expect(login.subdomainMatch).toBe(mode);
+	});
+
+	it("so another service on the host is a login of its own, not an update", async () => {
+		const { bg } = await saveOn("http://localhost:3000");
+		expect((await capture(bg, "http://localhost:4000", "other")).kind).toBe("save-login");
+		expect((await capture(bg, "http://localhost:3000", "rotated")).kind).toBe("update-login");
+	});
+});
+
 // The vault fetches the icon the next time it is open; the background only adds it to the list.
 describe("commit: a login saved from a page waits for its icon", () => {
 	afterEach(() => meta.clear());
@@ -568,6 +611,7 @@ describe("commit: CORNER_FLUSH_HANDOFF after unlock", () => {
 						promptId: "p1",
 						etld1: "newsite.com",
 						hostname: "newsite.com",
+						origin: "https://newsite.com",
 						username: "bob",
 						password: "secret",
 						capturedAt: 0,
@@ -606,6 +650,7 @@ describe("commit: CORNER_FLUSH_HANDOFF after unlock", () => {
 						promptId: "p1",
 						etld1: "newsite.com",
 						hostname: "newsite.com",
+						origin: "https://newsite.com",
 						username: "bob",
 						password: "secret",
 						capturedAt: 0,
@@ -853,6 +898,7 @@ describe("commit: two logins on one site, no username in the capture", () => {
 					promptId: "p1",
 					etld1: "proton.me",
 					hostname: "account.proton.me",
+					origin: "https://account.proton.me",
 					username: "",
 					password: "new-family-pw",
 					capturedAt: 0,
