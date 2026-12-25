@@ -140,3 +140,76 @@ describe("loginMode new form seeded from a page", () => {
 		expect(loginMode.emptyForm({ defaultUrl: "" }).name).toBe("");
 	});
 });
+
+describe("loginMode urlMatches round-trip", () => {
+	it("preserves explicit urlMatches and omits default rows", () => {
+		const entry: LoginEntryData = {
+			...base,
+			urls: ["https://a.example", "https://b.example/login", "https://c.example"],
+			urlMatches: {
+				"https://b.example/login": "exact",
+				"https://c.example": "never",
+			},
+		};
+		const form = loginMode.toForm(entry);
+		expect(form.urls).toEqual([
+			{ value: "https://a.example" },
+			{ value: "https://b.example/login", match: "exact" },
+			{ value: "https://c.example", match: "never" },
+		]);
+		const out = loginMode.toEntry(form) as LoginEntryData;
+		expect(out.urls).toEqual(["https://a.example", "https://b.example/login", "https://c.example"]);
+		expect(out.urlMatches).toEqual({
+			"https://b.example/login": "exact",
+			"https://c.example": "never",
+		});
+	});
+
+	it("prunes stale urlMatches when a URL is removed, edited, or blanked", () => {
+		const entry: LoginEntryData = {
+			...base,
+			urls: ["https://a.example", "https://b.example"],
+			urlMatches: {
+				"https://a.example": "host",
+				"https://b.example": "exact",
+			},
+		};
+		const form = loginMode.toForm(entry);
+		form.urls = [{ value: "  https://renamed.example  ", match: "host" }, { value: "   " }];
+		const out = loginMode.toEntry(form) as LoginEntryData;
+		expect(out.urls).toEqual(["https://renamed.example"]);
+		expect(out.urlMatches).toEqual({ "https://renamed.example": "host" });
+	});
+
+	it("omits urlMatches when every URL uses Default", () => {
+		const form = loginMode.toForm({
+			...base,
+			urls: ["https://a.example"],
+			urlMatches: { "https://a.example": "host" },
+		});
+		form.urls[0].match = undefined;
+		expect((loginMode.toEntry(form) as LoginEntryData).urlMatches).toBeUndefined();
+	});
+
+	it("ignores prototype keys on urlMatches in toForm", () => {
+		const form = loginMode.toForm({
+			...base,
+			urls: ["toString", "constructor"],
+			urlMatches: { "https://other.example": "host" },
+		});
+		expect(form.urls).toEqual([{ value: "toString" }, { value: "constructor" }]);
+	});
+
+	it("preserves legacy subdomainMatch and clears it when reset to etld1", () => {
+		const legacyForm = loginMode.toForm({ ...base, subdomainMatch: "exact" });
+		expect(legacyForm.subdomainMatch).toBe("exact");
+		expect((loginMode.toEntry(legacyForm) as LoginEntryData).subdomainMatch).toBe("exact");
+
+		legacyForm.subdomainMatch = "etld1";
+		expect((loginMode.toEntry(legacyForm) as LoginEntryData).subdomainMatch).toBeUndefined();
+
+		const freshForm = loginMode.toForm(base);
+		expect(freshForm.subdomainMatch).toBeUndefined();
+		expect((loginMode.toEntry(freshForm) as LoginEntryData).subdomainMatch).toBeUndefined();
+	});
+});

@@ -19,11 +19,20 @@ import {
 	Loader2,
 	Lock,
 	Plus,
+	SlidersHorizontal,
 	Tag,
 	User,
 	X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+	type ComponentProps,
+	type KeyboardEvent,
+	type ReactNode,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { useFieldArray, useFormContext } from "react-hook-form";
 import type { SubdomainMatchMode } from "../../adapters/autofill";
 import { aliasErrorMessage, aliasSiteOf } from "../../aliases";
@@ -47,6 +56,12 @@ import { classifyScannedQr, parseTotp, type QrScanFailure, totpAt } from "../../
 import { launchableUrl } from "../../util/url";
 import { isReservedRpId } from "../../vault/reserved-rp";
 import { acceptedRisks, openRisks } from "../../vault/risk-acceptance";
+import {
+	pruneUrlMatches,
+	type RegexRejectionReason,
+	type UriMatchType,
+	validateRegex,
+} from "../../vault/uri-match";
 import { OpenWebsiteLink } from "../components/OpenWebsiteLink";
 import { PasswordGeneratorModal } from "../components/PasswordGeneratorModal";
 import { TotpLine } from "../components/TotpCode";
@@ -56,6 +71,7 @@ import { Button } from "../components/ui/button";
 import { ClickToCopy } from "../components/ui/click-to-copy";
 import { FieldAction } from "../components/ui/field-action";
 import { FormSectionAdd, FormSectionHeading } from "../components/ui/form-section";
+import { useMenuPlacement } from "../components/ui/menu-placement";
 import { NotesField } from "../components/ui/notes-field";
 import { PasswordStrengthMeter } from "../components/ui/password-strength-meter";
 import { SelectField } from "../components/ui/select-field";
@@ -76,8 +92,8 @@ import type { EntryDetailBodyProps, EntryFieldsProps, EntryMode, PasswordReport 
 /** The login form's value shape. (Custom fields are host-owned and shared across modes, so not listed here.) */
 interface LoginFormValues {
 	name: string;
-	/** Wrapped as `{ value }[]` so useFieldArray has stable per-row identity; `toEntry` collapses back to `string[]`. */
-	urls: { value: string }[];
+	/** Wrapped so useFieldArray has stable per-row identity; `toEntry` collapses back to `urls` + `urlMatches`. */
+	urls: { value: string; match?: UriMatchType }[];
 	username: string;
 	password: string;
 	/** Authenticator key: an `otpauth://` URI or bare base32 setup key, stored verbatim. Empty string means no 2FA. */
@@ -85,10 +101,272 @@ interface LoginFormValues {
 	notes: string;
 	autofillEnabled: boolean;
 	autoSubmit: boolean;
-	subdomainMatch: SubdomainMatchMode;
+	subdomainMatch?: SubdomainMatchMode;
 	/** Hosted passkeys; carried through the form (not edited here, only removed) so a
 	 * save never drops them. Minted by the provider, not added from this form. */
 	passkeys: PasskeyCredential[];
+}
+
+const MATCH_LABELS: Record<UriMatchType, ReturnType<typeof msg>> = {
+	baseDomain: msg`Base domain`,
+	host: msg`Host`,
+	exact: msg`Exact`,
+	never: msg`Never`,
+	startsWith: msg`Starts with`,
+	regex: msg`Regular expression`,
+};
+
+function isAdvancedMatch(match: UriMatchType | undefined): boolean {
+	return match === "startsWith" || match === "regex";
+}
+
+function isExtensionOnlyMatch(match: UriMatchType | undefined): boolean {
+	return match === "exact" || match === "startsWith" || match === "regex";
+}
+
+function readUrlMatch(
+	urlMatches: Readonly<Record<string, UriMatchType>> | undefined,
+	url: string,
+): UriMatchType | undefined {
+	if (!urlMatches || typeof urlMatches !== "object" || !Object.hasOwn(urlMatches, url)) {
+		return undefined;
+	}
+	const stored: unknown = urlMatches[url];
+	return typeof stored === "string" && Object.hasOwn(MATCH_LABELS, stored)
+		? (stored as UriMatchType)
+		: undefined;
+}
+
+function regexErrorMessage(reason: RegexRejectionReason): string {
+	switch (reason) {
+		case "empty":
+			return i18n._(msg`Enter a regular expression.`);
+		case "syntax":
+			return i18n._(msg`Invalid regular expression.`);
+		case "nested-quantifier":
+			return i18n._(msg`Pattern is too complex (nested quantifier).`);
+		case "repeated-alternation":
+			return i18n._(msg`Pattern is too complex (repeated alternation).`);
+	}
+}
+
+function LoginUrlRow({
+	urlValue,
+	match,
+	urlError,
+	currentSite,
+	inputProps,
+	onFillCurrentSite,
+	onMatchChange,
+	onRemove,
+}: {
+	urlValue: string | undefined;
+	match: UriMatchType | undefined;
+	urlError: string | undefined;
+	currentSite: string | null;
+	inputProps: Omit<ComponentProps<typeof TextField>, "label" | "type" | "autoComplete" | "error">;
+	onFillCurrentSite: (site: string) => void;
+	onMatchChange: (next: UriMatchType | undefined) => void;
+	onRemove: () => void;
+}) {
+	const { t } = useLingui();
+	const [open, setOpen] = useState(false);
+	const rowRef = useRef<HTMLDivElement>(null);
+	const panelRef = useRef<HTMLDivElement>(null);
+	const side = useMenuPlacement(open, rowRef, panelRef);
+
+	const primaryOptions: { value: UriMatchType | undefined; label: string }[] = [
+		{ value: undefined, label: t`Default` },
+		{ value: "baseDomain", label: t`Base domain` },
+		{ value: "host", label: t`Host` },
+		{ value: "exact", label: t`Exact` },
+		{ value: "never", label: t`Never` },
+	];
+	const advancedOptions: { value: UriMatchType; label: string }[] = [
+		{ value: "startsWith", label: t`Starts with` },
+		{ value: "regex", label: t`Regular expression` },
+	];
+
+	const currentLabel = match ? i18n._(MATCH_LABELS[match]) : t`Default`;
+
+	useEffect(() => {
+		if (!open) return;
+		const onPointer = (e: MouseEvent) => {
+			if (rowRef.current && !rowRef.current.contains(e.target as Node)) setOpen(false);
+		};
+		document.addEventListener("mousedown", onPointer);
+		return () => {
+			document.removeEventListener("mousedown", onPointer);
+		};
+	}, [open]);
+
+	const close = (restoreFocus = false) => {
+		setOpen(false);
+		if (restoreFocus) {
+			rowRef.current?.querySelector<HTMLButtonElement>('[aria-haspopup="listbox"]')?.focus();
+		}
+	};
+
+	const focusOption = (edge: "first" | "last" | "current") => {
+		const options = panelRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]');
+		if (!options || options.length === 0) return;
+		if (edge === "first") {
+			options[0]?.focus();
+			return;
+		}
+		if (edge === "last") {
+			options[options.length - 1]?.focus();
+			return;
+		}
+		const selected = panelRef.current?.querySelector<HTMLButtonElement>(
+			'[role="option"][aria-selected="true"]',
+		);
+		(selected ?? options[0])?.focus();
+	};
+
+	const onTriggerKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+		if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+			e.preventDefault();
+			setOpen(true);
+			const edge = e.key === "ArrowUp" ? "last" : "current";
+			requestAnimationFrame(() => focusOption(edge));
+		} else if (e.key === "Escape" && open) {
+			e.preventDefault();
+			close(true);
+		}
+	};
+
+	const onListKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+		if (e.key === "Escape") {
+			e.preventDefault();
+			close(true);
+			return;
+		}
+		const options = panelRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]');
+		if (!options || options.length === 0) return;
+		const list = Array.from(options);
+		const currentIndex = list.indexOf(document.activeElement as HTMLButtonElement);
+		if (e.key === "ArrowDown") {
+			e.preventDefault();
+			list[(currentIndex + 1) % list.length]?.focus();
+		} else if (e.key === "ArrowUp") {
+			e.preventDefault();
+			list[(currentIndex - 1 + list.length) % list.length]?.focus();
+		} else if (e.key === "Home") {
+			e.preventDefault();
+			list[0]?.focus();
+		} else if (e.key === "End") {
+			e.preventDefault();
+			list[list.length - 1]?.focus();
+		}
+	};
+
+	const renderOption = (opt: { value: UriMatchType | undefined; label: string }) => {
+		const selected = opt.value === match;
+		return (
+			<button
+				key={opt.value ?? "default"}
+				type="button"
+				role="option"
+				aria-selected={selected}
+				onClick={() => {
+					onMatchChange(opt.value);
+					close(true);
+				}}
+				className="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-start transition-colors rounded-lg hover:bg-muted focus-visible:-outline-offset-2"
+			>
+				<span className="truncate">{opt.label}</span>
+				{selected && <Check className="ms-auto w-4 h-4 text-foreground shrink-0" aria-hidden />}
+			</button>
+		);
+	};
+
+	return (
+		<div ref={rowRef} className="relative">
+			<div className="flex items-start gap-1.5">
+				<div className="flex-1 min-w-0">
+					<TextField
+						label={t`Website URL`}
+						type={isAdvancedMatch(match) ? "text" : "url"}
+						autoComplete="off"
+						error={urlError}
+						startAdornment={<Globe className="w-4 h-4" />}
+						endAdornment={
+							<>
+								{currentSite && !urlValue?.trim() && (
+									<FieldAction
+										onClick={() => onFillCurrentSite(currentSite)}
+										aria-label={t`Use current site`}
+										title={t`Use ${currentSite}`}
+									>
+										<Plus className="w-4 h-4" />
+									</FieldAction>
+								)}
+								<FieldAction
+									aria-label={t`Match detection`}
+									title={match ? `${t`Match detection`}: ${currentLabel}` : t`Match detection`}
+									aria-haspopup="listbox"
+									aria-expanded={open}
+									onClick={() => setOpen((o) => !o)}
+									onKeyDown={onTriggerKeyDown}
+									className={
+										!match && !open ? "text-muted-foreground hover:text-foreground" : undefined
+									}
+								>
+									<SlidersHorizontal className="w-4 h-4" />
+								</FieldAction>
+							</>
+						}
+						{...inputProps}
+					/>
+				</div>
+				<Button
+					variant="ghost"
+					size="none"
+					onClick={onRemove}
+					className="shrink-0 p-1.5 mt-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+					aria-label={t`Remove URL`}
+				>
+					<X className="w-4 h-4" />
+				</Button>
+			</div>
+			{isExtensionOnlyMatch(match) && (
+				<p className="text-xs text-warning mt-1 pe-8">
+					<Trans>
+						Only matches in the browser extension. Native apps will not suggest this URL.
+					</Trans>
+				</p>
+			)}
+			{open && (
+				<div
+					ref={panelRef}
+					role="listbox"
+					aria-label={t`Match detection`}
+					onKeyDown={onListKeyDown}
+					className={cn(
+						"absolute inset-e-8 w-60 max-w-[calc(100%-2rem)] rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50",
+						side,
+					)}
+				>
+					<div
+						role="presentation"
+						className="px-3 pt-1.5 pb-1 text-[0.7rem] font-semibold uppercase tracking-wide text-muted-foreground"
+					>
+						{t`Match detection`}
+					</div>
+					{primaryOptions.map(renderOption)}
+					<div aria-hidden className="mx-2 my-1 h-px bg-border" />
+					<div
+						role="presentation"
+						className="px-3 pt-1 pb-0.5 text-[0.7rem] font-semibold uppercase tracking-wide text-muted-foreground"
+					>
+						{t`Advanced options`}
+					</div>
+					{advancedOptions.map(renderOption)}
+				</div>
+			)}
+		</div>
+	);
 }
 
 /** Alias-generation state. Unlike the password generator this can fail, and the reason is the
@@ -102,8 +380,17 @@ type TotpScanState =
 	| { kind: "failed"; failure: QrScanFailure; vendor?: string };
 
 function LoginFields({ initialBreach }: EntryFieldsProps) {
-	const { register, control, watch, setValue, getValues, setFocus } =
-		useFormContext<LoginFormValues>();
+	const {
+		register,
+		control,
+		watch,
+		setValue,
+		getValues,
+		setFocus,
+		trigger,
+		clearErrors,
+		formState: { errors },
+	} = useFormContext<LoginFormValues>();
 	const { shell } = usePlatform();
 	const { prefs } = usePrefs();
 	const { t } = useLingui();
@@ -140,6 +427,7 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 	const [showTotp, setShowTotp] = useRevealState(false);
 	// Password at mount, so the cached breach flag only applies while the user hasn't edited it.
 	const [initialPassword] = useState(() => getValues("password"));
+	const [hasLegacySubdomainMatch] = useState(() => getValues("subdomainMatch") !== undefined);
 
 	const passkeys = watch("passkeys") ?? [];
 	const removePasskey = (credentialId: string) =>
@@ -235,41 +523,38 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 				/>
 
 				{urlFields.length > 0 ? (
-					<div className="space-y-2">
-						{urlFields.map((field, index) => (
-							<div key={field.id} className="flex gap-1 items-center">
-								<div className="flex-1">
-									<TextField
-										label={t`Website URL`}
-										type="url"
-										autoComplete="off"
-										startAdornment={<Globe className="w-4 h-4" />}
-										endAdornment={
-											// Empty rows only, so it never replaces a URL the user typed.
-											currentSite && !urlValues?.[index]?.value?.trim() ? (
-												<FieldAction
-													onClick={() => fillCurrentSite(index, currentSite)}
-													aria-label={t`Use current site`}
-													title={t`Use ${currentSite}`}
-												>
-													<Plus className="w-4 h-4" />
-												</FieldAction>
-											) : undefined
+					<div className="space-y-3">
+						{urlFields.map((field, index) => {
+							const row = urlValues?.[index];
+							const match = row?.match;
+							const urlError = errors.urls?.[index]?.value?.message;
+							return (
+								<LoginUrlRow
+									key={field.id}
+									urlValue={row?.value}
+									match={match}
+									urlError={urlError}
+									currentSite={currentSite}
+									inputProps={register(`urls.${index}.value`, {
+										validate: (value) => {
+											if (getValues(`urls.${index}.match`) !== "regex") return true;
+											const reason = validateRegex((value ?? "").trim());
+											return reason ? regexErrorMessage(reason) : true;
+										},
+									})}
+									onFillCurrentSite={(site) => fillCurrentSite(index, site)}
+									onMatchChange={(next) => {
+										setValue(`urls.${index}.match`, next, { shouldDirty: true });
+										if (next === "regex") {
+											void trigger(`urls.${index}.value`);
+										} else {
+											clearErrors(`urls.${index}.value`);
 										}
-										{...register(`urls.${index}.value`)}
-									/>
-								</div>
-								<Button
-									variant="ghost"
-									size="none"
-									onClick={() => removeUrl(index)}
-									className="shrink-0 p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-									aria-label={t`Remove URL`}
-								>
-									<X className="w-4 h-4" />
-								</Button>
-							</div>
-						))}
+									}}
+									onRemove={() => removeUrl(index)}
+								/>
+							);
+						})}
 					</div>
 				) : (
 					<p className="text-xs text-muted-foreground">
@@ -452,16 +737,18 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 					checked={watch("autoSubmit")}
 					onChange={(v) => setValue("autoSubmit", v, { shouldDirty: true })}
 				/>
-				<div>
-					<SelectField label={t`Subdomain match`} {...register("subdomainMatch")}>
-						<option value="etld1">{t`eTLD+1 (default, matches all subdomains)`}</option>
-						<option value="exact">{t`Exact hostname (and port, if the URL has one)`}</option>
-						<option value="subdomain">{t`This domain and its subdomains`}</option>
-					</SelectField>
-					<p className="text-xs text-muted-foreground mt-1.5">
-						<Trans>Controls which URLs this entry will offer credentials for.</Trans>
-					</p>
-				</div>
+				{hasLegacySubdomainMatch && (
+					<div>
+						<SelectField label={t`Subdomain match`} {...register("subdomainMatch")}>
+							<option value="etld1">{t`eTLD+1 (default, matches all subdomains)`}</option>
+							<option value="exact">{t`Exact hostname (and port, if the URL has one)`}</option>
+							<option value="subdomain">{t`This domain and its subdomains`}</option>
+						</SelectField>
+						<p className="text-xs text-muted-foreground mt-1.5">
+							<Trans>Controls which URLs this entry will offer credentials for.</Trans>
+						</p>
+					</div>
+				)}
 			</AdvancedDisclosure>
 		</>
 	);
@@ -788,6 +1075,7 @@ function LoginDetail({ entry, copied, copy, passwordReport: report }: EntryDetai
 						// Key combines URL with position so intentional duplicates (e.g. http vs https) don't collide.
 						const copyName = login.urls.length === 1 ? "website" : `website-${i}`;
 						const href = launchableUrl(url);
+						const match = readUrlMatch(login.urlMatches, url);
 						return (
 							<DetailField.Item
 								// biome-ignore lint/suspicious/noArrayIndexKey: index needed to disambiguate accidentally-duplicate URLs
@@ -799,11 +1087,16 @@ function LoginDetail({ entry, copied, copy, passwordReport: report }: EntryDetai
 								extraAction={href && <OpenWebsiteLink href={href} entryId={entry.id} />}
 								singleLine
 							>
-								<div className="flex items-center gap-2 text-sm">
+								<div className="flex items-center gap-2 text-sm min-w-0">
 									<Globe className="w-4 h-4 text-muted-foreground shrink-0" />
 									<span className="truncate whitespace-nowrap" title={url}>
 										{url}
 									</span>
+									{match && MATCH_LABELS[match] && (
+										<span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded bg-muted text-2xs text-muted-foreground">
+											{i18n._(MATCH_LABELS[match])}
+										</span>
+									)}
 								</div>
 							</DetailField.Item>
 						);
@@ -923,7 +1216,7 @@ export const loginMode: EntryMode = {
 		customFields: [],
 		autofillEnabled: true,
 		autoSubmit: false,
-		subdomainMatch: "etld1",
+		subdomainMatch: undefined,
 		passkeys: [],
 	}),
 
@@ -931,14 +1224,17 @@ export const loginMode: EntryMode = {
 		const login = entry as LoginEntryData;
 		return {
 			name: login.name,
-			urls: login.urls.map((value) => ({ value })),
+			urls: login.urls.map((value) => {
+				const match = readUrlMatch(login.urlMatches, value);
+				return match ? { value, match } : { value };
+			}),
 			username: login.username,
 			password: login.password,
 			totp: login.totp ?? "",
 			notes: login.notes ?? "",
 			autofillEnabled: login.autofillEnabled !== false,
 			autoSubmit: login.autoSubmit === true,
-			subdomainMatch: login.subdomainMatch ?? "etld1",
+			subdomainMatch: login.subdomainMatch,
 			passkeys: login.passkeys ?? [],
 		};
 	},
@@ -946,11 +1242,19 @@ export const loginMode: EntryMode = {
 	toEntry: (values) => {
 		const v = values as LoginFormValues;
 		// Drop blank rows so an empty input doesn't pollute the persisted list or knownHostnames.
-		const urls = v.urls.map((u) => u.value.trim()).filter((u) => u.length > 0);
+		const urls: string[] = [];
+		const rawMatches = Object.create(null) as Record<string, UriMatchType>;
+		for (const row of v.urls) {
+			const url = row.value.trim();
+			if (url.length === 0) continue;
+			urls.push(url);
+			if (row.match) rawMatches[url] = row.match;
+		}
 		return {
 			type: "login",
 			name: v.name,
 			urls,
+			urlMatches: pruneUrlMatches(rawMatches, urls),
 			username: v.username,
 			password: v.password,
 			totp: v.totp.trim() || undefined,
@@ -958,7 +1262,8 @@ export const loginMode: EntryMode = {
 			// Persist only overrides that differ from defaults, keeping the encrypted payload minimal.
 			autofillEnabled: v.autofillEnabled ? undefined : false,
 			autoSubmit: v.autoSubmit ? true : undefined,
-			subdomainMatch: v.subdomainMatch === "etld1" ? undefined : v.subdomainMatch,
+			subdomainMatch:
+				v.subdomainMatch && v.subdomainMatch !== "etld1" ? v.subdomainMatch : undefined,
 			// Carried through untouched (the form only removes); omit when empty.
 			passkeys: v.passkeys?.length ? v.passkeys : undefined,
 		};
