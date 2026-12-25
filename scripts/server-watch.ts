@@ -33,7 +33,7 @@ export const SERVERS: Record<string, { host: string; context: string; file: stri
 };
 
 /** The hosted services that run on app1 rather than Cloudflare: each is added as it moves. */
-export const ON_APP1: string[] = [];
+export const ON_APP1: string[] = ["mailbox", "relay"];
 
 export interface Deploy {
 	time: string;

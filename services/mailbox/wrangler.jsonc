@@ -6,7 +6,9 @@
 	"main": "src/worker/index.ts",
 	"compatibility_date": "2026-10-26",
 	// The address the apps and the website use, and no other.
-	"routes": [{ "pattern": "mailbox.bramble.sh", "custom_domain": true }],
+	// No address since 2026-12-24: the mailbox runs on app1 (docs/hosted-service-transparency.md),
+	// and this Worker is kept, frozen, as the way back.
+	"routes": [],
 	"workers_dev": false,
 	"preview_urls": false,
 	"d1_databases": [

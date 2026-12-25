@@ -195,9 +195,11 @@ describe("configFindings", () => {
 });
 
 describe("configFindings for the relay", () => {
+	// Since 2026-12-24 the relay runs on app1, and its Worker is only the forwarder for the address
+	// older apps use (wrangler.forwarder.jsonc); self-hosters still deploy wrangler.jsonc.
 	const relayConfig = parseJsonc(
 		readFileSync(
-			new URL("../services/nostr-relay/cf-worker/wrangler.jsonc", import.meta.url),
+			new URL("../services/nostr-relay/cf-worker/wrangler.forwarder.jsonc", import.meta.url),
 			"utf8",
 		),
 	) as WranglerConfig;
@@ -206,25 +208,10 @@ describe("configFindings for the relay", () => {
 		type: "plain_text",
 		text,
 	}));
-	/** As the API answered for bramble-relay on 2026-12-01, with preview URLs already off. */
+	/** The forwarder as the API answers for it: its key, its upstream, no custom domain. */
 	const relayLive = (): Live => ({
 		runtime: { compatibility_date: relayConfig.compatibility_date, migration_tag: "v2" },
-		bindings: [
-			...vars,
-			...(relay.secrets ?? []).map((name) => ({ name, type: "secret_text" })),
-			{
-				class_name: "Relay",
-				name: "RELAY",
-				namespace_id: "8944f851",
-				type: "durable_object_namespace",
-			},
-			{
-				class_name: "IceGuard",
-				name: "ICE_GUARD",
-				namespace_id: "3bf7033c",
-				type: "durable_object_namespace",
-			},
-		],
+		bindings: [...vars, { name: "FORWARDER_KEY", type: "secret_text" }],
 		settings: {
 			logpush: false,
 			tail_consumers: [],
@@ -235,15 +222,8 @@ describe("configFindings for the relay", () => {
 				traces: { enabled: false },
 			},
 		},
-		crons: ["*/10 * * * *"],
-		domains: [
-			{
-				hostname: "relay.bramble.sh",
-				service: "bramble-relay",
-				environment: "production",
-				enabled: true,
-			},
-		],
+		crons: [],
+		domains: [],
 		routes: [],
 		subdomain: { enabled: true, previews_enabled: false },
 	});
@@ -252,29 +232,35 @@ describe("configFindings for the relay", () => {
 			.filter((x) => !x.ok)
 			.map((x) => x.text);
 
-	it("passes the relay with its dashboard domain, hosted secrets and workers.dev", () => {
+	it("passes the forwarder at its workers.dev address alone, with its key", () => {
 		assert.deepEqual(relayFailures(relayLive()), []);
 	});
 
-	it("fails a private-mode token, a lost secret, a moved class or an older migration", () => {
+	it("fails a lost key, a secret it doesn't name, or an older migration", () => {
 		const l = relayLive();
-		l.bindings = l.bindings
-			.filter((b) => b.name !== "TURN_KEY_API_TOKEN")
-			.map((b) => (b.name === "RELAY" ? { ...b, class_name: "Elsewhere" } : b));
-		l.bindings.push({ name: "RELAY_TOKEN", type: "secret_text" });
+		l.bindings = l.bindings.filter((b) => b.name !== "FORWARDER_KEY");
+		l.bindings.push({ name: "TURN_KEY_API_TOKEN", type: "secret_text" });
 		l.runtime.migration_tag = "v1";
 		assert.deepEqual(relayFailures(l), [
-			"binding RELAY differs from wrangler.jsonc",
-			"binding TURN_KEY_API_TOKEN is in wrangler.jsonc but not live",
-			"binding RELAY_TOKEN (secret_text) is live but not in wrangler.jsonc",
+			"binding FORWARDER_KEY is in wrangler.jsonc but not live",
+			"binding TURN_KEY_API_TOKEN (secret_text) is live but not in wrangler.jsonc",
 			"Durable Object migration is v1, not v2",
 		]);
 	});
 
-	it("fails preview URLs left on, and workers.dev switched off", () => {
+	it("fails relay.bramble.sh left on it, preview URLs on, and workers.dev off", () => {
 		const l = relayLive();
+		l.domains = [
+			{
+				hostname: "relay.bramble.sh",
+				service: "bramble-relay",
+				environment: "production",
+				enabled: true,
+			},
+		];
 		l.subdomain = { enabled: false, previews_enabled: true };
 		assert.deepEqual(relayFailures(l), [
+			"this Worker also answers at relay.bramble.sh",
 			"its workers.dev address is not as wrangler.jsonc sets it",
 			"preview URLs are not as wrangler.jsonc sets them",
 		]);

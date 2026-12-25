@@ -36,8 +36,11 @@ export interface Service {
 	script: string;
 	project: string;
 	package: string;
-	/** Its public address, a custom domain on this Worker alone. */
-	host: string;
+	/** Its public address, a custom domain on this Worker alone; none for a Worker reached only at
+	 * its workers.dev address (the relay's forwarder) or not at all (the mailbox, kept frozen). */
+	host?: string;
+	/** Its wrangler file in `project`, when that isn't wrangler.jsonc (which self-hosters deploy). */
+	config?: string;
 	/** Secret names wrangler.jsonc can't require: self-hosters deploy the same file without them. */
 	secrets?: string[];
 	/**
@@ -52,7 +55,8 @@ export const SERVICES: Record<string, Service> = {
 		script: "bramble-mailbox",
 		project: "services/mailbox",
 		package: "bramble-mailbox-server",
-		host: "mailbox.bramble.sh",
+		// On app1 since 2026-12-24 (scripts/server-watch.ts): this Worker is kept, frozen and with no
+		// address, as the way back.
 		// Billing (docs/hosted-service-transparency.md, "What it does not cover").
 		boundBy: [{ script: "bramble-billing", entrypoint: "Accounts" }],
 	},
@@ -60,8 +64,9 @@ export const SERVICES: Record<string, Service> = {
 		script: "bramble-relay",
 		project: "services/nostr-relay/cf-worker",
 		package: "@vault/signaling-relay",
-		host: "relay.bramble.sh",
-		secrets: ["CF_ACCOUNT_ID", "TURN_ANALYTICS_TOKEN", "TURN_KEY_API_TOKEN", "TURN_KEY_TOKEN_ID"],
+		// On app1 since 2026-12-24 (scripts/server-watch.ts): here only the forwarder for the address
+		// older apps use, which passes everything on to relay.bramble.sh.
+		config: "wrangler.forwarder.jsonc",
 	},
 	// bramble.sh itself, and www.bramble.sh from its wrangler.jsonc (docs/website-split.md).
 	"site-router": {
@@ -310,7 +315,7 @@ export function configFindings(c: WranglerConfig, live: Live, service: Service):
 
 	const hosts = [
 		...new Set([
-			service.host,
+			...(service.host ? [service.host] : []),
 			...(c.routes ?? []).filter((r) => r.custom_domain).map((r) => r.pattern),
 		]),
 	];
@@ -610,7 +615,17 @@ function run(cmd: string, args: string[], cwd: string): string {
 export function build(root: string, outDir: string, service: Service): void {
 	run(
 		"pnpm",
-		["exec", "wrangler", "deploy", "--dry-run", "--env=", "--outdir", outDir],
+		[
+			"exec",
+			"wrangler",
+			"deploy",
+			"--dry-run",
+			"--env=",
+			"--config",
+			configFile(service),
+			"--outdir",
+			outDir,
+		],
 		join(root, service.project),
 	);
 }
@@ -846,8 +861,12 @@ function report(name: string, lines: Line[]): boolean {
 	return lines.every((l) => l.ok);
 }
 
+const configFile = (service: Service) => service.config ?? "wrangler.jsonc";
+
 const readConfig = (root: string, service: Service) =>
-	parseJsonc(readFileSync(join(root, service.project, "wrangler.jsonc"), "utf8")) as WranglerConfig;
+	parseJsonc(
+		readFileSync(join(root, service.project, configFile(service)), "utf8"),
+	) as WranglerConfig;
 
 async function main(args: string[]): Promise<boolean> {
 	if (args[0] === "--token-id") {
@@ -869,7 +888,9 @@ async function main(args: string[]): Promise<boolean> {
 	}
 	if (service && flag === "--describe") {
 		const d1 = readConfig(ROOT, service).d1_databases?.[0]?.database_name ?? "";
-		console.log(`project=${service.project}\npackage=${service.package}\nd1=${d1}`);
+		console.log(
+			`project=${service.project}\npackage=${service.package}\nd1=${d1}\nconfig=${configFile(service)}`,
+		);
 		return true;
 	}
 	if (service && flag === "--deployed" && dir)

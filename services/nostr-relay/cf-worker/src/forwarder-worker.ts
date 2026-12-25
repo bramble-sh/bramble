@@ -1,4 +1,4 @@
-// The forwarder's entry (wrangler.forwarder.jsonc). The relay's Durable Object classes stay
+// The forwarder's entry (wrangler.forwarder.jsonc, which our deploy uses; self-hosters keep wrangler.jsonc). The relay's Durable Object classes stay
 // exported, unbound, so the switch deletes nothing and switching back is a deploy.
 import { type ForwarderEnv, forwarded } from "./forwarder";
 
