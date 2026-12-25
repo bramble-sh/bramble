@@ -230,6 +230,11 @@ most with "Latest only"; the next save, or the frequency, takes the deletion in.
 a browser or on a phone, so a merge that brings an entry or file with a new stamp notes one too
 (`bringsSaves`). Deletions and settings again don't.
 
+**So do the command-line app's,** which writes the desktop app's own files (docs/cli.md, "Sharing the
+desktop app's vaults"). It notes its saves by the same rules but has no way to wake the desktop, so
+they go up at its next tick. That needs the vault unlocked in the desktop: the list of attachments
+for the bytes the command-line app wrote is not one the desktop has cached.
+
 **Cooldown.** A save goes up about three seconds after it is made if the target's last backup is at
 least `SAVE_COOLDOWN_MS` (15 minutes) old, and otherwise when it is. Every backup is the whole
 vault, attachments included, so a run of edits has to be one upload. The run itself reports when a

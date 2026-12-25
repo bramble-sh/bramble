@@ -462,6 +462,9 @@ the other's half-written temp file into place.
   read or wrote it; `changed_elsewhere` says when another process has replaced it since. The
   desktop asks when its window comes forward and reloads the open vault, as after a sync merge.
   The CLI asks before each command.
+- **The app's backups take in the CLI's saves.** An add, an edit or an import is noted as the apps
+  note theirs (`noteSave`), for a target that backs up after each save. The desktop finds it at its
+  next five-minute check (docs/cloud-storage-backups.md, "Backing up after a save").
 - **Only a desktop that takes the lock.** The desktop records `storage.sharedWrites` in its
   meta.json at startup. Until the CLI sees it, it keeps to its own folder, so a desktop from
   before the lock is never written under. Vaults already made in the CLI's own folder stay there.

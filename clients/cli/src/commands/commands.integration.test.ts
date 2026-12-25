@@ -7,6 +7,8 @@ import type { CryptoAdapter } from "@core/adapters/crypto";
 import { buildCryptoAdapter } from "@core/adapters/crypto-wasm";
 import type { SyncEvent } from "@core/adapters/shell";
 import type { StorageAdapter } from "@core/adapters/storage";
+import { backupTargetsKeyFor } from "@core/backup/config";
+import { savedAtKeyFor } from "@core/backup/on-save";
 import { sealPortableVaultFile } from "@core/export/portable-vault";
 import { createSyncBus } from "@core/sync/host/bus";
 import {
@@ -727,6 +729,44 @@ describe("import and export", () => {
 		};
 		expect(call.password).toBe("fp");
 		expect(call.entries[0]?.strings.some((f) => f.value === "secret")).toBe(true);
+	});
+});
+
+// The desktop app, sharing the folder, backs up after these (core's backup/on-save).
+describe("saves noted for the desktop app's backups", () => {
+	async function withTarget() {
+		const s = setup(scriptedUi(), { password: PW });
+		const vaultId = id((await s.run("vault.create", { name: "V" })).vault);
+		s.storage.meta.set(backupTargetsKeyFor(vaultId), [{ id: "t", frequency: "off", onSave: true }]);
+		/** Whether a save was noted since the last call. */
+		const noted = () => s.storage.meta.delete(savedAtKeyFor(vaultId));
+		return { ...s, noted };
+	}
+
+	afterEach(() => setHost(undefined));
+
+	it("notes what is added, changed or imported", async () => {
+		const items = [{ type: 2, name: "Wifi", notes: "the code", secureNote: { type: 0 } }];
+		const file = JSON.stringify({ encrypted: false, items });
+		fakeFiles(new Map([["/in/bw.json", new TextEncoder().encode(file)]]));
+		const { run, noted } = await withTarget();
+		expect(noted()).toBe(false);
+		await run("add", { type: "note", name: "Door" });
+		expect(noted()).toBe(true);
+		await run("edit", { entry: "Door", set: ["notes=1234"] });
+		expect(noted()).toBe(true);
+		await run("import", { file: "/in/bw.json", from: "bitwarden" });
+		expect(noted()).toBe(true);
+	});
+
+	it("notes nothing for a read, an edit that changed nothing or a deletion", async () => {
+		const { run, noted } = await withTarget();
+		await run("add", { type: "note", name: "Door", notes: "1234" });
+		expect(noted()).toBe(true);
+		await run("get", { entry: "Door", field: "notes" });
+		await run("edit", { entry: "Door", set: ["notes=1234"] });
+		await run("rm", { entry: "Door", yes: true });
+		expect(noted()).toBe(false);
 	});
 });
 
