@@ -1,12 +1,10 @@
 ---
-version: 0.42.0
+version: 0.43.0
 ---
 
-Große Tresore öffnen sich um ein Vielfaches schneller, und benutzerdefinierte Felder können ein Link, die Wiederherstellungscodes einer Website oder eine Anmelde-ID sein.
+Cloud-Backups können jetzt eigenständig ausgeführt werden, nachdem Sie etwas gespeichert haben, und Exporte werden direkt auf Ihrem Telefon gespeichert.
 
-- Benutzerdefinierte Felder können ein Link, die Wiederherstellungscodes einer Website oder die Anmelde-ID eines Logins sein, und Sie können sie in eine beliebige Reihenfolge ziehen.
-- Große Tresore öffnen sich um ein Vielfaches schneller und werden schneller gespeichert.
-- „Website-Icons abrufen“ in den Einstellungen holt das Icon von einer Website, für die Bramble keines hat. Es ist standardmäßig deaktiviert.
-- Das Hochladen eines Bildes für das Icon eines Elements schlägt nicht mehr mit „Dieses Bild konnte nicht gelesen werden“ fehl.
-- Ein Gerät, das aus dem Backup eines anderen Geräts wiederhergestellt wurde, kann die Synchronisierung jetzt in Einstellungen → Synchronisierung erneut einrichten.
-- Verschiedene Fehlerbehebungen und Verbesserungen der Benutzeroberfläche.
+- Aktivieren Sie bei einem Cloud-Backup „Nach jedem Speichern sichern“, und Änderungen werden höchstens alle 15 Minuten hochgeladen.
+- Exporte, Backups und der Notfallcode öffnen den Speicherdialog von Android, sodass Sie jeden Ordner auswählen können.
+- Wenn Sie eine Datei über eine längere Datei speichern, wird jetzt die gesamte Datei ersetzt.
+- Verschiedene Fehlerbehebungen und UI-Verbesserungen.

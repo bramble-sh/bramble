@@ -1,12 +1,10 @@
 ---
-version: 0.42.0
+version: 0.43.0
 ---
 
-Le casseforti di grandi dimensioni si aprono diverse volte più velocemente e i campi personalizzati possono essere un link, i codici di recupero di un sito o un ID di accesso.
+I backup su cloud ora possono partire da soli dopo un salvataggio, e le esportazioni si salvano direttamente sul telefono.
 
-- I campi personalizzati possono essere un link, i codici di recupero di un sito o, in un accesso, il suo ID di accesso, e possono essere trascinati in qualsiasi ordine.
-- Le casseforti di grandi dimensioni si aprono diverse volte più velocemente e si salvano più rapidamente.
-- «Recuperare le icone dei siti» in Impostazioni ottiene l'icona da un sito per cui Bramble non ne ha nessuna. L'opzione è disattivata per impostazione predefinita.
-- Il caricamento di un'immagine come icona di un elemento non fallisce più con «Impossibile leggere quell'immagine».
-- Un dispositivo ripristinato dal backup di un altro dispositivo può ora configurare di nuovo la sincronizzazione in Impostazioni → Sincronizzazione.
-- Varie correzioni e miglioramenti all'interfaccia.
+- Attivi «Eseguire il backup dopo ogni salvataggio» per un backup su cloud, e le modifiche vengono caricate al massimo ogni 15 minuti.
+- Le esportazioni, i backup e il codice di emergenza aprono la finestra di salvataggio di Android, così può scegliere qualsiasi cartella.
+- Salvare un file sopra uno più lungo ora lo sostituisce completamente.
+- Diverse correzioni e miglioramenti dell'interfaccia.

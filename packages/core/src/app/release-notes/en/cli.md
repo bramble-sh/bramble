@@ -1,11 +1,10 @@
 ---
-version: 0.2.0
+version: 0.3.0
 ---
 
-The command-line app now installs with one command and keeps itself up to date.
+A vault can now lock a set time after you unlock it, even while it's in use.
 
-- Install: curl -fsSL https://bramble.sh/install-cli.sh | sh
-- bramble update installs a new version once it's signed and in the public log.
-- Once a day, in a terminal, it tells you when one is out.
-- Installed with apt or dnf? Your package manager still updates it.
-- Downloaded 0.1.0? Run the install command once.
+- bramble config max-unlock 480 locks it 8 hours after the unlock. It's off by default.
+- bramble import reads NordPass's export.
+- What you save here also goes up with Back up after each save, set in the desktop app.
+- Security updates to the libraries it's built on.

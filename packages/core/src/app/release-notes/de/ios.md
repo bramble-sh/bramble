@@ -1,12 +1,12 @@
 ---
-version: 1.37.0
+version: 1.38.0
 ---
 
-Benutzerdefinierte Felder können ein Link, die Wiederherstellungscodes einer Website oder eine Anmelde-ID sein, und große Tresore werden schneller geöffnet und gespeichert.
+Cloud-Backups können jetzt eigenständig ausgeführt werden, nachdem Sie etwas gespeichert haben.
 
-- Benutzerdefinierte Felder können ein Link, die Wiederherstellungscodes einer Website oder die Anmelde-ID eines Logins sein, und Sie können sie in eine beliebige Reihenfolge ziehen.
-- Große Tresore werden schneller geöffnet und gespeichert.
-- „Website-Icons abrufen“ in den Einstellungen holt das Icon von einer Website, für die Bramble keines hat. Es ist standardmäßig deaktiviert.
-- Das Hochladen eines Bildes für das Icon eines Elements schlägt nicht mehr mit „Dieses Bild konnte nicht gelesen werden“ fehl.
-- Ein Gerät, das aus dem Backup eines anderen Geräts wiederhergestellt wurde, kann die Synchronisierung jetzt in Einstellungen → Synchronisierung erneut einrichten.
-- Verschiedene Fehlerbehebungen und Verbesserungen der Benutzeroberfläche.
+- Aktivieren Sie bei einem Cloud-Backup „Nach jedem Speichern sichern“, und Änderungen werden höchstens alle 15 Minuten hochgeladen.
+- Import aus NordPass und Import von Dateien mit bis zu 200 MB.
+- Sicherheitsupdates der Bibliotheken, auf denen die App basiert.
+- Fastmail kann jede maskierte E-Mail nach ihrem Login benennen.
+- Die Synchronisierungszeile des Tresors öffnet das Synchronisierungsprotokoll.
+- Verschiedene Fehlerbehebungen und UI-Verbesserungen.

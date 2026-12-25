@@ -1,9 +1,12 @@
 ---
-version: 1.48.0
+version: 1.49.0
 ---
 
-Custom fields can be a link, a site's recovery codes or a login's Login ID, and you can drag them into any order.
+Cloud backups can now run on their own after you save something.
 
-- Custom fields can be a link, a site's recovery codes or a login's Login ID, and you can drag them into any order.
-- Fetch site icons also gets the icon of a site that redirects, such as to its www. address.
+- Turn on Back up after each save for a cloud backup, and changes go up at most every 15 minutes.
+- Import from NordPass, and import files of up to 200 MB.
+- A login saved from a page with a port in its address, such as localhost:3000, keeps the full address.
+- Fastmail can name each masked email after its login.
+- The vault's sync line opens the sync log.
 - Various fixes and UI improvements.

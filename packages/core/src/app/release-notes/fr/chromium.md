@@ -1,9 +1,12 @@
 ---
-version: 1.51.0
+version: 1.52.0
 ---
 
-Les champs personnalisés ont de nouveaux types et vous pouvez les placer dans l'ordre de votre choix.
+Les sauvegardes dans le cloud peuvent désormais s'effectuer d'elles-mêmes après un enregistrement.
 
-- Les champs personnalisés peuvent être un lien, les codes de récupération d'un site ou l'identifiant d'une connexion, et vous pouvez les faire glisser dans l'ordre de votre choix.
-- « Récupérer les icônes de site » récupère aussi l'icône d'un site qui redirige, par exemple vers son adresse www.
+- Activez « Sauvegarder après chaque enregistrement » pour une sauvegarde dans le cloud, et les modifications sont envoyées au plus toutes les 15 minutes.
+- Import depuis NordPass, et import de fichiers jusqu'à 200 Mo.
+- Une connexion enregistrée depuis une page dont l'adresse comporte un port, comme localhost:3000, conserve l'adresse complète.
+- Fastmail peut nommer chaque e-mail masqué d'après sa connexion.
+- La ligne de synchronisation du coffre-fort ouvre le journal de synchronisation.
 - Diverses corrections et améliorations de l'interface.

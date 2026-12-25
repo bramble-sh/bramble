@@ -1,12 +1,10 @@
 ---
-version: 0.42.0
+version: 0.43.0
 ---
 
-Cofres grandes abrem várias vezes mais rápido, e os campos personalizados podem ser um link, os códigos de recuperação de um site ou um ID de login.
+Os backups na nuvem agora podem rodar sozinhos depois que você salva algo, e as exportações são salvas direto no seu celular.
 
-- Os campos personalizados podem ser um link, os códigos de recuperação de um site ou, em um login, o seu ID de login, e você pode arrastá-los na ordem que quiser.
-- Cofres grandes abrem várias vezes mais rápido e são salvos mais rápido.
-- A opção "Buscar ícones dos sites", em Configurações, busca o ícone de um site para o qual o Bramble não tem nenhum. Ela vem desativada por padrão.
-- Enviar uma imagem como ícone de um item não falha mais com "Não foi possível ler essa imagem".
-- Um dispositivo restaurado a partir do backup de outro agora pode configurar a sincronização novamente em Configurações → Sincronização.
-- Diversas correções e melhorias na interface.
+- Ative “Fazer backup após cada salvamento” em um backup na nuvem, e as alterações são enviadas no máximo a cada 15 minutos.
+- Exportações, backups e o código de emergência abrem a caixa de diálogo de salvar do Android, para que você possa escolher qualquer pasta.
+- Salvar um arquivo por cima de um mais longo agora substitui todo o seu conteúdo.
+- Várias correções e melhorias na interface.

@@ -1,9 +1,12 @@
 ---
-version: 1.51.0
+version: 1.52.0
 ---
 
-Benutzerdefinierte Felder haben neue Typen, und Sie können sie in beliebiger Reihenfolge anordnen.
+Cloud-Backups können jetzt eigenständig ausgeführt werden, nachdem Sie etwas gespeichert haben.
 
-- Benutzerdefinierte Felder können ein Link, die Wiederherstellungscodes einer Website oder die Anmelde-ID eines Logins sein, und Sie können sie in eine beliebige Reihenfolge ziehen.
-- „Website-Icons abrufen“ holt nun auch das Icon einer Website ein, die auf eine andere Adresse weiterleitet, z. B. auf ihre www.-Adresse.
+- Aktivieren Sie bei einem Cloud-Backup „Nach jedem Speichern sichern“, und Änderungen werden höchstens alle 15 Minuten hochgeladen.
+- Import aus NordPass und Import von Dateien mit bis zu 200 MB.
+- Ein Login, der von einer Seite mit einem Port in der Adresse gespeichert wurde, etwa localhost:3000, behält die vollständige Adresse.
+- Fastmail kann jede maskierte E-Mail nach ihrem Login benennen.
+- Die Synchronisierungszeile des Tresors öffnet das Synchronisierungsprotokoll.
 - Verschiedene Fehlerbehebungen und UI-Verbesserungen.

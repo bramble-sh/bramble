@@ -1,12 +1,12 @@
 ---
-version: 1.37.0
+version: 1.38.0
 ---
 
-I campi personalizzati possono essere un link, i codici di recupero di un sito o un ID di accesso, e le casseforti di grandi dimensioni si aprono e si salvano più rapidamente.
+I backup su cloud ora possono partire da soli dopo un salvataggio.
 
-- I campi personalizzati possono essere un link, i codici di recupero di un sito o, in un accesso, il suo ID di accesso, e possono essere trascinati in qualsiasi ordine.
-- Le casseforti di grandi dimensioni si aprono e si salvano più rapidamente.
-- «Recuperare le icone dei siti» in Impostazioni ottiene l'icona da un sito per cui Bramble non ne ha nessuna. L'opzione è disattivata per impostazione predefinita.
-- Il caricamento di un'immagine come icona di un elemento non fallisce più con «Impossibile leggere quell'immagine».
-- Un dispositivo ripristinato dal backup di un altro dispositivo può ora configurare di nuovo la sincronizzazione in Impostazioni → Sincronizzazione.
-- Varie correzioni e miglioramenti all'interfaccia.
+- Attivi «Eseguire il backup dopo ogni salvataggio» per un backup su cloud, e le modifiche vengono caricate al massimo ogni 15 minuti.
+- Importa da NordPass e importa file fino a 200 MB.
+- Aggiornamenti di sicurezza per le librerie su cui è basata l'app.
+- Fastmail può assegnare a ogni email mascherata il nome dell'accesso corrispondente.
+- La riga di sincronizzazione della cassaforte apre il log di sincronizzazione.
+- Diverse correzioni e miglioramenti dell'interfaccia.

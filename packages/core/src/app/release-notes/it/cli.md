@@ -1,11 +1,10 @@
 ---
-version: 0.2.0
+version: 0.3.0
 ---
 
-L'app da riga di comando ora si installa con un solo comando e si aggiorna da sé.
+Ora una cassaforte può bloccarsi dopo un intervallo di tempo stabilito dallo sblocco, anche mentre è in uso.
 
-- Installazione: curl -fsSL https://bramble.sh/install-cli.sh | sh
-- bramble update installa una nuova versione appena è firmata e presente nel registro pubblico.
-- Una volta al giorno, in un terminale, le segnala quando è disponibile una nuova versione.
-- Installata con apt o dnf? Il gestore dei pacchetti continua ad aggiornarla.
-- Ha scaricato la 0.1.0? Esegua una volta il comando di installazione.
+- bramble config max-unlock 480 la blocca 8 ore dopo lo sblocco. È disattivato per impostazione predefinita.
+- bramble import legge l'esportazione di NordPass.
+- Ciò che salva qui viene caricato anche con «Eseguire il backup dopo ogni salvataggio», che si imposta nell'app desktop.
+- Aggiornamenti di sicurezza per le librerie su cui è basata.

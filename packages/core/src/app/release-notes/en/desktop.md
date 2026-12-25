@@ -1,12 +1,12 @@
 ---
-version: 0.29.0
+version: 0.30.0
 ---
 
-Custom fields can be a link, a site's recovery codes or a Login ID, and on Linux a fingerprint unlocks Bramble after an auto-lock.
+Cloud backups can now run on their own after you save something.
 
-- Custom fields can be a link, a site's recovery codes or a login's Login ID, and you can drag them into any order.
-- On Linux, turn on Fingerprint in Settings → Security to unlock with your fingerprint after an auto-lock.
-- Fetch site icons in Settings gets the icon from a site Bramble has none for. It's off by default.
-- Uploading an image for an item's icon no longer fails with "Couldn't read that image".
-- A device restored from another one's backup can now set up sync again in Settings → Sync.
+- Turn on Back up after each save for a cloud backup, and changes go up at most every 15 minutes.
+- Import from NordPass, and import files of up to 200 MB.
+- Copies of attachments you opened are deleted when Bramble quits, not only when it locks.
+- Fastmail can name each masked email after its login.
+- The vault's sync line opens the sync log.
 - Various fixes and UI improvements.

@@ -1,11 +1,10 @@
 ---
-version: 0.2.0
+version: 0.3.0
 ---
 
-O app de linha de comando agora é instalado com um único comando e se mantém atualizado sozinho.
+Agora um cofre pode ser bloqueado um tempo definido depois que você o desbloqueia, mesmo enquanto estiver em uso.
 
-- Instalar: curl -fsSL https://bramble.sh/install-cli.sh | sh
-- O bramble update instala uma nova versão assim que ela é assinada e registrada no log público.
-- Uma vez por dia, em um terminal, ele avisa quando há uma nova versão.
-- Instalou com apt ou dnf? Seu gerenciador de pacotes continua atualizando-o.
-- Baixou o 0.1.0? Execute o comando de instalação uma vez.
+- bramble config max-unlock 480 o bloqueia 8 horas após o desbloqueio. Ele vem desativado por padrão.
+- bramble import lê a exportação do NordPass.
+- O que você salva aqui também é enviado com “Fazer backup após cada salvamento”, definido no aplicativo de desktop.
+- Atualizações de segurança nas bibliotecas nas quais ele se baseia.
