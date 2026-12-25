@@ -15,6 +15,8 @@ const h = vi.hoisted(() => ({
 	/** Called inside the upload, i.e. after the credential was unwrapped. */
 	duringUpload: () => {},
 	uploads: 0,
+	/** Runs of the core runner that haven't finished. */
+	running: 0,
 }));
 
 vi.mock("@capacitor/app", () => ({
@@ -78,6 +80,22 @@ vi.mock("@core/backup", async (importOriginal) => ({
 		return { key: "k", hash: "h", uploaded: 3, prunedKeys: [] };
 	},
 }));
+
+// The real runner, counted, so a test can wait for a run to end.
+vi.mock("@core/backup/run", async (importOriginal) => {
+	const real = await importOriginal<typeof import("@core/backup/run")>();
+	return {
+		...real,
+		runScheduledBackups: async (...args: Parameters<typeof real.runScheduledBackups>) => {
+			h.running += 1;
+			try {
+				return await real.runScheduledBackups(...args);
+			} finally {
+				h.running -= 1;
+			}
+		},
+	};
+});
 
 const { mobileBackupActivity, runDueBackups, startBackupRuns } = await import("./backup");
 const { mobileStorage } = await import("./adapters/storage");
@@ -192,10 +210,12 @@ describe("a save while the vault is open", () => {
 			}),
 	);
 	afterEach(() => void vi.useRealTimers());
-	// Planning a backup hashes the vault with WebCrypto, which answers on the real event loop.
+	// Planning a backup hashes the vault with WebCrypto, which answers on the real event loop, late
+	// on a busy machine: time has passed once every run it started has ended.
 	const pass = async (ms: number) => {
 		await vi.advanceTimersByTimeAsync(ms);
-		for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+		do await new Promise((r) => setImmediate(r));
+		while (h.running > 0);
 	};
 
 	it("goes up in seconds, and the ones after it together at the end of the cooldown", async () => {
