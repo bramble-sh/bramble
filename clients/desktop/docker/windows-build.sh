@@ -38,11 +38,9 @@ fi
 if [ -n "${BRAMBLE_SIGN_SIGNED:-}${BRAMBLE_SIGN_COLLECT:-}${BRAMBLE_SIGN_LENIENT:-}" ]; then
 	sign=(--config '{"bundle":{"windows":{"signCommand":{"cmd":"node","args":["/work/repo/scripts/windows-sign-handoff.ts","%1"]}}}}')
 	# Tauri signs only the NSIS plugins on its own list, and the uninstaller packs LangDLL besides.
-	# So every plugin goes through the handoff here, in the copy of NSIS that Tauri packs from.
-	rm -rf /work/nsis
-	cp -r /usr/share/nsis /work/nsis
-	for dll in /work/nsis/Plugins/x86-unicode/*.dll; do node scripts/windows-sign-handoff.ts "$dll"; done
-	export NSIS_PATH=/work/nsis
+	# So every plugin goes through the handoff here, in the folder Tauri packs from. The container is
+	# thrown away after the build, so the image keeps its own.
+	for dll in /usr/share/nsis/Plugins/x86-unicode/*.dll; do node scripts/windows-sign-handoff.ts "$dll"; done
 fi
 
 # The bundler will not emit updater artifacts without a key. Its .sig is over the unsigned bytes

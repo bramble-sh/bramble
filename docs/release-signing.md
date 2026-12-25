@@ -976,7 +976,8 @@ would put the token beside the build, so builds and signing take turns instead
 (`windows-build-round.yml`, `windows-sign-round.yml`). Tauri's sign command is
 `scripts/windows-sign-handoff.ts`, which hands files across rather than signing them. Tauri signs
 only the NSIS plugins on its own list, and the uninstaller packs others (`LangDLL`, `nsExec`), so
-`windows-build.sh` puts every plugin in its copy of NSIS through the handoff too.
+`windows-build.sh` puts every plugin in the container's NSIS, where Tauri packs them from, through
+the handoff too.
 
 1. **Build**, collecting every file Tauri would sign. **Sign** them.
 2. **Rebuild**, swapping the signed copies in, matched by their bytes with the signature off. The

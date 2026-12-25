@@ -50,6 +50,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN printf '#!/bin/sh\nexec /usr/bin/makensis "-XSetDateSave off" "$@"\n' > /usr/local/bin/makensis \
     && chmod +x /usr/local/bin/makensis
 
+# Tauri packs the NSIS plugins from here, on Linux whatever NSIS_PATH says. windows-build.sh, which
+# isn't root, puts their signed copies in.
+RUN chmod -R a+rwX /usr/share/nsis/Plugins
+
 ARG NODE_VERSION=24.21.0
 ARG NODE_SHA256=6ad1325edbdb5649c379b75a237147a666c95d4f9ae8d340fef2d1575d289ad2
 # Node 24 ships a corepack too old for pnpm 12.
