@@ -59,71 +59,92 @@ hidden or unfocused page, trusted user interaction, replacement fields, and
 extension teardown cancel that intent. The optional 50 ms auto-submit continuation
 is similarly bound to the same live password field and rechecks for CAPTCHAs.
 
-## Hostname matching and subdomain policy
+## URI match detection and legacy subdomain policy
 
-`hostnameMatches` (background) returns true when the page hostname matches any of
-a login's registered hostnames under that entry's **subdomain match** policy:
+Each login stores its saved addresses in `urls: string[]` (kept flat for
+backwards compatibility with released clients) and may carry an optional
+`urlMatches?: Record<string, UriMatchType>` map keyed by the exact saved URL
+string. For each URL on a login, the match strategy resolves in order:
 
-- `etld1` (default): the registrable domain and all its subdomains. The boundary
-  is the full Public Suffix List **including its private section**, so tenants of
-  shared hosts (`alice.github.io`, `x.vercel.app`, `y.pages.dev`) are separate
-  sites. tldts leaves the private section out by default, which collapsed every
-  tenant to `github.io` and offered one tenant's login to all the others
-  (GHSA-rf5w-r5j3-6wmf).
-- `exact`: that exact hostname only, and, for a saved URL that names a port, only
-  that port (issue #131).
-- `subdomain`: this domain plus its subdomains.
+1. Explicit `urlMatches[url]`, if present and recognized.
+2. Legacy entry-level `subdomainMatch` (`etld1 | exact | subdomain`), if set.
+3. `baseDomain`.
 
-The query hostname is derived from the **verified message sender**
-(`sender.origin` / `sender.url` / `sender.tab.url`), not from the message body, so
-a content script cannot request matches for a different domain.
+There is no global default setting.
 
-### Ports under `exact`
+Supported per-URI strategies (`packages/core/src/vault/uri-match.ts`):
+
+- `baseDomain`: the registrable domain and all its subdomains, using Bramble's
+  existing Public Suffix List helper (including its private section, so tenants
+  of shared hosts such as `alice.github.io`, `x.vercel.app`, and `y.pages.dev`
+  stay separate; GHSA-rf5w-r5j3-6wmf).
+- `host`: exact hostname and normalized port, ignoring scheme.
+- `exact`: raw full-URL string equality, including query parameters.
+- `startsWith`: raw full-URL prefix match.
+- `regex`: case-insensitive, unanchored `RegExp`. Patterns are validated on save
+  (and re-checked at match time) to reject empty strings, syntax errors, nested
+  quantifiers, and repeated alternation. Matching is skipped when the page URL
+  exceeds 2048 characters.
+- `never`: never matches. It applies only to that URL and does not veto other
+  URIs on the same login.
+
+Legacy `subdomainMatch` (`etld1 | exact | subdomain`) is preserved as a
+fallback without migration, and the old entry-level UI selector appears only
+when an entry already has a legacy `subdomainMatch` value.
+
+The query URL and hostname are derived from the **verified message sender**
+(`sender.origin` / `sender.url` / `sender.tab.url`), not from the message body,
+so a content script cannot request matches for a different site.
+
+### Ports and fail-closed native matching
 
 Several services on one local host (`nas.local:5000` and `nas.local:9000`, or
-`192.168.1.10:8080` and `:9000`) each want their own login. Under `exact`, a saved
-URL with an explicit port matches only a page served on that port; one without a
-port matches the host on any port, as before. Default ports are no port:
-`https://nas.local:443` reads the same as `https://nas.local`, and a page with no
-port is compared on its scheme's default (80 or 443). `etld1` and `subdomain`
-ignore ports.
-This is Bitwarden's "Host" match detection per login, and a Bitwarden import that
-used Host (or any non-default mode) already lands on `exact` with its URLs intact.
+`192.168.1.10:8080` and `:9000`) each want their own login. Under legacy
+`exact`, a saved URL with an explicit port matches only a page served on that
+port; one without a port matches the host on any port. Default ports are no
+port: `https://nas.local:443` reads the same as `https://nas.local`, and a page
+with no port is compared on its scheme's default (80 or 443). `etld1`,
+`baseDomain`, and `subdomain` ignore ports.
 
-Every import also lands a login on `exact` when its one website names a port and
-the source file left the mode unset (issue #145), whichever format it came from:
-the file importers, KeePass `.kdbx` and credential exchange all return through
-`summarize` in `import/shared.ts`. Bitwarden's global "Default URI match detection"
-is not in its export, so a vault set to Host there arrives unset. A login with
-several websites stays on the default, since `exact` would narrow the others too;
-an app link doesn't count as one. A mode the file did choose is kept, and
-Bramble's own `.bramble` restore is left alone. Entries imported before this keep
-`etld1`; re-importing doesn't fix them, since dedup holds the same login back.
+Under per-URI `host`, ports are normalized directly from the parsed URLs
+(scheme ignored). A URL saved without a scheme (`nas.local:5000`) is read as
+https (`withScheme` in `util/url.ts`), so it gets its host and port like any
+other; `URL` alone takes `nas.local` for the scheme and finds no host at all.
 
-There is no separate mode for it on purpose: `subdomainMatch` is persisted and
-synced, so a new enum value would be a format change that released clients reject.
-The port rides the index instead (`LoginIndexEntry.ports`, lined up with
-`hostnames` by `loginHosts`), which the extension holds in memory only. A URL
-saved without a scheme (`nas.local:5000`) is read as https (`withScheme` in
-`util/url.ts`), so it gets its host and port like any other; `URL` alone takes
-`nas.local` for the scheme and finds no host at all.
+Bitwarden import preserves per-URI `uris[].match` values in `urlMatches`
+instead of collapsing them into entry-level `subdomainMatch`. When any import
+finds a single website URL naming a port with no explicit match rule (either
+`urlMatches` or `subdomainMatch`), `import/shared.ts` still pins legacy
+`subdomainMatch: "exact"` (issue #145). Bitwarden's global "Default URI match
+detection" is not in its export, so entries using that default arrive unset. A
+login with several websites stays on the default unless the file specified a
+mode, and app links do not count toward that check. Export formats that do not
+carry per-URI match types (such as CXF and KDBX) drop `urlMatches` on export.
 
-A login saved from the corner prompt follows the same rule (`pinPortedLogin`): it is
-saved with the page's origin, scheme and port included, and lands on `exact` when
-that names a port, so one local app's sign-in is never offered as an update to
-another's. Older builds saved `https://` and the bare host; those logins
-keep that address until edited.
+A login saved from the corner prompt follows the same rule (`pinPortedLogin`):
+it is saved with the page's origin, scheme and port included, and lands on
+`exact` when that names a port, so one local app's sign-in is never offered as
+an update to another's. Older builds saved `https://` and the bare host; those
+logins keep that address until edited.
 
-Every page-side caller passes the page's port: the content-script query and fill
-authorization, the corner prompt's dedupe and update check (the port is stashed
-with the capture), and the popup's matches for the current tab. `AUTOFILL_FIND`
-takes a hostname only, so it never offers a port-pinned login. Not port-aware:
-the desktop app's link query and
-panel fill check (`index_store.rs` `query`, `socket.rs` `spotlight_request_fill`,
-which compare bare hostnames), and both mobile providers. Android's
-`AutofillService` gets `webDomain` with no port, and the iOS provider normalizes
-the service identifier to a bare host; both also ignore `subdomainMatch`, so on
-mobile two logins on one host are still offered together.
+The extension evaluates all six strategies because it has the full page URL
+(`LoginIndexEntry.uris`). Native host-only matchers (Android, iOS, and the
+desktop app's link query/panel fill check) do not receive full page URLs or
+per-URI regex/prefix rules, so they **fail closed**: `never`, `exact`,
+`startsWith`, and `regex` are excluded from host-only index projections
+(`hostnames` / `ports`) so they never over-offer. Those entries remain
+accessible from the vault list.
+
+Every page-side extension caller passes the page's URL and port: the
+content-script query and fill authorization, the corner prompt's dedupe and
+update check (stashed with the capture), and the popup's matches for the current
+tab. `AUTOFILL_FIND` takes a hostname only, so it never offers a port-pinned
+login or a full-URL rule (`exact`, `startsWith`, `regex`, `never`). Not
+port-aware: the desktop app's link query and panel fill check (`index_store.rs`
+`query`, `socket.rs` `spotlight_request_fill`, which compare bare hostnames),
+and both mobile providers. Android's `AutofillService` gets `webDomain` with no
+port, and the iOS provider normalizes the service identifier to a bare host;
+both also ignore legacy `subdomainMatch`.
 
 ### App URIs are not web hosts
 
@@ -234,8 +255,8 @@ it.
 
 The background re-checks the pick as defense-in-depth (`authorizeFill`): on
 `AUTOFILL_SELECT` it resolves the chosen entry and, **for a login**, requires
-`hostnameMatches` against the *verified sender* before returning secrets on the
-same request's response channel, so a
+a match under the entry's URI match rules (or legacy `hostnameMatches`) against
+the *verified sender* before returning secrets on the same request's response channel, so a
 leaked or guessed entry id can't be filled on a non-matching site. Cards are
 deliberately exempt (site-agnostic by design); their only barrier is the
 trusted-gesture gate above, plus the visibility/anti-overlay checks that arrive
