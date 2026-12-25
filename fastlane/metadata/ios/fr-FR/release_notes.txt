@@ -1,9 +1,10 @@
 Nouveautés de cette version :
 
-- Bramble est désormais disponible en russe, en chinois simplifié, en arabe, en persan et en hébreu.
-- La configuration peut créer votre coffre-fort à partir de l'export d'une autre application : un coffre-fort pour chaque coffre-fort qu'elle contient.
-- Touchez un détail dans un élément pour le copier.
-- Lorsqu'une page de connexion demande une clé de passe, le remplissage automatique répertorie aussi vos identifiants pour ce site.
+- Les sauvegardes dans le cloud peuvent s’exécuter après chaque enregistrement, au plus toutes les 15 minutes.
+- Import depuis NordPass, et import de fichiers jusqu’à 200 Mo.
+- Fastmail peut nommer chaque e-mail masqué d’après sa connexion.
+- Touchez la ligne de synchronisation du coffre-fort pour ouvrir le journal de synchronisation.
+- Mises à jour de sécurité des bibliothèques sur lesquelles l’application est construite.
 - Divers correctifs et améliorations de l’interface.
 
 Aucun compte n’est nécessaire, et tout ce qui quitte votre appareil est chiffré de bout en bout.

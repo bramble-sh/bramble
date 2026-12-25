@@ -1,9 +1,10 @@
 Novità in questa versione:
 
-- Bramble è ora disponibile in russo, cinese semplificato, arabo, persiano ed ebraico.
-- La configurazione può creare la sua cassaforte dall'esportazione di un'altra app, una cassaforte per ciascuna cassaforte in essa contenuta.
-- Tocchi un dettaglio in un elemento per copiarlo.
-- Quando una pagina di accesso richiede una chiave di accesso, la compilazione automatica elenca anche i suoi login per il sito.
+- I backup su cloud possono essere eseguiti dopo ogni salvataggio, al massimo ogni 15 minuti.
+- Importa da NordPass e importa file fino a 200 MB.
+- Fastmail può assegnare a ogni email mascherata il nome dell'accesso corrispondente.
+- Tocchi la riga di sincronizzazione della cassaforte per aprire il log di sincronizzazione.
+- Aggiornamenti di sicurezza alle librerie su cui si basa l'app.
 - Varie correzioni e miglioramenti all’interfaccia.
 
 Non è necessario alcun account: tutto ciò che lascia il dispositivo è crittografato end-to-end.

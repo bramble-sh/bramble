@@ -1,9 +1,10 @@
 Novidades nesta versão:
 
-- O Bramble agora está em russo, chinês simplificado, árabe, persa e hebraico.
-- A configuração pode criar seu cofre a partir da exportação de outro app, um cofre para cada cofre que houver nela.
-- Toque em um detalhe de um item para copiá-lo.
-- Quando uma página de login pedir uma chave de acesso, o Preenchimento Automático também lista seus logins do site.
+- Backups na nuvem podem ser executados após cada salvamento, no máximo a cada 15 minutos.
+- Importação do NordPass e de arquivos de até 200 MB.
+- O Fastmail pode dar a cada e-mail mascarado o nome do login correspondente.
+- Toque na linha de sincronização do cofre para abrir o log de sincronização.
+- Atualizações de segurança nas bibliotecas nas quais o app é baseado.
 - Várias correções e melhorias na interface.
 
 Não é necessário criar conta, e tudo o que sai do seu dispositivo é criptografado de ponta a ponta.
