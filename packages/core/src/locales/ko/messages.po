@@ -1039,7 +1039,7 @@ msgstr "다른 로그인이 이 비밀번호를 사용합니다"
 
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
-msgstr ""
+msgstr "다른 저장 대화상자가 이미 열려 있었습니다. 다시 시도해 주세요."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1744,7 +1744,7 @@ msgstr "체크리스트"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checks GitHub for a new version"
-msgstr ""
+msgstr "GitHub에서 새 버전 확인"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -3041,7 +3041,7 @@ msgstr "bramble.sh에서 최신 버전 번호 가져오기"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Fetches the latest version number from GitHub"
-msgstr ""
+msgstr "GitHub에서 최신 버전 번호 가져오기"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
@@ -6668,7 +6668,7 @@ msgstr "기기를 서로 연결해 주는 릴레이입니다. 모든 Nostr 릴�
 
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "The save dialog didn't open. Try again."
-msgstr ""
+msgstr "저장 대화상자가 열리지 않았습니다. 다시 시도해 주세요."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

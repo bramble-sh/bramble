@@ -1123,7 +1123,7 @@ msgstr "অন্য একটি লগইন এই পাসওয়ার�
 
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
-msgstr ""
+msgstr "আরেকটি সেভ ডায়ালগ আগে থেকেই খোলা ছিল। আবার চেষ্টা করুন।"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1844,7 +1844,7 @@ msgstr "চেকলিস্ট"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checks GitHub for a new version"
-msgstr ""
+msgstr "নতুন সংস্করণের জন্য GitHub পরীক্ষা করে"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -3201,7 +3201,7 @@ msgstr "bramble.sh থেকে সর্বশেষ সংস্করণ ন�
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Fetches the latest version number from GitHub"
-msgstr ""
+msgstr "GitHub থেকে সর্বশেষ সংস্করণ নম্বর আনে"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
@@ -7013,7 +7013,7 @@ msgstr "যে রিলে আপনার ডিভাইসগুলোকে
 
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "The save dialog didn't open. Try again."
-msgstr ""
+msgstr "সেভ ডায়ালগটি খোলেনি। আবার চেষ্টা করুন।"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

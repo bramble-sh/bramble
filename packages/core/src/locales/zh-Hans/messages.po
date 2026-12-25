@@ -868,7 +868,7 @@ msgstr "另一条登录信息使用了此密码"
 
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
-msgstr ""
+msgstr "另一个保存对话框已打开。请重试。"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1452,7 +1452,7 @@ msgstr "清单"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checks GitHub for a new version"
-msgstr ""
+msgstr "在 GitHub 上检查新版本"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -2585,7 +2585,7 @@ msgstr "从 bramble.sh 获取最新版本号"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Fetches the latest version number from GitHub"
-msgstr ""
+msgstr "从 GitHub 获取最新版本号"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
@@ -5626,7 +5626,7 @@ msgstr "用于让您的设备相互发现的中继。任何 Nostr 中继均可�
 
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "The save dialog didn't open. Try again."
-msgstr ""
+msgstr "保存对话框未能打开。请重试。"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

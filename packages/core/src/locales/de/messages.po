@@ -1123,7 +1123,7 @@ msgstr "Ein anderes Login verwendet dieses Passwort"
 
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
-msgstr ""
+msgstr "Ein anderer Speicherdialog war bereits geöffnet. Versuchen Sie es erneut."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1848,7 +1848,7 @@ msgstr "Checkliste"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checks GitHub for a new version"
-msgstr ""
+msgstr "Prüft GitHub auf eine neue Version"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -3201,7 +3201,7 @@ msgstr "Ruft die neueste Versionsnummer von bramble.sh ab"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Fetches the latest version number from GitHub"
-msgstr ""
+msgstr "Ruft die neueste Versionsnummer von GitHub ab"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
@@ -5878,7 +5878,7 @@ msgstr "Gespeichert. {0} kann nur durch Erstellen eines Alias überprüft werden
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Saving…"
-msgstr "Speicheren…"
+msgstr "Wird gespeichert …"
 
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 msgid "Say something nice?"
@@ -7017,7 +7017,7 @@ msgstr "Das Relay, das Ihre Geräte einander vorstellt. Jedes Nostr-Relay funkti
 
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "The save dialog didn't open. Try again."
-msgstr ""
+msgstr "Der Speicherdialog hat sich nicht geöffnet. Versuchen Sie es erneut."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"

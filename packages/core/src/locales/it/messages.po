@@ -1123,7 +1123,7 @@ msgstr "Un altro accesso usa questa password"
 
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
-msgstr ""
+msgstr "Un'altra finestra di salvataggio era già aperta. Riprovi."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1848,7 +1848,7 @@ msgstr "Elenco di controllo"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checks GitHub for a new version"
-msgstr ""
+msgstr "Controlla se c'è una nuova versione su GitHub"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose"
@@ -3201,7 +3201,7 @@ msgstr "Recupera l'ultimo numero di versione da bramble.sh"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Fetches the latest version number from GitHub"
-msgstr ""
+msgstr "Recupera l'ultimo numero di versione da GitHub"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fewer"
@@ -7017,7 +7017,7 @@ msgstr "Il relay che mette in contatto i suoi dispositivi. Qualsiasi relay Nostr
 
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "The save dialog didn't open. Try again."
-msgstr ""
+msgstr "La finestra di salvataggio non si è aperta. Riprovi."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"
