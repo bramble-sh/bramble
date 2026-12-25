@@ -1,6 +1,6 @@
 # Volunteer attestation
 
-Status: design, 2026-12-24. Nothing built.
+Status: design, 2026-12-24. Built the same day (bramble-attest, and bramble-infra's role `attest` on app1); the first run and the public side wait.
 
 ## Why
 
@@ -50,7 +50,7 @@ that later: the volunteers, keys and logs stay, and the report becomes an attest
 ## Anti-goals
 
 - **The check collecting data itself.** Volunteers never see users' data: no message contents, no
-  account numbers, no addresses, no log lines. The report carries configuration, schemas, digests,
+  account numbers, no addresses, no log lines. The report carries configuration, column names, digests,
   counts and dates. Logs are counted, never read out.
 - **A shell on app1.** Docker access is root, and a general shell could read users' data. The
   volunteer's SSH user can run the fixed report and append to the log, nothing else.
@@ -99,14 +99,14 @@ Facts, never data:
 
 | Fact | Backs |
 |---|---|
-| For every container: name, image repo digest, image ID (config digest), state, `docker diff` paths, log driver | the published code runs, nothing else runs |
+| For every container: name, image repo digest, image ID, state, `docker diff` paths, volumes, log driver | the published code runs, nothing else runs |
 | For every container's log and for the system journal: how many lines, and how many hold an address-like string or an HTTP request line (counts, never the lines); the journal's are split by unit, so `ssh.service`'s internet scanners show as such | "no request logs", no addresses kept |
 | Caddy's running config, reduced to its `logging` section and each site's hosts and upstreams (no headers: they carry the WireGuard header secret) | "no request logs" |
 | The Docker daemon's log settings, journald's storage settings, any `*access*.log` under `/var/log` and `/srv` | "no request logs" |
-| The mailbox database's schema (`sqlite3 .schema`), no rows | no address or other undeclared field is stored |
-| Whether the mailbox's sweep ran in the last day, and whether every message is under 365 days old (booleans) | delivered changes are deleted, 365 days at most |
+| The mailbox database's tables and their column names, no rows | no address or other undeclared field is stored |
+| How many messages and attachments are more than a day past their expiry, and whether every message is under 365 days old | delivered changes are deleted, 365 days at most |
 | restic's snapshot dates | encrypted backups kept 14 days at most |
-| Every host process: executable path and container, no arguments | nothing else collects |
+| Every program running 5 minutes or more: executable path and its container or systemd unit, no arguments | nothing else collects |
 | The nftables ruleset | no packet copying (`dup`, `tee`, `log`) |
 | The certificates Caddy holds for mailbox.bramble.sh and relay.bramble.sh, and a signature over the volunteer's challenge with each one's private key | the machine answering those names is this one |
 | app1's time, kernel version and uptime | context |
@@ -122,9 +122,10 @@ Facts, never data:
    newest deploy on the `deploys` branch, by `server-deploy.yml` from `main`; GitHub's attestation
    record for that digest names that workflow and commit (read from GitHub's API; if `gh` is
    installed, `gh attestation verify` too); the running container's repo digest is that digest and
-   its image ID is the config digest in GHCR's manifest for it (from the registry's public API);
-   `docker diff` shows nothing outside the volumes.
-3. **Nothing else runs**: every container and host process is in `expected.json`.
+   its image ID is that digest too (Docker's containerd image store names an image by the digest it
+   was pulled by); `docker diff` shows nothing outside the volumes and the folders Docker makes for them.
+3. **Nothing else runs**: every container, and every host program running 5 minutes or more (with its
+   systemd unit), is in `expected.json`.
 4. **Each privacy promise**, from the report, per `checks.md`. Containers' logs must have no
    address-like string.
 5. **The result**, each check with one of three verdicts: pass, fail, or could not check (with the
@@ -138,8 +139,8 @@ that: Bramble's daily Sigsum monitor already, and anyone's.
 
 Each result, as published: the time, the volunteer's key, the script's own commit, the report's
 checksum, and for each check its verdict and a fingerprint (SHA-256) of the facts it used, plus the
-facts that are safe to show: image digests, certificate fingerprints, the schema's hash, counts and
-booleans. Processes, firewall rules, Caddy's hosts and the kernel version stay out of it. The full
+facts that are safe to show: image digests, certificate fingerprints, any undeclared column, counts
+and booleans. Processes, firewall rules, Caddy's hosts and the kernel version stay out of it. The full
 report stays on the volunteer's machine with the result, so they can publish it, or what a failure
 rests on, if they choose.
 
@@ -148,7 +149,7 @@ rests on, if they choose.
   use) with the submit token; the script keeps the inclusion proof. The token's rate-limit key is
   Bramble's, registered as `_sigsum_v1.attest.bramble.sh` and separate from the release one, so a
   leaked token is replaced without touching anything else.
-- **app1's public log**: `append` stores the signed result in `/srv/attest/log.jsonl` (append-only
+- **app1's public log**: `append` stores the signed result in `/srv/www/attest/log.jsonl` (append-only
   file attribute); Caddy serves it at `https://bramble.sh/attest/log.jsonl`. We can't forge an
   entry (it's signed) or drop one unseen (its checksum is in Sigsum).
 - **The volunteer's machine**: `~/.bramble-attest/log.jsonl`: each published result with its full
