@@ -89,7 +89,7 @@ Bramble can upload backups to storage you choose. Only encrypted data is uploade
 
 1. Open **Settings → Backups**. Under **Cloud backups**, pick a provider.
 2. Enter its details, and choose how many backups to keep. To tell two destinations apart, give one a **Name (optional)**. You can change it later with **Edit**.
-3. Set **Frequency** to **Daily**, **Weekly** or **Monthly**.<Since commit="1d3ac2a6"> To also back up when you change something, turn on **Back up after each save**. With **Frequency** at **Off**, Bramble backs up only then.</Since>
+3. Set **Frequency** to **Daily**, **Weekly** or **Monthly**.<Since commit="15c9a409"> To also back up when you change something, turn on **Back up after each save**. With **Frequency** at **Off**, Bramble backs up only then.</Since>
 
 Choose **Back up now** to make one straight away. Each device counts only the backups it uploaded itself, and removes only those. Backups already in the folder stay until it has made that many of its own.
 
@@ -113,9 +113,9 @@ Each vault has its own destinations and its own folder.
 - **Browser extension**: while your vault is unlocked. A daily backup runs the first time you unlock after a day has passed.
 - **Phone**: when you open or unlock Bramble. It can't back up in the background.
 
-An unchanged vault isn't uploaded again. Set up cloud backups on the desktop app if you have it, since it keeps to the schedule.<Since commit="1d3ac2a6"> With **Back up after each save** on, it also backs up what you save on your other devices, once they sync.</Since>
+An unchanged vault isn't uploaded again. Set up cloud backups on the desktop app if you have it, since it keeps to the schedule.<Since commit="15c9a409"> With **Back up after each save** on, it also backs up what you save on your other devices, once they sync.</Since>
 
-<Since commit="1d3ac2a6">
+<Since commit="15c9a409">
 
 **Back up after each save** starts a backup a few seconds after you save, and at most every 15 minutes. Saves in between go up together once the 15 minutes are over. If you close Bramble first, or it locks in the browser or on a phone, they go up the next time you open or unlock it. Copying or filling a password doesn't start a backup. Neither does deleting an entry, so your last backup still has it until the next one.
 
