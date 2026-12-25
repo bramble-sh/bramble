@@ -494,4 +494,47 @@ describe("parseCxf: identities", () => {
 		expect(entry?.customFields).toContainEqual({ key: "Last name", value: "Byron" });
 		expect(entry?.customFields).toContainEqual({ key: "City", value: "Ockham" });
 	});
+
+	it("take no country, email, company or birthday from another record on the item", async () => {
+		const { country: _, ...noCountry } = address;
+		const text = (value: string) => ({ fieldType: "string", value });
+		const accra = { type: "address", city: text("Accra"), country: text("GH") };
+		const licence = { type: "drivers-license", country: text("GH") };
+		for (const other of [accra, licence]) {
+			const { entry } = await first(personName, noCountry, other);
+			expect(entry).toMatchObject({ type: "identity", address: { city: "London" } });
+			expect(entry).not.toHaveProperty("address.country");
+			expect(entry?.customFields).toContainEqual({ key: "Country", value: "GH" });
+		}
+
+		const gym = {
+			type: "gym-card",
+			email: text("desk@gym.example"),
+			company: text("Gym"),
+			birthday: text("1990-01-02"),
+			country: text("GH"),
+		};
+		const { entry } = await first(personName, gym);
+		for (const part of ["address", "email", "company", "birthday"]) {
+			expect(entry).not.toHaveProperty(part);
+		}
+		for (const key of ["email", "company", "birthday", "country"] as const) {
+			expect(entry?.customFields).toContainEqual({ key, value: gym[key].value });
+		}
+	});
+
+	it("take a country with no code from the item's own custom fields, past another record's", async () => {
+		const { country: _, ...noCountry } = address;
+		const { entry } = await first(
+			personName,
+			noCountry,
+			{ type: "drivers-license", country: { fieldType: "string", value: "GH" } },
+			{
+				type: "custom-fields",
+				fields: [{ fieldType: "string", value: "Freedonia", label: "Country" }],
+			},
+		);
+		expect(entry).toMatchObject({ address: { city: "London", country: "Freedonia" } });
+		expect(entry?.customFields).toContainEqual({ key: "Country", value: "GH" });
+	});
 });
