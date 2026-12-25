@@ -44,7 +44,13 @@ const GUIDANCE =
 	`"Créer un compte", "Creare un account") — not as an instruction addressed to the user. ` +
 	`Where a string IS a full sentence, use a FORMAL register ("Sie", "usted", "vous", "Lei"), ` +
 	`its imperative too ("Wählen Sie", "Elija", "Choisissez", "Scelga"); never use informal ` +
-	`address, not even in a short tip. Preserve placeholders verbatim and in place ({appName}, %s, ` +
+	`address, not even in a short tip. A short instruction that ends a message ("Try again.") is ` +
+	`such a sentence, said to the reader: "Versuchen Sie es erneut.", "Inténtelo de nuevo.", ` +
+	`"Réessayez.", "Tente novamente.", "Riprovi.", "Повторите попытку.", "أعد المحاولة.", ` +
+	`"دوباره تلاش کنید.", "יש לנסות שוב.", never a button's infinitive or noun ("Erneut versuchen.", ` +
+	`"Réessayer.", "Повторить.", "إعادة المحاولة.", "ניסיון חוזר."). Keep every word that changes ` +
+	`what a sentence says, such as "another", "already" or "only". ` +
+	`Preserve placeholders verbatim and in place ({appName}, %s, ` +
 	`%d, %@, %lld, %1$s and similar). Never translate brand or standard terms (Bramble, ` +
 	`Face ID, Touch ID, Optic ID, AES-256-GCM, KeePass, TOTP). A vault has no user account: ` +
 	`"locked out" means unable to open the vault, so never add a word for account. In Spanish, "vault" is "caja fuerte", never "bóveda", and it is feminine ("cada una", "creada"). ` +
