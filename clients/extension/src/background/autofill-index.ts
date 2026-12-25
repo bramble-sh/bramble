@@ -25,7 +25,11 @@ import { decodeEntriesPayload } from "@core/sync";
 import { type AutofillDensity, isAutofillDensity } from "@core/util/autofill-density";
 import { type AutofillTrigger, isAutofillTrigger } from "@core/util/autofill-trigger";
 import { parseTotp, totpAt } from "@core/util/totp";
-import { autofillCustomFields, identityIndexEntry, loginHosts } from "@core/vault/autofill-index";
+import {
+	autofillCustomFields,
+	identityIndexEntry,
+	loginUriProjection,
+} from "@core/vault/autofill-index";
 import { fillUsername } from "@core/vault/custom-fields";
 import { normalizeEntryData } from "@core/vault/entry-normalize";
 import { IDENTITY_AUTOFILL_SEEN, reconcileDefaultPasswordManager } from "../browser-saving";
@@ -403,8 +407,9 @@ export function dedupeCapture(
 	username: string,
 	password: string,
 	port?: string,
+	pageUrl?: string,
 ): DedupeOutcome {
-	return dedupeCaptureFn(currentIndex(), hostname, username, password, port);
+	return dedupeCaptureFn(currentIndex(), hostname, username, password, port, pageUrl);
 }
 
 /** Masked card label for the dropdown, e.g. "Visa •••• 1234". */
@@ -453,6 +458,7 @@ function queryResult(
 	hasCard: boolean,
 	hasOtp: boolean,
 	hasIdentity = false,
+	pageUrl?: string,
 ): QueryResult {
 	const index = currentIndex();
 	// Locked, every site gets the same answer: nothing about what the vault holds.
@@ -464,7 +470,7 @@ function queryResult(
 	const rank = new Map<string, number>();
 	for (const entry of index.values()) {
 		if (entry.type === "login") {
-			if (!hostnameMatches(entry, hostname, port)) continue;
+			if (!hostnameMatches(entry, hostname, port, pageUrl)) continue;
 			rank.set(entry.id, hostSpecificity(entry.hostnames, hostname));
 			if (hasLogin) {
 				logins.push({
@@ -660,11 +666,27 @@ function validClearIndexPayload(payload: unknown): payload is { owner: AutofillS
 	return validSessionCapability((payload as Record<string, unknown>).owner);
 }
 
+function senderPageUrl(sender: chrome.runtime.MessageSender, originUrl: URL): string | undefined {
+	try {
+		const raw = sender.url ?? (sender.frameId === 0 ? sender.tab?.url : undefined);
+		if (!raw) return undefined;
+		const parsed = new URL(raw);
+		return parsed.origin === originUrl.origin ? parsed.href : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /** A login may be filled only on a page its hostname matches; cards and identities are site-agnostic.
  *  See docs/autofill.md. */
-function authorizeFill(entryId: string, pageHostname: string, pagePort: string): void {
+function authorizeFill(
+	entryId: string,
+	pageHostname: string,
+	pagePort: string,
+	pageUrl?: string,
+): void {
 	const entry = currentIndex()?.get(entryId);
-	if (entry?.type === "login" && !hostnameMatches(entry, pageHostname, pagePort)) {
+	if (entry?.type === "login" && !hostnameMatches(entry, pageHostname, pagePort, pageUrl)) {
 		throw new Error("entry is not offered on this origin");
 	}
 }
@@ -726,15 +748,16 @@ async function hydrateIndexForOwner(
 			if (data.archivedAt !== undefined) continue;
 			const projectedCustomFields = autofillCustomFields(data.customFields);
 			if (data.type === "login") {
-				// Shares loginHosts with the popup's projection so the two can't
-				// drift; in particular both must drop app URIs rather than index a
-				// package name as a hostname.
-				const { hostnames, ports } = loginHosts(data.urls.filter((u): u is string => !!u));
+				const { hostnames, ports, uris } = loginUriProjection({
+					urls: data.urls.filter((u): u is string => !!u),
+					urlMatches: data.urlMatches,
+				});
 				newIndex.set(enc.id, {
 					type: "login",
 					id: enc.id,
 					hostnames,
 					ports,
+					uris,
 					name: data.name,
 					username: fillUsername(data),
 					password: data.password,
@@ -936,6 +959,7 @@ async function autofillQuery(
 		const hasCard = message.hasCard === true;
 		const hasOtp = message.hasOtp === true;
 		const hasIdentity = message.hasIdentity === true;
+		const pageUrl = senderPageUrl(sender, page);
 		const result = queryResult(
 			page.hostname,
 			effectivePort(page),
@@ -943,6 +967,7 @@ async function autofillQuery(
 			hasCard,
 			hasOtp,
 			hasIdentity,
+			pageUrl,
 		);
 		result.sameSiteAsTop = sameSiteAsTop(sender);
 		if (hasLogin && !result.locked && launchGrantFor(sender, page)) result.launch = true;
@@ -1023,7 +1048,12 @@ async function autofillSelect(
 		await scheduleAutoLock();
 		// Do every authorization and plaintext operation synchronously after the last await.
 		if (!autofillSessionIsCurrent(generation)) return { ok: false, error: "unavailable" };
-		authorizeFill(message.payload.entryId, page.hostname, effectivePort(page));
+		authorizeFill(
+			message.payload.entryId,
+			page.hostname,
+			effectivePort(page),
+			senderPageUrl(sender, page),
+		);
 		const entry = currentIndex()?.get(message.payload.entryId);
 		// A login whose own autofill is off is filled only when the user picks it.
 		if (shortcut && entry?.type === "login" && entry.autofillEnabled === false) {
@@ -1103,7 +1133,7 @@ async function launchQualifies(
 		entry?.type === "login" &&
 		entry.autofillEnabled !== false &&
 		!!entry.password &&
-		hostnameMatches(entry, url.hostname, effectivePort(url))
+		hostnameMatches(entry, url.hostname, effectivePort(url), url.href)
 	);
 }
 
@@ -1136,7 +1166,7 @@ function frameMayClaim(entry: LoginIndexEntry, sender: chrome.runtime.MessageSen
 	if (!sameSiteAsTop(sender)) return false;
 	try {
 		const top = new URL(sender.tab?.url ?? "");
-		return hostnameMatches(entry, top.hostname, effectivePort(top));
+		return hostnameMatches(entry, top.hostname, effectivePort(top), top.href);
 	} catch {
 		return false;
 	}
@@ -1152,7 +1182,9 @@ function launchGrantFor(sender: chrome.runtime.MessageSender, page: URL): Launch
 	if (page.protocol === "http:" && grant.protocol !== "http:") return null;
 	const entry = currentIndex()?.get(grant.entryId);
 	if (entry?.type !== "login" || entry.autofillEnabled === false) return null;
-	if (!hostnameMatches(entry, page.hostname, effectivePort(page))) return null;
+	if (!hostnameMatches(entry, page.hostname, effectivePort(page), senderPageUrl(sender, page))) {
+		return null;
+	}
 	return sender.frameId === 0 || frameMayClaim(entry, sender) ? grant : null;
 }
 
@@ -1200,7 +1232,7 @@ async function autofillLaunchClaim(
 		if (!autofillSessionIsCurrent(generation)) return { ok: false, error: "unavailable" };
 		const grant = launchGrantFor(sender, page);
 		if (!grant) return { ok: false, error: "unavailable" };
-		authorizeFill(grant.entryId, page.hostname, effectivePort(page));
+		authorizeFill(grant.entryId, page.hostname, effectivePort(page), senderPageUrl(sender, page));
 		const payload = fetchFill(grant.entryId);
 		spendLaunchGrant(tabId);
 		return {

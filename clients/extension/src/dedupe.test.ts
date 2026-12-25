@@ -1,5 +1,5 @@
 import type { IndexEntry, LoginIndexEntry, SubdomainMatchMode } from "@core/adapters/autofill";
-import { loginHosts } from "@core/vault/autofill-index";
+import { loginHosts, loginUriProjection } from "@core/vault/autofill-index";
 import { describe, expect, it } from "vitest";
 import {
 	dedupeCapture,
@@ -482,5 +482,149 @@ describe("hostSpecificity", () => {
 		expect(hostSpecificity(["d1.example.com", "Stats.Example.com"], page)).toBe(0);
 		expect(hostSpecificity(["www.example.com"], "example.com")).toBe(0);
 		expect(hostSpecificity(["example.com"], "www.example.com")).toBe(0);
+	});
+});
+
+describe("per-URI match rules", () => {
+	it("evaluates exact, startsWith, regex, host, baseDomain, and never with pageUrl", () => {
+		const exact = login({
+			id: "exact",
+			...loginUriProjection({
+				urls: ["https://example.com/login?a=1"],
+				urlMatches: { "https://example.com/login?a=1": "exact" },
+			}),
+		});
+		expect(hostnameMatches(exact, "example.com", "443", "https://example.com/login?a=1")).toBe(
+			true,
+		);
+		expect(hostnameMatches(exact, "example.com", "443", "https://example.com/login?a=2")).toBe(
+			false,
+		);
+
+		const starts = login({
+			id: "starts",
+			...loginUriProjection({
+				urls: ["https://example.com/app/"],
+				urlMatches: { "https://example.com/app/": "startsWith" },
+			}),
+		});
+		expect(hostnameMatches(starts, "example.com", "443", "https://example.com/app/settings")).toBe(
+			true,
+		);
+		expect(hostnameMatches(starts, "example.com", "443", "https://example.com/other")).toBe(false);
+
+		const regex = login({
+			id: "regex",
+			...loginUriProjection({
+				urls: ["^https://[a-z0-9-]+\\.example\\.com/auth"],
+				urlMatches: { "^https://[a-z0-9-]+\\.example\\.com/auth": "regex" },
+			}),
+		});
+		expect(hostnameMatches(regex, "sso.example.com", "443", "https://sso.example.com/auth")).toBe(
+			true,
+		);
+		expect(hostnameMatches(regex, "sso.example.com", "443", "https://sso.example.com/home")).toBe(
+			false,
+		);
+
+		const host = login({
+			id: "host",
+			...loginUriProjection({
+				urls: ["https://app.example.com:8443/login"],
+				urlMatches: { "https://app.example.com:8443/login": "host" },
+			}),
+		});
+		expect(hostnameMatches(host, "app.example.com", "8443", "http://app.example.com:8443/")).toBe(
+			true,
+		);
+		expect(hostnameMatches(host, "app.example.com", "443", "https://app.example.com/")).toBe(false);
+
+		const never = login({
+			id: "never",
+			...loginUriProjection({
+				urls: ["https://example.com"],
+				urlMatches: { "https://example.com": "never" },
+			}),
+		});
+		expect(hostnameMatches(never, "example.com", "443", "https://example.com/login")).toBe(false);
+	});
+
+	it("fails closed without pageUrl for never, exact, startsWith, and regex", () => {
+		for (const match of ["never", "exact", "startsWith", "regex"] as const) {
+			const entry = login({
+				id: match,
+				...loginUriProjection({
+					urls: ["https://example.com/login"],
+					urlMatches: { "https://example.com/login": match },
+				}),
+			});
+			expect(hostnameMatches(entry, "example.com", "443")).toBe(false);
+		}
+	});
+
+	it("still enforces exact host and normalized port for match: host without pageUrl", () => {
+		const entry = login({
+			id: "host-no-url",
+			...loginUriProjection({
+				urls: ["https://app.example.com:8443/login"],
+				urlMatches: { "https://app.example.com:8443/login": "host" },
+			}),
+		});
+		expect(hostnameMatches(entry, "app.example.com", "8443")).toBe(true);
+		expect(hostnameMatches(entry, "app.example.com", "9000")).toBe(false);
+		expect(hostnameMatches(entry, "app.example.com", "443")).toBe(false);
+		expect(hostnameMatches(entry, "app.example.com")).toBe(false);
+		expect(hostnameMatches(entry, "sub.app.example.com", "8443")).toBe(false);
+	});
+
+	it("does not synthesize port 443 for legacy exact entries when pageUrl and pagePort are absent", () => {
+		const entry = login({
+			id: "legacy-port-443",
+			...loginUriProjection({ urls: ["http://example.com:443"] }),
+			subdomainMatch: "exact",
+		});
+		expect(hostnameMatches(entry, "example.com")).toBe(false);
+		expect(hostnameMatches(entry, "example.com", "443")).toBe(true);
+		expect(hostnameMatches(entry, "example.com", "80")).toBe(false);
+	});
+
+	it("falls back to legacy subdomainMatch for URIs without an explicit rule", () => {
+		const entry = login({
+			id: "mixed",
+			...loginUriProjection({
+				urls: ["https://never.example.com", "https://app.example.com:8443"],
+				urlMatches: { "https://never.example.com": "never" },
+			}),
+			subdomainMatch: "exact",
+		});
+		expect(hostnameMatches(entry, "never.example.com", "443", "https://never.example.com/")).toBe(
+			false,
+		);
+		expect(hostnameMatches(entry, "app.example.com", "8443", "https://app.example.com:8443/")).toBe(
+			true,
+		);
+		expect(hostnameMatches(entry, "app.example.com", "9000", "https://app.example.com:9000/")).toBe(
+			false,
+		);
+	});
+
+	it("uses pageUrl in dedupeCapture", () => {
+		const index = indexOf(
+			login({
+				id: "exact",
+				...loginUriProjection({
+					urls: ["https://example.com/admin"],
+					urlMatches: { "https://example.com/admin": "exact" },
+				}),
+				username: "alice",
+				password: "p",
+			}),
+		);
+		expect(
+			dedupeCapture(index, "example.com", "alice", "p", "443", "https://example.com/admin").kind,
+		).toBe("exact");
+		expect(
+			dedupeCapture(index, "example.com", "alice", "p", "443", "https://example.com/user").kind,
+		).toBe("save");
 	});
 });

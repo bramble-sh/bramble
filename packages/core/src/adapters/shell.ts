@@ -9,6 +9,7 @@ import type { ShortCode } from "../sync/short-code";
 import type { InviteAdmission } from "../sync/transport/enroll-judge";
 import type { AutofillDensity } from "../util/autofill-density";
 import type { AutofillTrigger } from "../util/autofill-trigger";
+import type { UriMatchType } from "../vault/uri-match";
 import type { SubdomainMatchMode } from "./autofill";
 import type { HttpBodySource } from "./http";
 
@@ -16,6 +17,7 @@ import type { HttpBodySource } from "./http";
 interface CurrentTabLogin {
 	id: string;
 	urls: string[];
+	urlMatches?: Readonly<Record<string, UriMatchType>>;
 	subdomainMatch?: SubdomainMatchMode;
 }
 

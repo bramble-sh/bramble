@@ -1,9 +1,48 @@
-import type { IndexEntry, LoginIndexEntry, SubdomainMatchMode } from "@core/adapters/autofill";
+import type {
+	IndexEntry,
+	LoginIndexEntry,
+	LoginIndexUri,
+	SubdomainMatchMode,
+} from "@core/adapters/autofill";
+import { withScheme } from "@core/util/url";
+import {
+	matchesLegacyUri,
+	matchesUri,
+	type UriMatchOptions,
+	type UriMatchType,
+} from "@core/vault/uri-match";
 import { etld1 } from "./etld1";
 
 /** eTLD+1 of a hostname; falls back to the raw input for IPs / unknown TLDs. */
 export function registrableDomain(hostname: string): string {
 	return etld1(hostname) ?? hostname;
+}
+
+const MATCH_OPTIONS: UriMatchOptions = { registrableDomain };
+
+const FULL_URL_ONLY_MATCHES: ReadonlySet<UriMatchType> = new Set([
+	"never",
+	"exact",
+	"startsWith",
+	"regex",
+]);
+
+function savedUrlPort(url: string): string {
+	try {
+		return new URL(withScheme(url)).port;
+	} catch {
+		return "";
+	}
+}
+
+function syntheticPageUrl(pageHostname: string, pagePort?: string): string {
+	const host =
+		pageHostname.includes(":") && !pageHostname.startsWith("[")
+			? `[${pageHostname}]`
+			: pageHostname;
+	if (!pagePort || pagePort === "443") return `https://${host}/`;
+	if (pagePort === "80") return `http://${host}/`;
+	return `https://${host}:${pagePort}/`;
 }
 
 const DEFAULT_PORTS: Readonly<Record<string, string>> = { "http:": "80", "https:": "443" };
@@ -17,19 +56,39 @@ export function effectivePort(url: URL): string {
 export interface HostnameMatchable {
 	hostnames: string[];
 	ports?: string[];
+	uris?: LoginIndexUri[];
 	subdomainMatch?: SubdomainMatchMode;
 }
 
 /**
- * Whether a login entry matches a page host under its subdomainMatch policy (default eTLD+1).
- * Under "exact", a saved URL that names a port matches only a page served on that port (see
- * effectivePort); an unknown `pagePort` matches none of those.
+ * Whether a login entry matches a page under its per-URI match rules (when `uris` and `pageUrl`
+ * are present) or its legacy hostname/subdomainMatch policy (default eTLD+1).
  */
 export function hostnameMatches(
 	entry: HostnameMatchable,
 	pageHostname: string,
 	pagePort?: string,
+	pageUrl?: string,
 ): boolean {
+	if (entry.uris && entry.uris.length > 0) {
+		const target = pageUrl || syntheticPageUrl(pageHostname, pagePort);
+		for (const uri of entry.uris) {
+			if (uri.match !== undefined) {
+				if (!pageUrl && FULL_URL_ONLY_MATCHES.has(uri.match)) continue;
+				if (matchesUri(uri.url, uri.match, target, MATCH_OPTIONS)) return true;
+			} else if (entry.subdomainMatch === undefined) {
+				if (matchesUri(uri.url, "baseDomain", target, MATCH_OPTIONS)) return true;
+			} else {
+				if (!pageUrl && !pagePort && entry.subdomainMatch === "exact" && savedUrlPort(uri.url)) {
+					continue;
+				}
+				if (matchesLegacyUri(uri.url, entry.subdomainMatch, target, MATCH_OPTIONS)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
 	const pageHost = pageHostname.toLowerCase();
 	const policy = entry.subdomainMatch ?? "etld1";
 	// Compute the page side once for this entry's hostnames. Unknown stored policies
@@ -99,12 +158,13 @@ export function dedupeCapture(
 	username: string,
 	password: string,
 	port?: string,
+	pageUrl?: string,
 ): DedupeOutcome {
 	if (!index) return { kind: "save" };
 	const candidates: LoginIndexEntry[] = [];
 	for (const entry of index.values()) {
 		if (entry.type !== "login") continue;
-		if (!hostnameMatches(entry, hostname, port)) continue;
+		if (!hostnameMatches(entry, hostname, port, pageUrl)) continue;
 		if (sameUsername(entry.username, username) && entry.password === password) {
 			return { kind: "exact" };
 		}

@@ -10,7 +10,7 @@ import type {
 import { queueIconFetch, savedWantsIcon } from "@core/entry-icons/fetch-queue";
 import type { Entry, EntryData, LoginEntryData } from "@core/hooks/useVault";
 import { heldVersions, nextCausal, nextVersion } from "@core/sync";
-import { loginHosts, pinPortedLogin } from "@core/vault/autofill-index";
+import { loginUriProjection, pinPortedLogin } from "@core/vault/autofill-index";
 import { loginIdOf } from "@core/vault/custom-fields";
 import { normalizeEntryData } from "@core/vault/entry-normalize";
 import { stampedPlaintext } from "@core/vault/parts";
@@ -50,6 +50,7 @@ interface PendingCapture {
 	origin: string;
 	/** The page's effective port, for the "exact" policy's port pin. */
 	port?: string;
+	pageUrl?: string;
 	username: string;
 	password: string;
 	capturedAt: number;
@@ -119,7 +120,13 @@ async function clearPendingCapture(tabId: number, etld1: string): Promise<void> 
 /** Dedupe outcome for a capture. A signup forces a fresh save unless its suggestion is already saved. */
 function captureOutcome(capture: PendingCapture): DedupeOutcome {
 	if (capture.newLogin && !capture.generated) return { kind: "save" };
-	const outcome = dedupeCapture(capture.hostname, capture.username, capture.password, capture.port);
+	const outcome = dedupeCapture(
+		capture.hostname,
+		capture.username,
+		capture.password,
+		capture.port,
+		capture.pageUrl,
+	);
 	if (!capture.generated) return outcome;
 	if (outcome.kind === "exact") return outcome;
 	if (outcome.kind === "update") {
@@ -205,7 +212,7 @@ async function commitCornerSave(
 	await addLoginEntry({
 		type: "login",
 		id,
-		...loginHosts(login.urls),
+		...loginUriProjection(login),
 		name: login.name,
 		username: login.username,
 		password: login.password,
@@ -227,7 +234,7 @@ async function commitCornerUpdate(capture: PendingCapture, chosenEntryId: string
 	const username = capture.username || indexEntry.username;
 	// Parity with authorizeFill: only overwrite a login the captured hostname matches, so a
 	// capture on site A can never be written into site B's entry. See docs/sec-audit-7726.md (A4).
-	if (!hostnameMatches(indexEntry, capture.hostname, capture.port)) {
+	if (!hostnameMatches(indexEntry, capture.hostname, capture.port, capture.pageUrl)) {
 		throw new Error("update target is not offered on this origin");
 	}
 	const vaultId = requireActiveVaultId();
@@ -333,6 +340,7 @@ async function cornerPromptCapture(
 	let hostname = "";
 	let origin = "";
 	let port = "";
+	let pageUrl: string | undefined;
 	try {
 		const src = sender.origin ?? sender.url ?? sender.tab?.url ?? "";
 		if (src) {
@@ -340,6 +348,11 @@ async function cornerPromptCapture(
 			hostname = url.hostname;
 			origin = url.origin;
 			port = effectivePort(url);
+			const rawPage = sender.url ?? (sender.frameId === 0 ? sender.tab?.url : undefined);
+			if (rawPage) {
+				const parsedPage = new URL(rawPage);
+				if (parsedPage.origin === url.origin) pageUrl = parsedPage.href;
+			}
 		}
 	} catch {}
 	if (!hostname) return { ok: false, error: "no verifiable origin on sender" };
@@ -360,6 +373,7 @@ async function cornerPromptCapture(
 		hostname,
 		origin,
 		port,
+		pageUrl,
 		username,
 		password,
 		capturedAt: Date.now(),
