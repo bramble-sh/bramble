@@ -1,6 +1,6 @@
 # Volunteer attestation
 
-Status: design, 2026-12-24. Built the same day (bramble-attest, and bramble-infra's role `attest` on app1); the first run and the public side wait.
+Status: built, and running since 2026-12-25: [bramble-sh/bramble-attest](https://github.com/bramble-sh/bramble-attest), bramble-infra's role `attest` on app1, the log at https://bramble.sh/attest/log.jsonl, and the box on bramble.sh/transparency.
 
 ## Why
 

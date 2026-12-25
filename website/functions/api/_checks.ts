@@ -1,6 +1,8 @@
-// The public checks bramble.sh/transparency shows, read from the runs of two workflows: the daily
-// rebuild of every release (verify-releases.yml) and the hourly check of the hosted services
-// (server-watch.yml). Underscore-prefixed, so Pages treats this as a module rather than a route.
+// The public checks bramble.sh/transparency shows, read from the runs of three workflows: the daily
+// rebuild of every release (verify-releases.yml), the hourly check of the hosted services
+// (server-watch.yml), and bramble-attest's daily comparison of the volunteers' results with Sigsum
+// (daily.yml), with the volunteers themselves. Underscore-prefixed, so Pages treats this as a
+// module rather than a route.
 
 export type CheckId =
 	| "chromium"
@@ -10,10 +12,14 @@ export type CheckId =
 	| "desktop-arm64"
 	| "sigsum"
 	| "mailbox"
-	| "relay";
+	| "relay"
+	| "attest";
 
-/** Each check is one job of a workflow, known by the job's name. */
-export const CHECKS: { id: CheckId; workflow: string; job: string }[] = [
+/** Where volunteers' results come from (bramble-sh/bramble-attest; docs/volunteer-attestation.md). */
+export const ATTEST_REPO = "bramble-sh/bramble-attest";
+
+/** Each check is one job of a workflow, known by the job's name; `repo` when it isn't this one. */
+export const CHECKS: { id: CheckId; workflow: string; job: string; repo?: string }[] = [
 	{ id: "chromium", workflow: "verify-releases.yml", job: "Rebuild chromium" },
 	{ id: "firefox", workflow: "verify-releases.yml", job: "Rebuild firefox" },
 	{ id: "android", workflow: "verify-releases.yml", job: "Rebuild android" },
@@ -22,6 +28,7 @@ export const CHECKS: { id: CheckId; workflow: string; job: string }[] = [
 	{ id: "sigsum", workflow: "verify-releases.yml", job: "Monitor the Sigsum logs" },
 	{ id: "mailbox", workflow: "server-watch.yml", job: "Check the hosted mailbox" },
 	{ id: "relay", workflow: "server-watch.yml", job: "Check the hosted relay" },
+	{ id: "attest", workflow: "daily.yml", job: "Compare the logs", repo: ATTEST_REPO },
 ];
 
 /** `none`: the check has no finished run yet. */
@@ -38,18 +45,23 @@ type Job = {
  * says nothing, so an older run answers for it. */
 const RUNS = 5;
 
-/** `get` answers a path under the repository's API with its JSON, or null for a 404 (a workflow
- * that isn't on main yet). */
-export async function readChecks(get: (path: string) => Promise<unknown>): Promise<Check[]> {
+/** `get` answers a path under a repository's API (this one's, unless `repo` names another) with
+ * its JSON, or null for a 404 (a workflow that isn't on main yet). */
+export type Get = (path: string, repo?: string) => Promise<unknown>;
+
+export async function readChecks(get: Get): Promise<Check[]> {
 	const found = new Map<CheckId, Check>();
-	for (const workflow of new Set(CHECKS.map((c) => c.workflow))) {
-		const wanted = CHECKS.filter((c) => c.workflow === workflow);
+	const sources = new Map(CHECKS.map((c) => [`${c.repo ?? ""} ${c.workflow}`, c]));
+	for (const { repo, workflow } of sources.values()) {
+		const wanted = CHECKS.filter((c) => c.workflow === workflow && c.repo === repo);
 		const runs = (await get(
 			`/actions/workflows/${workflow}/runs?branch=main&status=completed&per_page=${RUNS}`,
+			repo,
 		)) as { workflow_runs?: { id: number }[] } | null;
 		for (const run of runs?.workflow_runs ?? []) {
 			if (wanted.every((c) => found.has(c.id))) break;
-			const { jobs = [] } = ((await get(`/actions/runs/${run.id}/jobs?per_page=100`)) ?? {}) as {
+			const { jobs = [] } = ((await get(`/actions/runs/${run.id}/jobs?per_page=100`, repo)) ??
+				{}) as {
 				jobs?: Job[];
 			};
 			for (const check of wanted) {
@@ -73,3 +85,42 @@ export async function readChecks(get: (path: string) => Promise<unknown>): Promi
 	}
 	return CHECKS.map((c) => found.get(c.id) ?? { id: c.id, status: "none" });
 }
+
+/** A volunteer, as the page names them, and their key's 32 bytes in hex, as their results carry it. */
+export type Volunteer = { key: string; name: string };
+
+/** bramble-attest's volunteers.json; none while the repository or the file isn't there. */
+export async function readVolunteers(get: Get): Promise<Volunteer[]> {
+	const file = (await get("/contents/volunteers.json?ref=main", ATTEST_REPO)) as {
+		content?: string;
+	} | null;
+	if (!file?.content) return [];
+	const list = JSON.parse(new TextDecoder().decode(bytes(file.content))) as {
+		name: string;
+		key: string;
+		display?: string | null;
+	}[];
+	return list.flatMap((v) => {
+		const key = ed25519Hex(v.key);
+		return key ? [{ key, name: v.display || v.name }] : [];
+	});
+}
+
+/** The key of an "ssh-ed25519 AAAA..." line, in hex; null for anything else. */
+export function ed25519Hex(line: string): string | null {
+	try {
+		const blob = bytes(line.split(/\s+/)[1] ?? "");
+		const view = new DataView(blob.buffer);
+		const kindLength = view.getUint32(0);
+		const kind = new TextDecoder().decode(blob.subarray(4, 4 + kindLength));
+		const keyLength = view.getUint32(4 + kindLength);
+		const key = blob.subarray(8 + kindLength, 8 + kindLength + keyLength);
+		if (kind !== "ssh-ed25519" || keyLength !== 32 || key.length !== 32) return null;
+		return [...key].map((b) => b.toString(16).padStart(2, "0")).join("");
+	} catch {
+		return null;
+	}
+}
+
+const bytes = (base64: string): Uint8Array =>
+	Uint8Array.from(atob(base64.replace(/\s/g, "")), (c) => c.charCodeAt(0));

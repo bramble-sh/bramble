@@ -1,5 +1,6 @@
-// bramble.sh/transparency fills each check's row from /api/checks (website/functions/api/checks.ts).
-// Astro's dev server runs no Pages Functions, so each test answers that call itself.
+// bramble.sh/transparency fills each check's row from /api/checks (website/functions/api/checks.ts),
+// and each volunteer's from their newest entry in /attest/log.jsonl (bramble-attest). Astro's dev
+// server has neither, so each test answers those calls itself.
 
 import { expect, type Page, test } from "@playwright/test";
 
@@ -25,6 +26,7 @@ test("shows each check's result, and an old pass as not checked recently", async
 					// Hourly ones get four hours.
 					{ id: "mailbox", status: "pass", at: hoursAgo(5) },
 					{ id: "relay", status: "none" },
+					{ id: "attest", status: "pass", at: hoursAgo(20) },
 				],
 			},
 		}),
@@ -40,7 +42,7 @@ test("shows each check's result, and an old pass as not checked recently", async
 	await expect(row(page, "Mailbox")).toContainText("Not checked recently");
 	await expect(row(page, "Signalling relay")).toContainText("Not running yet");
 	await expect(
-		page.getByText("4 passing, 1 failing, 2 not checked recently, 1 not running yet."),
+		page.getByText("5 passing, 1 failing, 2 not checked recently, 1 not running yet."),
 	).toBeVisible();
 });
 
@@ -55,4 +57,68 @@ test("says when the results can't be loaded, and still links every report", asyn
 	await expect(
 		row(page, "Mailbox").getByRole("link", { name: "Report for Mailbox" }),
 	).toHaveAttribute("href", /\/actions\/workflows\/server-watch\.yml$/);
+});
+
+const OWNER = "aa".repeat(32);
+/** One line of app1's public log: a volunteer's signed result, as bramble_attest.py appends it. */
+const entry = (key: string, time: string, verdicts: [string, string][]) =>
+	JSON.stringify({
+		result: { time, key, checks: verdicts.map(([name, verdict]) => ({ name, verdict })) },
+		key,
+		signature: "00",
+	});
+
+async function volunteers(page: Page, log: string[]): Promise<void> {
+	await page.route("**/api/checks", (route) =>
+		route.fulfill({
+			json: {
+				checks: [{ id: "attest", status: "pass", at: hoursAgo(2) }],
+				volunteers: [
+					{ key: OWNER, name: "Bramble (our own check)" },
+					{ key: "bb".repeat(32), name: "Ama" },
+				],
+			},
+		}),
+	);
+	await page.route("**/attest/log.jsonl", (route) =>
+		route.fulfill({ contentType: "application/x-ndjson", body: `${log.join("\n")}\n` }),
+	);
+	await page.goto("/transparency");
+}
+
+test("shows each volunteer's newest result from the public log", async ({ page }) => {
+	await volunteers(page, [
+		entry(OWNER, hoursAgo(30), [["nothing else runs", "fail"]]),
+		entry(OWNER, hoursAgo(3), [
+			["the same machine serves mailbox.bramble.sh", "pass"],
+			["nothing else runs", "pass"],
+		]),
+		// A key no volunteer has is no one's row.
+		entry("cc".repeat(32), hoursAgo(1), [["nothing else runs", "fail"]]),
+	]);
+
+	await expect(row(page, "Results match the public log")).toContainText(
+		"Passing, checked 2 hours ago",
+	);
+	const owner = row(page, "Bramble (our own check)");
+	await expect(owner).toContainText("All 2 checks passed, checked 3 hours ago");
+	await expect(
+		owner.getByRole("link", { name: "Report for Bramble (our own check)" }),
+	).toHaveAttribute("href", "/attest/log.jsonl");
+	await expect(row(page, "Ama")).toContainText("No results yet");
+	await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(11);
+});
+
+test("names what a volunteer's newest result failed, or couldn't check", async ({ page }) => {
+	await volunteers(page, [
+		entry(OWNER, hoursAgo(1), [
+			["nothing else runs", "fail"],
+			["no request logs", "could not check"],
+			["no packet copying", "pass"],
+		]),
+	]);
+
+	await expect(row(page, "Bramble (our own check)")).toContainText(
+		"Failed: nothing else runs. Couldn't check: no request logs, checked 1 hour ago",
+	);
 });

@@ -4,6 +4,7 @@ import { LINKS } from "@site/consts";
 import LegalLayout from "@site/layouts/LegalLayout.astro";
 
 const doc = (path: string) => `${LINKS.github}/blob/main/${path}`;
+const ATTEST = "https://github.com/bramble-sh/bramble-attest";
 ---
 
 <LegalLayout
@@ -47,6 +48,25 @@ const doc = (path: string) => `${LINKS.github}/blob/main/${path}`;
 		log, built from the public source. Once a day, it also rebuilds that build and compares it byte for
 		byte.
 		<a href={doc("docs/hosted-service-transparency.md")}>What the check covers</a>.
+	</p>
+
+	<h3>Volunteers check our server from the inside</h3>
+	<p>
+		The hourly check trusts what our server says about the code it runs. Volunteers look further. Each
+		has an account on our server that can do two things: ask for a report on how it's set up, and
+		publish a result. Their script, on their own computer, checks the report against our
+		<a href="/privacy">privacy page</a>: that it's the server answering mailbox.bramble.sh and
+		relay.bramble.sh, that it runs only the published code and nothing else, that it keeps no request
+		logs and nothing the privacy page doesn't list, and that old data and backups are deleted on time.
+		Each result is signed with the volunteer's key and logged in public, in the same kind of log as
+		desktop updates, so we can't quietly drop a bad one.
+	</p>
+	<p>
+		The report comes from a server we control, so it can't rule out a deliberate lie. What it catches is
+		a mistake, a setting that drifted, or something collecting that shouldn't be. Volunteers never see
+		your data: the report holds settings and counts, never a log line or anything the mailbox stores.
+		<a href={`${ATTEST}/blob/main/checks.md`}>What each check covers</a>.
+		<a href={`${ATTEST}#volunteering`}>Become a volunteer</a>.
 	</p>
 
 	<h2>Releases</h2>

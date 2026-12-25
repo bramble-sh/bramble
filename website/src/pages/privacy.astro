@@ -20,7 +20,7 @@ const vendors = [
 			gateStatus,
 		),
 		limits:
-			"It sees your network address, as any host does. No analytics, no tracking scripts, no cookies of our own. The mailbox and relays carry only end-to-end encrypted data. We keep no request logs. To ration TURN, the relay counts requests per address in memory, a minute at a time, never written down.",
+			"It sees your network address, as any host does. No analytics, no tracking scripts, no cookies of our own. The mailbox and relays carry only end-to-end encrypted data. We keep no request logs. To ration TURN, the relay counts requests per address in memory, a minute at a time, never written down. Volunteers check this server against this page. They see how it's set up, never your data, and its logs only as counts.",
 		policy: NETCUP,
 	},
 	{
@@ -118,7 +118,7 @@ const description = resolveGates(
 	gateStatus,
 );
 // The policy changes when a release switches text that waits for it, so the date moves then.
-const POSTED = new Date("2026-12-24T00:00:00Z");
+const POSTED = new Date("2026-12-25T00:00:00Z");
 const switched = changedOn(source, gateStatus, "privacy.astro");
 const effective = switched && switched > POSTED ? switched : POSTED;
 ---
@@ -398,9 +398,9 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		</li>
 		<li>
 			<strong>Your devices, by key only.</strong> The mailbox knows each of your devices by the
-			public key it signs its requests with, and keeps the day each one last checked in. For each
-			change waiting for delivery it keeps which device sent it, its size, and when. It has no device
-			names and cannot tell which vault the changes belong to.
+			public key it signs its requests with, and keeps when each one was added and the day it last
+			checked in. For each change waiting for delivery it keeps which device sent it, its size, and
+			when. It has no device names and cannot tell which vault the changes belong to.
 		</li>
 		<li>
 			<strong>Delivered means deleted.</strong> A change is deleted as soon as every device it was

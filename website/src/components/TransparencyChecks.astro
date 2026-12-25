@@ -1,6 +1,7 @@
 ---
-// The latest result of each public check, filled in from /api/checks (functions/api/checks.ts).
-// Without it, or without JavaScript, every row still links to its workflow's runs on GitHub.
+// The latest result of each public check, filled in from /api/checks (functions/api/checks.ts),
+// and each volunteer's newest result, from bramble.sh/attest/log.jsonl (bramble-attest). Without
+// them, or without JavaScript, every row still links to its workflow's runs on GitHub.
 import CircleCheck from "@tabler/icons/outline/circle-check.svg";
 import CircleDashed from "@tabler/icons/outline/circle-dashed.svg";
 import CircleX from "@tabler/icons/outline/circle-x.svg";
@@ -17,6 +18,8 @@ type Group = {
 	checks: { id: string; label: string; detail?: string }[];
 	note?: string;
 };
+
+const ATTEST = "https://github.com/bramble-sh/bramble-attest";
 
 const groups: Group[] = [
 	{
@@ -49,6 +52,16 @@ const groups: Group[] = [
 			{ id: "mailbox", label: "Mailbox", detail: "mailbox.bramble.sh" },
 			{ id: "relay", label: "Signalling relay", detail: "relay.bramble.sh" },
 		],
+	},
+	{
+		title: "Checked by volunteers",
+		cadence:
+			"Whenever each volunteer chooses, from their own computer. Every day, a check confirms our log of their results matches the public one.",
+		every: "day",
+		report: `${ATTEST}/actions/workflows/daily.yml`,
+		// Each volunteer's row is added below this one, by the script.
+		checks: [{ id: "attest", label: "Results match the public log" }],
+		note: "The failed result of 25 December 2026, 06:20 UTC, was a test: we started an extra program on purpose to see it caught.",
 	},
 ];
 ---
@@ -116,6 +129,11 @@ const groups: Group[] = [
 <script>
 	type Status = "pass" | "fail" | "stale" | "none" | "error";
 	type Check = { id: string; status: "pass" | "fail" | "none"; at?: string; url?: string };
+	type Volunteer = { key: string; name: string };
+	type Entry = {
+		key?: string;
+		result?: { time?: string; key?: string; checks?: { name: string; verdict: string }[] };
+	};
 
 	const HOUR = 3_600_000;
 	// GitHub starts scheduled runs late, half a day late at times, so a pass stays recent for well
@@ -138,30 +156,81 @@ const groups: Group[] = [
 		return relative.format(-Math.round(hours / 24), "day");
 	}
 
-	function show(row: HTMLElement, status: Status, check?: Check): void {
+	function show(row: HTMLElement, status: Status, at?: string, url?: string, text?: string): void {
 		row.dataset.status = status;
 		const state = row.querySelector("[data-state]");
-		if (state) state.textContent = STATES[status];
+		if (state) state.textContent = text ?? STATES[status];
 		const when = row.querySelector("[data-when]");
-		if (when && check?.at) {
+		if (when && at) {
 			const time = document.createElement("time");
-			time.dateTime = check.at;
-			time.title = new Date(check.at).toLocaleString();
-			time.textContent = `checked ${ago(Date.now() - Date.parse(check.at))}`;
+			time.dateTime = at;
+			time.title = new Date(at).toLocaleString();
+			time.textContent = `checked ${ago(Date.now() - Date.parse(at))}`;
 			when.replaceChildren(", ", time);
 		}
 		const report = row.querySelector<HTMLAnchorElement>("[data-report]");
-		if (report && check?.url) report.href = check.url;
+		if (report && url) report.href = url;
+	}
+
+	/** What a volunteer's newest result says, as a row's state. */
+	function verdict(entry: Entry | undefined): [Status, string] {
+		const checks = entry?.result?.checks ?? [];
+		if (!entry) return ["none", "No results yet"];
+		const named = (v: string) => checks.filter((c) => c.verdict === v).map((c) => c.name);
+		const failed = named("fail");
+		const unchecked = named("could not check");
+		const couldnt = unchecked.length ? `Couldn't check: ${unchecked.join(", ")}` : "";
+		if (failed.length) return ["fail", [`Failed: ${failed.join(", ")}`, couldnt].filter(Boolean).join(". ")];
+		if (couldnt) return ["stale", couldnt];
+		return ["pass", `All ${checks.length} checks passed`];
+	}
+
+	/** A row for each volunteer under the daily check's, from their newest entry in app1's public
+	 * log: read here from bramble.sh itself, so a visitor's address goes nowhere new. */
+	async function showVolunteers(volunteers: Volunteer[]): Promise<void> {
+		const daily = document.querySelector<HTMLElement>('[data-check="attest"]');
+		if (!daily || !volunteers.length) return;
+		let entries: Entry[] | null = null;
+		try {
+			const response = await fetch("/attest/log.jsonl");
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			entries = (await response.text()).split("\n").flatMap((line) => {
+				try {
+					return line.trim() ? [JSON.parse(line) as Entry] : [];
+				} catch {
+					return [];
+				}
+			});
+		} catch {}
+		for (const volunteer of volunteers) {
+			const row = daily.cloneNode(true) as HTMLElement;
+			delete row.dataset.check;
+			delete row.dataset.every;
+			const label = row.querySelector(".font-medium");
+			if (label) label.textContent = volunteer.name;
+			row.querySelector("[data-when]")?.replaceChildren();
+			row.querySelector("[data-report]")?.setAttribute("aria-label", `Report for ${volunteer.name}`);
+			const newest = (entries ?? [])
+				.filter((e) => e.key === volunteer.key && e.result?.key === volunteer.key && e.result.time)
+				.sort((a, b) => Date.parse(b.result?.time ?? "") - Date.parse(a.result?.time ?? ""))[0];
+			const [status, text] = entries ? verdict(newest) : (["error", STATES.error] as [Status, string]);
+			show(row, status, newest?.result?.time, "/attest/log.jsonl", text);
+			daily.parentElement?.append(row);
+		}
 	}
 
 	async function load(): Promise<void> {
 		const rows = [...document.querySelectorAll<HTMLElement>("[data-check]")];
 		const summary = document.querySelector("[data-summary]");
 		let checks: Check[];
+		let volunteers: Volunteer[] = [];
 		try {
 			const response = await fetch("/api/checks");
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			({ checks } = (await response.json()) as { checks: Check[] });
+			({ checks, volunteers = [] } = (await response.json()) as {
+				checks: Check[];
+				volunteers?: Volunteer[];
+			});
 		} catch {
 			for (const row of rows) show(row, "error");
 			if (summary)
@@ -175,7 +244,7 @@ const groups: Group[] = [
 			const recent = RECENT[row.dataset.every ?? "day"] ?? RECENT.day;
 			if (status === "pass" && check?.at && Date.now() - Date.parse(check.at) > recent)
 				status = "stale";
-			show(row, status, check);
+			show(row, status, check?.at, check?.url);
 			return status;
 		});
 		const count = (status: Status) => shown.filter((s) => s === status).length;
@@ -187,6 +256,7 @@ const groups: Group[] = [
 							.filter((s) => count(s))
 							.map((s) => `${count(s)} ${STATES[s].toLowerCase()}`)
 							.join(", ")}.`;
+		await showVolunteers(volunteers);
 	}
 
 	load();
