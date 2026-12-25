@@ -21,6 +21,9 @@
 	],
 	// The key app1's Caddy believes the requester header with (bramble-infra
 	// /srv/secrets/relay_forwarder_key), from service-deploy's environment.
+	// No cron: the relay's ran its TURN guard, which the forwarder has none of. Wrangler keeps a
+	// Worker's crons unless this says, so it says.
+	"triggers": { "crons": [] },
 	"secrets": { "required": ["FORWARDER_KEY"] },
 	"vars": {
 		"UPSTREAM": "https://relay.bramble.sh"
