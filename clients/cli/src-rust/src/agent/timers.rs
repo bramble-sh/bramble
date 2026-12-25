@@ -64,8 +64,34 @@ fn configured(data_dir: &Path, key: &str) -> Option<Duration> {
         .map(|m| Duration::from_secs(m * 60))
 }
 
-/// The open vault's time, on both clocks: the monotonic one stops while the computer sleeps, and
-/// the wall clock can be set back.
+/// A moment to come, on both clocks and here once either says so: the monotonic one stops while
+/// the computer sleeps, and the wall clock can be set back.
+pub struct Deadline {
+    pub monotonic: Instant,
+    wall: SystemTime,
+}
+
+impl Deadline {
+    pub fn after(wait: Duration) -> Self {
+        Deadline {
+            monotonic: Instant::now() + wait,
+            wall: SystemTime::now() + wait,
+        }
+    }
+
+    pub fn left(&self) -> Duration {
+        let wall = self.wall.duration_since(SystemTime::now());
+        self.monotonic
+            .saturating_duration_since(Instant::now())
+            .min(wall.unwrap_or_default())
+    }
+
+    pub fn is_past(&self) -> bool {
+        self.left().is_zero()
+    }
+}
+
+/// The open vault's time, on both clocks as `Deadline` is.
 struct Unlocked {
     /// As the TypeScript half reports it, and which unlock this is.
     at: u64,
@@ -173,6 +199,22 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_deadline_comes_though_the_computer_slept_or_its_clock_was_set_back() {
+        let hour = Duration::from_secs(60 * 60);
+        assert!(Deadline::after(hour).left() > hour / 2);
+        let slept = Deadline {
+            monotonic: Instant::now() + hour,
+            wall: SystemTime::now(),
+        };
+        assert!(slept.is_past(), "the monotonic clock stopped");
+        let set_back = Deadline {
+            monotonic: Instant::now(),
+            wall: SystemTime::now() + hour,
+        };
+        assert!(set_back.is_past(), "the wall clock was set back");
+    }
 
     #[test]
     fn the_idle_lock_comes_from_config_within_bounds_unless_the_environment_sets_it() {

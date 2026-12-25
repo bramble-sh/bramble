@@ -580,6 +580,32 @@ fn a_commands_questions_share_what_is_left_of_the_max_unlock() {
     assert!(h.ok(&["status"])["unlocked"].is_null());
 }
 
+// Sending a question and waiting for its answer are one wait: a client that takes its time to read
+// one earns no more to answer it.
+#[test]
+fn a_question_read_late_gets_no_longer_to_be_answered() {
+    let h = Home::with(&[("BRAMBLE_CLI_MAX_UNLOCK_SECONDS", "5")]);
+    h.ok(&["init", "--master-password", PW]);
+    let opened = Instant::now();
+    // The picker's list is then more than any socket holds unread.
+    let args = serde_json::json!({ "type": "note", "name": "n".repeat(2_000_000) });
+    let mut added = Wire::send(&h, serde_json::json!({ "command": "add", "args": args }));
+    assert_eq!(added.next()["type"], "done");
+    let mut slow = Wire::send(
+        &h,
+        serde_json::json!({ "command": "get", "args": {}, "interactive": true, "pickers": true }),
+    );
+    std::thread::sleep(Duration::from_secs(3).saturating_sub(opened.elapsed()));
+    let asked = slow.next();
+    assert_eq!(asked["kind"], "select");
+    let ended = slow.next();
+    assert_eq!(ended["type"], "error", "{ended}");
+    let open_for = opened.elapsed();
+    assert!(open_for < Duration::from_millis(6500), "{open_for:?}");
+    drop(slow);
+    assert!(h.ok(&["status"])["unlocked"].is_null());
+}
+
 #[test]
 fn a_reply_nobody_reads_doesnt_keep_the_vault_open() {
     let h = Home::with(&[("BRAMBLE_CLI_MAX_UNLOCK_SECONDS", "2")]);

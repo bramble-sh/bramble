@@ -24,7 +24,7 @@ use tokio::{
         UnixListener, UnixStream,
     },
     sync::Mutex,
-    time::{Instant, MissedTickBehavior},
+    time::MissedTickBehavior,
 };
 
 use crate::{
@@ -35,7 +35,7 @@ use crate::{
     BUNDLE,
 };
 
-use timers::VaultTime;
+use timers::{Deadline, VaultTime};
 pub use timers::{Timers, IDLE_LOCK_KEY, MAX_UNLOCK_KEY};
 
 /// How long a client that connected gets to send its request: it sends it at once.
@@ -144,10 +144,9 @@ async fn serve(
     log.write("info", "agent started");
 
     let time = Rc::new(VaultTime::new(timers, data_dir));
-    let mut deadline = Instant::now() + time.rest();
-    // The same deadline on the wall clock, which runs on while the computer sleeps: a vault left
-    // unlocked before a night's sleep is locked before the first command after it is served.
-    let mut rest_ends = SystemTime::now() + time.rest();
+    // Its wall clock runs on while the computer sleeps: a vault left unlocked before a night's sleep
+    // is locked before the first command after it is served.
+    let mut rest = Deadline::after(time.rest());
     let mut wall_clock = tokio::time::interval(WALL_CLOCK_CHECK);
     wall_clock.set_missed_tick_behavior(MissedTickBehavior::Delay);
     // Set by a question nobody answered, or a reply nobody read, for as long as the vault waits.
@@ -157,7 +156,7 @@ async fn serve(
         tokio::select! {
             accepted = listener.accept() => {
                 let (stream, _) = accepted.map_err(|e| e.to_string())?;
-                if time.is_open() && SystemTime::now() >= rest_ends {
+                if time.is_open() && rest.is_past() {
                     time_up(&engine, &host, &log, &time).await;
                 }
                 match peer::same_user(&stream) {
@@ -179,21 +178,20 @@ async fn serve(
                     time_up(&engine, &host, &log, &time).await;
                 }
             }
-            _ = tokio::time::sleep_until(deadline) => {
+            _ = tokio::time::sleep_until(rest.monotonic) => {
                 if !time.is_open() {
                     break;
                 }
                 time_up(&engine, &host, &log, &time).await;
             }
             _ = wall_clock.tick(), if time.is_open() => {
-                if SystemTime::now() < rest_ends {
+                if !rest.is_past() {
                     continue;
                 }
                 time_up(&engine, &host, &log, &time).await;
             }
         }
-        deadline = Instant::now() + time.rest();
-        rest_ends = SystemTime::now() + time.rest();
+        rest = Deadline::after(time.rest());
     }
     // In this order, so the client this agent hangs up on starts a new one when it tries again:
     // the socket gone, nothing listening, the lock free.
@@ -243,13 +241,12 @@ enum Served {
 type Reader = Rc<Mutex<Lines<BufReader<OwnedReadHalf>>>>;
 type Writer = Rc<Mutex<OwnedWriteHalf>>;
 
-/// `work`, or None once `wait` has passed: on the wall clock, checked between short waits, so time
-/// asleep counts.
+/// `work`, or None once `wait` has passed: checked between short waits, so time asleep counts.
 async fn within<T>(wait: Duration, work: impl Future<Output = T>) -> Option<T> {
-    let until = SystemTime::now() + wait;
+    let until = Deadline::after(wait);
     tokio::pin!(work);
     loop {
-        let left = until.duration_since(SystemTime::now()).unwrap_or_default();
+        let left = until.left();
         if left.is_zero() {
             return None;
         }
@@ -282,24 +279,28 @@ impl Client {
         }
     }
 
-    async fn send(&self, message: &ToClient) -> Result<(), String> {
+    /// Waits for as long as the client takes to read.
+    async fn write(&self, message: &ToClient) -> Result<(), String> {
         let mut line = serde_json::to_string(message).map_err(|e| e.to_string())?;
         line.push('\n');
+        self.writer
+            .lock()
+            .await
+            .write_all(line.as_bytes())
+            .await
+            .map_err(|e| format!("the client went away: {e}"))
+    }
+
+    async fn send(&self, message: &ToClient) -> Result<(), String> {
         let wait = if self.unanswered.get() {
             LAST_REPLY_WAIT
         } else {
             self.time.idle().max(LAST_REPLY_WAIT)
         };
-        let sent = within(wait, async {
-            self.writer.lock().await.write_all(line.as_bytes()).await
-        });
-        match sent.await {
-            Some(sent) => sent.map_err(|e| format!("the client went away: {e}")),
-            None => {
-                self.unanswered.set(true);
-                Err("the client stopped reading".into())
-            }
-        }
+        within(wait, self.write(message)).await.unwrap_or_else(|| {
+            self.unanswered.set(true);
+            Err("the client stopped reading".into())
+        })
     }
 
     async fn refuse(&self, message: impl Into<String>) -> Served {
@@ -330,14 +331,17 @@ impl Asker for Client {
             }
             // The command may have unlocked the vault since it started.
             client.time.follow(q.unlocked_at);
-            let wait = client.time.idle();
             let ask = ToClient::Ask {
                 kind: q.kind,
                 prompt: q.prompt,
                 choices: q.choices,
             };
-            client.send(&ask).await?;
-            match within(wait, client.receive()).await {
+            // One wait for both, or a client slow to read the question would get as long again.
+            let answered = within(client.time.idle(), async {
+                client.write(&ask).await?;
+                client.receive().await
+            });
+            match answered.await {
                 Some(answer) => match answer? {
                     ToAgent::Answer { answer } => Ok(answer),
                     ToAgent::Request(_) => {
