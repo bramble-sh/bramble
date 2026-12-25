@@ -10,6 +10,7 @@ import {
 	childEnv,
 	configFindings,
 	type Live,
+	moduleName,
 	parseJsonc,
 	routeCovers,
 	SERVICES,
@@ -360,6 +361,14 @@ describe("routeCovers", () => {
 		assert.ok(routeCovers("https://mailbox.bramble.sh/x", "mailbox.bramble.sh"));
 		assert.ok(!routeCovers("relay.bramble.sh/*", "mailbox.bramble.sh"));
 		assert.ok(!routeCovers("bramble.sh/*", "mailbox.bramble.sh"));
+	});
+});
+
+describe("moduleName", () => {
+	it("is the entry file's name, as wrangler names the bundle", () => {
+		assert.equal(moduleName({ main: "src/index.ts" }), "index.js");
+		assert.equal(moduleName({ main: "src/forwarder-worker.ts" }), "forwarder-worker.js");
+		assert.equal(moduleName({}), "index.js");
 	});
 });
 

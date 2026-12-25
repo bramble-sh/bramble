@@ -22,7 +22,7 @@ import {
 	rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
@@ -86,6 +86,7 @@ export type Line = { ok: boolean; text: string };
 
 export interface WranglerConfig {
 	name?: string;
+	main?: string;
 	compatibility_date?: string;
 	compatibility_flags?: string[];
 	routes?: { pattern: string; custom_domain?: boolean }[];
@@ -361,14 +362,24 @@ export interface SourceMap {
 	mappings: string;
 }
 
+/** The bundle's module, which wrangler names after the entry file: src/index.ts is index.js, the
+ * relay's forwarder (src/forwarder-worker.ts) forwarder-worker.js. */
+export const moduleName = (config: WranglerConfig) =>
+	`${basename(config.main ?? "index.ts").replace(/\.[cm]?[jt]sx?$/, "")}.js`;
+
 /** The map `wrangler deploy` uploads for a bundle `--dry-run --outdir` wrote: sources relative to
  * the project, no root. Only paths differ between builds on different machines. */
-export function uploadedMap(built: SourceMap, outDir: string, projectDir: string): SourceMap {
+export function uploadedMap(
+	built: SourceMap,
+	outDir: string,
+	projectDir: string,
+	file = "index.js",
+): SourceMap {
 	const { sourceRoot, ...rest } = built;
 	const root = resolve(outDir, sourceRoot ?? "");
 	return {
 		...rest,
-		file: "index.js",
+		file,
 		sources: built.sources.map((s) => relative(projectDir, resolve(root, s))),
 	};
 }
@@ -381,24 +392,26 @@ export function bundleDifferences(
 	live: Map<string, Buffer>,
 	outDir: string,
 	projectDir: string,
+	name = "index.js",
 ): string[] {
 	const out: string[] = [];
 	const names = [...live.keys()].sort();
-	if (names.join() !== "index.js,index.js.map")
-		out.push(`the live version is made of ${names.join(", ")}, not index.js and its map`);
-	const built = readFileSync(join(outDir, "index.js"));
-	const js = live.get("index.js");
+	if (names.join() !== `${name},${name}.map`)
+		out.push(`the live version is made of ${names.join(", ")}, not ${name} and its map`);
+	const built = readFileSync(join(outDir, name));
+	const js = live.get(name);
 	if (!js?.equals(built))
-		out.push(`index.js is not the build: live ${sha256(js)}, built ${sha256(built)}`);
-	const map = live.get("index.js.map");
+		out.push(`${name} is not the build: live ${sha256(js)}, built ${sha256(built)}`);
+	const map = live.get(`${name}.map`);
 	// Real paths: esbuild records them, and a temp folder can sit behind a symlink (macOS /var).
 	const want = uploadedMap(
-		JSON.parse(readFileSync(join(outDir, "index.js.map"), "utf8")),
+		JSON.parse(readFileSync(join(outDir, `${name}.map`), "utf8")),
 		realpathSync(outDir),
 		realpathSync(projectDir),
+		name,
 	);
 	if (!map || !isDeepStrictEqual(JSON.parse(map.toString("utf8")), want))
-		out.push("index.js.map is not the build's");
+		out.push(`${name}.map is not the build's`);
 	return out;
 }
 
@@ -759,11 +772,12 @@ async function watch(service: Service, mode: { deployed?: string }): Promise<Lin
 			}
 			const modules = await liveModules(res);
 			if (!outDir) return;
-			const problems = bundleDifferences(modules, outDir, projectDir);
+			const name = moduleName(config);
+			const problems = bundleDifferences(modules, outDir, projectDir, name);
 			for (const p of problems) fail(p);
 			if (!problems.length)
 				ok(
-					`Code: the build of that commit, byte for byte (index.js sha256 ${sha256(modules.get("index.js"))})`,
+					`Code: the build of that commit, byte for byte (${name} sha256 ${sha256(modules.get(name))})`,
 				);
 		});
 
@@ -883,7 +897,8 @@ async function main(args: string[]): Promise<boolean> {
 	const service = SERVICES[name];
 	if (service && flag === "--build" && dir) {
 		build(ROOT, resolve(dir), service);
-		console.log(`index.js sha256 ${sha256(readFileSync(join(resolve(dir), "index.js")))}`);
+		const name = moduleName(readConfig(ROOT, service));
+		console.log(`${name} sha256 ${sha256(readFileSync(join(resolve(dir), name)))}`);
 		return true;
 	}
 	if (service && flag === "--describe") {
