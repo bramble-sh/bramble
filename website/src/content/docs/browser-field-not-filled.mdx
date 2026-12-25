@@ -47,7 +47,7 @@ updatedDate: 2026-12-12
 ## The login doesn't show up
 
 - **The site doesn't match.** By default, a login is offered on its whole domain: one saved for `accounts.example.com` also shows on `www.example.com`. A different domain needs its own entry: open the login, choose **Add URL** under **Websites**, and add it.
-- **Subdomain match is narrower** (browser extension only). In the login's editor, under **Advanced**, **Subdomain match** sets where it's offered:
+- **Subdomain match is narrower** (browser extension only).<Since commit="85e04f1d" on="chromium firefox"> A login you save from a page with a port in its address, such as `http://localhost:3000`, starts on **Exact hostname**.</Since> In the login's editor, under **Advanced**, **Subdomain match** sets where it's offered:
 
   | Setting | Offered on |
   | --- | --- |
