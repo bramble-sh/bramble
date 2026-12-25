@@ -136,8 +136,14 @@ function check(service: string, rebuild: boolean): string[] {
 	for (const f of runFound) say(false, f);
 	if (!runFound.length) say(true, `deployed by ${WORKFLOW}, run ${runId}`);
 
-	const compare = JSON.parse(gh(["api", `repos/${REPO}/compare/${latest.commit}...main`]));
-	const onMain = compare.status === "ahead" || compare.status === "identical";
+	// Only the status: the whole answer carries every diff, and outgrows execFileSync's 1 MB buffer.
+	const status = gh([
+		"api",
+		`repos/${REPO}/compare/${latest.commit}...main`,
+		"--jq",
+		".status",
+	]).trim();
+	const onMain = status === "ahead" || status === "identical";
 	say(onMain, onMain ? "its commit is on main" : "its commit isn't on main");
 
 	try {
