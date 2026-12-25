@@ -385,7 +385,7 @@ export async function parseBitwarden(
 				keyType: deriveKeyType(publicKey, privateKey),
 				customFields: toCustomFields(fields),
 			});
-		} else if (item.type === 4 && item.identity && context.identities) {
+		} else if (item.type === 4 && item.identity) {
 			const identity = toIdentity(textRecord(item.identity), BITWARDEN_IDENTITY, { name });
 			const custom = [...(identity.customFields ?? []), ...(toCustomFields(fields) ?? [])];
 			imported.push({
@@ -396,21 +396,14 @@ export async function parseBitwarden(
 				customFields: custom.length > 0 ? custom : undefined,
 			});
 		} else {
-			// secureNote (2), identity (4) without identities on, unknown: a note, with identity
-			// sub-fields folded in.
-			const identity = item.identity
-				? Object.entries(item.identity).map(([key, value]) => ({
-						key,
-						value: value == null ? "" : String(value),
-					}))
-				: [];
+			// secureNote (2), unknown: a note.
 			imported.push({
 				type: "note",
 				name,
 				notes,
 				tags,
 				archivedAt,
-				customFields: toCustomFields([...fields, ...identity]),
+				customFields: toCustomFields(fields),
 			});
 		}
 	}

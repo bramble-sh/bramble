@@ -393,6 +393,10 @@ msgstr "La modifica della chiave della cassaforte non è disponibile nell'app a 
 msgid "Check that your other device shows these, then approve there:"
 msgstr "Verifichi che l'altro dispositivo mostri questi simboli, quindi approvi lì:"
 
+#: clients/cli/src/entries.ts
+msgid "City"
+msgstr "Città"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Clock"
 msgstr "Orologio"
@@ -416,6 +420,10 @@ msgstr "Connessione all'altro dispositivo in corso..."
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Corn"
 msgstr "Mais"
+
+#: clients/cli/src/entries.ts
+msgid "Country or region"
+msgstr "Paese o regione"
 
 #: clients/cli/src/commands/create-from-export.ts
 msgid "Created {vaultCount} vaults from the export, tagged {importTag}:"
@@ -481,6 +489,10 @@ msgstr "Nome del campo:"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Fire"
 msgstr "Fuoco"
+
+#: clients/cli/src/entries.ts
+msgid "First name"
+msgstr "Nome"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Fish"
@@ -572,6 +584,10 @@ msgstr "Password principale errata. Riprovare."
 msgid "Key"
 msgstr "Chiave"
 
+#: clients/cli/src/entries.ts
+msgid "Last name"
+msgstr "Cognome"
+
 #: clients/cli/src/commands/sync.ts
 msgid "Last synced {when}."
 msgstr "Ultima sincronizzazione {when}."
@@ -650,6 +666,10 @@ msgstr "Password principale con cui è stato creato il backup:"
 #: clients/cli/src/commands/config.ts
 msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
 msgstr "max-unlock accetta minuti interi da {min} a {max}, oppure {off}."
+
+#: clients/cli/src/entries.ts
+msgid "Middle name"
+msgstr "Secondo nome"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
@@ -897,6 +917,10 @@ msgstr "È possibile immettere il numero di account in input, come in `bramble m
 msgid "Pizza"
 msgstr "Pizza"
 
+#: clients/cli/src/entries.ts
+msgid "Postal code"
+msgstr "Codice postale"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "Posting is paused for this account"
 msgstr "La pubblicazione è in pausa per questo account"
@@ -912,6 +936,11 @@ msgstr "Public key"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Rabbit"
 msgstr "Coniglio"
+
+#. The state, province or region of a postal address
+#: clients/cli/src/entries.ts
+msgid "Region"
+msgstr "Regione"
 
 #: clients/cli/src/commands/vaults.ts
 msgid "Removed {vaultName} from this device."
@@ -1013,6 +1042,10 @@ msgstr "Interrotto: il terminale è stato chiuso."
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Strawberry"
 msgstr "Fragola"
+
+#: clients/cli/src/entries.ts
+msgid "Street address"
+msgstr "Via e numero civico"
 
 #: clients/cli/src/commands/sync.ts
 msgid "Sync isn't available here."
@@ -1250,6 +1283,11 @@ msgstr "Pollice su"
 #: clients/cli/src/commands/pick.ts
 msgid "Tip: run this directly with `{commandLine}`"
 msgstr "Suggerimento: eseguire direttamente con `{commandLine}`"
+
+#. A person's title, such as Mrs or Dr
+#: clients/cli/src/entries.ts
+msgid "Title"
+msgstr "Titolo"
 
 #: clients/cli/src/commands/sync.ts
 msgid "Too many wrong codes were tried, so this one stopped working. Run `bramble pair --invite` for a new one."

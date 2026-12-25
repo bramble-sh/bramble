@@ -2,7 +2,6 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
 	createVault,
-	enableIdentities,
 	openPopup,
 	type SeededIdentity,
 	seedIdentity,
@@ -102,7 +101,6 @@ async function setUp(context: BrowserContext, extensionId: string, who: SeededId
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
-	await enableIdentities(popup);
 	for (const identity of who) await seedIdentity(popup, identity);
 	await popup.close();
 }

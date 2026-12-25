@@ -280,7 +280,7 @@ export default function OptionsApp({
 	screen?: OptionsScreen;
 	preferredLocale?: string;
 } = {}) {
-	// The flags panel's overrides reach this window too: an import reads identityEntries.
+	// The flags panel's overrides reach this window too: the vault here reads securityKeySync.
 	useHydrateDevFlags();
 	// `?screen=import` (from Settings) routes to the import flow instead of setup.
 	const active = screen ?? new URLSearchParams(window.location.search).get("screen");

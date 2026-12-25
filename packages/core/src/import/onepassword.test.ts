@@ -304,7 +304,7 @@ describe("parseOnePassword: identities", () => {
 	};
 
 	it("makes an identity, its other fields kept under their titles", () => {
-		const res = parseOnePassword(pux(items(identity)), { identities: true });
+		const res = parseOnePassword(pux(items(identity)));
 		expect(res.imported[0]).toEqual({
 			type: "identity",
 			name: "Personal",
@@ -362,7 +362,7 @@ describe("parseOnePassword: identities", () => {
 				],
 			},
 		};
-		const res = parseOnePassword(pux(items(added)), { identities: true });
+		const res = parseOnePassword(pux(items(added)));
 		expect(res.imported[0]).toMatchObject({
 			type: "identity",
 			person: { first: "George" },
@@ -371,6 +371,45 @@ describe("parseOnePassword: identities", () => {
 			customFields: [
 				{ key: "sex", value: "male" },
 				{ key: "URL", value: "https://cv.example" },
+			],
+		});
+	});
+
+	it("keeps every address, and fields with no id or another field's id", () => {
+		const home = {
+			street: "1 Main St",
+			city: "Toronto",
+			state: "ON",
+			zip: "M5V 1A1",
+			country: "ca",
+		};
+		const blank = { street: "", city: "", state: "", zip: "", country: "" };
+		const several = {
+			categoryUuid: "004",
+			overview: { title: "Ama" },
+			details: {
+				sections: [
+					{
+						fields: [
+							{ id: "address", title: "address", value: { address: home } },
+							{ id: "a2", title: "work", value: { address: { ...home, street: "2 King St" } } },
+							{ id: "a3", title: "cottage", value: { address: blank } },
+							{ id: "", title: "nickname", value: { string: "Ama O" } },
+							{ id: "code", title: "locker", value: { string: "12" } },
+							{ id: "code", title: "gate", value: { concealed: "34" } },
+						],
+					},
+				],
+			},
+		};
+		expect(parseOnePassword(pux(items(several))).imported[0]).toMatchObject({
+			type: "identity",
+			address: { street: "1 Main St", city: "Toronto", country: "CA" },
+			customFields: [
+				{ key: "work", value: "2 King St, Toronto, ON, M5V 1A1, ca" },
+				{ key: "nickname", value: "Ama O" },
+				{ key: "locker", value: "12" },
+				{ key: "gate", value: "34", hidden: true },
 			],
 		});
 	});
@@ -396,8 +435,8 @@ describe("parseOnePassword: identities", () => {
 		]);
 	});
 
-	it("keeps the address on the note while identities are off", () => {
-		const res = parseOnePassword(pux(items(identity)));
+	it("keeps an address on an item of any other kind as one line", () => {
+		const res = parseOnePassword(pux(items({ ...identity, categoryUuid: "105" })));
 		expect(res.imported[0]?.type).toBe("note");
 		expect(res.imported[0]?.customFields).toContainEqual({
 			key: "address",

@@ -10,7 +10,7 @@ import { normalizeTags } from "../vault/tags";
 import { z } from "../zod";
 import { type IdentityFieldMap, toIdentity } from "./identity";
 import { hostLabel, type RawField, summarize, toCustomFields } from "./shared";
-import type { ImportAttachment, ImportParserContext, ImportResult } from "./types";
+import type { ImportAttachment, ImportResult } from "./types";
 
 export const PIF_FORMAT_ERROR = "This doesn't look like a 1Password .1pux or .1pif export.";
 
@@ -348,13 +348,15 @@ function mapIdentity(item: PifItem, c: Contents, base: Base): EntryData {
 	// A person may keep their email or phone in a field they added rather than the built-in one.
 	const emails: string[] = [];
 	const phones: string[] = [];
+	let hasAddress = false;
+	let unnamed = 0;
 	if (c.sectionFields.length > 0) {
 		for (const f of c.sectionFields) {
-			const id = f.n ?? "";
-			if (!id) continue;
-			if (f.k === "email") emails.push(id);
-			if (f.k === "phone") phones.push(id);
-			if (f.k === "address" && f.v && typeof f.v === "object") {
+			const text = fieldText(f);
+			if (!text) continue;
+			// An identity has one address: any other stays a custom field, as one line.
+			if (f.k === "address" && !hasAddress && typeof f.v === "object") {
+				hasAddress = true;
 				const a = f.v as Record<string, unknown>;
 				for (const part of ["street", "city", "state", "zip", "country"]) {
 					const value = a[part];
@@ -362,8 +364,11 @@ function mapIdentity(item: PifItem, c: Contents, base: Base): EntryData {
 				}
 				continue;
 			}
-			source[id] = fieldText(f);
-			labels.set(id, f.t || id);
+			const id = f.n && !(f.n in source) ? f.n : `unnamed.${unnamed++}`;
+			if (f.k === "email") emails.push(id);
+			if (f.k === "phone") phones.push(id);
+			source[id] = text;
+			labels.set(id, f.t || f.n || "Field");
 			if (f.k === "concealed") hidden.push(id);
 		}
 	} else {
@@ -372,6 +377,7 @@ function mapIdentity(item: PifItem, c: Contents, base: Base): EntryData {
 				continue;
 			const id = ["city", "state", "zip", "country"].includes(key) ? `address.${key}` : key;
 			source[id] = String(value);
+			if (SECRET_KEY.test(key)) hidden.push(id);
 		}
 	}
 	const identity = toIdentity(
@@ -453,7 +459,6 @@ export function pifPaths(files: Record<string, Uint8Array>): string[] {
 export function parseOnePif(
 	text: string,
 	zipped?: { files: Record<string, Uint8Array>; path: string },
-	context: Pick<ImportParserContext, "identities"> = {},
 ): ImportResult {
 	const { items, unreadable } = readRecords(text);
 	if (items.length === 0) throw new Error(PIF_FORMAT_ERROR);
@@ -487,7 +492,7 @@ export function parseOnePif(
 				? mapLogin(item, c, base)
 				: CARD.has(kind)
 					? mapCard(c, base)
-					: IDENTITY.has(kind) && context.identities
+					: IDENTITY.has(kind)
 						? mapIdentity(item, c, base)
 						: mapNote(item, c, base);
 		imported.push(entry);

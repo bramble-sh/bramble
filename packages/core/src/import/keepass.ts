@@ -161,10 +161,10 @@ function mapKeepassIdentity(fields: readonly RawField[]): EntryData {
 	return { ...identity, notes: notes || undefined, customFields, tags: normalizeTags(tags) };
 }
 
-/** One entry's String pairs as a login, or as an identity when `identities` is on and the entry
- *  is one (see isIdentityEntry). */
-export function mapKeepassFields(fields: RawField[], identities = false): EntryData {
-	if (identities && isIdentityEntry(fields)) return mapKeepassIdentity(fields);
+/** One entry's String pairs as an identity when it is one (see isIdentityEntry), else a login.
+ *  `loginOnly` keeps it a login whatever it holds. */
+export function mapKeepassFields(fields: RawField[], loginOnly = false): EntryData {
+	if (!loginOnly && isIdentityEntry(fields)) return mapKeepassIdentity(fields);
 	let name = "";
 	let username = "";
 	let password = "";
@@ -263,7 +263,7 @@ export async function mapKeepassEntry(
 		tally,
 	);
 	// A passkey only a login can hold keeps its entry a login.
-	const data = mapKeepassFields(kept, context.identities === true && !credential);
+	const data = mapKeepassFields(kept, credential !== null);
 	if (!credential || data.type !== "login") return data;
 	return { ...data, passkeys: [credential] };
 }

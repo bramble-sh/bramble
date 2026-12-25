@@ -393,6 +393,10 @@ msgstr "보관함 키 변경은 명령줄 앱에서 사용할 수 없습니다."
 msgid "Check that your other device shows these, then approve there:"
 msgstr "다른 기기에서 이 심볼이 표시되는지 확인한 다음, 해당 기기에서 승인하세요:"
 
+#: clients/cli/src/entries.ts
+msgid "City"
+msgstr "도시"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Clock"
 msgstr "시계"
@@ -416,6 +420,10 @@ msgstr "다른 기기에 연결 중..."
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Corn"
 msgstr "옥수수"
+
+#: clients/cli/src/entries.ts
+msgid "Country or region"
+msgstr "국가/지역"
 
 #: clients/cli/src/commands/create-from-export.ts
 msgid "Created {vaultCount} vaults from the export, tagged {importTag}:"
@@ -481,6 +489,10 @@ msgstr "필드 이름:"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Fire"
 msgstr "불"
+
+#: clients/cli/src/entries.ts
+msgid "First name"
+msgstr "이름"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Fish"
@@ -572,6 +584,10 @@ msgstr "마스터 비밀번호가 올바르지 않습니다. 다시 시도하십
 msgid "Key"
 msgstr "키"
 
+#: clients/cli/src/entries.ts
+msgid "Last name"
+msgstr "성"
+
 #: clients/cli/src/commands/sync.ts
 msgid "Last synced {when}."
 msgstr "마지막 동기화: {when}."
@@ -650,6 +666,10 @@ msgstr "백업을 만들 때 사용한 마스터 비밀번호:"
 #: clients/cli/src/commands/config.ts
 msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
 msgstr "max-unlock은 {min}에서 {max}까지의 정수 분 단위를 받으며, {off}도 사용할 수 있습니다."
+
+#: clients/cli/src/entries.ts
+msgid "Middle name"
+msgstr "중간 이름"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
@@ -897,6 +917,10 @@ msgstr "`bramble mailbox account < number.txt`와 같이 계정 번호를 파이
 msgid "Pizza"
 msgstr "피자"
 
+#: clients/cli/src/entries.ts
+msgid "Postal code"
+msgstr "우편번호"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "Posting is paused for this account"
 msgstr "이 계정의 게시가 일시 중지되었습니다"
@@ -912,6 +936,11 @@ msgstr "공개 키"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Rabbit"
 msgstr "Rabbit"
+
+#. The state, province or region of a postal address
+#: clients/cli/src/entries.ts
+msgid "Region"
+msgstr "지역"
 
 #: clients/cli/src/commands/vaults.ts
 msgid "Removed {vaultName} from this device."
@@ -1013,6 +1042,10 @@ msgstr "중지됨: 터미널이 닫혔습니다."
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Strawberry"
 msgstr "딸기"
+
+#: clients/cli/src/entries.ts
+msgid "Street address"
+msgstr "도로명 주소"
 
 #: clients/cli/src/commands/sync.ts
 msgid "Sync isn't available here."
@@ -1250,6 +1283,11 @@ msgstr "엄지척"
 #: clients/cli/src/commands/pick.ts
 msgid "Tip: run this directly with `{commandLine}`"
 msgstr "팁: `{commandLine}`로 직접 실행하십시오."
+
+#. A person's title, such as Mrs or Dr
+#: clients/cli/src/entries.ts
+msgid "Title"
+msgstr "제목"
 
 #: clients/cli/src/commands/sync.ts
 msgid "Too many wrong codes were tried, so this one stopped working. Run `bramble pair --invite` for a new one."

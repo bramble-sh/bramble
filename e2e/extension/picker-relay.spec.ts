@@ -3,7 +3,6 @@ import { expect, test } from "./fixtures";
 import {
 	browserSees,
 	createVault,
-	enableIdentities,
 	extensionSees,
 	framesPass,
 	lock,
@@ -327,7 +326,6 @@ test("hosts an identity menu in the top frame for an address form in a short cro
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
-	await enableIdentities(popup);
 	await seedIdentity(popup, {
 		name: "Jane",
 		first: "Jane",

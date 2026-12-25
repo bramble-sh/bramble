@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { CardEntryData, LoginEntryData, NoteEntryData } from "../hooks/useVault";
+import type {
+	CardEntryData,
+	IdentityEntryData,
+	LoginEntryData,
+	NoteEntryData,
+} from "../hooks/useVault";
 import { parseEnpass } from "./enpass";
 
 // Shapes follow real Enpass 6 .json exports: every template field is written, filled or not,
@@ -378,8 +383,8 @@ describe("notes", () => {
 		expect(fields(entry)).toEqual({ Number: "X1234567", Expiry: "2031-05-01" });
 	});
 
-	it("keeps an identity with a password as a note", () => {
-		const entry = first<NoteEntryData>(
+	it("keeps an identity with a password an identity, the password a hidden field", () => {
+		const entry = first<IdentityEntryData>(
 			file([
 				item({
 					title: "Me",
@@ -389,11 +394,8 @@ describe("notes", () => {
 				}),
 			]),
 		);
-		expect(entry.type).toBe("note");
-		expect(entry.customFields).toEqual([
-			{ key: "Name", value: "Emily" },
-			{ key: "Password", value: "pw", hidden: true },
-		]);
+		expect(entry).toMatchObject({ type: "identity", name: "Me", person: { first: "Emily" } });
+		expect(entry.customFields).toEqual([{ key: "Password", value: "pw", hidden: true }]);
 	});
 });
 
@@ -512,7 +514,7 @@ describe("identities", () => {
 	});
 
 	it("map the identity template by label and type", () => {
-		const res = parseEnpass(file([personal]), { identities: true });
+		const res = parseEnpass(file([personal]));
 		expect(res.imported[0]).toMatchObject({
 			type: "identity",
 			name: "Personal",
@@ -584,7 +586,7 @@ describe("identities", () => {
 	});
 
 	it("map the template by its own field ids in any language, the work address kept apart", () => {
-		const res = parseEnpass(file([german]), { identities: true });
+		const res = parseEnpass(file([german]));
 		expect(res.imported[0]).toMatchObject({
 			type: "identity",
 			name: "Privat",
@@ -625,7 +627,7 @@ describe("identities", () => {
 				field("text", "State", "Kent"),
 			],
 		});
-		const res = parseEnpass(file([twoAddresses]), { identities: true });
+		const res = parseEnpass(file([twoAddresses]));
 		expect(res.imported[0]).toMatchObject({ address: { street: "12 St James's Square" } });
 		expect(res.imported[0]?.customFields).toEqual([
 			{ key: "Street (Work address)", value: "1 Engine Way" },
@@ -633,10 +635,9 @@ describe("identities", () => {
 		]);
 	});
 
-	it("leave other identity templates, and everything with identities off, as notes", () => {
+	it("leave other identity templates as notes", () => {
 		const passport = item({ title: "Passport", template_type: "identity.passport", fields: [] });
-		expect(parseEnpass(file([passport]), { identities: true }).imported[0]?.type).toBe("note");
-		expect(parseEnpass(file([personal])).imported[0]?.type).toBe("note");
+		expect(parseEnpass(file([passport])).imported[0]?.type).toBe("note");
 	});
 });
 

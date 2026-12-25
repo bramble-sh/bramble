@@ -6,7 +6,6 @@ import {
 	contentScriptCaughtUp,
 	createVault,
 	drawnMarks,
-	enableIdentities,
 	markOn,
 	openPopup,
 	optionsUrl,
@@ -31,12 +30,11 @@ async function serveSite(context: BrowserContext): Promise<void> {
 	});
 }
 
-/** A vault with the identities flag on and the site's three people imported from KeePass. */
+/** A vault with the site's three people imported from KeePass. */
 async function setUp(context: BrowserContext, extensionId: string): Promise<void> {
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
-	await enableIdentities(popup);
 	const importer = await context.newPage();
 	await importer.goto(`${optionsUrl(extensionId)}?screen=import`);
 	await importer

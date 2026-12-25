@@ -26,14 +26,6 @@ describe("what may be overridden", () => {
 		}
 	});
 
-	// Identities ship dark until the guard release has reached every target (docs/identities.md).
-	it("lets identity entries be switched on for testing, and builds them off", () => {
-		expect(flags.identityEntries).toBe(false);
-		expect(OVERRIDABLE).toContain("identityEntries");
-		setOverride("identityEntries", true);
-		expect(flagValue("identityEntries")).toBe(true);
-	});
-
 	it("falls back to the built value when nothing is overridden", () => {
 		expect(flagValue("rotateVaultSecret")).toBe(flags.rotateVaultSecret);
 	});
@@ -82,9 +74,9 @@ describe("development builds", () => {
 	it("start with every overridable flag on, and the panel can still turn one off", () => {
 		vi.stubEnv("MODE", "development");
 		for (const name of OVERRIDABLE) expect(flagValue(name), name).toBe(true);
-		expect(defaultValue("identityEntries")).toBe(true);
-		setOverride("identityEntries", false);
-		expect(flagValue("identityEntries")).toBe(false);
+		expect(defaultValue("securityKeySync")).toBe(true);
+		setOverride("securityKeySync", false);
+		expect(flagValue("securityKeySync")).toBe(false);
 	});
 
 	it("leave release builds and tests on flags.json", () => {

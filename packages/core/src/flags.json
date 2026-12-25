@@ -2,6 +2,5 @@
 	"rosterRequireSignatures": true,
 	"rosterRequireAdmission": true,
 	"rotateVaultSecret": true,
-	"identityEntries": false,
 	"securityKeySync": false
 }

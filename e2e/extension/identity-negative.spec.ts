@@ -4,7 +4,6 @@ import {
 	contentScriptCaughtUp,
 	createVault,
 	drawnMarks,
-	enableIdentities,
 	openPopup,
 	seedIdentity,
 	watchContentScript,
@@ -59,7 +58,6 @@ async function setUp(context: BrowserContext, extensionId: string) {
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
-	await enableIdentities(popup);
 	await seedIdentity(popup, {
 		name: "Jane",
 		first: "Jane",

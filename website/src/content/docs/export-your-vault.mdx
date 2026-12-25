@@ -63,7 +63,7 @@ Every export Bramble makes is encrypted. A backup opens with your master passwor
 
 |  | Backup | KeePass | Selection |
 | --- | --- | --- | --- |
-| Logins, cards, notes and SSH keys | Yes | Yes | Yes |
+| Logins, cards<Since commit="a8d7d792">, identities</Since>, notes and SSH keys | Yes | Yes | Yes |
 | 2FA codes | Yes | Yes | Yes |
 | Passkeys | Yes | Yes | Yes |
 | Attachments | Yes | Yes | No |
@@ -96,7 +96,7 @@ The file's password is separate from your master password. Bramble doesn't keep 
 
 KeePass has only one kind of entry, so a few things change on the way:
 
-- Cards, notes and SSH keys become entries, with their details in extra fields. A field holding a character KeePass can't store as text, like a stray control character, comes in hidden. Reveal it to see it.
+- Cards<Since commit="a8d7d792">, identities</Since>, notes and SSH keys become entries, with their details in extra fields. A field holding a character KeePass can't store as text, like a stray control character, comes in hidden. Reveal it to see it.
 - A login with several websites keeps the first under URL, and the rest as extra URLs that KeePassXC and Keepass2Android read.
 - Archived entries are included, marked with an Archived field.
 - Passkeys go in the way KeePassXC stores them, so KeePassXC can sign in with them. A login with several passkeys gets an extra entry for each one after the first.

@@ -63,8 +63,8 @@ Identity because one field was empty.
 | --- | --- |
 | Login, Password | login. Username and password are the designated form fields, else the first text/email and password ones. The first section field named `TOTP_…` (or holding an `otpauth://` URI) is the one-time code. Other form fields are kept as fields, except checkbox, radio, button and submit, which are the form's state |
 | Credit card | card: `ccnum`, `cardholder`, `cvv`, `expiry` (YYYYMM). `type` is re-derived from the number |
-| Identity, with identities on | identity ([identities.md](identities.md)); an email or phone in a field the person added counts when the built-in one is empty |
-| anything else (note, identity, licence, bank, server, …) | note, its fields as fields and its websites as `URL` fields, so they never fill |
+| Identity | identity ([identities.md](identities.md)); an email or phone in a field the person added counts when the built-in one is empty |
+| anything else (note, licence, bank, server, …) | note, its fields as fields and its websites as `URL` fields, so they never fill |
 | `trashed` | left out, as every import leaves trash |
 | `system.*` | not items: folders, saved searches (smart folders), tombstones of deleted items |
 

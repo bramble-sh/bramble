@@ -18,8 +18,6 @@ export interface Flags {
 	/** Offer Rotate secret (Settings > Security) and Pair again (Settings > Sync). See
 	 * docs/vault-key-rotation.md. */
 	rotateVaultSecret: boolean;
-	/** Offer Identity entries: create, and import from other formats. See docs/identities.md. */
-	identityEntries: boolean;
 	/** A security key added once unlocks every device of the sync group, and Chrome adds security
 	 * keys under the shared rpID. Off, keys stay on the device that added them, as before, and
 	 * Chrome keeps its implicit rpID for new ones. See docs/security-key-sync.md. */

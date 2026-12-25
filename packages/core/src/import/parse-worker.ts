@@ -18,9 +18,8 @@ self.onmessage = async (e: MessageEvent) => {
 		else call?.resolve(m.result);
 		return;
 	}
-	const job = m as { provider: ImportProvider; raw: string | Uint8Array; identities?: boolean };
+	const job = m as { provider: ImportProvider; raw: string | Uint8Array };
 	const context: ImportParserContext = {
-		identities: job.identities,
 		passkeyImportPkcs8: (pkcs8) =>
 			new Promise((resolve, reject) => {
 				const call = nextCall++;

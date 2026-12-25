@@ -17,7 +17,7 @@ import {
 	summarize,
 	toCustomFields,
 } from "./shared";
-import type { ImportParserContext, ImportResult } from "./types";
+import type { ImportResult } from "./types";
 
 type Kind = "login" | "note" | "card" | "identity" | "folder" | "unknown";
 
@@ -110,10 +110,7 @@ function inferKind(filled: ReadonlySet<string>): Kind {
 }
 
 /** Parse a NordPass CSV export. */
-export function parseNordPass(
-	raw: string | Uint8Array,
-	context: Pick<ImportParserContext, "identities"> = {},
-): ImportResult {
+export function parseNordPass(raw: string | Uint8Array): ImportResult {
 	const rows = parseCsvRows(asText(raw));
 	const header = headerLabels(rows[0]);
 	assertFormat(NORDPASS_CSV, header);
@@ -202,10 +199,6 @@ export function parseNordPass(
 			}
 			case "identity": {
 				const title = name || get("full_name").trim() || get("email").trim();
-				if (!context.identities) {
-					imported.push({ type: "note", name: title, notes, customFields: extras(), tags });
-					break;
-				}
 				const columns = header.flatMap((column, i): [string, string][] =>
 					column === "type" || COMMON.includes(column) ? [] : [[column, row[i] ?? ""]],
 				);

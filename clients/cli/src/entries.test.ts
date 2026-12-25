@@ -1,6 +1,6 @@
 import type { Entry } from "@core/hooks/useVault";
 import { describe, expect, it } from "vitest";
-import { entryView } from "./entries";
+import { entryJson, entryView, searchEntries, withField } from "./entries";
 import { i18nFor } from "./i18n";
 
 const en = i18nFor("en");
@@ -87,5 +87,60 @@ describe("entryView", () => {
 	it("shows a note as its text", () => {
 		const note = { id: "n", type: "note", name: "Wifi", notes: "the code is 1234" } as Entry;
 		expect(entryView(note, en, NOW)).toBe("Wifi\n  Notes  the code is 1234");
+	});
+});
+
+describe("an identity", () => {
+	const ama = {
+		id: "i",
+		type: "identity",
+		name: "Home",
+		person: { title: "Dr", first: "Ama", last: "Owusu" },
+		email: "ama@example.com",
+		address: {
+			street: "1 Main Street\nUnit 2",
+			city: "Toronto",
+			region: "ON",
+			postalCode: "M5V 2T6",
+			country: "CA",
+		},
+		birthday: "1990-08-23",
+	} as Entry;
+
+	it("shows the person and the address, part by part", () => {
+		expect(entryView(ama, en, NOW).split("\n")).toEqual([
+			"Home",
+			"  Title              Dr",
+			"  First name         Ama",
+			"  Last name          Owusu",
+			"  Email              ama@example.com",
+			"  Street address     1 Main Street",
+			"                     Unit 2",
+			"  City               Toronto",
+			"  Region             ON",
+			"  Postal code        M5V 2T6",
+			"  Country or region  CA",
+			"  Birthday           1990-08-23",
+		]);
+		expect(entryJson(ama).fields).toMatchObject({
+			"first-name": "Ama",
+			"last-name": "Owusu",
+			"postal-code": "M5V 2T6",
+		});
+	});
+
+	it("takes a change to one part and keeps the rest", () => {
+		expect(withField(ama, "last-name", "Mensah")).toMatchObject({
+			person: { title: "Dr", first: "Ama", last: "Mensah" },
+		});
+		expect(withField(ama, "city", "Ottawa")).toMatchObject({
+			address: { street: "1 Main Street\nUnit 2", city: "Ottawa", postalCode: "M5V 2T6" },
+		});
+	});
+
+	it("is found by the person's name and by where they live", () => {
+		for (const query of ["ama owusu", "toronto", "main street"]) {
+			expect(searchEntries([ama, login], query), query).toEqual([ama]);
+		}
 	});
 });

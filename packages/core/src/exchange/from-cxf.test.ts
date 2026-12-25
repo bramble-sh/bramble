@@ -428,10 +428,7 @@ describe("parseCxf: identities", () => {
 	};
 
 	it("make an identity from a name and an address", async () => {
-		const res = await parseCxf(payload(personName, address), {
-			...testParserContext,
-			identities: true,
-		});
+		const res = await parseCxf(payload(personName, address), testParserContext);
 		expect(res.imported[0]).toMatchObject({
 			type: "identity",
 			name: "GitHub",
@@ -455,10 +452,7 @@ describe("parseCxf: identities", () => {
 			licenseNumber: { fieldType: "string", value: "LOVEL815" },
 			licenseClass: { fieldType: "string", value: "B" },
 		};
-		const res = await parseCxf(payload(personName, address, licence), {
-			...testParserContext,
-			identities: true,
-		});
+		const res = await parseCxf(payload(personName, address, licence), testParserContext);
 		expect(res.imported[0]).toMatchObject({ type: "identity", person: { first: "Ada" } });
 		expect(res.imported[0]?.customFields).toEqual([
 			{ key: "Suffix", value: "II" },
@@ -467,10 +461,37 @@ describe("parseCxf: identities", () => {
 		]);
 	});
 
-	it("keep every value as a custom field while identities are off", async () => {
-		const { entry } = await first(address);
-		expect(entry?.type).toBe("note");
-		expect(entry?.customFields).toContainEqual({ key: "City", value: "London" });
-		expect(entry?.customFields).toContainEqual({ key: "Country", value: "GB" });
+	it("stay details of an entry that signs in, pays or connects, which keeps its credential", async () => {
+		const card = {
+			type: "credit-card",
+			number: { fieldType: "concealed-string", value: "4111111111111111" },
+		};
+		const ssh = { type: "ssh-key", keyType: "ssh-ed25519", privateKey: "AAAA" };
+		for (const [credential, kept] of [
+			[basicAuth, { type: "login", password: basicAuth.password.value }],
+			[card, { type: "card", number: "4111111111111111" }],
+			[ssh, { type: "ssh-key" }],
+		] as const) {
+			const { entry } = await first(personName, address, credential);
+			expect(entry).toMatchObject(kept);
+			expect(entry?.customFields).toContainEqual({ key: "Last name", value: "Lovelace" });
+			expect(entry?.customFields).toContainEqual({ key: "City", value: "London" });
+		}
+	});
+
+	it("keep a second name or address as custom fields", async () => {
+		const { entry } = await first(
+			personName,
+			address,
+			{ ...personName, surname: { fieldType: "string", value: "Byron" } },
+			{ ...address, city: { fieldType: "string", value: "Ockham" } },
+		);
+		expect(entry).toMatchObject({
+			type: "identity",
+			person: { last: "de Lovelace" },
+			address: { city: "London" },
+		});
+		expect(entry?.customFields).toContainEqual({ key: "Last name", value: "Byron" });
+		expect(entry?.customFields).toContainEqual({ key: "City", value: "Ockham" });
 	});
 });

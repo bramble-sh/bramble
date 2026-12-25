@@ -73,15 +73,9 @@ describe("parseOffThread", () => {
 		withWorker();
 		const result = { imported: [], byType: {}, skipped: 0, warnings: ["from the worker"] };
 		const w = fakeWorker([ready, { data: { result } }]);
-		const res = await parseOffThread(
-			"google",
-			CSV,
-			{ ...context, identities: true },
-			undefined,
-			spawning(w),
-		);
+		const res = await parseOffThread("google", CSV, context, undefined, spawning(w));
 		expect(res).toEqual(result);
-		expect(w.posted).toEqual([{ provider: "google", raw: CSV, identities: true }]);
+		expect(w.posted).toEqual([{ provider: "google", raw: CSV }]);
 		expect(w.terminated).toBe(true);
 	});
 

@@ -238,10 +238,7 @@ describe("CXF round trip: identities", () => {
 			customFields: [{ key: "Passport", value: "P123", hidden: true }],
 		} as unknown as Entry;
 		const out = toCxf([identity], OPTS);
-		const res = await parseCxf(JSON.stringify(out.payload), {
-			...testParserContext,
-			identities: true,
-		});
+		const res = await parseCxf(JSON.stringify(out.payload), testParserContext);
 		const { id: _id, ...data } = identity as unknown as Record<string, unknown>;
 		expect(res.imported[0]).toMatchObject(data);
 		expect(res.imported[0]?.customFields).toEqual([

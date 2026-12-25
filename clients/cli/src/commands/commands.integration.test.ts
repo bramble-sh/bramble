@@ -601,6 +601,22 @@ describe("import and export", () => {
 		expect(repeat).toMatchObject({ imported: 0, alreadyThere: 2, tag: null });
 	});
 
+	it("imports an identity as one, its name and address readable", async () => {
+		const identity = { firstName: "Ama", lastName: "Owusu", city: "Toronto", country: "CA" };
+		fakeFiles(new Map([["/in/bw.json", bitwarden([{ type: 4, name: "Home", identity }])]]));
+		const { run } = await withVault();
+		expect(await run("import", { file: "/in/bw.json", from: "bitwarden" })).toMatchObject({
+			imported: 1,
+			byType: { identity: 1 },
+		});
+		expect(await run("get", { entry: "Home" })).toMatchObject({
+			entry: {
+				type: "identity",
+				fields: { "first-name": "Ama", "last-name": "Owusu", city: "Toronto", country: "CA" },
+			},
+		});
+	});
+
 	it("holds back a look-alike unless asked for, and asks a terminal", async () => {
 		fakeFiles(
 			new Map([

@@ -384,6 +384,10 @@ msgstr "命令行应用不支持更改保险库密钥。"
 msgid "Check that your other device shows these, then approve there:"
 msgstr "请确认您的另一台设备显示的是以下内容，然后在那台设备上批准："
 
+#: clients/cli/src/entries.ts
+msgid "City"
+msgstr "城市"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Clock"
 msgstr "时钟"
@@ -407,6 +411,10 @@ msgstr "正在连接您的另一台设备…"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Corn"
 msgstr "玉米"
+
+#: clients/cli/src/entries.ts
+msgid "Country or region"
+msgstr "国家或地区"
 
 #: clients/cli/src/commands/create-from-export.ts
 msgid "Created {vaultCount} vaults from the export, tagged {importTag}:"
@@ -472,6 +480,10 @@ msgstr "字段名称："
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Fire"
 msgstr "火"
+
+#: clients/cli/src/entries.ts
+msgid "First name"
+msgstr "名"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Fish"
@@ -563,6 +575,10 @@ msgstr "主密码不正确。请重试。"
 msgid "Key"
 msgstr "钥匙"
 
+#: clients/cli/src/entries.ts
+msgid "Last name"
+msgstr "姓"
+
 #: clients/cli/src/commands/sync.ts
 msgid "Last synced {when}."
 msgstr "上次同步：{when}。"
@@ -641,6 +657,10 @@ msgstr "创建备份时使用的主密码："
 #: clients/cli/src/commands/config.ts
 msgid "max-unlock takes whole minutes from {min} to {max}, or {off}."
 msgstr "max-unlock 接受 {min} 至 {max} 之间的整数分钟，或 {off}。"
+
+#: clients/cli/src/entries.ts
+msgid "Middle name"
+msgstr "中间名"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Moon"
@@ -888,6 +908,10 @@ msgstr "请通过管道传入账号，例如 `bramble mailbox account < number.t
 msgid "Pizza"
 msgstr "披萨"
 
+#: clients/cli/src/entries.ts
+msgid "Postal code"
+msgstr "邮政编码"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "Posting is paused for this account"
 msgstr "此账户已暂停发送"
@@ -903,6 +927,11 @@ msgstr "公钥"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Rabbit"
 msgstr "兔子"
+
+#. The state, province or region of a postal address
+#: clients/cli/src/entries.ts
+msgid "Region"
+msgstr "地区"
 
 #: clients/cli/src/commands/vaults.ts
 msgid "Removed {vaultName} from this device."
@@ -1000,6 +1029,10 @@ msgstr "已停止：终端已关闭。"
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Strawberry"
 msgstr "草莓"
+
+#: clients/cli/src/entries.ts
+msgid "Street address"
+msgstr "街道地址"
 
 #: clients/cli/src/commands/sync.ts
 msgid "Sync isn't available here."
@@ -1233,6 +1266,11 @@ msgstr "点赞"
 #: clients/cli/src/commands/pick.ts
 msgid "Tip: run this directly with `{commandLine}`"
 msgstr "提示：可直接运行 `{commandLine}`"
+
+#. A person's title, such as Mrs or Dr
+#: clients/cli/src/entries.ts
+msgid "Title"
+msgstr "称谓"
 
 #: clients/cli/src/commands/sync.ts
 msgid "Too many wrong codes were tried, so this one stopped working. Run `bramble pair --invite` for a new one."

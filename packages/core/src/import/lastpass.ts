@@ -17,7 +17,7 @@ import {
 	summarize,
 	toCustomFields,
 } from "./shared";
-import type { ImportParserContext, ImportResult } from "./types";
+import type { ImportResult } from "./types";
 
 /** The URL LastPass writes on a secure note. */
 const SECURE_NOTE_URL = "http://sn";
@@ -313,16 +313,11 @@ const CARD_FIELDS = ["Name on Card", "Number", "Security Code", "Expiration Date
 const SSH_FIELDS = ["Public Key", "Private Key", "Passphrase"];
 
 /** Map a typed secure note onto the closest vault type, falling back to a note with custom fields. */
-function fromNoteBlock(
-	block: NoteBlock,
-	name: string,
-	tags: string[] | undefined,
-	identities: boolean,
-): EntryData {
+function fromNoteBlock(block: NoteBlock, name: string, tags: string[] | undefined): EntryData {
 	const f = block.fields;
 	const notes = block.notes || undefined;
 
-	if (block.noteType === "Address" && identities) {
+	if (block.noteType === "Address") {
 		const source: Record<string, string> = {};
 		for (const [key, value] of f) {
 			if (!blankish(value)) source[key] = PHONE_FIELDS.has(key) ? lastPassPhone(value) : value;
@@ -381,10 +376,7 @@ function fromNoteBlock(
 }
 
 /** Parse a LastPass CSV export (`url,username,password,[totp,]extra,name,grouping,fav`). */
-export function parseLastPass(
-	raw: string | Uint8Array,
-	context: Pick<ImportParserContext, "identities"> = {},
-): ImportResult {
+export function parseLastPass(raw: string | Uint8Array): ImportResult {
 	const rows = parseCsvRows(asText(raw));
 	const header = headerLabels(rows[0]);
 	assertFormat(LASTPASS_CSV, header);
@@ -430,7 +422,7 @@ export function parseLastPass(
 			const block = parseNoteBlock(extra);
 			imported.push(
 				block
-					? fromNoteBlock(block, name, tags, context.identities === true)
+					? fromNoteBlock(block, name, tags)
 					: { type: "note", name, notes: extra || undefined, tags },
 			);
 			continue;
