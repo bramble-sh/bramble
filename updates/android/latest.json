@@ -1,8 +1,8 @@
 {
-	"version": "0.42.2",
-	"pub_date": "2026-12-24T15:42:50Z",
-	"url": "https://github.com/bramble-sh/bramble/releases/download/0.42.2-android/bramble_android_0.42.2.apk",
-	"sha256": "c872b457a07e522dbcd05cde7f0aabfce79a7da9834f6a6fb0e60a1521f37771",
-	"size": 16551398,
-	"release_url": "https://github.com/bramble-sh/bramble/releases/tag/0.42.2-android"
+	"version": "0.43.0",
+	"pub_date": "2026-12-25T05:33:07Z",
+	"url": "https://github.com/bramble-sh/bramble/releases/download/0.43.0-android/bramble_android_0.43.0.apk",
+	"sha256": "ff6e13529e97bad0379e16302fef9376b81028384fb282e53187c071f7e0cd4b",
+	"size": 16555495,
+	"release_url": "https://github.com/bramble-sh/bramble/releases/tag/0.43.0-android"
 }
