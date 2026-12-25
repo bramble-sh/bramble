@@ -14,6 +14,9 @@ export default defineConfig(async () => {
 					bindings: {
 						TEST_MIGRATIONS: migrations,
 						ACCOUNT_KEY: "test-only-account-key-not-a-real-secret",
+						// What it does when not frozen: wrangler.jsonc's FROZEN is a deploy-time switch, set
+						// while the data moves, and the freeze has its own tests.
+						FROZEN: "0",
 					},
 				},
 			}),
