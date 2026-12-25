@@ -5,9 +5,8 @@
 	"name": "bramble-mailbox",
 	"main": "src/worker/index.ts",
 	"compatibility_date": "2026-10-26",
-	// The address the apps and the website use, and no other.
-	// No address since 2026-12-24: the mailbox runs on app1 (docs/hosted-service-transparency.md),
-	// and this Worker is kept, frozen, as the way back.
+	// Bramble's hosted mailbox runs on our own server since 2026-12-24
+	// (docs/hosted-service-transparency.md). To run it as a Worker, add your own domain here.
 	"routes": [],
 	"workers_dev": false,
 	"preview_urls": false,
@@ -45,7 +44,7 @@
 		"ACCOUNT_MAX_MAILBOXES": "20",
 		// "1" while the data moves to another server: reads answered, writes refused with 503 and a
 		// time to come back, no sweep. Set in a commit and deployed like any change.
-		"FROZEN": "1"
+		"FROZEN": "0"
 	},
 	"observability": {
 		"enabled": true,

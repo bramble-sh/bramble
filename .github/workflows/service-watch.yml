@@ -28,7 +28,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [mailbox, relay]
+        # The mailbox runs on app1 since 2026-12-24, checked by server-watch.yml; its old Worker,
+        # frozen with no address, is kept unwatched until it's deleted.
+        service: [relay]
     steps:
       # The script fetches and rebuilds whichever commit is live.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
