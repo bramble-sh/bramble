@@ -92,6 +92,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     udev # security keys: authenticator-rs finds them through libudev
   ];
 
+  # nixpkgs' cargo hook demands a system AWS-LC. Build the crate's own copy, as every other target does.
+  preBuild = ''
+    unset AWS_LC_SYS_USE_SYSTEM
+  '';
+
   # The proxy ships as the staged sidecar (stage-proxy.mjs, run by beforeBuildCommand). If staging
   # did not run, build.rs's empty placeholder is what lands here: a browser link that does nothing.
   postInstall = ''
