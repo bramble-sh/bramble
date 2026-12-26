@@ -69,7 +69,9 @@ jobs:
     name: Build and upload
     needs: tested
     if: ${{ !cancelled() && (needs.tested.result == 'success' || needs.tested.result == 'skipped') }}
-    runs-on: xcode-27
+    # MACOS_RELEASE_RUNNER moves it to our own macOS VMs while GitHub's are unavailable
+    # (docs/ci-releases.md, "Our own macOS runners").
+    runs-on: ${{ vars.MACOS_RELEASE_RUNNER || 'xcode-27' }}
     environment: ios-release
     timeout-minutes: 90
     steps:

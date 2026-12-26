@@ -298,8 +298,8 @@ gh workflow run service-deploy.yml -f service=mailbox     # or relay; -f dry_run
 ## Our own macOS runners
 
 GitHub's macOS runners can be unavailable. When they are, the macOS release jobs (the compile and
-sign jobs of desktop and of the command-line app, and the iOS build) move to macOS VMs we run
-ourselves: set the repository variable `MACOS_RELEASE_RUNNER` to the VMs' label, `bramble-macos`,
+sign jobs of desktop and of the command-line app, and the iOS and Safari builds) move to macOS VMs we
+run ourselves: set the repository variable `MACOS_RELEASE_RUNNER` to the VMs' label, `bramble-macos`,
 and delete it to move back. Nothing else in the workflows changes, and the keys stay in the
 environments, behind the same tap. `scripts/macos-runner/image.sh` builds the base image and
 `host.sh` runs the VMs; each says how it's set up.
