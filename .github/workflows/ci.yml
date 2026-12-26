@@ -49,6 +49,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: packages/core-rust
+          shared-key: core-rust
 
       # Downloads a precompiled wasm-pack binary (taiki-e/install-action, Node 24
       # runtime) instead of `cargo install`-ing from source (the latter recompiled
@@ -89,6 +90,47 @@ jobs:
 
       - name: Test
         run: pnpm run test
+
+      - name: Build extension
+        run: pnpm run build
+
+  # What the browser tests run, in a job of its own so they start without waiting for the unit tests.
+  bundle:
+    name: Build for the browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+
+      # The CI job's cache, which only that job saves: it holds what the unit tests compile too.
+      - name: Cache Rust deps
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/core-rust
+          shared-key: core-rust
+          save-if: false
+
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack@0.13.1
+
+      - name: Install JS deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Build WASM
+        run: pnpm run wasm:build
 
       - name: Build extension
         run: pnpm run build
@@ -178,7 +220,7 @@ jobs:
   # to stop that.
   e2e:
     name: E2E (extension, ${{ matrix.part }} of 4)
-    needs: build
+    needs: bundle
     # Split by file across machines: the tests share fixed ports or a profile, so each machine runs
     # its part one at a time. Every part runs whatever the others do, so a re-run repeats only the
     # part that failed.
@@ -239,7 +281,7 @@ jobs:
   # nobody could see (2026-07-09 to 2026-09-01).
   e2e-sync:
     name: E2E (sync, two peers, ${{ matrix.part }} of 4)
-    needs: [build, cli]
+    needs: [bundle, cli-build]
     # Split as the extension suite is, each machine with its own relay and mobile server.
     strategy:
       fail-fast: false
@@ -271,14 +313,14 @@ jobs:
           name: dist-chromium
           path: clients/extension/dist-chromium
 
-      # The mobile peer is a real SPA and loads its crypto from here; see the build job.
+      # The mobile peer is a real SPA and loads its crypto from here; see the bundle job.
       - name: Download the mobile WASM
         uses: actions/download-artifact@v8
         with:
           name: mobile-wasm
           path: clients/mobile/public/wasm
 
-      # The command-line app pairs with the extension (e2e/sync/cli-pair.spec.ts); see the cli job.
+      # The command-line app pairs with the extension (e2e/sync/cli-pair.spec.ts); see the cli-build job.
       - name: Download the CLI
         uses: actions/download-artifact@v8
         with:
@@ -304,17 +346,6 @@ jobs:
             test-results
           retention-days: 7
 
-  # The desktop shell, compiled on Linux to prove it still compiles on Linux. Nothing else in CI
-  # touches this crate: the extension and mobile builds do not, and the macOS release is produced on
-  # a maintainer's machine, so without this job a Linux-only break (a keyring backend that does not
-  # exist there, a system dep that was never declared) is invisible until someone tries to build a
-  # .deb. It also runs the crate's own tests, which cover the credential store and the backup
-  # signing that the desktop alone uses.
-  #
-  # NOTHING HERE IS RELEASED. The artifacts a user installs are built in a Debian container on the
-  # maintainer's machine (scripts/build-linux.ts), which is what sets the glibc floor and which
-  # webkit2gtk the AppImage carries. This runner is Ubuntu and its bundles are thrown away, so
-  # treat a green job as "it builds", never as "this is what ships".
   cli:
     name: CLI (engine and conformance)
     runs-on: ubuntu-latest
@@ -363,6 +394,36 @@ jobs:
           cd clients/cli/src-rust
           dbus-run-session -- bash -c 'echo -n ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null && BRAMBLE_TEST_KEYRING=1 cargo test --test desktop_folder'
 
+  # Apart from the tests above, so the sync e2e job doesn't wait for them.
+  cli-build:
+    name: CLI (release build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+
+      - name: Cache Rust deps
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: clients/cli/src-rust
+
+      - name: Install JS deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Bundle
+        run: pnpm --filter @vault/platform-cli run build
+
       - name: Selftest a release build
         run: |
           cd clients/cli/src-rust
@@ -377,6 +438,15 @@ jobs:
           path: clients/cli/src-rust/target/release/bramble
           retention-days: 1
 
+  # The desktop shell, compiled on Linux to prove it still compiles on Linux. Without this job a
+  # Linux-only break (a keyring backend that does not exist there, a system dep that was never
+  # declared) is invisible until a release builds the .deb. It also runs the crate's own tests, which
+  # cover the credential store and the backup signing that the desktop alone uses.
+  #
+  # NOTHING HERE IS RELEASED. The artifacts a user installs are built in a Debian container
+  # (scripts/build-linux.ts), which is what sets the glibc floor and which webkit2gtk the AppImage
+  # carries. This runner is Ubuntu and its bundles are thrown away, so treat a green job as "it
+  # builds", never as "this is what ships".
   desktop-linux:
     name: Desktop (Linux .deb)
     runs-on: ubuntu-latest
