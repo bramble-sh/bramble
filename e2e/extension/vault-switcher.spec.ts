@@ -1,6 +1,14 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createVault, expectUnlocked, lockToPicker, openPopup, unlock } from "./helpers";
+import {
+	createVault,
+	entryRow,
+	expectUnlocked,
+	holdBreachChecks,
+	lockToPicker,
+	openPopup,
+	unlock,
+} from "./helpers";
 
 /** Two vaults, with the popup open on the second (creating it leaves it unlocked). */
 async function twoVaults(context: BrowserContext, extensionId: string): Promise<Page> {
@@ -25,6 +33,36 @@ test("switches vaults from the header, landing on the other vault's unlock scree
 	await expect(popup.getByRole("heading", { name: /Choose a vault/i })).toHaveCount(0);
 	await unlock(popup);
 	await expect(popup.getByTestId("active-vault-label")).toHaveText("Vault 1");
+});
+
+test("switching vaults straight after saving keeps the entry", async ({ context, extensionId }) => {
+	for (let i = 0; i < 2; i++) await createVault(await context.newPage(), extensionId);
+	const popup = await context.newPage();
+	await openPopup(popup, extensionId, { detached: true });
+	const answer = await holdBreachChecks(popup);
+	// Two panes, where the switcher stays up beside the form.
+	await popup.setViewportSize({ width: 1000, height: 700 });
+	const vault = popup.getByTestId("active-vault-label");
+	await expect(vault).toHaveText("Vault 2");
+
+	await popup.getByRole("button", { name: /Add New/i }).click();
+	await popup.getByRole("button", { name: /Add a new login/i }).click();
+	await popup.getByLabel("Name", { exact: true }).fill("Example Login");
+	await popup.getByLabel("Password", { exact: true }).fill("s3cr3t-pw-01");
+	await popup.getByRole("button", { name: "Save Login" }).click();
+	await vault.click();
+	await popup.getByRole("menuitem", { name: /Vault 1/ }).click();
+	answer();
+	// Before unlocking: until the switch, the form has a password field of its own.
+	await expect(popup.getByLabel("Master password", { exact: true })).toBeVisible();
+	await unlock(popup);
+	await expect(vault).toHaveText("Vault 1");
+
+	await vault.click();
+	await popup.getByRole("menuitem", { name: /Vault 2/ }).click();
+	await unlock(popup);
+	await expect(vault).toHaveText("Vault 2");
+	await expect(entryRow(popup, "Example Login")).toBeVisible();
 });
 
 test("each vault gets its own colour once there are two, and keeps the one picked", async ({

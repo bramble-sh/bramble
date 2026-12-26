@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { Command } from "lucide-react";
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { usePlatform } from "../../../../context/PlatformContext";
+import { isMac } from "../../../../util/device-label";
 import {
 	DEFAULT_QUICK_ACCESS_SHORTCUT,
 	formatShortcut,
@@ -11,7 +12,7 @@ import { Button } from "../../../components/ui/button";
 import { Toggle } from "../../../components/ui/toggle";
 import { Row } from "./primitives";
 
-const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
+const mac = isMac();
 
 /** Desktop: change Quick Access's global shortcut, or turn it off (#227). */
 export function QuickAccessShortcutRow() {

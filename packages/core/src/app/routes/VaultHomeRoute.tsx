@@ -16,6 +16,7 @@ import { passwordGroups } from "../../vault/password-reuse";
 import { allTags } from "../../vault/tags";
 import { useToast } from "../components/ui/toast";
 import { VaultListCard } from "../components/VaultListCard";
+import { leaveVault } from "../entry-save";
 import { useAppStoreTransactions } from "../hooks/useAppStore";
 import { useAppUpdate } from "../hooks/useAppUpdate";
 import { useCardSlot } from "../hooks/useCardSlot";
@@ -296,7 +297,7 @@ export function VaultHomeRoute({ currentId }: { currentId?: string } = {}) {
 			nudge={
 				<VaultListCard
 					cards={{
-						olderFile: olderVaultFile ? { onLock: () => void lock() } : null,
+						olderFile: olderVaultFile ? { onLock: () => void leaveVault(lock) } : null,
 						restoredCopy: restoredCopy ? { onClose: dismissRestoredCopy } : null,
 						appUpdate,
 						whatsNew,

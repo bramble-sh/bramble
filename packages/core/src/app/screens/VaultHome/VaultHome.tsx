@@ -412,7 +412,7 @@ export function VaultHome({
 			<div
 				ref={scrollRef}
 				data-scroll-restoration-id={large ? undefined : VAULT_LIST_SCROLL_ID}
-				className="flex-1 min-h-0 overflow-y-auto px-2 pb-2 text-large:flex-none text-large:overflow-visible"
+				className="flex-1 min-h-0 overflow-y-auto px-2 pb-2 text-large:flex-[1_0_auto] text-large:overflow-visible"
 			>
 				{filtered.length > 0 ? (
 					<div

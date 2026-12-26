@@ -4,6 +4,7 @@ import { usePlatform } from "../../context/PlatformContext";
 import { useVaultActions } from "../../hooks/useVault";
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import { displayLabel } from "../../vault/vault-registry";
+import { leaveVault } from "../entry-save";
 import { DropdownMenu, DropdownMenuItem } from "./ui/dropdown-menu";
 import { useToast } from "./ui/toast";
 import { avatarClass, initials, useVaultSyncLines } from "./VaultChoiceList";
@@ -55,7 +56,7 @@ export function VaultSwitcher({ className }: { className?: string }) {
 					}
 					onSelect={() => {
 						if (v.id === activeId) return;
-						switchVault(v.id).catch(() =>
+						leaveVault(() => switchVault(v.id)).catch(() =>
 							toast.show({ message: t`Couldn't switch vaults.`, variant: "error" }),
 						);
 					}}

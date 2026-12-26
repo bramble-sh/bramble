@@ -27,6 +27,7 @@ import {
 } from "../../vault/transfer";
 import { displayLabel } from "../../vault/vault-registry";
 import { useToast } from "../components/ui/toast";
+import { lockMayGoAhead } from "../entry-save";
 
 /** A move or copy waiting for the vault it goes to to be unlocked. */
 export interface PendingTransfer {
@@ -92,6 +93,8 @@ export function VaultTransferProvider({ children }: { children: ReactNode }) {
 		async ({ ids, into, keep }) => {
 			const from = activeId;
 			if (!from || into === from) return;
+			// Before reading: a save still running may be of an entry being carried.
+			if (!(await lockMayGoAhead())) throw new Error();
 			const disk = await actions.readOpenVaultFromDisk();
 			const wanted = new Set(ids);
 			const entries = disk.entries.filter((e) => wanted.has(e.id));

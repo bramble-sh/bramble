@@ -337,6 +337,23 @@ export async function selectVault(page: Page, name: RegExp, password = STRONG_PW
 	await expectUnlocked(page);
 }
 
+/** Turn breach checks on and hold every one until the returned function runs: a login's save asks
+ *  about its password first, so meanwhile the save is running. */
+export async function holdBreachChecks(popup: Page): Promise<() => void> {
+	let answer = () => {};
+	const answered = new Promise<void>((resolve) => {
+		answer = resolve;
+	});
+	await popup.context().route("https://api.pwnedpasswords.com/range/*", async (route) => {
+		await answered;
+		const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+		await route.fulfill({ headers: cors, contentType: "text/plain", body: "" });
+	});
+	await popup.evaluate(() => chrome.storage.local.set({ "pref.breachCheckEnabled": true }));
+	await popup.reload();
+	return answer;
+}
+
 /** Add the saved login the autofill specs match against (alice@example.com on example.com),
  * through the unlocked popup's own UI. */
 export async function seedExampleLogin(

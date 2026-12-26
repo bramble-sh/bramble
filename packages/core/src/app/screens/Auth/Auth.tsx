@@ -26,7 +26,7 @@ import { CryptoErrorText } from "../../components/CryptoErrorText";
 import { KeyStatusLine } from "../../components/KeyStatusLine";
 import { SshAgentRequestLine } from "../../components/SshAgentRequests";
 import { Button } from "../../components/ui/button";
-import { Kbd } from "../../components/ui/kbd";
+import { KeyHint, KeyHints } from "../../components/ui/kbd";
 import { PasswordField } from "../../components/ui/password-field";
 import { VaultColorPicker } from "../../components/VaultColorPicker";
 import { pendingFirstColor, setPendingFirstColor } from "../../first-vault-color";
@@ -857,14 +857,11 @@ export function Auth() {
 						<Trans>Encrypted on your device</Trans>
 					</span>
 					{showPasswordForm && (
-						// Where there is a keyboard: Return unlocks.
-						<span
-							aria-hidden
-							className="ms-auto inline-flex items-center gap-1.5 pointer-coarse:hidden"
-						>
-							<Kbd>↵</Kbd>
-							<Trans>Unlock</Trans>
-						</span>
+						<KeyHints className="ms-auto">
+							<KeyHint keys={["↵"]}>
+								<Trans>Unlock</Trans>
+							</KeyHint>
+						</KeyHints>
 					)}
 				</footer>
 			)}

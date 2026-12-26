@@ -8,7 +8,7 @@ import type { JoinUnlock } from "../../../hooks/useVault";
 import type { VaultColor } from "../../../vault/vault-colors";
 import { BrambleGlyph } from "../../components/BrambleGlyph";
 import { SasDisplay } from "../../components/SasDisplay";
-import { Kbd } from "../../components/ui/kbd";
+import { KeyHint, KeyHints } from "../../components/ui/kbd";
 import type { NewVaultImport } from "../Import/ImportShell";
 import { DesktopLinkBanner } from "./components/DesktopLinkBanner";
 import { DesktopLinkCard } from "./components/DesktopLinkCard";
@@ -228,21 +228,18 @@ export function VaultSetup({
 			</div>
 			{adding && (
 				<footer className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
-					{/* Where there is a keyboard: Return creates, Escape cancels. */}
-					<span aria-hidden className="inline-flex items-center gap-3 pointer-coarse:hidden">
+					<KeyHints>
 						{creating && (
-							<span className="inline-flex items-center gap-1.5">
-								<Kbd>↵</Kbd>
+							<KeyHint keys={["↵"]}>
 								<Trans>Create</Trans>
-							</span>
+							</KeyHint>
 						)}
 						{onBack && (
-							<span className="inline-flex items-center gap-1.5">
-								<Kbd>Esc</Kbd>
+							<KeyHint keys={["Esc"]}>
 								<Trans>Cancel</Trans>
-							</span>
+							</KeyHint>
 						)}
-					</span>
+					</KeyHints>
 					{vaultCount !== undefined && (
 						<span className="ms-auto">
 							<Plural value={count} one="# vault on this device" other="# vaults on this device" />

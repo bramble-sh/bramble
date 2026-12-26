@@ -1,12 +1,17 @@
 import { Outlet, useMatches, useParams } from "@tanstack/react-router";
 import { type CSSProperties, useId, useRef, useState } from "react";
+import { cn } from "../components/ui/utils";
+import { VaultKeyHints } from "../components/VaultKeyHints";
 import { useTwoPane } from "../hooks/useTwoPane";
+import { useShortcutKeys } from "../hooks/useVaultShortcuts";
 import { VaultHomeRoute } from "../routes/VaultHomeRoute";
 import { AppHeader } from "./AppLayout";
 import { ListSplitter, listWidthCss, readListWidth, writeListWidth } from "./ListSplitter";
 
 /** The index route under /vault: the list alone, or the overview beside it at two-pane widths. */
 export const VAULT_INDEX_ROUTE_ID = "/_app/vault/";
+
+const FORM_ROUTE_IDS = ["/_app/vault/$entryId/edit", "/_app/vault/new/$type"];
 
 /**
  * The vault's screens. In one pane, as on a phone or the extension's popup, the list and an
@@ -15,16 +20,20 @@ export const VAULT_INDEX_ROUTE_ID = "/_app/vault/";
  * entry, or its form for editing or creating, in place rather than over the list. The line
  * between them moves (ListSplitter). On a foldable opened out like a book the panes meet at the
  * fold instead, as far as each keeps its narrowest width.
+ *
+ * What is open keeps one place in the tree either way, or a form would lose what's typed in it
+ * when the window crosses that width.
  */
 export function VaultLayout() {
 	const twoPane = useTwoPane();
-	const leaf = useMatches({ select: (matches) => matches.at(-1)?.routeId });
+	const leaf = useMatches({ select: (matches) => matches.at(-1)?.routeId }) ?? "";
+	const form = FORM_ROUTE_IDS.includes(leaf);
 	const { entryId } = useParams({ strict: false }) as { entryId?: string };
 	const list = useRef<HTMLElement>(null);
 	const listId = useId();
 	const [listWidth, setListWidth] = useState(readListWidth);
 
-	if (!twoPane) return leaf === VAULT_INDEX_ROUTE_ID ? <VaultHomeRoute /> : <Outlet />;
+	if (!twoPane && leaf === VAULT_INDEX_ROUTE_ID) return <VaultHomeRoute />;
 
 	const resize = (width: number | null) => {
 		setListWidth(width);
@@ -33,25 +42,41 @@ export function VaultLayout() {
 
 	return (
 		<div className="flex-1 min-h-0 flex">
-			<aside
-				ref={list}
-				id={listId}
-				style={
-					listWidth === null
-						? undefined
-						: ({ "--list-w": listWidthCss(listWidth) } as CSSProperties)
-				}
-				className="w-[var(--list-w,clamp(300px,45%,400px))] fold:w-[clamp(300px,var(--fold-x),calc(100%-360px))] shrink-0 min-h-0 flex flex-col border-e border-border"
-			>
-				<AppHeader withBack={false} />
-				<VaultHomeRoute currentId={entryId} />
-			</aside>
-			<ListSplitter list={list} listId={listId} onResize={resize} />
+			{twoPane && (
+				<aside
+					ref={list}
+					id={listId}
+					style={
+						listWidth === null
+							? undefined
+							: ({ "--list-w": listWidthCss(listWidth) } as CSSProperties)
+					}
+					className="w-[var(--list-w,clamp(300px,45%,400px))] fold:w-[clamp(300px,var(--fold-x),calc(100%-360px))] shrink-0 min-h-0 flex flex-col border-e border-border"
+				>
+					<AppHeader withBack={false} />
+					<VaultHomeRoute currentId={entryId} />
+				</aside>
+			)}
+			{twoPane && <ListSplitter list={list} listId={listId} onResize={resize} />}
 			<section className="flex-1 min-w-0 min-h-0 flex flex-col">
-				<div className="flex-1 min-h-0 w-full max-w-[37rem] mx-auto flex flex-col">
+				<div
+					className={cn("flex-1 min-h-0 w-full flex flex-col", twoPane && "max-w-[37rem] mx-auto")}
+				>
 					<Outlet />
 				</div>
+				{(twoPane || form) && <KeysBar save={form} />}
 			</section>
 		</div>
+	);
+}
+
+/** The keys in the window's bottom corner, as on the unlock screen. An empty character gives the bar
+ * a line's height, so its edge meets the list's. */
+function KeysBar({ save }: { save: boolean }) {
+	if (!useShortcutKeys()) return null;
+	return (
+		<footer className="shrink-0 flex items-center border-t border-border px-4 py-1.5 text-xs text-muted-foreground pointer-coarse:hidden before:content-['\200b']">
+			<VaultKeyHints save={save} />
+		</footer>
 	);
 }

@@ -2,12 +2,13 @@ import { useLingui } from "@lingui/react/macro";
 import { CameraOff } from "lucide-react";
 import { usePlatform } from "../../../../context/PlatformContext";
 import { usePrefs } from "../../../../hooks/usePrefs";
+import { isMac } from "../../../../util/device-label";
 import { Button } from "../../../components/ui/button";
 import { Toggle } from "../../../components/ui/toggle";
 import { useScreenCapture } from "../../../screen-capture";
 import { Row } from "./primitives";
 
-const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
+const mac = isMac();
 
 /** "Block screenshots", with a 10-minute pause. See docs/screen-capture-blocking.md. */
 export function ScreenCaptureRow() {

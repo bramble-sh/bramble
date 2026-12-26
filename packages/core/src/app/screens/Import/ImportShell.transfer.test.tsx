@@ -7,6 +7,7 @@ import { I18nProvider } from "@lingui/react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../../context/PlatformContext";
+import { holdLock } from "../../entry-save";
 import { ImportShell } from "./ImportShell";
 
 const { vault, registry } = vi.hoisted(() => ({
@@ -121,6 +122,22 @@ it("locks the open vault before the one picked, and reads the transfer once that
 	view.rerender(ui());
 	await settle();
 	expect(exchange.claimImportToken).toHaveBeenCalledTimes(1);
+});
+
+it("lets a running save finish before it locks the open vault, and asks again if that fails", async () => {
+	await chooser();
+	const failing = holdLock();
+	fireEvent.click(screen.getByRole("button", { name: /Work/ }));
+	await settle();
+	expect(vault.switchVault).not.toHaveBeenCalled();
+	await act(async () => failing(false));
+	expect(vault.switchVault).not.toHaveBeenCalled();
+	await screen.findByText("Choose the vault these items should go into");
+
+	const saving = holdLock();
+	fireEvent.click(screen.getByRole("button", { name: /Work/ }));
+	await act(async () => saving(true));
+	expect(vault.switchVault).toHaveBeenCalledWith("B");
 });
 
 it("reads it at once into the vault already open, without locking it", async () => {

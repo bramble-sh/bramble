@@ -39,6 +39,22 @@ export function shortcutFromKey(press: KeyPress, mac: boolean): string | null {
 	return [...parts, key].join("+");
 }
 
+/**
+ * The letter pressed with Cmd (a Mac) or Ctrl (elsewhere) and nothing else, or null. Named by what
+ * the key types, so Dvorak's L is L, and by its place on a layout with no Latin letters.
+ */
+export function commandLetter(
+	press: KeyPress & Pick<KeyboardEvent, "key">,
+	mac: boolean,
+): string | null {
+	const command = mac ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
+	// Windows reports AltGr, which types Polish's ł and ś, as Ctrl+Alt.
+	if (!command || press.altKey || press.shiftKey) return null;
+	const key = press.key.toLowerCase();
+	if (/^[a-z]$/.test(key)) return key;
+	return /^Key([A-Z])$/.exec(press.code)?.[1]?.toLowerCase() ?? null;
+}
+
 // macOS writes modifiers as symbols, in a fixed order: Control, Option, Shift, Command.
 const MAC_SYMBOLS: Record<string, string> = {
 	CTRL: "⌃",

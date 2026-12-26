@@ -5,6 +5,7 @@ import { useSshAgentRequests } from "../../hooks/useSshAgentRequests";
 import { useVault, useVaultActions } from "../../hooks/useVault";
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import { displayLabel } from "../../vault/vault-registry";
+import { leaveVault } from "../entry-save";
 import { Button } from "./ui/button";
 import { Modal } from "./ui/modal";
 
@@ -100,11 +101,11 @@ export function SshAgentRequests() {
 				</Trans>,
 				t`Open ${vaultName}`,
 				() =>
-					void (async () => {
+					void leaveVault(async () => {
 						// Locked first: the app holds one vault's key at a time.
 						await lock();
 						if (current.vaultId) selectVault(current.vaultId);
-					})(),
+					}),
 				t`Cancel`,
 			);
 		case "confirm":

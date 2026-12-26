@@ -3,6 +3,8 @@ import { forwardRef, type ReactNode } from "react";
 import { formatAgo } from "../../../util/format-date";
 import type { VaultSyncSummary } from "../../../vault/sync-summary";
 import { cn } from "../../components/ui/utils";
+import { VaultKeyHints } from "../../components/VaultKeyHints";
+import { useTwoPane } from "../../hooks/useTwoPane";
 
 interface StatusBarProps {
 	/** The items listed, after search and filters. */
@@ -30,6 +32,7 @@ export const StatusBar = forwardRef<HTMLElement, StatusBarProps>(function Status
 	ref,
 ) {
 	const { t } = useLingui();
+	const twoPane = useTwoPane();
 	const riskDot = <span aria-hidden className="size-1.5 rounded-full bg-destructive" />;
 	return (
 		<footer
@@ -70,7 +73,7 @@ export const StatusBar = forwardRef<HTMLElement, StatusBarProps>(function Status
 					)}
 				</button>
 			)}
-			<span className="ms-auto">
+			<span className="flex last:ms-auto">
 				{sync === undefined ? null : sync.kind === "local" ? (
 					<Trans>This device only</Trans>
 				) : (
@@ -81,6 +84,9 @@ export const StatusBar = forwardRef<HTMLElement, StatusBarProps>(function Status
 					/>
 				)}
 			</span>
+			{/* In two panes they are under the other one (VaultLayout). -ms-4 takes back this bar's gap,
+			    which alone could push them to a line of their own. */}
+			{!twoPane && <VaultKeyHints className="-ms-4" />}
 		</footer>
 	);
 });

@@ -64,21 +64,16 @@ export function EntryEditRoute() {
 		await updateEntry(entryId, data, opened);
 	};
 
-	// pb-3 balances EntryForm's pt-3: the card is height-capped here and scrolls internally.
 	return (
-		<div className="flex-1 min-h-0 flex flex-col pb-3">
-			<EntryForm
-				key={entry.type}
-				type={entry.type}
-				initialEntry={entry}
-				initialBreach={
-					prefs.breachCheckEnabled && entry.type === "login" ? entry.breach : undefined
-				}
-				draftValues={draft?.values}
-				registerDraft={registerDraft}
-				onBack={back ?? (() => navigate({ to: "/vault/$entryId", params: { entryId } }))}
-				onSave={handleSave}
-			/>
-		</div>
+		<EntryForm
+			key={entry.type}
+			type={entry.type}
+			initialEntry={entry}
+			initialBreach={prefs.breachCheckEnabled && entry.type === "login" ? entry.breach : undefined}
+			draftValues={draft?.values}
+			registerDraft={registerDraft}
+			onBack={back ?? (() => navigate({ to: "/vault/$entryId", params: { entryId } }))}
+			onSave={handleSave}
+		/>
 	);
 }

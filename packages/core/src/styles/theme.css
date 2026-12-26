@@ -166,6 +166,12 @@ html[data-reduce-motion] :is(*, ::before, ::after) {
     font-size: calc(var(--font-size) * var(--text-scale));
   }
 
+  /* A scrolling area holds what is positioned inside it. Hidden text (sr-only is absolute) would
+     otherwise sit below the window, and the whole page would scroll down to it. */
+  [class*="overflow-y-auto"] {
+    position: relative;
+  }
+
   /* Every icon's size utilities (w-4, size-5, ...) read --spacing, so this one rule grows them
      all at the icon rate. An icon never gives up its width to text beside it that wraps. */
   svg.lucide {

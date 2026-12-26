@@ -16,7 +16,7 @@ export function OlderFileCard({ onLock }: { onLock(): void }) {
 				</Trans>
 			</p>
 			<Button variant="primary" size="sm" onClick={onLock}>
-				<Trans>Lock</Trans>
+				<Trans context="lock the vault">Lock</Trans>
 			</Button>
 		</div>
 	);

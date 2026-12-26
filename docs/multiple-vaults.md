@@ -258,8 +258,9 @@ and "Add a vault" (which opens the setup flow). It is shown with one vault too, 
 ```
 
 Picking another vault is `switchVault(id)`: lock, then select it, in one step, landing on its
-unlock screen. It replaces Lock, "Choose a different vault" and the picker. Two things differ
-from the Lock button:
+unlock screen. It replaces Lock, "Choose a different vault" and the picker. Like the Lock button it
+waits for a running save ([Lock-state propagation](auth-and-unlock.md#lock-state-propagation)). Two
+things differ:
 
 - The open vault is locked first, always. On the extension the lock is the clean slate (every key
   dropped, see [Per-vault VEK](#per-vault-vek)); on mobile the native core holds one key at a time.

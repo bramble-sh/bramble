@@ -281,6 +281,8 @@ export const CAPABILITIES = {
 	// Ctrl/Cmd with plus, minus and 0 step Settings' Text size. Desktop only: the extension popup
 	// keeps the browser's own zoom, and phones have no keyboard to speak of.
 	textSizeKeys: { extension: false, mobile: false, desktop: true },
+	// Ctrl/Cmd+L locks the vault, Ctrl/Cmd+S saves the entry being created or edited.
+	vaultShortcuts: { extension: true, mobile: false, desktop: true },
 	// Fetching a site's icon from the site, a setting off by default (docs/entry-icons.md). Every
 	// transport caps a reply's size and time and says where a redirect points.
 	iconFetch: true,

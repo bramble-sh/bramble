@@ -63,22 +63,19 @@ export function CreateEntryRoute() {
 
 	const toVault = () => navigate({ to: "/vault" });
 
-	// pb-3 balances EntryForm's pt-3: the card is height-capped here and scrolls internally.
 	return (
-		<div className="flex-1 min-h-0 flex flex-col pb-3">
-			<EntryForm
-				key={entryType}
-				type={entryType}
-				defaultUrl={defaultUrl}
-				initialEntry={pendingInitial}
-				isNew
-				draftValues={draft}
-				registerDraft={registerDraftGetter}
-				// Cancel reopens the list where it was; a save starts it fresh, to find the new item.
-				onBack={back ?? toVault}
-				onSaved={toVault}
-				onSave={handleSave}
-			/>
-		</div>
+		<EntryForm
+			key={entryType}
+			type={entryType}
+			defaultUrl={defaultUrl}
+			initialEntry={pendingInitial}
+			isNew
+			draftValues={draft}
+			registerDraft={registerDraftGetter}
+			// Cancel reopens the list where it was; a save starts it fresh, to find the new item.
+			onBack={back ?? toVault}
+			onSaved={toVault}
+			onSave={handleSave}
+		/>
 	);
 }

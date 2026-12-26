@@ -12,7 +12,7 @@ interface PasswordStrengthMeterProps {
 	className?: string;
 }
 
-/** Password strength bar, hidden until zxcvbn has scored a non-empty field. */
+/** Password strength bar, for a field with something in it. */
 export function PasswordStrengthMeter({
 	value,
 	label,
@@ -21,7 +21,9 @@ export function PasswordStrengthMeter({
 }: PasswordStrengthMeterProps) {
 	const { t } = useLingui();
 	const score = usePasswordStrength(value);
-	if (!value || score === null) return null;
+	if (!value) return null;
+	// Its room while the estimator loads, so what is below doesn't move when the score is in.
+	if (score === null) return <div className={cn("text-xs", className)}>&nbsp;</div>;
 
 	const tone =
 		breached || score < 2 ? "destructive" : score < MIN_RECOMMENDED_SCORE ? "warn" : "ok";

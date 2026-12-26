@@ -47,6 +47,7 @@ import { LIST_ROW, RowTile } from "../../components/list-row";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../components/ui/utils";
 import { VaultChoiceList } from "../../components/VaultChoiceList";
+import { leaveVault } from "../../entry-save";
 import { useCanAddFiles } from "../../hooks/useCanAddFiles";
 import { useSetupFinished } from "../../hooks/useSetupFinished";
 import { PasswordCard } from "../VaultSetup/components/PasswordCard";
@@ -406,10 +407,12 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 			<Shell onClose={onClose}>
 				<Header subtitle={t`Choose the vault these items should go into`} />
 				<VaultChoiceList
-					onSelect={(id) => {
+					onSelect={async (id) => {
 						setChosenVault(id);
+						if (id === activeId) return;
 						// Lock the open vault first, so nothing is read against it.
-						if (id !== activeId) void switchVault(id).catch(() => setChosenVault(null));
+						const left = await leaveVault(() => switchVault(id)).catch(() => false);
+						if (!left) setChosenVault(null);
 					}}
 				/>
 			</Shell>

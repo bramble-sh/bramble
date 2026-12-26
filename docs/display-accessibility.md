@@ -296,7 +296,8 @@ The spike ran in Chromium only. Before calling each phase done:
 - **What large text gives up first:** the header's buttons take a row of their own before the
   vault's name is cut (it keeps 9rem); a detail row's buttons go under the value (it keeps
   12rem); a full-width button's icon goes over its label; the Overview starts folded until the
-  user opens or folds it themselves; addresses break at "@", "//" and dots (`breakable`).
+  user opens or folds it themselves; addresses break at "@", "//" and dots (`breakable`); the
+  shortcut keys in the vault's bottom corner go when they no longer fit on the bar's line.
 
 - **Icon sizes:** no codemod. `svg.lucide` sets `--spacing` to the icon rate, so every size
   utility on an icon grows with it, and `icon-sized` does the same for the tiles that hold them.

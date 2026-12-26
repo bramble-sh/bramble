@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { Outlet, useMatches, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { Dices, ExternalLink, Lock, Settings as SettingsIcon } from "lucide-react";
 import { usePlatform } from "../../context/PlatformContext";
-import { useVault } from "../../hooks/useVault";
+import { useVaultActions } from "../../hooks/useVault";
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import { parseVaultColor } from "../../vault/vault-colors";
 import { BrambleGlyph } from "../components/BrambleGlyph";
@@ -10,12 +10,14 @@ import { PasskeySavedToast } from "../components/PasskeySavedToast";
 import { BackButton } from "../components/ui/back-button";
 import { Button } from "../components/ui/button";
 import { VaultSwitcher } from "../components/VaultSwitcher";
+import { leaveVault } from "../entry-save";
 import { CardSlotProvider } from "../hooks/useCardSlot";
 import { useOldFormBackupCreds } from "../hooks/useOldFormBackupCreds";
 import { usePopOut } from "../hooks/usePopOut";
 import { useRouteBack } from "../hooks/useRouteBack";
 import { useTwoPane } from "../hooks/useTwoPane";
 import { useVaultIdentitySync } from "../hooks/useVaultName";
+import { useTitleWithKeys, useVaultShortcuts } from "../hooks/useVaultShortcuts";
 import type { SyncPage } from "../screens/Settings/settings-search";
 import { useSyncPages, useSyncPageTitles } from "../screens/Settings/sync/sync-pages";
 
@@ -26,7 +28,8 @@ import { useSyncPages, useSyncPageTitles } from "../screens/Settings/sync/sync-p
  */
 export function AppHeader({ withBack = true }: { withBack?: boolean }) {
 	const navigate = useNavigate();
-	const { lock } = useVault();
+	const { lock } = useVaultActions();
+	const titleWithKeys = useTitleWithKeys();
 	const { popOut, canPopOut } = usePopOut();
 	const { shell } = usePlatform();
 	const { t } = useLingui();
@@ -113,10 +116,10 @@ export function AppHeader({ withBack = true }: { withBack?: boolean }) {
 							size="none"
 							className="p-[7px] pointer-coarse:p-2.5"
 							onClick={() => {
-								void lock();
+								void leaveVault(lock);
 							}}
 							aria-label={t`Lock vault`}
-							title={t`Lock vault`}
+							title={titleWithKeys(t`Lock vault`, "L")}
 						>
 							<Lock className="w-4 h-4" />
 						</Button>
@@ -141,6 +144,7 @@ export function AppHeader({ withBack = true }: { withBack?: boolean }) {
 export function AppLayout() {
 	useVaultIdentitySync();
 	useOldFormBackupCreds();
+	useVaultShortcuts();
 	const twoPane = useTwoPane();
 	const path = useMatches().at(-1)?.fullPath ?? "";
 	// An entry's screens draw their own header: back, its tile and name and Edit when viewing;

@@ -1,9 +1,10 @@
 /** @vitest-environment happy-dom */
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../context/PlatformContext";
+import { holdLock } from "../entry-save";
 import { ToastProvider } from "./ui/toast";
 import { VaultSwitcher } from "./VaultSwitcher";
 
@@ -34,6 +35,9 @@ beforeEach(() => {
 	h.openSetup.mockClear();
 });
 afterEach(cleanup);
+
+/** Let everything already settled run on. */
+const settle = () => act(async () => {});
 
 function mount() {
 	render(
@@ -72,16 +76,38 @@ it("shows the open vault's name, and lists every vault with that one marked", as
 	);
 });
 
-it("switches to the vault picked", () => {
+it("switches to the vault picked", async () => {
 	mount();
 	fireEvent.click(screen.getByRole("menuitem", { name: /Vault 2/ }));
-	expect(h.switchVault).toHaveBeenCalledWith("v2");
+	await waitFor(() => expect(h.switchVault).toHaveBeenCalledWith("v2"));
 });
 
-it("does nothing for the vault already open", () => {
+it("does nothing for the vault already open", async () => {
 	mount();
 	fireEvent.click(screen.getByRole("menuitem", { name: /Personal/ }));
+	await settle();
 	expect(h.switchVault).not.toHaveBeenCalled();
+});
+
+it("lets a running save finish first, since switching drops the key it needs", async () => {
+	const release = holdLock();
+	mount();
+	fireEvent.click(screen.getByRole("menuitem", { name: /Vault 2/ }));
+	await settle();
+	expect(h.switchVault).not.toHaveBeenCalled();
+	release(true);
+	await waitFor(() => expect(h.switchVault).toHaveBeenCalledWith("v2"));
+});
+
+it("stays when that save fails, so the entry isn't lost", async () => {
+	const release = holdLock();
+	mount();
+	fireEvent.click(screen.getByRole("menuitem", { name: /Vault 2/ }));
+	release(false);
+	await settle();
+	expect(h.switchVault).not.toHaveBeenCalled();
+	// The form says what went wrong.
+	expect(screen.queryByText("Couldn't switch vaults.")).toBeNull();
 });
 
 it("opens the setup flow to add a vault", () => {

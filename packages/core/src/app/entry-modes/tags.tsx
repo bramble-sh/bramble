@@ -215,7 +215,9 @@ export function TagsEditor({ suggestions }: TagsEditorProps) {
 		<div>
 			<FormSectionHeading title={<Trans>Tags</Trans>} />
 
-			<div ref={wrapRef} className="group relative isolate">
+			{/* Lifted while its menu is open, over the custom fields below: `isolate` keeps the menu's
+			    own z-index inside. */}
+			<div ref={wrapRef} className={cn("group relative isolate", menuOpen && "z-10")}>
 				<div
 					className={cn(
 						// py-2.5 with min-h-11 matches a plain TextField's height, and the label

@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { SshAgentAdapter, SshAgentRequest } from "../../adapters/ssh-agent";
 import { type Platform, PlatformProvider } from "../../context/PlatformContext";
 import { SshAgentRequestsProvider } from "../../hooks/useSshAgentRequests";
+import { holdLock } from "../entry-save";
 import { requestLine, SshAgentRequestLine, SshAgentRequests } from "./SshAgentRequests";
 
 const h = vi.hoisted(() => ({
@@ -162,6 +163,25 @@ describe("SSH agent requests", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Open Work" }));
 		await waitFor(() => expect(h.calls).toEqual(["lock", "select W"]));
 		expect(agent.answers).toEqual([]);
+	});
+
+	it("the switch card lets a running save finish first, and stays if it fails", async () => {
+		h.isLocked = false;
+		const agent = fakeAgent();
+		mount(agent.adapter);
+		await agent.ask({ ...deploy, mode: "switch", vaultId: "W", vaultName: "Work" });
+
+		const failing = holdLock();
+		fireEvent.click(screen.getByRole("button", { name: "Open Work" }));
+		await act(async () => {});
+		expect(h.calls).toEqual([]);
+		await act(async () => failing(false));
+		expect(h.calls).toEqual([]);
+
+		const saving = holdLock();
+		fireEvent.click(screen.getByRole("button", { name: "Open Work" }));
+		await act(async () => saving(true));
+		await waitFor(() => expect(h.calls).toEqual(["lock", "select W"]));
 	});
 
 	it("Cancel answers no and leaves the open vault open", async () => {

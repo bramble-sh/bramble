@@ -2,9 +2,9 @@ import { expect, type Page } from "@playwright/test";
 import { addLogin, entryRow, lock, unlock } from "./helpers";
 
 // Text size (docs/display-accessibility.md): text grows and the layout reflows around it. At every
-// size the app must not scroll sideways, must keep every control on screen (bar the tab strips,
-// which scroll), must not squeeze a box smaller than what it holds, and above the default size
-// must show entry names in full. Shared by the popup's spec, the phone's
+// size the app must not scroll sideways or past its own end, must keep every control on screen (bar
+// the tab strips, which scroll), must not squeeze a box smaller than what it holds, and above the
+// default size must show entry names in full. Shared by the popup's spec, the phone's
 // (e2e/sync/text-size-phone.spec.ts) and the Android device's (e2e/android/text-size.spec.ts),
 // which render the same screens.
 
@@ -31,8 +31,8 @@ export async function setTextSize(page: Page, size: number | "system") {
 	}
 }
 
-/** What is wrong with the screen showing now: sideways scrolling, controls off the side, and
- * (above the default size) the long name cut off. */
+/** What is wrong with the screen showing now: sideways scrolling, blank page below the app, controls
+ * off the side, and (above the default size) the long name cut off. */
 export function layoutProblems(page: Page, namesInFull: boolean): Promise<string[]> {
 	return page.evaluate(
 		([long, namesInFull]) => {
@@ -40,6 +40,11 @@ export function layoutProblems(page: Page, namesInFull: boolean): Promise<string
 			const problems: string[] = [];
 			const overflow = document.documentElement.scrollWidth - width;
 			if (overflow > 1) problems.push(`the page scrolls sideways by ${overflow}px`);
+			// The page ends with the window, or with the app where that is longer (setup). Hidden text
+			// (sr-only is absolute) that its scrolling area doesn't hold makes it go on below them.
+			const end = Math.max(window.innerHeight, document.getElementById("root")?.offsetHeight ?? 0);
+			const blank = document.documentElement.scrollHeight - end;
+			if (blank > 1) problems.push(`${blank}px of blank page below the app`);
 			const shown = (el: Element) => {
 				const r = el.getBoundingClientRect();
 				return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
@@ -119,6 +124,8 @@ export async function walkScreensAtEverySize(page: Page): Promise<string[]> {
 	await page.getByRole("button", { name: "Go to vault" }).click();
 
 	const found: string[] = [];
+	// Each screen is waited for: measured straight after the click, it would be the one before.
+	const formShown = () => expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
 	await checkAtEverySize(page, "vault list", found);
 
 	await entryRow(page, LONG).click();
@@ -126,23 +133,27 @@ export async function walkScreensAtEverySize(page: Page): Promise<string[]> {
 	await checkAtEverySize(page, "entry", found);
 
 	await page.getByRole("button", { name: "Edit entry" }).click();
+	await formShown();
 	await checkAtEverySize(page, "edit", found);
 	await page.getByRole("button", { name: "Cancel" }).click();
 
 	// Back on the entry, whose screen has its own header: back to the list.
 	await page.getByRole("button", { name: "Go back" }).click();
 	await page.getByRole("button", { name: "Add New" }).click();
+	await expect(page.getByRole("button", { name: /^Login / })).toBeVisible();
 	await checkAtEverySize(page, "add menu", found);
 	await page.getByRole("button", { name: "Add New" }).click();
 	for (const type of ["Login", "Payment card", "Secure note", "SSH key"]) {
 		await page.getByRole("button", { name: "Add New" }).click();
 		// The menu item ("Login Add a new login"), not the list's type tab of the same name.
 		await page.getByRole("button", { name: new RegExp(`^${type} `) }).click();
+		await formShown();
 		await checkAtEverySize(page, `new ${type}`, found);
 		await page.getByRole("button", { name: "Cancel" }).click();
 	}
 
 	await page.getByRole("button", { name: "Generator" }).click();
+	await expect(page.getByRole("heading", { name: "Generate password" })).toBeVisible();
 	await checkAtEverySize(page, "generator", found);
 
 	await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -152,6 +163,7 @@ export async function walkScreensAtEverySize(page: Page): Promise<string[]> {
 		const tab = tabs.nth(i);
 		const label = await tab.innerText();
 		await tab.click();
+		await expect(tab).toHaveAttribute("aria-current", "true");
 		await checkAtEverySize(page, `settings ${label}`, found);
 	}
 

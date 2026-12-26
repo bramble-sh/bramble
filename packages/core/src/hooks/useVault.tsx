@@ -577,6 +577,7 @@ export interface VaultActions {
 	/** `vaultId` names the vault when the caller just minted it and the registry's active id hasn't
 	 * caught up through React state yet (restore's first vault). Omit it to unlock the active one. */
 	unlock(password: string, vaultId?: string): Promise<void>;
+	/** From a button, through `leaveVault` (app/entry-save.ts): a running save still needs the key. */
 	lock(): Promise<void>;
 	/** Open the vault although its file holds unlock methods this device didn't last save
 	 * (`olderVaultFile`): the user's call. Its methods become the ones kept to from here. */
@@ -584,7 +585,8 @@ export interface VaultActions {
 	/** Close the notice that a damaged vault file was replaced by the copy saved before it. */
 	dismissRestoredCopy(): void;
 	/** Lock the open vault and select another, landing on its unlock screen. Never opens the other
-	 * first: one vault's key at a time. See docs/multiple-vaults.md "Switching from the header". */
+	 * first: one vault's key at a time. See docs/multiple-vaults.md "Switching from the header".
+	 * From a button, through `leaveVault`, as with `lock`. */
 	switchVault(id: string): Promise<void>;
 	/** Creates a new vault (parallel to any existing ones): its id, and its initial plaintext
 	 * recovery code (shown once). `recoveryCode` reuses one another vault made in the same setup

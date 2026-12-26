@@ -18,6 +18,8 @@ function parsePo(text) {
 		block,
 		msgid: decode(block.match(field("msgid"))?.[1]),
 		msgstr: decode(block.match(field("msgstr"))?.[1]),
+		// Which meaning, where one English word has two ("Lock" the symbol, and the button).
+		context: decode(block.match(field("msgctxt"))?.[1]),
 		// What `msg({ comment })` told the translator; not Lingui's own placeholder notes.
 		comment: block
 			.split("\n")
@@ -109,12 +111,13 @@ export function labelsIn(code, text, { quoted = true } = {}) {
 		: "";
 }
 
-/** Each msgid's translation in another catalog of the same locale; empty when it has none. */
+/** Each context-free msgid's translation in another catalog of the same locale; empty when it has
+ * none. */
 function translationsIn(path) {
 	try {
 		return new Map(
 			parsePo(readFileSync(path, "utf8"))
-				.filter((b) => b.msgid && b.msgstr)
+				.filter((b) => b.msgid && b.msgstr && !b.context)
 				.map((b) => [b.msgid, b.msgstr]),
 		);
 	} catch {
@@ -154,10 +157,11 @@ async function runCatalog({ name: catalog, path: pathFor, reuse, guidance }) {
 		// and a label it names ("Copy short code") what that label already says.
 		const named = labelsIn(code, asked.map((b) => b.msgid).join("\n"), { quoted: false });
 		const language = [name, guidance, termsFor(code), named].filter(Boolean).join(". ");
-		// A message with a translator's comment ("Note", the entry type, not a remark) goes on its
-		// own, with the comment: a batch would hand every string the same context.
-		const plain = asked.filter((b) => !b.comment);
-		const commented = asked.filter((b) => b.comment);
+		// A message with a context or a translator's comment ("Note", the entry type, not a remark)
+		// goes on its own, with it: a batch would tell every string the same.
+		const about = (b) => [b.context, b.comment].filter(Boolean).join(". ");
+		const plain = asked.filter((b) => !about(b));
+		const commented = asked.filter(about);
 		const translations = plain.length
 			? await translateBatch(
 					language,
@@ -169,7 +173,7 @@ async function runCatalog({ name: catalog, path: pathFor, reuse, guidance }) {
 			...plain.map((b, i) => [b, translations[i]]),
 		]);
 		for (const b of commented) {
-			const [one] = await translateBatch(`${language}. About this text: ${b.comment}`, [b.msgid]);
+			const [one] = await translateBatch(`${language}. About this text: ${about(b)}`, [b.msgid]);
 			filledWith.set(b, one);
 		}
 		let out = text;

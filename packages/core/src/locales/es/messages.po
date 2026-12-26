@@ -4108,7 +4108,12 @@ msgid "Lion"
 msgstr "León"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
+msgid "Lock"
+msgstr "Bloquear"
+
 #: packages/core/src/app/components/VaultFileCards.tsx
+#: packages/core/src/app/components/VaultKeyHints.tsx
+msgctxt "lock the vault"
 msgid "Lock"
 msgstr "Bloquear"
 
@@ -5770,6 +5775,7 @@ msgstr "Misma contraseña ({0})"
 msgid "Santa"
 msgstr "Papá Noel"
 
+#: packages/core/src/app/components/VaultKeyHints.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx

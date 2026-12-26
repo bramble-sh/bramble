@@ -6,7 +6,7 @@ import { useVaultActions } from "../../../hooks/useVault";
 import { useVaultRegistry } from "../../../hooks/useVaultRegistry";
 import { BrambleGlyph } from "../../components/BrambleGlyph";
 import { Button } from "../../components/ui/button";
-import { Kbd } from "../../components/ui/kbd";
+import { KeyHint, KeyHints } from "../../components/ui/kbd";
 import { Modal } from "../../components/ui/modal";
 import { TextField } from "../../components/ui/text-field";
 import { VaultChoiceList } from "../../components/VaultChoiceList";
@@ -96,20 +96,14 @@ export function VaultPicker() {
 				<Lock className="w-3 h-3" />
 				<Plural value={count} one="# vault on this device" other="# vaults on this device" />
 				{!deleting && (
-					<span
-						aria-hidden
-						className="ms-auto inline-flex items-center gap-3 pointer-coarse:hidden"
-					>
-						<span className="inline-flex items-center gap-1.5">
-							<Kbd>↑</Kbd>
-							<Kbd>↓</Kbd>
+					<KeyHints className="ms-auto">
+						<KeyHint keys={["↑", "↓"]}>
 							<Trans>Choose</Trans>
-						</span>
-						<span className="inline-flex items-center gap-1.5">
-							<Kbd>↵</Kbd>
+						</KeyHint>
+						<KeyHint keys={["↵"]}>
 							<Trans>Open</Trans>
-						</span>
-					</span>
+						</KeyHint>
+					</KeyHints>
 				)}
 			</footer>
 			{doomed && (

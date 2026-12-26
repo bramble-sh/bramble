@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type FieldValues, FormProvider, useForm, useWatch } from "react-hook-form";
 import { usePlatform } from "../../../context/PlatformContext";
 import type { BreachStatus, EntryData, EntryType } from "../../../hooks/useVault";
@@ -21,6 +21,8 @@ import {
 	iconToForm,
 } from "../../entry-modes/icon";
 import { formToTags, TAGS_NAME, TagsEditor, tagsToForm } from "../../entry-modes/tags";
+import { holdLock, setPressSave } from "../../entry-save";
+import { useTitleWithKeys } from "../../hooks/useVaultShortcuts";
 
 /**
  * Serializable snapshot of the live form, carried verbatim through a pop-out
@@ -65,6 +67,7 @@ export function EntryForm({
 	onSave,
 }: EntryFormProps) {
 	const { t } = useLingui();
+	const titleWithKeys = useTitleWithKeys();
 	const mode = getEntryMode(type);
 	const [busy, setBusy] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
@@ -94,13 +97,25 @@ export function EntryForm({
 		return () => registerDraft(null);
 	}, [registerDraft, getValues]);
 
+	const saveRef = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		setPressSave(() => {
+			// Focus first, as a click moves it: leaving the tag field is what adds a tag typed there.
+			saveRef.current?.focus();
+			saveRef.current?.click();
+		});
+		return () => setPressSave(null);
+	}, []);
+
 	const onSubmit = async (values: FieldValues) => {
 		setSaveError(null);
 		setBusy(true);
+		const releaseLock = holdLock();
 		const watchdog = setTimeout(() => {
 			const waiting = shell.pendingNativeCalls?.() ?? [];
 			console.warn("[vault] a save is still running, waiting on:", waiting.join(", ") || "unknown");
 			setStalledOn(waiting);
+			releaseLock(true);
 		}, STALLED_SAVE_MS);
 		try {
 			await onSave({
@@ -110,8 +125,10 @@ export function EntryForm({
 				icon: formToIcon(values[ICON_NAME]),
 			});
 			onSaved();
+			releaseLock(true);
 		} catch (e) {
 			setSaveError((e as Error).message);
+			releaseLock(false);
 		} finally {
 			clearTimeout(watchdog);
 			setStalledOn(null);
@@ -151,6 +168,7 @@ export function EntryForm({
 						</Button>
 						<h2 className="font-heading text-lg leading-tight text-center truncate">{heading}</h2>
 						<Button
+							ref={saveRef}
 							type="submit"
 							variant="primary"
 							size="none"
@@ -158,6 +176,7 @@ export function EntryForm({
 							// "Save" on the button, the whole label ("Save Login") in its name: the word on
 							// screen is part of what a screen reader says.
 							aria-label={busy ? undefined : label}
+							title={busy ? undefined : titleWithKeys(label, "S")}
 							className="justify-self-end px-4 py-1 text-sm font-semibold"
 						>
 							{busy ? t`Saving…` : t`Save`}
