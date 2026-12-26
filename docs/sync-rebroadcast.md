@@ -186,7 +186,15 @@ query's month total is right.
 
   Reading the seal took the desktop about 2 ms, and Firefox 3 ms at 501 logins and 20 ms at 2,001.
   After 13 quiet seconds an edit still reached Firefox in 3.8 s and the desktop in 0.2 s.
+- The same setup with 450 logins and release Rust, watched second by second once settled: Firefox's
+  extension process went from 1.1% to 0.3%, and its 4% bump every fourth second is gone. The desktop
+  app's own process stayed at 0.4% to 0.8% either way. At that size it isn't the vault that keeps it
+  busy but the heartbeats: about nine native calls a tick, and WebKit's memory housekeeping, which
+  sleeps only after a longer quiet than they leave. With no browser connected, or locked, it is under
+  0.1%.
 
 ## Not in scope
 
+- Heartbeats further apart at rest, which is what is left of the desktop app's idle cost. Versions
+  already out drop a peer that is silent for 20 seconds, so there is little room to stretch them.
 - Sending only the entries that changed. One whole envelope per change is fine at these sizes.
