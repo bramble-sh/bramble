@@ -17,6 +17,13 @@ permissions:
 jobs:
   build:
     name: CI
+    # Every job here skips the commit a release makes to raise its version number (made through
+    # GitHub's API, alone in its push). A release goes by CI on the commit under it
+    # (scripts/release-evidence.ts).
+    if: &not-a-version-bump >-
+      github.event.head_commit.committer.name != 'GitHub' ||
+      !startsWith(github.event.head_commit.message, 'chore(release): ') ||
+      github.event.commits[1] != null
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -97,6 +104,7 @@ jobs:
   # What the browser tests run, in a job of its own so they start without waiting for the unit tests.
   bundle:
     name: Build for the browser tests
+    if: *not-a-version-bump
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -160,10 +168,12 @@ jobs:
   # RustSec advisories in the Rust lockfiles (scripts/cargo-audit.ts). It also runs daily.
   cargo-audit:
     name: Cargo audit
+    if: *not-a-version-bump
     uses: ./.github/workflows/cargo-audit.yml
 
   transport-contract-chromium:
     name: Security (document-bound transport, Chromium)
+    if: *not-a-version-bump
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -183,6 +193,7 @@ jobs:
 
   transport-contract-firefox:
     name: Security (document-bound transport, Firefox ${{ matrix.firefox-version }})
+    if: *not-a-version-bump
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -348,6 +359,7 @@ jobs:
 
   cli:
     name: CLI (engine and conformance)
+    if: *not-a-version-bump
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -397,6 +409,7 @@ jobs:
   # Apart from the tests above, so the sync e2e job doesn't wait for them.
   cli-build:
     name: CLI (release build)
+    if: *not-a-version-bump
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -449,6 +462,7 @@ jobs:
   # builds", never as "this is what ships".
   desktop-linux:
     name: Desktop (Linux .deb)
+    if: *not-a-version-bump
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -565,6 +579,7 @@ jobs:
 
   desktop-windows:
     name: Desktop (Windows installer)
+    if: *not-a-version-bump
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7

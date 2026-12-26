@@ -202,6 +202,14 @@ describe("waitForCi", () => {
 		await assert.rejects(waitForCi("o/r", "abc123def", deps), /CI ended failure.*runs\/7/s);
 	});
 
+	it("says to run CI by hand on a commit it skipped as a version bump", async () => {
+		const { deps } = fake([[run({ conclusion: "skipped" })]]);
+		await assert.rejects(
+			waitForCi("o/r", "abc123def", deps),
+			/CI skipped abc123de.*gh workflow run ci\.yml/s,
+		);
+	});
+
 	it("judges the newest run, so a re-run that passed counts", async () => {
 		const { deps } = fake([
 			[run({ run_number: 99, conclusion: "failure" }), run({ run_number: 101, id: 8 })],

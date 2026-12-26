@@ -10,8 +10,12 @@ on:
   schedule:
     - cron: "27 3 * * 1" # weekly, Monday 03:27 UTC
 
+# A release's version bump gets a group of its own: its run does nothing, and must not cancel the
+# analysis of the commit under it.
 concurrency:
-  group: codeql-${{ github.ref }}
+  group: >-
+    codeql-${{ github.event.head_commit.committer.name == 'GitHub' &&
+    startsWith(github.event.head_commit.message, 'chore(release): ') && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,6 +24,11 @@ permissions:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
+    # Not for the commit a release makes to raise its version number, as in ci.yml.
+    if: >-
+      github.event.head_commit.committer.name != 'GitHub' ||
+      !startsWith(github.event.head_commit.message, 'chore(release): ') ||
+      github.event.commits[1] != null
     runs-on: ubuntu-latest
     permissions:
       security-events: write

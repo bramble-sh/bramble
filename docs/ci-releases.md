@@ -121,8 +121,8 @@ and the Linux desktop build. It is the commit itself that has to pass, so a rele
 after a push waits for that push's CI. A version bump is the exception: dispatched from another
 target's bump (a `chore(release)` commit that changed only release metadata, `isReleaseFile` in
 `scripts/release-paths.ts`), it takes CI on the first commit under the bumps, since a version number
-is all they change. A failed or flaky run stops the release until it is fixed or re-run; the page
-then says which attempt passed.
+is all they change. CI and CodeQL skip those bumps. A failed or flaky run stops the release until it
+is fixed or re-run; the page then says which attempt passed.
 
 The job holds no secret and installs nothing: it runs `scripts/release-evidence.ts` on Node alone,
 with a token that can read this repository's runs. iOS runs it for a release build only, not for a

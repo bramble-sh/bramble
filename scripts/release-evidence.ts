@@ -89,6 +89,9 @@ export async function waitForCi(
 		deps.log(
 			`${asked.slice(0, 8)} only raises version numbers; CI on ${sha.slice(0, 8)} vouches for it`,
 		);
+	const byHand =
+		"Run it on main from the Actions tab (gh workflow run ci.yml --ref main) " +
+		"and dispatch the release again once it passes.";
 	const start = deps.now();
 	let said = "";
 	for (;;) {
@@ -101,12 +104,13 @@ export async function waitForCi(
 		const waited = deps.now() - start;
 
 		if (!run) {
-			if (waited >= noRunMs)
-				throw new Error(
-					`CI never ran on ${sha.slice(0, 8)}. Run it on main from the Actions tab ` +
-						"(gh workflow run ci.yml --ref main) and dispatch the release again once it passes.",
-				);
+			if (waited >= noRunMs) throw new Error(`CI never ran on ${sha.slice(0, 8)}. ${byHand}`);
 		} else if (run.status === "completed") {
+			// ci.yml goes by the commit's title and committer; testedCommit also reads what it changed.
+			if (run.conclusion === "skipped")
+				throw new Error(
+					`CI skipped ${sha.slice(0, 8)} as a version bump, but it changes more than that. ${byHand}`,
+				);
 			if (run.conclusion !== "success")
 				throw new Error(
 					`CI ended ${run.conclusion} on ${sha.slice(0, 8)}: ${run.html_url}\n` +
