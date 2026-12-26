@@ -188,13 +188,15 @@ jobs:
         run: |
           set -euo pipefail
           ssh=(ssh -i ~/.ssh/app1 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "deploy@$HOST")
+          # A refusal ends the connection with an error, and its reason is in the answer.
+          refused() { echo "$answer"; exit 1; }
           if [ "$PUBLISHED" = true ]; then
             ref="$IMAGE@$DIGEST"
-            answer=$("${ssh[@]}" image "$SERVICE" "$ref" "$GITHUB_SHA")
+            answer=$("${ssh[@]}" image "$SERVICE" "$ref" "$GITHUB_SHA") || refused
           else
             id=$(docker image inspect -f '{{.Id}}' "bramble/$SERVICE:$GITHUB_SHA")
             ref="$id"
-            answer=$(docker save "bramble/$SERVICE:$GITHUB_SHA" | "${ssh[@]}" load "$SERVICE" "$id" "$GITHUB_SHA")
+            answer=$(docker save "bramble/$SERVICE:$GITHUB_SHA" | "${ssh[@]}" load "$SERVICE" "$id" "$GITHUB_SHA") || refused
           fi
           echo "$answer"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
