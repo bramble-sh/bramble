@@ -21,7 +21,7 @@ jobs:
   build:
     name: Build the desktop app from the flake
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,10 +30,5 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      # A cold build takes about 13 GB, close to all a runner has free.
-      - name: Make room
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
-          df -h /
       - name: Build and check
         run: node scripts/test-nix-build.ts
