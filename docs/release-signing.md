@@ -90,7 +90,7 @@ pnpm run release chromium 1.0.0 --local     # from this Mac: one YubiKey touch f
 ```
 
 **From GitHub**, the default route, through `.github/workflows/chrome-release.yml`. A build
-job with no secrets runs the gate, bumps the manifest and bundles; a publish job, approved in the
+job with no secrets bumps the manifest and bundles; a publish job, approved in the
 `chrome-release` environment, packs and signs the `.crx`, submits it to the store and publishes the
 GitHub release. It follows the Firefox route:
 
@@ -231,7 +231,7 @@ pnpm run release firefox 1.0.0 --local     # from this Mac: a YubiKey touch to d
 ```
 
 **From GitHub**, the default route, through `.github/workflows/firefox-release.yml`. A
-build job with no secrets runs the gate, bumps the version, bundles and lints; a publish job,
+build job with no secrets bumps the version, bundles and lints; a publish job,
 approved in the `firefox-release` environment, submits and publishes. It follows the Android
 workflow with two differences, both because Mozilla holds the signing key and what needs guarding is
 the version, which an upload consumes for good:
@@ -350,7 +350,7 @@ pnpm run release android 1.1.0 --local     # from this Mac: a YubiKey touch to d
 ```
 
 **From GitHub**, which is the default route. It dispatches
-`.github/workflows/android-release.yml` and returns. A *build* job with no secrets runs the gate,
+`.github/workflows/android-release.yml` and returns. A *build* job with no secrets
 bumps the version and builds an unsigned APK; a *publish* job, which waits for your approval in the
 `android-release` environment, signs it with the keystore held there, commits the bump through
 GitHub's API (so the commit is verified with no key on the runner, and lands only onto the commit
@@ -858,7 +858,7 @@ gh workflow run apt-release.yml -f release=0.9.0-desktop  # re-run the APT step 
 **From GitHub**, the default route, through `.github/workflows/desktop-release.yml`. One release
 covers three operating systems, so it has more parts than the others:
 
-1. **Bump.** A job with no secrets runs the gate, commits the version through GitHub's API, and
+1. **Bump.** A job with no signing key commits the version through GitHub's API and
    dispatches `sign-windows.yml`. The commit comes first because that workflow builds the Windows
    installer on a runner of its own, and a runner can only build a commit it can fetch.
 2. **Linux**, in the same Debian container as the local route, natively on amd64 and arm64 runners.

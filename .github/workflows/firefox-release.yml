@@ -110,7 +110,7 @@ jobs:
       - name: Install JS deps
         run: pnpm install --frozen-lockfile
 
-      - name: Gate, bump, build and lint
+      - name: Bump, build and lint
         env:
           VERSION: ${{ inputs.version }}
         run: node scripts/release.ts firefox "$VERSION" --runner-build

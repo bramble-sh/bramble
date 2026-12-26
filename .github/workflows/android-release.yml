@@ -5,7 +5,7 @@ name: Android release
 # Two jobs, split deliberately along the line of the key:
 #
 # - **build** holds no secret at all, which is what lets it use third-party actions for the
-#   toolchain. It runs the release gate, bumps the version, builds an UNSIGNED apk, and hands it
+#   toolchain. It bumps the version, builds an UNSIGNED apk, and hands it
 #   over with the files the release commit will carry and the commit they were built from.
 # - **publish** is the only job the keystore ever reaches, and it runs first-party actions only:
 #   a third-party action running beside a permanent key makes its supply chain ours. It waits on
@@ -122,7 +122,7 @@ jobs:
       - name: Install JS deps
         run: pnpm install --frozen-lockfile
 
-      - name: Gate, bump and build
+      - name: Bump and build
         env:
           VERSION: ${{ inputs.version }}
         run: |

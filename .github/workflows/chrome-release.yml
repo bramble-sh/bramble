@@ -110,7 +110,7 @@ jobs:
       - name: Install JS deps
         run: pnpm install --frozen-lockfile
 
-      - name: Gate, bump and build
+      - name: Bump and build
         env:
           VERSION: ${{ inputs.version }}
         run: node scripts/release.ts chromium "$VERSION" --runner-build

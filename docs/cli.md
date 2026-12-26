@@ -757,10 +757,10 @@ Tip: run this directly with `bramble get GitHub`
   dnf repositories (`publish-apt.ts`/`publish-dnf.ts --release <version>-cli`), which is what makes
   WSL's install a signed one; it first runs with the first release. Left: the native Windows build,
   unsigned; adding `--live cli` to `verify-releases.yml` once a release exists.
-- Where third-party code runs, and where it doesn't (security audit, 2026-12-20). The gate (lint,
-  types, tests) has a job of its own with no token and no secret, and nothing after it reads what it
-  writes, so a bad package in the lockfile can neither commit nor choose the commit the signing jobs
-  check out. The bump job holds the release app's key: it installs nothing and runs GitHub's own
+- Where third-party code runs, and where it doesn't (security audit, 2026-12-20). Lint, types and
+  tests run in CI, which has to have passed on the commit (`release-tested.yml`) and hands the
+  release nothing, so a bad package in the lockfile can neither commit nor choose the commit the
+  signing jobs check out. The bump job holds the release app's key: it installs nothing and runs GitHub's own
   actions and `release.ts` only. The macOS build job writes the shell completions from the binary
   and hands them over with it, so the signing job, which holds the Apple keys, never runs the
   binary it signs.

@@ -4,8 +4,9 @@ name: Desktop release
 #
 # Five kinds of job, and only rpm and publish hold anything that matters:
 #
-# - **bump** runs the gate, commits the version through GitHub's API, and dispatches
-#   sign-windows.yml. The commit comes first, as on the local route, because that workflow builds
+# - **bump** commits the version through GitHub's API and dispatches sign-windows.yml. It holds the
+#   token that may commit to main, so it installs nothing and runs first-party actions and
+#   release.ts only. The commit comes first, as on the local route, because that workflow builds
 #   the Windows installer on a runner of its own, and a runner can only build a commit it can fetch.
 # - **linux**, on native amd64 and arm64 runners, builds in the same Debian container as the local
 #   route. Neither holds a secret: the bundler will not emit updater artifacts unsigned, so their
@@ -94,13 +95,13 @@ jobs:
     uses: ./.github/workflows/release-tested.yml
 
   bump:
-    name: ${{ (inputs.dry_run || contains(inputs.skip, 'windows')) && 'Gate and bump' || 'Gate, bump, start Windows' }}
+    name: ${{ (inputs.dry_run || contains(inputs.skip, 'windows')) && 'Bump' || 'Bump, start Windows' }}
     needs: tested
     runs-on: ubuntu-24.04
     permissions:
       contents: write # the bump commit
       actions: write # dispatching sign-windows.yml
-    timeout-minutes: 45
+    timeout-minutes: 10
     outputs:
       sha: ${{ steps.bump.outputs.sha }}
       windows_run: ${{ steps.bump.outputs.windows_run }}
@@ -111,30 +112,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          # No dependency cache in a release build, the same rule Rust follows here: a cache entry
-          # is mutable state any run on this repository can write, and these bytes get signed.
           package-manager-cache: false
-
-      # The gate's tests load the WASM core.
-      - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-        with:
-          cache: false
-
-      - name: Install wasm-pack
-        uses: taiki-e/install-action@76c2e6406e52637deed7160d77bded76bd83e06e # v2
-        with:
-          tool: wasm-pack@0.13.1
-
-      - name: Install JS deps
-        run: pnpm install --frozen-lockfile
 
       # The ruleset on main refuses GITHUB_TOKEN, which it evaluates as the GitHub Actions app, and
       # exempting that app would exempt every workflow. This one is on the bypass list and carries
@@ -146,7 +128,7 @@ jobs:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-      - name: Gate, bump and start the Windows build
+      - name: Bump and start the Windows build
         id: bump
         env:
           VERSION: ${{ inputs.version }}

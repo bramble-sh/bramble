@@ -115,14 +115,14 @@ Releasing often is only reassuring if each release says what it changed and what
 form nobody has to take on trust. So every release workflow starts with a **Tested** job
 (`release-tested.yml`, called by all five): it waits for CI (`ci.yml`) to finish on the commit being
 released and fails unless it passed. Nothing builds, and no approval is requested, before that. The
-release script's own gate (lint, type checks, unit tests) still runs in the build job, but CI is
-the full suite: the browser end-to-end tests, two-device sync, the transport security contract on
-Chromium and Firefox, and the Linux desktop build. It is the commit itself that has to pass, so a
-release dispatched right after a push waits for that push's CI. A version bump is the exception:
-dispatched from another target's bump (a `chore(release)` commit that changed only release
-metadata, `isReleaseFile` in `scripts/release-paths.ts`), it takes CI on the first commit under the
-bumps, since a version number is all they change. A failed or flaky run stops the release
-until it is fixed or re-run; the page then says which attempt passed.
+build jobs don't repeat any of it: CI is the full suite, with lint, type checks, unit tests, the
+browser end-to-end tests, two-device sync, the transport security contract on Chromium and Firefox,
+and the Linux desktop build. It is the commit itself that has to pass, so a release dispatched right
+after a push waits for that push's CI. A version bump is the exception: dispatched from another
+target's bump (a `chore(release)` commit that changed only release metadata, `isReleaseFile` in
+`scripts/release-paths.ts`), it takes CI on the first commit under the bumps, since a version number
+is all they change. A failed or flaky run stops the release until it is fixed or re-run; the page
+then says which attempt passed.
 
 The job holds no secret and installs nothing: it runs `scripts/release-evidence.ts` on Node alone,
 with a token that can read this repository's runs. iOS runs it for a release build only, not for a
@@ -142,7 +142,7 @@ handed-over notes, so they cannot be edited out before it publishes:
   check covers, and for desktop the Sigsum log.
 
 The email and blog summary stop at a page's first heading, so neither section reaches them. iOS
-has no release page, so it gets the gate and nothing else.
+has no release page, so it gets the Tested job and nothing else.
 
 The list is a judgement written down: a path on it that stops existing fails
 `release-evidence.test.ts`, but a new sensitive directory has to be added by hand. Too broad costs

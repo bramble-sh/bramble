@@ -3,8 +3,6 @@ name: CLI release
 # and Linux as one release. Every build is reproducible (docs/reproducible-builds.md,
 # "Command-line app"), and `node scripts/verify-release.ts <version>-cli` checks one.
 #
-# - **gate** runs lint, types and tests with every dependency's code and no token or secret, and
-#   nothing after it reads what it writes.
 # - **bump** commits the version through GitHub's API and names the commit every later job builds.
 #   It holds the token that may commit to main, so it installs nothing and runs first-party actions
 #   and release.ts only.
@@ -81,53 +79,9 @@ jobs:
       contents: read
     uses: ./.github/workflows/release-tested.yml
 
-  gate:
-    name: Gate
-    needs: tested
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # Tags, so a version that has already shipped is refused before anything is built.
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          # No dependency cache in a release build: a cache entry is mutable state any run on this
-          # repository can write, and these bytes get signed.
-          package-manager-cache: false
-
-      # The gate's tests load the WASM core.
-      - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-        with:
-          cache: false
-
-      - name: Install wasm-pack
-        uses: taiki-e/install-action@76c2e6406e52637deed7160d77bded76bd83e06e # v2
-        with:
-          tool: wasm-pack@0.13.1
-
-      - name: Install JS deps
-        run: pnpm install --frozen-lockfile
-
-      - name: Gate
-        env:
-          VERSION: ${{ inputs.version }}
-        run: node scripts/release.ts cli "$VERSION" --runner-gate
-
   bump:
     name: Bump
-    needs: gate
+    needs: tested
     runs-on: ubuntu-24.04
     permissions:
       contents: write # the bump commit
