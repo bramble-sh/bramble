@@ -1309,16 +1309,15 @@ Five things about the derivation are worth knowing before changing it:
   main, not a tag, so a release is not a boundary that protects anyone. The hash was last left
   stale for a month across seven lockfile changes and four desktop releases, and an outside
   contributor found it rather than us.
-- **One runtime dependency is invisible to Nix.** `libappindicator-sys` reaches for the tray
-  library with `dlopen()`, so `libayatana-appindicator` being in `buildInputs` is not enough: it
-  is never a `DT_NEEDED` entry, nothing patches an rpath for it, and the app builds and installs
-  and then panics on launch. `postFixup` puts it on the binary's RUNPATH by hand. Two details
-  there are load-bearing. It must run *after* fixup, because stdenv's `patchelf --shrink-rpath`
-  strips any rpath with no matching `DT_NEEDED` entry, which is precisely this one. And it must
-  be the binary's RUNPATH rather than `LD_LIBRARY_PATH` in the wrapper, because an environment is
-  inherited: the wrapper would push our copy of the library onto the browser and file manager
-  that `tauri-plugin-opener` spawns, ahead of their own `DT_RUNPATH`. `e2e/nix/build-test.sh`
-  asserts the RUNPATH entry resolves, since `ldd` by construction cannot see a `dlopen`.
+- **One runtime dependency is invisible to Nix.** `libappindicator-sys` opens the tray library
+  with `dlopen()` and a bare file name, so `libayatana-appindicator` being in `buildInputs` is not
+  enough: nothing links against it, NixOS has no global library folder to find it in, and the app
+  builds and installs and then panics on launch. `postPatch` writes the library's full store path
+  into the vendored crate, the way nixpkgs packages other Tauri apps. The path belongs to the
+  binary, so it also holds when the binary is started without its wrapper, and nothing leaks into
+  the browser and file manager that `tauri-plugin-opener` spawns, as `LD_LIBRARY_PATH` would. If
+  the crate renames the library, `--replace-fail` stops the build. `e2e/nix/build-test.sh` asserts
+  that the path is in the binary and exists, since `ldd` by construction cannot see a `dlopen`.
 - **The check phase runs in the sandbox: no CA roots, no network.** reqwest's rustls verifier
   refuses to build a client without CA roots, even for the plain-HTTP loopback server in
   `stream.rs`'s upload test, which then failed with "the request ended before its body was sent"
