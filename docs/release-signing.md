@@ -867,8 +867,7 @@ covers three operating systems, so it has more parts than the others:
 3. **macOS** compiles both slices with no secrets and hands over the binaries. Compiling runs every
    crate's build script, so it stays away from the keys; on macOS the signing happens while
    bundling, which is what makes the split possible (`build-macos.ts --compile-only`).
-4. **Windows**, in `sign-windows.yml`, builds the installer and signs it and the files inside it,
-   about 40 minutes in.
+4. **Windows**, in `sign-windows.yml`, builds the installer and signs it and the files inside it.
    Through Azure (the default) there is no approval of its own. Through SignPath it waits for your
    approval in SignPath: the terminal that dispatched the release says so the moment the sign job
    starts, with your signing-requests page, and SignPath emails the link. You have five hours.
@@ -980,15 +979,16 @@ only the NSIS plugins on its own list, and the uninstaller packs others (`LangDL
 the handoff too.
 
 1. **Build**, collecting every file Tauri would sign. **Sign** them.
-2. **Rebuild**, swapping the signed copies in, matched by their bytes with the signature off. The
-   uninstaller packs the signed plugins, so it is new; collect it. **Sign** it.
-3. **Build** again with everything signed swapped in, failing on any file with no signed copy,
+2. **Pack** the app and proxy that build compiled (`--compiled`), swapping the signed copies in,
+   matched by their bytes with the signature off. The uninstaller packs the signed plugins, so it is
+   new; collect it. **Sign** it.
+3. **Pack** them again with everything signed swapped in, failing on any file with no signed copy,
    since that build differs from the one that was signed. **Sign** the installer.
 
-Three builds make it about 40 minutes. Every sign job asks Windows (`Get-AuthenticodeSignature`)
-and fails on no signature, no timestamp, or a status other than `Valid`; the last one also unpacks
-the installer with 7-Zip and checks every file inside. A silently unsigned file looks identical
-until Windows refuses it.
+Only the first step compiles. Every sign job asks Windows (`Get-AuthenticodeSignature`) and fails on
+no signature, no timestamp, or a status other than `Valid`; the last one also unpacks the installer
+with 7-Zip and checks every file inside. A silently unsigned file looks identical until Windows
+refuses it.
 
 ```sh
 gh workflow run sign-windows.yml -f version=<current desktop version>   # outside a release

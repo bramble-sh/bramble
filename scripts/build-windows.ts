@@ -7,6 +7,7 @@
 //   pnpm run build:windows --ci-start   dispatch the GitHub build + signing, do not wait
 //   pnpm run build:windows --ci-collect wait for it, download the signed installer, sign it here
 //   node scripts/build-windows.ts --container   the release build, unsigned, in Docker (sign-windows.yml)
+//     --compiled <dir>   pack what an earlier one compiled (it leaves compiled/), not compile again
 //     --sign-collect     also put every file inside the installer that needs signing in to-sign/
 //     --sign-from <dir>  swap in the signed copies in <dir>
 //     --sign-lenient     keep a file <dir> has no signed copy of, instead of failing
@@ -58,12 +59,20 @@ const ciStart = argv.includes("--ci-start");
 const ciCollect = argv.includes("--ci-collect");
 const container = argv.includes("--container");
 const triple = argv.includes("--arm64") ? "aarch64-pc-windows-msvc" : "x86_64-pc-windows-msvc";
-const signFromAt = argv.indexOf("--sign-from");
-const signFrom = signFromAt === -1 ? undefined : argv[signFromAt + 1];
-if (signFromAt !== -1 && (!signFrom || signFrom.startsWith("--")))
-	fail("build-windows: --sign-from needs a directory");
 const signCollect = argv.includes("--sign-collect");
 const signLenient = argv.includes("--sign-lenient");
+const values = new Set<number>();
+const directory = (flag: string): string | undefined => {
+	const at = argv.indexOf(flag);
+	if (at === -1) return undefined;
+	const dir = argv[at + 1];
+	if (!dir || dir.startsWith("--")) return fail(`build-windows: ${flag} needs a directory`);
+	if (!existsSync(dir)) return fail(`build-windows: ${dir} does not exist`);
+	values.add(at + 1);
+	return resolve(dir);
+};
+const signFrom = directory("--sign-from");
+const compiled = directory("--compiled");
 const forwarded = argv.filter(
 	(a, i) =>
 		![
@@ -72,10 +81,11 @@ const forwarded = argv.filter(
 			"--ci-start",
 			"--ci-collect",
 			"--container",
+			"--compiled",
 			"--sign-collect",
 			"--sign-from",
 			"--sign-lenient",
-		].includes(a) && i !== signFromAt + 1,
+		].includes(a) && !values.has(i),
 );
 
 /** Where both routes put the installer, so everything downstream reads one path. */
@@ -369,13 +379,11 @@ function crossBuild(): void {
  * The release build: cross-compiled in clients/desktop/docker/windows-build.Dockerfile, so anyone
  * with Docker gets the same installer from the same commit (docs/reproducible-builds.md). Its own
  * signature comes after: sign-windows.yml signs it on a Windows runner, and the files inside it in
- * rounds before that, which --sign-collect and --sign-from hand across. linux/arm64 whatever the
- * host, as the image says.
+ * rounds before that, which --sign-collect and --sign-from hand across. Only the first round
+ * compiles; --compiled hands that on. linux/arm64 whatever the host, as the image says.
  */
 function containerBuild(): void {
 	if (triple !== "x86_64-pc-windows-msvc") fail("build-windows: --container builds x64 only");
-	const signed = signFrom ? resolve(signFrom) : undefined;
-	if (signed && !existsSync(signed)) fail(`build-windows: ${signFrom} does not exist`);
 	const image = "bramble-windows-build";
 	const platform = ["--platform", "linux/arm64"];
 	const docker = "clients/desktop/docker";
@@ -403,7 +411,8 @@ function containerBuild(): void {
 			`SOURCE_DATE_EPOCH=${epoch}`,
 			...(signCollect ? ["-e", "BRAMBLE_SIGN_COLLECT=1"] : []),
 			...(signLenient ? ["-e", "BRAMBLE_SIGN_LENIENT=1"] : []),
-			...(signed ? ["-v", `${signed}:/signed:ro`] : []),
+			...(signFrom ? ["-v", `${signFrom}:/signed:ro`] : []),
+			...(compiled ? ["-v", `${compiled}:/compiled:ro`] : []),
 			"-v",
 			`${ROOT}:/src:ro`,
 			"-v",

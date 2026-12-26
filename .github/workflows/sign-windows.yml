@@ -12,8 +12,10 @@ name: Sign Windows installer
 # bundles, but signing stays out of the build, so builds and signing take turns
 # (windows-build-round.yml, windows-sign-round.yml): a build collects what Tauri would sign, the
 # next swaps the signed copies in. The uninstaller packs signed plugins, so it takes a round of its
-# own, and the installer, packing all of them, comes last. Through SignPath only the installer is
-# signed, since every round there waits on a person.
+# own, and the installer, packing all of them, comes last. Only the first build compiles, and the
+# others pack that; that anyone else compiles the same is checked daily, on the newest release
+# (verify-releases.yml). Through SignPath only the installer is signed, since every round there waits
+# on a person.
 #
 # Build, then sign: no build job holds a credential. The sign jobs can obtain an Azure token, in the
 # `windows-signing` environment, which only main may deploy to. So a branch or a fork can build,
@@ -58,6 +60,7 @@ jobs:
       contents: read
     with:
       version: ${{ inputs.version }}
+      compiled: bramble-windows-compiled
       collect: bramble-windows-to-sign-1
       installer: bramble-windows-unsigned-plain
 
@@ -72,20 +75,21 @@ jobs:
       files: bramble-windows-to-sign-1
       signed: bramble-windows-signed-1
 
-  rebuild:
-    name: Rebuild with them, and collect the uninstaller
+  pack:
+    name: Pack them, and collect the uninstaller
     needs: sign-files
     uses: ./.github/workflows/windows-build-round.yml
     permissions:
       contents: read
     with:
       version: ${{ inputs.version }}
+      compiled-from: bramble-windows-compiled
       sign-from: bramble-windows-signed-1
       collect: bramble-windows-to-sign-2
 
   sign-uninstaller:
     name: Sign the uninstaller
-    needs: rebuild
+    needs: pack
     uses: ./.github/workflows/windows-sign-round.yml
     permissions:
       id-token: write
@@ -95,13 +99,14 @@ jobs:
 
   # Fails if Tauri asks to sign a file with no signed copy: the build differs from the one signed.
   bundle:
-    name: Build the installer around the signed files
+    name: Pack the installer around the signed files
     needs: sign-uninstaller
     uses: ./.github/workflows/windows-build-round.yml
     permissions:
       contents: read
     with:
       version: ${{ inputs.version }}
+      compiled-from: bramble-windows-compiled
       sign-from: bramble-windows-signed-[12]
       installer: bramble-windows-unsigned
 

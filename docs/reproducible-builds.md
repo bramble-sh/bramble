@@ -210,6 +210,10 @@ signature off (`--sign-from <dir> --sign-lenient`). A file nothing matches stays
 installers then differ: every file inside is checked as part of the installer's bytes. 0.30.0 came
 out the same (2026-12-25).
 
+A release compiles the app once and packs it again after each round of signing
+([release-signing.md](release-signing.md)), so the daily check is also what shows that a second
+compile, on another machine, gives the same bytes.
+
 ## Command-line app
 
 Not released yet; reproducible from its first release (docs/cli.md, "Release and signing"). Its

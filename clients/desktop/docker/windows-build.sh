@@ -10,10 +10,27 @@ rsync -a --delete --exclude .git --exclude node_modules --exclude target --exclu
 cd /work/repo
 corepack pnpm install --frozen-lockfile
 
-export XWIN_CACHE_DIR=/work/xwin-cache
-# /Brepro: the PE timestamp and IDs from a hash of the output rather than the clock. /DEBUG:NONE: no
-# PDB, whose identity carries rustc's randomly named temporary files into the binary; none ships.
-export RUSTFLAGS="$(bash scripts/rustflags-reproducible.sh) -C link-arg=/Brepro -C link-arg=/DEBUG:NONE"
+app=clients/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bramble-desktop.exe
+proxy=clients/desktop/src-tauri/binaries/bramble-proxy-x86_64-pc-windows-msvc.exe
+
+# A release packs the installer more than once (below) but compiles it once: /compiled holds what an
+# earlier build left in /out/compiled. That is the app before the bundler writes the bundle type into
+# it, which every packing does over again.
+if [ -d /compiled ]; then
+	install -D "/compiled/$(basename "$app")" "$app"
+	install -D "/compiled/$(basename "$proxy")" "$proxy"
+else
+	export XWIN_CACHE_DIR=/work/xwin-cache
+	# /Brepro: the PE timestamp and IDs from a hash of the output rather than the clock. /DEBUG:NONE:
+	# no PDB, whose identity carries rustc's randomly named temporary files into the binary; none ships.
+	RUSTFLAGS="$(bash scripts/rustflags-reproducible.sh) -C link-arg=/Brepro -C link-arg=/DEBUG:NONE" \
+		BRAMBLE_TARGET=x86_64-pc-windows-msvc \
+		corepack pnpm --filter @vault/platform-desktop exec tauri build --runner cargo-xwin \
+		--target x86_64-pc-windows-msvc --no-bundle
+	rm -rf /out/compiled
+	mkdir /out/compiled
+	cp "$app" "$proxy" /out/compiled/
+fi
 
 # The files inside the installer are signed on a Windows runner between builds, so Tauri's sign
 # command hands them across instead (scripts/windows-sign-handoff.ts). /signed holds the signed copies
@@ -36,8 +53,7 @@ fi
 # and thrown away: the real one is made over the Authenticode-signed installer (build-windows.ts).
 corepack pnpm --filter @vault/platform-desktop exec tauri signer generate -w /tmp/k -p "" >/dev/null
 TAURI_SIGNING_PRIVATE_KEY="$(cat /tmp/k)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
-	BRAMBLE_TARGET=x86_64-pc-windows-msvc \
-	corepack pnpm --filter @vault/platform-desktop exec tauri build --runner cargo-xwin \
+	corepack pnpm --filter @vault/platform-desktop exec tauri bundle \
 	--target x86_64-pc-windows-msvc --bundles nsis "${sign[@]}"
 
 rm -f /out/*-setup.exe

@@ -3,8 +3,9 @@ name: Windows build round
 # (clients/desktop/docker/windows-build.Dockerfile, docs/reproducible-builds.md). The files inside
 # the installer are Authenticode-signed on a Windows runner between rounds, so a round can swap in
 # the signed copies an earlier one collected (`sign-from`) and collect what still needs signing
-# (`collect`). No signing identity reaches this job: it runs every crate's build script and every
-# npm install hook.
+# (`collect`). The first round compiles and hands on what it compiled (`compiled`); the others only
+# pack it (`compiled-from`). No signing identity reaches this job: it runs every crate's build script
+# and every npm install hook.
 
 on:
   workflow_call:
@@ -12,6 +13,16 @@ on:
       version:
         description: The version the checkout must be
         required: true
+        type: string
+      compiled:
+        description: Name of the artifact for the app and proxy as compiled, or empty for none
+        required: false
+        default: ""
+        type: string
+      compiled-from:
+        description: Artifact of an earlier round's compiled files to pack, or empty to compile
+        required: false
+        default: ""
         type: string
       sign-from:
         description: Artifacts of signed files to swap in, as a download-artifact pattern
@@ -68,6 +79,13 @@ jobs:
             exit 1
           fi
 
+      - name: Download the compiled files
+        if: ${{ inputs.compiled-from != '' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.compiled-from }}
+          path: compiled
+
       - name: Download the signed files
         if: ${{ inputs.sign-from != '' }}
         uses: actions/download-artifact@v8
@@ -81,14 +99,24 @@ jobs:
       - name: Build the installer
         shell: bash
         env:
+          COMPILED_FROM: ${{ inputs.compiled-from }}
           SIGN_FROM: ${{ inputs.sign-from }}
           COLLECT: ${{ inputs.collect }}
         run: |
           set -euo pipefail
           args=(--container)
+          if [ -n "$COMPILED_FROM" ]; then args+=(--compiled compiled); fi
           if [ -n "$SIGN_FROM" ]; then args+=(--sign-from signed); fi
           if [ -n "$COLLECT" ]; then args+=(--sign-collect); fi
           node scripts/build-windows.ts "${args[@]}"
+
+      - name: Upload the compiled files
+        if: ${{ inputs.compiled != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.compiled }}
+          path: clients/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/compiled/
+          if-no-files-found: error
 
       - name: Upload the files to sign
         if: ${{ inputs.collect != '' }}
