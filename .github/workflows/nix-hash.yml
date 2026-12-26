@@ -1,10 +1,11 @@
 name: nix hash
 
 # The dependency hashes pin the whole resolved dependency store, so any lockfile change
-# invalidates it. Nothing else in CI builds the flake, and a stale hash is not a degraded build
-# but no build at all, so it has to be refreshed the moment the lockfile moves rather than at
-# release time: `nix run github:bramble-sh/bramble` tracks main, not a tag. Four desktop
-# releases shipped over the month it was last broken without any of them noticing.
+# invalidates it. Nothing else in CI builds the flake but nix-build.yml, once a week, and a stale
+# hash is not a degraded build but no build at all, so it has to be refreshed the moment the
+# lockfile moves rather than at release time: `nix run github:bramble-sh/bramble` tracks main, not
+# a tag. Four desktop releases shipped over the month it was last broken without any of them
+# noticing.
 
 on:
   push:

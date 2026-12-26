@@ -1,0 +1,39 @@
+name: Nix build
+
+# Once a week: does the desktop app still build from the flake, in Nix's sandbox, as it does for
+# anyone running `nix run github:bramble-sh/bramble`? (scripts/test-nix-build.ts) Nothing waits for
+# it. A check outside GitHub reads the result on Mondays and tells the maintainer if it failed or
+# didn't run, so this needs no secrets.
+
+on:
+  schedule:
+    - cron: "23 5 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the desktop app from the flake
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # A cold build takes about 13 GB, close to all a runner has free.
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+      - name: Build and check
+        run: node scripts/test-nix-build.ts
