@@ -19,16 +19,15 @@ import {
 	Loader2,
 	Lock,
 	Plus,
-	SlidersHorizontal,
 	Tag,
 	User,
 	X,
 } from "lucide-react";
 import {
-	type ComponentProps,
 	type KeyboardEvent,
 	type ReactNode,
 	useEffect,
+	useId,
 	useMemo,
 	useRef,
 	useState,
@@ -70,6 +69,7 @@ import { breakable } from "../components/ui/breakable";
 import { Button } from "../components/ui/button";
 import { ClickToCopy } from "../components/ui/click-to-copy";
 import { FieldAction } from "../components/ui/field-action";
+import { FieldOutline } from "../components/ui/field-outline";
 import { FormSectionAdd, FormSectionHeading } from "../components/ui/form-section";
 import { useMenuPlacement } from "../components/ui/menu-placement";
 import { NotesField } from "../components/ui/notes-field";
@@ -150,30 +150,21 @@ function regexErrorMessage(reason: RegexRejectionReason): string {
 	}
 }
 
-function LoginUrlRow({
-	urlValue,
-	match,
-	urlError,
-	currentSite,
-	inputProps,
-	onFillCurrentSite,
-	onMatchChange,
-	onRemove,
+function MatchDetectionField({
+	value,
+	onChange,
 }: {
-	urlValue: string | undefined;
-	match: UriMatchType | undefined;
-	urlError: string | undefined;
-	currentSite: string | null;
-	inputProps: Omit<ComponentProps<typeof TextField>, "label" | "type" | "autoComplete" | "error">;
-	onFillCurrentSite: (site: string) => void;
-	onMatchChange: (next: UriMatchType | undefined) => void;
-	onRemove: () => void;
+	value: UriMatchType | undefined;
+	onChange: (next: UriMatchType | undefined) => void;
 }) {
 	const { t } = useLingui();
+	const id = useId();
+	const labelId = useId();
 	const [open, setOpen] = useState(false);
-	const rowRef = useRef<HTMLDivElement>(null);
+	const rootRef = useRef<HTMLDivElement>(null);
+	const triggerRef = useRef<HTMLButtonElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
-	const side = useMenuPlacement(open, rowRef, panelRef);
+	const side = useMenuPlacement(open, rootRef, panelRef);
 
 	const primaryOptions: { value: UriMatchType | undefined; label: string }[] = [
 		{ value: undefined, label: t`Default` },
@@ -187,12 +178,12 @@ function LoginUrlRow({
 		{ value: "regex", label: t`Regular expression` },
 	];
 
-	const currentLabel = match ? i18n._(MATCH_LABELS[match]) : t`Default`;
+	const currentLabel = value ? i18n._(MATCH_LABELS[value]) : t`Default`;
 
 	useEffect(() => {
 		if (!open) return;
 		const onPointer = (e: MouseEvent) => {
-			if (rowRef.current && !rowRef.current.contains(e.target as Node)) setOpen(false);
+			if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
 		};
 		document.addEventListener("mousedown", onPointer);
 		return () => {
@@ -202,9 +193,7 @@ function LoginUrlRow({
 
 	const close = (restoreFocus = false) => {
 		setOpen(false);
-		if (restoreFocus) {
-			rowRef.current?.querySelector<HTMLButtonElement>('[aria-haspopup="listbox"]')?.focus();
-		}
+		if (restoreFocus) triggerRef.current?.focus();
 	};
 
 	const focusOption = (edge: "first" | "last" | "current") => {
@@ -262,7 +251,7 @@ function LoginUrlRow({
 	};
 
 	const renderOption = (opt: { value: UriMatchType | undefined; label: string }) => {
-		const selected = opt.value === match;
+		const selected = opt.value === value;
 		return (
 			<button
 				key={opt.value ?? "default"}
@@ -270,7 +259,7 @@ function LoginUrlRow({
 				role="option"
 				aria-selected={selected}
 				onClick={() => {
-					onMatchChange(opt.value);
+					onChange(opt.value);
 					close(true);
 				}}
 				className="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-start transition-colors rounded-lg hover:bg-muted focus-visible:-outline-offset-2"
@@ -282,83 +271,52 @@ function LoginUrlRow({
 	};
 
 	return (
-		<div ref={rowRef} className="relative">
-			<div className="flex items-start gap-1.5">
-				<div className="flex-1 min-w-0">
-					<TextField
-						label={t`Website URL`}
-						type={isAdvancedMatch(match) ? "text" : "url"}
-						autoComplete="off"
-						error={urlError}
-						startAdornment={<Globe className="w-4 h-4" />}
-						endAdornment={
-							<>
-								{currentSite && !urlValue?.trim() && (
-									<FieldAction
-										onClick={() => onFillCurrentSite(currentSite)}
-										aria-label={t`Use current site`}
-										title={t`Use ${currentSite}`}
-									>
-										<Plus className="w-4 h-4" />
-									</FieldAction>
-								)}
-								<FieldAction
-									aria-label={t`Match detection`}
-									title={match ? `${t`Match detection`}: ${currentLabel}` : t`Match detection`}
-									aria-haspopup="listbox"
-									aria-expanded={open}
-									onClick={() => setOpen((o) => !o)}
-									onKeyDown={onTriggerKeyDown}
-									className={
-										!match && !open ? "text-muted-foreground hover:text-foreground" : undefined
-									}
-								>
-									<SlidersHorizontal className="w-4 h-4" />
-								</FieldAction>
-							</>
-						}
-						{...inputProps}
-					/>
-				</div>
-				<Button
-					variant="ghost"
-					size="none"
-					onClick={onRemove}
-					className="shrink-0 p-1.5 mt-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-					aria-label={t`Remove URL`}
+		<div className="relative" ref={rootRef}>
+			<div className="relative isolate">
+				<button
+					ref={triggerRef}
+					type="button"
+					id={id}
+					aria-haspopup="listbox"
+					aria-expanded={open}
+					aria-labelledby={labelId}
+					onClick={() => setOpen((o) => !o)}
+					onKeyDown={onTriggerKeyDown}
+					className="peer relative block w-full text-start bg-transparent px-3.5 pt-[1.05rem] pb-[0.25rem] pe-[calc(8px_+_28px*var(--icon-scale))] text-xs text-foreground cursor-pointer outline-none"
 				>
-					<X className="w-4 h-4" />
-				</Button>
+					<span className="block truncate">{currentLabel}</span>
+				</button>
+				<FieldOutline />
+				<label
+					id={labelId}
+					htmlFor={id}
+					className="pointer-events-none absolute inset-s-3.5 top-[0.25rem] origin-left rtl:origin-right whitespace-nowrap truncate max-w-[calc((100%_-_56px)/0.72)] text-sm scale-[0.72] text-muted-foreground"
+				>
+					{t`Match detection`}
+				</label>
+				<ChevronDown
+					className={cn(
+						"pointer-events-none absolute inset-e-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground transition-transform",
+						open && "rotate-180",
+					)}
+				/>
 			</div>
-			{isExtensionOnlyMatch(match) && (
-				<p className="text-xs text-warning mt-1 pe-8">
-					<Trans>
-						Only matches in the browser extension. Native apps will not suggest this URL.
-					</Trans>
-				</p>
-			)}
 			{open && (
 				<div
 					ref={panelRef}
 					role="listbox"
-					aria-label={t`Match detection`}
+					aria-labelledby={labelId}
 					onKeyDown={onListKeyDown}
 					className={cn(
-						"absolute inset-e-8 w-60 max-w-[calc(100%-2rem)] rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50",
+						"absolute inset-x-0 rounded-xl border border-border bg-popover p-1 shadow-xl shadow-black/15 overflow-hidden z-50",
 						side,
 					)}
 				>
-					<div
-						role="presentation"
-						className="px-3 pt-1.5 pb-1 text-[0.7rem] font-semibold uppercase tracking-wide text-muted-foreground"
-					>
-						{t`Match detection`}
-					</div>
 					{primaryOptions.map(renderOption)}
 					<div aria-hidden className="mx-2 my-1 h-px bg-border" />
 					<div
 						role="presentation"
-						className="px-3 pt-1 pb-0.5 text-[0.7rem] font-semibold uppercase tracking-wide text-muted-foreground"
+						className="px-3 pt-1 pb-0.5 text-[0.7rem] font-medium text-muted-foreground"
 					>
 						{t`Advanced options`}
 					</div>
@@ -525,34 +483,70 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 				{urlFields.length > 0 ? (
 					<div className="space-y-3">
 						{urlFields.map((field, index) => {
-							const row = urlValues?.[index];
-							const match = row?.match;
+							const match = urlValues?.[index]?.match;
 							const urlError = errors.urls?.[index]?.value?.message;
 							return (
-								<LoginUrlRow
-									key={field.id}
-									urlValue={row?.value}
-									match={match}
-									urlError={urlError}
-									currentSite={currentSite}
-									inputProps={register(`urls.${index}.value`, {
-										validate: (value) => {
-											if (getValues(`urls.${index}.match`) !== "regex") return true;
-											const reason = validateRegex((value ?? "").trim());
-											return reason ? regexErrorMessage(reason) : true;
-										},
-									})}
-									onFillCurrentSite={(site) => fillCurrentSite(index, site)}
-									onMatchChange={(next) => {
-										setValue(`urls.${index}.match`, next, { shouldDirty: true });
-										if (next === "regex") {
-											void trigger(`urls.${index}.value`);
-										} else {
-											clearErrors(`urls.${index}.value`);
-										}
-									}}
-									onRemove={() => removeUrl(index)}
-								/>
+								<div key={field.id} className="space-y-1.5">
+									<div className="flex gap-1 items-start">
+										<div className="flex-1 min-w-0">
+											<TextField
+												label={t`Website URL`}
+												type={isAdvancedMatch(match) ? "text" : "url"}
+												autoComplete="off"
+												error={urlError}
+												startAdornment={<Globe className="w-4 h-4" />}
+												endAdornment={
+													currentSite && !urlValues?.[index]?.value?.trim() ? (
+														<FieldAction
+															onClick={() => fillCurrentSite(index, currentSite)}
+															aria-label={t`Use current site`}
+															title={t`Use ${currentSite}`}
+														>
+															<Plus className="w-4 h-4" />
+														</FieldAction>
+													) : undefined
+												}
+												{...register(`urls.${index}.value`, {
+													validate: (value) => {
+														if (getValues(`urls.${index}.match`) !== "regex") return true;
+														const reason = validateRegex((value ?? "").trim());
+														return reason ? regexErrorMessage(reason) : true;
+													},
+												})}
+											/>
+										</div>
+										<Button
+											variant="ghost"
+											size="none"
+											onClick={() => removeUrl(index)}
+											className="shrink-0 p-1.5 mt-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+											aria-label={t`Remove URL`}
+										>
+											<X className="w-4 h-4" />
+										</Button>
+									</div>
+									<div className="pe-8">
+										<MatchDetectionField
+											value={match}
+											onChange={(next) => {
+												setValue(`urls.${index}.match`, next, { shouldDirty: true });
+												if (next === "regex") {
+													void trigger(`urls.${index}.value`);
+												} else {
+													clearErrors(`urls.${index}.value`);
+												}
+											}}
+										/>
+										{isExtensionOnlyMatch(match) && (
+											<p className="text-xs text-warning mt-1">
+												<Trans>
+													Only matches in the browser extension. Native apps will not suggest this
+													URL.
+												</Trans>
+											</p>
+										)}
+									</div>
+								</div>
 							);
 						})}
 					</div>
