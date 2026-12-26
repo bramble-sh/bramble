@@ -11,7 +11,11 @@ import { describe, expect, it, vi } from "vitest";
 // See offscreen-core `syncConfigKey` and docs/p2p-sync.md.
 
 const { started, stub, enrolls, blobs } = vi.hoisted(() => {
-	const started: { peerSource: boolean; stopped: boolean }[] = [];
+	const started: {
+		peerSource: boolean;
+		stopped: boolean;
+		fetchLocalSeal?: () => Promise<string | null>;
+	}[] = [];
 	const enrolls: { stopped: boolean; opts?: Record<string, unknown> }[] = [];
 	const blobs: { stopped: boolean }[] = [];
 	return { started, stub: {}, enrolls, blobs };
@@ -20,8 +24,15 @@ const { started, stub, enrolls, blobs } = vi.hoisted(() => {
 vi.mock("./wasm-loader", () => ({ loadWasm: async () => stub }));
 
 vi.mock("@core/sync/transport/roster-sync", () => ({
-	startRosterSync: async (opts: { peerSource?: unknown }) => {
-		const session = { peerSource: opts.peerSource !== undefined, stopped: false };
+	startRosterSync: async (opts: {
+		peerSource?: unknown;
+		fetchLocalSeal?: () => Promise<string | null>;
+	}) => {
+		const session = {
+			peerSource: opts.peerSource !== undefined,
+			stopped: false,
+			fetchLocalSeal: opts.fetchLocalSeal,
+		};
 		started.push(session);
 		return {
 			stop: () => {
@@ -60,7 +71,7 @@ vi.mock("@core/sync/transport/enroll-host", () => ({
 	},
 }));
 
-import { handleHostMessage } from "./offscreen-core";
+import { handleHostMessage, setSyncBridge } from "./offscreen-core";
 
 const roster: RosterPayload = {
 	devices: [
@@ -200,6 +211,20 @@ describe("sync sessions are pinned to a vault", () => {
 		await handleHostMessage("SYNC_ROSTER_SYNC", config({ vaultId: "B" }));
 		expect(started).toHaveLength(4);
 		expect(live()).toHaveLength(2);
+	});
+
+	it("gives the relay's session and the link's the seal of the vault they serve", async () => {
+		await reset();
+		setSyncBridge({
+			fetchLocalPayload: async () => "",
+			pushRemotePayload: async () => {},
+			fetchLocalRoster: async () => "",
+			pushRemoteRoster: async () => {},
+			fetchLocalSeal: async (vaultId) => `seal of ${vaultId}`,
+		});
+		await handleHostMessage("SYNC_ROSTER_SYNC", config({ vaultId: "A" }));
+		const seals = await Promise.all(started.map((s) => s.fetchLocalSeal?.()));
+		expect(seals).toEqual(["seal of A", "seal of A"]);
 	});
 
 	it("a stop that names the running vault keeps it", async () => {

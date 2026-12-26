@@ -301,6 +301,21 @@ describe("sync is pinned to one vault", () => {
 		expect(decodeRoster(await sync.syncLocalRoster("a")).devices).toEqual([]);
 	});
 
+	it.each([
+		["its vault's seal", "a", { "vault.vek:a": "VEK" }, "01".repeat(16)],
+		["none while that is locked", "a", {}, null],
+		["none once another is open", "b", { "vault.vek:a": "VEK" }, null],
+	])("gives a session %s", async (_what, active, keys, seal) => {
+		const blob = { "vault-blob-b64:a": btoa("\x01".repeat(32)) };
+		stubChrome({ ...seedTwoVaults(), ...blob }, { [ACTIVE_VAULT_SESSION_KEY]: active, ...keys });
+		const asked = await handler("SYNC_LOCAL_SEAL");
+		await (await import("./vek-store")).vekStoreHydration;
+		expect(await asked({ payload: { vaultId: "a" } })).toEqual({ ok: true, data: seal });
+		const { setInProcessSyncBridge } = await import("./offscreen-client");
+		const [inProcess] = vi.mocked(setInProcessSyncBridge).mock.calls.at(-1)!;
+		expect(await inProcess.fetchLocalSeal?.("a")).toBe(seal);
+	});
+
 	it("restarts for the new vault when running for another", async () => {
 		stubChrome(seedTwoVaults(), { [ACTIVE_VAULT_SESSION_KEY]: "a", "sync.openedVault": "a" });
 		const sync = await loadSync();

@@ -18,7 +18,8 @@ export function makeVaultScopedStorage(
 		readQuarantine: storage.readQuarantine && ((id) => storage.readQuarantine!(id ?? vaultId)),
 		writeQuarantine:
 			storage.writeQuarantine && ((json, id) => storage.writeQuarantine!(json, id ?? vaultId)),
-		// Delete always targets an explicit vault; no active-vault default.
+		// These always name their vault; no active-vault default.
+		readVaultSeal: storage.readVaultSeal,
 		deleteVaultBlob: (id) => storage.deleteVaultBlob(id),
 		// Device-global metadata: pass through untouched (the adapter methods don't use `this`).
 		getMeta: storage.getMeta,

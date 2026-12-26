@@ -60,6 +60,10 @@ pub fn dispatch(host: &Host, name: &str, raw: Value, bytes: Option<Vec<u8>>) -> 
     match name {
         "has_vault" => Reply::json(ops::has_vault(root, vault(raw)?.as_deref())?),
         "read_vault" => Ok(Reply::Bytes(ops::read_vault(root, vault(raw)?.as_deref())?)),
+        "read_vault_seal" => Reply::json(ops::read_vault_seal(
+            root,
+            &args::<NamedVault>(raw)?.vault_id,
+        )?),
         "write_vault" => {
             let blob = bytes.ok_or("write_vault needs the vault's bytes")?;
             ops::write_vault(root, &blob, vault(raw)?.as_deref())?;
@@ -144,6 +148,22 @@ mod tests {
         assert_eq!(
             dispatch(&host, "read_vault_backup", id, None),
             Ok(Reply::Bytes(b"sealed".to_vec()))
+        );
+    }
+
+    #[test]
+    fn a_vaults_seal_is_text_and_null_without_a_vault() {
+        let (_dir, host) = host();
+        let id = json!({ "vaultId": "v1" });
+        assert_eq!(
+            dispatch(&host, "read_vault_seal", id.clone(), None),
+            Ok(Reply::unit())
+        );
+        let blob = b"0123456789abcdef".to_vec();
+        dispatch(&host, "write_vault", id.clone(), Some(blob)).unwrap();
+        assert_eq!(
+            dispatch(&host, "read_vault_seal", id, None),
+            Ok(Reply::Json(json!("30313233343536373839616263646566")))
         );
     }
 

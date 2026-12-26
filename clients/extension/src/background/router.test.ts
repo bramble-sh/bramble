@@ -90,7 +90,12 @@ describe("router dispatch", () => {
 
 	it("rejects SYNC_* from a content-script sender", async () => {
 		const bg = await loadBackground();
-		for (const type of ["SYNC_LOCAL_PAYLOAD", "SYNC_DEVICE_PUBKEY", "SYNC_APPLY_ROSTER"]) {
+		for (const type of [
+			"SYNC_LOCAL_PAYLOAD",
+			"SYNC_LOCAL_SEAL",
+			"SYNC_DEVICE_PUBKEY",
+			"SYNC_APPLY_ROSTER",
+		]) {
 			const { resp } = await bg.send({ type, payload: {} }, pageSender("example.com", 3));
 			expect(resp).toEqual({ ok: false, error: "forbidden" });
 		}

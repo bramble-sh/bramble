@@ -23,6 +23,10 @@ const chromeBridge: SyncBridge = {
 		}
 		return r.data;
 	},
+	fetchLocalSeal: async (vaultId) => {
+		const r = await api.runtime.sendMessage({ type: "SYNC_LOCAL_SEAL", payload: { vaultId } });
+		return r?.ok && typeof r.data === "string" ? r.data : null;
+	},
 	pushRemotePayload: async (vaultId, payloadJson) => {
 		const payload: ApplyRemoteMsg = { vaultId, payloadJson };
 		const r = await api.runtime.sendMessage({ type: "SYNC_APPLY_REMOTE", payload });

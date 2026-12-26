@@ -473,6 +473,16 @@ describe("the vault's file, read once", () => {
 		expect(readsOf(nf("a"))).toBe(1);
 	});
 
+	it("gives the seal of the bytes last written, from the copy it holds", async () => {
+		const { storage, readsOf } = await stored();
+		await storage.writeVaultBlob(new Uint8Array(32).fill(1), "a");
+		const reads = readsOf(nf("a"));
+		expect(await storage.readVaultSeal?.("a")).toBe("01".repeat(16));
+		await storage.writeVaultBlob(new Uint8Array(32).fill(2), "a");
+		expect(await storage.readVaultSeal?.("a")).toBe("02".repeat(16));
+		expect(readsOf(nf("a"))).toBe(reads);
+	});
+
 	it("still snapshots the old bytes when nothing was read yet", async () => {
 		const { storage, readsOf } = await stored();
 		await storage.writeVaultBlob(after, "a");

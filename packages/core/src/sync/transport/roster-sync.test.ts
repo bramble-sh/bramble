@@ -504,12 +504,21 @@ describe("what each tick sends", () => {
 	const TICK = 4000;
 	const sessions: MeshSession[] = [];
 
+	interface TestVault {
+		payload: string;
+		seal?: string;
+		opens?: number;
+		/** Runs once, between a read of the payload and its answer. */
+		duringRead?: () => void;
+	}
+
 	/** One device: its vault is `vault.payload`, and every payload a peer sends it lands in `got`. */
 	async function device(
 		pub: string,
 		peers: PeerSession[],
-		vault: { payload: string },
+		vault: TestVault,
 		merge: (json: string) => Promise<void> = async () => {},
+		extra: Partial<Parameters<typeof startRosterSync>[0]> = {},
 	) {
 		const got: string[] = [];
 		const session = await startRosterSync({
@@ -520,7 +529,14 @@ describe("what each tick sends", () => {
 			roster: rosterOf(["aaaa", "bbbb", "cccc"]),
 			wasm: identityWasm(),
 			report: () => {},
-			fetchLocalPayload: async () => vault.payload,
+			fetchLocalPayload: async () => {
+				const { payload, duringRead } = vault;
+				vault.opens = (vault.opens ?? 0) + 1;
+				vault.duringRead = undefined;
+				duringRead?.();
+				return payload;
+			},
+			fetchLocalSeal: async () => vault.seal ?? null,
 			pushRemotePayload: async (json) => {
 				await merge(json);
 				got.push(json);
@@ -529,6 +545,7 @@ describe("what each tick sends", () => {
 				for (const peer of peers) onPeer(peer);
 				return { stop() {} };
 			},
+			...extra,
 		});
 		sessions.push(session);
 		return got;
@@ -795,6 +812,86 @@ describe("what each tick sends", () => {
 		expect(gotB).toHaveLength(1);
 		await vi.advanceTimersByTimeAsync(3 * TICK);
 		expect(gotB).toEqual(["vault-1", "vault-1"]);
+	});
+
+	describe("with the vault's seal to go by", () => {
+		it("opens an unchanged vault once, however many ticks go by", async () => {
+			const ab = pipe("aaaa", "bbbb");
+			const vaultA: TestVault = { payload: "vault-1", seal: "seal-1" };
+			await device("aaaa", [ab.aaaa!], vaultA);
+			await device("bbbb", [ab.bbbb!], { payload: "b" });
+			await vi.advanceTimersByTimeAsync(10 * TICK);
+			expect(vaultA.opens).toBe(1);
+		});
+
+		it("sends a change on the next tick", async () => {
+			const ab = pipe("aaaa", "bbbb");
+			const vaultA: TestVault = { payload: "vault-1", seal: "seal-1" };
+			await device("aaaa", [ab.aaaa!], vaultA);
+			const gotB = await device("bbbb", [ab.bbbb!], { payload: "b" });
+			await vi.advanceTimersByTimeAsync(10 * TICK);
+			Object.assign(vaultA, { payload: "vault-2", seal: "seal-2" });
+			await vi.advanceTimersByTimeAsync(TICK);
+			expect(gotB).toEqual(["vault-1", "vault-2"]);
+		});
+
+		it("sends a roster that changed while the vault didn't", async () => {
+			const ab = pipe("aaaa", "bbbb");
+			const sent: string[] = [];
+			const send = ab.aaaa!.channel.send.bind(ab.aaaa!.channel);
+			ab.aaaa!.channel.send = (m: string) => {
+				sent.push(m);
+				send(m);
+			};
+			let roster = encodeRoster(rosterOf(["aaaa", "bbbb"]));
+			await device("aaaa", [ab.aaaa!], { payload: "vault-1", seal: "seal-1" }, undefined, {
+				fetchLocalRoster: async () => roster,
+			});
+			await device("bbbb", [ab.bbbb!], { payload: "b" });
+			await vi.advanceTimersByTimeAsync(TICK);
+			sent.length = 0;
+			roster = encodeRoster(rosterOf(["aaaa", "bbbb", "dddd"]));
+			await vi.advanceTimersByTimeAsync(TICK);
+			expect(sent.filter((m) => m.includes("dddd"))).toHaveLength(1);
+		});
+
+		it("doesn't lose a change that lands while the vault is being read", async () => {
+			const ab = pipe("aaaa", "bbbb");
+			const vaultA: TestVault = {
+				payload: "vault-1",
+				seal: "seal-1",
+				duringRead: () => Object.assign(vaultA, { payload: "vault-2", seal: "seal-2" }),
+			};
+			await device("aaaa", [ab.aaaa!], vaultA);
+			const gotB = await device("bbbb", [ab.bbbb!], { payload: "b" });
+			await vi.advanceTimersByTimeAsync(2 * TICK);
+			expect(gotB).toEqual(["vault-1", "vault-2"]);
+		});
+
+		it("opens it again with the 10 minute resend, for a change the seal didn't show", async () => {
+			const ab = pipe("aaaa", "bbbb");
+			const vaultA: TestVault = { payload: "vault-1", seal: "seal-1" };
+			await device("aaaa", [ab.aaaa!], vaultA);
+			const gotB = await device("bbbb", [ab.bbbb!], { payload: "b" });
+			await vi.advanceTimersByTimeAsync(TICK);
+			vaultA.payload = "vault-2";
+			await vi.advanceTimersByTimeAsync(10 * 60_000 + TICK);
+			expect(gotB).toEqual(["vault-1", "vault-2"]);
+		});
+
+		it.each([
+			["there is no seal", async () => null],
+			["the seal can't be read", () => Promise.reject(new Error("no such file"))],
+		])("opens it on every tick when %s", async (_why, fetchLocalSeal) => {
+			const ab = pipe("aaaa", "bbbb");
+			const vaultA: TestVault = { payload: "vault-1" };
+			await device("aaaa", [ab.aaaa!], vaultA, undefined, { fetchLocalSeal });
+			const gotB = await device("bbbb", [ab.bbbb!], { payload: "b" });
+			await vi.advanceTimersByTimeAsync(TICK);
+			vaultA.payload = "vault-2";
+			await vi.advanceTimersByTimeAsync(TICK);
+			expect(gotB).toEqual(["vault-1", "vault-2"]);
+		});
 	});
 });
 

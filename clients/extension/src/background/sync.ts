@@ -581,7 +581,7 @@ export function makeVaultSyncPort(ctx: SyncVaultCtx): VaultSyncPort {
 	};
 }
 
-// The four storage round-trips the roster-sync host needs. Defined as plain
+// The storage round-trips the roster-sync host needs. Defined as plain
 // functions so they can be both registered on the router (Chrome: the offscreen
 // document messages the background) and handed to the in-process bridge (Firefox:
 // the host runs in this event page). See offscreen-core SyncBridge.
@@ -600,6 +600,13 @@ async function syncLocalPayload(vaultId: string): Promise<string> {
 	if (!ctx) return encodeEntriesPayload(emptyEntriesPayload());
 	const { payload } = await readLocalState(ctx);
 	return encodeEntriesPayload(payload);
+}
+
+/** The pinned vault's seal. None while it's locked: a session that outlived the lock still fails, on
+ * opening the vault. */
+async function syncLocalSeal(vaultId: string): Promise<string | null> {
+	if (!vekStore.hasVek(vaultId) || !(await pinnedCtx(vaultId))) return null;
+	return (await extensionStorage.readVaultSeal?.(vaultId)) ?? null;
 }
 
 let lastSyncStampAt = 0;
@@ -726,6 +733,13 @@ on(
 	})),
 );
 on(
+	"SYNC_LOCAL_SEAL",
+	extensionOnly(async (message) => ({
+		ok: true,
+		data: await syncLocalSeal(SyncVaultMsgSchema.parse(message.payload).vaultId),
+	})),
+);
+on(
 	"SYNC_APPLY_REMOTE",
 	extensionOnly(async (message) => {
 		const { vaultId, payloadJson } = ApplyRemoteMsgSchema.parse(message.payload);
@@ -795,6 +809,7 @@ setEnrollFrameSink((frame) => {
 // and calls these directly instead of round-tripping through runtime messaging.
 setInProcessSyncBridge({
 	fetchLocalPayload: syncLocalPayload,
+	fetchLocalSeal: syncLocalSeal,
 	pushRemotePayload: (vaultId, payloadJson) => syncApplyRemote(vaultId, payloadJson).then(() => {}),
 	fetchLocalRoster: syncLocalRoster,
 	pushRemoteRoster: syncApplyRoster,

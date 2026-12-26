@@ -121,6 +121,8 @@ import { loadWasm, type VaultCrypto } from "./wasm-loader";
  */
 export interface SyncBridge {
 	fetchLocalPayload: (vaultId: string) => Promise<string>;
+	/** The vault's seal (StorageAdapter.readVaultSeal), null when it has none to go by. */
+	fetchLocalSeal?: (vaultId: string) => Promise<string | null>;
 	pushRemotePayload: (vaultId: string, payloadJson: string) => Promise<void>;
 	fetchLocalRoster: (vaultId: string) => Promise<string>;
 	pushRemoteRoster: (vaultId: string, rosterJson: string) => Promise<void>;
@@ -260,6 +262,7 @@ async function startSyncSessions(opts: RosterSyncMsg, bridge: SyncBridge): Promi
 		report: reportSyncStatus,
 		// Every callback names the vault this session was started for, never "the active one".
 		fetchLocalPayload: () => bridge.fetchLocalPayload(opts.vaultId),
+		fetchLocalSeal: async () => (await bridge.fetchLocalSeal?.(opts.vaultId)) ?? null,
 		// A merge can name attachments this device lacks, so the file session looks again after.
 		pushRemotePayload: async (json: string) => {
 			await bridge.pushRemotePayload(opts.vaultId, json);

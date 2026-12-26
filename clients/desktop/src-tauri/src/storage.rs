@@ -99,6 +99,11 @@ pub fn storage_read_vault(app: AppHandle, vault_id: Option<String>) -> CmdResult
 }
 
 #[tauri::command]
+pub fn storage_read_vault_seal(app: AppHandle, vault_id: String) -> CmdResult<Option<String>> {
+    ops::read_vault_seal(&data_dir(&app)?, &vault_id)
+}
+
+#[tauri::command]
 pub fn storage_write_vault(
     app: AppHandle,
     blob: Vec<u8>,

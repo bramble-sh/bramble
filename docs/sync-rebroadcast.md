@@ -35,8 +35,7 @@ All of it has to keep working:
 
 ## The change (built)
 
-Each tick, for each peer, the sender still builds its envelope (no change in CPU from before) and
-compares it with the last one it sent that peer:
+Each tick, for each peer, the sender compares its envelope with the last one it sent that peer:
 
 - **Unchanged:** it sends a heartbeat, `{}`.
 - **Changed:** it sends the envelope whole and remembers it.
@@ -66,6 +65,32 @@ are deterministic, which a test pins (two reads of an unchanged vault give the s
 something ever made them not, the result is a full send every tick, today's behaviour, never a
 missed change. Memory: one envelope string per peer. A heartbeat is around 100 bytes on the wire,
 so about 90 KB an hour per peer.
+
+## Telling an unchanged vault without opening it (built 2026-12-25)
+
+Comparing envelopes meant building one every tick: read the vault's file, decrypt it, check it and
+write it out as JSON again. A desktop app and a browser on the same machine are connected over
+their link for as long as both are unlocked, so each did that all day, in the background, at a cost
+that grows with the vault. A user reported both among their top five processes for CPU.
+
+So the host also says what the vault was last sealed with (`fetchLocalSeal`): the last 16 bytes of
+its file, the AES-GCM tag of the entries ciphertext. Every save seals the entries again under a new
+random IV, so the tag is new each time. While it and the roster are what the last envelope was built
+from, the tick compares that envelope and the vault stays closed.
+
+- The seal is read before the payload, so a write that lands between the two shows on the next tick.
+- It is null while the vault is locked, so a session that outlived the lock still fails, on opening
+  the vault. Null, or a seal that can't be read, means opening the vault to see, as before.
+- A change of unlock methods alone doesn't move it, and needn't: they aren't synced.
+- The 10-minute resend opens the vault whatever the seal says, so a change it somehow didn't show
+  waits no longer than that.
+- The desktop app and the CLI read those 16 bytes alone. That isn't a read of the vault to
+  `changed_elsewhere`, which still tells of another process's write. Mobile takes them from the copy
+  of the file it holds. The extension has to ask `chrome.storage.local` for the whole stored string,
+  but decrypts and parses none of it.
+
+Comparing a large vault a batch at a time, newest entries first, wouldn't do instead. The entries are
+sealed as one, so finding the newest opens them all, and a change to an older one would wait its turn.
 
 ## Mixed versions
 
@@ -110,7 +135,10 @@ query's month total is right.
   - the backstop sends after 10 minutes (fake timers);
   - a heartbeat keeps a peer from being reaped;
   - a peer that still sends everything every tick converges and stays alive;
-  - two reads of an unchanged vault give the same envelope.
+  - two reads of an unchanged vault give the same envelope;
+  - with a seal, an unchanged vault is opened once however many ticks go by, while a change, a
+    changed roster and a write that lands during a read still go out on the next tick;
+  - the backstop opens the vault again, and so does every tick when there is no seal.
 - The Chrome bridge rejects on `ok: false`.
 - End to end (sync suite, `idle-traffic.spec.ts`): pair the extension with the mobile app without
   WebRTC, so entries are relay-forwarded and the relay's `/stats` counts them, leave it idle for a
@@ -145,9 +173,20 @@ query's month total is right.
 - Edits end to end (`e2e/sync/edit-latency.spec.ts`), browser and the mobile app on one machine,
   over WebRTC and over relay-forward: browser to phone under 20 ms, phone to browser 0.8 s, and
   3.9 s after a quiet stretch.
+- CPU at rest (2026-12-25): a development build of the desktop app linked to a stock Firefox, both
+  hidden and idle, the same pair throughout. Average over 12 to 15 seconds, busiest second in
+  brackets:
+
+  | | 501 logins | 2,001 logins | 2,001, seal ignored (as before) |
+  |---|---|---|---|
+  | Firefox's extension process | 0.5% (2%) | 0.3% (1%) | 2.7% (14%) |
+  | Desktop app | 0.5% (1%) | 0.6% (1%) | 4.3% (21%) |
+  | Desktop app's web view | 0.2% (1%) | 0.4% (1%) | 2.8% (17%) |
+  | Opening the vault | never | never | every tick: 309 ms desktop, 81 ms Firefox |
+
+  Reading the seal took the desktop about 2 ms, and Firefox 3 ms at 501 logins and 20 ms at 2,001.
+  After 13 quiet seconds an edit still reached Firefox in 3.8 s and the desktop in 0.2 s.
 
 ## Not in scope
 
-- Reading the local payload less often. Each tick still decrypts it to compare, as each tick does
-  today. A version number from the host would avoid that, and is a separate change.
 - Sending only the entries that changed. One whole envelope per change is fine at these sizes.

@@ -746,8 +746,8 @@ device management). Notes on how it maps to code:
   runs `roster-sync` continuously; the merge runs in the background via `vault-io`
   (`SYNC_LOCAL_PAYLOAD` / `SYNC_APPLY_REMOTE`). Each ~4 s tick sends a peer the whole
   envelope if it changed since that peer's last copy and a heartbeat if not, plus on connect,
-  on a resend request after a failed merge, and every 10 minutes regardless (see
-  [sync-rebroadcast.md](sync-rebroadcast.md)).
+  on a resend request after a failed merge, and every 10 minutes regardless. `SYNC_LOCAL_SEAL`
+  tells it an unchanged vault without opening it (see [sync-rebroadcast.md](sync-rebroadcast.md)).
 - **Fully headless writes:** the vault lives in `chrome.storage.local` (see
   [storage.md](storage.md)), which the background reads and writes with no gesture and no
   permission, so headless merge just writes through. The `canReadFromBackground` /

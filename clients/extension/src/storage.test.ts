@@ -475,6 +475,15 @@ describe("multi-vault registry", () => {
 		expect(local[nk(id1)]).toBeDefined();
 	});
 
+	it("gives the seal of the vault named, and none for one with nothing stored", async () => {
+		stubChrome();
+		const storage = await loadStorage();
+		await register(storage, "vault-a", "vault-b");
+		await storage.writeVaultBlob(new Uint8Array(32).fill(1), "vault-a");
+		expect(await storage.readVaultSeal?.("vault-a")).toBe("01".repeat(16));
+		expect(await storage.readVaultSeal?.("vault-b")).toBeNull();
+	});
+
 	it("keeps a vault's quarantine beside it and deletes it with the vault", async () => {
 		const local = stubChrome();
 		const storage = await loadStorage();

@@ -70,6 +70,9 @@ export interface RosterSyncOptions {
 	report: Report;
 	/** Read this device's current EntriesPayload (JSON) to send to peers. */
 	fetchLocalPayload: () => Promise<string>;
+	/** What the stored entries were last sealed with, different after any change to them, so an
+	 * unchanged vault isn't opened every tick. Null when it can't be had: then it is. */
+	fetchLocalSeal?: () => Promise<string | null>;
 	/** Hand a peer's EntriesPayload (JSON) to the background to merge + persist. */
 	pushRemotePayload: (json: string) => Promise<void>;
 	/** Read this device's roster (JSON) to gossip alongside entries, so revocations propagate. */
@@ -103,11 +106,26 @@ interface SyncEnvelope {
 	resend?: boolean;
 }
 
-/** The roster goes first: a device that only hears this one out reads no further. */
-async function localEnvelope(opts: RosterSyncOptions): Promise<string> {
-	const roster = opts.fetchLocalRoster ? await opts.fetchLocalRoster() : undefined;
-	const entries = outgoingPayload(await opts.fetchLocalPayload());
-	return JSON.stringify({ roster, entries } satisfies SyncEnvelope);
+type LocalEnvelope = (reopen?: boolean) => Promise<string>;
+
+/** What a running session adds to its options: the key auth takes, and the envelope it sends. */
+type SessionOptions = RosterSyncOptions &
+	Pick<PeerAuthOptions, "kkPskB64"> & { envelope: LocalEnvelope };
+
+/** Our envelope: the last one built, while the vault's seal and the roster are still what it was
+ * built from. The roster goes first: a device that only hears this one out reads no further. */
+function localEnvelope(opts: RosterSyncOptions): LocalEnvelope {
+	let last: { seal: string; roster: string | undefined; envelope: string } | null = null;
+	return async (reopen = false) => {
+		// Before the payload, so a write landing between the two shows on the next tick.
+		const seal = (await opts.fetchLocalSeal?.().catch(() => null)) ?? null;
+		const roster = opts.fetchLocalRoster ? await opts.fetchLocalRoster() : undefined;
+		if (!reopen && last?.seal === seal && last.roster === roster) return last.envelope;
+		const entries = outgoingPayload(await opts.fetchLocalPayload());
+		const envelope = JSON.stringify({ roster, entries } satisfies SyncEnvelope);
+		last = seal === null ? null : { seal, roster, envelope };
+		return envelope;
+	};
 }
 
 /** Merge what a peer sent. True when it asked for the whole envelope again. Rejects when a merge
@@ -187,7 +205,11 @@ function hearingFor(opts: RosterSyncOptions): Hearing | null {
 }
 
 export async function startRosterSync(opts: RosterSyncOptions): Promise<MeshSession> {
-	const keyed = { ...opts, kkPskB64: await kkPskFor(opts.groupKeyB64) };
+	const live: SessionOptions = {
+		...opts,
+		kkPskB64: await kkPskFor(opts.groupKeyB64),
+		envelope: localEnvelope(opts),
+	};
 	const peers = new Map<string, AuthedPeer>();
 	const hearing = hearingFor(opts);
 	let timer: ReturnType<typeof setInterval> | undefined;
@@ -201,7 +223,7 @@ export async function startRosterSync(opts: RosterSyncOptions): Promise<MeshSess
 		epochRooms: true, // rotate the (long-lived, high-traffic) sync room per epoch
 		peerSource: opts.peerSource,
 		join: opts.join,
-		onPeer: (peer) => syncPeer(keyed, peer, peers, hearing),
+		onPeer: (peer) => syncPeer(live, peer, peers, hearing),
 		onStop: () => {
 			if (timer) clearInterval(timer);
 			for (const peer of peers.values()) peer.close();
@@ -216,13 +238,13 @@ export async function startRosterSync(opts: RosterSyncOptions): Promise<MeshSess
 	});
 	timer = setInterval(() => {
 		reapStale(opts, peers);
-		void broadcast(opts, peers);
+		void broadcast(live, peers);
 		void letBackOnChange(opts, [session]).catch(() => {});
 	}, REBROADCAST_MS);
 	opts.report("syncing — listening for peers…");
 	// broadcastNow lets the host push a local edit the instant it lands (see SYNC_BROADCAST_NOW)
 	// instead of waiting up to REBROADCAST_MS — important where the host suspends between ticks.
-	return { ...session, broadcastNow: () => broadcast(opts, peers) };
+	return { ...session, broadcastNow: () => broadcast(live, peers) };
 }
 
 /** Drop (and tear down) peers no longer active in `roster` — a device revoked mid-session.
@@ -245,18 +267,20 @@ export function reapRevoked(
 /** Send every authenticated peer our envelope if it changed since it last got one, and a
  * heartbeat if not (closed channels no-op). A peer whose send fails is let go, so it can connect
  * again, and the others still get theirs. */
-async function broadcast(opts: RosterSyncOptions, peers: Map<string, AuthedPeer>): Promise<void> {
+async function broadcast(opts: SessionOptions, peers: Map<string, AuthedPeer>): Promise<void> {
 	if (peers.size === 0) return;
 	// Enforce revocation on the live session before sending: a device revoked since the session
 	// started must stop receiving our vault now, not at the next lock/unlock.
 	reapRevoked(opts, peers, await currentRoster(opts));
 	if (peers.size === 0) return;
-	// Built every tick, as before: comparing is what notices an edit on a host that doesn't push
-	// one (desktop, mobile) and a merge that changed the vault for the other peers.
-	const envelope = await localEnvelope(opts);
 	const now = Date.now();
+	const due = (peer: AuthedPeer) => now - peer.lastFullAt >= FULL_RESEND_MS;
+	// Compared every tick: that is what notices an edit on a host that doesn't push one (desktop,
+	// mobile) and a merge that changed the vault for the other peers. The full resend opens the
+	// vault again, so a change its seal somehow didn't show waits no longer than that.
+	const envelope = await opts.envelope([...peers.values()].some(due));
 	for (const [pub, peer] of [...peers]) {
-		const whole = peer.lastSent !== envelope || now - peer.lastFullAt >= FULL_RESEND_MS;
+		const whole = peer.lastSent !== envelope || due(peer);
 		if (whole) {
 			peer.lastSent = envelope;
 			peer.lastFullAt = now;
@@ -287,7 +311,7 @@ export function reapStale(
 }
 
 async function syncPeer(
-	opts: RosterSyncOptions & Pick<PeerAuthOptions, "kkPskB64">,
+	opts: SessionOptions,
 	peer: PeerSession,
 	peers: Map<string, AuthedPeer>,
 	hearing: Hearing | null,
@@ -363,7 +387,7 @@ async function syncPeer(
 
 /** Send a member peer our envelope, then merge what it sends until it goes. */
 async function receive(
-	opts: RosterSyncOptions,
+	opts: SessionOptions,
 	peer: PeerSession,
 	peerPub: string,
 	entry: AuthedPeer,
@@ -373,7 +397,7 @@ async function receive(
 	const { wasm } = opts;
 	const { channel } = entry;
 	const sess = { sessionId: entry.sessionId };
-	const first = await localEnvelope(opts);
+	const first = await opts.envelope();
 	entry.lastSent = first;
 	entry.lastFullAt = Date.now();
 	await entry.send(first);

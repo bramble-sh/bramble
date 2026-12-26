@@ -160,6 +160,7 @@ vi.mock("../adapters/storage", () => ({
 			h.meta.delete(k);
 		},
 		readVaultBlob: async () => new Uint8Array([9]),
+		readVaultSeal: async (vaultId: string) => `seal of ${vaultId}`,
 		writeVaultBlob: async (_blob: Uint8Array, vaultId?: string) => {
 			h.blobWrites.push({ vaultId });
 		},
@@ -316,6 +317,20 @@ describe("session vault binding", () => {
 		expect(seen[0]?.crypto).toBeDefined();
 		expect(seen[0]?.rejected).toBeInstanceOf(Set);
 		expect(seen[1]?.rejected).toBe(seen[0]?.rejected);
+	});
+
+	it("goes by the seal of the vault it started on, and by none once that is locked", async () => {
+		h.meta.set(VAULT_REGISTRY_KEY, registry(VAULT_A, VAULT_B));
+		h.meta.set("active-vault", VAULT_A);
+		enrol(VAULT_A);
+		await startSession(await loadRoster());
+		const seal = () => h.rosterOpts?.fetchLocalSeal?.();
+
+		h.locked = false;
+		h.meta.set("active-vault", VAULT_B);
+		expect(await seal()).toBe(`seal of ${VAULT_A}`);
+		h.locked = true;
+		expect(await seal()).toBeNull();
 	});
 
 	it("never writes with an unresolved vault id", async () => {

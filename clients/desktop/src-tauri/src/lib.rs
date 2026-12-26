@@ -404,6 +404,7 @@ pub fn run() {
             crypto::crypto_open_kdbx,
             storage::storage_has_vault,
             storage::storage_read_vault,
+            storage::storage_read_vault_seal,
             storage::storage_write_vault,
             storage::storage_read_vault_backup,
             storage::storage_read_quarantine,

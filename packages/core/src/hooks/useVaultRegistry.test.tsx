@@ -432,6 +432,7 @@ describe("makeVaultScopedStorage", () => {
 		const methods = [
 			"hasVaultHandle",
 			"readVaultBlob",
+			"readVaultSeal",
 			"writeVaultBlob",
 			"restoreVaultFromBackup",
 			"readVaultBackup",

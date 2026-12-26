@@ -11,6 +11,7 @@ import {
 	type VaultRecord,
 	type VaultRegistry,
 } from "@core/vault/vault-registry";
+import { vaultSeal } from "@core/vault-format";
 import { nativeFileCrypto } from "../native-crypto";
 import { pathFromUri } from "./paths";
 
@@ -255,6 +256,10 @@ export const mobileStorage: StorageAdapter = {
 		const targetId = vaultId ?? (await readRegistry()).vaults[0]?.id;
 		if (targetId == null) throw new Error("no vault stored");
 		return base64ToBytes(await readVaultFile(targetId));
+	},
+	async readVaultSeal(vaultId) {
+		await ensureMigrated();
+		return vaultSeal(await readVaultFile(vaultId));
 	},
 	async writeVaultBlob(blob, vaultId) {
 		await ensureMigrated();

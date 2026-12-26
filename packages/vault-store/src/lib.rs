@@ -27,7 +27,7 @@ use std::{
     collections::{hash_map::RandomState, HashMap},
     fs::{self, File, OpenOptions},
     hash::{BuildHasher, Hasher},
-    io::Write,
+    io::{Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -392,6 +392,21 @@ pub fn read_vault(root: &Path, vault_id: Option<&str>) -> CmdResult<Vec<u8>> {
     let bytes = io(fs::read(&blob), "read vault")?;
     saw(&blob);
     Ok(bytes)
+}
+
+/// What the vault's entries were last sealed with: the AES-GCM tag its file ends in, new with every
+/// save, so sync can tell an unchanged vault without opening it. None when there is none to read.
+/// Not a read of the vault: `changed_elsewhere` still tells of a write it shows.
+pub fn read_vault_seal(root: &Path, vault_id: &str) -> CmdResult<Option<String>> {
+    let (blob, _) = vault_paths(root, Some(vault_id))?;
+    let mut tag = [0u8; 16];
+    let read = File::open(blob).and_then(|mut file| {
+        file.seek(SeekFrom::End(-(tag.len() as i64)))?;
+        file.read_exact(&mut tag)
+    });
+    Ok(read
+        .is_ok()
+        .then(|| format!("{:032x}", u128::from_be_bytes(tag))))
 }
 
 pub fn write_vault(root: &Path, blob: &[u8], vault_id: Option<&str>) -> CmdResult<()> {
@@ -1030,6 +1045,31 @@ mod tests {
         assert!(!ops::changed_elsewhere(d.path()).unwrap(), "read since");
         ops::delete_vault(d.path(), "v").unwrap();
         assert!(!ops::changed_elsewhere(d.path()).unwrap(), "its own delete");
+    }
+
+    #[test]
+    fn the_seal_is_the_last_16_bytes_of_the_vault_file() {
+        let d = root();
+        let seal = || ops::read_vault_seal(d.path(), "v").unwrap();
+        assert_eq!(seal(), None, "no file");
+        ops::write_vault(d.path(), b"too short", Some("v")).unwrap();
+        assert_eq!(seal(), None, "too short to hold one");
+        ops::write_vault(d.path(), b"slots, then 0123456789abcdef", Some("v")).unwrap();
+        assert_eq!(seal().unwrap(), "30313233343536373839616263646566");
+        assert!(ops::read_vault_seal(d.path(), "../v").is_err());
+    }
+
+    #[test]
+    fn the_seal_shows_another_processs_write_but_does_not_catch_up_with_it() {
+        let d = root();
+        ops::write_vault(d.path(), b"mine, 0123456789abcdef", Some("v")).unwrap();
+        let mine = ops::read_vault_seal(d.path(), "v").unwrap();
+        let file = vlt(d.path(), "v");
+        let tmp = file.with_extension("other.tmp");
+        fs::write(&tmp, b"theirs, fedcba9876543210").unwrap();
+        fs::rename(&tmp, &file).unwrap();
+        assert_ne!(ops::read_vault_seal(d.path(), "v").unwrap(), mine);
+        assert!(ops::changed_elsewhere(d.path()).unwrap());
     }
 
     #[test]

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bytesToBase64, bytesToHex } from "./util/bytes";
 import {
 	decodeVaultBlob,
 	encodeSlots,
@@ -23,6 +24,7 @@ import {
 	type Slot,
 	type VaultBlob,
 	VERSION,
+	vaultSeal,
 	verifierPrefix,
 	type WebauthnSlot,
 } from "./vault-format";
@@ -281,6 +283,28 @@ describe("RecoverySlot", () => {
 	it("findRecoverySlots returns an empty array when none exist", () => {
 		const blob = makeBlob(0, [makePasswordSlot()]);
 		expect(findRecoverySlots(blob)).toEqual([]);
+	});
+});
+
+describe("vaultSeal", () => {
+	const stored = (blob: VaultBlob) => bytesToBase64(encodeVaultBlob(blob));
+
+	it("is the tag the entries end in, however the base64 is padded", () => {
+		for (const length of [32, 33, 34]) {
+			const blob = makeBlob(length);
+			expect(vaultSeal(stored(blob))).toBe(bytesToHex(blob.entriesCiphertext.slice(-16)));
+		}
+	});
+
+	it("stays the same when only the unlock methods change", () => {
+		const blob = makeBlob(40);
+		const rewrapped = { ...blob, slots: [makePasswordSlot(5), makePasswordSlot(9)] };
+		expect(vaultSeal(stored(rewrapped))).toBe(vaultSeal(stored(blob)));
+	});
+
+	it("is null for what is too short to hold one", () => {
+		expect(vaultSeal("")).toBeNull();
+		expect(vaultSeal(bytesToBase64(fillBytes(15)))).toBeNull();
 	});
 });
 

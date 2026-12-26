@@ -10,6 +10,7 @@ import {
 	VAULT_REGISTRY_KEY,
 	type VaultRegistry,
 } from "@core/vault/vault-registry";
+import { vaultSeal } from "@core/vault-format";
 import { api } from "./platform-api";
 import { clearLegacyHandle, getLegacyHandle } from "./storage-legacy";
 
@@ -75,11 +76,16 @@ async function migrateLegacyVault(handle: FileSystemFileHandle, id: string): Pro
 	return bytes;
 }
 
-/** Read the base64 blob stored at `key`, or null when absent/empty. */
-async function blobAt(key: string): Promise<Uint8Array | null> {
+/** The base64 blob stored at `key`, or null when absent/empty. */
+async function base64At(key: string): Promise<string | null> {
 	const r = await api.storage.local.get(key);
 	const b64 = r[key];
-	return typeof b64 === "string" && b64.length > 0 ? base64ToBytes(b64) : null;
+	return typeof b64 === "string" && b64.length > 0 ? b64 : null;
+}
+
+async function blobAt(key: string): Promise<Uint8Array | null> {
+	const b64 = await base64At(key);
+	return b64 === null ? null : base64ToBytes(b64);
 }
 
 async function readRegistry(): Promise<VaultRegistry> {
@@ -282,6 +288,12 @@ export const extensionStorage: StorageAdapter = {
 			if (handle) return migrateLegacyVault(handle, targetId);
 		}
 		throw new Error("no vault stored");
+	},
+
+	async readVaultSeal(vaultId) {
+		await ensureMigrated();
+		const b64 = await base64At(blobKeyFor(vaultId));
+		return b64 === null ? null : vaultSeal(b64);
 	},
 
 	/** Write the vault bytes, snapshotting a recoverable backup first. */
