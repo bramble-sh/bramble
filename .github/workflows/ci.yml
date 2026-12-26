@@ -177,8 +177,15 @@ jobs:
   # Caveat worth knowing: once a PR is labelled, later pushes to it re-run this. Remove the label
   # to stop that.
   e2e:
-    name: E2E (extension)
+    name: E2E (extension, ${{ matrix.part }} of 4)
     needs: build
+    # Split by file across machines: the tests share fixed ports or a profile, so each machine runs
+    # its part one at a time. Every part runs whatever the others do, so a re-run repeats only the
+    # part that failed.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     if: >-
       github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
@@ -213,13 +220,13 @@ jobs:
       # Only the extension suite here; `sync` has its own job below and `android` needs a
       # physical device.
       - name: E2E
-        run: pnpm run test:e2e
+        run: pnpm run test:e2e --shard=${{ matrix.part }}/4
 
       - name: Upload the report on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: |
             playwright-report
             test-results
@@ -228,11 +235,16 @@ jobs:
   # Two peers pairing over a real relay: the only automated coverage of an actual join, and the
   # only place a bad enrollment change shows up. It was excluded from CI as "not for a shared
   # runner", which was wrong twice over - its playwright config starts the relay and the mobile
-  # server itself, and the whole suite takes under a minute. The cost of leaving it out was two
-  # months red on a one-word selector bug that nobody could see (2026-07-09 to 2026-09-01).
+  # server itself. The cost of leaving it out was two months red on a one-word selector bug that
+  # nobody could see (2026-07-09 to 2026-09-01).
   e2e-sync:
-    name: E2E (sync, two peers)
+    name: E2E (sync, two peers, ${{ matrix.part }} of 4)
     needs: [build, cli]
+    # Split as the extension suite is, each machine with its own relay and mobile server.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     if: >-
       github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
@@ -280,13 +292,13 @@ jobs:
       - name: E2E sync
         run: |
           chmod +x clients/cli/release/bramble
-          BRAMBLE_CLI_BIN="$PWD/clients/cli/release/bramble" pnpm run test:e2e:sync
+          BRAMBLE_CLI_BIN="$PWD/clients/cli/release/bramble" pnpm run test:e2e:sync --shard=${{ matrix.part }}/4
 
       - name: Upload the report on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-sync
+          name: playwright-report-sync-${{ matrix.part }}
           path: |
             playwright-report
             test-results
