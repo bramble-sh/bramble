@@ -176,6 +176,7 @@ const groups: Group[] = [
 	function isResult(e: Entry): boolean {
 		const checks = e.result?.checks;
 		return (
+			!Number.isNaN(Date.parse(e.result?.time ?? "")) &&
 			Array.isArray(checks) &&
 			checks.length > 0 &&
 			checks.every((c) => typeof c?.name === "string" && typeof c?.verdict === "string")

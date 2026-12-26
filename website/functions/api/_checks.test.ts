@@ -11,10 +11,18 @@ const job = (name: string, conclusion: string, at = "2026-12-01T10:00:00Z") => (
 	html_url: `https://github.com/x/job/${encodeURIComponent(name)}-${at}`,
 });
 
+/** A run of the repository's own, as GitHub lists it. */
+const ours = (id: number, event = "schedule") => ({
+	id,
+	event,
+	repository: { full_name: "bramble-sh/bramble" },
+	head_repository: { full_name: "bramble-sh/bramble" },
+});
+
 /** A repository whose newest daily run passed everything but a cancelled Android rebuild. */
 const answers = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
 	"/actions/workflows/verify-releases.yml/runs?branch=main&status=completed&per_page=5": {
-		workflow_runs: [{ id: 2 }, { id: 1 }],
+		workflow_runs: [ours(2), ours(1)],
 	},
 	"/actions/runs/2/jobs?per_page=100": {
 		jobs: [
@@ -73,7 +81,7 @@ describe("readChecks", () => {
 		const { get, asked } = reader(
 			answers({
 				"/actions/workflows/server-watch.yml/runs?branch=main&status=completed&per_page=5": {
-					workflow_runs: [{ id: 9 }, { id: 8 }],
+					workflow_runs: [ours(9), ours(8, "workflow_dispatch")],
 				},
 				"/actions/runs/9/jobs?per_page=100": {
 					jobs: [
@@ -100,11 +108,33 @@ describe("readChecks", () => {
 		);
 	});
 
+	it("never takes a run from a fork's pull request", async () => {
+		const fork = {
+			id: 6,
+			event: "pull_request",
+			repository: { full_name: "bramble-sh/bramble" },
+			head_repository: { full_name: "someone/bramble" },
+		};
+		const { get, asked } = reader(
+			answers({
+				"/actions/workflows/server-watch.yml/runs?branch=main&status=completed&per_page=5": {
+					workflow_runs: [fork],
+				},
+			}),
+		);
+		const checks = await readChecks(get);
+		assert.deepEqual(
+			checks.filter((c) => c.id === "mailbox").map((c) => c.status),
+			["none"],
+		);
+		assert.ok(!asked.includes("/actions/runs/6/jobs?per_page=100"));
+	});
+
 	it("reads the volunteers' daily check from bramble-attest", async () => {
 		const { get } = reader(
 			answers({
 				"bramble-sh/bramble-attest /actions/workflows/daily.yml/runs?branch=main&status=completed&per_page=5":
-					{ workflow_runs: [{ id: 7 }] },
+					{ workflow_runs: [ours(7)] },
 				"bramble-sh/bramble-attest /actions/runs/7/jobs?per_page=100": {
 					jobs: [job("Compare the logs", "success")],
 				},

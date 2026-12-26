@@ -34,6 +34,21 @@ export const CHECKS: { id: CheckId; workflow: string; job: string; repo?: string
 /** `none`: the check has no finished run yet. */
 export type Check = { id: CheckId; status: "pass" | "fail" | "none"; at?: string; url?: string };
 
+type Run = {
+	id: number;
+	event?: string;
+	repository?: { full_name?: string };
+	head_repository?: { full_name?: string };
+};
+
+/** Only the repository's own runs: a pull request from a fork runs the fork's version of the
+ * workflow, which could report anything under the job's name. */
+const OWN_EVENTS = new Set(["schedule", "workflow_dispatch", "push"]);
+const own = (run: Run) =>
+	OWN_EVENTS.has(run.event ?? "") &&
+	!!run.repository?.full_name &&
+	run.head_repository?.full_name === run.repository.full_name;
+
 type Job = {
 	name?: string;
 	conclusion?: string | null;
@@ -57,8 +72,8 @@ export async function readChecks(get: Get): Promise<Check[]> {
 		const runs = (await get(
 			`/actions/workflows/${workflow}/runs?branch=main&status=completed&per_page=${RUNS}`,
 			repo,
-		)) as { workflow_runs?: { id: number }[] } | null;
-		for (const run of runs?.workflow_runs ?? []) {
+		)) as { workflow_runs?: Run[] } | null;
+		for (const run of (runs?.workflow_runs ?? []).filter(own)) {
 			if (wanted.every((c) => found.has(c.id))) break;
 			const { jobs = [] } = ((await get(`/actions/runs/${run.id}/jobs?per_page=100`, repo)) ??
 				{}) as {

@@ -129,10 +129,13 @@ test("skips a malformed entry, and an old pass isn't recent", async ({ page }) =
 		// Newer, but not a result: no checks, or checks that aren't a list.
 		JSON.stringify({ result: { time: hoursAgo(2), key: OWNER, checks: [] }, key: OWNER }),
 		JSON.stringify({ result: { time: hoursAgo(1), key: OWNER, checks: { a: 1 } }, key: OWNER }),
+		// And Ama's only line, with a time no browser can read: a 60th second.
+		entry("bb".repeat(32), "2026-12-25T05:59:60Z", [["nothing else runs", "fail"]]),
 	]);
 
 	await expect(row(page, "Bramble (our own check)")).toContainText("Not checked recently");
 	await expect(row(page, "Ama")).toContainText("No results yet");
+	await expect(page.getByText(/not running yet\.$/)).toBeVisible();
 });
 
 test("counts the volunteers' rows in the summary", async ({ page }) => {
