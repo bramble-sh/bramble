@@ -50,7 +50,7 @@ jobs:
       # Reads packages/core-rust/rust-toolchain.toml. The FFI build adds the iOS
       # targets itself (rustup target add), so none are declared here.
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
 
       # Caches the webrtc-rs dependency compile so repeat runs skip the slow part
       # of the release iOS cross-build.
