@@ -1,5 +1,12 @@
 import { rmSync } from "node:fs";
-import { type BrowserContext, test as base, chromium, type Page } from "@playwright/test";
+import {
+	type BrowserContext,
+	test as base,
+	chromium,
+	type Page,
+	type TestInfo,
+	type Worker,
+} from "@playwright/test";
 import { BLOB_TICK_MS, REBROADCAST_MS } from "../../packages/core/src/sync/transport/sync-timing";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { popupUrl, toAppHeader } from "../extension/helpers";
@@ -236,10 +243,30 @@ async function launchExtensionPeer(): Promise<Peer & { profileDir: string }> {
 
 type ExtensionPeer = Peer & { extensionId: string; profileDir: string };
 
-/** One extension peer for the life of a test, in a profile of its own. */
-async function useExtensionPeer(use: (peer: ExtensionPeer) => Promise<void>) {
+/** The extension's own sync log, as its service worker prints it, timed from now. */
+function recordSyncLog(context: BrowserContext): string[] {
+	const start = Date.now();
+	const lines: string[] = [];
+	const listen = (worker: Worker) =>
+		worker.on("console", (m) => {
+			const text = m.text();
+			if (!text.startsWith("[bramble:sync]")) return;
+			lines.push(`${((Date.now() - start) / 1000).toFixed(1)}s ${text.slice(15)}`);
+		});
+	for (const worker of context.serviceWorkers()) listen(worker);
+	context.on("serviceworker", listen);
+	return lines;
+}
+
+/** One extension peer for the life of a test, in a profile of its own. Its sync log is printed when
+ * the test fails, or passed only after a direct connection stalled and gave up. */
+async function useExtensionPeer(use: (peer: ExtensionPeer) => Promise<void>, info: TestInfo) {
 	const peer = await launchExtensionPeer();
+	const log = recordSyncLog(peer.context);
 	await use(peer as ExtensionPeer);
+	if (info.status !== info.expectedStatus || log.some((l) => l.includes("giving up"))) {
+		console.log(`[e2e] the browser's sync log, "${info.title}":\n  ${log.join("\n  ")}`);
+	}
 	await peer.context.close();
 	rmSync(peer.profileDir, { recursive: true, force: true });
 }
@@ -251,9 +278,9 @@ export const test = base.extend<{
 	mobile: Peer;
 }>({
 	// biome-ignore lint/correctness/noEmptyPattern: Playwright requires the fixtures destructuring param.
-	ext: async ({}, use) => useExtensionPeer(use),
+	ext: async ({}, use, info) => useExtensionPeer(use, info),
 	// biome-ignore lint/correctness/noEmptyPattern: Playwright requires the fixtures destructuring param.
-	ext2: async ({}, use) => useExtensionPeer(use),
+	ext2: async ({}, use, info) => useExtensionPeer(use, info),
 	// biome-ignore lint/correctness/noEmptyPattern: Playwright requires the fixtures destructuring param.
 	mobile: async ({}, use) => {
 		const peer = await launchMobilePeer();
