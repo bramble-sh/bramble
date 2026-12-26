@@ -2,8 +2,8 @@
 # docs/update-transparency.md):
 #
 # - Rebuilds the extension each store is serving right now, and the newest Android and desktop
-#   (Linux) releases, from their tags and compares them with the store's package and the GitHub
-#   release.
+#   (Linux and Windows) releases, from their tags and compares them with the store's package and the
+#   GitHub release.
 # - Reads the Sigsum logs for anything signed with Bramble's desktop release keys that is not a
 #   published release.
 #
@@ -76,16 +76,22 @@ jobs:
         run: node scripts/verify-release.ts --live android
 
   desktop:
-    name: Rebuild desktop (Linux ${{ matrix.arch }})
+    name: Rebuild desktop (${{ matrix.platform }})
     if: ${{ !inputs.tag }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - arch: amd64
+          - platform: Linux amd64
             runner: ubuntu-24.04
-          - arch: arm64
+            args: --arch amd64
+          - platform: Linux arm64
             runner: ubuntu-24.04-arm
+            args: --arch arm64
+          # On arm64 because the image it's built in is.
+          - platform: Windows
+            runner: ubuntu-24.04-arm
+            args: --windows
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
@@ -103,8 +109,7 @@ jobs:
       - name: Rebuild the newest release and compare
         env:
           GH_TOKEN: ${{ github.token }}
-          ARCH: ${{ matrix.arch }}
-        run: node scripts/verify-release.ts --live desktop --arch "$ARCH"
+        run: node scripts/verify-release.ts --live desktop ${{ matrix.args }}
 
   tag:
     name: Rebuild ${{ inputs.tag }}

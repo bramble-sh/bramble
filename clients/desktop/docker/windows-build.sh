@@ -16,21 +16,10 @@ export XWIN_CACHE_DIR=/work/xwin-cache
 export RUSTFLAGS="$(bash scripts/rustflags-reproducible.sh) -C link-arg=/Brepro -C link-arg=/DEBUG:NONE"
 
 # The files inside the installer are signed on a Windows runner between builds, so Tauri's sign
-# command hands them across instead (scripts/windows-sign-handoff.ts). /signed holds signed copies
-# from an earlier round, or a published installer to take them out of; BRAMBLE_SIGN_COLLECT=1 puts
-# what still needs signing in /out/to-sign.
+# command hands them across instead (scripts/windows-sign-handoff.ts). /signed holds the signed copies
+# so far; BRAMBLE_SIGN_COLLECT=1 puts what still needs signing in /out/to-sign.
 sign=()
-if [ -d /signed ]; then
-	rm -rf /work/signed
-	cp -r /signed /work/signed
-	# The uninstaller inside is an NSIS archive too, with plugins of its own.
-	for installer in /work/signed/*-setup.exe; do
-		[ -e "$installer" ] || continue
-		7z x -bso0 -bsp0 -o"$installer.files" "$installer"
-		7z x -bso0 -bsp0 -o"$installer.files/uninstaller" "$installer.files/uninstall.exe"
-	done
-	export BRAMBLE_SIGN_SIGNED=/work/signed
-fi
+if [ -d /signed ]; then export BRAMBLE_SIGN_SIGNED=/signed; fi
 if [ "${BRAMBLE_SIGN_COLLECT:-}" = 1 ]; then
 	rm -rf /out/to-sign
 	export BRAMBLE_SIGN_COLLECT=/out/to-sign

@@ -8,7 +8,7 @@
 //   pnpm run build:windows --ci-collect wait for it, download the signed installer, sign it here
 //   node scripts/build-windows.ts --container   the release build, unsigned, in Docker (sign-windows.yml)
 //     --sign-collect     also put every file inside the installer that needs signing in to-sign/
-//     --sign-from <dir>  swap in signed copies from <dir>: files, or a published installer
+//     --sign-from <dir>  swap in the signed copies in <dir>
 //     --sign-lenient     keep a file <dir> has no signed copy of, instead of failing
 //
 // Two routes because the release build and the iteration build want opposite things.

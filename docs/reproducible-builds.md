@@ -11,7 +11,7 @@ does not show, and a build that does not match is evidence that something was ad
 | Android APK | Yes, every file but the signature | Daily in CI: the newest GitHub release |
 | Desktop, Linux | `.deb` and AppImage byte for byte from the release after 0.19.0, every installed file before it; RPM contents only | Daily in CI, amd64 and arm64: the newest GitHub release |
 | Desktop, macOS | The app, proxy and AutoFill extension binaries, signatures aside, from the release after 0.19.0 | By hand on a Mac (`--macos`); updates are transparency-logged |
-| Desktop, Windows | The installer, signature aside, from its first release | By hand (`--windows`); updates are transparency-logged |
+| Desktop, Windows | The installer, signature aside, from its first release | Daily in CI: the newest GitHub release |
 | iOS app | Cannot be checked: the App Store re-encrypts every binary | No |
 | Command-line app | Required; not released yet. The binaries and the Linux packages, from any checkout (see below) | From its first release (`verify-release.ts <version>-cli`) |
 
@@ -38,10 +38,10 @@ It builds the tag in `docker/reproducible-build.Dockerfile` and compares every f
   hash, or the `.crx` the Chrome Web Store hands to Chrome. The Chrome Web Store only serves its
   current version, so an older Chrome release is compared with GitHub alone.
 
-`.github/workflows/verify-releases.yml` runs `--live` for both stores and Android every day at 06:17
-UTC, started by a Cron Trigger on Cloudflare (`services/check-clock`) because GitHub starts this
-repository's scheduled runs hours late. A store serving something other than what the source builds
-would turn up within a day.
+`.github/workflows/verify-releases.yml` runs `--live` for both stores, Android and the desktop app on
+Linux and Windows every day at 06:17 UTC, started by a Cron Trigger on Cloudflare
+(`services/check-clock`) because GitHub starts this repository's scheduled runs hours late. A store
+serving something other than what the source builds would turn up within a day.
 
 **Android** builds in the same base image with `docker/reproducible-android.sh`, which installs what
 the release runner has: Temurin 21, the Android SDK platform 36 and NDK 27.3.13750724, cargo-ndk
@@ -203,12 +203,12 @@ off: the certificate table, the padding before it, the checksum and the security
 
 The files inside the installer are signed too (the app, the proxy, the NSIS plugins and the
 uninstaller), between builds, so a rebuild cannot make them alone. It takes them from the published
-installer instead: 7-Zip unpacks it and the uninstaller inside it, whose plugins are its own, in the
-image, and `scripts/windows-sign-handoff.ts`, as Tauri's
-sign command, swaps in the signed copy of each file whose rebuilt bytes match it with the signature
-off (`--sign-from <dir> --sign-lenient`). A file nothing matches stays unsigned, so the installers
-then differ: every file inside is checked as part of the installer's bytes. Windows has not shipped
-yet, so its first release is the first one to check.
+installer instead: `verify-release.ts` unpacks it, and the uninstaller inside it, whose plugins are
+its own, with 7-Zip (`docker/unpack-installer.Dockerfile`), and `scripts/windows-sign-handoff.ts`, as
+Tauri's sign command, swaps in the signed copy of each file whose rebuilt bytes match it with the
+signature off (`--sign-from <dir> --sign-lenient`). A file nothing matches stays unsigned, so the
+installers then differ: every file inside is checked as part of the installer's bytes. 0.30.0 came
+out the same (2026-12-25).
 
 ## Command-line app
 
