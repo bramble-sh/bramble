@@ -406,6 +406,10 @@ msgstr "{hiddenCount, plural, one {# nascosto dal filtro corrente} other {# nasc
 msgid "{hiddenCount, plural, one {# of them is hidden by the current filter.} other {# of them are hidden by the current filter.}}"
 msgstr "{hiddenCount, plural, one {# di loro è nascosto dal filtro corrente.} other {# di loro sono nascosti dal filtro corrente.}}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{hostLabel} and its subdomains"
+msgstr "{hostLabel} e i suoi sottodomini"
+
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {# attachment came with them.} other {# attachments came with them.}}"
@@ -1026,6 +1030,10 @@ msgstr "Addy necessita di un dominio prima di poter creare un alias."
 msgid "Advanced"
 msgstr "Avanzate"
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Advanced options"
+#~ msgstr "Opzioni avanzate"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "Aeroplano"
@@ -1172,6 +1180,10 @@ msgstr "Un altro accesso usa questa password"
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
 msgstr "Un'altra finestra di salvataggio era già aperta. Riprovi."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Anywhere on the site"
+msgstr "Ovunque sul sito"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1463,6 +1475,10 @@ msgstr "Palla"
 msgid "Banana"
 msgstr "Banana"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "Dominio base"
+
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Before you continue, three things change and none of them can be undone:"
 #~ msgstr "Prima di continuare, tre cose cambiano e nessuna può essere annullata:"
@@ -1673,6 +1689,10 @@ msgstr "Trasferisci i tuoi login, carte e note da un altro gestore"
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Browser extension"
 #~ msgstr "Estensione browser"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "browser extension only"
+msgstr "solo estensione del browser"
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Browsers"
@@ -2635,6 +2655,7 @@ msgid "Dark"
 msgstr "Scuro"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "Predefinito"
 
@@ -3010,6 +3031,10 @@ msgstr "Endpoint"
 msgid "Enter a new password"
 msgstr "Inserisci una nuova password"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "Inserisci un'espressione regolare."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "Inserire il codice"
@@ -3167,6 +3192,10 @@ msgstr "Tutto il contenuto di quel trasferimento è già nella sua cassaforte."
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "Tutto il contenuto di questo file è già nella sua cassaforte."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "Esatta"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -3594,6 +3623,7 @@ msgstr "Miele"
 msgid "Horse"
 msgstr "Cavallo"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "Host"
@@ -3791,6 +3821,10 @@ msgstr "Interrotto: Bramble è stato chiuso prima che questo backup fosse confer
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "Interrotto: Bramble è stato chiuso prima che questo backup fosse confermato. Tocchi Esegui backup ora per riprovare."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "Espressione regolare non valida."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -4391,6 +4425,10 @@ msgstr "Password principale impostata."
 msgid "Master password updated."
 msgstr "Password principale aggiornata."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "Rilevamento corrispondenza"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "Tag corrispondenti"
@@ -4440,6 +4478,7 @@ msgid "Moon"
 msgstr "Luna"
 
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
 msgstr "Altre opzioni"
 
@@ -4519,9 +4558,9 @@ msgstr "Nome, indirizzo, telefono ed email"
 msgid "Needs your master password"
 msgstr "Richiede la password principale"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-#~ msgid "Never"
-#~ msgstr "Mai"
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "Mai"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -4728,9 +4767,17 @@ msgstr "Non collegato"
 msgid "Not now"
 msgstr "Non ora"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on {hostLabel}"
+msgstr "Non su {hostLabel}"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Not on this device yet. Waiting for a device that has it."
 msgstr "Non ancora su questo dispositivo. In attesa di un dispositivo che ce l'ha."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on this site"
+msgstr "Non su questo sito"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
@@ -4817,6 +4864,10 @@ msgstr "Niente da importare"
 msgid "Nothing was linked."
 msgstr "Non è stato collegato nulla."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Nowhere else on the site"
+msgstr "In nessun altro posto sul sito"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Numbered list"
 msgstr "Elenco numerato"
@@ -4863,6 +4914,10 @@ msgstr "Offrire accessi salvati, carte e password generate in un menu a discesa 
 #~ msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page. When off, copy from the vault instead."
 #~ msgstr "Offrire accessi salvati, carte e password generate in un menu a discesa sulla pagina. Quando è disattivata, copiare invece dalla cassaforte."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Offer this login"
+msgstr "Proponi questo accesso"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
 msgstr "Offerta di salvare i login"
@@ -4882,6 +4937,14 @@ msgstr "Attivo"
 msgid "On · until {date}"
 msgstr "Attivo · fino al {date}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses matching a pattern"
+msgstr "Sugli indirizzi che corrispondono a un pattern"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses that start with this"
+msgstr "Sugli indirizzi che iniziano con questo"
+
 #: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 msgid "On for this vault, so its backups need it too"
 msgstr "Attiva per questa cassaforte, quindi ne hanno bisogno anche i suoi backup"
@@ -4889,6 +4952,14 @@ msgstr "Attiva per questa cassaforte, quindi ne hanno bisogno anche i suoi backu
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "On this computer"
 msgstr "Su questo computer"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this exact address"
+msgstr "Solo su questo indirizzo esatto"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this host only"
+msgstr "Solo su questo host"
 
 #: packages/core/src/hooks/useSecondFactorMessage.tsx
 msgid "One of this vault's unlock methods can't move to a new password, so nothing was changed. Update Bramble, then try again."
@@ -4905,6 +4976,10 @@ msgstr "L'accesso con un clic per {name} sarà disponibile in un futuro aggiorna
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off."
 msgstr "Solo {brand} può eseguire lo sblocco. L'aggiunta o la rimozione di un volto o di un'impronta digitale disattiva questa funzione."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only {hostLabel}"
+msgstr "Solo {hostLabel}"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Only {name} can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
@@ -4927,6 +5002,10 @@ msgstr "Qui funziona solo una chiave di sicurezza. Riprovi con una chiave di sic
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "Solo per un {0} self-hosted. Lasciare vuoto per utilizzare il servizio ospitato."
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+#~ msgstr "Corrisponde solo nell'estensione del browser. Le app native non suggeriranno questo URL."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "Solo gli allegati in questo file sono nuovi. Colleghi questo browser all'app desktop Bramble per aggiungerli."
@@ -4934,6 +5013,10 @@ msgstr "Solo gli allegati in questo file sono nuovi. Colleghi questo browser all
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Only this device"
 msgstr "Solo questo dispositivo"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only this host"
+msgstr "Solo questo host"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #~ msgid "Only used to add the key. Bramble never stores it."
@@ -5317,6 +5400,14 @@ msgstr "Incollare i codici"
 msgid "Path prefix (optional)"
 msgstr "Prefisso del percorso (opzionale)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "Il pattern è troppo complesso (quantificatore annidato)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "Il pattern è troppo complesso (alternanza ripetuta)."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "Carta di pagamento"
@@ -5575,6 +5666,10 @@ msgstr "Regione"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #~ msgid "Registering with this device takes one tap. A security key takes two: one to create the key, then one to unlock its secret."
 #~ msgstr "La registrazione con questo dispositivo richiede un tocco. Una chiave di sicurezza ne richiede due: uno per creare la chiave e uno per sbloccarne il segreto."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "Espressione regolare"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -6656,6 +6751,10 @@ msgstr "Avviare all'accesso"
 msgid "Start Bramble at login"
 msgstr "Avviare Bramble all'accesso"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "Inizia con"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"
 msgstr "Stato"
@@ -6767,6 +6866,18 @@ msgid "Subdomain match"
 msgstr "Corrispondenza sottodominio"
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains"
+msgstr "Sottodomini"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too"
+msgstr "Sottodomini inclusi"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too. The default."
+msgstr "Sottodomini inclusi. Predefinito."
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Submit the form right after filling."
 msgstr "Invia il modulo subito dopo la compilazione."
 
@@ -6782,6 +6893,10 @@ msgstr "Abbonamento attivato. La casella si attiva dopo aver aggiunto un altro d
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Subscribing…"
 msgstr "Abbonamento in corso…"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Such as the pages under it"
+msgstr "Come le pagine sottostanti"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -7621,6 +7736,10 @@ msgstr "Questo dispositivo interrompe la sincronizzazione di queste casseforti e
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This domain and its subdomains"
 msgstr "Questo dominio e i suoi sottodomini"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "This domain and subdomains"
+msgstr "Questo dominio e i sottodomini"
 
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "This entry has as many tags as it can hold."
@@ -8538,6 +8657,10 @@ msgstr "Nome utente"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Username or email"
 msgstr "Nome utente o email"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Uses the login's subdomain setting"
+msgstr "Usa l'impostazione dei sottodomini dell'accesso"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Using an older extension? Show a code instead"

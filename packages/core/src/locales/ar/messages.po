@@ -299,6 +299,10 @@ msgstr "{hiddenCount, plural, zero {# مخفي بسبب عامل التصفية 
 msgid "{hiddenCount, plural, one {# of them is hidden by the current filter.} other {# of them are hidden by the current filter.}}"
 msgstr "{hiddenCount, plural, zero {يُخفي عامل التصفية الحالي # منها.} one {يُخفي عامل التصفية الحالي واحدًا منها.} two {يُخفي عامل التصفية الحالي اثنين منها.} few {يُخفي عامل التصفية الحالي # منها.} many {يُخفي عامل التصفية الحالي # منها.} other {يُخفي عامل التصفية الحالي # منها.}}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{hostLabel} and its subdomains"
+msgstr "{hostLabel} ونطاقاته الفرعية"
+
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {# attachment came with them.} other {# attachments came with them.}}"
@@ -797,6 +801,10 @@ msgstr "يحتاج Addy إلى نطاق قبل أن يتمكن من إنشاء �
 msgid "Advanced"
 msgstr "متقدم"
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Advanced options"
+#~ msgstr "خيارات متقدمة"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "طائرة"
@@ -917,6 +925,10 @@ msgstr "بيانات تسجيل دخول أخرى تستخدم كلمة المر
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
 msgstr "كان مربع حوار حفظ آخر مفتوحًا بالفعل. أعد المحاولة."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Anywhere on the site"
+msgstr "في أي مكان على الموقع"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1152,6 +1164,10 @@ msgstr "كرة"
 msgid "Banana"
 msgstr "موز"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "النطاق الأساسي"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Bell"
 msgstr "جرس"
@@ -1293,6 +1309,10 @@ msgstr "مُسرَّبة"
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Bring your logins, cards and notes over from another manager"
 msgstr "نقل بيانات تسجيل الدخول والبطاقات والملاحظات من مدير آخر"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "browser extension only"
+msgstr "إضافة المتصفح فقط"
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Browsers"
@@ -2128,6 +2148,7 @@ msgid "Dark"
 msgstr "داكن"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "افتراضي"
 
@@ -2454,6 +2475,10 @@ msgstr "نقطة النهاية"
 msgid "Enter a new password"
 msgstr "إدخال كلمة مرور جديدة"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "أدخل تعبيرًا نمطيًا."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "إدخال الرمز بدلاً من ذلك"
@@ -2567,6 +2592,10 @@ msgstr "كل ما في ذلك النقل موجود بالفعل في خزنتك
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "كل ما في هذا الملف موجود بالفعل في خزنتك."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "مطابق تمامًا"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -2922,6 +2951,7 @@ msgstr "عسلي"
 msgid "Horse"
 msgstr "حصان"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "مضيف"
@@ -3091,6 +3121,10 @@ msgstr "توقفت: أُغلق Bramble قبل تأكيد هذه النسخة ا�
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "توقفت: أُغلق Bramble قبل تأكيد هذه النسخة الاحتياطية. اضغط على «النسخ الاحتياطي الآن» للمحاولة مرة أخرى."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "تعبير نمطي غير صالح."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -3579,6 +3613,10 @@ msgstr "تم تعيين كلمة المرور الرئيسية."
 msgid "Master password updated."
 msgstr "تم تحديث كلمة المرور الرئيسية."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "مطابقة الرابط"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "الوسوم المطابقة"
@@ -3628,6 +3666,7 @@ msgid "Moon"
 msgstr "القمر"
 
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
 msgstr "خيارات إضافية"
 
@@ -3698,6 +3737,10 @@ msgstr "الاسم والعنوان والهاتف والبريد الإلكتر
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "يتطلب كلمة المرور الرئيسية"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "أبدًا"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -3863,9 +3906,17 @@ msgstr "غير مرتبط"
 msgid "Not now"
 msgstr "ليس الآن"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on {hostLabel}"
+msgstr "ليس على {hostLabel}"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Not on this device yet. Waiting for a device that has it."
 msgstr "غير موجود على هذا الجهاز بعد. في انتظار جهاز يحتوي عليه."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on this site"
+msgstr "ليس على هذا الموقع"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
@@ -3936,6 +3987,10 @@ msgstr "لا شيء للاستيراد"
 msgid "Nothing was linked."
 msgstr "لم يتم ربط أي شيء."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Nowhere else on the site"
+msgstr "في أي مكان آخر على الموقع"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Numbered list"
 msgstr "قائمة مرقّمة"
@@ -3966,6 +4021,10 @@ msgstr "معطّل. تفتح الخزنة بالنقر على مفتاح."
 msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page."
 msgstr "توفير بيانات تسجيل الدخول المحفوظة والبطاقات وكلمات المرور المُنشأة في قائمة منسدلة على الصفحة."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Offer this login"
+msgstr "اعرض تسجيل الدخول هذا"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
 msgstr "اقتراح حفظ بيانات تسجيل الدخول"
@@ -3985,6 +4044,14 @@ msgstr "مفعّل"
 msgid "On · until {date}"
 msgstr "مفعّل · حتى {date}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses matching a pattern"
+msgstr "على العناوين المطابقة لنمط"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses that start with this"
+msgstr "على العناوين التي تبدأ بهذا"
+
 #: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 msgid "On for this vault, so its backups need it too"
 msgstr "مفعّلة لهذه الخزنة، لذا تحتاج إليها نسخها الاحتياطية أيضًا"
@@ -3992,6 +4059,14 @@ msgstr "مفعّلة لهذه الخزنة، لذا تحتاج إليها نسخ
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "On this computer"
 msgstr "على هذا الحاسوب"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this exact address"
+msgstr "على هذا العنوان تحديدًا"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this host only"
+msgstr "على هذا المضيف فقط"
 
 #: packages/core/src/hooks/useSecondFactorMessage.tsx
 msgid "One of this vault's unlock methods can't move to a new password, so nothing was changed. Update Bramble, then try again."
@@ -4005,6 +4080,10 @@ msgstr "سيتم توفير تسجيل الدخول بنقرة واحدة لـ {
 msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off."
 msgstr "الفتح متاح لـ {brand} فقط. وتُلغي إضافة وجه أو بصمة أو إزالة أحدهما ذلك."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only {hostLabel}"
+msgstr "{hostLabel} فقط"
+
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 msgid "Only a security key works here. Try again with one."
 msgstr "لا يعمل هنا سوى مفتاح أمان. أعد المحاولة باستخدام مفتاح أمان."
@@ -4014,6 +4093,10 @@ msgstr "لا يعمل هنا سوى مفتاح أمان. أعد المحاولة
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "للخادم المستضاف ذاتيًا {0} فقط. اتركه فارغًا لاستخدام الخدمة المستضافة."
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+#~ msgstr "تتم المطابقة في إضافة المتصفح فقط. لن تقترح التطبيقات الأصلية هذا الرابط."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "المرفقات الواردة في هذا الملف هي الجديدة فقط. اربط هذا المتصفح بتطبيق سطح المكتب Bramble لإضافتها."
@@ -4021,6 +4104,10 @@ msgstr "المرفقات الواردة في هذا الملف هي الجديد
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Only this device"
 msgstr "هذا الجهاز فقط"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only this host"
+msgstr "هذا المضيف فقط"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only your Apple Watch can unlock."
@@ -4291,6 +4378,14 @@ msgstr "الصق رموزك"
 msgid "Path prefix (optional)"
 msgstr "بادئة المسار (اختياري)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "النمط معقد جدًا (مُكمِّم متداخل)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "النمط معقد جدًا (تناوب متكرر)."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "بطاقة دفع"
@@ -4504,6 +4599,10 @@ msgstr "رموز الاسترداد"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
 msgstr "المنطقة"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "تعبير نمطي"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -5401,6 +5500,10 @@ msgstr "التشغيل عند تسجيل الدخول"
 msgid "Start Bramble at login"
 msgstr "تشغيل Bramble عند تسجيل الدخول"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "يبدأ بـ"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"
 msgstr "الولاية"
@@ -5488,6 +5591,18 @@ msgid "Subdomain match"
 msgstr "مطابقة النطاق الفرعي"
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains"
+msgstr "النطاقات الفرعية"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too"
+msgstr "والنطاقات الفرعية أيضًا"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too. The default."
+msgstr "والنطاقات الفرعية أيضًا. الخيار الافتراضي."
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Submit the form right after filling."
 msgstr "إرسال النموذج فور ملئه."
 
@@ -5503,6 +5618,10 @@ msgstr "تم الاشتراك. يُفعَّل صندوق البريد عند إ�
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Subscribing…"
 msgstr "جارٍ الاشتراك…"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Such as the pages under it"
+msgstr "مثل الصفحات التابعة له"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -6117,6 +6236,10 @@ msgstr "يتوقف هذا الجهاز عن مزامنة هذه الخزائن،
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This domain and its subdomains"
 msgstr "هذا النطاق ونطاقاته الفرعية"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "This domain and subdomains"
+msgstr "هذا النطاق والنطاقات الفرعية"
 
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "This entry has as many tags as it can hold."
@@ -6884,6 +7007,10 @@ msgstr "اسم المستخدم"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Username or email"
 msgstr "اسم المستخدم أو البريد الإلكتروني"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Uses the login's subdomain setting"
+msgstr "يستخدم إعداد النطاق الفرعي لتسجيل الدخول"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 msgid "Using Bramble desktop?"

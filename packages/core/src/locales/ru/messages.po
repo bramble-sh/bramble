@@ -299,6 +299,10 @@ msgstr "{hiddenCount, plural, one {# скрыто текущим фильтро�
 msgid "{hiddenCount, plural, one {# of them is hidden by the current filter.} other {# of them are hidden by the current filter.}}"
 msgstr "{hiddenCount, plural, one {Текущий фильтр скрывает # из них.} few {Текущий фильтр скрывает # из них.} many {Текущий фильтр скрывает # из них.} other {Текущий фильтр скрывает # из них.}}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{hostLabel} and its subdomains"
+msgstr "{hostLabel} и его поддомены"
+
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {# attachment came with them.} other {# attachments came with them.}}"
@@ -797,6 +801,10 @@ msgstr "Addy нужен домен, чтобы создавать псевдон
 msgid "Advanced"
 msgstr "Дополнительно"
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Advanced options"
+#~ msgstr "Дополнительные параметры"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "Самолёт"
@@ -917,6 +925,10 @@ msgstr "Этот пароль используется в другом логи�
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
 msgstr "Другое окно сохранения уже было открыто. Повторите попытку."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Anywhere on the site"
+msgstr "В любом месте на сайте"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1152,6 +1164,10 @@ msgstr "Мяч"
 msgid "Banana"
 msgstr "Банан"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "Базовый домен"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Bell"
 msgstr "Колокольчик"
@@ -1293,6 +1309,10 @@ msgstr "Скомпрометирован"
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Bring your logins, cards and notes over from another manager"
 msgstr "Перенесите из другого менеджера свои логины, карты и заметки"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "browser extension only"
+msgstr "только расширение браузера"
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Browsers"
@@ -2128,6 +2148,7 @@ msgid "Dark"
 msgstr "Тёмная"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "По умолчанию"
 
@@ -2454,6 +2475,10 @@ msgstr "Конечная точка"
 msgid "Enter a new password"
 msgstr "Введите новый пароль"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "Введите регулярное выражение."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "Ввести код вместо этого"
@@ -2567,6 +2592,10 @@ msgstr "Всё из этой передачи уже есть в вашем хр
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "Всё из этого файла уже есть в вашем хранилище."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "Точное совпадение"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -2922,6 +2951,7 @@ msgstr "Мёд"
 msgid "Horse"
 msgstr "Лошадь"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "Хост"
@@ -3091,6 +3121,10 @@ msgstr "Прервано: Bramble был закрыт до подтвержде�
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "Прервано: Bramble был закрыт до подтверждения этой резервной копии. Нажмите «Создать резервную копию сейчас», чтобы повторить попытку."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "Недопустимое регулярное выражение."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -3579,6 +3613,10 @@ msgstr "Мастер-пароль установлен."
 msgid "Master password updated."
 msgstr "Мастер-пароль обновлён."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "Правило совпадения"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "Совпадающие теги"
@@ -3628,6 +3666,7 @@ msgid "Moon"
 msgstr "Луна"
 
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
 msgstr "Другие параметры"
 
@@ -3698,6 +3737,10 @@ msgstr "Имя, адрес, телефон и email"
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "Требуется мастер-пароль"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "Никогда"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -3863,9 +3906,17 @@ msgstr "Не привязано"
 msgid "Not now"
 msgstr "Не сейчас"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on {hostLabel}"
+msgstr "Не на {hostLabel}"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Not on this device yet. Waiting for a device that has it."
 msgstr "Ещё нет на этом устройстве. Ждём устройство, на котором оно есть."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on this site"
+msgstr "Не на этом сайте"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
@@ -3936,6 +3987,10 @@ msgstr "Нечего импортировать"
 msgid "Nothing was linked."
 msgstr "Ничего не привязано."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Nowhere else on the site"
+msgstr "Больше нигде на сайте"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Numbered list"
 msgstr "Нумерованный список"
@@ -3966,6 +4021,10 @@ msgstr "Отключено. Вы разблокируете хранилище, 
 msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page."
 msgstr "Предлагать сохранённые логины, карты и сгенерированные пароли в выпадающем списке на странице."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Offer this login"
+msgstr "Предлагать этот вход"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
 msgstr "Предлагать сохранять логины"
@@ -3985,6 +4044,14 @@ msgstr "Вкл."
 msgid "On · until {date}"
 msgstr "Вкл. · до {date}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses matching a pattern"
+msgstr "На адресах по шаблону"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses that start with this"
+msgstr "На адресах, начинающихся с этого"
+
 #: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 msgid "On for this vault, so its backups need it too"
 msgstr "Включена для этого хранилища, поэтому нужна и его резервным копиям"
@@ -3992,6 +4059,14 @@ msgstr "Включена для этого хранилища, поэтому н
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "On this computer"
 msgstr "На этом компьютере"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this exact address"
+msgstr "Только на этом точном адресе"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this host only"
+msgstr "Только на этом хосте"
 
 #: packages/core/src/hooks/useSecondFactorMessage.tsx
 msgid "One of this vault's unlock methods can't move to a new password, so nothing was changed. Update Bramble, then try again."
@@ -4005,6 +4080,10 @@ msgstr "Вход в {name} в один клик появится в одном �
 msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off."
 msgstr "Только {brand} сможет открывать хранилище. Добавление или удаление лица или отпечатка пальца отключает эту функцию."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only {hostLabel}"
+msgstr "Только {hostLabel}"
+
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 msgid "Only a security key works here. Try again with one."
 msgstr "Здесь работает только ключ безопасности. Повторите попытку с ключом безопасности."
@@ -4014,6 +4093,10 @@ msgstr "Здесь работает только ключ безопасност
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "Только для самостоятельно размещённого {0}. Оставьте поле пустым, чтобы использовать облачный сервис."
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+#~ msgstr "Работает только в расширении браузера. Нативные приложения не будут предлагать этот URL."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "Новые есть только вложения в этом файле. Свяжите этот браузер с настольным приложением Bramble, чтобы добавить их."
@@ -4021,6 +4104,10 @@ msgstr "Новые есть только вложения в этом файле
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Only this device"
 msgstr "Только это устройство"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only this host"
+msgstr "Только этот хост"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only your Apple Watch can unlock."
@@ -4291,6 +4378,14 @@ msgstr "Вставьте свои коды"
 msgid "Path prefix (optional)"
 msgstr "Префикс пути (необязательно)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "Шаблон слишком сложный (вложенный квантификатор)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "Шаблон слишком сложный (повторяющееся чередование)."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "Платёжная карта"
@@ -4504,6 +4599,10 @@ msgstr "Коды восстановления"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
 msgstr "Регион"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "Регулярное выражение"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -5401,6 +5500,10 @@ msgstr "Запускать при входе в систему"
 msgid "Start Bramble at login"
 msgstr "Запускать Bramble при входе в систему"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "Начинается с"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"
 msgstr "Штат"
@@ -5488,6 +5591,18 @@ msgid "Subdomain match"
 msgstr "Совпадение поддомена"
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains"
+msgstr "Поддомены"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too"
+msgstr "Включая поддомены"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too. The default."
+msgstr "Включая поддомены. По умолчанию."
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Submit the form right after filling."
 msgstr "Отправлять форму сразу после её заполнения."
 
@@ -5503,6 +5618,10 @@ msgstr "Вы подписаны. Почтовый ящик включится, �
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Subscribing…"
 msgstr "Оформление подписки…"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Such as the pages under it"
+msgstr "Например, страницы внутри него"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -6117,6 +6236,10 @@ msgstr "Это устройство перестанет синхронизир�
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This domain and its subdomains"
 msgstr "Этот домен и его поддомены"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "This domain and subdomains"
+msgstr "Этот домен и поддомены"
 
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "This entry has as many tags as it can hold."
@@ -6884,6 +7007,10 @@ msgstr "Имя пользователя"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Username or email"
 msgstr "Имя пользователя или email"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Uses the login's subdomain setting"
+msgstr "Использует настройку поддомена для входа"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 msgid "Using Bramble desktop?"

@@ -299,6 +299,10 @@ msgstr "{hiddenCount, plural, other {# 个被当前筛选条件隐藏}}"
 msgid "{hiddenCount, plural, one {# of them is hidden by the current filter.} other {# of them are hidden by the current filter.}}"
 msgstr "{hiddenCount, plural, other {其中 # 个被当前筛选条件隐藏。}}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{hostLabel} and its subdomains"
+msgstr "{hostLabel} 及其子域名"
+
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {# attachment came with them.} other {# attachments came with them.}}"
@@ -797,6 +801,10 @@ msgstr "Addy 需要先设置域名才能创建别名。"
 msgid "Advanced"
 msgstr "高级"
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Advanced options"
+#~ msgstr "高级选项"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "飞机"
@@ -917,6 +925,10 @@ msgstr "另一条登录信息使用了此密码"
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
 msgstr "另一个保存对话框已打开。请重试。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Anywhere on the site"
+msgstr "网站的任意位置"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1152,6 +1164,10 @@ msgstr "球"
 msgid "Banana"
 msgstr "香蕉"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "基础域名"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Bell"
 msgstr "铃铛"
@@ -1293,6 +1309,10 @@ msgstr "已泄露"
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Bring your logins, cards and notes over from another manager"
 msgstr "从其他密码管理器迁移您的登录信息、卡片和笔记"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "browser extension only"
+msgstr "仅限浏览器扩展"
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Browsers"
@@ -2128,6 +2148,7 @@ msgid "Dark"
 msgstr "深色"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "默认"
 
@@ -2454,6 +2475,10 @@ msgstr "端点"
 msgid "Enter a new password"
 msgstr "输入新密码"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "请输入正则表达式。"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "改为输入代码"
@@ -2567,6 +2592,10 @@ msgstr "该传输中的所有内容都已在您的保险库中。"
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "此文件中的所有内容都已在您的保险库中。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "完全匹配"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -2922,6 +2951,7 @@ msgstr "蜂蜜色"
 msgid "Horse"
 msgstr "马"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "主机"
@@ -3091,6 +3121,10 @@ msgstr "已中断：Bramble 在此备份确认前被关闭。下次打开 Brambl
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "已中断：Bramble 在此备份确认前被关闭。请轻点“立即备份”重试。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "无效的正则表达式。"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -3579,6 +3613,10 @@ msgstr "主密码已设置。"
 msgid "Master password updated."
 msgstr "主密码已更新。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "匹配方式"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "匹配的标签"
@@ -3628,6 +3666,7 @@ msgid "Moon"
 msgstr "月亮"
 
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
 msgstr "更多选项"
 
@@ -3698,6 +3737,10 @@ msgstr "姓名、地址、电话和电子邮件"
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "需要您的主密码"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "从不"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -3863,9 +3906,17 @@ msgstr "未关联"
 msgid "Not now"
 msgstr "以后再说"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on {hostLabel}"
+msgstr "不用于 {hostLabel}"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Not on this device yet. Waiting for a device that has it."
 msgstr "此设备上尚无此项。正在等待拥有它的设备。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on this site"
+msgstr "不用于此网站"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
@@ -3936,6 +3987,10 @@ msgstr "没有可导入的内容"
 msgid "Nothing was linked."
 msgstr "未关联任何内容。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Nowhere else on the site"
+msgstr "不用于网站的其他位置"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Numbered list"
 msgstr "编号列表"
@@ -3966,6 +4021,10 @@ msgstr "已关闭。您通过轻触密钥解锁。"
 msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page."
 msgstr "在页面上的下拉菜单中提供已保存的登录信息、卡片和生成的密码。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Offer this login"
+msgstr "提供此登录信息"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
 msgstr "提示保存登录信息"
@@ -3985,6 +4044,14 @@ msgstr "开启"
 msgid "On · until {date}"
 msgstr "开启 · 至 {date}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses matching a pattern"
+msgstr "匹配模式的地址"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses that start with this"
+msgstr "以此开头的地址"
+
 #: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 msgid "On for this vault, so its backups need it too"
 msgstr "此保险库已开启，因此其备份也需要"
@@ -3992,6 +4059,14 @@ msgstr "此保险库已开启，因此其备份也需要"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "On this computer"
 msgstr "在此电脑上"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this exact address"
+msgstr "仅限此精确地址"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this host only"
+msgstr "仅限此主机"
 
 #: packages/core/src/hooks/useSecondFactorMessage.tsx
 msgid "One of this vault's unlock methods can't move to a new password, so nothing was changed. Update Bramble, then try again."
@@ -4005,6 +4080,10 @@ msgstr "{name} 的一键登录将在未来的更新中推出。目前，请在�
 msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off."
 msgstr "只有 {brand} 可以解锁。添加或移除面容或指纹会关闭此功能。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only {hostLabel}"
+msgstr "仅限 {hostLabel}"
+
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 msgid "Only a security key works here. Try again with one."
 msgstr "此处只能使用安全密钥。请使用安全密钥重试。"
@@ -4014,6 +4093,10 @@ msgstr "此处只能使用安全密钥。请使用安全密钥重试。"
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "仅适用于自托管的 {0}。留空则使用托管服务。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+#~ msgstr "仅在浏览器扩展中匹配。原生应用不会推荐此 URL。"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "此文件中只有附件是新的。请将此浏览器关联到 Bramble 桌面应用以添加它们。"
@@ -4021,6 +4104,10 @@ msgstr "此文件中只有附件是新的。请将此浏览器关联到 Bramble 
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Only this device"
 msgstr "仅此设备"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only this host"
+msgstr "仅限此主机"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only your Apple Watch can unlock."
@@ -4291,6 +4378,14 @@ msgstr "粘贴您的代码"
 msgid "Path prefix (optional)"
 msgstr "路径前缀（可选）"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "模式过于复杂（嵌套量词）。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "模式过于复杂（重复分支）。"
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "支付卡"
@@ -4504,6 +4599,10 @@ msgstr "恢复代码"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
 msgstr "地区"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "正则表达式"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -5401,6 +5500,10 @@ msgstr "登录时启动"
 msgid "Start Bramble at login"
 msgstr "登录时启动 Bramble"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "开头为"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"
 msgstr "省/州"
@@ -5488,6 +5591,18 @@ msgid "Subdomain match"
 msgstr "子域名匹配"
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains"
+msgstr "子域名"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too"
+msgstr "包括子域名"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too. The default."
+msgstr "包括子域名。默认。"
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Submit the form right after filling."
 msgstr "填充后立即提交表单。"
 
@@ -5503,6 +5618,10 @@ msgstr "已订阅。添加另一台设备后，邮箱中转即会开启。"
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Subscribing…"
 msgstr "正在订阅…"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Such as the pages under it"
+msgstr "例如其下的页面"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -6117,6 +6236,10 @@ msgstr "此设备将停止同步以下保险库，并保留其中的所有内容
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This domain and its subdomains"
 msgstr "此域名及其子域名"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "This domain and subdomains"
+msgstr "此域名及子域名"
 
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "This entry has as many tags as it can hold."
@@ -6884,6 +7007,10 @@ msgstr "用户名"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Username or email"
 msgstr "用户名或电子邮件"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Uses the login's subdomain setting"
+msgstr "使用该登录项的子域名设置"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 msgid "Using Bramble desktop?"

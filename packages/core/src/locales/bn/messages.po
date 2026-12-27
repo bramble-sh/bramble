@@ -406,6 +406,10 @@ msgstr "{hiddenCount, plural, one {বর্তমান ফিল্টার�
 msgid "{hiddenCount, plural, one {# of them is hidden by the current filter.} other {# of them are hidden by the current filter.}}"
 msgstr "{hiddenCount, plural, one {এর মধ্যে #টি বর্তমান ফিল্টারে লুকানো আছে।} other {এর মধ্যে #টি বর্তমান ফিল্টারে লুকানো আছে।}}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{hostLabel} and its subdomains"
+msgstr "{hostLabel} এবং এর সাবডোমেইন"
+
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {# attachment came with them.} other {# attachments came with them.}}"
@@ -1026,6 +1030,10 @@ msgstr "বিকল্প নাম তৈরির আগে Addy-তে এ�
 msgid "Advanced"
 msgstr "অ্যাডভান্সড"
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Advanced options"
+#~ msgstr "উন্নত বিকল্প"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "বিমান"
@@ -1172,6 +1180,10 @@ msgstr "অন্য একটি লগইন এই পাসওয়ার�
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
 msgstr "আরেকটি সেভ ডায়ালগ আগে থেকেই খোলা ছিল। আবার চেষ্টা করুন।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Anywhere on the site"
+msgstr "সাইটের যেকোনো জায়গায়"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1463,6 +1475,10 @@ msgstr "বল"
 msgid "Banana"
 msgstr "কলা"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "মূল ডোমেইন"
+
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Before you continue, three things change and none of them can be undone:"
 #~ msgstr "চালিয়ে যাওয়ার আগে জেনে নিন, তিনটি জিনিস বদলে যাবে এবং এগুলোর কোনোটিই আর ফেরানো যাবে না:"
@@ -1669,6 +1685,10 @@ msgstr "অন্য পাসওয়ার্ড ম্যানেজার 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Browser extension"
 #~ msgstr "ব্রাউজার এক্সটেনশন"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "browser extension only"
+msgstr "শুধুমাত্র ব্রাউজার এক্সটেনশন"
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Browsers"
@@ -2631,6 +2651,7 @@ msgid "Dark"
 msgstr "ডার্ক"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "ডিফল্ট"
 
@@ -3010,6 +3031,10 @@ msgstr "এন্ডপয়েন্ট"
 msgid "Enter a new password"
 msgstr "নতুন পাসওয়ার্ড দিন"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "একটি রেগুলার এক্সপ্রেশন লিখুন।"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "এর পরিবর্তে কোড লিখুন"
@@ -3167,6 +3192,10 @@ msgstr "ওই স্থানান্তরের সবকিছু ইতি
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "এই ফাইলের সবকিছু ইতিমধ্যে আপনার ভল্টে রয়েছে।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "হুবহু"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -3594,6 +3623,7 @@ msgstr "মধু"
 msgid "Horse"
 msgstr "ঘোড়া"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "হোস্ট"
@@ -3791,6 +3821,10 @@ msgstr "থেমে গেছে: এই ব্যাকআপ নিশ্চ�
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "থেমে গেছে: এই ব্যাকআপ নিশ্চিত হওয়ার আগেই Bramble বন্ধ হয়ে গিয়েছিল। আবার চেষ্টা করতে \"এখনই ব্যাকআপ নিন\"-এ চাপুন।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "অবৈধ রেগুলার এক্সপ্রেশন।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -4387,6 +4421,10 @@ msgstr "মাস্টার পাসওয়ার্ড সেট হয়
 msgid "Master password updated."
 msgstr "মাস্টার পাসওয়ার্ড আপডেট হয়েছে।"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "মিল শনাক্তকরণ"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "মিলে যাওয়া ট্যাগ"
@@ -4436,6 +4474,7 @@ msgid "Moon"
 msgstr "চাঁদ"
 
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
 msgstr "আরও অপশন"
 
@@ -4515,9 +4554,9 @@ msgstr "নাম, ঠিকানা, ফোন এবং ইমেইল"
 msgid "Needs your master password"
 msgstr "আপনার মাস্টার পাসওয়ার্ড প্রয়োজন"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-#~ msgid "Never"
-#~ msgstr "Never"
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "কখনো না"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -4728,9 +4767,17 @@ msgstr "লিংক করা হয়নি"
 msgid "Not now"
 msgstr "এখন নয়"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on {hostLabel}"
+msgstr "{hostLabel}-এ নয়"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Not on this device yet. Waiting for a device that has it."
 msgstr "এই ডিভাইসে এখনো নেই। যে ডিভাইসে এটি আছে তার জন্য অপেক্ষা করা হচ্ছে।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on this site"
+msgstr "এই সাইটে নয়"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
@@ -4817,6 +4864,10 @@ msgstr "ইমপোর্ট করার মতো কিছু নেই"
 msgid "Nothing was linked."
 msgstr "কিছুই লিংক হয়নি।"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Nowhere else on the site"
+msgstr "সাইটের অন্য কোথাও নয়"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Numbered list"
 msgstr "সংখ্যাযুক্ত তালিকা"
@@ -4863,6 +4914,10 @@ msgstr "পেজের একটি ড্রপডাউনে সংরক্
 #~ msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page. When off, copy from the vault instead."
 #~ msgstr "পেজের ড্রপডাউনে সেভ করা লগইন, কার্ড ও তৈরি করা পাসওয়ার্ড দেখান। বন্ধ থাকলে ভল্ট থেকে কপি করুন।"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Offer this login"
+msgstr "এই লগইন অফার করুন"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
 msgstr "লগইন সেভ করার প্রস্তাব দিন"
@@ -4882,6 +4937,14 @@ msgstr "চালু"
 msgid "On · until {date}"
 msgstr "চালু · {date} পর্যন্ত"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses matching a pattern"
+msgstr "একটি প্যাটার্নের সাথে মেলা ঠিকানায়"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses that start with this"
+msgstr "এই ঠিকানা দিয়ে শুরু হওয়া ঠিকানায়"
+
 #: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 msgid "On for this vault, so its backups need it too"
 msgstr "এই ভল্টটির জন্য চালু, তাই এর ব্যাকআপগুলোতেও এটি প্রয়োজন"
@@ -4889,6 +4952,14 @@ msgstr "এই ভল্টটির জন্য চালু, তাই এর
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "On this computer"
 msgstr "এই কম্পিউটারে"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this exact address"
+msgstr "ঠিক এই ঠিকানায়"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this host only"
+msgstr "শুধুমাত্র এই হোস্টে"
 
 #: packages/core/src/hooks/useSecondFactorMessage.tsx
 msgid "One of this vault's unlock methods can't move to a new password, so nothing was changed. Update Bramble, then try again."
@@ -4905,6 +4976,10 @@ msgstr "{name}-এর জন্য এক ক্লিকে সাইন-ইন
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off."
 msgstr "শুধুমাত্র {brand} আনলক করতে পারে। মুখ বা ফিঙ্গারপ্রিন্ট যোগ বা অপসারণ করলে এটি বন্ধ হয়ে যায়।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only {hostLabel}"
+msgstr "শুধুমাত্র {hostLabel}"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Only {name} can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
@@ -4927,6 +5002,10 @@ msgstr "এখানে শুধুমাত্র একটি সিকিউ
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "শুধু নিজে হোস্ট করা {0}-এর জন্য। হোস্ট করা সার্ভিস ব্যবহার করতে খালি রাখুন।"
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+#~ msgstr "শুধুমাত্র ব্রাউজার এক্সটেনশনে মেলে। নেটিভ অ্যাপগুলি এই URL সুপারিশ করবে না।"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "শুধুমাত্র এই ফাইলের সংযুক্তিগুলো নতুন। এগুলো যোগ করতে এই ব্রাউজারটি Bramble ডেস্কটপ অ্যাপের সাথে লিংক করুন।"
@@ -4934,6 +5013,10 @@ msgstr "শুধুমাত্র এই ফাইলের সংযুক্
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Only this device"
 msgstr "কেবল এই ডিভাইস"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only this host"
+msgstr "শুধুমাত্র এই হোস্ট"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #~ msgid "Only used to add the key. Bramble never stores it."
@@ -5317,6 +5400,14 @@ msgstr "আপনার কোডগুলো পেস্ট করুন"
 msgid "Path prefix (optional)"
 msgstr "পাথ প্রিফিক্স (ঐচ্ছিক)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "প্যাটার্নটি অত্যন্ত জটিল (নেস্টেড কোয়ান্টিফায়ার)।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "প্যাটার্নটি অত্যন্ত জটিল (পুনরাবৃত্ত বিকল্পায়ন)।"
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "পেমেন্ট কার্ড"
@@ -5575,6 +5666,10 @@ msgstr "অঞ্চল"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #~ msgid "Registering with this device takes one tap. A security key takes two: one to create the key, then one to unlock its secret."
 #~ msgstr "এই ডিভাইস দিয়ে রেজিস্টার করতে একবার ট্যাপ লাগে। সিকিউরিটি কি-তে দুইবার: একবার কি তৈরি করতে, তারপর একবার এর গোপন তথ্য আনলক করতে।"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "রেগুলার এক্সপ্রেশন"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -6648,6 +6743,10 @@ msgstr "লগইনের সময় চালু করুন"
 msgid "Start Bramble at login"
 msgstr "কম্পিউটার চালু হলে Bramble চালু করুন"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "শুরু হয়"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"
 msgstr "রাজ্য"
@@ -6759,6 +6858,18 @@ msgid "Subdomain match"
 msgstr "সাবডোমেইন মিল"
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains"
+msgstr "সাবডোমেইন"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too"
+msgstr "সাবডোমেইন সহ"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too. The default."
+msgstr "সাবডোমেইন সহ। ডিফল্ট।"
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Submit the form right after filling."
 msgstr "পূরণ করার পরপরই ফর্ম জমা দেয়।"
 
@@ -6774,6 +6885,10 @@ msgstr "সাবস্ক্রাইব করা হয়েছে। আপ
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Subscribing…"
 msgstr "সাবস্ক্রাইব করা হচ্ছে…"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Such as the pages under it"
+msgstr "যেমন এর অধীনে থাকা পেজগুলো"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -7617,6 +7732,10 @@ msgstr "এই ডিভাইস এই ভল্টগুলো সিঙ্�
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This domain and its subdomains"
 msgstr "এই ডোমেইন ও এর সাবডোমেইনগুলো"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "This domain and subdomains"
+msgstr "এই ডোমেইন ও সাবডোমেইন"
 
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "This entry has as many tags as it can hold."
@@ -8526,6 +8645,10 @@ msgstr "ইউজারনেম"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Username or email"
 msgstr "ইউজারনেম বা ইমেইল"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Uses the login's subdomain setting"
+msgstr "লগইনের সাবডোমেইন সেটিং ব্যবহার করে"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Using an older extension? Show a code instead"

@@ -299,6 +299,10 @@ msgstr "{hiddenCount, plural, one {# مورد پنهان‌شده با فیلت�
 msgid "{hiddenCount, plural, one {# of them is hidden by the current filter.} other {# of them are hidden by the current filter.}}"
 msgstr "{hiddenCount, plural, one {# از آن‌ها با فیلتر فعلی پنهان است.} other {# از آن‌ها با فیلتر فعلی پنهان هستند.}}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{hostLabel} and its subdomains"
+msgstr "{hostLabel} و زیردامنه‌های آن"
+
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {# attachment came with them.} other {# attachments came with them.}}"
@@ -797,6 +801,10 @@ msgstr "Addy برای ایجاد نام مستعار به یک دامنه نیا
 msgid "Advanced"
 msgstr "پیشرفته"
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Advanced options"
+#~ msgstr "گزینه‌های پیشرفته"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
 msgstr "هواپیما"
@@ -917,6 +925,10 @@ msgstr "اطلاعات ورود دیگری از این رمز عبور استف�
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
 msgstr "یک پنجرهٔ ذخیرهٔ دیگر از قبل باز بود. دوباره تلاش کنید."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Anywhere on the site"
+msgstr "در هر جای سایت"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1152,6 +1164,10 @@ msgstr "توپ"
 msgid "Banana"
 msgstr "موز"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "دامنه پایه"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Bell"
 msgstr "زنگ"
@@ -1293,6 +1309,10 @@ msgstr "نشت‌کرده"
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Bring your logins, cards and notes over from another manager"
 msgstr "اطلاعات ورود، کارت‌ها و یادداشت‌های خود را از یک مدیر رمز عبور دیگر منتقل کنید"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "browser extension only"
+msgstr "فقط افزونه مرورگر"
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Browsers"
@@ -2128,6 +2148,7 @@ msgid "Dark"
 msgstr "تاریک"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "پیش‌فرض"
 
@@ -2454,6 +2475,10 @@ msgstr "نقطه پایانی"
 msgid "Enter a new password"
 msgstr "رمز عبور جدیدی وارد کنید"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "یک عبارت منظم وارد کنید."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "به‌جای آن، کد را وارد کنید"
@@ -2567,6 +2592,10 @@ msgstr "همه چیز در آن انتقال از قبل در گاوصندوق �
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Everything in this file is already in your vault."
 msgstr "همه چیز در این فایل از قبل در گاوصندوق شما موجود است."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "دقیق"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
@@ -2922,6 +2951,7 @@ msgstr "عسل"
 msgid "Horse"
 msgstr "اسب"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "میزبان"
@@ -3091,6 +3121,10 @@ msgstr "متوقف شد: Bramble پیش از تأیید این نسخه پشتی
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "متوقف شد: Bramble پیش از تأیید این نسخه پشتیبان بسته شد. برای تلاش دوباره، روی «پشتیبان‌گیری فوری» بزنید."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "عبارت منظم نامعتبر است."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Is this your device?"
@@ -3579,6 +3613,10 @@ msgstr "رمز عبور اصلی تنظیم شد."
 msgid "Master password updated."
 msgstr "رمز عبور اصلی به‌روزرسانی شد."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "تشخیص تطابق"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "برچسب‌های منطبق"
@@ -3628,6 +3666,7 @@ msgid "Moon"
 msgstr "ماه"
 
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
 msgstr "گزینه‌های بیشتر"
 
@@ -3698,6 +3737,10 @@ msgstr "نام، نشانی، تلفن و ایمیل"
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "به رمز عبور اصلی شما نیاز دارد"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "هرگز"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -3863,9 +3906,17 @@ msgstr "پیوند داده نشده است"
 msgid "Not now"
 msgstr "حالا نه"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on {hostLabel}"
+msgstr "نه در {hostLabel}"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Not on this device yet. Waiting for a device that has it."
 msgstr "هنوز روی این دستگاه نیست. در انتظار دستگاهی که آن را دارد."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on this site"
+msgstr "نه در این سایت"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
@@ -3936,6 +3987,10 @@ msgstr "چیزی برای درون‌ریزی وجود ندارد"
 msgid "Nothing was linked."
 msgstr "چیزی پیوند داده نشد."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Nowhere else on the site"
+msgstr "در هیچ جای دیگر سایت"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Numbered list"
 msgstr "فهرست شماره‌دار"
@@ -3966,6 +4021,10 @@ msgstr "خاموش. با لمس یک کلید قفل را باز می‌کنید
 msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page."
 msgstr "ارائه اطلاعات ورود ذخیره‌شده، کارت‌ها و رمزهای عبور تولیدشده در فهرست کشویی در صفحه."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Offer this login"
+msgstr "پیشنهاد این ورود"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
 msgstr "پیشنهاد ذخیره اطلاعات ورود"
@@ -3985,6 +4044,14 @@ msgstr "روشن"
 msgid "On · until {date}"
 msgstr "روشن · تا {date}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses matching a pattern"
+msgstr "در نشانی‌های منطبق با یک الگو"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses that start with this"
+msgstr "در نشانی‌هایی که با این شروع می‌شوند"
+
 #: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 msgid "On for this vault, so its backups need it too"
 msgstr "برای این گاوصندوق فعال است، بنابراین نسخه‌های پشتیبان آن هم به آن نیاز دارند"
@@ -3992,6 +4059,14 @@ msgstr "برای این گاوصندوق فعال است، بنابراین نس
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "On this computer"
 msgstr "روی این رایانه"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this exact address"
+msgstr "فقط در همین نشانی دقیق"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this host only"
+msgstr "فقط در این میزبان"
 
 #: packages/core/src/hooks/useSecondFactorMessage.tsx
 msgid "One of this vault's unlock methods can't move to a new password, so nothing was changed. Update Bramble, then try again."
@@ -4005,6 +4080,10 @@ msgstr "ورود با یک کلیک برای {name} در به‌روزرسانی
 msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off."
 msgstr "فقط {brand} می‌تواند قفل را باز کند. افزودن یا حذف چهره یا اثر انگشت این گزینه را خاموش می‌کند."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only {hostLabel}"
+msgstr "فقط {hostLabel}"
+
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 msgid "Only a security key works here. Try again with one."
 msgstr "اینجا فقط کلید امنیتی کار می‌کند. با یک کلید امنیتی دوباره تلاش کنید."
@@ -4014,6 +4093,10 @@ msgstr "اینجا فقط کلید امنیتی کار می‌کند. با یک 
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "فقط برای {0} میزبانی‌شده توسط خودتان. برای استفاده از سرویس میزبانی‌شده، آن را خالی بگذارید."
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+#~ msgstr "فقط در افزونه مرورگر تطبیق داده می‌شود. برنامه‌های بومی این نشانی را پیشنهاد نمی‌دهند."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "فقط پیوست‌های این فایل جدید هستند. برای افزودن آن‌ها، این مرورگر را به برنامه دسکتاپ Bramble پیوند دهید."
@@ -4021,6 +4104,10 @@ msgstr "فقط پیوست‌های این فایل جدید هستند. برای
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Only this device"
 msgstr "فقط همین دستگاه"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only this host"
+msgstr "فقط این میزبان"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only your Apple Watch can unlock."
@@ -4291,6 +4378,14 @@ msgstr "جای‌گذاری کدها"
 msgid "Path prefix (optional)"
 msgstr "پیشوند مسیر (اختیاری)"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "الگو بیش از حد پیچیده است (کمی‌ساز تودرتو)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "الگو بیش از حد پیچیده است (تناوب تکراری)."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
 msgstr "کارت پرداخت"
@@ -4504,6 +4599,10 @@ msgstr "کدهای بازیابی"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
 msgstr "منطقه"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "عبارت منظم"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Reject"
@@ -5401,6 +5500,10 @@ msgstr "شروع هنگام ورود به سیستم"
 msgid "Start Bramble at login"
 msgstr "اجرای Bramble هنگام ورود به سیستم"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "شروع می‌شود با"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"
 msgstr "ایالت"
@@ -5488,6 +5591,18 @@ msgid "Subdomain match"
 msgstr "تطابق زیردامنه"
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains"
+msgstr "زیردامنه‌ها"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too"
+msgstr "زیردامنه‌ها هم شامل می‌شود"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too. The default."
+msgstr "زیردامنه‌ها هم شامل می‌شود. پیش‌فرض."
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Submit the form right after filling."
 msgstr "ارسال فرم بلافاصله پس از پر کردن."
 
@@ -5503,6 +5618,10 @@ msgstr "مشترک شدید. صندوق پیام پس از افزودن دستگ
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Subscribing…"
 msgstr "در حال اشتراک…"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Such as the pages under it"
+msgstr "مانند صفحه‌های زیر آن"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -6117,6 +6236,10 @@ msgstr "این دستگاه همگام‌سازی این گاوصندوق‌ها
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This domain and its subdomains"
 msgstr "این دامنه و زیردامنه‌های آن"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "This domain and subdomains"
+msgstr "این دامنه و زیردامنه‌ها"
 
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "This entry has as many tags as it can hold."
@@ -6884,6 +7007,10 @@ msgstr "نام کاربری"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Username or email"
 msgstr "نام کاربری یا ایمیل"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Uses the login's subdomain setting"
+msgstr "از تنظیم زیردامنه این ورود استفاده می‌کند"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 msgid "Using Bramble desktop?"
