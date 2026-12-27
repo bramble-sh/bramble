@@ -2,6 +2,7 @@ import type { EntryData } from "../hooks/useVault";
 import { cardBrand } from "../util/card";
 import { mimeFor } from "../vault/mime";
 import { normalizeTags } from "../vault/tags";
+import type { UriMatchType } from "../vault/uri-match";
 import { z } from "../zod";
 import { type IdentityFieldMap, toIdentity } from "./identity";
 import { type ConversionTally, systemicFailureWarning } from "./passkey-fields";
@@ -67,33 +68,60 @@ const autofillUrlSchema = z.object({ url: z.string(), mode: z.unknown() });
 const FORMAT_ERROR = "This doesn't look like a Proton Pass export.";
 const STATE_TRASHED = 2;
 const MODE_DEFAULT = 0;
-const MODE_NEVER = 2;
-const NEVER_FIELD = "Never autofill on";
 
-/** Every website on a login. A Never one goes to a field so it can't autofill there. */
-function loginUrls(content: PpContent): { urls: string[]; never: RawField[]; ruled: number } {
-	const out = { urls: [] as string[], never: [] as RawField[], ruled: 0 };
+function protonUriMatch(mode: unknown): UriMatchType | undefined {
+	switch (mode) {
+		case 1:
+			return "host";
+		case 2:
+			return "never";
+		case 3:
+			return "startsWith";
+		case 5:
+			return "regex";
+		case 6:
+			return "exact";
+		default:
+			return undefined;
+	}
+}
+
+function loginUrls(content: PpContent): {
+	urls: string[];
+	urlMatches?: Record<string, UriMatchType>;
+	narrower: boolean;
+	ruled: number;
+} {
+	const urls: string[] = [];
+	const matches: Record<string, UriMatchType> = {};
 	const seen = new Set<string>();
+	let narrower = false;
+	let ruled = 0;
 	for (const raw of content.autofillUrls ?? []) {
 		const parsed = autofillUrlSchema.safeParse(raw);
 		if (!parsed.success || !parsed.data.url) continue;
 		const { url, mode } = parsed.data;
 		seen.add(url);
-		if (mode === MODE_NEVER) {
-			out.never.push({ key: NEVER_FIELD, value: url });
-			continue;
+		urls.push(url);
+		if (mode != null && mode !== MODE_DEFAULT) {
+			const mapped = protonUriMatch(mode);
+			if (mapped !== undefined) {
+				matches[url] = mapped;
+				narrower = true;
+			} else {
+				ruled++;
+				narrower = true;
+			}
 		}
-		out.urls.push(url);
-		if (mode != null && mode !== MODE_DEFAULT) out.ruled++;
 	}
-	// An export from before autofillUrls, or one whose lists disagree, loses nothing.
 	for (const url of content.urls ?? []) {
 		if (url && !seen.has(url)) {
 			seen.add(url);
-			out.urls.push(url);
+			urls.push(url);
 		}
 	}
-	return out;
+	const urlMatches = Object.keys(matches).length > 0 ? matches : undefined;
+	return { urls, urlMatches, narrower, ruled };
 }
 
 /** Proton's getHashCode: the Java string hash, as a 32-bit int. */
@@ -273,7 +301,6 @@ export async function parseProtonPass(
 	const attachments: ImportAttachment[] = [];
 	let missingFiles = 0;
 	let ruledUrls = 0;
-	let neverUrls = 0;
 
 	const vaults: SourceVault[] = [];
 	for (const vault of Object.values(parsed.vaults)) {
@@ -314,23 +341,21 @@ export async function parseProtonPass(
 					const email = content.itemEmail;
 					const emailField: RawField[] =
 						email && email !== username ? [{ key: "email", value: email }] : [];
-					const { urls, never, ruled } = loginUrls(content);
+					const { urls, urlMatches, narrower, ruled } = loginUrls(content);
 					ruledUrls += ruled;
-					neverUrls += never.length;
 					entry = {
 						type: "login",
 						name,
 						notes,
 						tags,
 						urls,
-						// One rule per login here, so a narrowed website tightens the whole login.
-						...(ruled > 0 ? { subdomainMatch: "exact" as const } : {}),
+						...(urlMatches ? { urlMatches } : {}),
+						...(narrower ? { subdomainMatch: "exact" as const } : {}),
 						username,
 						password: content.password ?? "",
 						totp: content.totpUri || totpExtra || undefined,
 						customFields: toCustomFields([
 							...emailField,
-							...never,
 							...extra.filter((f) => f.value !== (content.totpUri || totpExtra)),
 						]),
 						passkeys,
@@ -403,11 +428,6 @@ export async function parseProtonPass(
 	if (ruledUrls > 0) {
 		warnings.push(
 			`${ruledUrls} website(s) had a Proton autofill rule Bramble doesn't have, so their logins now match the exact site only.`,
-		);
-	}
-	if (neverUrls > 0) {
-		warnings.push(
-			`${neverUrls} website(s) were set to never autofill in Proton, so they're kept in a "${NEVER_FIELD}" field instead of the login's websites.`,
 		);
 	}
 	if (missingFiles > 0) warnings.push(missingFilesWarning(missingFiles));

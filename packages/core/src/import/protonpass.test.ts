@@ -480,12 +480,13 @@ const loginWithUrls = (content: Record<string, unknown>) =>
 	ppxWith(oneVault({ data: { type: "login", metadata: { name: "Site" }, content } }));
 
 describe("parseProtonPass websites", () => {
-	it("keeps every website, whatever Proton's rule for it", async () => {
+	it("maps supported Proton autofill rules per URI and warns only for unsupported ones", async () => {
 		const res = await parseProtonPass(
 			loginWithUrls({
 				autofillUrls: [
 					{ url: "https://default.example.com/", mode: 0 },
-					{ url: "https://exact.example.com/login", mode: 1 },
+					{ url: "https://host.example.com/login", mode: 1 },
+					{ url: "https://never.example.com/", mode: 2 },
 					{ url: "https://starts.example.com/app", mode: 3 },
 					{ url: "*.pattern.example.com", mode: 4 },
 					{ url: "^https://regex\\.example\\.com/", mode: 5 },
@@ -498,39 +499,62 @@ describe("parseProtonPass websites", () => {
 		expect(res.imported[0]).toMatchObject({
 			urls: [
 				"https://default.example.com/",
-				"https://exact.example.com/login",
+				"https://host.example.com/login",
+				"https://never.example.com/",
 				"https://starts.example.com/app",
 				"*.pattern.example.com",
 				"^https://regex\\.example\\.com/",
 				"https://path.example.com/a/b",
 			],
+			urlMatches: {
+				"https://host.example.com/login": "host",
+				"https://never.example.com/": "never",
+				"https://starts.example.com/app": "startsWith",
+				"^https://regex\\.example\\.com/": "regex",
+				"https://path.example.com/a/b": "exact",
+			},
 			subdomainMatch: "exact",
 		});
+		expect(res.imported[0]?.customFields).toBeUndefined();
 		expect(res.warnings).toEqual([
-			"5 website(s) had a Proton autofill rule Bramble doesn't have, so their logins now match the exact site only.",
+			"1 website(s) had a Proton autofill rule Bramble doesn't have, so their logins now match the exact site only.",
 		]);
 	});
 
-	it("keeps a never-autofill website out of the login's websites, in a field", async () => {
+	it("keeps a never-only website in urls with urlMatches never and subdomainMatch exact", async () => {
 		const res = await parseProtonPass(
 			loginWithUrls({
-				autofillUrls: [
-					{ url: "https://youtube.com/", mode: 2 },
-					{ url: "https://yt.com/", mode: 1 },
-				],
+				autofillUrls: [{ url: "https://youtube.com/", mode: 2 }],
 				urls: [],
 			}),
 			testParserContext,
 		);
 		expect(res.imported[0]).toMatchObject({
-			urls: ["https://yt.com/"],
+			urls: ["https://youtube.com/"],
+			urlMatches: { "https://youtube.com/": "never" },
 			subdomainMatch: "exact",
-			customFields: [{ key: "Never autofill on", value: "https://youtube.com/" }],
 		});
-		expect(res.warnings).toEqual([
-			"1 website(s) had a Proton autofill rule Bramble doesn't have, so their logins now match the exact site only.",
-			"1 website(s) were set to never autofill in Proton, so they're kept in a \"Never autofill on\" field instead of the login's websites.",
-		]);
+		expect(res.imported[0]?.customFields).toBeUndefined();
+		expect(res.warnings).toEqual([]);
+	});
+
+	it("maps mixed default and host rules without warnings", async () => {
+		const res = await parseProtonPass(
+			loginWithUrls({
+				autofillUrls: [
+					{ url: "https://site.example.com/", mode: 0 },
+					{ url: "https://app.site.example.com/", mode: 1 },
+				],
+				urls: ["https://site.example.com/"],
+			}),
+			testParserContext,
+		);
+		expect(res.imported[0]).toMatchObject({
+			urls: ["https://site.example.com/", "https://app.site.example.com/"],
+			urlMatches: { "https://app.site.example.com/": "host" },
+			subdomainMatch: "exact",
+		});
+		expect(res.warnings).toEqual([]);
 	});
 
 	it("leaves matching alone on the default rule, and keeps a website only urls lists", async () => {
@@ -543,6 +567,7 @@ describe("parseProtonPass websites", () => {
 		);
 		const login = res.imported[0];
 		expect(login).toMatchObject({ urls: ["https://a.example.com/", "https://b.example.com/"] });
+		expect(login?.type === "login" && login.urlMatches).toBeUndefined();
 		expect(login?.type === "login" && login.subdomainMatch).toBeUndefined();
 		expect(res.warnings).toEqual([]);
 	});

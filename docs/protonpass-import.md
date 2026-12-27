@@ -22,15 +22,18 @@ changed.
 
 | `mode` | Proton calls it | Becomes |
 | --- | --- | --- |
-| 0 | Default | a website |
-| 1, 3, 4, 5, 6 | Exact, Starts with, Pattern, Regular expression, Exact path | a website, and the login matches exact sites only |
-| 2 | Never | a `Never autofill on` field, not a website |
+| 0 | Default | a website with no explicit `urlMatches` entry |
+| 1 | Exact (host) | a website with `urlMatches` set to `host` |
+| 2 | Never | a website with `urlMatches` set to `never` |
+| 3 | Starts with | a website with `urlMatches` set to `startsWith` |
+| 4 | Pattern | a website with no `urlMatches` entry, counted in a warning |
+| 5 | Regular expression | a website with `urlMatches` set to `regex` |
+| 6 | Exact path | a website with `urlMatches` set to `exact` |
 
-Bramble has one match setting per login, not per website, so a narrowed website tightens the
-whole login; the Bitwarden import does the same. A Pattern or Regular expression value is kept as
-written even though it will not match as a URL. A Never website stays out of the website list,
-because there it would be offered and filled on exactly the site the user ruled out. Each kind is
-counted in one warning. A website only `urls` lists is kept too, so an older export loses nothing.
+Each login with any non-default rule (supported or not) also gets `subdomainMatch: "exact"` as a
+fallback for older Bramble clients that ignore `urlMatches`. Unsupported modes such as Pattern
+(mode 4) or unknown numeric values are kept as written and counted in a warning. A website only
+`urls` lists is kept too, so an older export loses nothing.
 
 ## Identities
 
