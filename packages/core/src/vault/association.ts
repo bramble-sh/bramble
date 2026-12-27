@@ -1,6 +1,9 @@
 import type { PendingAssociation } from "../adapters/shell";
 import type { Entry, EntryData, LoginEntry } from "../hooks/useVault";
 import { appIdFromUri, extractHostname } from "./autofill-index";
+import { explicitUriMatch } from "./uri-match";
+
+const NON_HOST_OFFERABLE_MATCHES = new Set(["exact", "startsWith", "regex", "never"]);
 
 export interface AssociationUpdate {
 	entryId: string;
@@ -35,7 +38,11 @@ export function planAssociationUpdates(
 		if (entry?.type !== "login" || entry.archivedAt !== undefined) continue;
 		let plan = acc.get(assoc.entryId);
 		if (!plan) {
-			plan = { added: [], seen: new Set(entry.urls.map(targetKey)) };
+			const hostOfferableUrls = entry.urls.filter((url) => {
+				const rule = explicitUriMatch(url, entry.urlMatches);
+				return rule === undefined || !NON_HOST_OFFERABLE_MATCHES.has(rule);
+			});
+			plan = { added: [], seen: new Set(hostOfferableUrls.map(targetKey)) };
 			acc.set(assoc.entryId, plan);
 		}
 		const key = targetKey(assoc.url);

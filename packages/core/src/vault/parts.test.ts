@@ -272,6 +272,17 @@ describe("withPartStamps", () => {
 		);
 		expect(next.partStamps?.notes).toEqual(at(6));
 	});
+
+	it("a per-URI match map is stamped as its own part, beside the URL list's items", () => {
+		const withMatches = { ...base, urlMatches: { "https://github.com": "exact" } } as Entry;
+		const next = withPartStamps(
+			{ ...withMatches, urlMatches: { "https://github.com": "host" } } as Entry,
+			{ data: withMatches, version: { hlc: s1 } },
+			at(5),
+		);
+		expect(eff(next).parts.urlMatches).toEqual(at(5));
+		expect(eff(next).items.urls).toEqual({ "https://github.com": s1 });
+	});
 });
 
 // docs/identities.md, "Why person and address are nested": each is one part on every build, so a

@@ -84,6 +84,19 @@ describe("planAssociationUpdates", () => {
 		expect(planAssociationUpdates(entries, VAULT, pending)).toHaveLength(0);
 	});
 
+	it("still adds a plain host URL when the entry only has an exact rule on that host", () => {
+		const entry: LoginEntry = {
+			...(login("e1", ["https://example.com/login"]) as LoginEntry),
+			urlMatches: { "https://example.com/login": "exact" },
+		};
+		const out = planAssociationUpdates([entry], VAULT, [assoc("e1", "https://example.com")]);
+		expect(out).toHaveLength(1);
+		expect((out[0]!.data as LoginEntry).urls).toEqual([
+			"https://example.com/login",
+			"https://example.com",
+		]);
+	});
+
 	it("still adds genuinely new targets next to near-misses", () => {
 		const entries: Entry[] = [login("e1", ["https://instagram.com"])];
 		const out = planAssociationUpdates(entries, VAULT, [
