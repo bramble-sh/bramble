@@ -97,6 +97,22 @@ describe("planAssociationUpdates", () => {
 		]);
 	});
 
+	it.each(["exact", "never"] as const)(
+		"does not duplicate an identical URL that already has a %s rule",
+		(rule) => {
+			const entry: LoginEntry = {
+				...(login("e1", ["https://example.com"]) as LoginEntry),
+				urlMatches: { "https://example.com": rule },
+			};
+			expect(
+				planAssociationUpdates([entry], VAULT, [
+					assoc("e1", "https://example.com"),
+					assoc("e1", " HTTPS://EXAMPLE.COM "),
+				]),
+			).toHaveLength(0);
+		},
+	);
+
 	it("still adds genuinely new targets next to near-misses", () => {
 		const entries: Entry[] = [login("e1", ["https://instagram.com"])];
 		const out = planAssociationUpdates(entries, VAULT, [

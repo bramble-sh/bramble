@@ -325,6 +325,24 @@ describe("never", () => {
 		};
 		expect(matchesLogin(entry, "https://a.example.com/", options)).toBe(false);
 	});
+
+	it("scopes a ported never veto to that port", () => {
+		const entry = {
+			urls: ["http://nas.local:5000/", "http://nas.local:9000/"],
+			urlMatches: { "http://nas.local:5000/": "never" as const },
+		};
+		expect(matchesLogin(entry, "http://nas.local:5000/login", options)).toBe(false);
+		expect(matchesLogin(entry, "http://nas.local:9000/login", options)).toBe(true);
+	});
+
+	it("vetoes every port when the never URL names no port", () => {
+		const entry = {
+			urls: ["https://admin.example.com/", "https://example.com/"],
+			urlMatches: { "https://admin.example.com/": "never" as const },
+		};
+		expect(matchesLogin(entry, "https://admin.example.com/login", options)).toBe(false);
+		expect(matchesLogin(entry, "https://admin.example.com:8443/login", options)).toBe(false);
+	});
 });
 
 describe("regex", () => {
@@ -362,6 +380,7 @@ describe("regex", () => {
 	});
 
 	it("matches a page URL exactly at the cap", () => {
+		expect(REGEX_PAGE_URL_MAX_LENGTH).toBe(512);
 		const atCap = "a".repeat(REGEX_PAGE_URL_MAX_LENGTH);
 		expect(matchesUri("a", "regex", atCap, options)).toBe(true);
 	});
@@ -450,7 +469,9 @@ describe("validateRegex", () => {
 		expect(validateRegex("https?://(www\\.)?example\\.com")).toBeNull();
 		expect(validateRegex("[a-z]+\\.[a-z]{2,4}")).toBeNull();
 		expect(validateRegex("^https://[a-z0-9-]+\\.example\\.com/(login|auth)")).toBeNull();
-		expect(validateRegex("^https://[a-z0-9-]+\\.example\\.com/[a-z]+$")).toBeNull();
+		expect(validateRegex("^https://[a-z0-9-]+\\.example\\.com/[a-z]{1,20}$")).toBeNull();
+		expect(validateRegex("^https?://(www\\.|app\\.)?example\\.com/[\\w-]+$")).toBeNull();
+		expect(validateRegex("^https?://example\\.com/login/?$")).toBeNull();
 	});
 
 	it.each([
@@ -541,6 +562,11 @@ describe("validateRegex", () => {
 
 	it.each([
 		"a?".repeat(35) + "a".repeat(35),
+		"\\w*1\\w*1?1?1?1?1?1?1?1?!",
+		"a?b?c?d?e?",
+		"a?aa?aa?aa?aa?",
+		"a{0,1}aa{0,1}aa{0,1}aa{0,1}aa{0,1}a",
+		"^https://[a-z0-9-]+\\.example\\.com/[a-z]+$",
 		".*.*.*.*.*.*b$",
 		"a+a+a+a+a+b$",
 		".*.*b$",

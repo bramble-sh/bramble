@@ -26,11 +26,12 @@ export type RegexRejectionReason =
 	| "nested-quantifier"
 	| "repeated-alternation";
 
-export const REGEX_PAGE_URL_MAX_LENGTH = 2048;
+export const REGEX_PAGE_URL_MAX_LENGTH = 512;
 export const REGEX_PATTERN_MAX_LENGTH = 512;
 
 const REGEX_MAX_QUANTIFIERS = 10;
-const REGEX_MAX_VARIABLE_QUANTIFIERS = 2;
+const REGEX_MAX_VARIABLE_QUANTIFIERS = 4;
+const REGEX_MAX_UNBOUNDED_QUANTIFIERS = 1;
 const REGEX_MAX_FINITE_BOUND = 100;
 
 export interface UriMatchOptions {
@@ -133,7 +134,13 @@ export function matchesLogin(
 			for (const savedUrl of entry.urls) {
 				if (explicitUriMatch(savedUrl, entry.urlMatches) !== "never") continue;
 				const saved = parseUri(savedUrl);
-				if (saved && saved.hostname === page.hostname) return false;
+				if (
+					saved &&
+					saved.hostname === page.hostname &&
+					(saved.port === "" || saved.port === effectivePort(page))
+				) {
+					return false;
+				}
 			}
 		}
 		for (const savedUrl of entry.urls) {
@@ -301,6 +308,7 @@ function unsafeRepeatReason(pattern: string): RegexRejectionReason | null {
 	let afterQuantifier = false;
 	let totalQuantifiers = 0;
 	let variableQuantifiers = 0;
+	let unboundedQuantifiers = 0;
 	let atomsSinceVariable = Number.POSITIVE_INFINITY;
 	for (let index = 0; index < pattern.length; index++) {
 		const char = pattern[index];
@@ -352,6 +360,10 @@ function unsafeRepeatReason(pattern: string): RegexRejectionReason | null {
 				if (quantifier.overflow) return "nested-quantifier";
 				totalQuantifiers++;
 				if (totalQuantifiers > REGEX_MAX_QUANTIFIERS) return "nested-quantifier";
+				if (quantifier.unbounded) {
+					unboundedQuantifiers++;
+					if (unboundedQuantifiers > REGEX_MAX_UNBOUNDED_QUANTIFIERS) return "nested-quantifier";
+				}
 				if (quantifier.variable) {
 					variableQuantifiers++;
 					if (variableQuantifiers > REGEX_MAX_VARIABLE_QUANTIFIERS) return "nested-quantifier";
@@ -375,12 +387,20 @@ function unsafeRepeatReason(pattern: string): RegexRejectionReason | null {
 function readQuantifier(
 	pattern: string,
 	index: number,
-): { length: number; variable: boolean; repeatable: boolean; overflow: boolean } | null {
+): {
+	length: number;
+	variable: boolean;
+	unbounded: boolean;
+	repeatable: boolean;
+	overflow: boolean;
+} | null {
 	const char = pattern[index];
 	if (char === "+" || char === "*") {
-		return { length: 1, variable: true, repeatable: true, overflow: false };
+		return { length: 1, variable: true, unbounded: true, repeatable: true, overflow: false };
 	}
-	if (char === "?") return { length: 1, variable: false, repeatable: false, overflow: false };
+	if (char === "?") {
+		return { length: 1, variable: true, unbounded: false, repeatable: false, overflow: false };
+	}
 	if (char !== "{") return null;
 	const match = BOUNDED_QUANTIFIER.exec(pattern.slice(index));
 	if (!match) return null;
@@ -390,6 +410,7 @@ function readQuantifier(
 		return {
 			length: match[0].length,
 			variable: false,
+			unbounded: false,
 			repeatable: min > 1,
 			overflow: min > REGEX_MAX_FINITE_BOUND,
 		};
@@ -398,6 +419,7 @@ function readQuantifier(
 		return {
 			length: match[0].length,
 			variable: true,
+			unbounded: true,
 			repeatable: true,
 			overflow: min > REGEX_MAX_FINITE_BOUND,
 		};
@@ -405,7 +427,8 @@ function readQuantifier(
 	const max = Number(maxRaw);
 	return {
 		length: match[0].length,
-		variable: max > min && max > 1,
+		variable: max > min,
+		unbounded: false,
 		repeatable: max > 1,
 		overflow: max > REGEX_MAX_FINITE_BOUND,
 	};
