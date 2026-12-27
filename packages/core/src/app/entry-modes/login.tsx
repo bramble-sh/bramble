@@ -116,7 +116,7 @@ function isAdvancedMatch(match: UriMatchType | undefined): boolean {
 }
 
 function isMoreOptionMatch(match: UriMatchType | undefined): boolean {
-	return match === "subdomain" || match === "exact" || match === "startsWith" || match === "regex";
+	return match === "exact" || match === "startsWith" || match === "regex";
 }
 
 function readUrlMatch(
@@ -241,6 +241,11 @@ function WebsiteUrlRow({
 			subtitle: hostLabel ? t`Only ${hostLabel}` : t`Only this host`,
 		},
 		{
+			value: "subdomain",
+			title: t`This domain and its subdomains`,
+			subtitle: hostLabel ? t`${hostLabel} and its subdomains` : t`This domain and subdomains`,
+		},
+		{
 			value: "never",
 			title: t`Never`,
 			subtitle: hostLabel ? t`Not on ${hostLabel}` : t`Not on this site`,
@@ -248,11 +253,6 @@ function WebsiteUrlRow({
 	);
 
 	const moreOptions: MatchOption[] = [
-		{
-			value: "subdomain",
-			title: t`This domain and its subdomains`,
-			subtitle: hostLabel ? t`${hostLabel} and its subdomains` : t`This domain and subdomains`,
-		},
 		{
 			value: "exact",
 			title: t`On this exact address`,

@@ -93,12 +93,16 @@ Supported per-URI strategies (`packages/core/src/vault/uri-match.ts`):
   (and re-checked at match time) to reject empty strings, syntax errors,
   backreferences, patterns over 512 characters, nested quantifiers, repeated
   alternation with repeat count above 1 (optional alternation such as
-  `(www\.|app\.)?` is allowed), more than 10 total quantifiers, more than 2
-  variable quantifiers (including bounded variable repeats like `{0,20}`),
-  adjacent variable quantifiers, and finite bounds above 100. Matching is
-  skipped when the page URL exceeds 2048 characters.
+  `(www\.|app\.)?` is allowed), more than 10 total quantifiers, more than 1
+  unbounded quantifier (`*`, `+`, `{n,}`), more than 4 variable quantifiers
+  (including `?` and bounded variable repeats like `{0,20}`), adjacent variable
+  quantifiers, and finite bounds above 100. Matching is skipped when the page
+  URL exceeds 512 characters.
 - `never`: never matches and vetoes that hostname for the entire login, even if
-  another URI on the same entry would otherwise match it.
+  another URI on the same entry would otherwise match it. If the saved `never`
+  URI specifies an explicit non-default port (such as `nas.local:5000`), the
+  veto applies only when the page's effective port matches (so `nas.local:9000`
+  is not vetoed).
 
 Legacy `subdomainMatch` (`etld1 | exact | subdomain`) is preserved as a
 fallback without migration, and the old entry-level UI selector appears only

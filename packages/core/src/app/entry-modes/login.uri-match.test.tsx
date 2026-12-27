@@ -94,11 +94,14 @@ describe("login URI match UI", () => {
 		selectRadio(/On this host only/i);
 		expect(screen.getByText("Host")).toBeTruthy();
 
-		openMoreOptions();
 		selectRadio(/This domain and its subdomains/i);
 		expect(screen.getByText("Subdomains")).toBeTruthy();
 		expect(urlInput.type).toBe("url");
+		expect(
+			screen.getByRole("button", { name: /More options/i }).getAttribute("aria-expanded"),
+		).toBe("false");
 
+		openMoreOptions();
 		selectRadio(/On this exact address/i);
 		expect(screen.getByText("Exact")).toBeTruthy();
 		expect(urlInput.type).toBe("url");
