@@ -10,6 +10,7 @@ export type CheckId =
 	| "android"
 	| "desktop-amd64"
 	| "desktop-arm64"
+	| "desktop-windows"
 	| "sigsum"
 	| "mailbox"
 	| "relay"
@@ -25,6 +26,7 @@ export const CHECKS: { id: CheckId; workflow: string; job: string; repo?: string
 	{ id: "android", workflow: "verify-releases.yml", job: "Rebuild android" },
 	{ id: "desktop-amd64", workflow: "verify-releases.yml", job: "Rebuild desktop (Linux amd64)" },
 	{ id: "desktop-arm64", workflow: "verify-releases.yml", job: "Rebuild desktop (Linux arm64)" },
+	{ id: "desktop-windows", workflow: "verify-releases.yml", job: "Rebuild desktop (Windows)" },
 	{ id: "sigsum", workflow: "verify-releases.yml", job: "Monitor the Sigsum logs" },
 	{ id: "mailbox", workflow: "server-watch.yml", job: "Check the hosted mailbox" },
 	{ id: "relay", workflow: "server-watch.yml", job: "Check the hosted relay" },
