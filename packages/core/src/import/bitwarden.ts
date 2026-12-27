@@ -343,7 +343,8 @@ export async function parseBitwarden(
 			}
 			const urlMatches = Object.keys(matches).length > 0 ? matches : undefined;
 			const hasNarrowerRule = Object.values(matches).some(
-				(m) => m === "host" || m === "exact" || m === "startsWith" || m === "regex",
+				(m) =>
+					m === "host" || m === "exact" || m === "startsWith" || m === "regex" || m === "never",
 			);
 			imported.push({
 				type: "login",

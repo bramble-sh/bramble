@@ -171,7 +171,7 @@ describe("parseBitwarden", () => {
 			},
 			exact: { urlMatches: { "https://e.com": "exact" }, subdomainMatch: "exact" },
 			regex: { urlMatches: { "^https://r\\.com/": "regex" }, subdomainMatch: "exact" },
-			never: { urlMatches: { "https://n.com": "never" }, subdomainMatch: undefined },
+			never: { urlMatches: { "https://n.com": "never" }, subdomainMatch: "exact" },
 			mixed: {
 				urlMatches: { "https://g.f.com": "host", "https://h.f.com/path": "exact" },
 				subdomainMatch: "exact",
