@@ -41,6 +41,8 @@ pub struct IndexEntry {
     #[serde(default)]
     pub hostnames: Vec<String>,
     #[serde(default)]
+    pub host_rules: Vec<Option<String>>,
+    #[serde(default)]
     pub username: String,
     #[serde(default)]
     pub password: String,
@@ -252,6 +254,43 @@ pub fn spotlight_search(query: String, limit: usize) -> Vec<SpotlightMatch> {
 /// Matching is exact on the indexed hostname. `@core` owns the real policy (registrable
 /// domain, per-entry subdomain modes) and the desktop deliberately does not reimplement it:
 /// a second matcher that disagreed with the first would be worse than a strict one.
+pub fn entry_allows_host(entry: &IndexEntry, page: &str) -> bool {
+    if entry.hostnames.is_empty() {
+        return true;
+    }
+    let page_lower = page.to_ascii_lowercase();
+    for (i, host) in entry.hostnames.iter().enumerate() {
+        let h = host.to_ascii_lowercase();
+        if h.is_empty() {
+            continue;
+        }
+        let rule = entry.host_rules.get(i).and_then(|r| r.as_deref());
+        if rule == Some("never") && page_lower == h {
+            return false;
+        }
+    }
+    for (i, host) in entry.hostnames.iter().enumerate() {
+        let h = host.to_ascii_lowercase();
+        if h.is_empty() {
+            continue;
+        }
+        let rule = entry.host_rules.get(i).and_then(|r| r.as_deref());
+        if matches!(rule, Some("never") | Some("extensionOnly")) {
+            continue;
+        }
+        let mode = rule.or(entry.subdomain_match.as_deref());
+        let matched = match mode {
+            Some("host") | Some("exact") => page_lower == h,
+            Some("subdomain") => page_lower == h || page_lower.ends_with(&format!(".{h}")),
+            _ => page_lower == h || page_lower.ends_with(&format!(".{h}")),
+        };
+        if matched {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn query(hostname: &str) -> Vec<MatchSummary> {
     let needle = hostname.trim().to_ascii_lowercase();
     INDEX
@@ -259,7 +298,7 @@ pub fn query(hostname: &str) -> Vec<MatchSummary> {
         .unwrap()
         .iter()
         .filter(|e| e.kind == "login")
-        .filter(|e| e.hostnames.iter().any(|h| h.to_ascii_lowercase() == needle))
+        .filter(|e| !e.hostnames.is_empty() && entry_allows_host(e, &needle))
         .map(|e| MatchSummary {
             id: e.id.clone(),
             name: e.name.clone(),

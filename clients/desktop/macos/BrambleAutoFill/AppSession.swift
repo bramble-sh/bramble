@@ -19,6 +19,7 @@ struct SessionLogin: Decodable {
 	let name: String
 	let username: String
 	let hostnames: [String]
+	let hostRules: [String?]?
 	let subdomainMatch: String?
 	let hasPassword: Bool
 	let hasTotp: Bool

@@ -85,6 +85,8 @@ struct Login {
     name: String,
     username: String,
     hostnames: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    host_rules: Vec<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     subdomain_match: Option<String>,
     has_password: bool,
@@ -227,6 +229,7 @@ fn answer(request: Request, now: &Snapshot) -> (Reply, Effect) {
                             name: e.name.clone(),
                             username: e.username.clone(),
                             hostnames: e.hostnames.clone(),
+                            host_rules: e.host_rules.clone(),
                             subdomain_match: e.subdomain_match.clone(),
                             has_password: !e.password.is_empty(),
                             has_totp: e.totp.as_deref().is_some_and(|t| !t.is_empty()),
@@ -412,6 +415,7 @@ mod tests {
                 name: "b name".into(),
                 username: "b@example.com".into(),
                 hostnames: vec!["github.com".into()],
+                host_rules: vec![],
                 subdomain_match: Some("exact".into()),
                 has_password: true,
                 has_totp: true,

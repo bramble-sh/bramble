@@ -238,7 +238,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 		let creds = list.logins.filter { codes ? $0.hasTotp : $0.hasPassword }.map {
 			Cred(
 				recordId: $0.id, name: $0.name, username: $0.username, password: "", services: $0.hostnames,
-				totp: nil, subdomainMatch: $0.subdomainMatch)
+				totp: nil, subdomainMatch: $0.subdomainMatch, hostRules: $0.hostRules)
 		}
 		if passkey && matching(creds, hosts).isEmpty { return unlockFirst(pending) }
 		offer(
@@ -262,7 +262,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 					let cred = Cred(
 						recordId: chosen.recordId, name: chosen.name, username: secret.username,
 						password: secret.password, services: chosen.services, totp: secret.totp,
-						subdomainMatch: chosen.subdomainMatch)
+						subdomainMatch: chosen.subdomainMatch, hostRules: chosen.hostRules)
 					if codes { self.fillCode(cred) } else { self.fill(cred) }
 				}
 			}
@@ -495,9 +495,12 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 	private func matching(_ creds: [Cred], _ hosts: [String]) -> [Cred] {
 		let rank = { (c: Cred) in AutofillMatch.hostRank(c.services.map(AutofillMatch.normalizeHost), hosts) }
 		return creds.filter { cred in
-			cred.services.map(AutofillMatch.normalizeHost).contains { saved in
-				hosts.contains { AutofillMatch.hostMatches(saved, $0, cred.subdomainMatch) }
-			}
+			AutofillMatch.matchesHosts(
+				cred.services,
+				hostRules: cred.hostRules,
+				subdomainMatch: cred.subdomainMatch,
+				requested: hosts
+			)
 		}
 		.sorted { rank($0) < rank($1) }
 	}

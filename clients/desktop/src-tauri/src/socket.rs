@@ -315,12 +315,7 @@ pub fn spotlight_request_fill(id: String) -> Result<(), String> {
     }
     // Only where the entry belongs. A login with no hostnames at all is not pinned to anywhere,
     // so it is left to the user's choice rather than refused.
-    if !entry.hostnames.is_empty()
-        && !entry
-            .hostnames
-            .iter()
-            .any(|h| h.eq_ignore_ascii_case(&page) || page.ends_with(&format!(".{h}")))
-    {
+    if !index_store::entry_allows_host(&entry, &page) {
         return Err(format!("that entry is not for {page}"));
     }
     // The code as of now, never the authenticator key: a code is good for one sign-in.
@@ -2506,6 +2501,52 @@ mod tests {
             Err("that entry is not for evil.com".to_string())
         );
         assert_eq!(next_after_marker(&mut a, "m")["sync"], "m");
+        index_store::clear();
+        vault_crypto::lock();
+        handshake::handshake_close(a.session_id);
+    }
+
+    #[test]
+    fn a_login_with_non_host_uris_fails_closed_for_panel_fill() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        unlocked();
+        let entries: Vec<index_store::IndexEntry> = serde_json::from_str(
+            r#"[
+                {"id":"restricted","type":"login","name":"GitHub","hostnames":["github.com"],
+                 "hostRules":["extensionOnly"],
+                 "username":"octocat","password":"hunter2"},
+                {"id":"vetoed","type":"login","name":"Admin","hostnames":["example.com","admin.example.com"],
+                 "hostRules":[null,"never"],
+                 "username":"octocat","password":"hunter2"},
+                {"id":"app-only","type":"login","name":"App Only","hostnames":[],
+                 "hostRules":[],"username":"octocat","password":"hunter2"}
+            ]"#,
+        )
+        .expect("parse index entries");
+        index_store::set(entries);
+
+        let mut a = Linked::open(&dir);
+        a.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
+        await_reported(Some((&a.public_key, "github.com")));
+
+        assert_eq!(
+            spotlight_request_fill("restricted".into()),
+            Err("that entry is not for github.com".to_string())
+        );
+        assert_eq!(next_after_marker(&mut a, "m")["sync"], "m");
+        assert!(index_store::spotlight_search("github.com".into(), 10).iter().any(|m| m.summary.id == "restricted"));
+
+        spotlight_request_fill("app-only".into()).expect("app-only login stays unpinned");
+        assert_eq!(a.recv()["fill"]["password"], "hunter2");
+
+        a.send(serde_json::json!({ "op": "activeTab", "hostname": "admin.example.com" }));
+        await_reported(Some((&a.public_key, "admin.example.com")));
+        assert_eq!(
+            spotlight_request_fill("vetoed".into()),
+            Err("that entry is not for admin.example.com".to_string())
+        );
+
         index_store::clear();
         vault_crypto::lock();
         handshake::handshake_close(a.session_id);
