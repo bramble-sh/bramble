@@ -272,7 +272,12 @@ jobs:
 
       # Only the extension suite here; `sync` has its own job below and `android` needs a
       # physical device.
+      #
+      # The weights are tests per part, set so that every part takes about as long: files differ a
+      # lot in how slow they are. They only move where the parts are cut, so each file still runs once.
       - name: E2E
+        env:
+          PWTEST_SHARD_WEIGHTS: "88:116:129:130"
         run: pnpm run test:e2e --shard=${{ matrix.part }}/4
 
       - name: Upload the report on failure
@@ -341,8 +346,10 @@ jobs:
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
-      # The relay and the mobile dev server are started by playwright.sync.config.ts.
+      # The relay and the mobile dev server are started by playwright.sync.config.ts. Weights as above.
       - name: E2E sync
+        env:
+          PWTEST_SHARD_WEIGHTS: "16:18:19:26"
         run: |
           chmod +x clients/cli/release/bramble
           BRAMBLE_CLI_BIN="$PWD/clients/cli/release/bramble" pnpm run test:e2e:sync --shard=${{ matrix.part }}/4
