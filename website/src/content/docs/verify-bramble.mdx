@@ -39,7 +39,7 @@ keywords:
   - CI
   - transparency
   - status
-updatedDate: 2026-12-01
+updatedDate: 2026-12-26
 ---
 
 Bramble's code is open source, but you don't install the code: you install an app built from it. Two things let you check that the app is what the code says, without having to trust Bramble.
@@ -58,7 +58,7 @@ A release is reproducible when building it again from the same source gives exac
 | Android | Every file in the APK, apart from its signature | Every day |
 | Desktop on Linux | The `.deb` and AppImage byte for byte from 0.20.0; every file in the RPM | Every day, on both Intel and ARM |
 | Desktop on macOS | The app's binaries, apart from Apple's code signature, from 0.20.0 | When you run the check |
-| Desktop on Windows | The installer, apart from its signature, from its first release | When you run the check |
+| Desktop on Windows | The installer, apart from its signature, from its first release | Every day |
 | iPhone | Can't be checked: the App Store re-encrypts every app it delivers | |
 
 The daily checks run in Bramble's public [GitHub Actions](https://github.com/bramble-sh/bramble/actions/workflows/verify-releases.yml), so their results are visible to anyone, and the latest result of each is on the [transparency page](/transparency). Each release page on [GitHub](https://github.com/bramble-sh/bramble/releases) also lists the changes to security-sensitive code since the previous release, or says there were none, and links the tests the release had to pass before it was built.
