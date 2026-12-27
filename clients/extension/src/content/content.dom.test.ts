@@ -3717,3 +3717,43 @@ describe("content: the identity menu, its marks and the chip", () => {
 		);
 	});
 });
+
+describe("content: re-queries on SPA route changes", () => {
+	const LOGIN_A = { id: "a", name: "Route A", secondary: "alice" };
+	const LOGIN_B = { id: "b", name: "Route B", secondary: "bob" };
+	const originalHref = window.location.href;
+
+	afterEach(() => {
+		window.history.replaceState({}, "", originalHref);
+	});
+
+	it("re-queries instead of showing stale logins after location.href changes", () => {
+		showMatches.mockClear();
+		pendingQueryResponses.length = 0;
+		document.body.innerHTML = `<form><input id="u" name="username" /><input id="p" type="password" /></form>`;
+		invalidatePageFields();
+		const user = document.getElementById("u") as HTMLInputElement;
+		window.history.replaceState({}, "", "/login-a");
+		user.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({ logins: [LOGIN_A], trigger: "icon" }),
+		});
+		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([LOGIN_A]);
+
+		showMatches.mockClear();
+		pendingQueryResponses.length = 0;
+		removePicker();
+		window.history.pushState({}, "", "/login-b");
+		dispatchTrustedInteraction("keydown", user, { key: "ArrowDown", altKey: true });
+		expect(pendingQueryResponses).toHaveLength(1);
+		expect(showMatches).not.toHaveBeenCalled();
+
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({ logins: [LOGIN_B], trigger: "icon" }),
+		});
+		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([LOGIN_B]);
+	});
+});

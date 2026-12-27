@@ -625,6 +625,9 @@ describe("per-URI match rules", () => {
 		).toBe("exact");
 		expect(
 			dedupeCapture(index, "example.com", "alice", "p", "443", "https://example.com/user").kind,
+		).toBe("exact");
+		expect(
+			dedupeCapture(index, "example.com", "alice", "new-p", "443", "https://example.com/user").kind,
 		).toBe("save");
 		expect(
 			dedupeCapture(index, "example.com", "alice", "new-p", "443", "https://example.com/admin")
@@ -673,5 +676,110 @@ describe("per-URI match rules", () => {
 				"https://never.example.com/login",
 			).kind,
 		).toBe("exact");
+	});
+
+	it("scopes never veto to the specified port in hostnameMatches and dedupeCapture", () => {
+		const entry = login({
+			id: "nas-never",
+			...loginUriProjection({
+				urls: ["http://nas.local:5000/", "http://nas.local"],
+				urlMatches: { "http://nas.local:5000/": "never" },
+			}),
+			username: "alice",
+			password: "secret",
+		});
+		expect(hostnameMatches(entry, "nas.local", "5000", "http://nas.local:5000/login")).toBe(false);
+		expect(hostnameMatches(entry, "nas.local", "9000", "http://nas.local:9000/login")).toBe(true);
+		expect(hostnameMatches(entry, "nas.local", undefined, "http://nas.local:5000/login")).toBe(
+			false,
+		);
+		expect(hostnameMatches(entry, "nas.local", undefined, "http://nas.local:9000/login")).toBe(
+			true,
+		);
+		expect(hostnameMatches(entry, "nas.local", "5000")).toBe(false);
+		expect(hostnameMatches(entry, "nas.local", "9000")).toBe(true);
+
+		const neverOnly = indexOf(
+			login({
+				id: "nas-never-only",
+				...loginUriProjection({
+					urls: ["http://nas.local:5000/"],
+					urlMatches: { "http://nas.local:5000/": "never" },
+				}),
+				username: "alice",
+				password: "secret",
+			}),
+		);
+		expect(
+			dedupeCapture(neverOnly, "nas.local", "alice", "secret", "5000", "http://nas.local:5000/")
+				.kind,
+		).toBe("exact");
+		expect(
+			dedupeCapture(neverOnly, "nas.local", "alice", "secret", "9000", "http://nas.local:9000/")
+				.kind,
+		).toBe("save");
+		expect(
+			dedupeCapture(neverOnly, "nas.local", "alice", "secret", undefined, "http://nas.local:5000/")
+				.kind,
+		).toBe("exact");
+		expect(dedupeCapture(neverOnly, "nas.local", "alice", "secret", "5000").kind).toBe("exact");
+		expect(dedupeCapture(neverOnly, "nas.local", "alice", "secret", "9000").kind).toBe("save");
+	});
+
+	it("returns exact for matching exact-rule host and port when query string differs", () => {
+		const index = indexOf(
+			login({
+				id: "exact-login",
+				...loginUriProjection({
+					urls: ["https://example.com/login"],
+					urlMatches: { "https://example.com/login": "exact" },
+				}),
+				username: "alice",
+				password: "secret",
+			}),
+			login({
+				id: "exact-ported",
+				...loginUriProjection({
+					urls: ["http://nas.local:5000/login"],
+					urlMatches: { "http://nas.local:5000/login": "exact" },
+				}),
+				username: "admin",
+				password: "secret",
+			}),
+		);
+		expect(
+			dedupeCapture(
+				index,
+				"example.com",
+				"alice",
+				"secret",
+				"443",
+				"https://example.com/login?next=home",
+			).kind,
+		).toBe("exact");
+		expect(
+			dedupeCapture(
+				index,
+				"example.com",
+				"alice",
+				"different",
+				"443",
+				"https://example.com/login?next=home",
+			).kind,
+		).toBe("save");
+		expect(
+			dedupeCapture(
+				index,
+				"nas.local",
+				"admin",
+				"secret",
+				"5000",
+				"http://nas.local:5000/login?next=home",
+			).kind,
+		).toBe("exact");
+		expect(
+			dedupeCapture(index, "nas.local", "admin", "secret", "9000", "http://nas.local:9000/login")
+				.kind,
+		).toBe("save");
 	});
 });

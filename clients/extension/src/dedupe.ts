@@ -64,6 +64,25 @@ export interface HostnameMatchable {
  * Whether a login entry matches a page under its per-URI match rules (when `uris` and `pageUrl`
  * are present) or its legacy hostname/subdomainMatch policy (default eTLD+1).
  */
+function pageEffectivePort(pagePort?: string, pageUrl?: string): string {
+	if (pageUrl) {
+		try {
+			return effectivePort(new URL(pageUrl));
+		} catch {}
+	}
+	return pagePort ?? "";
+}
+
+function uriHostMatches(uriUrl: string, pageHost: string, port: string): boolean {
+	try {
+		const saved = new URL(withScheme(uriUrl));
+		if (saved.hostname.toLowerCase() !== pageHost) return false;
+		return saved.port === "" || saved.port === port;
+	} catch {
+		return false;
+	}
+}
+
 export function hostnameMatches(
 	entry: HostnameMatchable,
 	pageHostname: string,
@@ -73,11 +92,10 @@ export function hostnameMatches(
 	if (entry.uris && entry.uris.length > 0) {
 		const target = pageUrl || syntheticPageUrl(pageHostname, pagePort);
 		const pageHost = pageHostname.toLowerCase();
+		const port = pageEffectivePort(pagePort, pageUrl);
 		for (const uri of entry.uris) {
 			if (uri.match !== "never") continue;
-			try {
-				if (new URL(withScheme(uri.url)).hostname.toLowerCase() === pageHost) return false;
-			} catch {}
+			if (uriHostMatches(uri.url, pageHost, port)) return false;
 		}
 		for (const uri of entry.uris) {
 			if (uri.match !== undefined) {
@@ -158,16 +176,30 @@ export type DedupeOutcome =
 	| { kind: "save"; others?: LoginIndexEntry[] }
 	| { kind: "update"; candidates: LoginIndexEntry[] };
 
-function hasNeverHost(entry: LoginIndexEntry, pageHostname: string): boolean {
+function hasMatchingUriHost(
+	entry: LoginIndexEntry,
+	pageHostname: string,
+	match: UriMatchType,
+	pagePort?: string,
+	pageUrl?: string,
+): boolean {
 	if (!entry.uris) return false;
 	const pageHost = pageHostname.toLowerCase();
+	const port = pageEffectivePort(pagePort, pageUrl);
 	for (const uri of entry.uris) {
-		if (uri.match !== "never") continue;
-		try {
-			if (new URL(withScheme(uri.url)).hostname.toLowerCase() === pageHost) return true;
-		} catch {}
+		if (uri.match !== match) continue;
+		if (uriHostMatches(uri.url, pageHost, port)) return true;
 	}
 	return false;
+}
+
+function hasNeverHost(
+	entry: LoginIndexEntry,
+	pageHostname: string,
+	pagePort?: string,
+	pageUrl?: string,
+): boolean {
+	return hasMatchingUriHost(entry, pageHostname, "never", pagePort, pageUrl);
 }
 
 function isHereForUpdate(entry: LoginIndexEntry, hostname: string, pageUrl?: string): boolean {
@@ -193,15 +225,16 @@ export function dedupeCapture(
 	const candidates: LoginIndexEntry[] = [];
 	for (const entry of index.values()) {
 		if (entry.type !== "login") continue;
+		const identical = sameUsername(entry.username, username) && entry.password === password;
 		if (
-			sameUsername(entry.username, username) &&
-			entry.password === password &&
-			hasNeverHost(entry, hostname)
+			identical &&
+			(hasNeverHost(entry, hostname, port, pageUrl) ||
+				hasMatchingUriHost(entry, hostname, "exact", port, pageUrl))
 		) {
 			return { kind: "exact" };
 		}
 		if (!hostnameMatches(entry, hostname, port, pageUrl)) continue;
-		if (sameUsername(entry.username, username) && entry.password === password) {
+		if (identical) {
 			return { kind: "exact" };
 		}
 		candidates.push(entry);

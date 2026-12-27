@@ -112,6 +112,7 @@ let mutationObserver: MutationObserver | null = null;
 // `null` until the first query response: distinguishes "unknown" from "queried,
 // came back empty" (a locked default would flash "Vault locked" on every load).
 let cachedResult: QueryResult | null = null;
+let cachedHref: string | null = null;
 // The user turned page autofill off (Settings -> General). Learned from a query response, or
 // pushed by the background when the toggle flips. While set, this frame shows no dropdown of any
 // kind - matches, the "Vault locked" row, and the generated-password suggestion alike - and stops
@@ -1602,7 +1603,7 @@ function isQueryResult(v: unknown): v is QueryResult {
  * SECURITY: never fills without an explicit user gesture; secrets are fetched only
  * on AUTOFILL_SELECT, so a password is never injected into the DOM on load.
  */
-function handleResult(result: QueryResult | undefined): void {
+function handleResult(result: QueryResult | undefined, queriedHref: string = location.href): void {
 	// Background forwards `undefined` when offscreen erred; keep the last good
 	// cached result rather than clobbering it.
 	if (!isQueryResult(result)) return;
@@ -1611,6 +1612,7 @@ function handleResult(result: QueryResult | undefined): void {
 		return;
 	}
 	cachedResult = result;
+	cachedHref = queriedHref;
 	refreshOut = false;
 	if (result.launch) launchWatch = true;
 	if (claimLaunch()) return;
@@ -1688,6 +1690,7 @@ function applyAutofillEnabled(enabled: boolean): void {
 	if (!enabled) {
 		endOperations();
 		cachedResult = null;
+		cachedHref = null;
 		reshowField = null;
 		pendingUnlockField = null;
 		removePicker();
@@ -1708,6 +1711,7 @@ function queryAutofill(): void {
 	if (!hasLogin && !hasCard && !hasOtp && !hasIdentity) return;
 
 	const generation = ++queryGeneration;
+	const queriedHref = location.href;
 	void safeRequest<AutofillQueryResponse>({
 		type: "AUTOFILL_QUERY",
 		hasLogin,
@@ -1716,14 +1720,14 @@ function queryAutofill(): void {
 		hasIdentity,
 	}).then((response) => {
 		if (generation !== queryGeneration || !response?.ok) return;
-		handleResult(response.data);
+		handleResult(response.data, queriedHref);
 	});
 }
 
 /** Decides what (if anything) to show when the user focuses or edits `field`, based on the cached result. */
 function showFor(field: HTMLInputElement, opts?: { explicit?: boolean }): void {
 	if (autofillDisabled) return;
-	if (!cachedResult) {
+	if (!cachedResult || cachedHref !== location.href) {
 		// An explicit open (the mark, or a post-unlock re-show) has to survive the round trip:
 		// remember the field so the response can open the panel on it.
 		if (opts?.explicit) reshowField = field;
@@ -1760,7 +1764,7 @@ function openPickerFor(field: HTMLInputElement): void {
 	// A menu opening replaces the pick chip: the user is asking to switch, not to read the last pick.
 	affordance.dismissPick();
 	updateMarkFor(field);
-	if (!cachedResult) {
+	if (!cachedResult || cachedHref !== location.href) {
 		reshowField = field;
 		queryAutofill();
 		return;
@@ -2591,6 +2595,7 @@ function bootstrap(): void {
 		if (e.persisted) {
 			endOperations();
 			cachedResult = null;
+			cachedHref = null;
 			affordance.clear();
 			queryAutofill();
 		}
