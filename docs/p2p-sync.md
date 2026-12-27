@@ -301,10 +301,11 @@ released apps keep syncing, and on every other relay it signs the id. `nostr_sig
 Once older apps have aged out, delete `isHostedRelay` and the second form. A relay's `OK false` is
 written to the sync status log, once per session.
 
-**Multi-relay + QR floor:** the client hits several relays at once and needs only one to
+**Multi-relay:** the client hits several relays at once and needs only one to
 deliver a small message once, which makes a flaky public commons reliable enough for a
 seconds-long handshake (the actual vault transfer is LAN-direct and touches no relay). If no
-relay is reachable, **manual QR pairing** is the always-works fallback with zero infrastructure.
+relay is reachable, devices can't pair or sync: they keep trying until one is. Pairing by QR with no
+relay was planned here and never built.
 
 ## Transport: WebRTC data channel
 
