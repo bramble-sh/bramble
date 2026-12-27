@@ -50,6 +50,70 @@ struct AutofillMatchTests {
 			check(app == ["google.com"], "an app identifier names no host: \(app)")
 		}
 
+		check(
+			AutofillMatch.matchesHosts(
+				["app.example.com", "example.com"],
+				hostRules: ["host", "never"],
+				subdomainMatch: nil,
+				requested: ["app.example.com", "example.com"]),
+			"never on a parent domain does not veto the page host")
+		check(
+			!AutofillMatch.matchesHosts(
+				["example.com", "admin.example.com"],
+				hostRules: ["subdomain", "never"],
+				subdomainMatch: nil,
+				requested: ["admin.example.com", "example.com"]),
+			"never on the page host vetoes a subdomain match")
+		check(
+			!AutofillMatch.matchesHosts(
+				["example.com"],
+				hostRules: ["host"],
+				subdomainMatch: nil,
+				requested: ["app.example.com", "example.com"]),
+			"host rule checks only the page host, not parent domains")
+		check(
+			AutofillMatch.matchesHosts(
+				["example.com"],
+				hostRules: ["host"],
+				subdomainMatch: nil,
+				requested: ["example.com"]),
+			"host rule matches the exact page host")
+		check(
+			!AutofillMatch.matchesHosts(
+				["example.com"],
+				hostRules: nil,
+				subdomainMatch: "exact",
+				requested: ["app.example.com", "example.com"]),
+			"legacy exact mode checks only the page host, not parent domains")
+		check(
+			AutofillMatch.matchesHosts(
+				["example.com"],
+				hostRules: nil,
+				subdomainMatch: "exact",
+				requested: ["example.com"]),
+			"legacy exact mode matches the exact page host")
+		check(
+			AutofillMatch.matchesHosts(
+				["example.com"],
+				hostRules: ["subdomain"],
+				subdomainMatch: "exact",
+				requested: ["app.example.com", "example.com"]),
+			"subdomain rule overrides legacy exact mode")
+		check(
+			!AutofillMatch.matchesHosts(
+				["example.com"],
+				hostRules: ["extensionOnly"],
+				subdomainMatch: nil,
+				requested: ["example.com"]),
+			"extensionOnly rule is skipped")
+		check(
+			AutofillMatch.matchesHosts(
+				["sub.example.com"],
+				hostRules: ["baseDomain"],
+				subdomainMatch: nil,
+				requested: ["app.example.com", "example.com"]),
+			"baseDomain rule still matches via parent domain")
+
 		if failures > 0 {
 			print("\(failures) check(s) failed")
 			exit(1)

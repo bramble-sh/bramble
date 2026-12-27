@@ -249,11 +249,6 @@ pub fn spotlight_search(query: String, limit: usize) -> Vec<SpotlightMatch> {
         .collect()
 }
 
-/// Logins registered against `hostname`, as metadata only.
-///
-/// Matching is exact on the indexed hostname. `@core` owns the real policy (registrable
-/// domain, per-entry subdomain modes) and the desktop deliberately does not reimplement it:
-/// a second matcher that disagreed with the first would be worse than a strict one.
 pub fn entry_allows_host(entry: &IndexEntry, page: &str) -> bool {
     if entry.hostnames.is_empty() {
         return true;
@@ -280,9 +275,8 @@ pub fn entry_allows_host(entry: &IndexEntry, page: &str) -> bool {
         }
         let mode = rule.or(entry.subdomain_match.as_deref());
         let matched = match mode {
-            Some("host") | Some("exact") => page_lower == h,
             Some("subdomain") => page_lower == h || page_lower.ends_with(&format!(".{h}")),
-            _ => page_lower == h || page_lower.ends_with(&format!(".{h}")),
+            _ => page_lower == h,
         };
         if matched {
             return true;
@@ -291,6 +285,11 @@ pub fn entry_allows_host(entry: &IndexEntry, page: &str) -> bool {
     false
 }
 
+/// Logins registered against `hostname`, as metadata only.
+///
+/// Matching is exact on the indexed hostname. `@core` owns the real policy (registrable
+/// domain, per-entry subdomain modes) and the desktop deliberately does not reimplement it:
+/// a second matcher that disagreed with the first would be worse than a strict one.
 pub fn query(hostname: &str) -> Vec<MatchSummary> {
     let needle = hostname.trim().to_ascii_lowercase();
     INDEX
@@ -496,6 +495,54 @@ mod tests {
         assert!(query("evil.example").is_empty());
         // Substrings must not match either, or evil-github.com would harvest github logins.
         assert!(query("hub.com").is_empty());
+    }
+
+    #[test]
+    fn query_is_exact_by_default_and_for_base_domain() {
+        let _g = test_lock();
+        let mut base = login("b", "example.com", "octocat");
+        base.host_rules = vec![Some("baseDomain".into())];
+        set(vec![login("a", "github.com", "octocat"), base]);
+
+        assert_eq!(query("github.com").len(), 1);
+        assert!(query("sub.github.com").is_empty());
+        assert_eq!(query("example.com").len(), 1);
+        assert!(query("sub.example.com").is_empty());
+    }
+
+    #[test]
+    fn query_honors_never_and_extension_only_rules() {
+        let _g = test_lock();
+        let mut vetoed = login("v", "example.com", "octocat");
+        vetoed.hostnames.push("admin.example.com".into());
+        vetoed.host_rules = vec![Some("subdomain".into()), Some("never".into())];
+        let mut ext_only = login("e", "ext.example", "octocat");
+        ext_only.host_rules = vec![Some("extensionOnly".into())];
+        set(vec![vetoed, ext_only]);
+
+        assert!(query("admin.example.com").is_empty());
+        assert_eq!(query("app.example.com").len(), 1);
+        assert!(query("ext.example").is_empty());
+    }
+
+    #[test]
+    fn query_matches_subdomains_only_in_subdomain_mode() {
+        let _g = test_lock();
+        let mut by_rule = login("r", "rule.example", "octocat");
+        by_rule.host_rules = vec![Some("subdomain".into())];
+        let mut by_legacy = login("l", "legacy.example", "octocat");
+        by_legacy.subdomain_match = Some("subdomain".into());
+        let mut overridden = login("o", "host.example", "octocat");
+        overridden.subdomain_match = Some("subdomain".into());
+        overridden.host_rules = vec![Some("host".into())];
+        set(vec![by_rule, by_legacy, overridden]);
+
+        assert_eq!(query("rule.example").len(), 1);
+        assert_eq!(query("app.rule.example").len(), 1);
+        assert_eq!(query("legacy.example").len(), 1);
+        assert_eq!(query("app.legacy.example").len(), 1);
+        assert_eq!(query("host.example").len(), 1);
+        assert!(query("app.host.example").is_empty());
     }
 
     #[test]
