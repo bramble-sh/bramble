@@ -867,7 +867,8 @@ covers three operating systems, so it has more parts than the others:
 3. **macOS** compiles both slices with no secrets and hands over the binaries. Compiling runs every
    crate's build script, so it stays away from the keys; on macOS the signing happens while
    bundling, which is what makes the split possible (`build-macos.ts --compile-only`).
-4. **Windows**, in `sign-windows.yml`, builds the installer and signs it and the files inside it.
+4. **Windows**, in `sign-windows.yml`, builds the installer and signs it and the files inside it, in
+   about 20 minutes.
    Through Azure (the default) there is no approval of its own. Through SignPath it waits for your
    approval in SignPath: the terminal that dispatched the release says so the moment the sign job
    starts, with your signing-requests page, and SignPath emails the link. You have five hours.
