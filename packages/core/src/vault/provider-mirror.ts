@@ -2,7 +2,7 @@
 // logins and passkeys to encrypt under the VEK, and the metadata-only identities the OS lists.
 // One builder so both apps mirror the same thing. See docs/macos-credential-provider.md.
 
-import type { CustomFieldData, IndexEntry } from "../adapters/autofill";
+import type { CustomFieldData, HostMatchRule, IndexEntry } from "../adapters/autofill";
 import type { PasskeyPrfSecrets } from "../adapters/crypto";
 import type { PasskeyCredential } from "../hooks/useVault";
 import { fullName } from "../identity/names";
@@ -17,6 +17,7 @@ export interface ProviderCredential {
 	username: string;
 	password: string;
 	services: string[];
+	hostRules?: (HostMatchRule | null)[];
 	subdomainMatch?: string;
 	totp?: string;
 	/** Its custom fields, for iOS Insert. */
@@ -182,6 +183,7 @@ export function buildProviderMirror(
 				username: e.username,
 				password: e.password,
 				services: e.hostnames,
+				...(e.hostRules ? { hostRules: e.hostRules } : {}),
 				subdomainMatch: e.subdomainMatch,
 				totp: e.totp,
 				...(e.customFields?.length ? { fields: present(custom(e.customFields)) } : {}),
@@ -194,7 +196,13 @@ export function buildProviderMirror(
 		}
 	}
 	const hosts = (c: ProviderCredential) =>
-		c.services.map(normalizeHost).filter((s) => s.length > 0);
+		c.services
+			.filter((_, i) => {
+				const rule = c.hostRules?.[i];
+				return rule !== "never" && rule !== "extensionOnly";
+			})
+			.map(normalizeHost)
+			.filter((s) => s.length > 0);
 	const ranked = (recordId: string) => {
 		const rank = lastUsed.get(recordId);
 		return rank === undefined ? {} : { rank };
