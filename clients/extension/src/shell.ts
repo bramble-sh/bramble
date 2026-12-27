@@ -6,12 +6,12 @@ import type { PendingSignIn } from "@core/backup/config";
 import { MailboxStatusRecordSchema } from "@core/sync/mailbox";
 import { MembersResponseSchema } from "@core/sync/mailbox/protocol";
 import { SHORT_CODE_UNREACHABLE } from "@core/sync/short-code";
-import { loginHosts } from "@core/vault/autofill-index";
 import { UNLOCK_RP_ID } from "@core/vault/reserved-rp";
+import { matchesLogin } from "@core/vault/uri-match";
 import { setWebauthnInterceptionPauser, setWebauthnRpId } from "@core/vault/webauthn-ceremony";
 import { extensionDeviceLabel } from "./browser-name";
 import { reconcileDefaultPasswordManager, setDefaultPasswordManager } from "./browser-saving";
-import { effectivePort, hostnameMatches } from "./dedupe";
+import { registrableDomain } from "./dedupe";
 import { pageBehind } from "./normal-window";
 import { api } from "./platform-api";
 import { isExtensionSender } from "./sender";
@@ -26,12 +26,22 @@ import { finishView } from "./view-port";
 
 const DETACHED_FLAG = "detached";
 
-/** A tab's http(s) origin, or null for extension pages, about:blank, files, and unparseable urls. */
-function webOrigin(tab: chrome.tabs.Tab | undefined): string | null {
+function webUrl(tab: chrome.tabs.Tab | undefined): string | null {
 	if (!tab?.url) return null;
 	try {
 		const url = new URL(tab.url);
-		return url.protocol === "http:" || url.protocol === "https:" ? url.origin : null;
+		return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+	} catch {
+		return null;
+	}
+}
+
+async function currentTabUrl(): Promise<string | null> {
+	try {
+		// Toolbar popup: the page we're acting on is our own window's active tab.
+		const [own] = await api.tabs.query({ active: true, currentWindow: true });
+		// Detached pop-out: its own window holds only this page, so the page is the one behind it.
+		return webUrl(own) ?? webUrl(await pageBehind());
 	} catch {
 		return null;
 	}
@@ -147,29 +157,13 @@ export const extensionShell: ShellAdapter = {
 		return true;
 	},
 	async getCurrentTabOrigin() {
-		try {
-			// Toolbar popup: the page we're acting on is our own window's active tab.
-			const [own] = await api.tabs.query({ active: true, currentWindow: true });
-			// Detached pop-out: its own window holds only this page, so the page is the one behind it.
-			return webOrigin(own) ?? webOrigin(await pageBehind());
-		} catch {
-			return null;
-		}
+		const url = await currentTabUrl();
+		return url ? new URL(url).origin : null;
 	},
 	async matchCurrentTab(logins) {
-		const origin = await this.getCurrentTabOrigin();
-		if (!origin) return [];
-		const page = new URL(origin);
-		const port = effectivePort(page);
-		return logins
-			.filter((l) =>
-				hostnameMatches(
-					{ ...loginHosts(l.urls), subdomainMatch: l.subdomainMatch },
-					page.hostname,
-					port,
-				),
-			)
-			.map((l) => l.id);
+		const pageUrl = await currentTabUrl();
+		if (!pageUrl) return [];
+		return logins.filter((l) => matchesLogin(l, pageUrl, { registrableDomain })).map((l) => l.id);
 	},
 	async popOut(handoff?: PopOutHandoff) {
 		// Background SW owns window creation (so the content script can request it

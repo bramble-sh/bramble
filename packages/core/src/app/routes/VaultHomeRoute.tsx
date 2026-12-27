@@ -121,7 +121,12 @@ export function VaultHomeRoute({ currentId }: { currentId?: string } = {}) {
 		const logins = entries
 			.filter(isLogin)
 			.filter((e) => e.archivedAt === undefined)
-			.map((e) => ({ id: e.id, urls: e.urls, subdomainMatch: e.subdomainMatch }));
+			.map((e) => ({
+				id: e.id,
+				urls: e.urls,
+				urlMatches: e.urlMatches,
+				subdomainMatch: e.subdomainMatch,
+			}));
 		if (logins.length === 0) {
 			setMatchedIds((prev) => (prev.size === 0 ? prev : new Set()));
 			return;

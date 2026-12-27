@@ -1,3 +1,4 @@
+import type { ShellAdapter } from "@core/adapters/shell";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {
@@ -20,10 +21,25 @@ async function shellOnTab(url: string) {
 
 describe("matchCurrentTab (the vault list's matches for this site)", () => {
 	const LOGINS = [
-		{ id: "dsm", urls: ["http://nas.local:5000"], subdomainMatch: "exact" as const },
-		{ id: "portainer", urls: ["http://nas.local:9000"], subdomainMatch: "exact" as const },
-		{ id: "any-port", urls: ["https://nas.local"], subdomainMatch: "exact" as const },
-		{ id: "default", urls: ["http://nas.local:9000"] },
+		{
+			id: "dsm",
+			urls: ["http://nas.local:5000"],
+			urlMatches: undefined,
+			subdomainMatch: "exact" as const,
+		},
+		{
+			id: "portainer",
+			urls: ["http://nas.local:9000"],
+			urlMatches: undefined,
+			subdomainMatch: "exact" as const,
+		},
+		{
+			id: "any-port",
+			urls: ["https://nas.local"],
+			urlMatches: undefined,
+			subdomainMatch: "exact" as const,
+		},
+		{ id: "default", urls: ["http://nas.local:9000"], urlMatches: undefined },
 	];
 
 	it("floats only the exact logins saved for the tab's port", async () => {
@@ -34,6 +50,34 @@ describe("matchCurrentTab (the vault list's matches for this site)", () => {
 	it("reads a tab with no port as its scheme's default", async () => {
 		const shell = await shellOnTab("http://nas.local/");
 		expect(await shell.matchCurrentTab(LOGINS)).toEqual(["any-port", "default"]);
+	});
+
+	it("matches per-URI rules against the full tab URL while keeping getCurrentTabOrigin as origin", async () => {
+		const shell = await shellOnTab("https://example.com/app/login?next=home");
+		expect(await shell.getCurrentTabOrigin()).toBe("https://example.com");
+		const entries: Parameters<ShellAdapter["matchCurrentTab"]>[0] = [
+			{
+				id: "exact-hit",
+				urls: ["https://example.com/app/login?next=home"],
+				urlMatches: { "https://example.com/app/login?next=home": "exact" },
+			},
+			{
+				id: "exact-miss",
+				urls: ["https://example.com/app/login"],
+				urlMatches: { "https://example.com/app/login": "exact" },
+			},
+			{
+				id: "prefix-hit",
+				urls: ["https://example.com/app/"],
+				urlMatches: { "https://example.com/app/": "startsWith" },
+			},
+			{
+				id: "never",
+				urls: ["https://example.com/app/login?next=home"],
+				urlMatches: { "https://example.com/app/login?next=home": "never" },
+			},
+		];
+		expect(await shell.matchCurrentTab(entries)).toEqual(["exact-hit", "prefix-hit"]);
 	});
 });
 
