@@ -144,3 +144,22 @@ describe("an identity", () => {
 		}
 	});
 });
+
+describe("withField urlMatches", () => {
+	it("transfers urlMatches when replacing url and prunes when replacing urls", () => {
+		const ruled = {
+			...login,
+			urls: ["https://a.example", "https://b.example"],
+			urlMatches: { "https://a.example": "host" as const, "https://b.example": "exact" as const },
+		} as Entry;
+		const replacedOne = withField(ruled, "url", "https://c.example");
+		expect(replacedOne.type === "login" && replacedOne.urlMatches).toEqual({
+			"https://c.example": "host",
+			"https://b.example": "exact",
+		});
+		const replacedAll = withField(ruled, "urls", "https://b.example,https://d.example");
+		expect(replacedAll.type === "login" && replacedAll.urlMatches).toEqual({
+			"https://b.example": "exact",
+		});
+	});
+});
