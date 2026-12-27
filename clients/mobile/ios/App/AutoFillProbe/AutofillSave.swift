@@ -14,6 +14,11 @@ protocol SaveCandidate {
 	var password: String { get }
 	var services: [String] { get }
 	var subdomainMatch: String? { get }
+	var hostRules: [String?]? { get }
+}
+
+extension SaveCandidate {
+	var hostRules: [String?]? { nil }
 }
 
 enum SaveEvent {
@@ -41,7 +46,12 @@ enum AutofillSave {
 		let here = logins.enumerated()
 			.compactMap { item -> (rank: Int, index: Int, login: C)? in
 				let services = item.element.services.map(AutofillMatch.normalizeHost).filter { !$0.isEmpty }
-				let fits = services.contains { s in hosts.contains { AutofillMatch.hostMatches(s, $0, item.element.subdomainMatch) } }
+				let fits = AutofillMatch.matchesHosts(
+					item.element.services,
+					hostRules: item.element.hostRules,
+					subdomainMatch: item.element.subdomainMatch,
+					requested: hosts
+				)
 				return fits ? (AutofillMatch.hostRank(services, hosts), item.offset, item.element) : nil
 			}
 			.sorted { ($0.rank, $0.index) < ($1.rank, $1.index) }

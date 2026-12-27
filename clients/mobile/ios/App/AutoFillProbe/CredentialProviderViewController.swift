@@ -1827,7 +1827,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 				name: base?.name ?? (login.name.isEmpty ? login.username : login.name),
 				username: base?.username ?? login.username, password: login.password,
 				services: base?.services ?? (login.url.isEmpty ? [] : [login.url]), totp: base?.totp,
-				subdomainMatch: base?.subdomainMatch, fields: base?.fields)
+				subdomainMatch: base?.subdomainMatch, hostRules: base?.hostRules, fields: base?.fields)
 		}
 	}
 
@@ -2160,11 +2160,12 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 	// host or is a subdomain either way (login.github.com ~ github.com), unless the login
 	// narrows that (hostMatches).
 	private func matchesRequested(_ c: Cred) -> Bool {
-		guard !pendingHosts.isEmpty else { return false }
-		let services = c.services.map { AutofillMatch.normalizeHost($0) }.filter { !$0.isEmpty }
-		return services.contains { s in
-			pendingHosts.contains { w in AutofillMatch.hostMatches(s, w, c.subdomainMatch) }
-		}
+		AutofillMatch.matchesHosts(
+			c.services,
+			hostRules: c.hostRules,
+			subdomainMatch: c.subdomainMatch,
+			requested: pendingHosts
+		)
 	}
 
 	// The page's own host first, then the nearest; ties keep vault order.

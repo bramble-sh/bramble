@@ -33,10 +33,31 @@ enum AutofillMatch {
 	// VaultReader.hostMatches.
 	static func hostMatches(_ saved: String, _ page: String, _ mode: String?) -> Bool {
 		switch mode {
-		case "exact": return saved == page
+		case "exact", "host": return saved == page
 		case "subdomain": return saved == page || page.hasSuffix("." + saved)
 		default: return saved == page || saved.hasSuffix("." + page) || page.hasSuffix("." + saved)
 		}
+	}
+
+	static func matchesHosts(
+		_ services: [String],
+		hostRules: [String?]?,
+		subdomainMatch: String?,
+		requested: [String]
+	) -> Bool {
+		guard !requested.isEmpty else { return false }
+		let normalized = services.map(normalizeHost)
+		for (i, saved) in normalized.enumerated() where !saved.isEmpty {
+			let rule = (hostRules != nil && i < hostRules!.count) ? hostRules![i] : nil
+			if rule == "never" && requested.contains(saved) { return false }
+		}
+		for (i, saved) in normalized.enumerated() where !saved.isEmpty {
+			let rule = (hostRules != nil && i < hostRules!.count) ? hostRules![i] : nil
+			if rule == "never" || rule == "extensionOnly" { continue }
+			let mode = rule == "baseDomain" ? nil : (rule ?? subdomainMatch)
+			if requested.contains(where: { hostMatches(saved, $0, mode) }) { return true }
+		}
+		return false
 	}
 
 	// How closely hosts fit the requested ones, lower first, for ordering the list (#183): the

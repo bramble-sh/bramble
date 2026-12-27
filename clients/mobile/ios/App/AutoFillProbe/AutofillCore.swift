@@ -18,6 +18,7 @@ struct Cred: Identifiable, Decodable {
 	let totp: String?
 	/// "exact" or "subdomain" narrows which pages the login matches; absent is the default.
 	let subdomainMatch: String?
+	var hostRules: [String?]? = nil
 	/// The login's custom fields, for Insert (iOS). Absent from older bundles.
 	var fields: [ItemField]? = nil
 }
