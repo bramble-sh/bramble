@@ -31,9 +31,11 @@ changed.
 | 6 | Exact path | a website with `urlMatches` set to `exact` |
 
 Each login with any non-default rule (supported or not) also gets `subdomainMatch: "exact"` as a
-fallback for older Bramble clients that ignore `urlMatches`. Unsupported modes such as Pattern
-(mode 4) or unknown numeric values are kept as written and counted in a warning. A website only
-`urls` lists is kept too, so an older export loses nothing.
+fallback for older Bramble clients that ignore `urlMatches`, and any default URLs on that login
+explicitly receive `baseDomain` so they keep matching subdomains on current clients. Unsupported
+modes such as Pattern (mode 4) or unknown numeric values are kept as written and counted in a
+warning. Imported regular expressions rejected by `validateRegex` are kept as written and counted
+in a warning. A website only `urls` lists is kept too, so an older export loses nothing.
 
 ## Identities
 

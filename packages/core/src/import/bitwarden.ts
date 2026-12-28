@@ -3,7 +3,7 @@ import { bytesToBase64, hexToBytes } from "../util/bytes";
 import { cardBrand } from "../util/card";
 import { deriveKeyType } from "../util/ssh";
 import { normalizeTags } from "../vault/tags";
-import type { UriMatchType } from "../vault/uri-match";
+import { type UriMatchType, validateRegex } from "../vault/uri-match";
 import { z } from "../zod";
 import { type IdentityFieldMap, toIdentity } from "./identity";
 import {
@@ -299,6 +299,7 @@ export async function parseBitwarden(
 	const warnings: string[] = [];
 	const importedAt = Date.now();
 	const tally: ConversionTally = { converted: 0, failed: 0 };
+	let refusedRegexUrls = 0;
 
 	// Bitwarden's two organisational axes, both by id. A name we can't resolve is dropped
 	// rather than tagged with a raw UUID, which would be noise the user can't act on.
@@ -335,17 +336,26 @@ export async function parseBitwarden(
 			);
 			const urls: string[] = [];
 			const matches: Record<string, UriMatchType> = {};
+			const defaultUrls: string[] = [];
 			for (const u of login.uris ?? []) {
 				if (typeof u.uri !== "string" || u.uri.length === 0) continue;
 				urls.push(u.uri);
 				const mapped = bitwardenUriMatch(u.match);
-				if (mapped !== undefined) matches[u.uri] = mapped;
+				if (mapped !== undefined) {
+					matches[u.uri] = mapped;
+					if (mapped === "regex" && validateRegex(u.uri) !== null) refusedRegexUrls++;
+				} else {
+					defaultUrls.push(u.uri);
+				}
 			}
-			const urlMatches = Object.keys(matches).length > 0 ? matches : undefined;
 			const hasNarrowerRule = Object.values(matches).some(
 				(m) =>
 					m === "host" || m === "exact" || m === "startsWith" || m === "regex" || m === "never",
 			);
+			if (hasNarrowerRule) {
+				for (const url of defaultUrls) matches[url] = "baseDomain";
+			}
+			const urlMatches = Object.keys(matches).length > 0 ? matches : undefined;
 			imported.push({
 				type: "login",
 				name,
@@ -424,6 +434,11 @@ export async function parseBitwarden(
 		}
 	}
 
+	if (refusedRegexUrls > 0) {
+		warnings.push(
+			`${refusedRegexUrls} website(s) had a regular expression Bramble can't evaluate safely, so they won't autofill until edited.`,
+		);
+	}
 	const systemic = systemicFailureWarning(tally, "export");
 	if (systemic) warnings.push(systemic);
 

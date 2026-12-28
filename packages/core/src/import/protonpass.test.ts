@@ -507,6 +507,7 @@ describe("parseProtonPass websites", () => {
 				"https://path.example.com/a/b",
 			],
 			urlMatches: {
+				"https://default.example.com/": "baseDomain",
 				"https://host.example.com/login": "host",
 				"https://never.example.com/": "never",
 				"https://starts.example.com/app": "startsWith",
@@ -551,10 +552,66 @@ describe("parseProtonPass websites", () => {
 		);
 		expect(res.imported[0]).toMatchObject({
 			urls: ["https://site.example.com/", "https://app.site.example.com/"],
-			urlMatches: { "https://app.site.example.com/": "host" },
+			urlMatches: {
+				"https://site.example.com/": "baseDomain",
+				"https://app.site.example.com/": "host",
+			},
 			subdomainMatch: "exact",
 		});
 		expect(res.warnings).toEqual([]);
+	});
+
+	it("preserves baseDomain on default URLs with never and warns on refused regexes", async () => {
+		const res = await parseProtonPass(
+			ppx({
+				vaults: {
+					v1: {
+						items: [
+							{
+								state: 1,
+								data: {
+									type: "login",
+									metadata: { name: "Default and Never" },
+									content: {
+										autofillUrls: [
+											{ url: "https://site.example/", mode: 0 },
+											{ url: "https://admin.site.example/", mode: 2 },
+										],
+										urls: ["https://site.example/"],
+									},
+								},
+							},
+							{
+								state: 1,
+								data: {
+									type: "login",
+									metadata: { name: "Bad Regex" },
+									content: {
+										autofillUrls: [{ url: "\\w*1\\w{0,100}1\\w{0,100}!", mode: 5 }],
+										urls: [],
+									},
+								},
+							},
+						],
+					},
+				},
+			}),
+			testParserContext,
+		);
+		expect(res.imported[0]).toMatchObject({
+			urlMatches: {
+				"https://site.example/": "baseDomain",
+				"https://admin.site.example/": "never",
+			},
+			subdomainMatch: "exact",
+		});
+		expect(res.imported[1]).toMatchObject({
+			urlMatches: { "\\w*1\\w{0,100}1\\w{0,100}!": "regex" },
+			subdomainMatch: "exact",
+		});
+		expect(res.warnings).toEqual([
+			"1 website(s) had a regular expression Bramble can't evaluate safely, so they won't autofill until edited.",
+		]);
 	});
 
 	it("leaves matching alone on the default rule, and keeps a website only urls lists", async () => {

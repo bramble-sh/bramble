@@ -173,10 +173,58 @@ describe("parseBitwarden", () => {
 			regex: { urlMatches: { "^https://r\\.com/": "regex" }, subdomainMatch: "exact" },
 			never: { urlMatches: { "https://n.com": "never" }, subdomainMatch: "exact" },
 			mixed: {
-				urlMatches: { "https://g.f.com": "host", "https://h.f.com/path": "exact" },
+				urlMatches: {
+					"https://f.com": "baseDomain",
+					"https://g.f.com": "host",
+					"https://h.f.com/path": "exact",
+				},
 				subdomainMatch: "exact",
 			},
 		});
+		expect(res.warnings).toEqual([]);
+	});
+
+	it("preserves baseDomain on default URLs when paired with never and warns on refused regexes", async () => {
+		const { context } = importContext();
+		const res = await parseBitwarden(
+			json({
+				items: [
+					{
+						type: 1,
+						name: "default-and-never",
+						login: {
+							uris: [
+								{ uri: "https://site.example", match: 0 },
+								{ uri: "https://admin.site.example", match: 5 },
+							],
+						},
+					},
+					{
+						type: 1,
+						name: "bad-regex",
+						login: {
+							uris: [{ uri: "\\w*1\\w{0,100}1\\w{0,100}!", match: 4 }],
+						},
+					},
+				],
+			}),
+			context,
+		);
+		expect(res.imported[0]).toMatchObject({
+			urlMatches: {
+				"https://site.example": "baseDomain",
+				"https://admin.site.example": "never",
+			},
+			subdomainMatch: "exact",
+		});
+		expect(res.imported[1]).toMatchObject({
+			urls: ["\\w*1\\w{0,100}1\\w{0,100}!"],
+			urlMatches: { "\\w*1\\w{0,100}1\\w{0,100}!": "regex" },
+			subdomainMatch: "exact",
+		});
+		expect(res.warnings).toEqual([
+			"1 website(s) had a regular expression Bramble can't evaluate safely, so they won't autofill until edited.",
+		]);
 	});
 
 	it("keeps a ported URI's explicit urlMatches without pinning legacy subdomainMatch (#131)", async () => {
@@ -222,6 +270,10 @@ describe("parseBitwarden", () => {
 		expect(appAndPort).toMatchObject({
 			hostnames: ["nas.local"],
 			ports: ["9000"],
+			uris: [
+				{ url: "http://nas.local:9000", match: "baseDomain" },
+				{ url: "androidapp://com.example.nas", match: "never" },
+			],
 			subdomainMatch: "exact",
 		});
 	});

@@ -2,7 +2,7 @@ import type { EntryData } from "../hooks/useVault";
 import { cardBrand } from "../util/card";
 import { mimeFor } from "../vault/mime";
 import { normalizeTags } from "../vault/tags";
-import type { UriMatchType } from "../vault/uri-match";
+import { type UriMatchType, validateRegex } from "../vault/uri-match";
 import { z } from "../zod";
 import { type IdentityFieldMap, toIdentity } from "./identity";
 import { type ConversionTally, systemicFailureWarning } from "./passkey-fields";
@@ -91,12 +91,15 @@ function loginUrls(content: PpContent): {
 	urlMatches?: Record<string, UriMatchType>;
 	narrower: boolean;
 	ruled: number;
+	refusedRegex: number;
 } {
 	const urls: string[] = [];
 	const matches: Record<string, UriMatchType> = {};
+	const defaultUrls: string[] = [];
 	const seen = new Set<string>();
 	let narrower = false;
 	let ruled = 0;
+	let refusedRegex = 0;
 	for (const raw of content.autofillUrls ?? []) {
 		const parsed = autofillUrlSchema.safeParse(raw);
 		if (!parsed.success || !parsed.data.url) continue;
@@ -107,21 +110,28 @@ function loginUrls(content: PpContent): {
 			const mapped = protonUriMatch(mode);
 			if (mapped !== undefined) {
 				matches[url] = mapped;
+				if (mapped === "regex" && validateRegex(url) !== null) refusedRegex++;
 				narrower = true;
 			} else {
 				ruled++;
 				narrower = true;
 			}
+		} else {
+			defaultUrls.push(url);
 		}
 	}
 	for (const url of content.urls ?? []) {
 		if (url && !seen.has(url)) {
 			seen.add(url);
 			urls.push(url);
+			defaultUrls.push(url);
 		}
 	}
+	if (narrower) {
+		for (const url of defaultUrls) matches[url] = "baseDomain";
+	}
 	const urlMatches = Object.keys(matches).length > 0 ? matches : undefined;
-	return { urls, urlMatches, narrower, ruled };
+	return { urls, urlMatches, narrower, ruled, refusedRegex };
 }
 
 /** Proton's getHashCode: the Java string hash, as a 32-bit int. */
@@ -301,6 +311,7 @@ export async function parseProtonPass(
 	const attachments: ImportAttachment[] = [];
 	let missingFiles = 0;
 	let ruledUrls = 0;
+	let refusedRegexUrls = 0;
 
 	const vaults: SourceVault[] = [];
 	for (const vault of Object.values(parsed.vaults)) {
@@ -341,8 +352,9 @@ export async function parseProtonPass(
 					const email = content.itemEmail;
 					const emailField: RawField[] =
 						email && email !== username ? [{ key: "email", value: email }] : [];
-					const { urls, urlMatches, narrower, ruled } = loginUrls(content);
+					const { urls, urlMatches, narrower, ruled, refusedRegex } = loginUrls(content);
 					ruledUrls += ruled;
+					refusedRegexUrls += refusedRegex;
 					entry = {
 						type: "login",
 						name,
@@ -428,6 +440,11 @@ export async function parseProtonPass(
 	if (ruledUrls > 0) {
 		warnings.push(
 			`${ruledUrls} website(s) had a Proton autofill rule Bramble doesn't have, so their logins now match the exact site only.`,
+		);
+	}
+	if (refusedRegexUrls > 0) {
+		warnings.push(
+			`${refusedRegexUrls} website(s) had a regular expression Bramble can't evaluate safely, so they won't autofill until edited.`,
 		);
 	}
 	if (missingFiles > 0) warnings.push(missingFilesWarning(missingFiles));
