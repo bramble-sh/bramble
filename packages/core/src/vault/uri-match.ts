@@ -30,8 +30,8 @@ export const REGEX_PAGE_URL_MAX_LENGTH = 512;
 export const REGEX_PATTERN_MAX_LENGTH = 512;
 
 const REGEX_MAX_QUANTIFIERS = 10;
-const REGEX_MAX_VARIABLE_QUANTIFIERS = 4;
-const REGEX_MAX_UNBOUNDED_QUANTIFIERS = 1;
+const REGEX_MAX_RANGE_QUANTIFIERS = 1;
+const REGEX_MAX_OPTIONAL_QUANTIFIERS = 4;
 const REGEX_MAX_FINITE_BOUND = 100;
 
 export interface UriMatchOptions {
@@ -307,8 +307,8 @@ function unsafeRepeatReason(pattern: string): RegexRejectionReason | null {
 	let closed: GroupBody | null = null;
 	let afterQuantifier = false;
 	let totalQuantifiers = 0;
-	let variableQuantifiers = 0;
-	let unboundedQuantifiers = 0;
+	let rangeQuantifiers = 0;
+	let optionalQuantifiers = 0;
 	let atomsSinceVariable = Number.POSITIVE_INFINITY;
 	for (let index = 0; index < pattern.length; index++) {
 		const char = pattern[index];
@@ -360,13 +360,15 @@ function unsafeRepeatReason(pattern: string): RegexRejectionReason | null {
 				if (quantifier.overflow) return "nested-quantifier";
 				totalQuantifiers++;
 				if (totalQuantifiers > REGEX_MAX_QUANTIFIERS) return "nested-quantifier";
-				if (quantifier.unbounded) {
-					unboundedQuantifiers++;
-					if (unboundedQuantifiers > REGEX_MAX_UNBOUNDED_QUANTIFIERS) return "nested-quantifier";
+				if (quantifier.range) {
+					rangeQuantifiers++;
+					if (rangeQuantifiers > REGEX_MAX_RANGE_QUANTIFIERS) return "nested-quantifier";
 				}
-				if (quantifier.variable) {
-					variableQuantifiers++;
-					if (variableQuantifiers > REGEX_MAX_VARIABLE_QUANTIFIERS) return "nested-quantifier";
+				if (quantifier.optional) {
+					optionalQuantifiers++;
+					if (optionalQuantifiers > REGEX_MAX_OPTIONAL_QUANTIFIERS) return "nested-quantifier";
+				}
+				if (quantifier.range || quantifier.optional) {
 					if (atomsSinceVariable === 1) return "nested-quantifier";
 					atomsSinceVariable = 0;
 				}
@@ -389,17 +391,17 @@ function readQuantifier(
 	index: number,
 ): {
 	length: number;
-	variable: boolean;
-	unbounded: boolean;
+	range: boolean;
+	optional: boolean;
 	repeatable: boolean;
 	overflow: boolean;
 } | null {
 	const char = pattern[index];
 	if (char === "+" || char === "*") {
-		return { length: 1, variable: true, unbounded: true, repeatable: true, overflow: false };
+		return { length: 1, range: true, optional: false, repeatable: true, overflow: false };
 	}
 	if (char === "?") {
-		return { length: 1, variable: true, unbounded: false, repeatable: false, overflow: false };
+		return { length: 1, range: false, optional: true, repeatable: false, overflow: false };
 	}
 	if (char !== "{") return null;
 	const match = BOUNDED_QUANTIFIER.exec(pattern.slice(index));
@@ -409,8 +411,8 @@ function readQuantifier(
 	if (maxRaw === undefined) {
 		return {
 			length: match[0].length,
-			variable: false,
-			unbounded: false,
+			range: false,
+			optional: false,
 			repeatable: min > 1,
 			overflow: min > REGEX_MAX_FINITE_BOUND,
 		};
@@ -418,8 +420,8 @@ function readQuantifier(
 	if (maxRaw === "") {
 		return {
 			length: match[0].length,
-			variable: true,
-			unbounded: true,
+			range: true,
+			optional: false,
 			repeatable: true,
 			overflow: min > REGEX_MAX_FINITE_BOUND,
 		};
@@ -427,8 +429,8 @@ function readQuantifier(
 	const max = Number(maxRaw);
 	return {
 		length: match[0].length,
-		variable: max > min,
-		unbounded: false,
+		range: max > min,
+		optional: false,
 		repeatable: max > 1,
 		overflow: max > REGEX_MAX_FINITE_BOUND,
 	};

@@ -94,10 +94,10 @@ Supported per-URI strategies (`packages/core/src/vault/uri-match.ts`):
   backreferences, patterns over 512 characters, nested quantifiers, repeated
   alternation with repeat count above 1 (optional alternation such as
   `(www\.|app\.)?` is allowed), more than 10 total quantifiers, more than 1
-  unbounded quantifier (`*`, `+`, `{n,}`), more than 4 variable quantifiers
-  (including `?` and bounded variable repeats like `{0,20}`), adjacent variable
-  quantifiers, and finite bounds above 100. Matching is skipped when the page
-  URL exceeds 512 characters.
+  range quantifier (`*`, `+`, `{n,}`, or `{m,n}` where `n > m`), more than 4
+  optional quantifiers (`?`), adjacent range or optional quantifiers, and
+  finite bounds above 100. Matching is skipped when the page URL exceeds 512
+  characters.
 - `never`: never matches and vetoes that hostname for the entire login, even if
   another URI on the same entry would otherwise match it. If the saved `never`
   URI specifies an explicit non-default port (such as `nas.local:5000`), the
@@ -130,8 +130,10 @@ other; `URL` alone takes `nas.local` for the scheme and finds no host at all.
 Bitwarden import preserves per-URI `uris[].match` values in `urlMatches`
 instead of collapsing them into entry-level `subdomainMatch`, and also sets
 legacy `subdomainMatch: "exact"` whenever a URI carries a narrower rule
-(`host`, `exact`, `startsWith`, or `regex`) so older clients that ignore
-`urlMatches` do not widen matching. When any import finds a single website URL
+(`host`, `exact`, `startsWith`, `regex`, or `never`) so older clients that
+ignore `urlMatches` do not widen matching, while explicitly marking default
+URLs on that login as `baseDomain`. Imported regexes rejected by `validateRegex`
+are kept and counted in a warning. When any import finds a single website URL
 naming a port with no explicit match rule (either `urlMatches` or
 `subdomainMatch`), `pinPortedLogin` in `autofill-index.ts` still pins legacy
 `subdomainMatch: "exact"` (issue #145). Bitwarden's global "Default URI match

@@ -467,10 +467,9 @@ describe("validateRegex", () => {
 	it("accepts a plain pattern", () => {
 		expect(validateRegex("^https://example\\.com/")).toBeNull();
 		expect(validateRegex("https?://(www\\.)?example\\.com")).toBeNull();
-		expect(validateRegex("[a-z]+\\.[a-z]{2,4}")).toBeNull();
 		expect(validateRegex("^https://[a-z0-9-]+\\.example\\.com/(login|auth)")).toBeNull();
-		expect(validateRegex("^https://[a-z0-9-]+\\.example\\.com/[a-z]{1,20}$")).toBeNull();
 		expect(validateRegex("^https?://(www\\.|app\\.)?example\\.com/[\\w-]+$")).toBeNull();
+		expect(validateRegex("^https?://(www\\.)?example\\.com/a?/b?/[\\w-]+$")).toBeNull();
 		expect(validateRegex("^https?://example\\.com/login/?$")).toBeNull();
 	});
 
@@ -563,6 +562,10 @@ describe("validateRegex", () => {
 	it.each([
 		"a?".repeat(35) + "a".repeat(35),
 		"\\w*1\\w*1?1?1?1?1?1?1?1?!",
+		"\\w*1\\w{0,100}1\\w{0,100}!",
+		"a{0,10}b{0,10}!",
+		"[a-z]+\\.[a-z]{2,4}",
+		"^https://[a-z0-9-]+\\.example\\.com/[a-z]{1,20}$",
 		"a?b?c?d?e?",
 		"a?aa?aa?aa?aa?",
 		"a{0,1}aa{0,1}aa{0,1}aa{0,1}aa{0,1}a",
@@ -572,7 +575,7 @@ describe("validateRegex", () => {
 		".*.*b$",
 		"a+a+b$",
 		"a{1,}b{1,}c{1,}d$",
-		"[a-z]{0,20}".repeat(5) + "!",
+		`${"[a-z]{0,20}".repeat(5)}!`,
 		"a{101}",
 	])("rejects ReDoS quantifier bypass %s", (pattern) => {
 		expect(validateRegex(pattern)).toBe("nested-quantifier");
