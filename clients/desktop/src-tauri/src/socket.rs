@@ -2553,6 +2553,48 @@ mod tests {
     }
 
     #[test]
+    fn panel_fill_allows_default_login_on_subdomain_and_blocks_host_rule() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        unlocked();
+        index_store::set(vec![
+            index_store::IndexEntry {
+                id: "gh-default".into(),
+                kind: "login".into(),
+                name: "GitHub Default".into(),
+                hostnames: vec!["github.com".into()],
+                username: "octocat".into(),
+                password: "hunter2".into(),
+                ..Default::default()
+            },
+            index_store::IndexEntry {
+                id: "gh-host".into(),
+                kind: "login".into(),
+                name: "GitHub Host".into(),
+                hostnames: vec!["github.com".into()],
+                host_rules: vec![Some("host".into())],
+                username: "octocat".into(),
+                password: "hunter2".into(),
+                ..Default::default()
+            },
+        ]);
+        let mut a = Linked::open(&dir);
+        a.send(serde_json::json!({ "op": "activeTab", "hostname": "gist.github.com" }));
+        await_reported(Some((&a.public_key, "gist.github.com")));
+
+        spotlight_request_fill("gh-default".into()).expect("default subdomain fill");
+        assert_eq!(a.recv()["fill"]["password"], "hunter2");
+        assert_eq!(
+            spotlight_request_fill("gh-host".into()),
+            Err("that entry is not for gist.github.com".to_string())
+        );
+
+        index_store::clear();
+        vault_crypto::lock();
+        handshake::handshake_close(a.session_id);
+    }
+
+    #[test]
     fn a_pushed_sync_frame_carries_its_room() {
         let _g = pairing::test_lock();
         let dir = started();

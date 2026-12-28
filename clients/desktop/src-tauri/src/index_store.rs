@@ -249,10 +249,7 @@ pub fn spotlight_search(query: String, limit: usize) -> Vec<SpotlightMatch> {
         .collect()
 }
 
-pub fn entry_allows_host(entry: &IndexEntry, page: &str) -> bool {
-    if entry.hostnames.is_empty() {
-        return true;
-    }
+fn entry_matches_host(entry: &IndexEntry, page: &str, allow_subdomains: bool) -> bool {
     let page_lower = page.to_ascii_lowercase();
     for (i, host) in entry.hostnames.iter().enumerate() {
         let h = host.to_ascii_lowercase();
@@ -273,16 +270,31 @@ pub fn entry_allows_host(entry: &IndexEntry, page: &str) -> bool {
         if matches!(rule, Some("never") | Some("extensionOnly")) {
             continue;
         }
-        let mode = rule.or(entry.subdomain_match.as_deref());
-        let matched = match mode {
-            Some("subdomain") => page_lower == h || page_lower.ends_with(&format!(".{h}")),
-            _ => page_lower == h,
+        let matched = if allow_subdomains {
+            let mode = rule.or(entry.subdomain_match.as_deref());
+            match mode {
+                Some("host") | Some("exact") => page_lower == h,
+                _ => page_lower == h || page_lower.ends_with(&format!(".{h}")),
+            }
+        } else {
+            let mode = rule.or(entry.subdomain_match.as_deref());
+            match mode {
+                Some("subdomain") => page_lower == h || page_lower.ends_with(&format!(".{h}")),
+                _ => page_lower == h,
+            }
         };
         if matched {
             return true;
         }
     }
     false
+}
+
+pub fn entry_allows_host(entry: &IndexEntry, page: &str) -> bool {
+    if entry.hostnames.is_empty() {
+        return true;
+    }
+    entry_matches_host(entry, page, true)
 }
 
 /// Logins registered against `hostname`, as metadata only.
@@ -297,7 +309,7 @@ pub fn query(hostname: &str) -> Vec<MatchSummary> {
         .unwrap()
         .iter()
         .filter(|e| e.kind == "login")
-        .filter(|e| !e.hostnames.is_empty() && entry_allows_host(e, &needle))
+        .filter(|e| !e.hostnames.is_empty() && entry_matches_host(e, &needle, false))
         .map(|e| MatchSummary {
             id: e.id.clone(),
             name: e.name.clone(),
@@ -543,6 +555,28 @@ mod tests {
         assert_eq!(query("app.legacy.example").len(), 1);
         assert_eq!(query("host.example").len(), 1);
         assert!(query("app.host.example").is_empty());
+    }
+
+    #[test]
+    fn entry_allows_host_permits_subdomains_for_default_and_refuses_host_or_exact() {
+        let default_gh = login("gh", "github.com", "octocat");
+        assert!(entry_allows_host(&default_gh, "github.com"));
+        assert!(entry_allows_host(&default_gh, "gist.github.com"));
+        assert!(!entry_allows_host(&default_gh, "evil.com"));
+
+        let mut base = login("b", "example.com", "octocat");
+        base.host_rules = vec![Some("baseDomain".into())];
+        assert!(entry_allows_host(&base, "sub.example.com"));
+
+        let mut host_only = login("h", "github.com", "octocat");
+        host_only.host_rules = vec![Some("host".into())];
+        assert!(entry_allows_host(&host_only, "github.com"));
+        assert!(!entry_allows_host(&host_only, "gist.github.com"));
+
+        let mut exact_only = login("x", "github.com", "octocat");
+        exact_only.subdomain_match = Some("exact".into());
+        assert!(entry_allows_host(&exact_only, "github.com"));
+        assert!(!entry_allows_host(&exact_only, "gist.github.com"));
     }
 
     #[test]
