@@ -33,7 +33,7 @@ Bramble runs in:
 Releases are signed with Bramble's release key, SHA-256
 
 ```
-00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00
+46:4F:5E:91:3C:22:D5:80:F5:8A:46:67:A3:AD:B2:B7:20:E6:FC:CE:05:F7:C0:60:5C:B4:56:02:FB:97:EC:E1
 ```
 
 ## Screenshots
