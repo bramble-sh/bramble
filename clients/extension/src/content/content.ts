@@ -167,6 +167,9 @@ let reshowField: HTMLInputElement | null = null;
 // The field the user clicked "unlock" from. Clicking the locked row dismisses the picker, so on
 // unlock there's no active host to refresh; we re-surface matches on this field instead.
 let pendingUnlockField: HTMLInputElement | null = null;
+// Token for a fill shortcut pressed here while locked (docs/autofill.md, "Pressed while locked").
+// Held in document memory so navigation, reload, or pagehide drops it; spent on resume.
+let pendingShortcutIntent: string | null = null;
 let lastCheck = 0;
 // Pending coalesced re-query (see scheduleQuery), and whether a DOM change went
 // unqueried because the tab was hidden at the time.
@@ -217,6 +220,7 @@ function cancelOperations(): void {
 
 /** Nothing more is written: a lock, autofill switched off, the page hidden or left. */
 function endOperations(): void {
+	clearShortcutWait();
 	cancelOperations();
 	cancelIdentityFill();
 }
@@ -1179,6 +1183,7 @@ function selectMatch(
 	otpOnly = false,
 	into: HTMLInputElement | null = anchorField(),
 	shortcut = false,
+	pageIsLive: () => boolean = documentIsActive,
 ): Promise<boolean> {
 	const target = into;
 	const identity = !!cachedResult?.identities?.some((entry) => entry.id === entryId);
@@ -1216,7 +1221,7 @@ function selectMatch(
 		payload: section
 			? { entryId, slots, langs }
 			: { entryId, isAuto, otpOnly, ...(shortcut ? { shortcut } : {}) },
-	}).then((response) => applySelectResponse(intent, response));
+	}).then((response) => applySelectResponse(intent, response, pageIsLive));
 }
 
 /**
@@ -1398,6 +1403,51 @@ async function shortcutMatches(
 	return { matches, last: matches.find((l) => l.id === response.data.shortcutLoginId) };
 }
 
+const SHORTCUT_FOCUS_WAIT_MS = 2_000;
+const SHORTCUT_FOCUS_POLL_MS = 50;
+const SHORTCUT_TOP_FALLBACK_MS = 250;
+let cancelShortcutWait: (() => void) | null = null;
+
+function clearShortcutWait(): void {
+	cancelShortcutWait?.();
+	cancelShortcutWait = null;
+}
+
+/**
+ * Run `fillFromShortcut`, waiting briefly for focus to return when resuming after an unlock view
+ * closes (polling alongside `focus` for popups that restore `hasFocus()` without a focus event).
+ * `allowUnfocusedTop` lets Safari's top frame fill if popover dismissal never refocuses the page.
+ */
+function runShortcutFill(resumed: boolean, allowUnfocusedTop = false): void {
+	clearShortcutWait();
+	if (!resumed || document.hasFocus()) {
+		void fillFromShortcut();
+		return;
+	}
+	if (!documentIsVisible() || deepActiveElement() instanceof HTMLIFrameElement) return;
+	const tryFill = () => {
+		if (!document.hasFocus()) return;
+		clearShortcutWait();
+		void fillFromShortcut();
+	};
+	const timer =
+		allowUnfocusedTop && window === window.top
+			? window.setTimeout(() => {
+					clearShortcutWait();
+					if (documentIsVisible() && !(deepActiveElement() instanceof HTMLIFrameElement)) {
+						void fillFromShortcut(true);
+					}
+				}, SHORTCUT_TOP_FALLBACK_MS)
+			: window.setTimeout(clearShortcutWait, SHORTCUT_FOCUS_WAIT_MS);
+	const poll = window.setInterval(tryFill, SHORTCUT_FOCUS_POLL_MS);
+	cancelShortcutWait = () => {
+		window.clearTimeout(timer);
+		window.clearInterval(poll);
+		window.removeEventListener("focus", tryFill);
+	};
+	window.addEventListener("focus", tryFill);
+}
+
 /**
  * The fill shortcut (#215): fill this page's login, the one `shortcutPick` chooses, and pressed
  * again the next one (#426). On a 2FA field it fills a code. Without a username to go by, a code or
@@ -1405,8 +1455,9 @@ async function shortcutMatches(
  * Every frame of the tab gets it; only the one holding focus answers. The background answers its
  * query only because the shortcut was just pressed in this tab (fill-shortcut.ts).
  */
-async function fillFromShortcut(): Promise<void> {
-	if (!document.hasFocus() || deepActiveElement() instanceof HTMLIFrameElement) return;
+async function fillFromShortcut(allowUnfocused = false): Promise<void> {
+	if ((!allowUnfocused && !document.hasFocus()) || deepActiveElement() instanceof HTMLIFrameElement)
+		return;
 	invalidatePageFields();
 	const focused = focusedCandidate();
 	// An identity is never filled without a pick: the shortcut opens the menu on its field.
@@ -1417,7 +1468,8 @@ async function fillFromShortcut(): Promise<void> {
 	if (focused && currentTargetKind(focused) === "otp" && isOnScreen(focused)) {
 		const codes = await shortcutMatches(true);
 		const pick = codes?.last ?? codes?.matches[0];
-		if (pick) fillAndReport(focused, pick.id, pick.name, { otpOnly: true, shortcut: true });
+		if (pick)
+			fillAndReport(focused, pick.id, pick.name, { otpOnly: true, shortcut: true, allowUnfocused });
 		return;
 	}
 	const into = loginTarget();
@@ -1430,7 +1482,7 @@ async function fillFromShortcut(): Promise<void> {
 	const pick =
 		nextLogin(matches, into) ??
 		(goByUsername ? shortcutPick(matches, username.value) : (last ?? matches[0]));
-	if (pick) fillAndReport(into, pick.id, pick.name, { shortcut: true });
+	if (pick) fillAndReport(into, pick.id, pick.name, { shortcut: true, allowUnfocused });
 }
 
 /** What the in-field mark would offer here: the one-time hint and the number of entries behind it. */
@@ -1599,11 +1651,12 @@ function fillAndReport(
 	field: HTMLInputElement,
 	entryId: string,
 	name: string,
-	opts?: { otpOnly?: boolean; shortcut?: boolean },
+	opts?: { otpOnly?: boolean; shortcut?: boolean; allowUnfocused?: boolean },
 ): void {
 	const otpOnly = opts?.otpOnly === true;
 	const shortcut = opts?.shortcut === true;
-	void selectMatch(entryId, false, otpOnly, field, shortcut).then((filled) => {
+	const pageIsLive = opts?.allowUnfocused ? documentIsVisible : documentIsActive;
+	void selectMatch(entryId, false, otpOnly, field, shortcut, pageIsLive).then((filled) => {
 		if (filled) affordance.flash(field, name);
 		else if (field.isConnected) affordance.flash(field, t("hudFillRefused"));
 	});
@@ -2376,10 +2429,29 @@ try {
 			return false;
 		}
 
+		if (message?.type === "AUTOFILL_SHORTCUT_PENDING") {
+			// The shortcut was pressed while locked: hold its token until the unlock resumes it.
+			const intent = (message.payload as { intent?: unknown } | undefined)?.intent;
+			pendingShortcutIntent = typeof intent === "string" ? intent : null;
+			clearShortcutWait();
+			sendResponse({ ok: pendingShortcutIntent !== null });
+			return false;
+		}
+
 		if (message?.type === "AUTOFILL_SHORTCUT") {
 			// The fill shortcut (#215). It reaches every frame; only the focused one answers, and it
 			// asks the background fresh so the shortcut works even with page autofill switched off.
-			void fillFromShortcut();
+			const payload = message.payload as
+				| { resumed?: unknown; intent?: unknown; allowUnfocusedTop?: unknown }
+				| undefined;
+			const resumed = payload?.resumed === true;
+			// A resume is for the press this document still holds, and only once. One for any other
+			// press (the page has navigated since, or the shortcut was pressed again) is dropped.
+			const held = pendingShortcutIntent;
+			pendingShortcutIntent = null;
+			if (!resumed || (held !== null && payload?.intent === held)) {
+				runShortcutFill(resumed, payload?.allowUnfocusedTop === true);
+			}
 			sendResponse({ ok: true });
 			return false;
 		}
@@ -2406,6 +2478,7 @@ try {
 				// The marks stay, now offering the unlock.
 				refreshMarks();
 				pendingUnlockField = null;
+				pendingShortcutIntent = null;
 			} else {
 				// A vault opened, or closed with others still open: the answer held is of neither. Kept, it
 				// would be drawn from the next time the user is in a field, if nothing asks before that.
@@ -2688,6 +2761,9 @@ function bootstrap(): void {
 		"pagehide",
 		() => {
 			endOperations();
+			// A shortcut press waiting on an unlock was for this visit to the page, not a return
+			// trip from bfcache.
+			pendingShortcutIntent = null;
 			// Leaving the document. bfcache freezes the DOM as it stands, so a picker left
 			// open comes back on the return trip showing a match set - and a lock state -
 			// from before the trip.

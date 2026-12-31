@@ -194,9 +194,13 @@ The ceremony has to happen in a window.
 
 So on Firefox the button hands the ceremony to the **detached window** rather than running it:
 `useWebauthnHandoff` (gated on `webauthnNeedsWindow` in `flags.ts`) sends the intent through the
-existing pop-out handoff, and the detached window resumes it on mount. Chromium's popup survives
-the dialog on macOS - measured on a device - and deliberately keeps running in place there, since
-sending those users to a second window would be a regression.
+existing pop-out handoff, and the detached window resumes it on mount. Background-initiated unlocks
+(`openUnlockView` in `background/popout.ts`, used by the `fill-login` shortcut, "Unlock & save", and
+the passkey provider) skip the toolbar popup on Firefox and Linux Chromium and open the tracked
+unlock-only detached window directly, so **Unlock on open** can prompt immediately and the window
+closes itself and refocuses the browser once the vault unlocks. Chromium's popup survives the dialog
+on macOS - measured on a device - and deliberately keeps running in place there, since sending those
+users to a second window would be a regression.
 
 On Linux it does not. Chrome on NixOS (Wayland) closed the popup after a YubiKey's PIN and touch
 prompts, so the key never registered and nothing said why, while the detached window completed the

@@ -25,12 +25,51 @@ export const POPOUT_HANDOFF_KEY = "popout.handoff";
 // storage.session (not local) survives a service-worker restart but clears on browser restart,
 // which matches the lifetime of a chrome window id.
 const POPOUT_WINDOW_KEY = "popout.windowId";
-// Id of a pop-out opened solely to unlock (the picker's "Vault locked" row). It is a step in the
-// page's fill flow, not a place the user asked to be, so it closes itself once the vault unlocks.
+// Id of a pop-out opened solely to unlock (the picker's "Vault locked" row, or the fill shortcut).
+// It is a step in the page's fill flow, not a place the user asked to be, so it closes itself once
+// the vault unlocks.
 const POPOUT_UNLOCK_WINDOW_KEY = "popout.unlockWindowId";
+// Unlock-only toolbar popup state ("opening" until claimed at boot, then "open"). Its token
+// stops us from closing a popup the user opened themselves and proves at unlock that this
+// popup was still alive (docs/autofill.md, "Pressed while locked").
+const POPOUT_UNLOCK_POPUP_KEY = "popout.unlockPopup";
 // The pop-out's last size and the bounds a normal window had then (see restoreNormalBounds). In
 // local, not session: after a quit, the next launch's first window opens at the saved size too.
 const POPOUT_RESTORE_KEY = "popout.restoreBounds";
+
+type UnlockPopupState = { phase: "opening" | "open"; token: string };
+
+function unlockPopupState(value: unknown): UnlockPopupState | null {
+	const state = value as Partial<UnlockPopupState> | null | undefined;
+	return state &&
+		(state.phase === "opening" || state.phase === "open") &&
+		typeof state.token === "string"
+		? { phase: state.phase, token: state.token }
+		: null;
+}
+
+/** A view opened solely to unlock: the detached window's id, or the toolbar popup's token. */
+export type UnlockView = { windowId: number } | { popupToken: string };
+
+export function parseUnlockView(value: unknown): UnlockView | null {
+	if (!value || typeof value !== "object") return null;
+	const v = value as { windowId?: unknown; popupToken?: unknown };
+	if (typeof v.windowId === "number") return { windowId: v.windowId };
+	if (typeof v.popupToken === "string") return { popupToken: v.popupToken };
+	return null;
+}
+
+export function sameUnlockView(a: UnlockView, b: UnlockView): boolean {
+	if ("windowId" in a) return "windowId" in b && a.windowId === b.windowId;
+	return "popupToken" in b && a.popupToken === b.popupToken;
+}
+
+let onUnlockPopupAbandoned: (() => void) | undefined;
+
+/** Called when an unlock-only toolbar popup is abandoned without unlocking. */
+export function setUnlockPopupAbandoned(cb: () => void): void {
+	onUnlockPopupAbandoned = cb;
+}
 
 type Size = { width: number; height: number };
 type Restore = {
@@ -54,12 +93,24 @@ async function targetLastOpenedVault(): Promise<void> {
 
 /** The tracked pop-out window, if it is still open. Undefined when there is none: the id was
  * never stored, or the window was closed while the worker slept (windows.get rejects). */
-async function trackedPopout(): Promise<chrome.windows.Window | undefined> {
-	const stored = await api.storage.session.get(POPOUT_WINDOW_KEY);
-	const id = stored[POPOUT_WINDOW_KEY];
+async function trackedPopout(key = POPOUT_WINDOW_KEY): Promise<chrome.windows.Window | undefined> {
+	const stored = await api.storage.session.get(key);
+	const id = stored[key];
 	if (typeof id !== "number") return undefined;
 	const win = await api.windows.get(id).catch(() => undefined);
 	return win?.id === undefined ? undefined : win;
+}
+
+/** Prefer the caller's window so an unlock pop-out lands beside its tab and can refocus it. */
+async function anchorWindow(anchorWindowId?: number): Promise<chrome.windows.Window | undefined> {
+	if (anchorWindowId !== undefined) {
+		const win = await api.windows.get(anchorWindowId).catch(() => undefined);
+		if (win) return win;
+	}
+	return (
+		(await lastNormalWindow().catch(() => undefined)) ??
+		(await api.windows.getCurrent().catch(() => undefined))
+	);
 }
 
 /** Ask the open pop-out to show the handed-over route. False when it declines (it holds a form,
@@ -104,6 +155,17 @@ function unlocksInToolbarPopup(): boolean {
 	return extensionTarget === "chromium" && runsOnWebKit();
 }
 
+/** Firefox and Chromium on Linux tear down the toolbar popup as soon as a passkey or security key
+ * prompt takes focus (#281), so unlocking there must start in a detached window instead. */
+function unlocksInWindow(): boolean {
+	return (
+		extensionTarget === "firefox" ||
+		(extensionTarget === "chromium" &&
+			typeof navigator !== "undefined" &&
+			/Linux/.test(navigator.userAgent))
+	);
+}
+
 /** Open the toolbar popup (Chrome 127+). False where the browser can't. */
 async function openToolbarPopup(): Promise<boolean> {
 	try {
@@ -116,14 +178,66 @@ async function openToolbarPopup(): Promise<boolean> {
 	return false;
 }
 
-/** Open a view to unlock in, on `vaultId` or the last opened vault: the toolbar popup (Chrome 127+),
- *  else a detached window. Returns the detached window's id, or undefined for the toolbar popup,
- *  which dismisses itself. */
-export async function openUnlockView(vaultId?: string): Promise<number | undefined> {
+/** Open the toolbar popup marked as unlock-only so closeUnlockPopout can close it on unlock.
+ * Returns the popup's token, or null where the browser can't open it. */
+async function openUnlockToolbarPopup(): Promise<string | null> {
+	const state: UnlockPopupState = { phase: "opening", token: crypto.randomUUID() };
+	await api.storage.session.set({ [POPOUT_UNLOCK_POPUP_KEY]: state }).catch(() => {});
+	if (await openToolbarPopup()) return state.token;
+	await api.storage.session.remove([POPOUT_UNLOCK_POPUP_KEY]).catch(() => {});
+	return null;
+}
+
+/** Open a view to unlock in, on `vaultId` or the last opened vault: the toolbar popup where it can
+ * host passkey prompts, else a tracked unlock-only detached window anchored beside
+ * `opts.anchorWindowId`. Returns the detached window's id, or undefined for the toolbar popup. */
+export async function openUnlockView(
+	vaultId?: string,
+	opts?: { anchorWindowId?: number },
+): Promise<number | undefined> {
+	const view = await openTrackedUnlockView(vaultId, opts);
+	return view && "windowId" in view ? view.windowId : undefined;
+}
+
+/** `openUnlockView`, returning the view it opened (or focused) so a caller can check whether the
+ * unlock happened while that same view was still open. */
+export async function openTrackedUnlockView(
+	vaultId?: string,
+	opts?: { anchorWindowId?: number },
+): Promise<UnlockView | undefined> {
 	if (vaultId === undefined) await targetLastOpenedVault();
 	else await api.storage.session.set({ [ACTIVE_VAULT_SESSION_KEY]: vaultId }).catch(() => {});
-	if (await openToolbarPopup()) return undefined;
-	return (await createPopoutWindow())?.id;
+	if (!unlocksInWindow()) {
+		const popupToken = await openUnlockToolbarPopup();
+		if (popupToken !== null) return { popupToken };
+	}
+	armViewGrace();
+	await api.storage.session.remove([POPOUT_HANDOFF_KEY, POPOUT_UNLOCK_POPUP_KEY]).catch(() => {});
+	// Focus an existing unlock-only window rather than spawning a second one on a repeated press.
+	if (vaultId === undefined) {
+		const existing = await trackedPopout(POPOUT_UNLOCK_WINDOW_KEY);
+		if (existing?.id !== undefined) {
+			if (opts?.anchorWindowId !== undefined) {
+				await api.storage.session.set({ [POPOUT_ANCHOR_KEY]: opts.anchorWindowId }).catch(() => {});
+			}
+			const update: chrome.windows.UpdateInfo = { focused: true };
+			if (existing.state === "minimized") update.state = "normal";
+			await api.windows.update(existing.id, update).catch(() => undefined);
+			return { windowId: existing.id };
+		}
+	}
+	const anchor = await anchorWindow(opts?.anchorWindowId);
+	const created = await createPopoutWindow(anchor);
+	if (created?.id !== undefined) {
+		await api.storage.session
+			.set({
+				[POPOUT_WINDOW_KEY]: created.id,
+				[POPOUT_UNLOCK_WINDOW_KEY]: created.id,
+				...(anchor?.id !== undefined ? { [POPOUT_ANCHOR_KEY]: anchor.id } : {}),
+			})
+			.catch(() => {});
+	}
+	return created?.id === undefined ? undefined : { windowId: created.id };
 }
 
 /** Open a detached window on app route `path`, in `vaultId` or the vault on screen (via the boot
@@ -173,7 +287,7 @@ async function popoutOpen(
 	const unlock = payload?.reason === "unlock";
 	if (unlock && unlocksInToolbarPopup()) {
 		await targetLastOpenedVault();
-		if (await openToolbarPopup()) return { ok: true };
+		if ((await openUnlockToolbarPopup()) !== null) return { ok: true };
 	}
 	// Single instance: reuse an already-open pop-out instead of spawning a duplicate. A request
 	// carrying an in-flight draft is the exception - the open window consumed its boot handoff
@@ -218,33 +332,92 @@ async function popoutOpen(
 }
 
 /**
- * Close the pop-out that was opened just to unlock, now that the vault is open: the user asked to
- * fill a form, so the window has done its job and would otherwise sit over the page. No-op for a
- * pop-out the user opened themselves. Two cases keep it open: "Immediate" auto-lock, where closing
- * the last view would re-lock the vault we just unlocked (see view-lock.ts), and a parked corner
- * capture for a vault that is open now, which the view still has to flush (and confirm) first.
+ * Close the view that was opened just to unlock, now that the vault is open: the user asked to
+ * fill a form, so the view has done its job and would otherwise sit over the page. No-op for a
+ * pop-out or toolbar popup the user opened themselves. Two cases keep it open: "Immediate"
+ * auto-lock, where closing the last view would re-lock the vault we just unlocked (see
+ * view-lock.ts), and a parked corner capture for a vault that is open now, which the view still
+ * has to flush (and confirm) first.
+ *
+ * Returns only the views proven still open at close (a window `windows.remove` found, a popup
+ * that echoed its token); empty if none closed or the view was kept open.
  */
 // `sessionCurrent` is required, not defaulted: a default of "always current" would silently
 // disarm the staleness check for any future caller that forgot to pass one.
-export async function closeUnlockPopout(sessionCurrent: () => boolean): Promise<void> {
+export async function closeUnlockPopout(sessionCurrent: () => boolean): Promise<UnlockView[]> {
 	try {
-		if (!sessionCurrent()) return;
-		const stored = await api.storage.session.get(POPOUT_UNLOCK_WINDOW_KEY);
-		if (!sessionCurrent()) return;
+		if (!sessionCurrent()) return [];
+		const stored = await api.storage.session.get([
+			POPOUT_UNLOCK_WINDOW_KEY,
+			POPOUT_UNLOCK_POPUP_KEY,
+		]);
+		if (!sessionCurrent()) return [];
 		const id = stored[POPOUT_UNLOCK_WINDOW_KEY];
-		if (typeof id !== "number") return;
-		await api.storage.session.remove([POPOUT_UNLOCK_WINDOW_KEY]);
-		if ((await getAutoLockMinutes(getActiveVaultId())) < 0) return;
-		if (!sessionCurrent()) return;
+		const hasWindow = typeof id === "number";
+		const popupState = unlockPopupState(stored[POPOUT_UNLOCK_POPUP_KEY]);
+		if (!hasWindow && !popupState) return [];
+		await api.storage.session.remove([POPOUT_UNLOCK_WINDOW_KEY, POPOUT_UNLOCK_POPUP_KEY]);
+		if ((await getAutoLockMinutes(getActiveVaultId())) < 0) return [];
+		if (!sessionCurrent()) return [];
 		const parked = await api.storage.session.get(CORNER_HANDOFF_KEY);
-		if (!sessionCurrent()) return;
+		if (!sessionCurrent()) return [];
 		const forVault = (parked[CORNER_HANDOFF_KEY] as { vaultId?: string } | undefined)?.vaultId;
-		if (forVault && openVaultIds().includes(forVault)) return;
-		await api.windows.remove(id).catch(() => undefined);
-		// It was the tracked pop-out too; drop that so the next request opens a fresh window.
-		const win = await api.storage.session.get(POPOUT_WINDOW_KEY);
-		if (win[POPOUT_WINDOW_KEY] === id) await api.storage.session.remove([POPOUT_WINDOW_KEY]);
-	} catch {}
+		if (forVault && openVaultIds().includes(forVault)) return [];
+		const closed: UnlockView[] = [];
+		if (hasWindow) {
+			const removed = await api.windows.remove(id).then(
+				() => true,
+				() => false,
+			);
+			if (removed) closed.push({ windowId: id });
+			// It was the tracked pop-out too; drop that so the next request opens a fresh window.
+			const win = await api.storage.session.get([POPOUT_WINDOW_KEY, POPOUT_ANCHOR_KEY]);
+			if (win[POPOUT_WINDOW_KEY] === id) await api.storage.session.remove([POPOUT_WINDOW_KEY]);
+			const anchorId = win[POPOUT_ANCHOR_KEY];
+			if (removed && typeof anchorId === "number") {
+				await api.windows.update(anchorId, { focused: true }).catch(() => undefined);
+			}
+		}
+		if (popupState) {
+			const res = (await api.runtime
+				.sendMessage({ type: "POPOUT_CLOSE_UNLOCK_POPUP", payload: { token: popupState.token } })
+				.catch(() => undefined)) as { ok?: boolean; data?: unknown } | undefined;
+			if (res?.ok && res.data === popupState.token) closed.push({ popupToken: popupState.token });
+		}
+		return closed;
+	} catch {
+		return [];
+	}
+}
+
+/** A locked popup asks at boot whether the background opened it solely to unlock. The one that did
+ * gets its token; any other finds an earlier unlock popup abandoned. */
+async function popoutClaimUnlockPopup(): Promise<MessageEnvelope> {
+	const stored = await api.storage.session.get(POPOUT_UNLOCK_POPUP_KEY).catch(() => ({}));
+	const raw = (stored as Record<string, unknown>)[POPOUT_UNLOCK_POPUP_KEY];
+	const state = unlockPopupState(raw);
+	if (state?.phase === "opening") {
+		const open: UnlockPopupState = { phase: "open", token: state.token };
+		await api.storage.session.set({ [POPOUT_UNLOCK_POPUP_KEY]: open }).catch(() => {});
+		return { ok: true, data: state.token };
+	}
+	if (raw !== undefined) {
+		await api.storage.session.remove([POPOUT_UNLOCK_POPUP_KEY]).catch(() => {});
+		onUnlockPopupAbandoned?.();
+	}
+	return { ok: true, data: null };
+}
+
+async function popoutUnlockPopupClosed(message: any): Promise<MessageEnvelope> {
+	const token = (message?.payload as { token?: unknown } | undefined)?.token;
+	const stored = await api.storage.session.get(POPOUT_UNLOCK_POPUP_KEY).catch(() => ({}));
+	const state = unlockPopupState((stored as Record<string, unknown>)[POPOUT_UNLOCK_POPUP_KEY]);
+	// Only the popup holding the token ends it: a late close from an earlier popup must not.
+	if (state?.phase === "open" && state.token === token) {
+		await api.storage.session.remove([POPOUT_UNLOCK_POPUP_KEY]).catch(() => {});
+		onUnlockPopupAbandoned?.();
+	}
+	return { ok: true };
 }
 
 async function popoutConsumeHandoff(): Promise<MessageEnvelope> {
@@ -357,6 +530,8 @@ on("POPOUT_OPEN", popoutOpen);
 on("POPOUT_BOUNDS_CHANGED", popoutBoundsChanged);
 on("POPOUT_BOUNDS_SETTLED", popoutBoundsSettled);
 on("POPOUT_CONSUME_HANDOFF", extensionOnly(popoutConsumeHandoff));
+on("POPOUT_CLAIM_UNLOCK_POPUP", extensionOnly(popoutClaimUnlockPopup));
+on("POPOUT_UNLOCK_POPUP_CLOSED", extensionOnly(popoutUnlockPopupClosed));
 // Only Firefox's pop-out reports its bounds, so Chrome needn't wake for every new window.
 if (extensionTarget === "firefox") {
 	api.windows.onCreated.addListener((win) => void restoreNormalBounds(win));

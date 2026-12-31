@@ -2413,6 +2413,164 @@ describe("content: the fill shortcut picks the login for the typed username", ()
 			payload: { entryId: "bob", isAuto: false, otpOnly: false, shortcut: true },
 		});
 	});
+
+	// A resume lands only on the page that holds its press, once focus returns (or on Safari's
+	// visible top frame when popover dismissal leaves the page unfocused).
+	describe("a resume after unlocking", () => {
+		const hold = (intent = "i1") =>
+			send({ type: "AUTOFILL_SHORTCUT_PENDING", payload: { intent } });
+		const resume = (intent = "i1", extra: Record<string, unknown> = {}) =>
+			send({ type: "AUTOFILL_SHORTCUT", payload: { resumed: true, intent, ...extra } });
+		const asked = async () => {
+			await Promise.resolve();
+			return pendingQueryResponses.length;
+		};
+		const answerAlice = async () => {
+			await Promise.resolve();
+			pendingQueryResponses.pop()?.({
+				ok: true,
+				data: result({
+					trigger: "shortcut",
+					logins: [{ id: "alice", name: "Alice", secondary: "alice@example.com" }],
+				}),
+			});
+			await Promise.resolve();
+			await Promise.resolve();
+			expect(safeRequest).toHaveBeenCalledWith({
+				type: "AUTOFILL_SELECT",
+				payload: { entryId: "alice", isAuto: false, otpOnly: false, shortcut: true },
+			});
+		};
+
+		it("waits briefly for focus to return when resuming after an unlock view closes", async () => {
+			const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+			(document.getElementById("user") as HTMLInputElement).focus();
+			hold();
+			resume();
+			expect(await asked()).toBe(0);
+
+			hasFocus.mockReturnValue(true);
+			window.dispatchEvent(new Event("focus"));
+			await answerAlice();
+		});
+
+		it("resumes when document.hasFocus returns even without a window focus event", async () => {
+			vi.useFakeTimers();
+			try {
+				const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+				(document.getElementById("user") as HTMLInputElement).focus();
+				hold();
+				resume();
+				hasFocus.mockReturnValue(true);
+				vi.advanceTimersByTime(50);
+				await answerAlice();
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		it("cancels a resumed wait if focus does not return or the vault locks", async () => {
+			vi.useFakeTimers();
+			try {
+				const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+				hold();
+				resume();
+				vi.advanceTimersByTime(2_001);
+				hasFocus.mockReturnValue(true);
+				window.dispatchEvent(new Event("focus"));
+				expect(await asked()).toBe(0);
+
+				hasFocus.mockReturnValue(false);
+				hold();
+				resume();
+				send({ type: "VAULT_LOCK_STATE", payload: { locked: true } });
+				hasFocus.mockReturnValue(true);
+				window.dispatchEvent(new Event("focus"));
+				expect(await asked()).toBe(0);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		it("fills the visible top frame on Safari when popover close does not restore focus", async () => {
+			vi.useFakeTimers();
+			fillForm.mockClear();
+			try {
+				vi.spyOn(document, "hasFocus").mockReturnValue(false);
+				hold();
+				resume("i1", { allowUnfocusedTop: true });
+				vi.advanceTimersByTime(250);
+				await answerAlice();
+				// Apply the response while document.hasFocus() is still false.
+				pendingSelectResponses.pop()?.({
+					ok: true,
+					data: {
+						payload: { kind: "login", username: "alice@example.com", password: "secret" },
+						isAuto: false,
+						otpOnly: false,
+						sessionGeneration: 0,
+					},
+				});
+				await Promise.resolve();
+				expect(fillForm).toHaveBeenCalledWith(
+					"alice@example.com",
+					"secret",
+					false,
+					document.getElementById("user"),
+				);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		it("asks once for the press this page holds", async () => {
+			(document.getElementById("user") as HTMLInputElement).focus();
+			hold("i1");
+			resume("i1");
+			expect(await asked()).toBe(1);
+			pendingQueryResponses.length = 0;
+			resume("i1");
+			expect(await asked()).toBe(0);
+		});
+
+		it("is dropped when this page holds no press, or another one", async () => {
+			(document.getElementById("user") as HTMLInputElement).focus();
+			resume("i1");
+			expect(await asked()).toBe(0);
+			hold("i2");
+			resume("i1");
+			expect(await asked()).toBe(0);
+			// The mismatched resume spent the held press too.
+			resume("i2");
+			expect(await asked()).toBe(0);
+		});
+
+		it("is dropped on pagehide, a direct press, or a lock, but survives unlock", async () => {
+			(document.getElementById("user") as HTMLInputElement).focus();
+			hold("i1");
+			window.dispatchEvent(new Event("pagehide"));
+			resume("i1");
+			expect(await asked()).toBe(0);
+
+			hold("i1");
+			send({ type: "AUTOFILL_SHORTCUT" });
+			expect(await asked()).toBe(1);
+			pendingQueryResponses.length = 0;
+			resume("i1");
+			expect(await asked()).toBe(0);
+
+			hold("i1");
+			send({ type: "VAULT_LOCK_STATE", payload: { locked: true } });
+			resume("i1");
+			expect(await asked()).toBe(0);
+
+			hold("i1");
+			send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+			pendingQueryResponses.length = 0;
+			resume("i1");
+			expect(await asked()).toBe(1);
+		});
+	});
 });
 
 describe("content: the rendered match list is capped", () => {
