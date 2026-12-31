@@ -5317,8 +5317,12 @@ msgid "Sync this vault with your phone, computer or another browser."
 msgstr "زامن هذه الخزنة مع هاتفك أو حاسوبك أو متصفح آخر."
 
 #: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
-msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
-msgstr "المزامنة عبر المرحّل وعدم الاتصال بأجهزتك مباشرةً أبدًا. أبطأ، لكن لا يُستخدم أي مسار شبكة آخر."
+msgid "Sync through the relay and never connect to your devices directly. Slower, and attachments sync only through a mailbox."
+msgstr "المزامنة عبر المرحّل وعدم الاتصال بأجهزتك مباشرةً أبدًا. أبطأ، ولا تُزامَن المرفقات إلا عبر صندوق بريد."
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+#~ msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+#~ msgstr "المزامنة عبر المرحّل وعدم الاتصال بأجهزتك مباشرةً أبدًا. أبطأ، لكن لا يُستخدم أي مسار شبكة آخر."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"

@@ -21,7 +21,7 @@ export function RelayOnlyRow() {
 		<Row
 			icon={<RadioTower className="w-4 h-4 text-primary" />}
 			title={t`Relay only`}
-			subtitle={t`Sync through the relay and never connect to your devices directly. Slower, but no other network path is used.`}
+			subtitle={t`Sync through the relay and never connect to your devices directly. Slower, and attachments sync only through a mailbox.`}
 		>
 			<Toggle
 				checked={prefs.relayOnly}

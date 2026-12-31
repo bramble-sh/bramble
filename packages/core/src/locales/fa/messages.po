@@ -5317,8 +5317,12 @@ msgid "Sync this vault with your phone, computer or another browser."
 msgstr "این گاوصندوق را با تلفن، رایانه یا مرورگر دیگر خود همگام‌سازی کنید."
 
 #: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
-msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
-msgstr "همگام‌سازی از طریق رله، بدون اتصال مستقیم به دستگاه‌های شما. کندتر است، اما از هیچ مسیر شبکه دیگری استفاده نمی‌شود."
+msgid "Sync through the relay and never connect to your devices directly. Slower, and attachments sync only through a mailbox."
+msgstr "همگام‌سازی از طریق رله، بدون اتصال مستقیم به دستگاه‌های شما. کندتر است و پیوست‌ها فقط از طریق صندوق پیام همگام می‌شوند."
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+#~ msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+#~ msgstr "همگام‌سازی از طریق رله، بدون اتصال مستقیم به دستگاه‌های شما. کندتر است، اما از هیچ مسیر شبکه دیگری استفاده نمی‌شود."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"

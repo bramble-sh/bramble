@@ -6287,8 +6287,12 @@ msgid "Sync this vault with your phone, computer or another browser."
 msgstr "이 보관함을 휴대폰, 컴퓨터 또는 다른 브라우저와 동기화합니다."
 
 #: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
-msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
-msgstr "릴레이를 통해서만 동기화하고 기기에 직접 연결하지 않습니다. 느리지만 다른 네트워크 경로는 사용하지 않습니다."
+msgid "Sync through the relay and never connect to your devices directly. Slower, and attachments sync only through a mailbox."
+msgstr "릴레이를 통해서만 동기화하고 기기에 직접 연결하지 않습니다. 느리며, 첨부 파일은 메일함을 통해서만 동기화됩니다."
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+#~ msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+#~ msgstr "릴레이를 통해서만 동기화하고 기기에 직접 연결하지 않습니다. 느리지만 다른 네트워크 경로는 사용하지 않습니다."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"

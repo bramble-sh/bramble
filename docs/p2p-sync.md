@@ -438,6 +438,13 @@ a relay reached over an overlay such as Yggdrasil would otherwise be bypassed by
 connection over the local network or the mobile one. The other devices need nothing: its hello says
 `rtc: false`, so they relay-forward it from the start.
 
+The switch covers entries and attachments alike, but attachments have no relay-forward path: the
+blob session is `webrtcOnly` ([file-attachments.md](file-attachments.md), "Enforced structurally").
+So with the switch on, the phone and its peers still find each other there, and no file moves either
+way between them; attachments sync only through a mailbox, if the vault has one. Nor does the switch
+touch anything but the mesh: the mailbox and backups are still reached at their own addresses, over
+whatever network leads there.
+
 **A relay at a Yggdrasil address opens natively on Android.** Some WebViews (CalyxOS, after Bromite)
 refuse `new WebSocket` to an IP literal from the app's page. The mesh opens its socket through
 `setRelaySocketOpener` (`mesh.ts`), and the Android app hands a relay in `200::/7` to an OkHttp

@@ -6608,8 +6608,12 @@ msgid "Sync this vault with your phone, computer or another browser."
 msgstr "Sincronizar este cofre com seu telefone, computador ou outro navegador."
 
 #: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
-msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
-msgstr "Sincroniza pelo relay e nunca se conecta diretamente aos seus dispositivos. Mais lento, mas nenhum outro caminho de rede é usado."
+msgid "Sync through the relay and never connect to your devices directly. Slower, and attachments sync only through a mailbox."
+msgstr "Sincroniza pelo relay e nunca se conecta diretamente aos seus dispositivos. Mais lento, e os anexos só são sincronizados por uma caixa de correio."
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+#~ msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+#~ msgstr "Sincroniza pelo relay e nunca se conecta diretamente aos seus dispositivos. Mais lento, mas nenhum outro caminho de rede é usado."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
