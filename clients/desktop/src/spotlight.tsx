@@ -9,7 +9,7 @@ import { cardSite } from "@core/entry-icons/builtin";
 import { vaultColorClass } from "@core/vault/vault-colors";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowDown, ArrowUp, CornerDownLeft, Search } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { reportActivity } from "./activity";
 import "./styles/index.css";
@@ -54,9 +54,9 @@ function useWindowTracksContent(
  */
 const MOD = /mac/i.test(navigator.userAgent) ? "\u2318" : "Ctrl";
 
-/** macOS and Windows put a native blur behind the transparent window (spotlight.rs). Linux has
- * none to ask for, so there the panel paints its own, or the page under it shows through. */
-const PANEL_SURFACE = /Macintosh|Windows/.test(navigator.userAgent)
+/** macOS and Windows have a native backdrop. GTK paints the panel in the webview. */
+const NATIVE_BACKDROP = /Macintosh|Windows/.test(navigator.userAgent);
+const PANEL_SURFACE = NATIVE_BACKDROP
 	? ""
 	: " bg-popover rounded-2xl border border-white/10 overflow-hidden";
 
@@ -137,10 +137,12 @@ function ResultRow({
 	match,
 	selected,
 	onPoint,
+	onChoose,
 }: {
 	match: Match;
 	selected: boolean;
 	onPoint: () => void;
+	onChoose?: (match: Match) => void;
 }) {
 	const row = useRef<HTMLButtonElement>(null);
 	// Several vaults' rows and names can be taller than the list.
@@ -153,7 +155,8 @@ function ResultRow({
 				ref={row}
 				type="button"
 				onMouseMove={onPoint}
-				className={`relative w-full flex items-center gap-3 rounded-lg px-3 py-1.5 text-left ${
+				onClick={onChoose ? () => onChoose(match) : undefined}
+				className={`relative w-full flex items-center gap-3 rounded-lg px-3 py-1.5 text-left ${onChoose ? "cursor-pointer" : ""} ${
 					selected
 						? "bg-white/10 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-tint-ink"
 						: ""
@@ -181,10 +184,12 @@ function ResultList({
 	results: { matches, vaults },
 	selected,
 	onSelect,
+	onChoose,
 }: {
 	results: Results;
 	selected: number;
 	onSelect: (index: number) => void;
+	onChoose?: (match: Match) => void;
 }) {
 	const rows = (of: Match[]) =>
 		of.map((match) => {
@@ -195,6 +200,7 @@ function ResultList({
 					match={match}
 					selected={at === selected}
 					onPoint={() => onSelect(at)}
+					onChoose={onChoose}
 				/>
 			);
 		});
@@ -220,10 +226,13 @@ function Spotlight() {
 	const input = useRef<HTMLInputElement>(null);
 	const panel = useRef<HTMLDivElement>(null);
 	const [query, setQuery] = useState("");
+	const [request, setRequest] = useState<{ token: string; host: string }>();
+	const pick = request?.token;
 	const [results, setResults] = useState<Results>(NOTHING);
 	const [selected, setSelected] = useState(0);
 	/** The page a fill would land on, as the browser last reported it. */
-	const [target, setTarget] = useState<string | null>(null);
+	const [activeTab, setActiveTab] = useState<string | null>(null);
+	const target = request?.host ?? activeTab;
 	/** What the last Enter actually did. Silence here cost an evening: a fill that found no
 	 * browser, no field, or a page the entry is not for looked identical to one that worked. */
 	const [outcome, setOutcome] = useState<string | null>(null);
@@ -236,7 +245,7 @@ function Spotlight() {
 	selectedRef.current = selected;
 
 	const collapsed = useRef(true);
-	collapsed.current = query.length === 0 && outcome === null;
+	collapsed.current = !pick && query.length === 0 && outcome === null;
 	useWindowTracksContent(panel, collapsed);
 	// Using the panel is using the vault, so it holds off the auto-lock.
 	useEffect(() => reportActivity(), []);
@@ -245,7 +254,7 @@ function Spotlight() {
 	// metadata only, so this is a lookup over a few hundred rows rather than an unlock.
 	useEffect(() => {
 		let cancelled = false;
-		void invoke<Results>("spotlight_search", { query, limit: MAX_RESULTS })
+		void invoke<Results>("spotlight_search", { query, limit: MAX_RESULTS, pick })
 			.then((found) => {
 				if (cancelled) return;
 				setResults(found);
@@ -259,7 +268,26 @@ function Spotlight() {
 		return () => {
 			cancelled = true;
 		};
-	}, [query]);
+	}, [query, pick]);
+
+	const choose = useCallback(
+		async (match: Match) => {
+			if (!pick) return;
+			try {
+				await invoke("spotlight_request_fill", { ...entryOf(match), pick });
+				await invoke("spotlight_hide");
+			} catch {
+				setOutcome("The page or vault changed. Ask the browser to fill again.");
+			}
+		},
+		[pick],
+	);
+
+	useEffect(() => {
+		if (!pick) return;
+		const timer = window.setTimeout(() => void invoke("spotlight_hide"), 60000);
+		return () => window.clearTimeout(timer);
+	}, [pick]);
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -284,6 +312,7 @@ function Spotlight() {
 				const match = latest.current[selectedRef.current];
 				if (!match) return;
 				void (async () => {
+					if (pick) return choose(match);
 					// The copy always happens: the browser refuses a page the entry is not for, and
 					// there may be no browser at all, so this is what keeps Enter from sometimes
 					// doing nothing. The secret never comes back here; the shell reads it from its
@@ -341,13 +370,16 @@ function Spotlight() {
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, []);
+	}, [pick, choose]);
 
 	// The panel is shown and hidden rather than created and destroyed, so its React tree
 	// survives between openings and a mount-time focus would only ever fire once. Reset on every
 	// opening instead, so it always opens empty and ready to type.
 	useEffect(() => {
-		const onShown = () => {
+		const onShown = (event?: Event) => {
+			const request = event instanceof CustomEvent ? event.detail : undefined;
+			setRequest(request);
+			setResults(NOTHING);
 			setQuery("");
 			setOutcome(null);
 			// The open vault's tint, which the main window keeps in the storage the two share. The
@@ -356,9 +388,11 @@ function Spotlight() {
 			input.current?.focus();
 			// Re-read on every appearance. Tabs are switched while the panel is hidden, so a
 			// target read once would name a page the fill is not going to.
+			if (request) return;
+			setActiveTab(null);
 			void invoke<string | null>("spotlight_active_tab")
-				.then(setTarget)
-				.catch(() => setTarget(null));
+				.then(setActiveTab)
+				.catch(() => setActiveTab(null));
 		};
 		// The window can turn key after the opening was announced; the field takes focus then too.
 		const onFocus = () => input.current?.focus();
@@ -376,7 +410,12 @@ function Spotlight() {
 	return (
 		// No taller than the window may get (MAX_HEIGHT in spotlight.rs): the results give up their
 		// room first, so the hints under them stay in sight at any text size.
-		<div ref={panel} className={`flex flex-col max-h-[560px] text-foreground${PANEL_SURFACE}`}>
+		<div
+			ref={panel}
+			className={`flex flex-col max-h-[560px] text-foreground${PANEL_SURFACE}`}
+			// GTK can keep the panel at its initial size. Scroll the matches within it.
+			style={pick && !NATIVE_BACKDROP ? { maxHeight: "min(100vh, 560px)" } : undefined}
+		>
 			<div className="flex shrink-0 items-center gap-5 px-5 h-16">
 				<Search className="w-5 h-5 shrink-0 text-foreground/40" aria-hidden />
 				<input
@@ -387,8 +426,8 @@ function Spotlight() {
 						setQuery(e.target.value);
 						setOutcome(null);
 					}}
-					placeholder="Search your vault"
-					aria-label="Search your vault"
+					placeholder={pick ? `Choose a login for ${target}` : "Search your vault"}
+					aria-label={pick ? "Search matching logins" : "Search your vault"}
 					autoComplete="off"
 					spellCheck={false}
 					// The placeholder is dimmer than the text it stands in for, so it reads as a
@@ -401,12 +440,17 @@ function Spotlight() {
 			{/* Only once there is a query. An empty results area is dead space the user has to
 			    look past, and on a transparent window it is worse than dead: it is a pane of
 			    blur over whatever they were reading. */}
-			{query.length > 0 && (
+			{(pick || query.length > 0) && (
 				<div className="flex min-h-0 flex-col border-t border-white/10 p-2">
 					{results.matches.length === 0 ? (
 						<p className="px-3 py-3 text-sm text-foreground/70">No matches</p>
 					) : (
-						<ResultList results={results} selected={selected} onSelect={setSelected} />
+						<ResultList
+							results={results}
+							selected={selected}
+							onSelect={setSelected}
+							onChoose={pick ? choose : undefined}
+						/>
 					)}
 				</div>
 			)}

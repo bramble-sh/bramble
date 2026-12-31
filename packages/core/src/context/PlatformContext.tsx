@@ -9,6 +9,7 @@ import type { DesktopLinkAdapter } from "../adapters/desktop-link";
 import type { CredentialExchangeAdapter } from "../adapters/exchange";
 import type { FileAdapter } from "../adapters/files";
 import type { HttpTransport } from "../adapters/http";
+import type { LocalUnlock } from "../adapters/local-unlock";
 import type { PairingAdapter } from "../adapters/pairing";
 import type { SecurityKeyPinAdapter } from "../adapters/security-key";
 import type { ShellAdapter } from "../adapters/shell";
@@ -27,6 +28,7 @@ export interface Platform {
 	clipboard: ClipboardAdapter;
 	/** Device-local biometric unlock. Mobile only; undefined on the extension. */
 	biometric?: BiometricUnlock;
+	localUnlock?: LocalUnlock;
 	/** A security key's PIN typed into Bramble itself, where the platform talks to the key
 	 * directly (desktop on macOS and Linux). Undefined where the OS or browser asks for it. */
 	securityKeyPin?: SecurityKeyPinAdapter;

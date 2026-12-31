@@ -125,6 +125,21 @@ function hitTestWith(stack: () => Element[]): void {
 }
 
 describe("affordance: the in-field mark", () => {
+	it("labels a desktop action inside the mark and ignores a synthetic click", () => {
+		const field = input();
+		const open = vi.fn();
+		mod.affordance.onOpen(open);
+		mod.affordance.show(field, { login: true, desktopPick: true });
+		const mark = part<HTMLButtonElement>(".mark", field);
+		expect(mark.title).toBe("fillFromDesktop");
+		expect(mark.getAttribute("aria-label")).toBe("fillFromDesktop");
+		mark.click();
+		expect(open).not.toHaveBeenCalled();
+		mod.affordance.show(field, { login: true });
+		expect(mark.title).toBe("");
+		expect(mark.getAttribute("aria-label")).toBe("autofillShowMenu");
+	});
+
 	it("pins a closed shadow host to the field's box", () => {
 		const field = input();
 		mod.affordance.show(field);

@@ -801,6 +801,7 @@ describe("picker: the shadow fallback", () => {
 		opts?: {
 			scheme?: "light" | "dark";
 			locked?: boolean;
+			desktopPick?: boolean;
 			newLogin?: boolean;
 			vaults?: { name: string }[];
 		},
@@ -833,7 +834,7 @@ describe("picker: the shadow fallback", () => {
 		});
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		try {
-			if (opts?.locked) picker.showLocked(field, undefined, opts.scheme);
+			if (opts?.locked) picker.showLocked(field, undefined, opts.scheme, opts.desktopPick);
 			else picker.showMatches([match], field, opts);
 			vi.advanceTimersByTime(700);
 		} finally {
@@ -905,6 +906,13 @@ describe("picker: the shadow fallback", () => {
 		const { field } = setup();
 		const { row } = fallBack(field, { scheme: "dark" });
 		expect(row.closest(".tp-dropdown")?.classList.contains("tp-dark")).toBe(true);
+	});
+
+	it("keeps the desktop action when the iframe falls back to a shadow menu", () => {
+		const { field } = setup();
+		const { row } = fallBack(field, { locked: true, desktopPick: true });
+		expect(row.querySelector(".tp-name")?.textContent).toBe("Bramble");
+		expect(row.querySelector(".tp-user")?.textContent).toBe("fillFromDesktop");
 	});
 
 	it("repaints a locked menu when the field's scheme changes", () => {

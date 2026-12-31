@@ -1,5 +1,6 @@
 /// <reference types="chrome" />
 
+import { flagValue } from "@core/dev-flags";
 import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { runsOnWebKit } from "../browser-name";
 import { lastNormalWindow } from "../normal-window";
@@ -13,6 +14,7 @@ import {
 } from "../session-keys";
 import { extensionStorage } from "../storage";
 import { extensionTarget } from "../target";
+import { linkIsHeld } from "./desktop-link";
 import { getAutoLockMinutes } from "./prefs";
 import { extensionOnly, type MessageEnvelope, on } from "./router";
 import { splitRowId } from "./vault-rows";
@@ -81,8 +83,9 @@ const CHROME_INSET = 80;
  *  rejected position (or no anchor) falls back to letting the browser place the window. */
 async function createPopoutWindow(
 	anchor?: chrome.windows.Window,
+	browserUnlock = false,
 ): Promise<chrome.windows.Window | undefined> {
-	const url = api.runtime.getURL("popup.html?detached=1");
+	const url = api.runtime.getURL(`popup.html?detached=1${browserUnlock ? "&browserUnlock=1" : ""}`);
 	const base = { url, type: "popup" as const, focused: true, width: WIDTH, height: HEIGHT };
 	if (!anchor) return api.windows.create(base).catch(() => undefined);
 	const top = (anchor.top ?? 0) + CHROME_INSET;
@@ -116,14 +119,23 @@ async function openToolbarPopup(): Promise<boolean> {
 	return false;
 }
 
-/** Open a view to unlock in, on `vaultId` or the last opened vault: the toolbar popup (Chrome 127+),
- *  else a detached window. Returns the detached window's id, or undefined for the toolbar popup,
- *  which dismisses itself. */
-export async function openUnlockView(vaultId?: string): Promise<number | undefined> {
+/** Open a view to unlock in, on `vaultId` or the last opened vault. Returns the detached window's
+ *  id, or undefined for the toolbar popup, which dismisses itself. */
+export async function openUnlockView(
+	vaultId?: string,
+	reason: "browser" | "fill" = "browser",
+): Promise<number | undefined> {
+	// A passkey or a save needs this browser's vault even when the desktop can already fill.
+	const browserUnlock = reason === "browser" && flagValue("severalVaults");
+	const preferWindow = browserUnlock && linkIsHeld() && !unlocksInToolbarPopup();
 	if (vaultId === undefined) await targetLastOpenedVault();
 	else await api.storage.session.set({ [ACTIVE_VAULT_SESSION_KEY]: vaultId }).catch(() => {});
+	if (preferWindow) {
+		const view = await createPopoutWindow(undefined, true);
+		if (view) return view.id;
+	}
 	if (await openToolbarPopup()) return undefined;
-	return (await createPopoutWindow())?.id;
+	return (await createPopoutWindow(undefined, browserUnlock))?.id;
 }
 
 /** Open a detached window on app route `path`, in `vaultId` or the vault on screen (via the boot
@@ -204,7 +216,9 @@ async function popoutOpen(
 	if (!anchor) {
 		anchor = await api.windows.getCurrent().catch(() => undefined);
 	}
-	const created = await createPopoutWindow(anchor);
+	const browserUnlock =
+		flagValue("severalVaults") && !!handoff?.vaultId && !openVaultIds().includes(handoff.vaultId);
+	const created = await createPopoutWindow(anchor, browserUnlock);
 	if (created?.id !== undefined) {
 		// Track this window so the next pop-out request focuses it rather than duplicating.
 		await api.storage.session.set({ [POPOUT_WINDOW_KEY]: created.id });

@@ -260,6 +260,14 @@ msgstr "{count, plural, other {显示 # 项更改}}"
 msgid "{count} at risk"
 msgstr "{count} 个有风险"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "{count} of {total} unlocked"
+msgstr "{count} of {total} 已解锁"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "{count} of {total} unlocked. Use the other vaults' master passwords to open them."
+msgstr "{count} of {total} 已解锁。使用其他保险库的主密码打开它们。"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "{count} other logins use this password"
 msgstr "另有 {count} 条登录信息使用此密码"
@@ -333,6 +341,7 @@ msgstr "{label} 正在等待与此设备同步"
 msgid "{label} wants to sync"
 msgstr "{label} 想要同步"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "{label}, switch vault"
 msgstr "{label}，切换保险库"
@@ -560,6 +569,10 @@ msgstr "令牌至少包含 16 个字母、数字、短横线或下划线"
 #: packages/core/src/app/components/VaultFileCards.tsx
 msgid "A two-factor unlock method that no longer opened this vault was removed."
 msgstr "一种已无法打开此保险库的双因素解锁方式已被移除。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "A vault or browser link changed. Open each vault individually and set up the common password again."
+msgstr "一个保险库或浏览器链接已更改。分别打开每个保险库并重新设置通用密码。"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "A wrong code was entered on another device."
@@ -858,6 +871,11 @@ msgstr "全部"
 msgid "All {vaultCount} vaults get the master password you set here, and one emergency code."
 msgstr "全部 {vaultCount} 个保险库都将使用您在此设置的主密码，并共用一个紧急代码。"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/components/VaultSwitcher.tsx
+msgid "All vaults"
+msgstr "所有保险库"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "all your devices"
 msgstr "您的所有设备"
@@ -874,6 +892,10 @@ msgstr "再次允许"
 msgid "Allow and continue"
 msgstr "允许并继续"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+#~ msgid "Allow fills from the selected vaults in these linked browsers. You'll pick the login in Bramble on this computer."
+#~ msgstr "允许从这些已关联的浏览器中选定的保险库进行自动填充。您将在本电脑上的 Bramble 中选择登录信息。"
+
 #: packages/core/src/app/components/ScreenshotBlockedToast.tsx
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
 msgid "Allow for 10 minutes"
@@ -882,6 +904,15 @@ msgstr "允许 10 分钟"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Allow passcode fallback"
 msgstr "允许使用设备密码作为备选"
+
+#. placeholder {0}: request.browser
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Allow this browser ({0}) to view, add and edit entries in these vaults until you lock the browser or desktop?"
+msgstr "允许此浏览器 ({0}) 查看、添加和编辑这些保险库中的条目，直到您锁定浏览器或桌面应用吗？"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Allow this browser to view, add and edit entries, including passwords, while these vaults are unlocked."
+msgstr "这些保险库解锁期间，允许此浏览器查看、添加和编辑条目，包括密码。"
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Allow this use of {keyName}?"
@@ -902,6 +933,10 @@ msgstr "已在其他设备上使用？"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Also stop using a server its owner runs:"
 msgstr "同时停止使用该设备所有者运行的服务器："
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Also unlock selected vaults with {method}"
+msgstr "也允许使用 {method} 解锁选定的保险库"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "An account number is 25 digits"
@@ -947,6 +982,10 @@ msgstr "另一条登录信息使用了此密码"
 msgid "Another save dialog was already open. Try again."
 msgstr "另一个保存对话框已打开。请重试。"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Anyone who knows this password can open all selected vaults from your account on this computer. Vaults with a second factor must be unlocked separately."
+msgstr "任何知道此密码的人都可以从您本电脑上的账户打开所有选定的保险库。带有第二因素的保险库必须单独解锁。"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Anywhere on the site"
 msgstr "网站的任意位置"
@@ -967,13 +1006,19 @@ msgstr "外观"
 msgid "Apple"
 msgstr "苹果"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Apple Watch"
 msgstr "Apple Watch"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "Approve"
 msgstr "批准"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Approve access in the desktop app."
+msgstr "请在桌面应用中批准访问。"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -1105,9 +1150,15 @@ msgstr "自动续订已停止：您的卡被拒绝"
 msgid "Auto-submit after fill"
 msgstr "填充后自动提交"
 
+#: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Autofill"
 msgstr "自动填充"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+#~ msgid "Autofill in these browsers unlocks and locks with the selected vaults. You'll choose each login in Bramble on this computer."
+#~ msgstr "这些浏览器中的自动填充功能会随选定的保险库一起解锁和锁定。每次自动填充时，您都需要在这台电脑上的 Bramble 中选择登录信息。"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Autofill menu rows"
@@ -1125,6 +1176,7 @@ msgstr "自动填充建议"
 msgid "Avoid look-alike characters (0 O l 1)"
 msgstr "避免外观相似的字符（0 O l 1）"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 #: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
@@ -1511,6 +1563,10 @@ msgstr "检查密钥"
 msgid "Check passwords for breaches"
 msgstr "检查密码是否泄露"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Check that your keyring is unlocked and this computer supports TPM 2.0 and systemd credentials. You can still use each vault's master password."
+msgstr "请确认您的密钥环已解锁，并且本电脑支持 TPM 2.0 和 systemd 凭证。您仍然可以使用每个保险库的主密码。"
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Check the digits; that isn't a valid card number."
 msgstr "请检查数字；这不是有效的卡号。"
@@ -1518,6 +1574,10 @@ msgstr "请检查数字；这不是有效的卡号。"
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Check the key first."
 msgstr "请先检查密钥。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Check the master password for each selected vault."
+msgstr "检查每个选定保险库的主密码。"
 
 #. placeholder {0}: linkPending.label
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
@@ -1585,6 +1645,10 @@ msgstr "设置主密码"
 msgid "Choose a password for the exported file."
 msgstr "为导出的文件设置密码。"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Choose a vault"
+msgstr "选择保险库"
+
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose a vault to delete"
 msgstr "选择要删除的保险库"
@@ -1597,6 +1661,10 @@ msgstr "选择要解锁的保险库"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Choose another file"
 msgstr "选择其他文件"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose how to unlock in the desktop app."
+msgstr "请在桌面应用中选择解锁方式。"
 
 #: packages/core/src/app/components/SecondFactorFields.tsx
 msgid "Choose key file"
@@ -1614,9 +1682,17 @@ msgstr "选择这些条目要放入的保险库"
 msgid "Choose the vault's name at the top."
 msgstr "点击顶部的保险库名称。"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose vaults with a master password and no second factor."
+msgstr "选择具有主密码且没有第二因素的保险库。"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Choose where to store encrypted backups."
 msgstr "选择加密备份的存储位置。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose which linked browsers can request a fill for each vault."
+msgstr "为每个保险库选择可请求填充的已关联浏览器。"
 
 #: packages/core/src/app/components/SecondFactorFields.tsx
 msgid "Choose your key file."
@@ -1707,6 +1783,14 @@ msgstr "即将推出"
 msgid "Comma (,)"
 msgstr "逗号（,）"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Common password"
+msgstr "通用密码"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Common password saved. Use it the next time you unlock."
+msgstr "通用密码已保存。下次解锁时使用它。"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Compact"
 msgstr "紧凑"
@@ -1729,6 +1813,10 @@ msgstr "电脑"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Confirm"
 msgstr "确认"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Confirm common password"
+msgstr "确认通用密码"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -1993,6 +2081,12 @@ msgstr "正在复制桌面应用的保险库…"
 msgid "Corn"
 msgstr "玉米"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Could not lock the browser vaults. Try again."
+msgstr "无法锁定浏览器中的保险库。请重试。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "Could not reach the desktop app."
 msgstr "无法连接桌面应用。"
@@ -2085,6 +2179,10 @@ msgstr "无法保存 2FA 验证码。请重试。"
 msgid "Couldn't save the master password. Please try again."
 msgstr "无法保存主密码。请重试。"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Couldn't set up quick unlock. Try again or save with the common password alone."
+msgstr "无法设置快速解锁。请重试或仅保存通用密码。"
+
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "Couldn't switch vaults."
 msgstr "无法切换保险库。"
@@ -2092,6 +2190,10 @@ msgstr "无法切换保险库。"
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Couldn't unlock the vault."
 msgstr "无法解锁保险库。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Couldn't verify your identity. Use the common password or try again."
+msgstr "无法验证你的身份。请使用通用密码或重试。"
 
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "Couldn't verify your key."
@@ -2184,6 +2286,10 @@ msgstr "信用卡或借记卡"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Current code"
 msgstr "当前验证码"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Current common password"
+msgstr "当前通用密码"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Current emergency code"
@@ -2325,6 +2431,10 @@ msgstr "设备名称"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Device passcode"
 msgstr "设备密码"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Device protection is unavailable. You can still use each vault's master password."
+msgstr "设备保护不可用。你仍可使用各个保险库的主密码。"
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Devices"
@@ -2583,6 +2693,10 @@ msgstr "只输入服务器地址，例如 https://mailbox.example.com"
 msgid "Enter master password"
 msgstr "输入主密码"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Enter the common password in the desktop app."
+msgstr "在桌面应用中输入通用密码。"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Enter the day, month and year"
 msgstr "输入日、月、年"
@@ -2819,6 +2933,10 @@ msgstr "文件已保存。用完后请将其删除。"
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Files over {LIMIT_MB} MB can't be attached."
 msgstr "无法附加超过 {LIMIT_MB} MB 的文件。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Fill from desktop"
+msgstr "从桌面应用自动填充"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fills the username box"
@@ -3112,6 +3230,10 @@ msgstr "此保险库中的图标"
 msgid "Identity"
 msgstr "身份信息"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Idle timers are off until you lock the vaults or quit Bramble. Screen lock settings still apply."
+msgstr "闲置计时器在您锁定保险库或退出 Bramble 之前保持关闭。屏幕锁定设置仍然适用。"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "If the site asks for a code to finish setting up, enter this one."
 msgstr "如果网站要求输入验证码以完成设置，请输入此验证码。"
@@ -3190,6 +3312,10 @@ msgstr "在 Autofill 标签页中，打开浏览器的开发者工具，点击 G
 #~ msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app."
 #~ msgstr "在 Bramble 扩展中，在首个界面点按“关联”，或打开“设置 → 同步 → 桌面应用”。"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "In the desktop app, go to Settings › Security › Common password to select vaults and approve this browser."
+msgstr "在桌面应用中，前往“设置 › 安全 › 通用密码”，选择密码库并授权此浏览器。"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then press Link here."
@@ -3206,6 +3332,10 @@ msgstr "使用中："
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Include a number"
 msgstr "包含数字"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Incorrect common password."
+msgstr "通用密码不正确。"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -3401,6 +3531,10 @@ msgstr "请保持此界面打开，直到配对完成。"
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you're locked out."
 msgstr "请将其离线保存在安全的地方。任何拥有此代码的人都能解锁您的保险库；如果您无法打开保险库，这是唯一的恢复途径。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Keep unlocked until Bramble quits"
+msgstr "保持解锁直到 Bramble 退出"
 
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "KeePass master password"
@@ -3611,6 +3745,10 @@ msgstr "关联未完成。请重新关联。"
 msgid "Lion"
 msgstr "狮子"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Loading…"
+msgstr "正在加载…"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Lock"
 msgstr "锁"
@@ -3628,6 +3766,10 @@ msgstr "锁定 {label}"
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Lock all vaults"
 msgstr "锁定所有保险库"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Lock browser vaults"
+msgstr "锁定浏览器保险库"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Lock the vault and require autofill auth after inactivity"
@@ -3649,6 +3791,7 @@ msgstr "闲置后锁定保险库"
 msgid "Lock when the screen locks"
 msgstr "屏幕锁定时锁定"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Locked"
@@ -3713,6 +3856,10 @@ msgstr "将 Bramble 设为默认密码管理器"
 msgid "Make default"
 msgstr "设为默认"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Manage"
+msgstr "管理"
+
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Manage auto-renew"
 msgstr "管理自动续订"
@@ -3751,6 +3898,10 @@ msgstr "标记为已使用"
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Master password"
 msgstr "主密码"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Master password for {name}"
+msgstr "{name} 的主密码"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Master password set."
@@ -3812,6 +3963,7 @@ msgstr "月份范围为 1 至 12。"
 msgid "Moon"
 msgstr "月亮"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
@@ -3901,6 +4053,10 @@ msgstr "新建"
 msgid "New {modeLabel}"
 msgstr "新建{modeLabel}"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "New common password"
+msgstr "新通用密码"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "New login"
 msgstr "新建登录信息"
@@ -3958,6 +4114,7 @@ msgstr "此数据库中未找到可导入的条目。"
 msgid "No importable items were found in this file."
 msgstr "此文件中未找到可导入的条目。"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "No items found matching your search."
 msgstr "没有与您的搜索匹配的条目。"
@@ -4332,6 +4489,10 @@ msgstr "将 <0>{0}</0> 作为此设备上的保险库打开。"
 msgid "Open a Bramble backup, or bring your passwords from another app."
 msgstr "打开 Bramble 备份，或从其他应用导入您的密码。"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Open an HTTPS sign-in page to fill from desktop."
+msgstr "请打开 HTTPS 登录页面以从桌面应用自动填充。"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Open attachment"
 msgstr "打开附件"
@@ -4343,6 +4504,10 @@ msgstr "请在那台设备上打开 Bramble，并在那里输入您的主密码�
 #: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Open Bramble on the other computer and choose {path}"
 msgstr "在另一台电脑上打开 Bramble，然后选择 {path}"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Open Bramble on this computer and approve this browser under Security › Common password."
+msgstr "在本电脑上打开 Bramble 并在 安全性 › 通用密码 下批准此浏览器。"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on your other device and scan the code, or enter it there."
@@ -4368,6 +4533,7 @@ msgstr "打开 Email Protection 设置"
 msgid "Open file"
 msgstr "打开文件"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/layouts/AppLayout.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -4558,6 +4724,7 @@ msgstr "密码"
 msgid "passwords don't match"
 msgstr "密码不一致"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Passwords don't match"
@@ -4862,6 +5029,10 @@ msgstr "移除标签"
 msgid "Remove attachment"
 msgstr "移除附件"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Remove common password"
+msgstr "移除通用密码"
+
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Remove field"
 msgstr "移除字段"
@@ -5164,6 +5335,10 @@ msgstr "仍然保存"
 msgid "Save attachment"
 msgstr "保存附件"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Save common password"
+msgstr "保存通用密码"
+
 #: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 msgid "Save file"
 msgstr "保存文件"
@@ -5224,6 +5399,7 @@ msgstr "点击字段后立即显示已保存的登录信息。"
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "已保存。{0} 只能通过创建别名来检查。"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
@@ -5384,6 +5560,7 @@ msgstr "安全密钥解锁失败（验证值不匹配）。"
 msgid "Select {name}"
 msgstr "选择 {name}"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Select all"
 msgstr "全选"
@@ -5452,6 +5629,10 @@ msgstr "由策略或其他扩展设置"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Set password"
 msgstr "设置密码"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Set up"
+msgstr "设置"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Set up {brand} on this device to use this."
@@ -6169,6 +6350,7 @@ msgstr "浏览器未关联。"
 msgid "The desktop app didn't send its vault."
 msgstr "桌面应用未发送其保险库。"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "The desktop app is still linked, but this browser's permission to talk to it was turned off."
 msgstr "桌面应用仍处于关联状态，但此浏览器与其通信的权限已被关闭。"
@@ -6407,6 +6589,10 @@ msgstr "此浏览器有 {browserName}（{browserEntries} 个条目）。桌面�
 msgid "This browser has {browserName} ({browserEntries} entries). The desktop app has {desktopName}."
 msgstr "此浏览器有 {browserName}（{browserEntries} 个条目）。桌面应用有 {desktopName}。"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This browser is approved. Choose “Fill from desktop” on a sign-in page."
+msgstr "此浏览器已获授权。请在登录页面上选择“从桌面应用自动填充”。"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "this browser only"
 msgstr "仅此浏览器"
@@ -6521,6 +6707,10 @@ msgstr "此域名及子域名"
 msgid "This entry has as many tags as it can hold."
 msgstr "此条目的标签数量已达上限。"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "This entry has changed. Reopen it before editing."
+msgstr "此条目已更改。请重新打开后再编辑。"
+
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "This entry was changed on two devices before they synced."
 msgstr "此条目在两台设备同步之前分别被更改。"
@@ -6591,6 +6781,18 @@ msgstr "此密码强度较弱。任何获得此文件的人都可能离线破解
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "This password is weak. Anyone who gets your vault file could crack it offline."
 msgstr "此密码强度较弱。任何获得您保险库文件的人都可能离线破解它。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This password is weak. It protects all selected vaults."
+msgstr "此密码较弱。它保护所有选定的保险库。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This removes the common password and browser approvals on this computer and locks all vaults. Your vaults and their master passwords stay the same."
+msgstr "这将移除本电脑上的通用密码和浏览器批准，并锁定所有保险库。您的保险库及其主密码保持不变。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This skips the selected vaults' idle timers. Screen lock settings and Lock all vaults still apply."
+msgstr "这将跳过选定保险库的闲置计时器。屏幕锁定设置和 锁定所有保险库 仍然适用。"
 
 #: packages/core/src/hooks/useSecondFactorMessage.tsx
 msgid "This unlock method is damaged. Use another one, or your emergency code."
@@ -6807,6 +7009,10 @@ msgstr "尝试次数过多。请稍等一分钟后重试。"
 msgid "Too many wrong tries. The code below has changed."
 msgstr "错误尝试次数过多。下方的代码已更改。"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Too much data to send. Open Bramble on this computer."
+msgstr "要发送的数据过多。请在此计算机上打开 Bramble。"
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Touch 1 of 2"
 msgstr "第 1 次触碰（共 2 次）"
@@ -6815,6 +7021,7 @@ msgstr "第 1 次触碰（共 2 次）"
 msgid "Touch 2 of 2"
 msgstr "第 2 次触碰（共 2 次）"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Touch ID"
 msgstr "Touch ID"
@@ -6827,6 +7034,7 @@ msgstr "浏览器的 Touch ID"
 msgid "Touch ID for your browser is set up"
 msgstr "浏览器的 Touch ID 已设置"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Touch ID or Apple Watch"
 msgstr "Touch ID 或 Apple Watch"
@@ -6878,6 +7086,8 @@ msgstr "奖杯"
 msgid "Trumpet"
 msgstr "小号"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/ErrorBoundary.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
@@ -6972,6 +7182,27 @@ msgstr "独角兽"
 msgid "Unlock"
 msgstr "解锁"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults on desktop"
+msgstr "在桌面应用中解锁所有保险库"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults with {method}"
+msgstr "使用 {method} 解锁所有保险库"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults with common password"
+msgstr "使用通用密码解锁所有保险库"
+
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock browser vault separately"
+msgstr "单独解锁浏览器中的保险库"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock browser vaults"
+msgstr "解锁浏览器保险库"
+
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock in a window"
 msgstr "在窗口中解锁"
@@ -6980,6 +7211,34 @@ msgstr "在窗口中解锁"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Unlock on open"
 msgstr "打开时解锁"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock on this computer"
+msgstr "在本电脑上解锁"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults"
+msgstr "解锁选定的保险库"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults on desktop"
+msgstr "在桌面应用中解锁选定的保险库"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults with {method}"
+msgstr "使用 {method} 解锁选定的保险库"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults with common password"
+msgstr "使用通用密码解锁选定的保险库"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock several vaults at once. Each keeps its own master password."
+msgstr "一次解锁多个保险库。每个保险库保留自己的主密码。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock the selected vaults together on this computer."
+msgstr "在本电脑上一起解锁选定的保险库。"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before adding a key."
@@ -7098,10 +7357,17 @@ msgstr "使用您的设备密码解锁保险库"
 msgid "Unlocked"
 msgstr "已解锁"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
+msgid "Unlocked on this computer"
+msgstr "已在此电脑上解锁"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Unlocking counts as confirming it's you until the vault locks."
 msgstr "在保险库锁定之前，解锁即视为已确认是您本人。"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Unlocking…"
@@ -7192,6 +7458,10 @@ msgstr "使用安全密钥，例如 YubiKey"
 #: packages/core/src/app/hooks/usePasswordFloor.tsx
 msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
 msgstr "请至少使用 {MIN_PASSWORD_LENGTH} 个字符。"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Use at least 12 characters for the common password."
+msgstr "通用密码至少使用 12 个字符。"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."
@@ -7502,6 +7772,7 @@ msgstr "Windows 会两次要求输入密钥的 PIN 并触摸密钥。"
 msgid "Windows asks for your key's PIN in its own window."
 msgstr "Windows 会在其自身的窗口中要求输入密钥的 PIN。"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Windows Hello"
 msgstr "Windows Hello"

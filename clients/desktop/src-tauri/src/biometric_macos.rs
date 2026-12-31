@@ -217,6 +217,59 @@ fn write_for(vault_id: &str, secret: &[u8], allow_passcode: bool) -> BioResult<(
     }
 }
 
+pub(crate) fn device_available() -> bool {
+    autoreleasepool(|_| entitled())
+}
+
+// The common password already protects this item. It must not sync or migrate.
+pub(crate) fn device_write(id: &str, sealed: &[u8]) -> BioResult<()> {
+    write(
+        &format!("device:{id}"),
+        sealed,
+        AccessControlOptions::empty(),
+        "Bramble local unlock",
+    )
+}
+
+pub(crate) fn device_read(id: &str) -> BioResult<Vec<u8>> {
+    let result = query(&format!("device:{id}"))
+        .load_data(true)
+        .limit(Limit::Max(1))
+        .search()
+        .map_err(sec_failure)?;
+    match result.into_iter().next() {
+        Some(SearchResult::Data(bytes)) => Ok(bytes),
+        _ => Err(BioError::unavailable()),
+    }
+}
+
+pub(crate) fn device_delete(id: &str) {
+    let _ = delete(&format!("device:{id}"));
+}
+
+pub(crate) fn group_create(id: &str) -> BioResult<Zeroizing<String>> {
+    let secret = crate::local_unlock::random_id().map_err(|_| BioError::unavailable())?;
+    write_for(&format!("group:{id}"), secret.as_bytes(), false)?;
+    // Saving a Keychain item alone does not prove presence.
+    let opened = group_open(id)?;
+    if opened != secret {
+        return Err(BioError::unavailable());
+    }
+    Ok(opened)
+}
+
+pub(crate) fn group_open(id: &str) -> BioResult<Zeroizing<String>> {
+    let account = format!("group:{id}");
+    match gate_of(&account) {
+        Some(Gate::TouchIdOrWatch | Gate::Watch) => load(&account, false),
+        _ => Err(BioError::unavailable()),
+    }
+}
+
+pub(crate) fn group_delete(id: &str) {
+    let _ = delete(&format!("group:{id}"));
+}
+
 pub fn unlock(vault_id: &str, allow_passcode: bool) -> BioResult<()> {
     install_vek(vault_id, load(vault_id, allow_passcode)?)
 }

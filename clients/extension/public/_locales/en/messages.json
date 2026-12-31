@@ -147,6 +147,10 @@
 		"message": "Vault locked",
 		"description": "Autofill dropdown row shown when the vault is locked."
 	},
+	"fillFromDesktop": {
+		"message": "Fill from desktop",
+		"description": "Autofill action on the locked row and field icon. Opens the desktop app to choose a login."
+	},
 	"vaultLockedUnlockHint": {
 		"message": "Click to unlock in a window",
 		"description": "Sub-text under 'Vault locked' in the autofill dropdown."

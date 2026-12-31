@@ -147,6 +147,10 @@
 		"message": "ভল্ট লক করা",
 		"description": "Autofill dropdown row shown when the vault is locked."
 	},
+	"fillFromDesktop": {
+		"message": "ডেস্কটপ অ্যাপ থেকে পূরণ করুন",
+		"description": "Autofill action on the locked row and field icon. Opens the desktop app to choose a login."
+	},
 	"vaultLockedUnlockHint": {
 		"message": "নতুন উইন্ডোতে আনলক করতে ক্লিক করুন",
 		"description": "Sub-text under 'Vault locked' in the autofill dropdown."

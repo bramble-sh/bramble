@@ -472,6 +472,28 @@ fn vault_peers(root: &Path, file: &PairingFile, vault_id: &str) -> Res<Vec<Paire
         .collect())
 }
 
+/// A completed, unambiguous per-vault link. Never widen a legacy app-wide link.
+pub(crate) fn vault_links(root: &Path) -> Res<Vec<(String, PairedPeer)>> {
+    let file = read_trusted(root)?;
+    let mut links = Vec::new();
+    for (id, peers) in &file.vaults {
+        for p in peers {
+            if file
+                .peers
+                .iter()
+                .any(|legacy| legacy.public_key == p.public_key)
+                || file.vaults.iter().any(|(other, list)| {
+                    other != id && list.iter().any(|q| q.public_key == p.public_key)
+                })
+            {
+                continue;
+            }
+            links.push((id.clone(), p.clone()));
+        }
+    }
+    Ok(links)
+}
+
 /// The browsers linked to the vault open now. None when no vault is open.
 pub fn paired_peers(root: &Path) -> Res<Vec<PairedPeer>> {
     match open_vault_id(root)? {
@@ -509,6 +531,9 @@ pub enum Reach {
     /// of that vault's picked for it in the quick-access panel. It asks for nothing and syncs
     /// nothing: to the browser the app looks locked.
     Behind,
+    /// An approved browser can request the group password dialog from the locked vault picker.
+    /// This grants no sync, vault queries or fills.
+    Group,
 }
 
 /// Checked when a browser connects and on every frame it sends. None: it is refused.
@@ -516,7 +541,10 @@ pub fn reach(root: &Path, public_key: &str) -> Option<Reach> {
     if admitted(root, public_key) {
         return Some(Reach::OnScreen);
     }
-    linked_with_an_open_vault(root, public_key).then_some(Reach::Behind)
+    if linked_with_an_open_vault(root, public_key) {
+        return Some(Reach::Behind);
+    }
+    crate::local_unlock::approved(root, public_key).then_some(Reach::Group)
 }
 
 /// Whether a browser's pairing is complete with any vault that is open, on screen or not.

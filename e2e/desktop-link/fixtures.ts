@@ -7,6 +7,7 @@ import {
 	openSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
@@ -33,6 +34,22 @@ const TAURI = path.join(ROOT, "clients/desktop/src-tauri");
 const DESKTOP_BIN =
 	process.env.BRAMBLE_DESKTOP_BIN ?? path.join(TAURI, "target/debug/bramble-desktop");
 const EXTENSION_BUILD = path.join(ROOT, "clients/extension/dist-chromium");
+const linux = process.platform === "linux";
+function appEnv(home: string) {
+	return {
+		...process.env,
+		HOME: home,
+		CFFIXED_USER_HOME: home,
+		...(linux
+			? {
+					XDG_CONFIG_HOME: path.join(home, ".config"),
+					XDG_DATA_HOME: path.join(home, ".local/share"),
+					XDG_CACHE_HOME: path.join(home, ".cache"),
+					XDG_STATE_HOME: path.join(home, ".local/state"),
+				}
+			: {}),
+	};
+}
 const BRIDGE = "http://localhost:1420/__bramble_e2e";
 
 /** The local relay the config starts. The desktop is pointed at it before its first invite, and
@@ -46,6 +63,7 @@ export const DESKTOP_ENTRY = "GitHub";
 // ---- the user's keychain, which nothing here may change ----
 
 function keychainSettings(env: NodeJS.ProcessEnv = process.env): string {
+	if (linux) return "";
 	const run = (...args: string[]) => {
 		try {
 			return execFileSync("security", args, { env, encoding: "utf8", stdio: "pipe" });
@@ -62,6 +80,16 @@ function keychainSettings(env: NodeJS.ProcessEnv = process.env): string {
 function scratchHome(): string {
 	// Short and under /tmp: the app's socket lives in here, and a socket path must fit in 104 bytes.
 	const home = mkdtempSync("/tmp/bdl-");
+	if (linux) {
+		if (
+			process.env.BRAMBLE_TEST_BUS !== process.env.DBUS_SESSION_BUS_ADDRESS ||
+			!process.env.BRAMBLE_TEST_BUS
+		) {
+			throw new Error("Run the Linux desktop suite with e2e/desktop-link/linux.sh");
+		}
+		mkdirSync(path.join(home, ".config/chromium"), { recursive: true });
+		return home;
+	}
 	// The app installs a manifest only for browsers whose support directory exists.
 	for (const sub of ["Preferences", "Keychains", "Application Support/Chromium"]) {
 		mkdirSync(path.join(home, "Library", sub), { recursive: true });
@@ -85,6 +113,14 @@ function scratchHome(): string {
 }
 
 // ---- the desktop app ----
+
+export function appData(home: string): string {
+	return path.join(
+		home,
+		linux ? ".local/share" : "Library/Application Support",
+		"app.bramble.desktop",
+	);
+}
 
 /**
  * The DOM helpers every bridge call runs with, in the desktop window.
@@ -162,7 +198,10 @@ async function waitForDesktop(app: ChildProcess, log: string): Promise<void> {
 	let last = "";
 	while (Date.now() < end) {
 		if (app.exitCode !== null) throw new Error(`the desktop app exited; see ${log}`);
-		const up = await desk("return true").catch((e: unknown) => {
+		const up = await Promise.race([
+			desk("return true"),
+			new Promise((resolve) => setTimeout(() => resolve(false), 1500)),
+		]).catch((e: unknown) => {
 			last = String(e);
 			return false;
 		});
@@ -296,6 +335,8 @@ function freePort(): Promise<number> {
 }
 
 export interface Browser {
+	/** Relaunch Chromium with the same profile and extension storage. */
+	restart(): Promise<void>;
 	context: BrowserContext;
 	extensionId: string;
 	/** The options tab, on the first-run screen. */
@@ -324,14 +365,15 @@ export interface Browser {
 async function launchBrowser(
 	home: string,
 	{ borrowsPipe }: { borrowsPipe: boolean },
+	files = browserFiles(home, { borrowsPipe }),
 ): Promise<{ browser: Browser; close(): Promise<void> }> {
-	const { scratch, profile, extension } = browserFiles(home, { borrowsPipe });
+	const { scratch, profile, extension } = files;
 	const port = await freePort();
 	const context = await chromium.launchPersistentContext(profile, {
 		channel: "chromium",
 		locale: "en-US",
 		...(process.env.HEADED ? { headless: false } : {}),
-		env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home },
+		env: appEnv(home),
 		args: [
 			`--disable-extensions-except=${extension}`,
 			`--load-extension=${extension}`,
@@ -354,6 +396,13 @@ async function launchBrowser(
 	await page.locator("#root").waitFor();
 
 	const browser: Browser = {
+		restart: async () => {
+			browser.watch.stop();
+			await browser.context.close();
+			const next = await launchBrowser(home, { borrowsPipe }, files);
+			// Keep updating the original fixture on every restart, including the second.
+			Object.assign(browser, next.browser, { restart: browser.restart });
+		},
 		context,
 		extensionId,
 		page,
@@ -382,8 +431,8 @@ async function launchBrowser(
 	return {
 		browser,
 		close: async () => {
-			watch.stop();
-			await context.close();
+			browser.watch.stop();
+			await browser.context.close();
 			rmSync(scratch, { recursive: true, force: true });
 		},
 	};
@@ -404,7 +453,9 @@ export function browserFiles(
 	mkdirSync(hosts, { recursive: true });
 	const manifest = path.join(
 		home,
-		"Library/Application Support/Chromium/NativeMessagingHosts/app.bramble.desktop.json",
+		linux
+			? ".config/chromium/NativeMessagingHosts/app.bramble.desktop.json"
+			: "Library/Application Support/Chromium/NativeMessagingHosts/app.bramble.desktop.json",
 	);
 	cpSync(manifest, path.join(hosts, "app.bramble.desktop.json"));
 
@@ -460,6 +511,15 @@ export const test = base.extend<
 			if (!existsSync(DESKTOP_BIN)) {
 				throw new Error(`no desktop build at ${DESKTOP_BIN}: run pnpm test:e2e:desktop-link`);
 			}
+			if (
+				linux &&
+				!statSync(path.join(path.dirname(DESKTOP_BIN), "bramble-proxy"), { throwIfNoEntry: false })
+					?.size
+			) {
+				throw new Error(
+					"Run cargo build for the desktop after cargo test to restore bramble-proxy",
+				);
+			}
 			const before = keychainSettings();
 			let changed = false;
 			const home = scratchHome();
@@ -474,7 +534,7 @@ export const test = base.extend<
 			const launch = () =>
 				spawn(DESKTOP_BIN, [], {
 					cwd: TAURI,
-					env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home, BRAMBLE_E2E_SAVE_DIR: saves },
+					env: { ...appEnv(home), BRAMBLE_E2E_SAVE_DIR: saves },
 					stdio: ["ignore", out, out],
 				});
 			const quit = async (running: ChildProcess) => {
@@ -485,10 +545,7 @@ export const test = base.extend<
 			try {
 				await waitForDesktop(app, log);
 				await setUpDesktopVault();
-				const pairing = path.join(
-					home,
-					"Library/Application Support/app.bramble.desktop/pairing.json",
-				);
+				const pairing = path.join(appData(home), "pairing.json");
 				await use({
 					home,
 					restart: async () => {

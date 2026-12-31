@@ -4,9 +4,11 @@
 // which owns the native port and the stored keys; no key material or code is handled here.
 // See background/desktop-link.ts.
 
+import type { DesktopEntryResult } from "@core/adapters/desktop-entries";
 import type {
 	DesktopLinkAdapter,
 	DesktopLinkStatus,
+	DesktopPickSession,
 	DesktopVaultSummary,
 } from "@core/adapters/desktop-link";
 import type { PairingSas } from "@core/sync/pairing-sas";
@@ -92,14 +94,7 @@ const HOST_NAME = "app.bramble.desktop";
 function openNativeProxy(): { via: string; ready: Promise<void>; close(): void } | null {
 	if (typeof api.runtime.connectNative !== "function") return null;
 
-	let native: chrome.runtime.Port;
-	try {
-		native = api.runtime.connectNative(HOST_NAME);
-	} catch {
-		// A binding that exists but refuses, e.g. the permission was revoked between the check
-		// and here. Nothing to lend.
-		return null;
-	}
+	let native: chrome.runtime.Port | undefined;
 	// Named, so the request it is lent for can say which pipe is its own.
 	const via = crypto.randomUUID();
 	const relay = api.runtime.connect({ name: `${NATIVE_PROXY_PORT}:${via}` });
@@ -113,8 +108,20 @@ function openNativeProxy(): { via: string; ready: Promise<void>; close(): void }
 	const close = () => {
 		if (closed) return;
 		closed = true;
-		native.disconnect();
+		native?.disconnect();
 		relay.disconnect();
+	};
+
+	let failed = false;
+	const fail = (dead: string) => {
+		if (closed || failed) return;
+		failed = true;
+		try {
+			relay.postMessage({ dead });
+		} catch {
+			// The relay is already gone. The background handles that disconnect.
+			close();
+		}
 	};
 
 	relay.onMessage.addListener(
@@ -122,21 +129,22 @@ function openNativeProxy(): { via: string; ready: Promise<void>; close(): void }
 			if (msg?.ready) return settle();
 			// The background is done with it, and an open pipe reads as connected to the app.
 			if (msg?.release) return close();
-			if (msg?.frame) native.postMessage(msg.frame);
+			if (!msg?.frame || closed || failed) return;
+			// Wait for the worker's first frame. While it prepares the handshake it has
+			// no listener yet, so an immediate host error would be lost and look like a timeout.
+			try {
+				if (!native) {
+					const port = api.runtime.connectNative(HOST_NAME);
+					native = port;
+					port.onMessage.addListener((frame) => relay.postMessage({ frame }));
+					port.onDisconnect.addListener(() => fail(disconnectReason(port)));
+				}
+				native.postMessage(msg.frame);
+			} catch {
+				fail("Failed to start native messaging host.");
+			}
 		},
 	);
-	native.onMessage.addListener((frame) => relay.postMessage({ frame }));
-	native.onDisconnect.addListener(() => {
-		// Tell the background rather than just going quiet. Chrome reports a missing host, a
-		// manifest that does not name this extension, and a host that exited all as the same bare
-		// disconnect, so this is the only signal there is.
-		const dead = disconnectReason(native);
-		try {
-			relay.postMessage({ dead });
-		} catch {
-			// The relay is already gone; the background has its own disconnect handler.
-		}
-	});
 	// Unblock rather than hang if the background never acks (an old worker without this listener).
 	setTimeout(() => settle(), 2000);
 
@@ -203,7 +211,18 @@ function releaseLinkProxy(): void {
 	linkProxy = null;
 }
 
+async function openDesktopView(type: "DESKTOP_LINK_PICK" | "DESKTOP_LINK_UNLOCK_GROUP") {
+	const accepted = await withNativeProxy(() => dispatch<boolean>(type));
+	// Firefox can keep the toolbar popup over the desktop window and intercept the click.
+	if (accepted && api.extension.getViews({ type: "popup" }).includes(window)) window.close();
+	return accepted;
+}
+
 const adapter: DesktopLinkAdapter = {
+	entries: (session, action) =>
+		withNativeProxy(() =>
+			dispatch<DesktopEntryResult>("DESKTOP_LINK_ENTRIES", { session, action }),
+		),
 	status: () => dispatch<DesktopLinkStatus>("DESKTOP_LINK_STATUS"),
 	// The emoji link spans two calls on one pipe, so the lent port stays open past the answer.
 	start: async () => {
@@ -244,6 +263,12 @@ const adapter: DesktopLinkAdapter = {
 			releaseLinkProxy();
 		}
 	},
+	canPick: () => withNativeProxy(() => dispatch<boolean>("DESKTOP_LINK_PICK", { check: true })),
+	pickSession: () =>
+		withNativeProxy(() => dispatch<DesktopPickSession>("DESKTOP_LINK_PICK", { session: true })),
+	lockGroup: () => withNativeProxy(() => dispatch<boolean>("DESKTOP_LINK_PICK", { lock: true })),
+	unlockGroup: () => openDesktopView("DESKTOP_LINK_UNLOCK_GROUP"),
+	pickLogin: () => openDesktopView("DESKTOP_LINK_PICK"),
 	connect: () => withNativeProxy(() => dispatch<boolean>("DESKTOP_LINK_CONNECT")),
 	query: async (hostname) => {
 		const answer = await dispatch<{ ok: boolean; error?: string; matches?: unknown[] }>(
@@ -277,7 +302,13 @@ const adapter: DesktopLinkAdapter = {
 	...(isOptional() ? { permission } : {}),
 };
 
+/** A window opened for a local unlock keeps the link, but needs the browser's own unlock form. */
+const browserUnlock =
+	typeof location !== "undefined" && new URLSearchParams(location.search).has("browserUnlock");
+
 /** Undefined where the browser cannot do it, which is what hides the Settings section. */
-export const extensionDesktopLink: DesktopLinkAdapter | undefined = canNativeMessage()
-	? adapter
-	: undefined;
+export const extensionDesktopLink: DesktopLinkAdapter | undefined = !canNativeMessage()
+	? undefined
+	: browserUnlock
+		? { ...adapter, pickSession: undefined }
+		: adapter;

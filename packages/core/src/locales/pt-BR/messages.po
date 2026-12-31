@@ -347,6 +347,14 @@ msgstr "{count, plural, one {Mostrar # alteração} other {Mostrar # alteraçõe
 msgid "{count} at risk"
 msgstr "{count} em risco"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "{count} of {total} unlocked"
+msgstr "{count} de {total} desbloqueado"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "{count} of {total} unlocked. Use the other vaults' master passwords to open them."
+msgstr "{count} de {total} desbloqueado. Use as senhas mestras dos outros cofres para abri-los."
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "{count} other logins use this password"
 msgstr "{count} outros logins usam esta senha"
@@ -440,6 +448,7 @@ msgstr "{label} está aguardando a sincronização com este dispositivo"
 msgid "{label} wants to sync"
 msgstr "{label} quer sincronizar"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "{label}, switch vault"
 msgstr "{label}, trocar de cofre"
@@ -731,6 +740,10 @@ msgstr "Um token deve ter pelo menos 16 letras, dígitos, hífens ou sublinhados
 #: packages/core/src/app/components/VaultFileCards.tsx
 msgid "A two-factor unlock method that no longer opened this vault was removed."
 msgstr "Um método de desbloqueio de dois fatores que não abria mais este cofre foi removido."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "A vault or browser link changed. Open each vault individually and set up the common password again."
+msgstr "Um cofre ou um link do navegador foi alterado. Abra cada cofre individualmente e configure a senha comum novamente."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "A wrong code was entered on another device."
@@ -1092,6 +1105,11 @@ msgstr "Todos"
 msgid "All {vaultCount} vaults get the master password you set here, and one emergency code."
 msgstr "Todos os {vaultCount} cofres recebem a senha mestra definida aqui e um código de emergência."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/components/VaultSwitcher.tsx
+msgid "All vaults"
+msgstr "Todos os cofres"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "all your devices"
 msgstr "todos os seus dispositivos"
@@ -1108,6 +1126,10 @@ msgstr "Permitir novamente"
 msgid "Allow and continue"
 msgstr "Permitir e continuar"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+#~ msgid "Allow fills from the selected vaults in these linked browsers. You'll pick the login in Bramble on this computer."
+#~ msgstr "Permita preenchimentos a partir dos cofres selecionados nestes navegadores vinculados. Você escolherá o login no Bramble neste computador."
+
 #: packages/core/src/app/components/ScreenshotBlockedToast.tsx
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
 msgid "Allow for 10 minutes"
@@ -1116,6 +1138,15 @@ msgstr "Permitir por 10 minutos"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Allow passcode fallback"
 msgstr "Permitir código como alternativa"
+
+#. placeholder {0}: request.browser
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Allow this browser ({0}) to view, add and edit entries in these vaults until you lock the browser or desktop?"
+msgstr "Permitir que este navegador ({0}) veja, adicione e edite entradas nestes cofres até você bloquear o navegador ou o aplicativo para computador?"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Allow this browser to view, add and edit entries, including passwords, while these vaults are unlocked."
+msgstr "Permita que este navegador veja, adicione e edite entradas, inclusive senhas, enquanto estes cofres estiverem desbloqueados."
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Allow this use of {keyName}?"
@@ -1149,6 +1180,10 @@ msgstr "Já usa nos seus outros dispositivos?"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Also stop using a server its owner runs:"
 msgstr "Parar de usar também um servidor mantido pelo dono do dispositivo:"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Also unlock selected vaults with {method}"
+msgstr "Também desbloquear os cofres selecionados com {method}"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "An account number is 25 digits"
@@ -1202,6 +1237,10 @@ msgstr "Outro login usa esta senha"
 msgid "Another save dialog was already open. Try again."
 msgstr "Outra janela para salvar já estava aberta. Tente novamente."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Anyone who knows this password can open all selected vaults from your account on this computer. Vaults with a second factor must be unlocked separately."
+msgstr "Qualquer pessoa que saiba esta senha pode abrir todos os cofres selecionados da sua conta neste computador. Cofres com um segundo fator devem ser desbloqueados separadamente."
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Anywhere on the site"
 msgstr "Em qualquer lugar do site"
@@ -1222,13 +1261,19 @@ msgstr "Aparência"
 msgid "Apple"
 msgstr "Maçã"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Apple Watch"
 msgstr "Apple Watch"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "Approve"
 msgstr "Aprovar"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Approve access in the desktop app."
+msgstr "Aprove o acesso no aplicativo para computador."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -1404,9 +1449,15 @@ msgstr "Renovação automática interrompida: seu cartão foi recusado"
 msgid "Auto-submit after fill"
 msgstr "Enviar automaticamente após preencher"
 
+#: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Autofill"
 msgstr "Preenchimento automático"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+#~ msgid "Autofill in these browsers unlocks and locks with the selected vaults. You'll choose each login in Bramble on this computer."
+#~ msgstr "Nesses navegadores, o preenchimento automático é desbloqueado e bloqueado junto com os cofres selecionados. Você escolherá cada login no Bramble neste computador."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Autofill menu rows"
@@ -1428,6 +1479,7 @@ msgstr "Sugestões do AutoFill"
 msgid "Avoid look-alike characters (0 O l 1)"
 msgstr "Evitar caracteres semelhantes (0 O l 1)"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 #: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
@@ -1903,6 +1955,10 @@ msgstr "Verificar chave"
 msgid "Check passwords for breaches"
 msgstr "Verificar senhas por violações"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Check that your keyring is unlocked and this computer supports TPM 2.0 and systemd credentials. You can still use each vault's master password."
+msgstr "Verifique se sua chave de segurança está desbloqueada e se este computador suporta TPM 2.0 e credenciais systemd. Você ainda pode usar a senha mestra de cada cofre."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Check the digits; that isn't a valid card number."
 msgstr "Verifique os dígitos; este não é um número de cartão válido."
@@ -1914,6 +1970,10 @@ msgstr "Verifique os dígitos; este não é um número de cartão válido."
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Check the key first."
 msgstr "Verifique a chave primeiro."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Check the master password for each selected vault."
+msgstr "Verifique a senha mestra de cada cofre selecionado."
 
 #. placeholder {0}: linkPending.label
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
@@ -1985,6 +2045,10 @@ msgstr "Escolher uma senha mestra"
 msgid "Choose a password for the exported file."
 msgstr "Escolha uma senha para o arquivo exportado."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Choose a vault"
+msgstr "Escolha um cofre"
+
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose a vault to delete"
 msgstr "Escolha um cofre para excluir"
@@ -2002,6 +2066,10 @@ msgstr "Escolher outro arquivo"
 #~ msgid "Choose built-in"
 #~ msgstr "Escolher ícone integrado"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose how to unlock in the desktop app."
+msgstr "Escolha como desbloquear no aplicativo para computador."
+
 #: packages/core/src/app/components/SecondFactorFields.tsx
 msgid "Choose key file"
 msgstr "Escolher arquivo de chave"
@@ -2018,6 +2086,10 @@ msgstr "Escolha o cofre de destino desses itens."
 msgid "Choose the vault's name at the top."
 msgstr "Escolha o nome do cofre no topo."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose vaults with a master password and no second factor."
+msgstr "Escolha cofres com uma senha mestra e sem um segundo fator."
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Choose where to save this 2FA code."
 #~ msgstr "Escolha onde salvar este código 2FA."
@@ -2033,6 +2105,10 @@ msgstr "Escolher onde armazenar backups criptografados."
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 #~ msgid "Choose where to store your encrypted vault and pick a master password."
 #~ msgstr "Escolha onde armazenar seu cofre criptografado e defina uma senha mestra."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose which linked browsers can request a fill for each vault."
+msgstr "Escolha quais navegadores vinculados podem solicitar o preenchimento para cada cofre."
 
 #: packages/core/src/app/components/SecondFactorFields.tsx
 msgid "Choose your key file."
@@ -2136,6 +2212,14 @@ msgstr "Em breve"
 msgid "Comma (,)"
 msgstr "Vírgula (,)"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Common password"
+msgstr "Senha comum"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Common password saved. Use it the next time you unlock."
+msgstr "Senha comum salva. Use-a da próxima vez que desbloquear."
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Compact"
 msgstr "Compacto"
@@ -2158,6 +2242,10 @@ msgstr "Computador"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Confirm"
 msgstr "Confirmar"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Confirm common password"
+msgstr "Confirmar senha comum"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Confirm disconnect"
@@ -2467,6 +2555,12 @@ msgstr "Copiando o cofre do seu aplicativo de desktop…"
 msgid "Corn"
 msgstr "Milho"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Could not lock the browser vaults. Try again."
+msgstr "Não foi possível bloquear os cofres do navegador. Tente novamente."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "Could not reach the desktop app."
 msgstr "Não foi possível acessar o aplicativo de desktop."
@@ -2559,6 +2653,10 @@ msgstr "Não foi possível salvar o código 2FA. Tente novamente."
 msgid "Couldn't save the master password. Please try again."
 msgstr "Não foi possível salvar a senha mestra. Tente novamente."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Couldn't set up quick unlock. Try again or save with the common password alone."
+msgstr "Não foi possível configurar o desbloqueio rápido. Tente novamente ou salve apenas a senha comum."
+
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "Couldn't switch vaults."
 msgstr "Não foi possível trocar de cofres."
@@ -2566,6 +2664,10 @@ msgstr "Não foi possível trocar de cofres."
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Couldn't unlock the vault."
 msgstr "Não foi possível desbloquear o cofre."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Couldn't verify your identity. Use the common password or try again."
+msgstr "Não foi possível verificar sua identidade. Use a senha comum ou tente novamente."
 
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "Couldn't verify your key."
@@ -2687,6 +2789,10 @@ msgstr "Cartão de crédito ou débito"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Current code"
 msgstr "Código atual"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Current common password"
+msgstr "Senha comum atual"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Current emergency code"
@@ -2849,6 +2955,10 @@ msgstr "Nome do dispositivo"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Device passcode"
 msgstr "Código do dispositivo"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Device protection is unavailable. You can still use each vault's master password."
+msgstr "A proteção do dispositivo está indisponível. Você ainda pode usar a senha mestra de cada cofre."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Device sync"
@@ -3138,6 +3248,10 @@ msgstr "Digite apenas o endereço do servidor, como https://mailbox.example.com"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter master password"
 msgstr "Inserir senha mestre"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Enter the common password in the desktop app."
+msgstr "Digite a senha comum no aplicativo de desktop."
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Enter the day, month and year"
@@ -3447,6 +3561,10 @@ msgstr "Arquivos com mais de {LIMIT_MB} MB não podem ser anexados."
 #: packages/core/src/app/components/EntryRow.tsx
 #~ msgid "Fill"
 #~ msgstr "Preencher"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Fill from desktop"
+msgstr "Preencher pelo aplicativo para computador"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Fill logins from the Bramble extension without unlocking twice."
@@ -3792,6 +3910,10 @@ msgstr "Ícones neste cofre"
 msgid "Identity"
 msgstr "Identidade"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Idle timers are off until you lock the vaults or quit Bramble. Screen lock settings still apply."
+msgstr "Os temporizadores de inatividade estão desativados até você bloquear os cofres ou sair do Bramble. As configurações de bloqueio da tela ainda se aplicam."
+
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 #~ msgid "If the numbers differ, someone else is trying to join. Reject it there and start again with a new code."
 #~ msgstr "Se os números forem diferentes, outra pessoa está tentando participar. Rejeite-o e recomece com um novo código."
@@ -3886,6 +4008,10 @@ msgstr "Na aba Preenchimento automático, abra as ferramentas do desenvolvedor d
 #~ msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app. Both screens will then show the same symbols."
 #~ msgstr "Na extensão do Bramble, clique em Vincular na primeira tela ou abra Configurações → Sincronização → Aplicativo de desktop. As duas telas mostrarão então os mesmos símbolos."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "In the desktop app, go to Settings › Security › Common password to select vaults and approve this browser."
+msgstr "No aplicativo para computador, acesse Configurações › Segurança › Senha comum para selecionar os cofres e autorizar este navegador."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then press Link here."
@@ -3902,6 +4028,10 @@ msgstr "Em uso:"
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Include a number"
 msgstr "Incluir um número"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Incorrect common password."
+msgstr "Senha comum incorreta."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -4140,6 +4270,10 @@ msgstr "Mantenha esta tela aberta até que o emparelhamento seja concluído."
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you're locked out."
 msgstr "Guarde-o em um local seguro e offline. Qualquer pessoa com este código pode desbloquear seu cofre, e é a única forma de entrar novamente caso fique bloqueado."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Keep unlocked until Bramble quits"
+msgstr "Manter desbloqueado até fechar o Bramble"
 
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "KeePass master password"
@@ -4391,6 +4525,10 @@ msgstr "A vinculação não foi concluída. Vincule novamente."
 msgid "Lion"
 msgstr "Leão"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Loading…"
+msgstr "Carregando…"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Lock"
 msgstr "Cadeado"
@@ -4408,6 +4546,10 @@ msgstr "Bloquear {label}"
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Lock all vaults"
 msgstr "Bloquear todos os cofres"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Lock browser vaults"
+msgstr "Bloquear cofres do navegador"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Lock the vault and require autofill auth after inactivity"
@@ -4429,6 +4571,7 @@ msgstr "Bloquear o cofre após a inatividade"
 msgid "Lock when the screen locks"
 msgstr "Bloquear ao bloquear a tela"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Locked"
@@ -4525,6 +4668,10 @@ msgstr "Definir como padrão"
 #~ msgid "Make text larger or smaller than your system's"
 #~ msgstr "Tornar o texto maior ou menor que o do sistema"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Manage"
+msgstr "Gerenciar"
+
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Manage auto-renew"
 msgstr "Gerenciar renovação automática"
@@ -4563,6 +4710,10 @@ msgstr "Marcar como usado"
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Master password"
 msgstr "Senha Mestra"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Master password for {name}"
+msgstr "Senha mestra para {name}"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Master password set."
@@ -4624,6 +4775,7 @@ msgstr "Os meses vão de 1 a 12."
 msgid "Moon"
 msgstr "Lua"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
@@ -4721,6 +4873,10 @@ msgstr "Novo"
 msgid "New {modeLabel}"
 msgstr "Novo {modeLabel}"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "New common password"
+msgstr "Nova senha comum"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "New login"
 msgstr "Novo login"
@@ -4790,6 +4946,7 @@ msgstr "Nenhum item importável foi encontrado neste banco de dados."
 msgid "No importable items were found in this file."
 msgstr "Nenhum item importável foi encontrado neste arquivo."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "No items found matching your search."
 msgstr "Nenhum item corresponde à sua pesquisa."
@@ -5258,6 +5415,10 @@ msgstr "Abra um backup do Bramble ou traga suas senhas de outro aplicativo."
 #~ msgid "Open an encrypted .bramble backup and make it the vault on this device."
 #~ msgstr "Abra um backup .bramble criptografado e torne-o o cofre neste dispositivo."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Open an HTTPS sign-in page to fill from desktop."
+msgstr "Abra uma página de login HTTPS para preencher pelo aplicativo para computador."
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Open attachment"
 msgstr "Abrir anexo"
@@ -5269,6 +5430,10 @@ msgstr "Abra o Bramble naquele dispositivo e digite sua senha mestra lá."
 #: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Open Bramble on the other computer and choose {path}"
 msgstr "Abra o Bramble no outro computador e escolha {path}"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Open Bramble on this computer and approve this browser under Security › Common password."
+msgstr "Abra o Bramble neste computador e aprove este navegador em Segurança › Senha comum."
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #~ msgid "Open Bramble on this computer, go to Settings → Sync → Browsers and choose Connect a browser, then press Link. Both screens will show the same symbols."
@@ -5314,6 +5479,7 @@ msgstr "Abrir configurações do Email Protection"
 msgid "Open file"
 msgstr "Abrir arquivo"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/layouts/AppLayout.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -5568,6 +5734,7 @@ msgstr "Senhas"
 msgid "passwords don't match"
 msgstr "As senhas não coincidem"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Passwords don't match"
@@ -5936,6 +6103,10 @@ msgstr "Remover uma tag"
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Remove attachment"
 msgstr "Remover anexo"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Remove common password"
+msgstr "Remover senha comum"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Remove field"
@@ -6311,6 +6482,10 @@ msgstr "Salvar mesmo assim"
 msgid "Save attachment"
 msgstr "Salvar anexo"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Save common password"
+msgstr "Salvar senha comum"
+
 #: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 msgid "Save file"
 msgstr "Salvar arquivo"
@@ -6387,6 +6562,7 @@ msgstr "Os logins salvos abrem assim que você clica em um campo."
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "Salvo. {0} só pode ser verificado ao criar um alias."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
@@ -6575,6 +6751,7 @@ msgstr "Falha no desbloqueio pela chave de segurança (incompatibilidade do veri
 msgid "Select {name}"
 msgstr "Selecionar {name}"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Select all"
 msgstr "Selecionar todos"
@@ -6663,6 +6840,10 @@ msgstr "Definido por uma política ou outra extensão"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Set password"
 msgstr "Definir senha"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Set up"
+msgstr "Configurar"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Set up {brand} on this device to use this."
@@ -7532,6 +7713,7 @@ msgstr "O aplicativo de desktop não enviou seu cofre."
 #~ msgid "The desktop app is showing the same symbols and waiting for you to approve there. Approve only if they match."
 #~ msgstr "O aplicativo de desktop está mostrando os mesmos símbolos e aguardando sua aprovação. Aprove apenas se eles corresponderem."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "The desktop app is still linked, but this browser's permission to talk to it was turned off."
 msgstr "O aplicativo de desktop ainda está vinculado, mas a permissão deste navegador para se comunicar com ele foi desativada."
@@ -7858,6 +8040,10 @@ msgstr "Este navegador tem {browserName} ({browserEntries} entradas). O aplicati
 msgid "This browser has {browserName} ({browserEntries} entries). The desktop app has {desktopName}."
 msgstr "Este navegador tem {browserName} ({browserEntries} entradas). O aplicativo de desktop tem {desktopName}."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This browser is approved. Choose “Fill from desktop” on a sign-in page."
+msgstr "Este navegador está autorizado. Na página de login, escolha “Preencher pelo aplicativo para computador”."
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "this browser only"
 msgstr "apenas neste navegador"
@@ -8021,6 +8207,10 @@ msgstr "Este domínio e subdomínios"
 msgid "This entry has as many tags as it can hold."
 msgstr "Esta entrada atingiu o limite de tags."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "This entry has changed. Reopen it before editing."
+msgstr "Esta entrada mudou. Abra-a novamente antes de editar."
+
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "This entry was changed on two devices before they synced."
 msgstr "Esta entrada foi alterada em dois dispositivos antes da sincronização."
@@ -8096,9 +8286,21 @@ msgstr "Esta senha é fraca. Qualquer pessoa que obtiver este arquivo pode quebr
 msgid "This password is weak. Anyone who gets your vault file could crack it offline."
 msgstr "Esta senha é fraca. Qualquer pessoa que obtiver o arquivo do seu cofre poderá quebrá-la offline."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This password is weak. It protects all selected vaults."
+msgstr "Esta senha é fraca. Ela protege todos os cofres selecionados."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This removes the common password and browser approvals on this computer and locks all vaults. Your vaults and their master passwords stay the same."
+msgstr "Isso remove a senha comum e as aprovações do navegador neste computador e bloqueia todos os cofres. Seus cofres e suas senhas mestras permanecem os mesmos."
+
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 #~ msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
 #~ msgstr "Isso remove o cofre deste dispositivo. Cópias sincronizadas em seus outros dispositivos não são afetadas, e isso não pode ser desfeito aqui. Confirme para continuar."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This skips the selected vaults' idle timers. Screen lock settings and Lock all vaults still apply."
+msgstr "Isso pula os temporizadores de inatividade dos cofres selecionados. As configurações de bloqueio da tela e Bloquear todos os cofres ainda se aplicam."
 
 #: packages/core/src/hooks/useSecondFactorMessage.tsx
 msgid "This unlock method is damaged. Use another one, or your emergency code."
@@ -8336,6 +8538,10 @@ msgstr "Muitas tentativas. Aguarde um minuto e tente novamente."
 msgid "Too many wrong tries. The code below has changed."
 msgstr "Muitas tentativas incorretas. O código abaixo mudou."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Too much data to send. Open Bramble on this computer."
+msgstr "Há dados demais para enviar. Abra o Bramble neste computador."
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "Total Items"
 #~ msgstr "Total de Itens"
@@ -8348,6 +8554,7 @@ msgstr "Toque 1 de 2"
 msgid "Touch 2 of 2"
 msgstr "Toque 2 de 2"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Touch ID"
 msgstr "Touch ID"
@@ -8364,6 +8571,7 @@ msgstr "Touch ID para o seu navegador"
 msgid "Touch ID for your browser is set up"
 msgstr "Touch ID para seu navegador está configurado"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Touch ID or Apple Watch"
 msgstr "Touch ID ou Apple Watch"
@@ -8423,6 +8631,8 @@ msgstr "Troféu"
 msgid "Trumpet"
 msgstr "Trompete"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/ErrorBoundary.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
@@ -8526,6 +8736,27 @@ msgstr "Unicórnio"
 msgid "Unlock"
 msgstr "Desbloquear"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults on desktop"
+msgstr "Desbloquear todos os cofres no aplicativo para computador"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults with {method}"
+msgstr "Desbloquear todos os cofres com {method}"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults with common password"
+msgstr "Desbloquear todos os cofres com a senha comum"
+
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock browser vault separately"
+msgstr "Desbloquear o cofre do navegador separadamente"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock browser vaults"
+msgstr "Desbloquear cofres do navegador"
+
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock in a window"
 msgstr "Desbloquear em uma janela"
@@ -8534,6 +8765,34 @@ msgstr "Desbloquear em uma janela"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Unlock on open"
 msgstr "Desbloquear ao abrir"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock on this computer"
+msgstr "Desbloquear neste computador"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults"
+msgstr "Desbloquear cofres selecionados"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults on desktop"
+msgstr "Desbloquear os cofres selecionados no aplicativo para computador"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults with {method}"
+msgstr "Desbloquear os cofres selecionados com {method}"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults with common password"
+msgstr "Desbloquear os cofres selecionados com a senha comum"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock several vaults at once. Each keeps its own master password."
+msgstr "Desbloquear vários cofres de uma só vez. Cada um mantém sua própria senha mestra."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock the selected vaults together on this computer."
+msgstr "Desbloquear os cofres selecionados juntos neste computador."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before adding a key."
@@ -8704,10 +8963,17 @@ msgstr "Desbloqueie seu cofre usando seu código de acesso"
 msgid "Unlocked"
 msgstr "Desbloqueado"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
+msgid "Unlocked on this computer"
+msgstr "Desbloqueado neste computador"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Unlocking counts as confirming it's you until the vault locks."
 msgstr "O desbloqueio conta como confirmação de que é você até que o cofre seja bloqueado."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Unlocking…"
@@ -8814,6 +9080,10 @@ msgstr "Use uma chave de segurança, como uma YubiKey"
 #: packages/core/src/app/hooks/usePasswordFloor.tsx
 msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
 msgstr "Use pelo menos {MIN_PASSWORD_LENGTH} caracteres."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Use at least 12 characters for the common password."
+msgstr "Use pelo menos 12 caracteres para a senha comum."
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."
@@ -9164,6 +9434,7 @@ msgstr "O Windows solicita o PIN da sua chave e um toque, duas vezes."
 msgid "Windows asks for your key's PIN in its own window."
 msgstr "O Windows solicita o PIN da sua chave em uma janela própria."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Windows Hello"
 msgstr "Windows Hello"

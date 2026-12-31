@@ -107,7 +107,15 @@ pub fn read(account: &str) -> Res<Option<String>> {
 }
 
 pub fn write(account: &str, value: &str) -> Res<()> {
-    #[cfg(not(test))]
+    #[cfg(all(windows, not(test)))]
+    if account.starts_with(crate::local_unlock::ACCOUNT) {
+        vault_store::credentials::local_entry(account)
+            .and_then(|entry| entry.set_password(value))
+            .map_err(|_| "device credential write failed".to_string())?;
+    } else {
+        vault_store::credentials::set(tier(), account, value)?;
+    }
+    #[cfg(all(not(windows), not(test)))]
     vault_store::credentials::set(tier(), account, value)?;
     remember(account, Some(value.to_string()));
     Ok(())
@@ -144,6 +152,8 @@ pub fn purge_all() -> usize {
         CredDeleteW, CredEnumerateW, CredFree, CREDENTIALW, CRED_TYPE_GENERIC,
     };
 
+    #[cfg(not(test))]
+    crate::local_unlock::before_purge();
     // `*.app.bramble.desktop`: every credential keyring wrote for us and nothing else. The
     // filter is applied by the store, so this never walks other applications' secrets.
     let filter: Vec<u16> = format!("*.{SERVICE}\0").encode_utf16().collect();
@@ -190,14 +200,19 @@ pub fn purge_all() -> usize {
 // browser-link identity is the second: it also seals the link's allowlist (see `pairing`). The
 // auto-lock settings are the third: the lock runs on that copy (see `autolock`).
 
-const RESERVED: [&str; 3] = [
+const RESERVED: [&str; 4] = [
+    crate::local_unlock::ACCOUNT,
     crate::backup::CREDS_PREFIX,
     crate::pairing::KEYCHAIN_ACCOUNT,
     crate::autolock::PREFS_ACCOUNT,
 ];
 
 fn reserved(key: &str) -> Res<()> {
-    if RESERVED.iter().any(|p| key.starts_with(p)) {
+    // Credential Manager compares target names without regard to case.
+    if RESERVED.iter().any(|p| {
+        key.get(..p.len())
+            .is_some_and(|s| s.eq_ignore_ascii_case(p))
+    }) {
         return Err(format!("{key} is not readable or writable from here"));
     }
     Ok(())
@@ -212,12 +227,20 @@ pub fn secure_get(key: String) -> Res<Option<String>> {
 #[tauri::command]
 pub fn secure_set(key: String, value: String) -> Res<()> {
     reserved(&key)?;
+    if let Some(id) = key.strip_prefix("vault.slotMark.") {
+        if read(&key)?.as_deref().is_some_and(|last| last != value) {
+            crate::local_unlock::revoke(id)?;
+        }
+    }
     write(&key, &value)
 }
 
 #[tauri::command]
 pub fn secure_delete(key: String) -> Res<()> {
     reserved(&key)?;
+    if let Some(id) = key.strip_prefix("vault.slotMark.") {
+        crate::local_unlock::revoke(id)?;
+    }
     erase(&key)
 }
 
@@ -273,6 +296,11 @@ mod tests {
         // Settings changes the lock's settings through storage_set_meta, never directly.
         assert!(secure_set(crate::autolock::PREFS_ACCOUNT.into(), "{}".into()).is_err());
         assert!(secure_delete(crate::autolock::PREFS_ACCOUNT.into()).is_err());
+        let group = crate::local_unlock::ACCOUNT;
+        assert!(secure_get(format!("{}:part:0", group.to_ascii_uppercase())).is_err());
+        assert!(secure_get(group.into()).is_err());
+        assert!(secure_set(group.into(), "{}".into()).is_err());
+        assert!(secure_delete(group.into()).is_err());
         // Everything else still works.
         assert!(secure_set("sync.deviceKeypair".into(), "kp".into()).is_ok());
         assert_eq!(
@@ -341,6 +369,17 @@ mod tests_windows {
     }
 
     const TEST_PREFIX: &str = "purge-test-";
+
+    #[test]
+    fn a_device_credential_stays_on_this_computer() {
+        let _g = lock();
+        let name = format!("{TEST_PREFIX}local-{}", std::process::id());
+        let entry = vault_store::credentials::local_entry(&name).unwrap();
+        entry.set_password("fictitious enrollment").unwrap();
+        let attributes = entry.get_attributes();
+        entry.delete_credential().unwrap();
+        assert_eq!(attributes.unwrap()["persistence"], "Local");
+    }
 
     #[test]
     fn the_real_store_round_trips_and_purge_takes_everything() {

@@ -8,6 +8,7 @@ import { useVault, VaultProvider } from "../hooks/useVault";
 import { useVaultRegistry, VaultRegistryProvider } from "../hooks/useVaultRegistry";
 import { capturedUrls } from "../vault/pending-login";
 import { setAppBackHandler } from "./android-back";
+import { BrowserUnlock } from "./components/CommonPassword";
 import { CornerSavedToast } from "./components/CornerSavedToast";
 import { DevFlagsModal, useHydrateDevFlags } from "./components/DevFlagsModal";
 import { ScreenshotBlockedToast } from "./components/ScreenshotBlockedToast";
@@ -82,7 +83,7 @@ function InnerApp({
 }) {
 	const { isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway } = useVault();
 	const { ready: registryReady, vaults, activeId } = useVaultRegistry();
-	const { shell, autofill } = usePlatform();
+	const { shell, autofill, localUnlock } = usePlatform();
 	const { prefs, loaded: prefsLoaded } = usePrefs();
 	useShowVaultPalette();
 	useShowVaultInProvider();
@@ -190,7 +191,12 @@ function InnerApp({
 	);
 	useTotpHandoffRoute(pendingTotp, ready && !isLocked, openTotpSetup, onPendingTotpTaken);
 
-	return <RouterProvider router={router} context={{ vault, registry }} />;
+	return (
+		<>
+			<RouterProvider router={router} context={{ vault, registry }} />
+			{localUnlock && <BrowserUnlock locked={isLocked} />}
+		</>
+	);
 }
 
 /** Root component: wires theme, vault, pop-out, and router providers around the app. */

@@ -60,6 +60,14 @@ pub fn os_entry(service: &str, account: &str) -> Result<Entry, Error> {
     Entry::new_in_store(&store, service, account)
 }
 
+/// Keep device enrollments out of roaming Windows profiles.
+#[cfg(windows)]
+pub fn local_entry(account: &str) -> Result<Entry, Error> {
+    let store: Arc<CredentialStore> = windows_native_keyring_store::Store::new()?;
+    let modifiers = std::collections::HashMap::from([("persistence", "local")]);
+    Entry::new_in_store_with_modifiers(&store, SERVICE, account, &modifiers)
+}
+
 /// Each call makes its store, as keyring 3 connected per operation, so no session-bus
 /// connection outlives the call that needed it.
 #[cfg(target_os = "linux")]
@@ -187,7 +195,9 @@ mod keyring3_compat {
     fn compatible(tier: Tier) {
         // An item the released app wrote: read, overwritten in place, and deleted by this one.
         let a = account("old-first");
-        old_entry(tier, &a).set_password(OLD).expect("keyring 3 writes");
+        old_entry(tier, &a)
+            .set_password(OLD)
+            .expect("keyring 3 writes");
         let read = new_entry(tier, &a).get_password();
         let overwrote = new_entry(tier, &a).set_password(NEW);
         let old_sees = old_entry(tier, &a).get_password();
@@ -206,13 +216,12 @@ mod keyring3_compat {
 
         // An item this version wrote, as found by the released app after a downgrade.
         let b = account("new-first");
-        new_entry(tier, &b).set_password(NEW).expect("this version writes");
+        new_entry(tier, &b)
+            .set_password(NEW)
+            .expect("this version writes");
         let read = old_entry(tier, &b).get_password();
         let deleted = old_entry(tier, &b).delete_credential();
-        let gone = matches!(
-            new_entry(tier, &b).get_password(),
-            Err(Error::NoEntry)
-        );
+        let gone = matches!(new_entry(tier, &b).get_password(), Err(Error::NoEntry));
         let _ = new_entry(tier, &b).delete_credential();
         assert_eq!(read.expect("keyring 3 reads this version's item"), NEW);
         deleted.expect("keyring 3 deletes this version's item");

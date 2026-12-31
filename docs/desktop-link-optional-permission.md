@@ -191,6 +191,14 @@ drive `CRYPTO_*` (see `docs/sec-audit-7726.md` A3). And the background acknowled
 the page asks to pair, because a pair request that overtakes its own transport finds none
 registered, which is a race that only appears on a cold worker.
 
+The page waits for the worker's first frame before it calls `connectNative`. At that point the
+worker is listening for replies. Opening the host when the page first offered the relay lost
+early errors while the worker was still preparing the handshake. With a missing host, Chrome
+reported the problem immediately, but the person linking saw only “The desktop app didn't
+answer” 15 seconds later. To check this in a disposable profile, try linking without a host
+manifest, then with the manifest in place and the app closed. The first attempt should report
+the missing host and the second should ask you to open the app.
+
 Everything after pairing stays where it is. Delegation, sync frames and `reportActiveTab` are all
 background-owned and almost none of them is on a path where a sub-minute delay is visible. The
 exception is the vault copy, which rides the held link the moment linking ends

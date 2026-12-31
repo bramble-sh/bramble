@@ -94,7 +94,7 @@ export function hasTagKey(entry: { tags?: string[] }, key: string): boolean {
  * some tie-break on the spellings themselves: `normalizeTags` already resolves a
  * collision that way, and two rules for the same question is one too many.
  */
-export function allTags(entries: readonly Entry[]): string[] {
+export function allTags(entries: readonly Pick<Entry, "tags">[]): string[] {
 	const byKey = new Map<string, string>();
 	for (const entry of entries) {
 		for (const tag of entry.tags ?? []) {

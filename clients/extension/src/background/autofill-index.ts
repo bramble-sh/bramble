@@ -49,8 +49,10 @@ import { isExtensionSender } from "../sender";
 import { aliasAvailable, createAlias } from "./alias";
 import {
 	type DesktopFill,
+	desktopPickSession,
 	linkIsHeld,
 	onDesktopFillRequest,
+	pickFromOpenDesktop,
 	reportActiveTab,
 } from "./desktop-link";
 import {
@@ -1043,6 +1045,47 @@ async function autofillFetch(
 	return { ok: true, data: fillOf(entry) };
 }
 
+/** A locked row can open Quick Access only for its own top-level HTTPS page. */
+function desktopPickTarget(sender: chrome.runtime.MessageSender) {
+	const page = pageSenderUrl(sender);
+	const tab = sender.tab;
+	if (
+		sender.id !== api.runtime.id ||
+		sender.frameId !== 0 ||
+		page?.protocol !== "https:" ||
+		tab?.id === undefined ||
+		!tab.active ||
+		!tab.url ||
+		sender.url !== tab.url ||
+		senderPageUrl(sender, page) !== tab.url ||
+		anyVaultOpen() ||
+		!linkIsHeld()
+	)
+		return null;
+	const url = new URL(tab.url);
+	if (url.username || url.password) return null;
+	return { tabId: tab.id, url: tab.url };
+}
+
+async function autofillDesktopPick(
+	message: unknown,
+	sender: chrome.runtime.MessageSender,
+): Promise<MessageEnvelope> {
+	const generation = autofillSessionSnapshot();
+	if (!message || typeof message !== "object" || Object.keys(message).length !== 1)
+		return { ok: false, error: "invalid_request" };
+	const target = desktopPickTarget(sender);
+	if (!target || !(await getAutofillEnabled()) || !autofillSessionIsStable(generation))
+		return { ok: false, error: "unavailable" };
+	return {
+		ok: await pickFromOpenDesktop(
+			target.tabId,
+			target.url,
+			async () => (await getAutofillEnabled()) && autofillSessionIsStable(generation),
+		),
+	};
+}
+
 async function autofillQuery(
 	message: any,
 	sender: chrome.runtime.MessageSender,
@@ -1130,10 +1173,17 @@ async function autofillQuery(
 		// provider exists. A config read only; nothing is contacted to answer it. Never sent
 		// locked, where it would be all a page could learn of the vault.
 		if (hasLogin && !result.locked) result.aliasReady = await aliasAvailable();
+		// No matches or vault names leave the desktop. A click rechecks the live session.
+		const desktopPick =
+			enabled &&
+			result.locked &&
+			hasLogin &&
+			desktopPickTarget(sender) &&
+			(await desktopPickSession()) === "open";
 		// Not a sliding-session touch: a page can make its content script query at will, so only
 		// a fill (a pick) pushes auto-lock back.
 		if (!autofillSessionIsStable(generation)) return { ok: false, error: "unavailable" };
-		return { ok: true, data: result };
+		return { ok: true, data: desktopPick ? { ...result, desktopPick: true } : result };
 	} catch {
 		return { ok: false, error: "unavailable" };
 	}
@@ -1430,10 +1480,12 @@ on("AUTOFILL_SET_INDEX", autofillSetIndex);
  */
 async function fillFromDesktop(fill: DesktopFill): Promise<void> {
 	const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+	if (fill.isCurrent && !fill.isCurrent()) return;
 	if (tab?.id === undefined) {
 		console.warn("[bramble:link] fill: no active tab to fill");
 		return;
 	}
+	if (fill.target && (tab.id !== fill.target.tabId || tab.url !== fill.target.url)) return;
 	// The app sends the code. An older app sent the authenticator KEY instead, so the code is
 	// computed here from that: passing the key through would type the seed itself into the
 	// page's one-time-code field.
@@ -1444,6 +1496,7 @@ async function fillFromDesktop(fill: DesktopFill): Promise<void> {
 			tab.id,
 			{
 				type: "DESKTOP_FILL",
+				...(fill.target ? { url: fill.target.url } : {}),
 				payload: { username: fill.username, password: fill.password, totp },
 			},
 			{ frameId: 0 },
@@ -1465,7 +1518,7 @@ onDesktopFillRequest((fill) => {
 
 /** Keep the desktop app told which page this browser is on, so its panel can name the target. */
 function watchActiveTab(): void {
-	const report = async () => {
+	const report = async (loading?: number) => {
 		// Checked first so a browser with no desktop app does not query tabs on every switch just to
 		// find there is nowhere to send the answer.
 		if (!linkIsHeld()) return;
@@ -1476,13 +1529,18 @@ function watchActiveTab(): void {
 		} catch {
 			// A tab URL we cannot parse (about:, chrome://) is not a fill target.
 		}
-		await reportActiveTab(hostname);
+		await reportActiveTab(hostname, {
+			tabId: tab?.id,
+			url: tab?.url,
+			loading: loading !== undefined && tab?.id === loading,
+		});
 	};
 	// Optional, not assumed. Naming the fill target is a convenience, so a host that does not
 	// expose tab events should lose the label rather than fail to load the background at all.
 	api.tabs.onActivated?.addListener(() => void report());
-	api.tabs.onUpdated?.addListener((_id, change) => {
-		if (change.url) void report();
+	api.tabs.onUpdated?.addListener((id, change) => {
+		if (change.url || change.status === "loading")
+			void report(change.status === "loading" ? id : undefined);
 	});
 	void report();
 }
@@ -1599,6 +1657,7 @@ on("AUTOFILL_CLEAR_INDEX", autofillClearIndex);
 on("AUTOFILL_FIND", autofillFind);
 on("AUTOFILL_FETCH", autofillFetch);
 on("AUTOFILL_QUERY", autofillQuery);
+on("AUTOFILL_DESKTOP_PICK", autofillDesktopPick);
 on("AUTOFILL_SELECT", autofillSelect);
 on("AUTOFILL_LAUNCH", extensionOnly(autofillLaunch));
 on("AUTOFILL_LAUNCH_CLAIM", autofillLaunchClaim);

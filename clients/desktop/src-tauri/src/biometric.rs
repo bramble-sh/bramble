@@ -93,6 +93,12 @@ impl BioError {
 
 pub type BioResult<T> = Result<T, BioError>;
 
+// Only native group enrollment can name these items. checked rejects their colon.
+#[cfg(target_os = "macos")]
+pub(crate) use os::{device_available, device_delete, device_read, device_write};
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) use os::{group_create, group_delete, group_open};
+
 /// A local vault id is uuid-shaped. It names the keychain item, so nothing else gets that far.
 fn checked(vault_id: &str) -> BioResult<&str> {
     let ok = !vault_id.is_empty()
@@ -242,7 +248,16 @@ mod tests {
     fn takes_a_local_vault_id_and_nothing_else() {
         assert!(checked("0f8c2a6e-5b1d-4c7e-9a3f-2d6b8e1c4a90").is_ok());
         assert!(checked("vault_1").is_ok());
-        for bad in ["", "a/b", "../x", "vek:1", "a b", &"x".repeat(65)] {
+        for bad in [
+            "",
+            "a/b",
+            "../x",
+            "vek:1",
+            "group:example",
+            "device:example",
+            "a b",
+            &"x".repeat(65),
+        ] {
             assert_eq!(checked(bad).unwrap_err().code, "failed", "{bad:?}");
         }
     }

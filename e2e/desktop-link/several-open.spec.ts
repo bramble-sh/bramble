@@ -5,6 +5,7 @@ import {
 	desktopOpenVault,
 	desktopOpenVaults,
 	desktopSwitchTo,
+	setSeveralVaults,
 } from "./steps";
 
 // Several vaults open at once (#356, docs/multiple-vaults.md): changing vault asks for nothing
@@ -170,15 +171,3 @@ test("with the flag off, one vault is open at a time", async ({ desktop }) => {
 		await setSeveralVaults(true);
 	}
 });
-
-/** Tick or clear the flag in the dev flags panel (Cmd+Shift+Alt+F). */
-async function setSeveralVaults(on: boolean): Promise<void> {
-	await desk(`
-		await front();
-		window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyF", metaKey: true, shiftKey: true, altKey: true }));
-		const box = (await waitFor(() => find(/^severalVaults/))).control;
-		if (box.checked !== ${on}) box.click();
-		await waitFor(() => box.checked === ${on});
-		await click(/^Close$/);
-	`);
-}

@@ -260,6 +260,14 @@ msgstr "{count, plural, one {הצגת שינוי אחד} two {הצגת שני ש
 msgid "{count} at risk"
 msgstr "{count} בסיכון"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "{count} of {total} unlocked"
+msgstr "{count} מתוך {total} כספות נפתחו"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "{count} of {total} unlocked. Use the other vaults' master passwords to open them."
+msgstr "{count} מתוך {total} כספות נפתחו. לפתיחת שאר הכספות יש להשתמש בסיסמה הראשית של כל אחת מהן."
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "{count} other logins use this password"
 msgstr "{count} פרטי כניסה נוספים משתמשים בסיסמה הזו"
@@ -333,6 +341,7 @@ msgstr "{label} ממתין לסנכרון עם המכשיר הזה"
 msgid "{label} wants to sync"
 msgstr "{label} מבקש לסנכרן"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "{label}, switch vault"
 msgstr "{label}, החלפת כספת"
@@ -560,6 +569,10 @@ msgstr "אסימון מכיל לפחות 16 אותיות, ספרות, מקפים
 #: packages/core/src/app/components/VaultFileCards.tsx
 msgid "A two-factor unlock method that no longer opened this vault was removed."
 msgstr "הוסרה שיטת פתיחה דו־גורמית שכבר לא פתחה את הכספת הזו."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "A vault or browser link changed. Open each vault individually and set up the common password again."
+msgstr "חל שינוי בכספת או בקישור לדפדפן. יש לפתוח כל כספת בנפרד ולהגדיר שוב את הסיסמה המשותפת."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "A wrong code was entered on another device."
@@ -858,6 +871,11 @@ msgstr "הכול"
 msgid "All {vaultCount} vaults get the master password you set here, and one emergency code."
 msgstr "כל {vaultCount} הכספות יקבלו את הסיסמה הראשית שנקבעת כאן, וקוד חירום אחד."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/components/VaultSwitcher.tsx
+msgid "All vaults"
+msgstr "כל הכספות"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "all your devices"
 msgstr "כל המכשירים"
@@ -874,6 +892,10 @@ msgstr "אישור מחדש"
 msgid "Allow and continue"
 msgstr "אישור והמשך"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+#~ msgid "Allow fills from the selected vaults in these linked browsers. You'll pick the login in Bramble on this computer."
+#~ msgstr "אפשר למלא פרטים מהכספות שנבחרו בדפדפנים המקושרים האלה. בחירת פרטי הכניסה תיעשה ב־Bramble במחשב הזה."
+
 #: packages/core/src/app/components/ScreenshotBlockedToast.tsx
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
 msgid "Allow for 10 minutes"
@@ -882,6 +904,15 @@ msgstr "אישור למשך 10 דקות"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Allow passcode fallback"
 msgstr "אפשור קוד גישה כחלופה"
+
+#. placeholder {0}: request.browser
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Allow this browser ({0}) to view, add and edit entries in these vaults until you lock the browser or desktop?"
+msgstr "לאפשר לדפדפן הזה ({0}) להציג, להוסיף ולערוך רשומות בכספות האלה עד לנעילת הדפדפן או יישום שולחן העבודה?"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Allow this browser to view, add and edit entries, including passwords, while these vaults are unlocked."
+msgstr "לאפשר לדפדפן הזה להציג, להוסיף ולערוך רשומות, כולל סיסמאות, כל עוד הכספות האלה פתוחות."
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Allow this use of {keyName}?"
@@ -902,6 +933,10 @@ msgstr "כבר בשימוש במכשירים האחרים?"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Also stop using a server its owner runs:"
 msgstr "הפסקת השימוש גם בשרת שבעל המכשיר מפעיל:"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Also unlock selected vaults with {method}"
+msgstr "פתיחת הכספות שנבחרו גם באמצעות {method}"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "An account number is 25 digits"
@@ -947,6 +982,10 @@ msgstr "פרטי כניסה אחרים משתמשים בסיסמה הזו"
 msgid "Another save dialog was already open. Try again."
 msgstr "חלון שמירה אחר כבר היה פתוח. יש לנסות שוב."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Anyone who knows this password can open all selected vaults from your account on this computer. Vaults with a second factor must be unlocked separately."
+msgstr "כל מי שיודע את הסיסמה יכול לפתוח את כל הכספות שנבחרו דרך החשבון שלך במחשב הזה. כספות עם אימות דו־שלבי יש לפתוח בנפרד."
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Anywhere on the site"
 msgstr "בכל מקום באתר"
@@ -967,13 +1006,19 @@ msgstr "מראה"
 msgid "Apple"
 msgstr "תפוח"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Apple Watch"
 msgstr "Apple Watch"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "Approve"
 msgstr "אישור"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Approve access in the desktop app."
+msgstr "יש לאשר את הגישה ביישום שולחן העבודה."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -1105,9 +1150,15 @@ msgstr "החידוש האוטומטי הופסק: הכרטיס נדחה"
 msgid "Auto-submit after fill"
 msgstr "שליחה אוטומטית אחרי המילוי"
 
+#: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Autofill"
 msgstr "מילוי אוטומטי"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+#~ msgid "Autofill in these browsers unlocks and locks with the selected vaults. You'll choose each login in Bramble on this computer."
+#~ msgstr "בדפדפנים האלה המילוי האוטומטי נפתח וננעל יחד עם הכספות שנבחרו. בכל פעם יש לבחור את פרטי הכניסה ב־Bramble במחשב הזה."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Autofill menu rows"
@@ -1125,6 +1176,7 @@ msgstr "הצעות למילוי אוטומטי"
 msgid "Avoid look-alike characters (0 O l 1)"
 msgstr "הימנעות מתווים דומים (0 O l 1)"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 #: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
@@ -1511,6 +1563,10 @@ msgstr "בדיקת מפתח"
 msgid "Check passwords for breaches"
 msgstr "בדיקת סיסמאות מול פרצות"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Check that your keyring is unlocked and this computer supports TPM 2.0 and systemd credentials. You can still use each vault's master password."
+msgstr "יש לוודא שצרור המפתחות פתוח ושהמחשב הזה תומך ב־TPM 2.0 ובפרטי אימות של systemd. עדיין אפשר להשתמש בסיסמה הראשית של כל כספת."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Check the digits; that isn't a valid card number."
 msgstr "יש לבדוק את הספרות; זה לא מספר כרטיס תקין."
@@ -1518,6 +1574,10 @@ msgstr "יש לבדוק את הספרות; זה לא מספר כרטיס תקי�
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Check the key first."
 msgstr "קודם צריך לבדוק את המפתח."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Check the master password for each selected vault."
+msgstr "יש לבדוק את הסיסמה הראשית של כל כספת שנבחרה."
 
 #. placeholder {0}: linkPending.label
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
@@ -1585,6 +1645,10 @@ msgstr "בחירת סיסמה ראשית"
 msgid "Choose a password for the exported file."
 msgstr "יש לבחור סיסמה לקובץ המיוצא."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Choose a vault"
+msgstr "בחירת כספת"
+
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose a vault to delete"
 msgstr "בחירת כספת למחיקה"
@@ -1597,6 +1661,10 @@ msgstr "בחירת כספת לפתיחה"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Choose another file"
 msgstr "בחירת קובץ אחר"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose how to unlock in the desktop app."
+msgstr "יש לבחור שיטת פתיחה ביישום למחשב."
 
 #: packages/core/src/app/components/SecondFactorFields.tsx
 msgid "Choose key file"
@@ -1614,9 +1682,17 @@ msgstr "בחירת הכספת שאליה ייכנסו הפריטים האלה"
 msgid "Choose the vault's name at the top."
 msgstr "יש לבחור את שם הכספת למעלה."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose vaults with a master password and no second factor."
+msgstr "יש לבחור כספות עם סיסמה ראשית וללא אימות דו־שלבי."
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Choose where to store encrypted backups."
 msgstr "יש לבחור היכן לאחסן גיבויים מוצפנים."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose which linked browsers can request a fill for each vault."
+msgstr "יש לבחור לכל כספת אילו דפדפנים מקושרים רשאים לבקש מילוי."
 
 #: packages/core/src/app/components/SecondFactorFields.tsx
 msgid "Choose your key file."
@@ -1707,6 +1783,14 @@ msgstr "בקרוב"
 msgid "Comma (,)"
 msgstr "פסיק (,)"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Common password"
+msgstr "סיסמה משותפת"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Common password saved. Use it the next time you unlock."
+msgstr "הסיסמה המשותפת נשמרה. אפשר להשתמש בה בפתיחה הבאה."
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Compact"
 msgstr "צפוף"
@@ -1729,6 +1813,10 @@ msgstr "מחשב"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Confirm"
 msgstr "אישור"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Confirm common password"
+msgstr "אישור הסיסמה המשותפת"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -1993,6 +2081,12 @@ msgstr "מתבצעת העתקה של הכספת מאפליקציית שולחן 
 msgid "Corn"
 msgstr "תירס"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Could not lock the browser vaults. Try again."
+msgstr "לא ניתן היה לנעול את כספות הדפדפן. יש לנסות שוב."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "Could not reach the desktop app."
 msgstr "לא ניתן היה להתחבר לאפליקציית שולחן העבודה."
@@ -2085,6 +2179,10 @@ msgstr "לא ניתן היה לשמור את קוד ה־2FA. יש לנסות ש�
 msgid "Couldn't save the master password. Please try again."
 msgstr "לא ניתן היה לשמור את הסיסמה הראשית. יש לנסות שוב."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Couldn't set up quick unlock. Try again or save with the common password alone."
+msgstr "לא ניתן להגדיר פתיחה מהירה. אפשר לנסות שוב או לשמור את הסיסמה המשותפת בלבד."
+
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "Couldn't switch vaults."
 msgstr "לא ניתן היה להחליף כספת."
@@ -2092,6 +2190,10 @@ msgstr "לא ניתן היה להחליף כספת."
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Couldn't unlock the vault."
 msgstr "לא ניתן היה לפתוח את הכספת."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Couldn't verify your identity. Use the common password or try again."
+msgstr "לא ניתן לאמת את זהותך. אפשר להשתמש בסיסמה המשותפת או לנסות שוב."
 
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "Couldn't verify your key."
@@ -2184,6 +2286,10 @@ msgstr "כרטיס אשראי או חיוב"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Current code"
 msgstr "הקוד הנוכחי"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Current common password"
+msgstr "הסיסמה המשותפת הנוכחית"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Current emergency code"
@@ -2325,6 +2431,10 @@ msgstr "שם המכשיר"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Device passcode"
 msgstr "קוד הגישה של המכשיר"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Device protection is unavailable. You can still use each vault's master password."
+msgstr "הגנת המכשיר אינה זמינה. עדיין אפשר להשתמש בסיסמה הראשית של כל כספת."
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Devices"
@@ -2583,6 +2693,10 @@ msgstr "יש להזין את כתובת השרת בלבד, למשל https://mail
 msgid "Enter master password"
 msgstr "הזנת סיסמה ראשית"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Enter the common password in the desktop app."
+msgstr "הזינו את הסיסמה המשותפת באפליקציית שולחן העבודה."
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Enter the day, month and year"
 msgstr "להזין את היום, החודש והשנה"
@@ -2819,6 +2933,10 @@ msgstr "הקובץ נשמר. מומלץ למחוק אותו בסיום השימ�
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Files over {LIMIT_MB} MB can't be attached."
 msgstr "לא ניתן לצרף קבצים שגודלם מעל {LIMIT_MB} MB."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Fill from desktop"
+msgstr "מילוי מהיישום במחשב"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fills the username box"
@@ -3112,6 +3230,10 @@ msgstr "סמלים בכספת הזו"
 msgid "Identity"
 msgstr "זהות"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Idle timers are off until you lock the vaults or quit Bramble. Screen lock settings still apply."
+msgstr "הנעילה האוטומטית עקב חוסר פעילות מושבתת עד לנעילת הכספות או ליציאה מ־Bramble. הגדרות נעילת המסך עדיין חלות."
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "If the site asks for a code to finish setting up, enter this one."
 msgstr "אם האתר מבקש קוד כדי להשלים את ההגדרה, יש להזין את הקוד הזה."
@@ -3190,6 +3312,10 @@ msgstr "בכרטיסייה Autofill, יש לפתוח את כלי המפתחים 
 #~ msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app."
 #~ msgstr "בתוסף Bramble, יש ללחוץ על קישור במסך הראשון, או לפתוח את הגדרות → סנכרון → אפליקציית שולחן העבודה."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "In the desktop app, go to Settings › Security › Common password to select vaults and approve this browser."
+msgstr "ביישום במחשב יש לעבור אל הגדרות › אבטחה › סיסמה משותפת כדי לבחור כספות ולאשר את הדפדפן הזה."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then press Link here."
@@ -3206,6 +3332,10 @@ msgstr "בשימוש:"
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Include a number"
 msgstr "הכללת מספר"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Incorrect common password."
+msgstr "הסיסמה המשותפת שגויה."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -3401,6 +3531,10 @@ msgstr "יש להשאיר את המסך הזה פתוח עד לסיום הצימ
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you're locked out."
 msgstr "יש לשמור את הקוד במקום בטוח ולא מקוון. כל מי שמחזיק בקוד הזה יכול לפתוח את הכספת, והוא הדרך היחידה לחזור אליה אם אין גישה אליה."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Keep unlocked until Bramble quits"
+msgstr "להשאיר פתוח עד ליציאה מ־Bramble"
 
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "KeePass master password"
@@ -3611,6 +3745,10 @@ msgstr "הקישור לא הסתיים. יש לקשר שוב."
 msgid "Lion"
 msgstr "אריה"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Loading…"
+msgstr "בטעינה…"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Lock"
 msgstr "מנעול"
@@ -3628,6 +3766,10 @@ msgstr "נעילת {label}"
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Lock all vaults"
 msgstr "נעילת כל הכספות"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Lock browser vaults"
+msgstr "נעילת כספות הדפדפן"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Lock the vault and require autofill auth after inactivity"
@@ -3649,6 +3791,7 @@ msgstr "נעילת הכספת לאחר חוסר פעילות"
 msgid "Lock when the screen locks"
 msgstr "נעילה כשהמסך ננעל"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Locked"
@@ -3713,6 +3856,10 @@ msgstr "הגדרת Bramble כמנהל הסיסמאות כברירת מחדל"
 msgid "Make default"
 msgstr "הגדרה כברירת מחדל"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Manage"
+msgstr "ניהול"
+
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Manage auto-renew"
 msgstr "ניהול חידוש אוטומטי"
@@ -3751,6 +3898,10 @@ msgstr "סימון כמשומש"
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Master password"
 msgstr "סיסמה ראשית"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Master password for {name}"
+msgstr "הסיסמה הראשית של {name}"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Master password set."
@@ -3812,6 +3963,7 @@ msgstr "החודשים הם מ־1 עד 12."
 msgid "Moon"
 msgstr "ירח"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
@@ -3901,6 +4053,10 @@ msgstr "חדש"
 msgid "New {modeLabel}"
 msgstr "{modeLabel}: פריט חדש"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "New common password"
+msgstr "סיסמה משותפת חדשה"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "New login"
 msgstr "פרטי כניסה חדשים"
@@ -3958,6 +4114,7 @@ msgstr "לא נמצאו במסד הנתונים הזה פריטים לייבוא
 msgid "No importable items were found in this file."
 msgstr "לא נמצאו בקובץ הזה פריטים לייבוא."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "No items found matching your search."
 msgstr "לא נמצאו פריטים שתואמים לחיפוש."
@@ -4332,6 +4489,10 @@ msgstr "יש לפתוח את <0>{0}</0> ככספת במכשיר הזה."
 msgid "Open a Bramble backup, or bring your passwords from another app."
 msgstr "אפשר לפתוח גיבוי של Bramble או להביא את הסיסמאות מאפליקציה אחרת."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Open an HTTPS sign-in page to fill from desktop."
+msgstr "כדי למלא פרטים מהיישום במחשב יש לפתוח דף כניסה בחיבור HTTPS."
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Open attachment"
 msgstr "פתיחת הקובץ המצורף"
@@ -4343,6 +4504,10 @@ msgstr "יש לפתוח את Bramble במכשיר ההוא ולהזין שם א�
 #: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Open Bramble on the other computer and choose {path}"
 msgstr "יש לפתוח את Bramble במחשב האחר ולבחור {path}"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Open Bramble on this computer and approve this browser under Security › Common password."
+msgstr "יש לפתוח את Bramble במחשב הזה ולאשר את הדפדפן תחת אבטחה › סיסמה משותפת."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on your other device and scan the code, or enter it there."
@@ -4368,6 +4533,7 @@ msgstr "פתיחת הגדרות Email Protection"
 msgid "Open file"
 msgstr "פתיחת קובץ"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/layouts/AppLayout.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -4558,6 +4724,7 @@ msgstr "סיסמאות"
 msgid "passwords don't match"
 msgstr "הסיסמאות לא תואמות"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Passwords don't match"
@@ -4862,6 +5029,10 @@ msgstr "הסרת תגית"
 msgid "Remove attachment"
 msgstr "הסרת הקובץ המצורף"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Remove common password"
+msgstr "הסרת הסיסמה המשותפת"
+
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Remove field"
 msgstr "הסרת שדה"
@@ -5164,6 +5335,10 @@ msgstr "שמירה בכל זאת"
 msgid "Save attachment"
 msgstr "שמירת הקובץ המצורף"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Save common password"
+msgstr "שמירת הסיסמה המשותפת"
+
 #: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 msgid "Save file"
 msgstr "שמירת קובץ"
@@ -5224,6 +5399,7 @@ msgstr "פרטי הכניסה השמורים נפתחים מיד בלחיצה ע
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "נשמר. אפשר לבדוק את {0} רק על ידי יצירת כינוי."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
@@ -5384,6 +5560,7 @@ msgstr "הפתיחה במפתח אבטחה נכשלה (אי־התאמה במאמ
 msgid "Select {name}"
 msgstr "בחירת {name}"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Select all"
 msgstr "בחירת הכול"
@@ -5452,6 +5629,10 @@ msgstr "הוגדר על ידי מדיניות או תוסף אחר"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Set password"
 msgstr "הגדרת סיסמה"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Set up"
+msgstr "הגדרה"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Set up {brand} on this device to use this."
@@ -6169,6 +6350,7 @@ msgstr "הדפדפן לא קושר."
 msgid "The desktop app didn't send its vault."
 msgstr "אפליקציית שולחן העבודה לא שלחה את הכספת שלה."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "The desktop app is still linked, but this browser's permission to talk to it was turned off."
 msgstr "אפליקציית שולחן העבודה עדיין מקושרת, אבל ההרשאה של הדפדפן הזה לתקשר איתה כובתה."
@@ -6407,6 +6589,10 @@ msgstr "בדפדפן הזה יש את {browserName} ({browserEntries} פריטי
 msgid "This browser has {browserName} ({browserEntries} entries). The desktop app has {desktopName}."
 msgstr "בדפדפן הזה יש את {browserName} ({browserEntries} פריטים). באפליקציית שולחן העבודה יש את {desktopName}."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This browser is approved. Choose “Fill from desktop” on a sign-in page."
+msgstr "הדפדפן הזה אושר. בדף הכניסה יש לבחור באפשרות ״מילוי מהיישום במחשב״."
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "this browser only"
 msgstr "הדפדפן הזה בלבד"
@@ -6521,6 +6707,10 @@ msgstr "דומיין זה ותת-הדומיינים שלו"
 msgid "This entry has as many tags as it can hold."
 msgstr "לפריט הזה יש את המספר המרבי של תגיות."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "This entry has changed. Reopen it before editing."
+msgstr "הרשומה השתנתה. יש לפתוח אותה מחדש לפני העריכה."
+
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "This entry was changed on two devices before they synced."
 msgstr "הפריט הזה שונה בשני מכשירים לפני שהם הסתנכרנו."
@@ -6591,6 +6781,18 @@ msgstr "הסיסמה הזו חלשה. כל מי שישיג את הקובץ הז�
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "This password is weak. Anyone who gets your vault file could crack it offline."
 msgstr "הסיסמה הזו חלשה. כל מי שישיג את קובץ הכספת יוכל לפצח אותה במצב לא מקוון."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This password is weak. It protects all selected vaults."
+msgstr "הסיסמה חלשה. היא מגינה על כל הכספות שנבחרו."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This removes the common password and browser approvals on this computer and locks all vaults. Your vaults and their master passwords stay the same."
+msgstr "הסיסמה המשותפת ואישורי הדפדפנים במחשב הזה יוסרו וכל הכספות יינעלו. הכספות והסיסמאות הראשיות שלהן יישארו ללא שינוי."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This skips the selected vaults' idle timers. Screen lock settings and Lock all vaults still apply."
+msgstr "הכספות שנבחרו לא יינעלו עקב חוסר פעילות. הגדרות נעילת המסך והאפשרות לנעול את כל הכספות יישארו בתוקף."
 
 #: packages/core/src/hooks/useSecondFactorMessage.tsx
 msgid "This unlock method is damaged. Use another one, or your emergency code."
@@ -6807,6 +7009,10 @@ msgstr "יותר מדי ניסיונות. יש להמתין דקה ולנסות 
 msgid "Too many wrong tries. The code below has changed."
 msgstr "יותר מדי ניסיונות שגויים. הקוד שלמטה השתנה."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Too much data to send. Open Bramble on this computer."
+msgstr "יש יותר מדי נתונים לשליחה. יש לפתוח את Bramble במחשב הזה."
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Touch 1 of 2"
 msgstr "נגיעה 1 מתוך 2"
@@ -6815,6 +7021,7 @@ msgstr "נגיעה 1 מתוך 2"
 msgid "Touch 2 of 2"
 msgstr "נגיעה 2 מתוך 2"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Touch ID"
 msgstr "Touch ID"
@@ -6827,6 +7034,7 @@ msgstr "Touch ID לדפדפן"
 msgid "Touch ID for your browser is set up"
 msgstr "Touch ID לדפדפן הוגדר"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Touch ID or Apple Watch"
 msgstr "Touch ID או Apple Watch"
@@ -6878,6 +7086,8 @@ msgstr "גביע"
 msgid "Trumpet"
 msgstr "חצוצרה"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/ErrorBoundary.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
@@ -6972,6 +7182,27 @@ msgstr "חד־קרן"
 msgid "Unlock"
 msgstr "פתיחה"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults on desktop"
+msgstr "פתיחת כל הכספות ביישום למחשב"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults with {method}"
+msgstr "פתיחת כל הכספות באמצעות {method}"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults with common password"
+msgstr "פתיחת כל הכספות באמצעות הסיסמה המשותפת"
+
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock browser vault separately"
+msgstr "פתיחת כספת הדפדפן בנפרד"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock browser vaults"
+msgstr "פתיחת כספות הדפדפן"
+
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock in a window"
 msgstr "פתיחה בחלון"
@@ -6980,6 +7211,34 @@ msgstr "פתיחה בחלון"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Unlock on open"
 msgstr "פתיחת הנעילה עם ההפעלה"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock on this computer"
+msgstr "פתיחה במחשב הזה"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults"
+msgstr "פתיחת הכספות שנבחרו"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults on desktop"
+msgstr "פתיחת הכספות שנבחרו ביישום למחשב"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults with {method}"
+msgstr "פתיחת הכספות שנבחרו באמצעות {method}"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults with common password"
+msgstr "פתיחת הכספות שנבחרו באמצעות הסיסמה המשותפת"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock several vaults at once. Each keeps its own master password."
+msgstr "אפשר לפתוח כמה כספות בבת אחת. כל כספת שומרת על הסיסמה הראשית שלה."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock the selected vaults together on this computer."
+msgstr "פתיחת הכספות שנבחרו יחד במחשב הזה."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before adding a key."
@@ -7098,10 +7357,17 @@ msgstr "פתיחת הכספת באמצעות קוד הגישה"
 msgid "Unlocked"
 msgstr "פתוחה"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
+msgid "Unlocked on this computer"
+msgstr "פתוח במחשב הזה"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Unlocking counts as confirming it's you until the vault locks."
 msgstr "הפתיחה נחשבת כאישור זהות עד שהכספת ננעלת."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Unlocking…"
@@ -7192,6 +7458,10 @@ msgstr "שימוש במפתח אבטחה, כמו YubiKey"
 #: packages/core/src/app/hooks/usePasswordFloor.tsx
 msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
 msgstr "יש להשתמש ב־{MIN_PASSWORD_LENGTH} תווים לפחות."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Use at least 12 characters for the common password."
+msgstr "הסיסמה המשותפת צריכה להכיל לפחות 12 תווים."
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."
@@ -7502,6 +7772,7 @@ msgstr "Windows מבקש את ה־PIN של המפתח ונגיעה בו, פעמ�
 msgid "Windows asks for your key's PIN in its own window."
 msgstr "Windows מבקש את ה־PIN של המפתח בחלון משלו."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Windows Hello"
 msgstr "Windows Hello"

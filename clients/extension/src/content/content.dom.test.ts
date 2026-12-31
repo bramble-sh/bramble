@@ -30,10 +30,12 @@ const showMatches = vi.fn((_matches: unknown, field: HTMLInputElement, _opts?: u
 	pickerState.host = { contains: () => false };
 	pickerState.anchor = field;
 });
-const showLocked = vi.fn((field: HTMLInputElement) => {
-	pickerState.host = { contains: () => false };
-	pickerState.anchor = field;
-});
+const showLocked = vi.fn(
+	(field: HTMLInputElement, _height?: number, _scheme?: string, _desktopPick?: boolean) => {
+		pickerState.host = { contains: () => false };
+		pickerState.anchor = field;
+	},
+);
 const removePicker = vi.fn(() => {
 	pickerState.host = null;
 	pickerState.anchor = null;
@@ -101,6 +103,7 @@ vi.mock("./picker", () => ({
 
 const safeSendMessage = vi.fn();
 const safeRequest = vi.fn();
+let desktopPickAccepted = true;
 // What the background answers GENERATE_PASSWORD with. A real promise, not the synchronous
 // thenable below: the suggestion path awaits this one.
 let generateResponse: unknown = { ok: true, data: { password: "from-the-background" } };
@@ -122,6 +125,7 @@ vi.mock("./lifecycle", () => ({
 	safeRequest: (m: { type?: string }) => {
 		safeRequest(m);
 		if (m.type === "PAGE_SETTINGS") return Promise.resolve(pageSettings);
+		if (m.type === "AUTOFILL_DESKTOP_PICK") return Promise.resolve({ ok: desktopPickAccepted });
 		if (m.type === "GENERATE_PASSWORD") return Promise.resolve(generateResponse);
 		if (m.type === "ALIAS_CREATE") return Promise.resolve(aliasResponse);
 		if (m.type === "AUTOFILL_REVALIDATE_SUBMIT") {
@@ -557,11 +561,88 @@ describe("content: refresh the picker on unlock (issue #20)", () => {
 		expect(showLocked).not.toHaveBeenCalled();
 	});
 
+	it.each([true, false])(
+		"asks only after a click and falls back when the app declines (%s)",
+		async (accepted) => {
+			const user = document.getElementById("user") as HTMLInputElement;
+			desktopPickAccepted = accepted;
+			user.focus();
+			send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+			send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true, desktopPick: true }) });
+			dispatchTrustedInteraction("pointerover", user);
+			const pick = { type: "AUTOFILL_DESKTOP_PICK" };
+			expect(safeRequest).not.toHaveBeenCalledWith(pick);
+			unlockCb?.(user);
+			await Promise.resolve();
+			expect(safeRequest).toHaveBeenCalledWith(pick);
+			expect(safeSendMessage.mock.calls.some(([m]) => m.type === "POPOUT_OPEN")).toBe(!accepted);
+		},
+	);
+
+	it("refreshes the locked row when the user returns from unlocking the desktop", () => {
+		const user = document.getElementById("user") as HTMLInputElement;
+		user.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true }) });
+		expect(showLocked.mock.lastCall?.[3]).toBe(false);
+		window.dispatchEvent(new Event("focus"));
+		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true, desktopPick: true }) });
+		expect(showLocked.mock.lastCall?.[3]).toBe(true);
+		expect(safeRequest).not.toHaveBeenCalledWith({ type: "AUTOFILL_DESKTOP_PICK" });
+	});
+
+	it("refreshes a locked login loaded before the desktop reconnected", () => {
+		const user = document.getElementById("user") as HTMLInputElement;
+		user.blur();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true }) });
+		safeRequest.mockClear();
+		user.focus();
+		expect(safeRequest).toHaveBeenCalledWith(expect.objectContaining({ type: "AUTOFILL_QUERY" }));
+		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true, desktopPick: true }) });
+		expect(showLocked.mock.lastCall?.[3]).toBe(true);
+		expect(safeRequest).not.toHaveBeenCalledWith({ type: "AUTOFILL_DESKTOP_PICK" });
+	});
+
+	it("asks for Quick Access when the user opens a login mark from the keyboard", async () => {
+		const user = document.getElementById("user") as HTMLInputElement;
+		desktopPickAccepted = true;
+		user.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({
+			type: "AUTOFILL_MATCHES",
+			payload: result({ locked: true, desktopPick: true, trigger: "icon" }),
+		});
+		dispatchTrustedInteraction("keydown", user, { key: "ArrowDown", altKey: true });
+		await Promise.resolve();
+		expect(safeRequest).toHaveBeenCalledWith({ type: "AUTOFILL_DESKTOP_PICK" });
+		expect(safeSendMessage).not.toHaveBeenCalledWith(
+			expect.objectContaining({ type: "POPOUT_OPEN" }),
+		);
+	});
+
+	it("keeps the normal unlock action on a code field beside a login", () => {
+		const otp = document.createElement("input");
+		otp.autocomplete = "one-time-code";
+		document.body.appendChild(otp);
+		invalidatePageFields();
+		otp.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true, desktopPick: true }) });
+		unlockCb?.(otp);
+		expect(safeRequest).not.toHaveBeenCalledWith({ type: "AUTOFILL_DESKTOP_PICK" });
+		expect(safeSendMessage).toHaveBeenCalledWith({
+			type: "POPOUT_OPEN",
+			payload: { reason: "unlock" },
+		});
+	});
+
 	it("re-surfaces matches after click-to-unlock, even though the click dismissed the picker", () => {
 		const user = document.getElementById("user") as HTMLInputElement;
 
 		// Locked: focusing the field shows the "Vault locked" row anchored to it.
 		user.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
 		send({ type: "AUTOFILL_MATCHES", payload: result({ locked: true }) });
 		expect(showLocked.mock.calls.at(-1)?.[0]).toBe(user);
 

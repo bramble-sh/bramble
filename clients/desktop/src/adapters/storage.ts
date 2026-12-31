@@ -18,6 +18,15 @@ export function onVaultWritten(cb: (vaultId: string) => void): () => void {
 	return () => vaultWritten.delete(cb);
 }
 
+export async function writeDesktopVault(blob: Uint8Array, vaultId?: string, entryTicket?: number) {
+	await invoke<void>("storage_write_vault", {
+		blob: Array.from(blob),
+		vaultId,
+		...(entryTicket === undefined ? {} : { entryTicket }),
+	});
+	if (vaultId) for (const cb of vaultWritten) cb(vaultId);
+}
+
 export const desktopStorage: StorageAdapter = {
 	hasVaultHandle: (vaultId) => invoke<boolean>("storage_has_vault", { vaultId }),
 
@@ -26,11 +35,7 @@ export const desktopStorage: StorageAdapter = {
 
 	readVaultSeal: (vaultId) => invoke<string | null>("storage_read_vault_seal", { vaultId }),
 
-	writeVaultBlob: async (blob, vaultId) => {
-		await invoke<void>("storage_write_vault", { blob: Array.from(blob), vaultId });
-		// The shell resolves an absent id to the only vault; only a named one can be followed.
-		if (vaultId) for (const cb of vaultWritten) cb(vaultId);
-	},
+	writeVaultBlob: writeDesktopVault,
 
 	// The shell snapshots the previous bytes before every overwrite, so this is a plain read.
 	restoreVaultFromBackup: (vaultId) => invoke<boolean>("storage_restore_vault_backup", { vaultId }),

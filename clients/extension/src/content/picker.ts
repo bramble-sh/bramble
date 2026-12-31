@@ -440,6 +440,7 @@ let openMatchesKey = "";
 let openDropdownKind: "matches" | "locked" | null = null;
 /** The locked menu's field scheme, so a scheme change repaints it without a re-mount. */
 let openLockedScheme: MenuScheme | undefined;
+let openDesktopPick = false;
 
 function removeDropdown(): void {
 	// The exit animation owns the host until it finishes; a fill response landing mid-flight must
@@ -601,8 +602,17 @@ function buildDropdown(matches: MatchSummary[], field: HTMLInputElement, opts?: 
 	});
 }
 
-function buildLockedDropdown(field: HTMLInputElement, scheme?: MenuScheme): void {
-	if (dropdownEl && anchorField === field && openDropdownKind === "locked") {
+function buildLockedDropdown(
+	field: HTMLInputElement,
+	scheme?: MenuScheme,
+	desktopPick = false,
+): void {
+	if (
+		dropdownEl &&
+		anchorField === field &&
+		openDropdownKind === "locked" &&
+		openDesktopPick === desktopPick
+	) {
 		if (openLockedScheme !== scheme) {
 			const listEl = dropdownShadow?.querySelector<HTMLElement>(".tp-dropdown");
 			if (listEl) applyColors(listEl, scheme);
@@ -612,9 +622,10 @@ function buildLockedDropdown(field: HTMLInputElement, scheme?: MenuScheme): void
 		return;
 	}
 	const fresh = !dropdownEl || anchorField !== field || openDropdownKind !== "locked";
-	const root = mountDropdown(field, dropdownLocked(), { scheme }, fresh);
+	const root = mountDropdown(field, dropdownLocked(desktopPick), { scheme }, fresh);
 	openDropdownKind = "locked";
 	openLockedScheme = scheme;
+	openDesktopPick = desktopPick;
 
 	// mousedown beats the field's blur; otherwise the row never gets the click.
 	root.addEventListener("mousedown", (e) => {
@@ -679,6 +690,7 @@ type IframeRender =
 	  }
 	| {
 			kind: "locked";
+			desktopPick?: boolean;
 			// The field's light/dark choice; absent means follow the app's Theme.
 			scheme?: MenuScheme;
 			animate?: boolean;
@@ -863,6 +875,7 @@ function flushPendingRender(): void {
 	} else {
 		postToUi({
 			type: "RENDER_LOCKED",
+			desktopPick: render.desktopPick,
 			scheme: render.scheme,
 			animate: render.animate === true,
 			above: render.above === true,
@@ -897,7 +910,7 @@ function armReadinessTimeout(): void {
 					compact: render.compact === true,
 					scheme: render.scheme,
 				});
-			else buildLockedDropdown(field, render.scheme);
+			else buildLockedDropdown(field, render.scheme, render.desktopPick);
 		}
 	}, 700);
 }
@@ -932,7 +945,7 @@ function iframeShow(field: HTMLInputElement, render: IframeRender): void {
 					compact: render.compact === true,
 					scheme: render.scheme,
 				})
-			: `\0locked${render.scheme ? `h:${render.scheme}` : ""}`;
+			: `\0locked${render.desktopPick ? ":desktop" : ""}${render.scheme ? `h:${render.scheme}` : ""}`;
 	if (iframeReady && key === iframeMatchesKey) return;
 	iframeMatchesKey = key;
 	pendingRender = render;
@@ -1065,13 +1078,14 @@ function showLockedUi(
 	field: HTMLInputElement,
 	estimatedHeight?: number,
 	scheme?: MenuScheme,
+	desktopPick = false,
 ): void {
 	cancelExit();
 	if (uiMode === "shadow") {
-		buildLockedDropdown(field, scheme);
+		buildLockedDropdown(field, scheme, desktopPick);
 		return;
 	}
-	iframeShow(field, { kind: "locked", estimatedHeight, scheme });
+	iframeShow(field, { kind: "locked", estimatedHeight, scheme, desktopPick });
 }
 
 // Handshake: READY from OUR iframe's window on an extension origin (a page-forged postMessage has a

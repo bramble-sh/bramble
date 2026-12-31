@@ -245,6 +245,21 @@ it("leaves the vault it switches from open, and asks for nothing on the way back
 	expect(p.calls.indexOf("active vault-1")).toBeLessThan(p.calls.indexOf("opened vault-1"));
 });
 
+it("does not read a default vault while the picker is waiting for a choice", async () => {
+	const { platform } = makePlatform({ open: new Set(["vault-2"]) });
+	vi.spyOn(platform.shell, "getActiveVault").mockResolvedValue(null);
+	const read = vi.spyOn(platform.storage, "readVaultBlob");
+	const seen = mount(platform);
+	await waitFor(() => expect(seen.state?.ready).toBe(true));
+	expect(seen.registry?.activeId).toBeUndefined();
+	expect(read).not.toHaveBeenCalled();
+	expect(seen.state?.isLocked).toBe(true);
+
+	await seen.actions?.showVault("vault-2");
+	await waitFor(() => expect(seen.state?.isLocked).toBe(false));
+	expect(read).toHaveBeenCalledWith("vault-2");
+});
+
 it("opens a vault picked from the list at once if it's open already", async () => {
 	const p = makePlatform({ open: new Set(["vault-1", "vault-2"]) });
 	const seen = mount(p.platform);

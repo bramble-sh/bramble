@@ -40,6 +40,7 @@ interface EntryFormProps {
 	type: EntryType;
 	defaultUrl?: string;
 	initialEntry?: EntryData;
+	suggestedTags?: string[];
 	/** Creating, even though `initialEntry` seeds the form (a duplicate, a captured login). */
 	isNew?: boolean;
 	initialBreach?: BreachStatus;
@@ -58,6 +59,7 @@ export function EntryForm({
 	type,
 	defaultUrl = "",
 	initialEntry,
+	suggestedTags,
 	isNew = false,
 	initialBreach,
 	draftValues,
@@ -78,7 +80,7 @@ export function EntryForm({
 	// The vault's existing tags, so the editor can suggest them rather than let the user
 	// invent a second spelling of one they already have.
 	const { entries } = useVaultState();
-	const tagSuggestions = useMemo(() => allTags(entries), [entries]);
+	const tagSuggestions = useMemo(() => suggestedTags ?? allTags(entries), [entries, suggestedTags]);
 
 	const methods = useForm<FieldValues>({
 		// A restored draft wins (it already carries custom fields); otherwise seed

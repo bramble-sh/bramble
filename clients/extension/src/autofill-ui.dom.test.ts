@@ -154,6 +154,16 @@ describe("autofill-ui: clicks need the browser to vouch the picker is visible", 
 		expect(observerInit.delay).toBe(VOUCH_DELAY_MS);
 	});
 
+	it("offers the desktop action without exposing any login or sending a pick", async () => {
+		adopted!.port.postMessage({ type: "RENDER_LOCKED", desktopPick: true });
+		await vi.waitFor(() =>
+			expect(document.querySelector(".tp-locked .tp-user")?.textContent).toBe("fillFromDesktop"),
+		);
+		expect(document.querySelector(".tp-locked .tp-name")?.textContent).toBe("Bramble");
+		expect(document.querySelector("[data-entry-id]")).toBeNull();
+		expect(sent()).not.toContainEqual(expect.objectContaining({ type: "UI_POPOUT" }));
+	});
+
 	it("keeps the badge and the open action in one trailing slot", async () => {
 		adopted!.port.postMessage({
 			type: "RENDER_MATCHES",

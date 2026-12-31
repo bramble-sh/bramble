@@ -65,6 +65,42 @@ describe("the fill shortcut (#215)", () => {
 		expect(bg.state.tabMessages.filter((m) => m.message.type === "AUTOFILL_SHORTCUT")).toEqual([]);
 	});
 
+	it("asks an open desktop group before showing the unlock view", async () => {
+		const bg = await loadBackground({ hasOpenPopup: true });
+		const tab = { id: TAB, url: "https://example.com/login" };
+		const pick = vi.spyOn(await import("./desktop-link"), "pickFromOpenDesktop");
+		pick.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+		bg.fireCommand("fill-login", tab);
+		await bg.flush();
+		expect(pick).toHaveBeenCalledWith(tab.id, tab.url, expect.any(Function));
+		expect(bg.chrome.action.openPopup).not.toHaveBeenCalled();
+		expect(bg.state.tabMessages.filter((m) => m.message.type === "AUTOFILL_SHORTCUT")).toEqual([]);
+		bg.fireCommand("fill-login", tab);
+		await bg.flush();
+		expect(bg.chrome.action.openPopup).toHaveBeenCalledOnce();
+	});
+
+	it("uses an open browser vault without asking the desktop", async () => {
+		const bg = await unlocked();
+		const tab = { id: TAB, url: "https://example.com/login" };
+		const pick = vi.spyOn(await import("./desktop-link"), "pickFromOpenDesktop");
+		bg.fireCommand("fill-login", tab);
+		await bg.flush();
+		expect(pick).not.toHaveBeenCalled();
+		expect(bg.state.tabMessages.some((m) => m.message.type === "AUTOFILL_SHORTCUT")).toBe(true);
+	});
+
+	it("refuses a page asking for a session, a lock or a picker through the toolbar route", async () => {
+		const bg = await loadBackground();
+		for (const request of [{ session: true }, { lock: true }, {}]) {
+			const { resp } = await bg.send(
+				{ type: "DESKTOP_LINK_PICK", ...request },
+				pageSender("example.com", TAB),
+			);
+			expect(resp).toEqual({ ok: false, error: "forbidden" });
+		}
+	});
+
 	it("answers an identity pick's follow-ups after the one fill it allowed", async () => {
 		const jane = {
 			type: "identity",

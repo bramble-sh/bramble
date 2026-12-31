@@ -26,12 +26,16 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager, UserAttentionType};
 
 use vault_crypto::handshake;
 
+pub mod entries;
+
 use crate::{
-    autolock, index_store, ipc, open_vaults, pairing,
+    autolock, index_store, ipc,
+    local_unlock::ready_to_fill,
+    open_vaults, pairing,
     pairing::{Reach, NOT_LINKED},
 };
 
@@ -115,7 +119,9 @@ struct SealedFrame {
 enum Request {
     /// Metadata for a hostname. Never answers with a secret: a credential reaches the browser
     /// only in a fill the user asks for in the panel.
-    Query { hostname: String },
+    Query {
+        hostname: String,
+    },
     /// The invite a browser needs to join this vault's sync group.
     ///
     /// Answered ONLY while the user has an invite armed, which means they clicked the button and
@@ -135,7 +141,11 @@ enum Request {
     /// So the panel can say where a fill would land before the user commits to one. Not trusted
     /// for any decision: the browser is the only thing that can authorize a fill, because only
     /// it knows what page is really in front of the user. This is for display.
-    ActiveTab { hostname: String },
+    ActiveTab {
+        hostname: String,
+        #[serde(default)]
+        cancel_pick: Option<String>,
+    },
     /// One frame of device sync, on its way to the webview that runs the sync host.
     ///
     /// Not request/response like the other two: sync is a conversation, and either side speaks
@@ -157,10 +167,37 @@ enum Request {
     /// fill as the answer to its pending request, and an old app answers an unknown op with an
     /// error the extension would take the same way. So nothing new is sent to a peer until that
     /// peer has said it understands it, in a request an old app answers harmlessly.
-    Caps { caps: Vec<String> },
+    Caps {
+        caps: Vec<String>,
+    },
+    /// A user gesture in a linked extension. The panel chooses the login.
+    PickLogin {
+        hostname: String,
+        token: String,
+        #[serde(default)]
+        require_open: bool,
+        selection: Option<String>,
+    },
+    /// Ask for the desktop's own password dialog, without a fill target.
+    UnlockGroup {
+        selection: Option<String>,
+    },
+    /// A sibling vault's authenticated pipe proves its link for this one gesture.
+    JoinSelection {
+        primary: String,
+        selection: String,
+    },
+    LockGroup,
+    DesktopEntries {
+        session: String,
+        action: entries::Action,
+    },
     /// One frame of attachment transfer, on its way to the webview's file session. Relayed
     /// like `Sync`, on a numbered stream (see @core/sync/transport/blob-link).
-    Blob { stream: u32, frame: String },
+    Blob {
+        stream: u32,
+        frame: String,
+    },
     /// Offer sync on this connection again. The browser asks when its sync starts on a link
     /// that was up before it, so the offer made at connect went unheard. Answered, so it keeps
     /// the link; an app from before this answers with an error and the browser reconnects.
@@ -195,6 +232,322 @@ fn linked_with(peer_id: &str, vault_id: &str) -> bool {
 
 /// The capability that carries attachment bytes over the link.
 const CAP_FILES: &str = "files";
+const CAP_PICK: &str = "localPick";
+const CAP_PICK_OPEN: &str = "localPickOpen";
+const CAP_UNLOCK: &str = "localUnlock";
+const CAP_UNLOCK_ALL: &str = "localUnlockAll";
+
+#[derive(Clone)]
+struct Pick {
+    scope: crate::local_unlock::Scope,
+    edit: bool,
+    confirm: bool,
+    peer: String,
+    link: u64,
+    // An unlock on its own has no site and can never authorize a fill.
+    host: Option<String>,
+    token: String,
+    require_open: bool,
+    started: std::time::Instant,
+}
+
+static PICK: Mutex<Option<Pick>> = Mutex::new(None);
+
+const UNLOCK_REQUEST: &str = "local-unlock-request";
+
+pub fn end_pick() {
+    dismiss_if(|_| true);
+}
+
+fn cancel_pick(peer: &str, link: u64, token: Option<&str>) {
+    dismiss_if(|p| p.peer == peer && p.link == link && token.map_or(true, |s| s == p.token));
+}
+
+pub(crate) fn cancel_hidden_pick(visible: &[String]) {
+    dismiss_if(|p| !p.scope.visible_in(visible));
+}
+
+fn dismiss_if(matches: impl FnOnce(&Pick) -> bool) {
+    {
+        let mut pending = PICK.lock().unwrap();
+        if !pending.as_ref().is_some_and(matches) {
+            return;
+        }
+        *pending = None;
+    }
+    if let Some(app) = APP.get() {
+        let _ = app.emit_to(crate::lifetime::MAIN, UNLOCK_REQUEST, ());
+        crate::spotlight::hide(app);
+    }
+}
+
+fn active_pick(token: &str) -> Option<Pick> {
+    let pick = PICK.lock().ok()?.clone()?;
+    if pick.token != token || pick.started.elapsed().as_secs() >= 60 {
+        return None;
+    }
+    let (peer, host, link) = fill_target()?;
+    (peer == pick.peer && pick.host.as_ref() == Some(&host) && link == pick.link).then_some(pick)
+}
+
+pub fn pick_host(root: &Path, token: &str, vault: &str) -> Option<String> {
+    let pick = active_pick(token)?;
+    crate::local_unlock::permits_fill(root, &pick.scope, vault).then_some(pick.host?)
+}
+
+fn can_request_group(peer: &str, link: u64) -> bool {
+    outboxes()
+        .lock()
+        .is_ok_and(|boxes| boxes.get(peer).is_some_and(|o| o.link == link && o.pick))
+}
+
+/// A label, a registry ID or a claimed list of keys cannot add a vault. Only an
+/// authenticated frame from that vault's link can join the live primary connection.
+fn join_selection(root: &Path, peer: &str, primary: &str, selection: String) -> Answer {
+    let refused = || Answer::error("unavailable");
+    if peer == primary || selection.len() != 36 || !crate::local_unlock::approved(root, peer) {
+        return refused();
+    }
+    let mut boxes = outboxes().lock().unwrap();
+    let Some(out) = boxes.get_mut(primary).filter(|o| o.pick && o.root == root) else {
+        return refused();
+    };
+    if !out
+        .proofs
+        .as_ref()
+        .is_some_and(|(key, start, _)| key == &selection && start.elapsed().as_secs() < 10)
+    {
+        out.proofs = Some((selection, Instant::now(), vec![]));
+    }
+    let keys = &mut out.proofs.as_mut().unwrap().2;
+    if !keys.iter().any(|k| k == peer) {
+        keys.push(peer.to_owned());
+    }
+    Answer::ok()
+}
+
+fn selection_scope(
+    root: &Path,
+    peer: &str,
+    link: u64,
+    selection: Option<String>,
+    edit: bool,
+) -> Option<crate::local_unlock::Scope> {
+    let proofs = {
+        let mut boxes = outboxes().lock().ok()?;
+        let out = boxes.get_mut(peer).filter(|o| o.link == link && o.pick)?;
+        out.proofs
+            .take()
+            .filter(|(key, start, _)| {
+                Some(key) == selection.as_ref() && start.elapsed().as_secs() < 10
+            })
+            .map(|(_, _, keys)| keys)
+            .unwrap_or_default()
+    };
+    crate::local_unlock::scope(root, link, peer, &proofs, edit)
+}
+
+fn prompt(pick: &Pick) -> serde_json::Value {
+    serde_json::json!({"token":pick.token, "host":pick.host, "ids":pick.scope.ids(), "confirm":pick.confirm,
+        "edit":pick.edit, "browser":pick.peer.chars().take(8).collect::<String>()})
+}
+
+fn show_unlock_dialog(app: &AppHandle, pick: &Pick) -> Answer {
+    crate::lifetime::show_main(app);
+    if let Some(window) = app.get_webview_window(crate::lifetime::MAIN) {
+        let _ = window.request_user_attention(Some(UserAttentionType::Informational));
+        if window
+            .emit_to(crate::lifetime::MAIN, UNLOCK_REQUEST, prompt(pick))
+            .is_ok()
+        {
+            return Answer::ok();
+        }
+    }
+    dismiss_if(|p| p.token == pick.token);
+    Answer::error("unavailable")
+}
+
+fn request_unlock(root: &Path, peer: &str, link: u64, selection: Option<String>) -> Answer {
+    let edit = crate::local_unlock::scope(root, link, peer, &[], true).is_some();
+    let Some(scope) = selection_scope(root, peer, link, selection, edit) else {
+        return Answer::error("unavailable");
+    };
+    let confirm = edit && crate::local_unlock::already_open(root, &scope, true);
+    let Some(app) = APP.get() else {
+        return Answer::error("unavailable");
+    };
+    static NEXT_UNLOCK: AtomicU64 = AtomicU64::new(1);
+    let token = format!("unlock-{}", NEXT_UNLOCK.fetch_add(1, Ordering::Relaxed));
+    end_pick();
+    let pick = Pick {
+        scope,
+        edit,
+        confirm,
+        peer: peer.to_owned(),
+        link,
+        host: None,
+        token,
+        require_open: false,
+        started: Instant::now(),
+    };
+    *PICK.lock().unwrap() = Some(pick.clone());
+    show_unlock_dialog(app, &pick)
+}
+
+#[derive(PartialEq, Eq)]
+pub(crate) struct UnlockScope {
+    pub scope: crate::local_unlock::Scope,
+    pub edit: bool,
+    pub confirm: bool,
+}
+
+pub(crate) fn unlock_scope(root: &Path, token: &str, consume: bool) -> Option<UnlockScope> {
+    with_unlock_scope(root, token, consume, |request| request)
+}
+
+/// Take the session lock before releasing the connection and pending request locks.
+/// A concurrent browser lock or disconnect must also revoke an in-flight approval.
+pub(crate) fn with_unlock_scope<T>(
+    root: &Path,
+    token: &str,
+    consume: bool,
+    accept: impl FnOnce(UnlockScope) -> T,
+) -> Option<T> {
+    let pick = PICK.lock().ok()?.clone()?;
+    if pick.require_open
+        || pick.token != token
+        || pick.started.elapsed().as_secs() >= 60
+        // The requesting vault can still be locked and off screen. Check the
+        // newest report here. Only active_pick may authorize a fill after unlock.
+        || pick.host.as_ref().is_some_and(|host| {
+            !reports_newest_first().first().is_some_and(|(peer, page, link)| {
+                peer == &pick.peer && page == host && *link == pick.link
+            })
+        })
+    {
+        return None;
+    }
+    let proofs = pick
+        .scope
+        .members
+        .iter()
+        .skip(1)
+        .map(|(_, key)| key.clone())
+        .collect::<Vec<_>>();
+    let scope = crate::local_unlock::scope(root, pick.link, &pick.peer, &proofs, pick.edit)?;
+    if scope != pick.scope {
+        return None;
+    }
+    let boxes = outboxes().lock().ok()?;
+    let mut pending = PICK.lock().ok()?;
+    if !boxes
+        .get(&pick.peer)
+        .is_some_and(|o| o.link == pick.link && o.pick)
+        || !pending
+            .as_ref()
+            .is_some_and(|p| p.token == token && p.link == pick.link && p.started == pick.started)
+    {
+        return None;
+    }
+    // A fill stays pending until the user picks a login.
+    if consume && pick.host.is_none() {
+        *pending = None;
+    }
+    Some(accept(UnlockScope {
+        scope,
+        edit: pick.edit,
+        confirm: pick.confirm,
+    }))
+}
+
+fn request_pick(
+    root: &Path,
+    peer: &str,
+    link: u64,
+    hostname: String,
+    token: String,
+    require_open: bool,
+    selection: Option<String>,
+) -> Answer {
+    if !crate::local_unlock::approved(root, peer)
+        || token.len() != 36
+        || !token.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+    {
+        return Answer::error("unavailable");
+    }
+    if hostname.is_empty()
+        || hostname.len() > 253
+        || !hostname
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'))
+    {
+        return Answer::error("invalid site");
+    }
+    // A click in an open session must never turn into a password prompt after a lock.
+    let Some(mut scope) = selection_scope(root, peer, link, selection, false) else {
+        return Answer::error("unavailable");
+    };
+    let ready = ready_to_fill(root, peer);
+    if ready {
+        scope.members.retain(|(_, key)| ready_to_fill(root, key));
+        if scope.members.first().is_none_or(|(_, key)| key != peer) {
+            return Answer::error("locked");
+        }
+    }
+    if require_open && !ready {
+        return Answer::error("locked");
+    }
+    let Some(app) = APP.get() else {
+        return Answer::error("unavailable");
+    };
+    end_pick();
+    record_page(peer, link, hostname.clone());
+    let pick = Pick {
+        scope,
+        edit: false,
+        confirm: false,
+        peer: peer.to_owned(),
+        link,
+        host: Some(hostname.clone()),
+        token: token.clone(),
+        require_open,
+        started: std::time::Instant::now(),
+    };
+    *PICK.lock().unwrap() = Some(pick.clone());
+    if crate::local_unlock::already_open(root, &pick.scope, false) {
+        crate::spotlight::present(app, Some((&token, &hostname)));
+    } else if require_open {
+        cancel_pick(peer, link, Some(&token));
+        return Answer::error("locked");
+    } else {
+        return show_unlock_dialog(app, &pick);
+    }
+    Answer::ok()
+}
+
+/// On Wayland a closed main window has to be rebuilt and can miss the first event.
+#[tauri::command]
+pub fn local_pending_pick(app: AppHandle) -> Option<serde_json::Value> {
+    let pick = PICK.lock().ok()?.clone()?;
+    let root = crate::storage::data_dir(&app).ok()?;
+    unlock_scope(&root, &pick.token, false)?;
+    Some(prompt(&pick))
+}
+
+/// Continue only the request that brought up the password dialog. The user still picks a login.
+#[tauri::command]
+pub fn local_pick_ready(app: AppHandle, token: String) {
+    let Some(pick) = active_pick(&token) else {
+        return;
+    };
+    if !pick.require_open
+        && crate::storage::data_dir(&app).is_ok_and(|root| ready_to_fill(&root, &pick.peer))
+    {
+        if let Some(host) = pick.host {
+            crate::spotlight::present(&app, Some((&token, &host)));
+        }
+    }
+}
 
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -217,6 +570,10 @@ struct Answer {
     /// Set for a caps request, and only then.
     #[serde(skip_serializing_if = "Option::is_none")]
     caps: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    entry_session: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    result: Option<serde_json::Value>,
 }
 
 impl Answer {
@@ -271,6 +628,8 @@ fn record_page(peer_id: &str, link: u64, hostname: String) {
 }
 
 fn forget_page(peer_id: &str, link: u64) {
+    crate::local_unlock::end_browser(link);
+    cancel_pick(peer_id, link, None);
     if let Ok(mut map) = reported().lock() {
         if map.get(peer_id).is_some_and(|r| r.link == link) {
             map.remove(peer_id);
@@ -318,7 +677,11 @@ pub fn spotlight_active_tab() -> Option<String> {
 /// compromised one could lie about it, which is why it is a second line and not the only one: the
 /// panel names the page before the user commits.
 #[tauri::command]
-pub fn spotlight_request_fill(vault_id: String, id: String) -> Result<(), String> {
+pub fn spotlight_request_fill(
+    vault_id: String,
+    id: String,
+    pick: Option<String>,
+) -> Result<(), String> {
     if !open_vaults::is_open(&vault_id) {
         return Err("locked".into());
     }
@@ -328,8 +691,18 @@ pub fn spotlight_request_fill(vault_id: String, id: String) -> Result<(), String
     if !takes_fills(&peer_id) {
         return Err(PAIRING_PENDING.into());
     }
-    // A link is with one vault: another open one's passwords don't go over it.
-    if !linked_with(&peer_id, &vault_id) {
+    // Only a one-shot picker can reach another vault in the approved group.
+    if let Some(token) = &pick {
+        let target = active_pick(token).ok_or("page changed")?;
+        if target.peer != peer_id
+            || target.link != link
+            || target.host.as_ref() != Some(&page)
+            || entry.kind != "login"
+            || entry.hostnames.is_empty()
+        {
+            return Err("page changed".into());
+        }
+    } else if !linked_with(&peer_id, &vault_id) {
         return Err("that browser is not linked to the entry's vault".into());
     }
     // Only where the entry belongs. A login with no hostnames at all is not pinned to anywhere,
@@ -347,7 +720,7 @@ pub fn spotlight_request_fill(vault_id: String, id: String) -> Result<(), String
         .as_deref()
         .and_then(crate::totp::Totp::parse)
         .map(|t| t.code_at(now));
-    let frame = serde_json::json!({
+    let mut frame = serde_json::json!({
         "fill": {
             "username": entry.username,
             "password": *entry.password,
@@ -356,7 +729,10 @@ pub fn spotlight_request_fill(vault_id: String, id: String) -> Result<(), String
     });
     // Only over the connection that reported the page. Another connection under the same key
     // (a copy of the browser's key, connecting after it) never reported anything.
-    queue_fill(&peer_id, link, &vault_id, frame)?;
+    if let Some(token) = &pick {
+        frame["fill"]["pick"] = serde_json::Value::String(token.clone());
+    }
+    queue_fill(&peer_id, link, &vault_id, frame, pick.as_deref())?;
     autolock::touch(&vault_id);
     log::info!("panel fill: asked the browser");
     Ok(())
@@ -515,6 +891,8 @@ struct Outbox {
     /// The browser said it speaks files (`Caps`). Until then no file frame is sent to it: an
     /// extension that predates them would take one for the answer to its pending request.
     files: bool,
+    pick: bool,
+    proofs: Option<(String, Instant, Vec<String>)>,
     /// What it may have, as the webview was last told (see `recheck_browsers`).
     reach: Reach,
     /// The data folder, for asking what this browser may have now (pairing::reach).
@@ -575,13 +953,33 @@ fn queue_fill(
     link: u64,
     vault_id: &str,
     body: serde_json::Value,
+    pick: Option<&str>,
 ) -> Result<(), String> {
     let boxes = outboxes().lock().map_err(|_| "outbox lock poisoned")?;
     let outbox = boxes.get(peer_id).ok_or("no such peer")?;
     if outbox.link != link {
         return Err("the browser that reported the page has gone".into());
     }
-    if !pairing::listed_in(&outbox.root, vault_id, peer_id) {
+    if !open_vaults::is_open(vault_id) {
+        return Err("locked".into());
+    }
+    if let Some(token) = pick {
+        if !outbox.pick {
+            return Err(PAIRING_PENDING.into());
+        }
+        let mut pending = PICK.lock().unwrap();
+        if !pending.as_ref().is_some_and(|p| {
+            p.host.is_some()
+                && p.token == token
+                && p.peer == peer_id
+                && p.link == link
+                && p.started.elapsed().as_secs() < 60
+                && crate::local_unlock::permits_fill(&outbox.root, &p.scope, vault_id)
+        }) {
+            return Err("page changed".into());
+        }
+        *pending = None;
+    } else if !pairing::listed_in(&outbox.root, vault_id, peer_id) {
         return Err(PAIRING_PENDING.into());
     }
     outbox
@@ -715,6 +1113,51 @@ pub fn link_blob_peers() -> Vec<ConnectedPeer> {
 /// Record what one connection speaks, and answer with what this app does. The webview is told
 /// separately, once the answer is queued (see read_loop).
 fn answer_caps(peer_id: &str, link: u64, caps: &[String]) -> Answer {
+    let mut supported = vec![CAP_FILES.to_string()];
+    let mut entry_session = None;
+    if caps.iter().any(|c| c == CAP_PICK) {
+        if let Ok(mut boxes) = outboxes().lock() {
+            if let Some(outbox) = boxes.get_mut(peer_id).filter(|o| o.link == link) {
+                // The live group authenticated its approvals when it opened.
+                let open =
+                    caps.iter().any(|c| c == CAP_PICK_OPEN) && ready_to_fill(&outbox.root, peer_id);
+                let approved = if open {
+                    None
+                } else {
+                    crate::local_unlock::approved_ids(&outbox.root, peer_id)
+                };
+                outbox.pick = open || approved.is_some();
+                if outbox.pick {
+                    supported.push(CAP_PICK.to_string());
+                    if caps.iter().any(|c| c == "vaultScope") {
+                        supported.push("vaultScope".to_string());
+                    }
+                }
+                if open {
+                    supported.push(CAP_PICK_OPEN.to_string());
+                    if caps.iter().any(|s| s == "desktopEntries") {
+                        if crate::local_unlock::scope(&outbox.root, link, peer_id, &[], true)
+                            .is_some()
+                        {
+                            supported.push("localApprove".to_string());
+                        }
+                        entry_session = entries::session(&outbox.root, peer_id, link);
+                    }
+                }
+                if let Some(ids) = approved.filter(|_| caps.iter().any(|c| c == CAP_UNLOCK)) {
+                    supported.push(CAP_UNLOCK.to_string());
+                    if caps.iter().any(|s| s == "localQuick")
+                        && crate::local_unlock::has_quick_unlock()
+                    {
+                        supported.push("localQuick".to_string());
+                    }
+                    if crate::local_unlock::includes_all(&outbox.root, &ids) {
+                        supported.push(CAP_UNLOCK_ALL.to_string());
+                    }
+                }
+            }
+        }
+    }
     let files = caps.iter().any(|c| c == CAP_FILES);
     if files {
         if let Ok(mut boxes) = outboxes().lock() {
@@ -724,7 +1167,8 @@ fn answer_caps(peer_id: &str, link: u64, caps: &[String]) -> Answer {
         }
     }
     Answer {
-        caps: Some(vec![CAP_FILES.to_string()]),
+        caps: Some(supported),
+        entry_session,
         ..Answer::ok()
     }
 }
@@ -759,6 +1203,8 @@ fn serve_session(session_id: u32, root: &Path, stream: &mut ipc::Stream) -> Resu
                 link,
                 tx: tx.clone(),
                 files: false,
+                pick: false,
+                proofs: None,
                 reach,
                 root: root.to_path_buf(),
                 closer,
@@ -846,7 +1292,14 @@ fn read_loop(
         // Sync frames are relayed, not answered: the webview replies in its own time, or not at
         // all. Everything else is request/response and gets exactly one answer.
         // Reported, not answered: the browser tells us where it is whenever that changes.
-        if let Ok(Request::ActiveTab { hostname }) = serde_json::from_str::<Request>(&plaintext) {
+        if let Ok(Request::ActiveTab {
+            hostname,
+            cancel_pick: token,
+        }) = serde_json::from_str::<Request>(&plaintext)
+        {
+            if let Some(token) = token {
+                cancel_pick(peer_id, link, Some(&token));
+            }
             record_page(peer_id, link, hostname);
             continue;
         }
@@ -878,6 +1331,40 @@ fn read_loop(
             // Before the lock gate in answer_for: what a connection speaks says nothing about
             // any vault, and a browser reconnecting to a locked app still needs to learn it.
             Ok(Request::Caps { caps }) => answer_caps(peer_id, link, &caps),
+            Ok(Request::UnlockGroup { selection }) => {
+                request_unlock(root, peer_id, link, selection)
+            }
+            Ok(Request::JoinSelection { primary, selection }) => {
+                join_selection(root, peer_id, &primary, selection)
+            }
+            Ok(Request::DesktopEntries { session, action }) => {
+                entries::request(peer_id, link, session, action)
+            }
+            Ok(Request::LockGroup) => {
+                cancel_pick(peer_id, link, None);
+                crate::local_unlock::end_browser(link);
+                Answer::ok()
+            }
+            Ok(Request::PickLogin {
+                hostname,
+                token,
+                require_open,
+                selection,
+            }) => {
+                if can_request_group(peer_id, link) {
+                    request_pick(
+                        root,
+                        peer_id,
+                        link,
+                        hostname,
+                        token,
+                        require_open,
+                        selection,
+                    )
+                } else {
+                    Answer::error("unavailable")
+                }
+            }
             // As a locked app answers, which is what this one is to it.
             Ok(Request::SyncRestart) if !on_screen => Answer::ok(),
             Ok(_) if !on_screen => Answer::error("locked"),
@@ -955,7 +1442,12 @@ fn answer_for(request: Request, peer_id: &str, root: &Path) -> Answer {
         Request::Sync { .. } => Answer::error("sync frames are not answered"),
         Request::Blob { .. } => Answer::error("file frames are not answered"),
         Request::ActiveTab { .. } => Answer::error("active-tab reports are not answered"),
-        Request::Caps { .. } => Answer::error("caps are answered per link"),
+        Request::Caps { .. }
+        | Request::DesktopEntries { .. }
+        | Request::UnlockGroup { .. }
+        | Request::JoinSelection { .. }
+        | Request::LockGroup
+        | Request::PickLogin { .. } => Answer::error("answered per link"),
         Request::SyncRestart => Answer::error("sync restarts are answered per link"),
         Request::LinkComplete => Answer::error("link completion is answered per link"),
     }
@@ -1512,7 +2004,7 @@ mod tests {
         }
     }
 
-    fn started() -> TempDir {
+    pub(super) fn started() -> TempDir {
         let dir = tempfile::tempdir().expect("temp dir");
         listen(dir.path()).expect("listen");
         dir
@@ -1596,14 +2088,14 @@ mod tests {
 
     /// A paired client holding its session open, so both directions can be driven on one link.
     /// `ask` tears its connection down after a single request; sync needs one that stays up.
-    struct Linked {
+    pub(super) struct Linked {
         client: Client,
-        session_id: u32,
-        public_key: String,
+        pub(super) session_id: u32,
+        pub(super) public_key: String,
     }
 
     impl Linked {
-        fn open(dir: &TempDir) -> Self {
+        pub(super) fn open(dir: &TempDir) -> Self {
             Self::connect(dir, linked_client(dir))
         }
 
@@ -1629,12 +2121,12 @@ mod tests {
             }
         }
 
-        fn send(&mut self, body: serde_json::Value) {
+        pub(super) fn send(&mut self, body: serde_json::Value) {
             let sealed = handshake::handshake_encrypt(self.session_id, body.to_string()).unwrap();
             self.client.send(serde_json::json!({ "sealed": sealed }));
         }
 
-        fn recv(&mut self) -> serde_json::Value {
+        pub(super) fn recv(&mut self) -> serde_json::Value {
             let reply = self.client.recv();
             let plain = handshake::handshake_decrypt(
                 self.session_id,
@@ -1889,7 +2381,7 @@ mod tests {
         await_reported(Some((&link.public_key, "github.com")));
         github_in("vault-a");
         github_in("vault-b");
-        let fill = |vault: &str| spotlight_request_fill(vault.into(), "gh".into());
+        let fill = |vault: &str| spotlight_request_fill(vault.into(), "gh".into(), None);
 
         assert_eq!(
             fill("vault-b"),
@@ -1982,8 +2474,8 @@ mod tests {
         link.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
         await_reported(Some((&link.public_key, "github.com")));
         assert_eq!(spotlight_active_tab().as_deref(), Some("github.com"));
-        assert!(spotlight_request_fill("vault-b".into(), "gh".into()).is_err());
-        spotlight_request_fill("vault-a".into(), "gh".into()).expect("fill");
+        assert!(spotlight_request_fill("vault-b".into(), "gh".into(), None).is_err());
+        spotlight_request_fill("vault-a".into(), "gh".into(), None).expect("fill");
         assert_eq!(link.recv()["fill"]["password"], "hunter2");
 
         // Shown again, it is a sync and file peer on the same connection.
@@ -2063,6 +2555,203 @@ mod tests {
         assert_eq!(answer["ok"], true, "{answer}");
         assert!(link_blob_send(link.public_key.clone(), 1, "frame".into()).is_err());
         handshake::handshake_close(link.session_id);
+    }
+
+    #[test]
+    fn only_a_fresh_proof_on_the_other_vaults_pipe_can_extend_a_selection() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        let root = dir.path();
+        let anchor = crate::storage::ops::DEFAULT_VAULT_ID;
+        for id in [anchor, "family", "shop"] {
+            open_vaults::testing::open(id);
+        }
+        let mut link = Linked::open(&dir);
+        link.await_registered(true);
+        pairing::show_vault(Some("family"));
+        let mut family = Linked::open(&dir);
+        family.await_registered(true);
+        pairing::show_vault(Some("shop"));
+        let shop = Linked::open(&dir);
+        shop.await_registered(true);
+        pairing::show_vault(Some(anchor));
+        crate::local_unlock::simulate_members(
+            root,
+            &[anchor, "family", "shop"],
+            &[&link.public_key, &family.public_key, &shop.public_key],
+        );
+        link.send(serde_json::json!({"op":"caps", "caps":["localPick","vaultScope","localPickOpen","desktopEntries"]}));
+        let answer = link.recv();
+        assert!(answer.get("entrySession").is_none());
+        let id = outboxes().lock().unwrap()[&link.public_key].link;
+        let selection = "01234567-89ab-cdef-0123-456789abcdef";
+        let join = serde_json::json!({"op":"joinSelection","primary":link.public_key,"selection":selection});
+        let select = |nonce: &str| {
+            selection_scope(root, &link.public_key, id, Some(nonce.into()), false).unwrap()
+        };
+        family.send(join.clone());
+        assert_eq!(family.recv()["ok"], true);
+        assert_eq!(select("another request").ids(), [anchor]);
+        family.send(join);
+        assert_eq!(family.recv()["ok"], true);
+        let scope = select(selection);
+        assert_eq!(scope.ids(), [anchor, "family"]);
+        assert!(crate::local_unlock::permits_fill(root, &scope, "family"));
+        assert!(!crate::local_unlock::permits_fill(root, &scope, "shop"));
+        assert_eq!(select(selection).ids(), [anchor]);
+        assert!(pairing::forget_peer_in(root, &family.public_key, "family").unwrap());
+        assert!(!crate::local_unlock::permits_fill(root, &scope, "family"));
+        crate::local_unlock::local_reset().unwrap();
+        for connection in [link, family, shop] {
+            handshake::handshake_close(connection.session_id);
+        }
+    }
+
+    #[test]
+    fn unlock_only_is_scoped_to_the_live_link_and_never_grants_a_fill() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        let mut link = Linked::open(&dir);
+        let mut other = Linked::open(&dir);
+        let anchor = crate::storage::ops::DEFAULT_VAULT_ID;
+        crate::local_unlock::simulate_unlock(dir.path(), anchor, &link.public_key);
+        open_vaults::close(Some(anchor), false);
+        let check =
+            serde_json::json!({"op":"caps", "caps":["localPick","localPickOpen","localUnlock"]});
+        other.send(check.clone());
+        assert_eq!(other.recv()["caps"], serde_json::json!(["files"]));
+        other.send(serde_json::json!({"op":"unlockGroup"}));
+        assert_eq!(other.recv()["error"], "unavailable");
+        let registry = |extra| {
+            crate::storage::ops::set_meta(
+                dir.path(),
+                "vault.registry".into(),
+                serde_json::json!({"vaults":[{"id":anchor},{"id":"family"},{"id":"work","hidden":extra}]}),
+            ).unwrap();
+        };
+        registry(serde_json::Value::Null);
+        pairing::show_vault(None);
+        assert_eq!(
+            pairing::reach(dir.path(), &link.public_key),
+            Some(Reach::Group)
+        );
+        assert_eq!(pairing::reach(dir.path(), &other.public_key), None);
+        assert!(!pairing::takes_fills(dir.path(), &link.public_key));
+        recheck_browsers();
+        link.send(serde_json::json!({"op":"vaultSummary"}));
+        assert_eq!(link.recv()["error"], "locked");
+        link.send(serde_json::json!({"op":"query","hostname":"example.com"}));
+        assert_eq!(link.recv()["error"], "locked");
+        assert!(link_sync_send(link.public_key.clone(), "blocked".into(), None).is_err());
+        link.send(check.clone());
+        assert_eq!(
+            link.recv()["caps"],
+            serde_json::json!(["files", "localPick", "localUnlock"])
+        );
+        registry(serde_json::json!({"into":anchor}));
+        link.send(check);
+        assert_eq!(
+            link.recv()["caps"],
+            serde_json::json!(["files", "localPick", "localUnlock"])
+        );
+        let id = outboxes().lock().unwrap()[&link.public_key].link;
+        let pending = |connection, started| {
+            *PICK.lock().unwrap() = Some(Pick {
+                scope: crate::local_unlock::scope(
+                    dir.path(),
+                    connection,
+                    &link.public_key,
+                    &[],
+                    false,
+                )
+                .unwrap(),
+                edit: false,
+                confirm: false,
+                peer: link.public_key.clone(),
+                link: connection,
+                host: None,
+                token: "unlock-1".into(),
+                require_open: false,
+                started,
+            });
+        };
+        pending(id, Instant::now());
+        record_page(&link.public_key, id, "example.com".into());
+        assert!(active_pick("unlock-1").is_none());
+        PICK.lock().unwrap().as_mut().unwrap().host = Some("example.com".into());
+        assert!(unlock_scope(dir.path(), "unlock-1", false).is_some());
+        assert!(active_pick("unlock-1").is_none());
+        record_page(&link.public_key, id, "different.example.com".into());
+        assert!(unlock_scope(dir.path(), "unlock-1", false).is_none());
+        pending(id, Instant::now());
+        assert!(!unlock_scope(dir.path(), "wrong", true).is_some());
+        assert!(unlock_scope(dir.path(), "unlock-1", true).is_some());
+        assert!(!unlock_scope(dir.path(), "unlock-1", true).is_some());
+        pending(0, Instant::now());
+        assert!(!unlock_scope(dir.path(), "unlock-1", true).is_some());
+        pending(id, Instant::now() - Duration::from_secs(61));
+        assert!(!unlock_scope(dir.path(), "unlock-1", true).is_some());
+        pending(id, Instant::now());
+        crate::local_unlock::local_cancel();
+        assert!(!unlock_scope(dir.path(), "unlock-1", true).is_some());
+        pending(id, Instant::now());
+        assert!(pairing::forget_peer_in(dir.path(), &link.public_key, anchor).unwrap());
+        assert!(!unlock_scope(dir.path(), "unlock-1", true).is_some());
+        end_pick();
+        crate::local_unlock::local_reset().unwrap();
+        handshake::handshake_close(link.session_id);
+        handshake::handshake_close(other.session_id);
+    }
+
+    #[test]
+    fn only_the_approved_browser_can_follow_an_open_group() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        let mut link = Linked::open(&dir);
+        let mut other = Linked::open(&dir);
+        let anchor = crate::storage::ops::DEFAULT_VAULT_ID;
+        crate::local_unlock::simulate_unlock(dir.path(), anchor, &link.public_key);
+        let check = serde_json::json!({ "op": "caps", "caps": ["localPick", "localPickOpen"] });
+
+        link.send(serde_json::json!({ "op": "caps", "caps": ["localPick"] }));
+        assert_eq!(
+            link.recv()["caps"],
+            serde_json::json!(["files", "localPick"])
+        );
+        other.send(check.clone());
+        assert_eq!(other.recv()["caps"], serde_json::json!(["files"]));
+        let stale = answer_caps(
+            &link.public_key,
+            0,
+            &[CAP_PICK.into(), CAP_PICK_OPEN.into()],
+        );
+        assert_eq!(stale.caps.unwrap(), [CAP_FILES]);
+        pairing::show_vault(Some("family"));
+        link.send(check.clone());
+        assert_eq!(
+            link.recv()["caps"],
+            serde_json::json!(["files", "localPick", "localPickOpen"])
+        );
+
+        // A click can arrive after the browser last checked, even on the same connection.
+        pairing::show_vault(Some(anchor));
+        open_vaults::close(Some(anchor), false);
+        link.send(serde_json::json!({
+            "op": "pickLogin", "hostname": "example.com",
+            "token": "01234567-89ab-cdef-0123-456789abcdef", "requireOpen": true
+        }));
+        assert_eq!(link.recv()["error"], "locked");
+        link.send(check.clone());
+        assert_eq!(
+            link.recv()["caps"],
+            serde_json::json!(["files", "localPick"])
+        );
+        crate::local_unlock::local_flag(false);
+        link.send(check);
+        assert_eq!(link.recv()["caps"], serde_json::json!(["files"]));
+        crate::local_unlock::local_reset().unwrap();
+        handshake::handshake_close(link.session_id);
+        handshake::handshake_close(other.session_id);
     }
 
     #[test]
@@ -2655,7 +3344,7 @@ mod tests {
         link.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
         await_reported(Some((&link.public_key, "github.com")));
 
-        assert!(spotlight_request_fill(ACTIVE.into(), "gh".into()).is_err());
+        assert!(spotlight_request_fill(ACTIVE.into(), "gh".into(), None).is_err());
         assert_eq!(next_after_marker(&mut link, "marker")["sync"], "marker");
         open_vaults::close_all();
         handshake::handshake_close(link.session_id);
@@ -2676,7 +3365,7 @@ mod tests {
         await_reported(Some((&pending.public_key, "github.com")));
 
         assert_eq!(spotlight_active_tab().as_deref(), Some("github.com"));
-        spotlight_request_fill(ACTIVE.into(), "gh".into()).expect("fill");
+        spotlight_request_fill(ACTIVE.into(), "gh".into(), None).expect("fill");
 
         assert_eq!(linked.recv()["fill"]["password"], "hunter2");
         assert_eq!(next_after_marker(&mut pending, "marker")["sync"], "marker");
@@ -2696,7 +3385,7 @@ mod tests {
         a.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
         await_reported(Some((&a.public_key, "github.com")));
 
-        spotlight_request_fill(ACTIVE.into(), "gh".into()).expect("fill");
+        spotlight_request_fill(ACTIVE.into(), "gh".into(), None).expect("fill");
 
         assert_eq!(a.recv()["fill"]["password"], "hunter2");
         assert_eq!(next_after_marker(&mut b, "marker")["sync"], "marker");
@@ -2734,7 +3423,7 @@ mod tests {
         }
 
         assert_eq!(
-            spotlight_request_fill(ACTIVE.into(), "gh".into()),
+            spotlight_request_fill(ACTIVE.into(), "gh".into(), None),
             Err("the browser that reported the page has gone".to_string())
         );
         assert_eq!(next_after_marker(&mut copy, "marker")["sync"], "marker");
@@ -2742,7 +3431,7 @@ mod tests {
         // What it reports itself is what the panel names, and where a fill then goes.
         copy.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
         for _ in 0..200 {
-            if spotlight_request_fill(ACTIVE.into(), "gh".into()).is_ok() {
+            if spotlight_request_fill(ACTIVE.into(), "gh".into(), None).is_ok() {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
@@ -2777,7 +3466,7 @@ mod tests {
         link.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
         await_reported(Some((&link.public_key, "github.com")));
 
-        spotlight_request_fill(ACTIVE.into(), "gh".into()).expect("fill");
+        spotlight_request_fill(ACTIVE.into(), "gh".into(), None).expect("fill");
 
         let frame = link.recv();
         let code = frame["fill"]["code"].as_str().expect("a code");
@@ -2819,7 +3508,7 @@ mod tests {
         let _ = log::set_logger(&ThreadLog);
         log::set_max_level(log::LevelFilter::Info);
 
-        spotlight_request_fill(ACTIVE.into(), "gh".into()).expect("fill");
+        spotlight_request_fill(ACTIVE.into(), "gh".into(), None).expect("fill");
 
         let logged = LOGGED.with(|lines| lines.borrow().join("\n"));
         assert!(logged.contains("panel fill"), "{logged:?}");
@@ -2839,7 +3528,7 @@ mod tests {
         b.await_registered(true);
         await_reported(None);
 
-        assert!(spotlight_request_fill(ACTIVE.into(), "gh".into()).is_err());
+        assert!(spotlight_request_fill(ACTIVE.into(), "gh".into(), None).is_err());
 
         assert_eq!(next_after_marker(&mut a, "ma")["sync"], "ma");
         assert_eq!(next_after_marker(&mut b, "mb")["sync"], "mb");
@@ -2858,7 +3547,7 @@ mod tests {
         await_reported(Some((&a.public_key, "evil.com")));
 
         assert_eq!(
-            spotlight_request_fill(ACTIVE.into(), "gh".into()),
+            spotlight_request_fill(ACTIVE.into(), "gh".into(), None),
             Err("that entry is not for evil.com".to_string())
         );
         assert_eq!(next_after_marker(&mut a, "m")["sync"], "m");
@@ -2891,21 +3580,21 @@ mod tests {
         await_reported(Some((&a.public_key, "github.com")));
 
         assert_eq!(
-            spotlight_request_fill(ACTIVE.into(), "restricted".into()),
+            spotlight_request_fill(ACTIVE.into(), "restricted".into(), None),
             Err("that entry is not for github.com".to_string())
         );
         assert_eq!(next_after_marker(&mut a, "m")["sync"], "m");
         let found = index_store::search(&[ACTIVE.into()], "github.com", 10).matches;
         assert!(found.iter().any(|m| m.summary.id == "restricted"));
 
-        spotlight_request_fill(ACTIVE.into(), "app-only".into())
+        spotlight_request_fill(ACTIVE.into(), "app-only".into(), None)
             .expect("app-only login stays unpinned");
         assert_eq!(a.recv()["fill"]["password"], "hunter2");
 
         a.send(serde_json::json!({ "op": "activeTab", "hostname": "admin.example.com" }));
         await_reported(Some((&a.public_key, "admin.example.com")));
         assert_eq!(
-            spotlight_request_fill(ACTIVE.into(), "vetoed".into()),
+            spotlight_request_fill(ACTIVE.into(), "vetoed".into(), None),
             Err("that entry is not for admin.example.com".to_string())
         );
 
@@ -2946,10 +3635,11 @@ mod tests {
         a.send(serde_json::json!({ "op": "activeTab", "hostname": "gist.github.com" }));
         await_reported(Some((&a.public_key, "gist.github.com")));
 
-        spotlight_request_fill(ACTIVE.into(), "gh-default".into()).expect("default subdomain fill");
+        spotlight_request_fill(ACTIVE.into(), "gh-default".into(), None)
+            .expect("default subdomain fill");
         assert_eq!(a.recv()["fill"]["password"], "hunter2");
         assert_eq!(
-            spotlight_request_fill(ACTIVE.into(), "gh-host".into()),
+            spotlight_request_fill(ACTIVE.into(), "gh-host".into(), None),
             Err("that entry is not for gist.github.com".to_string())
         );
 

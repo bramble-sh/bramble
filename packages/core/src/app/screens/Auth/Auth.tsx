@@ -21,7 +21,9 @@ import type { VaultColor } from "../../../vault/vault-colors";
 import { displayLabel } from "../../../vault/vault-registry";
 import { BiometryIcon } from "../../components/BiometryIcon";
 import { BrambleGlyph } from "../../components/BrambleGlyph";
+import { CommonPassword, DesktopActions, useDesktopSession } from "../../components/CommonPassword";
 import { CryptoErrorText } from "../../components/CryptoErrorText";
+import { DesktopVaults } from "../../components/DesktopVaults";
 import { KeyStatusLine } from "../../components/KeyStatusLine";
 import { SecondFactorFields, useSecondFactor } from "../../components/SecondFactorFields";
 import { SshAgentRequestLine } from "../../components/SshAgentRequests";
@@ -67,6 +69,7 @@ export function Auth() {
 		hasVault,
 		lockedByUser,
 		unlock,
+		showVault,
 		hasPasswordSlot,
 		secondFactors,
 		hasWebauthnSlot,
@@ -85,7 +88,7 @@ export function Auth() {
 		vaultError,
 		olderVaultFile,
 	} = useVault();
-	const { shell, securityKeyPin } = usePlatform();
+	const { shell, securityKeyPin, desktopLink, localUnlock } = usePlatform();
 	// The desktop: "Tap to unlock" would read as its own Touch ID row, so a key is named a key.
 	const canPlatformKeys = useCan("platformKeys");
 	const { prefs } = usePrefs();
@@ -108,7 +111,7 @@ export function Auth() {
 	// The OS's own "the app is interactive", which the webview cannot see: on iOS the gate is
 	// refused for over a second after this screen starts painting. Hosts with no app lifecycle
 	// (extension, desktop) have no hook and are always active.
-	const [appActive, setAppActive] = useState(() => shell.onAppStateChange === undefined);
+	const [foreground, setAppActive] = useState(() => shell.onAppStateChange === undefined);
 	useEffect(() => shell.onAppStateChange?.(setAppActive), [shell]);
 	useEffect(() => {
 		const onVisible = () => {
@@ -132,7 +135,7 @@ export function Auth() {
 	const {
 		register,
 		handleSubmit,
-		formState: { errors },
+		formState: { errors, isDirty },
 		setError,
 		getValues,
 		setValue,
@@ -360,7 +363,6 @@ export function Auth() {
 	};
 
 	const firstRun = !hasVault;
-	const showDifferentVault = !firstRun && multipleVaults;
 	const recoveryAvailable = hasVault && !olderFile && hasRecoveryCode;
 	// Device-local biometric is the fast path when set up; the password/security-key/
 	// recovery methods stay as the fallback below it.
@@ -376,6 +378,15 @@ export function Auth() {
 	const { current: sshRequest } = useSshAgentRequests();
 	const requestId =
 		sshRequest && (!sshRequest.vaultId || sshRequest.vaultId === activeId) ? sshRequest.id : null;
+	const { pending } = useVaultTransfer();
+	const session = useDesktopSession(hasVault);
+	const [browserOnly, setBrowserOnly] = useState(false);
+	// A user already entering a password or completing a specific request keeps that screen.
+	const offerDesktop =
+		!browserOnly && !busy && !isDirty && !olderFile && !showRecovery && !requestId && !pending;
+	const delegated = offerDesktop && session.state === "open";
+	const appActive = foreground && !(offerDesktop && (delegated || session.state === "checking"));
+	const showDifferentVault = !firstRun && multipleVaults && !delegated;
 	const promptedForRef = useRef<string | null>(null);
 	const keyPromptedForRef = useRef<string | null>(null);
 	// The retry sequence outlives the effect that starts it: this effect re-runs on nearly every
@@ -533,7 +544,11 @@ export function Auth() {
 	)[biometryType];
 
 	// The vault's name is the title; with several vaults it is also the way to another one.
-	const titleText = firstRun ? t`Welcome to ${appName}` : (vaultLabel ?? appName);
+	const titleText = firstRun
+		? t`Welcome to ${appName}`
+		: delegated
+			? t`Autofill`
+			: (vaultLabel ?? appName);
 	const unlockName = keyMode
 		? t`Unlock with security key`
 		: webauthnKeyAvailable || showBiometric
@@ -543,6 +558,18 @@ export function Auth() {
 	const fingerLine = showBiometric && biometricSessionOnly && (listening || fingerNote !== null);
 	const biometricButton = showBiometric && !biometricSessionOnly;
 	const alternatives = !firstRun && (biometricButton || fingerLine || webauthnKeyAvailable);
+
+	if (delegated && session.grant)
+		return (
+			<div className="h-screen">
+				<DesktopVaults
+					key={session.grant}
+					session={session}
+					onPopOut={onPopOut}
+					onLocal={() => setBrowserOnly(true)}
+				/>
+			</div>
+		);
 
 	return (
 		<div className="relative h-screen flex flex-col bg-background">
@@ -610,7 +637,7 @@ export function Auth() {
 								</p>
 							) : (
 								<p className="mt-0.5 text-sm text-muted-foreground">
-									<Trans>Locked</Trans>
+									{delegated ? <Trans>Unlocked on this computer</Trans> : <Trans>Locked</Trans>}
 								</p>
 							)}
 							<SshAgentRequestLine unlocking={busy} />
@@ -646,7 +673,18 @@ export function Auth() {
 								</>
 							)}
 
-							{!firstRun && showPasswordForm && (
+							{!firstRun && desktopLink?.pickLogin && <DesktopActions session={session} />}
+							{delegated && (
+								<Button variant="text" fullWidth onClick={() => setBrowserOnly(true)}>
+									<Trans>Unlock browser vault separately</Trans>
+								</Button>
+							)}
+							{!firstRun && localUnlock && (
+								<div className="mb-3">
+									<CommonPassword onOpen={showVault} />
+								</div>
+							)}
+							{!firstRun && !delegated && showPasswordForm && (
 								<form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
 									<div className="space-y-1.5">
 										<PasswordField
@@ -705,7 +743,7 @@ export function Auth() {
 								</form>
 							)}
 
-							{unlockInWindow && (
+							{!delegated && unlockInWindow && (
 								<Button
 									variant={showPasswordForm ? "secondary" : "primary"}
 									size="none"
@@ -718,7 +756,7 @@ export function Auth() {
 								</Button>
 							)}
 
-							{factorUnusable && (
+							{!delegated && factorUnusable && (
 								<p className="text-center text-sm text-muted-foreground">
 									{hasPasswordSlot ? (
 										<Trans>This vault's second factor doesn't work in this app.</Trans>
@@ -728,7 +766,7 @@ export function Auth() {
 								</p>
 							)}
 
-							{alternatives && (
+							{!delegated && alternatives && (
 								<div className="mt-4 space-y-2.5">
 									{showPasswordForm && (
 										<div
@@ -808,13 +846,13 @@ export function Auth() {
 								</div>
 							)}
 
-							{couldNotRead && (
+							{!delegated && couldNotRead && (
 								<p className="mt-3 text-center text-xs text-muted-foreground">
 									<Trans>Your browser may ask for access to your vault file when you unlock.</Trans>
 								</p>
 							)}
 
-							{recoveryOpen && (
+							{!delegated && recoveryOpen && (
 								<form onSubmit={handleRecovery} className="mt-5 space-y-3">
 									<p className="text-xs text-muted-foreground">
 										<Trans>Enter your emergency code. Older copies call it a recovery code.</Trans>
@@ -859,7 +897,7 @@ export function Auth() {
 								</form>
 							)}
 
-							{!firstRun && !recoveryOpen && (
+							{!firstRun && !delegated && !recoveryOpen && (
 								<div className="mt-5 flex flex-col items-center gap-1">
 									{recoveryAvailable && (
 										<Button
@@ -899,7 +937,7 @@ export function Auth() {
 						<LockIcon className="w-3 h-3" />
 						<Trans>Encrypted on your device</Trans>
 					</span>
-					{showPasswordForm && (
+					{!delegated && showPasswordForm && (
 						<KeyHints className="ms-auto">
 							<KeyHint keys={["↵"]}>
 								<Trans>Unlock</Trans>

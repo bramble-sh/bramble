@@ -61,6 +61,7 @@ type Inbound =
 	  }
 	| {
 			type: "RENDER_LOCKED";
+			desktopPick?: boolean;
 			// The field's light/dark choice; absent means follow the app's Theme.
 			scheme?: MenuScheme;
 			animate?: boolean;
@@ -917,15 +918,15 @@ function newLoginRow(): string {
 	`;
 }
 
-function lockedRow(): string {
+function lockedRow(desktopPick = false): string {
 	return html`
 		<div class="tp-item tp-locked" data-tp-popout="1" role="option" aria-selected="false">
 			<div class="tp-avatar tp-avatar-locked">
-				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.4"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.4"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0${desktopPick ? "" : "v3.5"}"></path></svg>
 			</div>
 			<div class="tp-text">
-				<span class="tp-name">${t("vaultLocked")}</span>
-				<span class="tp-user">${t("vaultLockedUnlockHint")}</span>
+				<span class="tp-name">${desktopPick ? "Bramble" : t("vaultLocked")}</span>
+				<span class="tp-user">${t(desktopPick ? "fillFromDesktop" : "vaultLockedUnlockHint")}</span>
 			</div>
 			<span class="tp-launch">
 				<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"></path><path d="M20 4l-8.5 8.5"></path><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"></path></svg>
@@ -1387,7 +1388,7 @@ function wellFormed(msg: Inbound): boolean {
 		absentOr(m.above, isFlag) &&
 		absentOr(m.maxHeight, isSize) &&
 		absentOr(m.scheme, isScheme);
-	if (msg.type === "RENDER_LOCKED") return common;
+	if (msg.type === "RENDER_LOCKED") return common && absentOr(m.desktopPick, isFlag);
 	if (msg.type !== "RENDER_MATCHES") return true;
 	const alias = m.alias as Record<string, unknown> | null | undefined;
 	const suggest = m.suggest as Record<string, unknown> | null | undefined;
@@ -1463,7 +1464,13 @@ function handleInbound(msg: Inbound | undefined): void {
 		case "RENDER_LOCKED":
 			rows = [{ kind: "locked" }];
 			highlight = -1;
-			render(lockedRow(), msg.animate === true, msg.above === true, msg.maxHeight, msg.scheme);
+			render(
+				lockedRow(msg.desktopPick),
+				msg.animate === true,
+				msg.above === true,
+				msg.maxHeight,
+				msg.scheme,
+			);
 			settledAt = performance.now();
 			drawnAt ??= settledAt;
 			post({ type: "UI_HIGHLIGHT", active: false });

@@ -39,7 +39,7 @@ log = "0.4"
 # uniffi, unlike the extension and mobile. `native` leaves both binding layers off and
 # carries snow/k256 for the sync modules. This is what keeps the VEK in this process
 # rather than in the webview. See docs/desktop-port.md.
-vault-crypto = { path = "../../../packages/core-rust", default-features = false, features = ["native", "scrub", "totp", "host-match", "vault-rows"] }
+vault-crypto = { path = "../../../packages/core-rust", default-features = false, features = ["native", "scrub", "totp", "host-match", "vault-rows", "vault-file"] }
 vault-store = { path = "../../../packages/vault-store", features = ["credentials"] }
 # The spotlight window's backdrop blur. CSS backdrop-filter cannot do this: it blurs what is
 # behind an element within the same page, and the desktop behind a transparent window is not
@@ -197,6 +197,8 @@ windows-sys = { version = "0.61", features = [
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Security_Credentials",
+    # Bind the common-password enrollment to the user's TPM key.
+    "Win32_Security_Cryptography",
     # The SSH agent names the program that connected to its pipe.
     "Win32_System_Pipes",
     # Auto-lock: the session's lock state, the last input, and two clocks that tell sleep apart

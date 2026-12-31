@@ -18,6 +18,56 @@ const CORNER_HANDOFF_KEY = "cornerPrompt.handoff";
 const ACTIVE_KEY = "vault.activeId";
 const LAST_OPENED_KEY = "vault.lastOpenedId";
 
+describe("a browser unlock while the desktop is linked", () => {
+	async function linked() {
+		vi.stubGlobal("navigator", { userAgentData: {}, userAgent: "Chrome/142" });
+		const bg = await loadBackground({
+			hasOpenPopup: true,
+			localSeed: { ...TWO_VAULTS, [LAST_OPENED_KEY]: "v1" },
+		});
+		const flags = await import("@core/dev-flags");
+		flags.setOverride("severalVaults", true);
+		vi.spyOn(await import("./desktop-link"), "linkIsHeld").mockReturnValue(true);
+		const { openUnlockView } = await import("./popout");
+		return { bg, flags, openUnlockView };
+	}
+
+	it("keeps a passkey or save on the requested browser vault without naming it in the URL", async () => {
+		const { bg, openUnlockView } = await linked();
+		expect(await openUnlockView("v2")).toBe(999);
+		expect(bg.state.session[ACTIVE_KEY]).toBe("v2");
+		expect(bg.chrome.action.openPopup).not.toHaveBeenCalled();
+		expect(bg.state.windowsCreated[0]?.url).toBe(
+			bg.chrome.runtime.getURL("popup.html?detached=1&browserUnlock=1"),
+		);
+	});
+
+	it("keeps the normal toolbar for the fill shortcut or when severalVaults is off", async () => {
+		const { bg, flags, openUnlockView } = await linked();
+		await openUnlockView(undefined, "fill");
+		flags.setOverride("severalVaults", false);
+		await openUnlockView("v2");
+		expect(bg.chrome.action.openPopup).toHaveBeenCalledTimes(2);
+		expect(bg.state.windowsCreated).toHaveLength(0);
+	});
+
+	it("keeps WebKit on its required toolbar unlock path", async () => {
+		const { bg, openUnlockView } = await linked();
+		vi.stubGlobal("navigator", { userAgentData: {}, userAgent: "AppleWebKit/605.1.15" });
+		await openUnlockView("v2");
+		expect(bg.chrome.action.openPopup).toHaveBeenCalledOnce();
+		expect(bg.state.windowsCreated).toHaveLength(0);
+	});
+
+	it("keeps a detached handoff on the locked vault the user selected", async () => {
+		const { bg } = await linked();
+		const handoff = { path: "/", vaultId: "v2" };
+		await bg.send({ type: "POPOUT_OPEN", payload: { handoff } }, extensionSender);
+		expect(bg.state.session[HANDOFF_KEY]).toEqual(handoff);
+		expect(bg.state.windowsCreated[0]?.url).toContain("&browserUnlock=1");
+	});
+});
+
 describe("POPOUT_OPEN", () => {
 	it("stashes the handoff before creating the detached window", async () => {
 		const bg = await loadBackground();

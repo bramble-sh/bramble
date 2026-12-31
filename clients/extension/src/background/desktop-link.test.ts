@@ -1,5 +1,6 @@
 import { linkNonceCommit } from "@core/sync/link-sas";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MessageHandler } from "./router";
 
 // The held-open link to the desktop app, which sync needs and delegation did not.
 //
@@ -36,6 +37,13 @@ const h = vi.hoisted(() => ({
 	/** What the app answers a caps request with; null for an app from before caps, which
 	 * answers an op it does not know with an error. */
 	appCaps: ["files"] as string[] | null,
+	pick: null as MessageHandler | null,
+	entries: null as MessageHandler | null,
+	entrySession: undefined as string | undefined,
+	onRead: () => {},
+	storageChanged: (_changes: Record<string, chrome.storage.StorageChange>, _area: string) => {},
+	unlock: null as MessageHandler | null,
+	tab: { id: 11, url: "https://example.com/login" },
 	/** Whether the app offers sync again when asked (`syncRestart`); an older one does not know it. */
 	appRestarts: false,
 	/** The app's sync identity, answered to `syncIdentity`; null for an app that does not answer. */
@@ -83,9 +91,22 @@ const nativePort = () => {
 			}
 			if (plain && JSON.parse(plain).op === "caps") {
 				const answer = h.appCaps
-					? { ok: true, caps: h.appCaps }
+					? {
+							ok: true,
+							caps: [...h.appCaps, ...(h.appCaps.includes("localPick") ? ["vaultScope"] : [])],
+							entrySession: h.entrySession,
+						}
 					: { ok: false, error: "bad request: unknown variant `caps`" };
 				queueMicrotask(() => deliver({ sealed: `sealed:${JSON.stringify(answer)}` }));
+			}
+			if (plain && JSON.parse(plain).op === "desktopEntries") {
+				h.onRead();
+				queueMicrotask(() =>
+					deliver({ sealed: 'sealed:{"ok":true,"result":{"kind":"list","vaults":[]}}' }),
+				);
+			}
+			if (plain && ["pickLogin", "unlockGroup", "lockGroup"].includes(JSON.parse(plain).op)) {
+				queueMicrotask(() => deliver({ sealed: 'sealed:{"ok":true}' }));
 			}
 			if (plain && JSON.parse(plain).op === "syncIdentity" && h.appIdentity) {
 				const answer = { ok: true, identity: h.appIdentity };
@@ -108,6 +129,7 @@ const nativePort = () => {
 
 vi.mock("../platform-api", () => ({
 	api: {
+		tabs: { query: async () => [h.tab] },
 		runtime: {
 			// A getter, so a test can model the context that HAS the permission and still has no
 			// API to call, which is what a worker that predates the grant looks like.
@@ -146,6 +168,11 @@ vi.mock("../platform-api", () => ({
 			},
 		},
 		storage: {
+			onChanged: {
+				addListener: (listener: typeof h.storageChanged) => {
+					h.storageChanged = listener;
+				},
+			},
 			local: {
 				get: async (key: string) => ({ [key]: h.stored[key] }),
 				set: async (v: Record<string, unknown>) => {
@@ -210,7 +237,9 @@ vi.mock("./offscreen-client", () => ({
 vi.mock("./vek-store", () => ({ getActiveVaultId: () => h.activeVault }));
 
 vi.mock("../storage", () => ({
+	blobKeyFor: (id: string) => `vault-blob-b64:${id}`,
 	extensionStorage: {
+		hasVaultHandle: async (id: string) => !h.metaFails.has(`blob:${id}`),
 		getMeta: async (key: string) => {
 			if (h.metaFails.has(key)) throw new Error("storage read failed");
 			return h.meta[key] ?? null;
@@ -219,7 +248,11 @@ vi.mock("../storage", () => ({
 }));
 
 vi.mock("./router", () => ({
-	on: () => {},
+	on: (type: string, handler: MessageHandler) => {
+		if (type === "DESKTOP_LINK_PICK") h.pick = handler;
+		if (type === "DESKTOP_LINK_ENTRIES") h.entries = handler;
+		if (type === "DESKTOP_LINK_UNLOCK_GROUP") h.unlock = handler;
+	},
 	extensionOnly: (fn: unknown) => fn,
 }));
 
@@ -254,6 +287,11 @@ async function load() {
 	h.hasBinding = true;
 	h.sealed.clear();
 	h.appCaps = ["files"];
+	h.pick = null;
+	h.entries = null;
+	h.entrySession = undefined;
+	h.onRead = () => {};
+	h.tab = { id: 11, url: "https://example.com/login" };
 	h.appRestarts = false;
 	h.appIdentity = null;
 	h.refuseWith = null;
@@ -600,6 +638,299 @@ describe("a fill the app asks for", () => {
 			{ ...fill, totpCode: "123456", totpKey: null },
 			{ ...fill, totpCode: null, totpKey: "otpauth://totp/x?secret=JBSWY3DP" },
 		]);
+	});
+});
+
+describe("desktop autofill while the browser is locked", () => {
+	const ready = async () => {
+		const mod = await load();
+		const flags = await import("@core/dev-flags");
+		flags.setOverride("severalVaults", true);
+		h.activeVault = null;
+		h.stored["vault.lastOpenedId"] = "v1";
+		h.appCaps = ["localPick", "localPickOpen"];
+		h.meta["sync.group:v1"] = { groupKey: "example" };
+		await open(mod, []);
+		h.posted.length = 0;
+		return { mod, flags };
+	};
+	const message = (options: Record<string, boolean>) => h.pick!(options, {});
+	const lastRequest = () => JSON.parse(h.sealed.get(h.posted.at(-1)?.sealed as string) ?? "{}");
+
+	it("requires a live entry grant and a popup, even with autofill approval", async () => {
+		const { mod } = await ready();
+		const request = { session: "manage:one", action: { kind: "list" } };
+		const popup = { url: "https://bramble-test.example/popup.html?detached=1" };
+		expect((await h.entries!(request, popup)).ok).toBe(false);
+		h.entrySession = "one";
+		expect((await h.entries!(request, popup)).ok).toBe(false);
+		h.appCaps = ["localPick", "localUnlock"];
+		expect((await h.unlock!({}, {})).ok).toBe(true);
+		h.appCaps = ["localPick", "localPickOpen"];
+		expect(await message({ session: true })).toEqual({ ok: true, data: "manage:one" });
+		expect(await mod.desktopPickSession()).toBe("open");
+		for (const url of [
+			"https://example.com",
+			"https://bramble-test.example/autofill-ui.html",
+			"https://bramble-test.example/popup.html.other",
+		]) {
+			expect((await h.entries!(request, { url })).ok).toBe(false);
+		}
+		expect((await h.entries!({ ...request, session: "manage:past" }, popup)).ok).toBe(false);
+		expect(postedOps()).not.toContain("desktopEntries");
+		expect(await h.entries!(request, popup)).toEqual({
+			ok: true,
+			data: { kind: "list", vaults: [] },
+		});
+		expect(postedOps()).toContain("desktopEntries");
+		h.onRead = () => {
+			h.entrySession = "two";
+		};
+		expect((await h.entries!(request, popup)).ok).toBe(false);
+	});
+
+	it("distinguishes approval from an open session on the paired vault's link", async () => {
+		const { mod } = await ready();
+		expect(await message({ session: true })).toEqual({ ok: true, data: "approved" });
+		h.appCaps?.push("localApprove");
+		expect(await message({ session: true })).toEqual({ ok: true, data: "confirm" });
+		expect(lastRequest()).toEqual({
+			op: "caps",
+			caps: [
+				"localPick",
+				"vaultScope",
+				"localPickOpen",
+				"localUnlock",
+				"localQuick",
+				"desktopEntries",
+			],
+		});
+		h.appCaps = ["localPick"];
+		expect(await message({ check: true })).toEqual({ ok: true, data: true });
+		expect(await mod.desktopPickSession()).toBe("approved");
+		expect(await mod.pickFromOpenDesktop(h.tab.id, h.tab.url)).toBe(false);
+		expect(postedOps()).not.toContain("pickLogin");
+		// The toolbar can still ask the desktop to unlock.
+		expect(await message({})).toEqual({ ok: true, data: true });
+		expect(lastRequest()).not.toHaveProperty("requireOpen");
+		h.appCaps = ["localPickOpen"];
+		expect(await mod.desktopPickSession()).toBe("unavailable");
+		expect(await message({ check: true })).toEqual({ ok: true, data: false });
+		h.appCaps = null;
+		expect(await mod.desktopPickSession()).toBe("unavailable");
+	});
+
+	it.each([
+		["sync.group:v1", undefined],
+		["sync.group:v1", { groupKey: "replacement" }],
+		["vault-blob-b64:v1", undefined],
+		["desktopLink:v1", undefined],
+		["vault.registry", { vaults: [{ id: "v2", label: "Family", createdAt: 2 }] }],
+	] as const)("ends an approval when the vault leaves the profile (%s)", async (key, newValue) => {
+		const { mod } = await ready();
+		h.appCaps = ["localPick", "localUnlock"];
+		expect((await h.unlock!({}, {})).ok).toBe(true);
+		h.appCaps = ["localPick", "localPickOpen"];
+		h.entrySession = "one";
+		const popup = { url: "https://bramble-test.example/popup.html" };
+		const list = { session: "manage:one", action: { kind: "list" } };
+		expect((await h.entries!(list, popup)).ok).toBe(true);
+		h.onRead = () =>
+			h.storageChanged({ [key]: { oldValue: h.meta[key] ?? h.stored[key], newValue } }, "local");
+		expect((await h.entries!(list, popup)).ok).toBe(false);
+		expect(mod.linkIsHeld()).toBe(false);
+	});
+
+	it("keeps the session during an ordinary edit or sync metadata update", async () => {
+		const { mod } = await ready();
+		h.appCaps = ["localPick", "localUnlock"];
+		expect((await h.unlock!({}, {})).ok).toBe(true);
+		h.storageChanged(
+			{
+				"vault.registry": { newValue: { vaults: [{ id: "v1", label: "Renamed", createdAt: 1 }] } },
+				"vault-blob-b64:v1": { newValue: "updated" },
+				"sync.group:v1": {
+					oldValue: h.meta["sync.group:v1"],
+					newValue: { groupKey: "example", name: "New name" },
+				},
+			},
+			"local",
+		);
+		expect(mod.linkIsHeld()).toBe(true);
+	});
+
+	it("coalesces overlapping lock events and discards an entry reply already in flight", async () => {
+		const { mod } = await ready();
+		h.appCaps = ["localPick", "localUnlock"];
+		expect((await h.unlock!({}, {})).ok).toBe(true);
+		h.appCaps = ["localPick", "localPickOpen"];
+		h.entrySession = "one";
+		let locks: Promise<boolean[]> | undefined;
+		h.onRead = () => {
+			locks = Promise.all([mod.lockDesktopSession(), mod.lockDesktopSession()]);
+		};
+		const popup = { url: "https://bramble-test.example/popup.html" };
+		const list = { session: "manage:one", action: { kind: "list" } };
+		expect((await h.entries!(list, popup)).ok).toBe(false);
+		expect(await locks).toEqual([true, true]);
+		expect(postedOps().filter((op) => op === "lockGroup")).toHaveLength(1);
+		expect((await h.entries!(list, popup)).ok).toBe(false);
+	});
+
+	it("ignores a reload at the same address while the desktop checks a fill", async () => {
+		const { mod } = await ready();
+		const { id, url } = h.tab;
+		const allowed = vi.fn(async () => true);
+		expect(await mod.pickFromOpenDesktop(id, url, allowed)).toBe(true);
+		const take = vi.fn();
+		mod.onDesktopFillRequest(take);
+		allowed.mockImplementationOnce(async () => {
+			await mod.reportActiveTab("example.com", { tabId: id, url, loading: true });
+			return true;
+		});
+		const fill = { username: "test", password: "example", pick: lastRequest().token };
+		deliver({ sealed: `sealed:${JSON.stringify({ fill })}` });
+		await mod.desktopPickSession();
+		expect(allowed).toHaveBeenCalledTimes(2);
+		expect(take).not.toHaveBeenCalled();
+	});
+
+	it("asks only to unlock, without a site, a credential or a pending fill", async () => {
+		const { mod } = await ready();
+		h.appCaps = ["localPick", "localUnlock"];
+		expect(await mod.desktopPickSession()).toBe("unlockSelected");
+		h.appCaps.push("localUnlockAll");
+		expect(await mod.desktopPickSession()).toBe("unlockAll");
+		const previous = h.tab.url;
+		h.tab.url = "about:blank";
+		try {
+			expect(await h.unlock!({}, {})).toEqual({ ok: true, data: true });
+			expect(lastRequest()).toEqual({ op: "unlockGroup", selection: expect.any(String) });
+			expect(postedOps()).not.toContain("pickLogin");
+		} finally {
+			h.tab.url = previous;
+		}
+	});
+
+	it("leaves the method and prompt on the desktop, even for one linked subset", async () => {
+		const { mod } = await ready();
+		h.appCaps = ["localPick", "localQuick"];
+		expect(await mod.desktopPickSession()).toBe("approved");
+		expect((await h.unlock!({}, {})).ok).toBe(false);
+		h.appCaps.push("localUnlock");
+		expect(await mod.desktopPickSession()).toBe("quickSelected");
+		expect((await h.unlock!({}, {})).ok).toBe(true);
+		expect(lastRequest()).toEqual({ op: "unlockGroup", selection: expect.any(String) });
+		h.appCaps.push("localUnlockAll");
+		expect(await mod.desktopPickSession()).toBe("quickAll");
+		expect(postedOps()).not.toContain("desktopEntries");
+	});
+
+	it("requires the local vault and its sync group even if a link is still stored", async () => {
+		await ready();
+		h.appCaps = ["localPick", "localUnlock"];
+		h.metaFails.add("blob:v1");
+		expect((await h.unlock!({}, {})).ok).toBe(false);
+		h.metaFails.delete("blob:v1");
+		delete h.meta["sync.group:v1"];
+		expect((await h.unlock!({}, {})).ok).toBe(false);
+		expect(postedOps()).not.toContain("unlockGroup");
+	});
+
+	it("rechecks the unlock capability and profile before opening the dialog", async () => {
+		const { flags } = await ready();
+		for (const caps of [["localPick"], ["localUnlock"], ["localUnlockAll"], []]) {
+			h.appCaps = caps;
+			expect((await h.unlock!({}, {})).ok).toBe(false);
+		}
+		h.appCaps = ["localPick", "localPickOpen", "localUnlock"];
+		expect((await h.unlock!({}, {})).ok).toBe(false);
+		h.appCaps = ["localPick", "localUnlock"];
+		h.activeVault = "v2";
+		expect((await h.unlock!({}, {})).ok).toBe(false);
+		h.activeVault = null;
+		flags.setOverride("severalVaults", false);
+		expect((await h.unlock!({}, {})).ok).toBe(false);
+		expect(postedOps()).not.toContain("unlockGroup");
+		expect(postedOps()).not.toContain("pickLogin");
+	});
+
+	it("confines the request to its active HTTPS tab and exposes only the hostname", async () => {
+		const { mod } = await ready();
+		const { id, url } = h.tab;
+		expect(await mod.pickFromOpenDesktop(id, "http://example.com/login")).toBe(false);
+		expect(await mod.pickFromOpenDesktop(id + 1, url)).toBe(false);
+		expect(await mod.pickFromOpenDesktop(id, `${url}?next`)).toBe(false);
+		expect(await mod.pickFromOpenDesktop(id, url, async () => false)).toBe(false);
+		expect(postedOps()).not.toContain("pickLogin");
+		expect(await mod.pickFromOpenDesktop(id, url)).toBe(true);
+		expect(lastRequest()).toEqual({
+			op: "pickLogin",
+			selection: expect.any(String),
+			hostname: "example.com",
+			token: expect.any(String),
+			requireOpen: true,
+		});
+		const fill = { username: "test", password: "example", pick: lastRequest().token };
+		const take = vi.fn();
+		mod.onDesktopFillRequest(take);
+		deliver({ sealed: `sealed:${JSON.stringify({ fill })}` });
+		deliver({ sealed: `sealed:${JSON.stringify({ fill })}` });
+		await mod.desktopPickSession();
+		expect(take).toHaveBeenCalledOnce();
+		expect(take).toHaveBeenCalledWith(expect.objectContaining({ target: { tabId: id, url } }));
+		const { isCurrent } = take.mock.calls[0]![0];
+		expect(isCurrent()).toBe(true);
+		await message({ lock: true });
+		expect(isCurrent()).toBe(false);
+	});
+
+	it("discards an authorization that outlived a flag change while checking the page", async () => {
+		const { mod, flags } = await ready();
+		const { id, url } = h.tab;
+		const pending = mod.pickFromOpenDesktop(id, url, () => {
+			flags.setOverride("severalVaults", false);
+			flags.setOverride("severalVaults", true);
+			return true;
+		});
+		expect(await pending).toBe(false);
+		expect(postedOps()).not.toContain("pickLogin");
+	});
+
+	it("rechecks the page's permission after the user picks a login", async () => {
+		const { mod } = await ready();
+		const { id, url } = h.tab;
+		const take = vi.fn();
+		mod.onDesktopFillRequest(take);
+		const allowed = vi.fn(async () => true);
+		expect(await mod.pickFromOpenDesktop(id, url, allowed)).toBe(true);
+		const fill = { username: "test", password: "example", pick: lastRequest().token };
+		allowed.mockResolvedValue(false);
+		deliver({ sealed: `sealed:${JSON.stringify({ fill })}` });
+		await mod.desktopPickSession();
+		expect(allowed).toHaveBeenCalledTimes(2);
+		expect(take).not.toHaveBeenCalled();
+	});
+
+	it("drops a pending pick on a group lock and ignores stale links and disabled flags", async () => {
+		const { mod, flags } = await ready();
+		const take = vi.fn();
+		mod.onDesktopFillRequest(take);
+		expect(await mod.pickFromOpenDesktop(h.tab.id, h.tab.url)).toBe(true);
+		const fill = { username: "test", password: "example", pick: lastRequest().token };
+		expect(await message({ lock: true })).toEqual({ ok: true, data: true });
+		expect(lastRequest()).toEqual({ op: "lockGroup" });
+		deliver({ sealed: `sealed:${JSON.stringify({ fill })}` });
+		await mod.desktopPickSession();
+		expect(take).not.toHaveBeenCalled();
+		h.posted.length = 0;
+		h.activeVault = "v2";
+		expect(await mod.desktopPickSession()).toBe("unavailable");
+		h.activeVault = null;
+		flags.setOverride("severalVaults", false);
+		expect(await mod.desktopPickSession()).toBe("unavailable");
+		expect(await mod.pickFromOpenDesktop(h.tab.id, h.tab.url)).toBe(false);
+		expect(postedOps()).toEqual([]);
 	});
 });
 
@@ -1205,7 +1536,11 @@ describe("pairing borrows the page's native transport", () => {
 		await expect(started).rejects.toThrow(/pairing window closed/);
 	});
 
-	it("surfaces a native host the page could not reach", async () => {
+	it.each([
+		"Specified native messaging host not found.",
+		"Access to the specified native messaging host is forbidden.",
+		"Failed to start native messaging host.",
+	])("reports an unavailable host before the handshake: %s", async (reason) => {
 		const mod = await load();
 		const page = lend(EXT_SENDER);
 
@@ -1213,9 +1548,18 @@ describe("pairing borrows the page's native transport", () => {
 		await vi.waitFor(() => expect(page.sent.length).toBe(3));
 		// The ordinary "desktop app is not installed" case: Chrome reports it as a bare
 		// disconnect and the page forwards the reason.
-		page.die("Specified native messaging host not found.");
+		page.die(reason);
 
-		await expect(started).rejects.toThrow(/not found/);
+		await expect(started).rejects.toThrow(reason);
+	});
+
+	it("distinguishes an unreachable desktop from a closed Connect dialog", async () => {
+		const mod = await load();
+		const page = lend(EXT_SENDER);
+		const started = mod.startDesktopLink(page.id);
+		await vi.waitFor(() => expect(page.sent.length).toBe(3));
+		page.deliver({ ok: false, error: "unavailable" });
+		await expect(started).rejects.toThrow(/Open the desktop app on this computer/);
 	});
 
 	// #235, #239: a sandboxed browser can hold the pipe open without reaching the app or the

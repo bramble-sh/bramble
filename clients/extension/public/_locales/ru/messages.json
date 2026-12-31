@@ -147,6 +147,10 @@
 		"message": "Хранилище заблокировано",
 		"description": "Autofill dropdown row shown when the vault is locked."
 	},
+	"fillFromDesktop": {
+		"message": "Заполнить из приложения на компьютере",
+		"description": "Autofill action on the locked row and field icon. Opens the desktop app to choose a login."
+	},
 	"vaultLockedUnlockHint": {
 		"message": "Нажмите, чтобы разблокировать в окне",
 		"description": "Sub-text under 'Vault locked' in the autofill dropdown."

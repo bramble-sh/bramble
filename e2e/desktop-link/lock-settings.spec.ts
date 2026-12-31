@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { desk, expect, test } from "./fixtures";
+import { appData, desk, expect, test } from "./fixtures";
 
 // The shell keeps the auto-lock's settings itself (autolock.rs, LockPrefs): Settings changes them,
 // and another program rewriting meta.json on disk changes neither what locks the vault nor what
@@ -36,7 +36,7 @@ test("the lock's settings are the ones chosen in Settings, whatever meta.json sa
 	expect(read).toEqual({ device: 15, minutes: 60, screen: true });
 	const own = `pref.autoLockMinutes:${vault}`;
 
-	const meta = path.join(desktop.home, "Library/Application Support/app.bramble.desktop/meta.json");
+	const meta = path.join(appData(desktop.home), "meta.json");
 	const onDisk = JSON.parse(readFileSync(meta, "utf8")) as Record<string, unknown>;
 	expect(onDisk[own]).toBe(60);
 	writeFileSync(

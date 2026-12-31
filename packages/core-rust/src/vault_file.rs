@@ -43,6 +43,10 @@ pub struct VaultFile {
 /// Decode a vault file. Nothing in it is decrypted.
 #[cfg_attr(feature = "ffi", uniffi::export)]
 pub fn read_vault_file(bytes: &[u8]) -> Result<VaultFile, CryptoError> {
+    parse(bytes, false)
+}
+
+fn parse(bytes: &[u8], for_enrollment: bool) -> Result<VaultFile, CryptoError> {
     let mut rest = bytes;
     if take(&mut rest, MAGIC.len(), "magic")? != MAGIC {
         return Err(bad("invalid vault magic bytes (not a VLT1 file)"));
@@ -65,6 +69,16 @@ pub fn read_vault_file(bytes: &[u8]) -> Result<VaultFile, CryptoError> {
         let head = take(&mut rest, 3, "slot header")?;
         let len = u16::from_be_bytes([head[1], head[2]]);
         let payload = take(&mut rest, len.into(), "slot payload")?;
+        // Reject second factors, unknown methods and ambiguous password slots.
+        if for_enrollment
+            && !matches!(head[0], 2 | 3)
+            && (head[0] != SLOT_KIND_PASSWORD
+                || password_slot.is_some()
+                || payload.len()
+                    != LEN_SLOT_ID + LEN_SALT + LEN_VERIFIER + LEN_IV + LEN_WRAPPED_VEK)
+        {
+            return Err(bad("unsupported unlock method"));
+        }
         if head[0] == SLOT_KIND_PASSWORD && password_slot.is_none() {
             password_slot = Some(read_password_slot(payload)?);
         }
@@ -76,6 +90,86 @@ pub fn read_vault_file(bytes: &[u8]) -> Result<VaultFile, CryptoError> {
         // Small: at most 16 slots of 64 KB come before it.
         entries_start: (bytes.len() - rest.len()) as u32,
     })
+}
+
+/// Native only. Authenticate the original credential and the entries without replacing a
+/// session key. A failed enrollment must leave even an already open vault alone.
+#[cfg(feature = "native")]
+pub mod local {
+    use super::*;
+    use crate::{aes_decrypt, keys, unwrap_file_key, Engine, PortableVault, Zeroizing, B64};
+    use sha2::{Digest, Sha256};
+
+    pub struct Candidate<'a> {
+        bytes: &'a [u8],
+        file: VaultFile,
+    }
+
+    impl<'a> Candidate<'a> {
+        pub fn read(bytes: &'a [u8]) -> Result<Self, CryptoError> {
+            let file = parse(bytes, true)?;
+            if file.password_slot.is_none() {
+                return Err(bad("no master password"));
+            }
+            Ok(Self { bytes, file })
+        }
+
+        // Same bytes as slotDigest in core/vault/slot-mark.ts.
+        pub fn stamp(&self) -> String {
+            let end = self.file.entries_start as usize - LEN_IV;
+            Sha256::digest(&self.bytes[5..end])
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect()
+        }
+
+        pub fn authenticate(&self, password: &str) -> Result<Zeroizing<String>, CryptoError> {
+            let slot = self
+                .file
+                .password_slot
+                .as_ref()
+                .ok_or_else(|| bad("missing password"))?;
+            let wrapped = PortableVault {
+                slot_id: B64.encode(&slot.slot_id),
+                salt: B64.encode(&slot.salt),
+                verifier: B64.encode(&slot.verifier),
+                wrap_iv: B64.encode(&slot.wrap_iv),
+                wrapped_vek: B64.encode(&slot.wrapped_vek),
+                entries_iv: String::new(),
+                entries_ciphertext: String::new(),
+                two_factor: None,
+            };
+            let key = unwrap_file_key(password, &wrapped, &self.bytes[..5])?
+                .ok_or_else(|| bad("wrong password"))?;
+            self.check(&key)?;
+            Ok(Zeroizing::new(B64.encode(&*key)))
+        }
+
+        fn check(&self, key: &[u8]) -> Result<(), CryptoError> {
+            let iv = crate::iv_from(self.file.entries_iv.clone())?;
+            aes_decrypt(key, &iv, &self.bytes[self.file.entries_start as usize..])?;
+            Ok(())
+        }
+
+        pub fn resume(&self, id: &str, encoded: &str) -> Result<(), CryptoError> {
+            let key = Zeroizing::new(crate::b64_decode(encoded)?);
+            self.check(&key)?;
+            keys::load_vek(Some(id), &key)
+        }
+    }
+
+    const CONTEXT: &[u8] = b"bramble/device-unlock/v1";
+
+    pub fn seal(json: &str, password: &str) -> Result<PortableVault, CryptoError> {
+        crate::seal_portable_vault_core(json, password, CONTEXT)
+    }
+
+    pub fn open(
+        file: &PortableVault,
+        password: &str,
+    ) -> Result<Option<Zeroizing<String>>, CryptoError> {
+        Ok(crate::open_portable_vault_core(password, file, CONTEXT)?.map(Zeroizing::new))
+    }
 }
 
 /// Bytes past the last field are ignored.
@@ -155,6 +249,23 @@ mod tests {
             entries_start: (bytes(&case["file"]).len() - ciphertext.len()) as u32,
         };
         Some((file, ciphertext))
+    }
+
+    #[test]
+    #[cfg(feature = "native")]
+    fn local_enrollment_requires_one_unambiguous_password_and_no_second_factor() {
+        for name in ["password slot", "password slot last"] {
+            assert!(local::Candidate::read(&file(name)).is_ok(), "{name}");
+        }
+        for name in [
+            "password, security key, recovery and two-factor slots",
+            "two password slots",
+            "no password slot",
+            "password payload with bytes to spare",
+            "unknown slot kind, empty payload",
+        ] {
+            assert!(local::Candidate::read(&file(name)).is_err(), "{name}");
+        }
     }
 
     #[test]
