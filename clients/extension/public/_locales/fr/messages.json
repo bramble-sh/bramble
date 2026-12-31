@@ -147,6 +147,10 @@
 		"message": "Coffre verrouillé",
 		"description": "Autofill dropdown row shown when the vault is locked."
 	},
+	"fillFromDesktop": {
+		"message": "Remplir depuis l’application de bureau",
+		"description": "Autofill action on the locked row and field icon. Opens the desktop app to choose a login."
+	},
 	"vaultLockedUnlockHint": {
 		"message": "Cliquez pour déverrouiller dans une fenêtre",
 		"description": "Sub-text under 'Vault locked' in the autofill dropdown."

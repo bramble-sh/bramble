@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The desktop link is native messaging. The section it drives is rendered whenever the platform
 // provides the adapter, so if the adapter exists on a build that cannot declare the permission the
@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // `permissions` alone would hide the section on the very builds the feature ships on.
 
 const h = vi.hoisted(() => ({
+	popups: [] as Window[],
 	permissions: ["nativeMessaging"] as string[] | undefined,
 	optional: undefined as string[] | undefined,
 	held: false,
@@ -17,6 +18,10 @@ const h = vi.hoisted(() => ({
 	reply: { ok: true } as { ok: boolean; error?: string; data?: unknown },
 	/** Whether this page has the connectNative binding, so it can lend the background a pipe. */
 	binding: false,
+	nativeOpens: 0,
+	nativeFrames: [] as unknown[],
+	nativeError: false,
+	relayFrames: [] as unknown[],
 	/** Every message sent to the background, in order. */
 	sent: [] as Record<string, unknown>[],
 	/** The relay ports this page opened to lend a pipe, by name. */
@@ -38,6 +43,7 @@ const h = vi.hoisted(() => ({
 vi.mock("./platform-api", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./platform-api")>()),
 	api: {
+		extension: { getViews: ({ type }: { type: string }) => (type === "popup" ? h.popups : []) },
 		runtime: {
 			getManifest: () => ({ permissions: h.permissions, optional_permissions: h.optional }),
 			onMessage: {
@@ -52,17 +58,21 @@ vi.mock("./platform-api", async (importOriginal) => ({
 			},
 			get connectNative() {
 				if (!h.binding) return undefined;
-				return () => ({
-					postMessage: () => {},
-					onMessage: { addListener: () => {} },
-					onDisconnect: { addListener: () => {} },
-					disconnect: () => {},
-				});
+				return () => {
+					h.nativeOpens++;
+					if (h.nativeError) throw new Error("Cannot start the native host");
+					return {
+						postMessage: (frame: unknown) => h.nativeFrames.push(frame),
+						onMessage: { addListener: () => {} },
+						onDisconnect: { addListener: () => {} },
+						disconnect: () => {},
+					};
+				};
 			},
 			connect: ({ name }: { name: string }) => {
 				h.relays.push(name);
 				return {
-					postMessage: () => {},
+					postMessage: (frame: unknown) => h.relayFrames.push(frame),
 					// The background acks a lent port as soon as it registers it.
 					onMessage: {
 						addListener: (cb: (m: unknown) => void) => {
@@ -108,6 +118,11 @@ beforeEach(() => {
 	h.calls = [];
 	h.reply = { ok: true };
 	h.binding = false;
+	h.nativeOpens = 0;
+	h.nativeError = false;
+	h.nativeFrames = [];
+	h.relayFrames = [];
+	h.relayListeners = [];
 	h.sent = [];
 	h.relays = [];
 	h.relaysClosed = 0;
@@ -154,6 +169,93 @@ describe("extensionDesktopLink", () => {
 		h.permissions = undefined;
 
 		expect(await load()).toBeUndefined();
+	});
+});
+
+describe("Fill from desktop", () => {
+	afterEach(() => {
+		h.popups = [];
+		vi.unstubAllGlobals();
+	});
+
+	it("asks about the desktop session without requesting a fill", async () => {
+		const link = await load();
+		for (const state of [
+			"unavailable",
+			"approved",
+			"unlockAll",
+			"unlockSelected",
+			"open",
+			"manage:active",
+		]) {
+			h.reply = { ok: true, data: state };
+			expect(await link?.pickSession?.()).toBe(state);
+			expect(h.sent.at(-1)).toEqual({ type: "DESKTOP_LINK_PICK", session: true });
+		}
+		const action = { kind: "list" } as const;
+		h.reply = { ok: true, data: { kind: "list", vaults: [] } };
+		expect(await link?.entries?.("manage:active", action)).toEqual(h.reply.data);
+		expect(h.sent.at(-1)).toEqual({
+			type: "DESKTOP_LINK_ENTRIES",
+			session: "manage:active",
+			action,
+		});
+	});
+
+	it("leaves a browser unlock window on its own form without changing the next popup", async () => {
+		vi.stubGlobal("location", { search: "?detached=1&browserUnlock=1" });
+		const local = await load();
+		expect(local?.pickSession).toBeUndefined();
+		expect(local?.connect).toBeTypeOf("function");
+		vi.stubGlobal("location", { search: "" });
+		expect((await load())?.pickSession).toBeTypeOf("function");
+	});
+
+	it("dismisses the toolbar popup once the desktop accepts the request", async () => {
+		const close = vi.fn();
+		vi.stubGlobal("window", { close });
+		h.popups = [window];
+		const link = await load();
+		h.reply = { ok: true, data: true };
+		await link?.canPick?.();
+		expect(close).not.toHaveBeenCalled();
+		expect(await link?.pickLogin?.()).toBe(true);
+		expect(close).toHaveBeenCalledOnce();
+	});
+
+	it("closes only after the desktop accepts the standalone unlock request", async () => {
+		const close = vi.fn();
+		vi.stubGlobal("window", { close });
+		h.popups = [window];
+		const link = await load();
+		h.reply = { ok: false, error: "unavailable" };
+		await expect(link?.unlockGroup?.()).rejects.toThrow("unavailable");
+		expect(close).not.toHaveBeenCalled();
+		h.reply = { ok: true, data: true };
+		expect(await link?.unlockGroup?.()).toBe(true);
+		expect(h.sent.at(-1)).toEqual({ type: "DESKTOP_LINK_UNLOCK_GROUP" });
+		expect(close).toHaveBeenCalledOnce();
+	});
+
+	it("keeps the popup open for an unsupported page or a failed request", async () => {
+		const close = vi.fn();
+		vi.stubGlobal("window", { close });
+		h.popups = [window];
+		const link = await load();
+		h.reply = { ok: true, data: false };
+		expect(await link?.pickLogin?.()).toBe(false);
+		h.reply = { ok: false, error: "unavailable" };
+		await expect(link?.pickLogin?.()).rejects.toThrow("unavailable");
+		expect(close).not.toHaveBeenCalled();
+	});
+
+	it("leaves a detached window open even when a toolbar popup is also open", async () => {
+		const close = vi.fn();
+		vi.stubGlobal("window", { close });
+		h.popups = [{} as Window];
+		h.reply = { ok: true, data: true };
+		expect(await (await load())?.pickLogin?.()).toBe(true);
+		expect(close).not.toHaveBeenCalled();
 	});
 });
 
@@ -227,6 +329,30 @@ describe("a failure the background reports", () => {
 // The app reads a connection as one session. Settings asks for the app's key while the link flow
 // asks for its vault, and on one shared pipe the second hello broke the first: no invite came.
 describe("a pipe lent to the background", () => {
+	it("starts one host when the worker is listening for the first reply", async () => {
+		h.binding = true;
+		const link = await load();
+		await link?.start?.();
+		expect(h.nativeOpens).toBe(0);
+		const relay = h.relayListeners[0]!;
+		relay({ frame: { kind: "link" } });
+		relay({ frame: { message: "first" } });
+		expect(h.nativeOpens).toBe(1);
+		expect(h.nativeFrames).toEqual([{ kind: "link" }, { message: "first" }]);
+	});
+
+	it("reports a host launch failure once even when both opening frames are queued", async () => {
+		h.binding = true;
+		h.nativeError = true;
+		const link = await load();
+		await link?.start?.();
+		const relay = h.relayListeners[0]!;
+		relay({ frame: { kind: "link" } });
+		relay({ frame: { message: "first" } });
+		expect(h.nativeOpens).toBe(1);
+		expect(h.relayFrames).toEqual([{ dead: expect.stringMatching(/native messaging host/i) }]);
+	});
+
 	/** The lent pipe each request named, as the relay port name it would match. */
 	const named = (type: string) =>
 		h.sent.filter((m) => m.type === type).map((m) => `link-native-proxy:${String(m.via)}`);

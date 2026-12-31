@@ -25,6 +25,7 @@ mod index_store;
 #[allow(dead_code)]
 mod ipc;
 mod lifetime;
+mod local_unlock;
 mod log_text;
 mod manifest;
 mod menu;
@@ -502,6 +503,16 @@ pub fn run() {
             socket::link_set_sync_identity,
             socket::spotlight_active_tab,
             socket::spotlight_request_fill,
+            local_unlock::local_flag,
+            local_unlock::local_status,
+            local_unlock::local_enroll,
+            local_unlock::local_open,
+            socket::local_pending_pick,
+            socket::local_pick_ready,
+            socket::entries::desktop_entries_take,
+            socket::entries::desktop_entries_reply,
+            local_unlock::local_reset,
+            local_unlock::local_cancel,
             secure_store::secure_get,
             secure_store::secure_set,
             secure_store::secure_delete,

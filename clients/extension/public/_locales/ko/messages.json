@@ -147,6 +147,10 @@
 		"message": "보관함 잠김",
 		"description": "Autofill dropdown row shown when the vault is locked."
 	},
+	"fillFromDesktop": {
+		"message": "데스크탑에서 자동 완성",
+		"description": "Autofill action on the locked row and field icon. Opens the desktop app to choose a login."
+	},
 	"vaultLockedUnlockHint": {
 		"message": "클릭하여 창에서 잠금 해제",
 		"description": "Sub-text under 'Vault locked' in the autofill dropdown."

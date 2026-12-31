@@ -6,6 +6,8 @@ import { useVaultActions } from "../../../hooks/useVault";
 import { useVaultRegistry } from "../../../hooks/useVaultRegistry";
 import { errorMessage } from "../../../util/error-message";
 import { BrambleGlyph } from "../../components/BrambleGlyph";
+import { CommonPassword, DesktopActions, useDesktopSession } from "../../components/CommonPassword";
+import { DesktopVaults } from "../../components/DesktopVaults";
 import { Button } from "../../components/ui/button";
 import { KeyHint, KeyHints } from "../../components/ui/kbd";
 import { Modal } from "../../components/ui/modal";
@@ -16,9 +18,11 @@ import { VaultChoiceList } from "../../components/VaultChoiceList";
 export function VaultPicker() {
 	const { vaults } = useVaultRegistry();
 	const { showVault } = useVaultActions();
-	const { shell } = usePlatform();
+	const { shell, desktopLink, localUnlock } = usePlatform();
 	// Choosing a vault to delete rather than to open (#261).
 	const [deleting, setDeleting] = useState(false);
+	const session = useDesktopSession(!deleting);
+	const [browserOnly, setBrowserOnly] = useState(false);
 	const [doomed, setDoomed] = useState<{ id: string; label: string } | null>(null);
 	const count = vaults.length;
 	// Where there is a keyboard: the arrows go down the rows, Return opens the one reached.
@@ -42,6 +46,13 @@ export function VaultPicker() {
 		return () => window.removeEventListener("keydown", onKey);
 	}, [doomed]);
 
+	if (!browserOnly && !deleting && session.grant)
+		return (
+			<div className="h-screen">
+				<DesktopVaults key={session.grant} session={session} onLocal={() => setBrowserOnly(true)} />
+			</div>
+		);
+
 	return (
 		<div className="relative h-screen flex flex-col bg-background">
 			<div className="flex-1 min-h-0 overflow-y-auto">
@@ -52,15 +63,27 @@ export function VaultPicker() {
 							<h1 className="font-heading text-2xl leading-tight">
 								{deleting ? (
 									<Trans>Choose a vault to delete</Trans>
+								) : session.state === "open" ? (
+									<Trans>Autofill</Trans>
 								) : (
 									<Trans>Choose a vault to unlock</Trans>
 								)}
 							</h1>
 							<p className="mt-1 text-sm text-muted-foreground">
-								<Trans>Each has its own master password.</Trans>
+								{session.state === "open" ? (
+									<Trans>Unlocked on this computer</Trans>
+								) : (
+									<Trans>Each has its own master password.</Trans>
+								)}
 							</p>
 						</div>
 
+						{!deleting && desktopLink?.pickLogin && <DesktopActions session={session} />}
+						{!deleting && localUnlock && (
+							<div className="mb-3 empty:hidden">
+								<CommonPassword onOpen={showVault} />
+							</div>
+						)}
 						<div ref={rows}>
 							<VaultChoiceList
 								deleting={deleting}

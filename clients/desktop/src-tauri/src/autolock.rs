@@ -419,6 +419,23 @@ fn run(app: &AppHandle, left: Option<Why>) {
     }
 }
 
+#[cfg(test)]
+pub fn simulate_screen_lock() {
+    let saved = PREFS.lock().unwrap().replace(LockPrefs::default());
+    close_due(Some(Why::ScreenLocked), |_, _| {});
+    *PREFS.lock().unwrap() = saved;
+}
+
+#[cfg(test)]
+pub fn simulate_idle() {
+    let saved = PREFS.lock().unwrap().replace(LockPrefs::default());
+    for id in held() {
+        clocks().used.insert(id, 1);
+    }
+    close_due(None, |_, _| {});
+    *PREFS.lock().unwrap() = saved;
+}
+
 /// Close what is due. True if that closed the last vault open.
 fn close_due(left: Option<Why>, tell: impl Fn(Option<&str>, Why)) -> bool {
     let was_open = !open_vaults::none();
@@ -427,13 +444,18 @@ fn close_due(left: Option<Why>, tell: impl Fn(Option<&str>, Why)) -> bool {
         biometric::forget_all();
     }
     biometric::expire();
+    let settings = prefs();
+    // Invalidate pending unlocks before checking which keys are loaded.
+    let group_lock = left.filter(|why| {
+        (*why == Why::OtherUser || settings.screen_lock) && crate::local_unlock::session_left()
+    });
     let held = held();
     let due = {
         let mut clocks = clocks();
         clocks.used.retain(|holder, _| held.contains(holder));
-        check(&held, &clocks.used, &prefs(), now_ms(), left)
+        check(&held, &clocks.used, &settings, now_ms(), left)
     };
-    if let Some(why) = due.lock_all {
+    if let Some(why) = due.lock_all.or(group_lock) {
         open_vaults::close_all();
         tell(None, why);
     }
@@ -441,6 +463,12 @@ fn close_due(left: Option<Why>, tell: impl Fn(Option<&str>, Why)) -> bool {
         opened(holder.as_deref());
     }
     for holder in due.close {
+        if holder
+            .as_deref()
+            .is_some_and(crate::local_unlock::keep_open)
+        {
+            continue;
+        }
         open_vaults::close(holder.as_deref(), true);
         if holder.is_some() {
             tell(holder.as_deref(), Why::Idle);

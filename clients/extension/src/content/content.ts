@@ -484,6 +484,19 @@ function handleRelayedKey(e: KeyboardEvent): boolean {
 	return false;
 }
 
+function offersDesktopPick(field: HTMLInputElement): boolean {
+	return (
+		cachedResult?.locked === true &&
+		cachedResult.desktopPick === true &&
+		cachedHref === location.href &&
+		window === window.top &&
+		location.protocol === "https:" &&
+		fieldKind(getPageFields(), field) === "login" &&
+		!maySuggestPassword(field, LOCKED_HAS_LOGINS) &&
+		!isCreationField(field)
+	);
+}
+
 function showLockedFor(field: HTMLInputElement): void {
 	const where = placement(field);
 	if (where === "none") {
@@ -494,7 +507,7 @@ function showLockedFor(field: HTMLInputElement): void {
 	if (where === "local") {
 		dropRelayed();
 		affordance.setExpanded(field);
-		picker.showLocked(field, 76, scheme);
+		picker.showLocked(field, 76, scheme, offersDesktopPick(field));
 		return;
 	}
 	picker.remove();
@@ -1434,7 +1447,7 @@ async function fillFromShortcut(): Promise<void> {
 }
 
 /** What the in-field mark would offer here: the one-time hint and the number of entries behind it. */
-type FieldOffer = { hint: string; count: number };
+type FieldOffer = { hint: string; count: number; desktopPick?: boolean };
 
 /**
  * The same conditions the panel uses, reduced to "is there anything behind this field?".
@@ -1472,7 +1485,10 @@ function offerFor(field: HTMLInputElement): FieldOffer | null {
 	if (suggestion) return { hint: t("hintGeneratedPassword"), count: 0 };
 	const alias = !locked && cachedResult.aliasReady === true && shouldSuggestAlias(field);
 	if (isCreationField(field) && !alias) return null;
-	if (locked) return { hint: t("hintLocked"), count: 0 };
+	if (locked) {
+		const desktopPick = offersDesktopPick(field);
+		return { hint: t(desktopPick ? "fillFromDesktop" : "hintLocked"), count: 0, desktopPick };
+	}
 	const visible = visibleLoginsForField(field, cachedResult.logins);
 	if (visible.length > 0) return { hint: t("hintLogins"), count: visible.length };
 	return alias ? { hint: t("hintAlias"), count: 0 } : null;
@@ -1506,8 +1522,7 @@ function updateMarkFor(field: HTMLInputElement): void {
 	if (!marksDrawn() || isFilling() || !isKnownCandidate(field)) return;
 	const model = getPageFields();
 	const offer = takesMark(model, field) ? offerFor(field) : null;
-	if (offer)
-		affordance.show(field, { count: offer.count, login: fieldKind(model, field) === "login" });
+	if (offer) affordance.show(field, { ...offer, login: fieldKind(model, field) === "login" });
 	else affordance.hide(field);
 }
 
@@ -1565,10 +1580,10 @@ function refreshMarks(): void {
 	// may: a pick chip from the fill shortcut is still running when the next answer lands.
 	if (!marksDrawn() || isFilling() || !cachedResult) return;
 	const model = getPageFields();
-	const next: { field: HTMLInputElement; count: number; login: boolean }[] = [];
+	const next: (FieldOffer & { field: HTMLInputElement; login: boolean })[] = [];
 	for (const field of markCandidates()) {
 		const offer = offerFor(field);
-		if (offer) next.push({ field, count: offer.count, login: fieldKind(model, field) === "login" });
+		if (offer) next.push({ field, ...offer, login: fieldKind(model, field) === "login" });
 	}
 	affordance.sync(next);
 }
@@ -2049,12 +2064,28 @@ picker.onPick((entryId, otpOnly) => {
 	if (switchToSwallowedField()) return;
 	pickRow(field, entryId, otpOnly);
 });
-picker.onUnlockRequest((field) => {
-	cancelOperations();
+async function openLockedField(field: HTMLInputElement | null): Promise<void> {
+	if (autofillDisabled) return;
+	if (
+		field &&
+		offersDesktopPick(field) &&
+		currentTargetKind(field) === "login" &&
+		!isOnAccountCreationForm(field)
+	) {
+		const generation = queryGeneration;
+		const href = location.href;
+		const reply = await safeRequest<{ ok: boolean }>({ type: "AUTOFILL_DESKTOP_PICK" });
+		if (reply?.ok || generation !== queryGeneration || href !== location.href || !field.isConnected)
+			return;
+	}
 	// The click dismissed the picker; remember the field so the unlock broadcast can re-surface here.
 	pendingUnlockField = field;
 	// `reason` marks this pop-out as a step in the fill flow, so it closes itself on unlock.
 	safeSendMessage({ type: "POPOUT_OPEN", payload: { reason: "unlock" } });
+}
+picker.onUnlockRequest((field) => {
+	cancelOperations();
+	void openLockedField(field);
 });
 picker.onDismiss(() => {
 	cancelOperations();
@@ -2154,14 +2185,11 @@ picker.onRegenerate(() => {
 // picker (or the command), so a page covering the mark can only make it hard to press.
 function openMenuFor(field: HTMLInputElement): void {
 	cancelOperations();
-	// Locked, the mark is the fastest way in: open the unlock pop-out directly instead of drawing a
-	// "Vault locked" row the user then has to click. The field is remembered so the list can
-	// re-surface here once the vault opens.
+	// The mark takes the same action as the locked row without asking for another click.
 	if (cachedResult?.locked) {
-		pendingUnlockField = field;
 		removePicker();
 		affordance.dismissPick();
-		safeSendMessage({ type: "POPOUT_OPEN", payload: { reason: "unlock" } });
+		void openLockedField(field);
 		return;
 	}
 	if (pickerIsOpen() && anchorField() === field) {
@@ -2306,6 +2334,10 @@ try {
 		}
 
 		if (message?.type === "DESKTOP_FILL") {
+			if (message.url !== undefined && message.url !== location.href) {
+				sendResponse({ ok: false });
+				return false;
+			}
 			// A credential the desktop app is filling on this browser's behalf. It does NOT go through
 			// AUTOFILL_SELECT: that reads this browser's own index, which is empty while locked, and
 			// not having to unlock twice is the entire reason the link exists. The app authorized this
@@ -2479,6 +2511,17 @@ function bootstrap(): void {
 			silenceAutoOpen = false;
 			if (claimLaunch()) return;
 			showFor(target);
+			// A restored tab can load before the link reconnects. Refresh a cached locked
+			// answer on login focus, without initiating a fill or opening a native connection.
+			if (
+				cachedResult?.locked &&
+				!cachedResult.desktopPick &&
+				cachedHref === location.href &&
+				window === window.top &&
+				location.protocol === "https:" &&
+				fieldKind(getPageFields(), target) === "login"
+			)
+				queryAutofill();
 		},
 		true,
 	);
@@ -2715,6 +2758,10 @@ function bootstrap(): void {
 		missedWhileHidden = false;
 		invalidatePageFields();
 		queryAutofill();
+	});
+	window.addEventListener("focus", () => {
+		// The user may just have unlocked or locked the desktop app.
+		if (cachedResult?.locked && window === window.top) queryAutofill();
 	});
 	window.addEventListener("blur", () => {
 		// Moving focus into the authenticated picker iframe keeps the top document focused.

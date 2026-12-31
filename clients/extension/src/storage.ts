@@ -21,7 +21,7 @@ const VAULT_BLOB_BACKUP_KEY = "vault-blob-backup-b64";
 // Every vault is addressed by id: its blob lives at `<base>:<id>` and its snapshot at `<backup>:<id>`.
 // (A pre-namespacing vault's blob sat at the un-suffixed `<base>`; the one-time migration copies it
 // to `<base>:<id>`. See runMigration.)
-function blobKeyFor(id: string): string {
+export function blobKeyFor(id: string): string {
 	return `${VAULT_BLOB_KEY}:${id}`;
 }
 function backupKeyFor(id: string): string {

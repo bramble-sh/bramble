@@ -200,7 +200,12 @@ pub fn snapshot(vault: &str) -> Vec<IndexEntry> {
     if !open_vaults::is_open(vault) {
         return Vec::new();
     }
-    INDEX.lock().unwrap().get(vault).cloned().unwrap_or_default()
+    INDEX
+        .lock()
+        .unwrap()
+        .get(vault)
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// Whether an open vault holds an entry with this id.
@@ -293,9 +298,41 @@ fn copy_for_a_while(app: &AppHandle, text: &str) -> Result<(), String> {
 /// match leads, since the first row is the one Return acts on. Alike, they go as
 /// `autolock::open_by_use` lists them.
 #[tauri::command]
-pub fn spotlight_search(app: AppHandle, query: String, limit: u32) -> SearchResults {
+pub fn spotlight_search(
+    app: AppHandle,
+    query: String,
+    limit: u32,
+    pick: Option<String>,
+) -> SearchResults {
     let open = autolock::open_by_use();
-    let mut results = search(&open, &query, limit);
+    let mut results = if let Some(token) = pick {
+        let Ok(root) = storage::data_dir(&app) else {
+            return SearchResults::default();
+        };
+        let mut found = SearchResults::default();
+        for vault in &open {
+            let Some(host) = crate::socket::pick_host(&root, &token, vault) else {
+                continue;
+            };
+            let needle = query.trim().to_ascii_lowercase();
+            found.matches.extend(
+                snapshot(vault)
+                    .iter()
+                    .filter(|e| {
+                        e.kind == "login" && !e.hostnames.is_empty() && entry_allows_host(e, &host)
+                    })
+                    .filter(|e| {
+                        e.name.to_ascii_lowercase().contains(&needle)
+                            || e.username.to_ascii_lowercase().contains(&needle)
+                    })
+                    .map(|e| spotlight_match(vault, e)),
+            );
+        }
+        found.matches.truncate(limit.min(100) as usize);
+        found
+    } else {
+        search(&open, &query, limit)
+    };
     if open.len() > 1 {
         let registry = storage::data_dir(&app)
             .and_then(|root| storage::ops::get_meta(&root, VAULT_REGISTRY_KEY))
@@ -466,7 +503,12 @@ pub fn secret_for(vault: &str, id: &str) -> Option<IndexEntry> {
 
 #[tauri::command]
 pub fn link_set_index(vault_id: String, entries: Vec<IndexEntry>) {
-    set(&vault_id, entries);
+    if crate::open_vaults::is_open(&vault_id) {
+        set(&vault_id, entries);
+        if !crate::open_vaults::is_open(&vault_id) {
+            clear(&vault_id);
+        }
+    }
 }
 
 #[tauri::command]
@@ -629,14 +671,16 @@ mod tests {
     #[test]
     fn search_is_bounded_and_empty_for_an_empty_query() {
         let _g = crate::pairing::test_lock();
-        holds((0..50)
-            .map(|i| IndexEntry {
-                id: i.to_string(),
-                kind: "login".into(),
-                name: format!("site {i}"),
-                ..Default::default()
-            })
-            .collect());
+        holds(
+            (0..50)
+                .map(|i| IndexEntry {
+                    id: i.to_string(),
+                    kind: "login".into(),
+                    name: format!("site {i}"),
+                    ..Default::default()
+                })
+                .collect(),
+        );
 
         assert_eq!(search(&open(), "site", 8).matches.len(), 8);
         // An empty field lists nothing rather than everything: the panel opens empty, and

@@ -16,7 +16,8 @@
 // The crypto lives in the offscreen document, because MV3's service worker has no WASM host.
 // This module owns the port and the persistence and relays handshake messages across.
 
-import type { DesktopVaultSummary } from "@core/adapters/desktop-link";
+import type { DesktopPickSession, DesktopVaultSummary } from "@core/adapters/desktop-link";
+import { flagValue, subscribeFlags } from "@core/dev-flags";
 import { linkNonceCommit, linkSas, linkSasMaterial } from "@core/sync/link-sas";
 import type { PairingSas } from "@core/sync/pairing-sas";
 import { syncKeyFor } from "@core/sync/sync-keys";
@@ -26,7 +27,7 @@ import { extensionDeviceLabel } from "../browser-name";
 import { api, disconnectReason } from "../platform-api";
 import { isExtensionSender } from "../sender";
 import { LAST_OPENED_VAULT_KEY } from "../session-keys";
-import { extensionStorage } from "../storage";
+import { blobKeyFor, extensionStorage } from "../storage";
 import { sendToOffscreen } from "./offscreen-client";
 import { extensionOnly, on } from "./router";
 import { getActiveVaultId } from "./vek-store";
@@ -115,6 +116,9 @@ async function loadLink(key: string): Promise<LinkState | null> {
 /** Forget a stored link, and what was learned through it. */
 async function removeLink(key: string): Promise<void> {
 	const link = await loadLink(key);
+	// A browser session may include this vault even when another vault holds the pipe.
+	if (link && held?.selection && [...held.selection].some((id) => linkKeyFor(id) === key))
+		await dropHeld();
 	await api.storage.local.remove(key);
 	if (link) await api.storage.local.remove(appSyncKeyFor(link));
 }
@@ -464,8 +468,9 @@ export async function cancelDesktopLink(id: string): Promise<void> {
 	pending.session.close();
 }
 
-/** A native host that is not installed, in Chrome's words and in Firefox's. */
-const HOST_MISSING = /not found|no such native application/i;
+/** Failures before the browser can start the host, in Chrome's words and in Firefox's. */
+const HOST_UNAVAILABLE =
+	/not found|no such native application|failed to start native messaging host|native messaging host is forbidden/i;
 
 /**
  * How long the app's first answer may take. It answers at once when it runs, and the proxy says
@@ -504,7 +509,7 @@ export async function startDesktopLink(via?: string): Promise<{ id: string; sas:
 	};
 	try {
 		session.send({ kind: "link", v: PROTOCOL_VERSION, label: await extensionDeviceLabel() });
-		let reply: { ok?: boolean; message?: string } | undefined;
+		let reply: { ok?: boolean; message?: string; error?: string } | undefined;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const silent = new Promise<never>((_, reject) => {
 			timer = setTimeout(() => reject(new Error(NO_ANSWER)), LINK_ANSWER_MS);
@@ -516,10 +521,15 @@ export async function startDesktopLink(via?: string): Promise<{ id: string; sas:
 			// installed at all is a different failure, and says so, as does the window closing.
 			const known =
 				e instanceof Error &&
-				(e.message === NO_ANSWER || e.message === WINDOW_CLOSED || HOST_MISSING.test(e.message));
+				(e.message === NO_ANSWER ||
+					e.message === WINDOW_CLOSED ||
+					HOST_UNAVAILABLE.test(e.message));
 			throw known ? e : new Error(UPDATE_APP);
 		} finally {
 			clearTimeout(timer);
+		}
+		if (!reply?.ok && reply?.error === "unavailable") {
+			throw new Error("Open the desktop app on this computer, then try again.");
 		}
 		if (!reply?.ok || !reply.message) {
 			throw new Error("Open Connect a browser in the desktop app, then try again.");
@@ -821,6 +831,9 @@ export async function connectToDesktop(): Promise<boolean> {
  * it instead of spawning their own.
  */
 interface HeldLink {
+	/** Local vault IDs used by the current browser session or a pending selection. */
+	selection?: Set<string>;
+	locking?: Promise<boolean>;
 	session: LinkTransport;
 	/** The vault whose link this speaks; null for a link in progress. */
 	vaultId: string | null;
@@ -874,6 +887,9 @@ let linkWanted = false;
 
 /** One credential the app is asking this browser to fill. Not stored anywhere. */
 export interface DesktopFill {
+	target?: { tabId: number; url: string };
+	/** Recheck a one-shot pick after finding its tab, just before sending the fill. */
+	isCurrent?: () => boolean;
 	username: string;
 	password: string;
 	/** The one-time code as of the fill, which is what the app sends. */
@@ -892,6 +908,7 @@ let onFillRequest: ((fill: DesktopFill) => void) | null = null;
 /** A fill as the app frames it. Its `code` is the one-time code; an older app's `totp` is the
  *  authenticator key. */
 interface WireFill {
+	pick?: string;
 	username?: string;
 	password?: string;
 	code?: string | null;
@@ -919,10 +936,29 @@ export function heldVault(): string | null | undefined {
 	return held && !held.session.dead ? held.vaultId : undefined;
 }
 
-export async function reportActiveTab(hostname: string): Promise<void> {
+export async function reportActiveTab(
+	hostname: string,
+	navigation?: { tabId?: number; url?: string; loading?: boolean },
+): Promise<void> {
 	const link = held;
 	if (!link || link.session.dead) return;
+	// A reload can keep both the tab ID and the URL, even during the last permission check.
+	if (navigation?.loading) pageGeneration++;
 	try {
+		const pick = pendingPick;
+		if (
+			pick &&
+			navigation &&
+			(navigation.loading ||
+				navigation.tabId !== pick.target.tabId ||
+				navigation.url !== pick.target.url)
+		) {
+			invalidatePick();
+			if (pick.link === link) {
+				await sealAndSend(link, { op: "activeTab", hostname, cancelPick: pick.token });
+				return;
+			}
+		}
 		await sealAndSend(link, { op: "activeTab", hostname });
 	} catch {
 		// A dead pipe is not worth reporting: the next keepalive rebuilds it.
@@ -1078,6 +1114,7 @@ export async function closeSyncLink(): Promise<void> {
 	const link = held;
 	held = null;
 	if (!link) return;
+	invalidatePick();
 	await offscreen("LINK_CLOSE", { sessionId: link.sessionId }).catch(() => {});
 	link.session.close();
 }
@@ -1215,7 +1252,10 @@ async function connectHeld(via?: string): Promise<HeldLink | null> {
 	session.onDead(() => {
 		// Only if it is still the current link: a rebuild may already have replaced it.
 		const wasHeld = held === link;
-		if (wasHeld) held = null;
+		if (wasHeld) {
+			held = null;
+			invalidatePick();
+		}
 		// Closed with the page that lent it: ask another, or wait for the next worker.
 		if (wasHeld && session instanceof ProxiedSession) void ensureHeld().catch(() => {});
 	});
@@ -1283,7 +1323,28 @@ async function routeInbound(link: HeldLink, sealed: string): Promise<void> {
 		return;
 	}
 	if (parsed.fill && typeof parsed.fill.password === "string") {
+		let request: typeof pendingPick;
+		if (parsed.fill.pick !== undefined) {
+			request = pendingPick;
+			if (
+				!request ||
+				request.link !== link ||
+				request.token !== parsed.fill.pick ||
+				!request.isCurrent()
+			)
+				return;
+			pendingPick = undefined;
+			// The user may have turned off autofill or locked the browser during the pick.
+			if (request.allowed) {
+				try {
+					if (!(await request.allowed()) || !request.isCurrent()) return;
+				} catch {
+					return;
+				}
+			}
+		}
 		onFillRequest?.({
+			...(request ? { target: request.target, isCurrent: request.isCurrent } : {}),
 			username: parsed.fill.username ?? "",
 			password: parsed.fill.password,
 			totpCode: typeof parsed.fill.code === "string" ? parsed.fill.code : null,
@@ -1370,6 +1431,7 @@ async function dropHeld(): Promise<void> {
 	const link = held;
 	held = null;
 	if (!link) return;
+	invalidatePick();
 	await offscreen("LINK_CLOSE", { sessionId: link.sessionId }).catch(() => {});
 	link.session.close();
 }
@@ -1574,6 +1636,335 @@ on(
 on(
 	"DESKTOP_LINK_STATUS",
 	extensionOnly(async () => ({ ok: true, data: await desktopLinkStatus() })),
+);
+
+// One explicit request, bound to this connection, tab and URL. The desktop sees
+// only the hostname and an opaque token. The page never sees a list of vaults.
+type PickTarget = NonNullable<DesktopFill["target"]>;
+type PickAllowed = () => boolean | Promise<boolean>;
+interface PendingPick {
+	link: HeldLink;
+	token: string;
+	target: PickTarget;
+	isCurrent: () => boolean;
+	allowed?: PickAllowed;
+}
+let pendingPick: PendingPick | undefined;
+let pickGeneration = 0;
+let pageGeneration = 0;
+
+function invalidatePick(): void {
+	pickGeneration++;
+	pendingPick = undefined;
+}
+
+/** End desktop access on every browser lock, even with no local vault open. */
+export function lockDesktopSession(): Promise<boolean> {
+	invalidatePick();
+	const link = held;
+	if (!link) return Promise.resolve(true);
+	if (link.locking) return link.locking;
+	if (!link.selection) return Promise.resolve(true);
+	link.selection = undefined;
+	link.locking = askOverHeld(link, { op: "lockGroup" })
+		.then(
+			(reply) => reply?.ok === true,
+			() => false,
+		)
+		.then(async (locked) => {
+			if (!locked && held === link) await dropHeld();
+			link.locking = undefined;
+			return locked;
+		});
+	return link.locking;
+}
+
+// A secondary vault can disappear without changing the active vault or its pipe.
+api.storage.onChanged?.addListener((changes, area) => {
+	if (area !== "local" || !held?.selection) return;
+	const registry = changes[VAULT_REGISTRY_KEY];
+	const vaults = registry && parseRegistry(registry.newValue).vaults;
+	for (const id of held.selection) {
+		const group = changes[syncKeyFor("sync.group", id)];
+		const pairing = changes[linkKeyFor(id)];
+		const blob = changes[blobKeyFor(id)];
+		if (
+			(vaults && !vaults.some((v) => v.id === id && !v.hidden)) ||
+			(group &&
+				(!group.newValue?.groupKey || group.oldValue?.groupKey !== group.newValue.groupKey)) ||
+			(pairing &&
+				(!pairing.newValue?.publicKey ||
+					pairing.oldValue?.publicKey !== pairing.newValue.publicKey ||
+					pairing.oldValue?.appPublicKey !== pairing.newValue.appPublicKey)) ||
+			(blob && !blob.newValue)
+		) {
+			void dropHeld();
+			return;
+		}
+	}
+});
+
+subscribeFlags(() => {
+	if (!flagValue("severalVaults")) {
+		invalidatePick();
+		if (held?.selection) void dropHeld();
+	}
+});
+
+function pickLinkCurrent(link: HeldLink): boolean {
+	const active = getActiveVaultId();
+	return (
+		flagValue("severalVaults") &&
+		held === link &&
+		!link.locking &&
+		!link.session.dead &&
+		!inProgress &&
+		link.vaultId !== null &&
+		(active === null || active === link.vaultId)
+	);
+}
+
+/** Prove each additional vault over its own authenticated pipe. Only the current
+ * connection can redeem the selection. Never accept candidate IDs or keys from a page. */
+async function prepareSelection(link: HeldLink) {
+	if (!link.vaultId || link.legacy || !pickLinkCurrent(link)) return null;
+	// Watch membership before the first read. A lock retires this exact set,
+	// even if the same pipe is already usable again when a read completes.
+	link.selection ??= new Set();
+	const members = link.selection;
+	const current = () => link.selection === members && pickLinkCurrent(link);
+	members.add(link.vaultId);
+	const primary = await loadLink(linkKeyFor(link.vaultId));
+	if (!primary || !current()) return null;
+	const { vaults } = parseRegistry(await extensionStorage.getMeta(VAULT_REGISTRY_KEY));
+	if (!current()) return null;
+	const candidates = vaults.filter((v) => !v.hidden && v.id !== link.vaultId);
+	const previous = new Set(members);
+	for (const { id } of candidates) members.add(id);
+	const present = async (id: string) => {
+		const group = (await extensionStorage.getMeta(syncKeyFor("sync.group", id))) as {
+			groupKey?: string;
+		} | null;
+		return !!group?.groupKey && (await extensionStorage.hasVaultHandle(id));
+	};
+	if (!vaults.some((v) => v.id === link.vaultId && !v.hidden) || !(await present(link.vaultId)))
+		return null;
+	const selection = crypto.randomUUID();
+	for (const { id: vaultId } of candidates) {
+		if (!current()) return null;
+		const state = await loadLink(linkKeyFor(vaultId));
+		if (
+			!state ||
+			state.appPublicKey !== primary.appPublicKey ||
+			state.publicKey === primary.publicKey ||
+			!(await present(vaultId))
+		) {
+			if (!previous.has(vaultId)) members.delete(vaultId);
+			continue;
+		}
+		if (!current()) return null;
+		// A missing, revoked or unapproved sibling never widens the request.
+		await askOverOwnPipe(
+			{ vaultId, state, legacy: false },
+			{ op: "joinSelection", primary: primary.publicKey, selection },
+		).catch(() => null);
+	}
+	return current() ? selection : null;
+}
+
+/** Approval allows an unlock prompt. Only a separate, live capability skips it. */
+async function pickAccess(
+	manage = false,
+): Promise<{ link: HeldLink; state: DesktopPickSession } | null> {
+	if (!flagValue("severalVaults")) return null;
+	const generation = pickGeneration;
+	const link = await ensureHeld();
+	if (!link || !pickLinkCurrent(link)) return null;
+	const result = await askOverHeld(link, {
+		op: "caps",
+		caps: [
+			"localPick",
+			"vaultScope",
+			"localPickOpen",
+			"localUnlock",
+			"localQuick",
+			...(manage ? ["desktopEntries"] : []),
+		],
+	});
+	if (generation !== pickGeneration || !pickLinkCurrent(link)) return null;
+	const caps = result?.ok === true && Array.isArray(result.caps) ? result.caps : [];
+	if (!caps.includes("localPick") || !caps.includes("vaultScope"))
+		return { link, state: "unavailable" };
+	if (caps.includes("localPickOpen")) {
+		if (
+			manage &&
+			link.selection &&
+			typeof result.entrySession === "string" &&
+			result.entrySession
+		) {
+			return { link, state: `manage:${result.entrySession}` };
+		}
+		if (manage) return { link, state: caps.includes("localApprove") ? "confirm" : "approved" };
+		return { link, state: "open" };
+	}
+	if (!caps.includes("localUnlock")) return { link, state: "approved" };
+	if (caps.includes("localQuick"))
+		return { link, state: caps.includes("localUnlockAll") ? "quickAll" : "quickSelected" };
+	return { link, state: caps.includes("localUnlockAll") ? "unlockAll" : "unlockSelected" };
+}
+
+/** The desktop's fill session never opens a vault in this browser. */
+export async function desktopPickSession(): Promise<DesktopPickSession> {
+	const access = await pickAccess().catch(() => null);
+	return access?.state ?? "unavailable";
+}
+
+async function activePickTarget(): Promise<PickTarget | null> {
+	const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true });
+	if (tab?.id === undefined || !tab.url?.startsWith("https://")) return null;
+	const url = new URL(tab.url);
+	if (url.username || url.password) return null;
+	return { tabId: tab.id, url: tab.url };
+}
+
+async function requestPick(
+	link: HeldLink,
+	target: PickTarget,
+	generation: number,
+	page: number,
+	requireOpen: boolean,
+	allowed?: PickAllowed,
+): Promise<boolean> {
+	if (allowed && !(await allowed())) return false;
+	const selection = await prepareSelection(link);
+	if (!selection) return false;
+	const active = await activePickTarget();
+	if (
+		active?.tabId !== target.tabId ||
+		active.url !== target.url ||
+		page !== pageGeneration ||
+		generation !== pickGeneration ||
+		!pickLinkCurrent(link)
+	)
+		return false;
+	const hostname = new URL(active.url).hostname;
+	const token = crypto.randomUUID();
+	const expires = performance.now() + 60000;
+	const isCurrent = () =>
+		generation === pickGeneration &&
+		page === pageGeneration &&
+		performance.now() < expires &&
+		pickLinkCurrent(link);
+	pendingPick = { link, token, isCurrent, target, allowed };
+	let accepted = false;
+	try {
+		const result = await askOverHeld(link, {
+			op: "pickLogin",
+			selection,
+			hostname,
+			token,
+			...(requireOpen ? { requireOpen: true } : {}),
+		});
+		accepted = result?.ok === true && isCurrent();
+		return accepted;
+	} finally {
+		if (!accepted && pendingPick?.token === token) pendingPick = undefined;
+	}
+}
+
+/** A page action or keyboard shortcut may open Quick Access, never a desktop password prompt. */
+export async function pickFromOpenDesktop(
+	tabId: number,
+	url: string,
+	allowed?: PickAllowed,
+): Promise<boolean> {
+	if (!url.startsWith("https://")) return false;
+	const generation = pickGeneration;
+	const page = pageGeneration;
+	try {
+		const access = await pickAccess();
+		if (access?.state !== "open") return false;
+		return await requestPick(access.link, { tabId, url }, generation, page, true, allowed);
+	} catch {
+		return false;
+	}
+}
+
+// A content script or an embedded picker must never be able to request entry data.
+on(
+	"DESKTOP_LINK_ENTRIES",
+	extensionOnly(async ({ session, action }, sender) => {
+		const refused = { ok: false, error: "unavailable" };
+		if (
+			sender.url?.split(/[?#]/)[0] !== api.runtime.getURL("popup.html") ||
+			typeof session !== "string" ||
+			!session.startsWith("manage:") ||
+			!action ||
+			!["list", "read", "add", "edit"].includes(action.kind)
+		)
+			return refused;
+		const generation = pickGeneration;
+		const access = await pickAccess(true);
+		if (!access || access.state !== session || generation !== pickGeneration) return refused;
+		const request = { op: "desktopEntries", session: session.slice(7), action };
+		if (new TextEncoder().encode(JSON.stringify(request)).length > 560000)
+			return { ok: true, data: { kind: "tooLarge" } };
+		const reply = await askOverHeld(access.link, request);
+		if (!pickLinkCurrent(access.link) || generation !== pickGeneration) return refused;
+		if (reply?.error === "tooLarge") return { ok: true, data: { kind: "tooLarge" } };
+		if (!reply?.ok || !reply.result) return refused;
+		const current = await pickAccess(true);
+		if (current?.link !== access.link || current.state !== session || generation !== pickGeneration)
+			return refused;
+		return { ok: true, data: reply.result };
+	}),
+);
+
+on(
+	"DESKTOP_LINK_UNLOCK_GROUP",
+	extensionOnly(async () => {
+		if (!flagValue("severalVaults")) return { ok: false, error: "disabled" };
+		invalidatePick();
+		const generation = pickGeneration;
+		const access = await pickAccess(true);
+		if (
+			!access ||
+			!["unlockAll", "unlockSelected", "quickAll", "quickSelected", "confirm"].includes(
+				access.state,
+			)
+		)
+			return { ok: false, error: "unavailable" };
+		const selection = await prepareSelection(access.link);
+		if (!selection || generation !== pickGeneration) return { ok: false, error: "unavailable" };
+		const result = await askOverHeld(access.link, { op: "unlockGroup", selection });
+		return result?.ok === true && generation === pickGeneration && pickLinkCurrent(access.link)
+			? { ok: true, data: true }
+			: { ok: false, error: "unavailable" };
+	}),
+);
+
+on(
+	"DESKTOP_LINK_PICK",
+	extensionOnly(async ({ lock, check, session }) => {
+		if (session === true)
+			return { ok: true, data: (await pickAccess(true).catch(() => null))?.state ?? "unavailable" };
+		if (!flagValue("severalVaults")) return { ok: false, error: "disabled" };
+		if (lock === true && check !== true) {
+			return (await lockDesktopSession())
+				? { ok: true, data: true }
+				: { ok: false, error: "unavailable" };
+		}
+		const generation = pickGeneration;
+		const page = pageGeneration;
+		const target = check === true ? null : await activePickTarget();
+		const access = await pickAccess();
+		if (!access) return { ok: false, error: "unavailable" };
+		if (check === true) return { ok: true, data: access.state !== "unavailable" };
+		if (access.state === "unavailable") return { ok: false, error: "unavailable" };
+		if (!target) return { ok: true, data: false };
+		const accepted = await requestPick(access.link, target, generation, page, false);
+		return accepted ? { ok: true, data: true } : { ok: false, error: "unavailable" };
+	}),
 );
 
 on(

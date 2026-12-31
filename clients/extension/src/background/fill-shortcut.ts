@@ -1,10 +1,13 @@
 /// <reference types="chrome" />
 
 import { api } from "../platform-api";
+import { pickFromOpenDesktop } from "./desktop-link";
 import { openUnlockView } from "./popout";
+import { whenReady } from "./router";
 import {
 	type AutofillSessionOwner,
 	autofillSessionIsCurrent,
+	autofillSessionIsStable,
 	autofillSessionOwner,
 	autofillSessionOwnerIsCurrent,
 	autofillSessionSnapshot,
@@ -55,11 +58,23 @@ export function shortcutLogin(tabId: number | undefined): EntryRef | null {
 }
 
 async function fillFromShortcut(tab: chrome.tabs.Tab | undefined): Promise<void> {
-	const tabId = tab?.id ?? (await api.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id;
-	if (tabId === undefined) return;
+	const origin =
+		tab?.id === undefined
+			? (await api.tabs.query({ active: true, lastFocusedWindow: true }))[0]
+			: tab;
+	if (origin?.id === undefined) return;
+	const tabId = origin.id;
+	// A command can wake a worker before it has restored the browser's own sessions.
+	await whenReady();
 	const session = autofillSessionSnapshot();
 	if (!autofillSessionIsCurrent(session)) {
-		await openUnlockView();
+		if (
+			origin.url &&
+			autofillSessionIsStable(session) &&
+			(await pickFromOpenDesktop(tabId, origin.url, () => autofillSessionIsStable(session)))
+		)
+			return;
+		await openUnlockView(undefined, "fill");
 		return;
 	}
 	grants.set(tabId, { session, expiresAt: Date.now() + FILL_SHORTCUT_TTL_MS });

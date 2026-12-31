@@ -147,6 +147,10 @@
 		"message": "الخزنة مقفلة",
 		"description": "Autofill dropdown row shown when the vault is locked."
 	},
+	"fillFromDesktop": {
+		"message": "تعبئة من تطبيق سطح المكتب",
+		"description": "Autofill action on the locked row and field icon. Opens the desktop app to choose a login."
+	},
 	"vaultLockedUnlockHint": {
 		"message": "انقر للفتح في نافذة",
 		"description": "Sub-text under 'Vault locked' in the autofill dropdown."

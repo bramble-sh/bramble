@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { CommonPassword } from "../../../components/CommonPassword";
 import { useWebauthnUnlock } from "../../../hooks/useWebauthnUnlock";
 import { BiometricSection } from "./BiometricSection";
 import { BrowserUnlockKeysSection } from "./BrowserUnlockKeysSection";
@@ -22,6 +23,7 @@ export function SecuritySection() {
 				    and mobile apps for security keys, beside their own biometric unlock. */}
 				{canWebauthnUnlock && <TapToUnlockSection />}
 				<BiometricSection />
+				<CommonPassword />
 				<BrowserUnlockKeysSection />
 			</Section>
 			<Section title={t`Emergency code`}>

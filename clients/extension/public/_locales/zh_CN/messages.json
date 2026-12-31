@@ -147,6 +147,10 @@
 		"message": "保险库已锁定",
 		"description": "Autofill dropdown row shown when the vault is locked."
 	},
+	"fillFromDesktop": {
+		"message": "从桌面应用自动填充",
+		"description": "Autofill action on the locked row and field icon. Opens the desktop app to choose a login."
+	},
 	"vaultLockedUnlockHint": {
 		"message": "点击在窗口中解锁",
 		"description": "Sub-text under 'Vault locked' in the autofill dropdown."

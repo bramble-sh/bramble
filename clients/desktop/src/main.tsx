@@ -17,8 +17,10 @@ import { desktopBackupSlotKeys } from "./adapters/backup-slot-keys";
 import { desktopBiometric } from "./adapters/biometric";
 import { desktopClipboard } from "./adapters/clipboard";
 import { desktopCrypto } from "./adapters/crypto";
+import { serveDesktopEntries } from "./adapters/desktop-entries";
 import { desktopFiles, sweepOpenedCopies } from "./adapters/files";
 import { desktopHttp } from "./adapters/http";
+import { localUnlock, watchLocalUnlock } from "./adapters/local-unlock";
 import { desktopPairing } from "./adapters/pairing";
 import { installSecurityKeys } from "./adapters/security-key";
 import { desktopShell, registerOpenSetup, resolveAppVersion } from "./adapters/shell";
@@ -47,8 +49,11 @@ if (import.meta.env.DEV && import.meta.env.VITE_E2E_BRIDGE === "1") void import(
 sweepOpenedCopies();
 openLinksInBrowser();
 startKeepingOneOpen();
+// The native status check decides whether this build has device protection.
+watchLocalUnlock();
 // Before anything can write: the command-line app may share these vault files. See ./shared-writes.
 shareVaultWrites();
+void serveDesktopEntries();
 
 const platform: Platform = {
 	target: "desktop",
@@ -62,8 +67,8 @@ const platform: Platform = {
 	backupCreds: desktopBackupCreds,
 	http: desktopHttp,
 	files: desktopFiles,
-	// Touch ID now, Windows Hello next; Linux reports unavailable. docs/desktop-biometric-unlock.md.
 	biometric: desktopBiometric,
+	localUnlock,
 	slotMarks: desktopSlotMarks,
 	backupSlotKeys: desktopBackupSlotKeys,
 	// exchange: iOS only.

@@ -1584,6 +1584,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 					return;
 				}
 
+				// On the picker, an unscoped handle check means "any vault exists".
+				// Reading without a selection would load the default vault instead.
+				if (vaults.length > 1 && !activeId) {
+					closeOpenVault();
+					return;
+				}
+
 				await refreshSlotMetadata();
 
 				const locked = await crypto.isLocked();

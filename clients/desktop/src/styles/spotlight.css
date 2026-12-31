@@ -1,10 +1,9 @@
 /*
  * The quick-access panel. Loaded after @core styles so these win.
  *
- * The window is transparent so the native blur behind the webview shows through, which means
- * the page itself must paint nothing: any background colour here would sit on top of the
- * NSVisualEffectView and hide the effect entirely. The rounded corners come from the blur
- * view's own corner radius (see spotlight.rs), not from CSS, for the same reason.
+ * The window stays transparent all the way to the desktop. On Linux only the rounded
+ * panel paints a background, leaving the corners clear. On macOS and Windows the native
+ * backdrop provides the surface (see spotlight.rs).
  */
 
 /*

@@ -21,7 +21,7 @@ function symbolsIn(text: string): string {
 
 /** Settings > Sync > Browsers > Connect a browser, past the master-password gate, to the open
  * link window. */
-export async function desktopConnect(): Promise<void> {
+export async function desktopConnect(password = DESKTOP_PW): Promise<void> {
 	await desk(`
 		await front();
 		if (!find(/^Connect a browser$/)) {
@@ -31,7 +31,7 @@ export async function desktopConnect(): Promise<void> {
 		}
 		await click(/^Connect a browser$/);
 		await waitFor(() => find(/Confirm it.s you/, "h2"));
-		await fillPasswords(${JSON.stringify(DESKTOP_PW)});
+		await fillPasswords(${JSON.stringify(password)});
 		await click(/^Continue$/);
 		await waitFor(() => /Press Link in your browser/.test(text()));
 	`);
@@ -166,14 +166,14 @@ export async function desktopOpenVault(title: string): Promise<void> {
 }
 
 /** Another vault, from the header's menu: the one on screen stays open. The new one opens empty. */
-export async function desktopAddVaultBeside(name: string): Promise<void> {
+export async function desktopAddVaultBeside(name: string, password = DESKTOP_PW): Promise<void> {
 	await desk(`
 		await front();
 		await click(/, switch vault$/);
 		await click(/^Add a vault$/, "[role=menuitem]");
 		await click(/^Create a new vault/);
 		await fillLabel(/^Vault name/, ${JSON.stringify(name)});
-		await fillPasswords(${JSON.stringify(DESKTOP_PW)});
+		await fillPasswords(${JSON.stringify(password)});
 		await click(/^Create vault$/);
 		await click(/I've saved it/);
 		await waitFor(() => find(/^Add New$/));
@@ -296,7 +296,7 @@ export async function browserOpenVaultAt(popup: Page, index: number): Promise<vo
 
 export async function desktopAddLogin(
 	name: string,
-	{ username = "desk@example.com", password = "Desk-made-pw-789" } = {},
+	{ username = "desk@example.com", password = "Desk-made-pw-789", url = "" } = {},
 ): Promise<void> {
 	await desk(`
 		await front();
@@ -306,7 +306,8 @@ export async function desktopAddLogin(
 		await fill("input[name=name]", ${JSON.stringify(name)});
 		await fill("input[name=username]", ${JSON.stringify(username)});
 		await fill('input[type="password"]', ${JSON.stringify(password)});
-		await click(/^Save Login$/);
+		if (${JSON.stringify(url)}) { await click(/Add URL/); await fill('input[aria-label="Website URL"]',${JSON.stringify(url)}); }
+ await click(/^Save Login$/);
 		await waitFor(() => text().includes(${JSON.stringify(name)}));
 	`);
 }
@@ -352,8 +353,8 @@ export async function linkFromSettings(popup: Page): Promise<string> {
 }
 
 /** Enter the desktop vault's password on the setup card and wait for the finished screen. */
-export async function joinFromSetup(page: Page): Promise<void> {
-	await page.getByLabel("Master password").fill(DESKTOP_PW);
+export async function joinFromSetup(page: Page, password = DESKTOP_PW): Promise<void> {
+	await page.getByLabel("Master password").fill(password);
 	await page.getByRole("button", { name: "Link", exact: true }).click();
 	await expect(page.getByRole("heading", { name: "Vault unlocked" })).toBeVisible({
 		timeout: 30_000,
@@ -414,4 +415,16 @@ export async function addWebDavTarget(
 export function isLocal(url: string): boolean {
 	const host = new URL(url).hostname;
 	return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+}
+
+/** Tick or clear the flag in the dev flags panel (Cmd+Shift+Alt+F). */
+export async function setSeveralVaults(on: boolean): Promise<void> {
+	await desk(`
+		await front();
+		window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyF", metaKey: true, shiftKey: true, altKey: true }));
+		const box = (await waitFor(() => find(/^severalVaults/))).control;
+		if (box.checked !== ${on}) box.click();
+		await waitFor(() => box.checked === ${on});
+		await click(/^Close$/);
+	`);
 }

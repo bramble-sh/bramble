@@ -18,6 +18,7 @@ pub fn is_open(vault: &str) -> bool {
 /// the only one that keeps a key for the fingerprint (Linux).
 pub fn close(vault: Option<&str>, idle: bool) {
     if let Some(vault) = vault {
+        crate::local_unlock::closing(Some(vault));
         biometric::before_lock(vault, idle);
     }
     vault_crypto::close_vault(vault.map(str::to_owned));
@@ -43,6 +44,7 @@ fn forget_files(vault: Option<&str>) {
 }
 
 pub fn close_all() {
+    crate::local_unlock::closing(None);
     biometric::forget_all();
     vault_crypto::lock();
     index_store::clear_all();

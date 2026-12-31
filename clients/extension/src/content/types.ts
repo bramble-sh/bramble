@@ -59,6 +59,8 @@ export interface QueryResult {
 	// older background.
 	vaults?: VaultLabel[];
 	locked: boolean;
+	// A locked browser can offer Quick Access. Never carries desktop matches.
+	desktopPick?: boolean;
 	// The user turned page autofill off: show nothing and stop querying.
 	disabled?: boolean;
 	// A password shaped by the user's generator settings, for a signup form's suggestion.

@@ -38,7 +38,7 @@ import { ensureOffscreen, sendToOffscreen, setVekInstaller } from "./offscreen-c
 import { getLockOnScreenLock } from "./prefs";
 import { setReady } from "./router";
 import "./desktop-link";
-import { openDesktopLink } from "./desktop-link";
+import { lockDesktopSession, openDesktopLink } from "./desktop-link";
 import { isMailboxOffKey, mailboxDriver, retargetMailboxToOpenVault } from "./mailbox";
 import {
 	anyVaultOpen,
@@ -192,9 +192,12 @@ api.idle?.onStateChanged.addListener((state) => {
 	if (state !== "locked") return;
 	void (async () => {
 		await sessionHydration;
-		// Already torn down: avoid needlessly spinning up the offscreen document.
-		if (!anyVaultOpen()) return;
 		if (!(await getLockOnScreenLock())) return;
+		// A desktop grant can be the only session, with no browser keys to clear.
+		if (!anyVaultOpen()) {
+			await lockDesktopSession();
+			return;
+		}
 		await lockFromBackground("screen lock");
 	})();
 });

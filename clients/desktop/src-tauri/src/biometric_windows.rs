@@ -12,6 +12,7 @@ use std::{thread, time::Duration};
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde::{Deserialize, Serialize};
+use vault_store::credentials::{os_entry, Entry, Error};
 use windows::{
     core::{w, Array, HSTRING, PCWSTR},
     Security::{
@@ -28,7 +29,6 @@ use windows::{
         },
     },
 };
-use vault_store::credentials::{os_entry, Entry, Error};
 use zeroize::Zeroizing;
 
 use super::{BioError, BioResult, Status};
@@ -193,6 +193,32 @@ fn open_or_create(vault_id: &str) -> BioResult<KeyCredential> {
         return Err(hello_error(status));
     }
     made.Credential().map_err(win_failure)
+}
+
+// Every enrollment gets an independent random challenge and Hello credential.
+pub(crate) fn group_create(id: &str) -> BioResult<Zeroizing<String>> {
+    let credential = open_or_create(&format!("group:{id}"))?;
+    sign_group(&credential, id)
+}
+
+pub(crate) fn group_open(id: &str) -> BioResult<Zeroizing<String>> {
+    let found = KeyCredentialManager::OpenAsync(&key_name(&format!("group:{id}")))
+        .and_then(|op| op.join())
+        .map_err(win_failure)?;
+    if found.Status().map_err(win_failure)? != KeyCredentialStatus::Success {
+        return Err(BioError::new("invalidated", "Windows Hello is unavailable"));
+    }
+    sign_group(&found.Credential().map_err(win_failure)?, id)
+}
+
+fn sign_group(credential: &KeyCredential, id: &str) -> BioResult<Zeroizing<String>> {
+    let signature = sign(credential, id.as_bytes())?;
+    Ok(Zeroizing::new(B64.encode(&*signature)))
+}
+
+pub(crate) fn group_delete(id: &str) {
+    let _ = KeyCredentialManager::DeleteAsync(&key_name(&format!("group:{id}")))
+        .and_then(|op| op.join());
 }
 
 /// Hello's prompt, then its signature over `challenge`.

@@ -26,12 +26,13 @@ import { ConflictBanner } from "./ConflictBanner";
 
 interface EntryDetailProps {
 	entry: Entry;
+	showAttachments?: boolean;
 	onEdit: () => void;
-	onDelete: () => Promise<void>;
+	onDelete?: () => Promise<void>;
 	/** Archive or restore this entry. Reversible, so it runs without a confirmation step. */
-	onSetArchived: (archived: boolean) => Promise<void>;
+	onSetArchived?: (archived: boolean) => Promise<void>;
 	/** Open a new entry's form seeded from this one. */
-	onDuplicate: () => void;
+	onDuplicate?: () => void;
 	/** Move or copy it to another vault; absent with no other vault. */
 	onMove?: () => void;
 	/** Show every entry carrying this tag. */
@@ -55,6 +56,7 @@ interface EntryDetailProps {
 /** Shared chrome for viewing any entry (banner, Edit header, archive/delete footer); the mode supplies the fields. */
 export function EntryDetail({
 	entry,
+	showAttachments = true,
 	onEdit,
 	onDelete,
 	onSetArchived,
@@ -100,7 +102,7 @@ export function EntryDetail({
 	};
 
 	const handleDelete = async () => {
-		await onDelete();
+		await onDelete?.();
 		setConfirmDelete(false);
 	};
 
@@ -110,7 +112,7 @@ export function EntryDetail({
 	const handleSetArchived = async () => {
 		setArchiving(true);
 		try {
-			await onSetArchived(!archived);
+			await onSetArchived?.(!archived);
 		} finally {
 			setArchiving(false);
 		}
@@ -185,7 +187,7 @@ export function EntryDetail({
 					</div>
 				)}
 
-				{conflict && onReadConflictVersions && onResolveConflict && (
+				{conflict && onDelete && onReadConflictVersions && onResolveConflict && (
 					<ConflictBanner
 						entry={entry}
 						conflict={conflict}
@@ -222,7 +224,7 @@ export function EntryDetail({
 					/>
 				)}
 
-				<AttachmentsDetail entryId={entry.id} />
+				{showAttachments && <AttachmentsDetail entryId={entry.id} />}
 
 				{entry.tags && entry.tags.length > 0 && (
 					<div className="space-y-1.5">
@@ -250,63 +252,67 @@ export function EntryDetail({
 			)}
 
 			{/* Quiet, and kept away from Edit so a slip on the header can't archive or delete. */}
-			<div className="mx-2.5 pt-1.5 border-t border-border flex flex-wrap items-center gap-0.5">
-				{!mode.readOnly && (
-					<Button
-						variant="ghost"
-						size="sm"
-						onClick={onDuplicate}
-						aria-label={t`Duplicate entry`}
-						className="gap-1.5 text-sm font-normal"
-					>
-						<CopyPlus className="w-4 h-4" />
-						<Trans>Duplicate</Trans>
-					</Button>
-				)}
-				{onMove && (
-					<Button
-						variant="ghost"
-						size="sm"
-						onClick={onMove}
-						aria-label={t`Move to another vault`}
-						className="gap-1.5 text-sm font-normal"
-					>
-						<ArrowRightLeft className="w-4 h-4" />
-						<Trans>Move</Trans>
-					</Button>
-				)}
-				<Button
-					variant="ghost"
-					size="sm"
-					onClick={handleSetArchived}
-					disabled={archiving}
-					aria-label={archived ? t`Restore entry` : t`Archive entry`}
-					className="gap-1.5 text-sm font-normal"
-				>
-					{archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
-					{archived ? <Trans>Restore</Trans> : <Trans>Archive</Trans>}
-				</Button>
-				<Button
-					variant="ghost"
-					size="sm"
-					onClick={() => setConfirmDelete(true)}
-					aria-label={t`Delete entry`}
-					className="ms-auto gap-1.5 text-sm font-normal text-destructive hover:bg-destructive/10"
-				>
-					<Trash2 className="w-4 h-4" />
-					<Trans>Delete</Trans>
-				</Button>
-			</div>
+			{onDelete && onSetArchived && onDuplicate && (
+				<>
+					<div className="mx-2.5 pt-1.5 border-t border-border flex flex-wrap items-center gap-0.5">
+						{!mode.readOnly && (
+							<Button
+								variant="ghost"
+								size="sm"
+								onClick={onDuplicate}
+								aria-label={t`Duplicate entry`}
+								className="gap-1.5 text-sm font-normal"
+							>
+								<CopyPlus className="w-4 h-4" />
+								<Trans>Duplicate</Trans>
+							</Button>
+						)}
+						{onMove && (
+							<Button
+								variant="ghost"
+								size="sm"
+								onClick={onMove}
+								aria-label={t`Move to another vault`}
+								className="gap-1.5 text-sm font-normal"
+							>
+								<ArrowRightLeft className="w-4 h-4" />
+								<Trans>Move</Trans>
+							</Button>
+						)}
+						<Button
+							variant="ghost"
+							size="sm"
+							onClick={handleSetArchived}
+							disabled={archiving}
+							aria-label={archived ? t`Restore entry` : t`Archive entry`}
+							className="gap-1.5 text-sm font-normal"
+						>
+							{archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
+							{archived ? <Trans>Restore</Trans> : <Trans>Archive</Trans>}
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							onClick={() => setConfirmDelete(true)}
+							aria-label={t`Delete entry`}
+							className="ms-auto gap-1.5 text-sm font-normal text-destructive hover:bg-destructive/10"
+						>
+							<Trash2 className="w-4 h-4" />
+							<Trans>Delete</Trans>
+						</Button>
+					</div>
 
-			<ConfirmDialog
-				open={confirmDelete}
-				onClose={() => setConfirmDelete(false)}
-				title={<Trans>Delete this entry permanently?</Trans>}
-				confirmLabel={<Trans>Delete</Trans>}
-				busyLabel={<Trans>Deleting…</Trans>}
-				destructive
-				onConfirm={handleDelete}
-			/>
+					<ConfirmDialog
+						open={confirmDelete}
+						onClose={() => setConfirmDelete(false)}
+						title={<Trans>Delete this entry permanently?</Trans>}
+						confirmLabel={<Trans>Delete</Trans>}
+						busyLabel={<Trans>Deleting…</Trans>}
+						destructive
+						onConfirm={handleDelete}
+					/>
+				</>
+			)}
 		</main>
 	);
 }

@@ -44,6 +44,7 @@ interface Mark {
 	count: number;
 	/** A login field, which WebKit browsers draw their own AutoFill key in. */
 	login: boolean;
+	desktopPick?: boolean;
 	ui: MarkUi | null;
 	/** The host is drawn: the field is live, in sight and big enough. */
 	shown: boolean;
@@ -505,7 +506,7 @@ function build(mark: Mark): MarkUi {
 	};
 	fieldByHost.set(el, mark.field);
 	ui.wrap.classList.toggle("no-mark", !(mark.wanted && markAllowed));
-	drawCount(ui, mark.count);
+	drawCount(ui, mark);
 	setInk(mark.field, el);
 
 	// preventDefault on pointerdown keeps focus where it is; focusing the field explicitly is what
@@ -521,6 +522,7 @@ function build(mark: Mark): MarkUi {
 }
 
 function press(field: HTMLInputElement, e: Event): void {
+	if (!e.isTrusted) return;
 	e.preventDefault();
 	e.stopImmediatePropagation();
 	clearHint();
@@ -888,16 +890,20 @@ function clearHint(): void {
 
 /** Draw a mark on `field`, or update it: `count` is the number of entries the field would show,
  *  drawn on the badge, and `login` says it is a login field. */
-function show(field: HTMLInputElement, opts?: { count?: number; login?: boolean }): void {
+function show(
+	field: HTMLInputElement,
+	opts?: { count?: number; login?: boolean; desktopPick?: boolean },
+): void {
 	if (!markAllowed) return;
 	const mark = marks.get(field) ?? addMark(field, true);
 	mark.wanted = true;
 	mark.count = Math.max(0, Math.floor(opts?.count ?? 0));
 	mark.login = opts?.login === true;
+	mark.desktopPick = opts?.desktopPick === true;
 	decorateFieldAria(field);
 	if (mark.ui) {
 		mark.ui.wrap.classList.remove("no-mark");
-		drawCount(mark.ui, mark.count);
+		drawCount(mark.ui, mark);
 		setInk(field, mark.ui.host);
 	}
 	listen();
@@ -922,14 +928,19 @@ function hide(field: HTMLInputElement): void {
 
 /** Draw marks on exactly these fields; every other field loses its mark. */
 function sync(
-	next: ReadonlyArray<{ field: HTMLInputElement; count: number; login?: boolean }>,
+	next: ReadonlyArray<{
+		field: HTMLInputElement;
+		count: number;
+		login?: boolean;
+		desktopPick?: boolean;
+	}>,
 ): void {
 	if (!markAllowed) return;
 	const keep = new Set(next.map((entry) => entry.field));
 	for (const mark of [...marks.values()]) {
 		if (mark.wanted && !keep.has(mark.field)) hide(mark.field);
 	}
-	for (const { field, count, login } of next) show(field, { count, login });
+	for (const offer of next) show(offer.field, offer);
 }
 
 /** Take every mark, chip and hint down. */
@@ -961,16 +972,16 @@ function showHint(field: HTMLInputElement, text: string): boolean {
 }
 
 /** The badge on the icon: how many entries this field would show, once there is a choice. */
-function drawCount(ui: MarkUi, n: number): void {
+function drawCount(ui: MarkUi, { count: n, desktopPick }: Mark): void {
 	const text = n > COUNT_MAX ? `${COUNT_MAX}+` : String(n);
 	if (n >= COUNT_MIN) ui.count.dataset.tpText = text;
 	else ui.count.removeAttribute("data-tp-text");
 	// The count is `aria-hidden` inside the button, so put it in the accessible name too: a
 	// screen-reader user should know how many entries the mark offers before opening it.
-	ui.button.setAttribute(
-		"aria-label",
-		n >= COUNT_MIN ? `${t("autofillShowMenu")} (${text})` : t("autofillShowMenu"),
-	);
+	const label = t(desktopPick ? "fillFromDesktop" : "autofillShowMenu");
+	ui.button.setAttribute("aria-label", n >= COUNT_MIN ? `${label} (${text})` : label);
+	if (desktopPick) ui.button.title = label;
+	else ui.button.removeAttribute("title");
 }
 
 function setVar(host: HTMLElement, name: string, value: string): void {

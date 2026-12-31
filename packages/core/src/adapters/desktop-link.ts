@@ -10,6 +10,7 @@
  */
 
 import type { PairingSas } from "../sync/pairing-sas";
+import type { DesktopEntryAction, DesktopEntryResult } from "./desktop-entries";
 
 /** What the desktop app's open vault holds, for deciding what linking does. */
 export interface DesktopVaultSummary {
@@ -40,7 +41,28 @@ export interface DesktopLinkStatus {
 	permitted?: boolean;
 }
 
+/** Only a live manage session grants access to entries. A fill uses its own approval. */
+export type DesktopPickSession =
+	| `manage:${string}`
+	| "unavailable"
+	| "approved"
+	| "confirm"
+	| "unlockAll"
+	| "unlockSelected"
+	| "quickAll"
+	| "quickSelected"
+	| "open";
+
 export interface DesktopLinkAdapter {
+	entries?(session: string, action: DesktopEntryAction): Promise<DesktopEntryResult>;
+	canPick?(): Promise<boolean>;
+	pickSession?(): Promise<DesktopPickSession>;
+	/** Ask the desktop for approval or a password without requesting a fill. */
+	unlockGroup?(): Promise<boolean>;
+	/** Ask the desktop to show its own unlock screen or matching logins for this tab. */
+	pickLogin?(): Promise<boolean>;
+	/** End this browser connection’s access. The desktop vaults stay open. */
+	lockGroup?(): Promise<boolean>;
 	status(): Promise<DesktopLinkStatus>;
 	/** Start linking by emoji: resolves with the emoji to show once the handshake is done. */
 	start(): Promise<{ id: string; sas: PairingSas }>;

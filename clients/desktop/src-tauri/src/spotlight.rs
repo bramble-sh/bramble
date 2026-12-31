@@ -180,11 +180,16 @@ pub fn apply_backdrop(window: &WebviewWindow) {
 /// Show the panel if hidden, hide it if shown. Everything is best-effort: a hotkey that
 /// silently does nothing is better than one that can bring the process down.
 pub fn toggle(app: &AppHandle) {
+    crate::socket::end_pick();
+    present(app, None);
+}
+
+pub fn present(app: &AppHandle, pick: Option<(&str, &str)>) {
     let Some(window) = app.get_webview_window(LABEL) else {
         log::error!("spotlight window missing");
         return;
     };
-    if window.is_visible().unwrap_or(false) {
+    if pick.is_none() && window.is_visible().unwrap_or(false) {
         let _ = window.hide();
         return;
     }
@@ -206,11 +211,21 @@ pub fn toggle(app: &AppHandle) {
         }
     }
     position(app, &window);
+    // GTK otherwise ignores the first focus request until the hidden panel has drawn.
+    #[cfg(target_os = "linux")]
+    let _ = window.set_focusable(true);
     let _ = window.show();
     let _ = window.set_focus();
     // Told rather than left to the webview's focus event, which did not fire again after Cmd+O
     // raised the vault window from the panel: the next open kept the old search.
-    let _ = window.eval(ANNOUNCE_SHOWN);
+    if let Some((token, host)) = pick {
+        let detail = serde_json::json!({ "token":token, "host":host });
+        let _ = window.eval(format!(
+            r#"window.dispatchEvent(new CustomEvent("bramble:panel-shown", {{detail:{detail}}}))"#
+        ));
+    } else {
+        let _ = window.eval(ANNOUNCE_SHOWN);
+    }
 }
 
 /// Place the panel on the display the user is actually looking at, a little above centre.
@@ -257,6 +272,7 @@ pub fn hide(app: &AppHandle) {
 /// React tree alive, so the next open is instant.
 #[tauri::command]
 pub fn spotlight_hide(app: AppHandle) {
+    crate::socket::end_pick();
     hide(&app);
 }
 

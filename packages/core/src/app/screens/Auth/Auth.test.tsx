@@ -3,8 +3,10 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { DesktopPickSession } from "../../../adapters/desktop-link";
 import { SecurityKeyError, type SecurityKeyPinAdapter } from "../../../adapters/security-key";
 import { type Platform, PlatformProvider } from "../../../context/PlatformContext";
+import { clearOverrides, setOverride } from "../../../dev-flags";
 import {
 	type SecondFactor,
 	SecondFactorError,
@@ -15,6 +17,8 @@ import { Auth } from "./Auth";
 // The unlock screen with a security key plugged in, where Bramble asks for its PIN itself.
 
 const h = vi.hoisted(() => ({
+	show: vi.fn(),
+	lock: vi.fn(async () => {}),
 	unlock: vi.fn(async (_password: string, _vaultId?: string, _factor?: SecondFactor) => {}),
 	unlockWithWebauthnKey: vi.fn(async (_opts?: { pin?: string }) => {}),
 	unlockWithRecoveryCode: vi.fn(async (_code: string) => {}),
@@ -27,6 +31,7 @@ const handedOver = vi.hoisted(() => ({ draft: undefined as unknown }));
 const picked = vi.hoisted(() => ({ id: "v1" }));
 
 vi.mock("../../../hooks/useVault", () => ({
+	useVaultActions: () => ({ lock: h.lock }),
 	useVault: () => ({
 		hasVault: true,
 		lockedByUser: false,
@@ -48,6 +53,7 @@ vi.mock("../../../hooks/useVault", () => ({
 		...vault.state,
 	}),
 }));
+vi.mock("../../components/ui/toast", () => ({ useToast: () => ({ show: h.show }) }));
 vi.mock("../../../hooks/usePrefs", () => ({ usePrefs: () => ({ prefs }) }));
 vi.mock("../../../hooks/useVaultRegistry", () => ({
 	useVaultRegistry: () => ({
@@ -89,6 +95,9 @@ beforeAll(() => {
 });
 afterEach(() => {
 	cleanup();
+	clearOverrides();
+	h.show.mockClear();
+	h.lock.mockClear();
 	h.unlock.mockReset();
 	h.unlockWithWebauthnKey.mockReset();
 	h.unlockWithRecoveryCode.mockReset();
@@ -102,7 +111,10 @@ afterEach(() => {
 	picked.id = "v1";
 });
 
-async function mount(keyPin: Partial<SecurityKeyPinAdapter> | null = {}) {
+async function mount(
+	keyPin: Partial<SecurityKeyPinAdapter> | null = {},
+	desktopLink?: ReturnType<typeof linked> & { entries?: () => Promise<unknown> },
+) {
 	const securityKeyPin: SecurityKeyPinAdapter | null = keyPin && {
 		onStatus: () => () => {},
 		keyPresent: async () => true,
@@ -112,6 +124,7 @@ async function mount(keyPin: Partial<SecurityKeyPinAdapter> | null = {}) {
 	const platform = {
 		target: "desktop",
 		shell: { appName: "Bramble" },
+		desktopLink,
 		securityKeyPin,
 	} as unknown as Platform;
 	const tree = () => (
@@ -127,6 +140,218 @@ async function mount(keyPin: Partial<SecurityKeyPinAdapter> | null = {}) {
 	});
 	return () => act(async () => rerender(tree()));
 }
+
+function linked() {
+	setOverride("severalVaults", true);
+	const pickSession = vi.fn(async (): Promise<DesktopPickSession> => "open");
+	return {
+		pickSession,
+		status: vi.fn(async () => ({ paired: true, permitted: true })),
+		pickLogin: vi.fn(async () => true),
+		unlockGroup: vi.fn(async () => true),
+		lockGroup: vi.fn(async () => {
+			pickSession.mockResolvedValue("approved");
+			return true;
+		}),
+	};
+}
+
+describe("Autofill with the desktop session", () => {
+	it.each([
+		["quickSelected", "selected"],
+		["quickAll", "all"],
+	] as const)("leaves %s authentication in the desktop app", async (state, scope) => {
+		const link = linked();
+		link.pickSession.mockResolvedValue(state);
+		await mount(null, link);
+		const request = screen.getByRole("button", { name: `Unlock ${scope} vaults on desktop` });
+		expect(screen.getByText("Choose how to unlock in the desktop app.")).toBeTruthy();
+		expect(link.unlockGroup).not.toHaveBeenCalled();
+		await act(async () => {
+			fireEvent.click(request);
+		});
+		expect(link.unlockGroup).toHaveBeenCalledOnce();
+		expect(link.pickLogin).not.toHaveBeenCalled();
+		expect(h.unlock).not.toHaveBeenCalled();
+		expect(screen.getByText("Locked")).toBeTruthy();
+	});
+
+	it.each([
+		["unlockAll", "all"],
+		["unlockSelected", "selected"],
+	] as const)(
+		"asks the desktop to unlock %s without filling or opening the browser copy",
+		async (state, scope) => {
+			const link = linked();
+			link.pickSession.mockResolvedValue(state);
+			await mount(null, link);
+			const name = `Unlock ${scope} vaults with common password`;
+			const button = screen.getByRole("button", { name });
+			expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(
+				"Enter the common password in the desktop app.",
+			);
+			expect(link.unlockGroup).not.toHaveBeenCalled();
+			await act(async () => {
+				fireEvent.click(button);
+			});
+			expect(link.unlockGroup).toHaveBeenCalledOnce();
+			expect(link.pickLogin).not.toHaveBeenCalled();
+			expect(h.unlock).not.toHaveBeenCalled();
+			expect(screen.getByText("Locked")).toBeTruthy();
+			link.pickSession.mockResolvedValue("open");
+			fireEvent.focus(window);
+			await screen.findByText("Unlocked on this computer");
+			expect(screen.queryByRole("button", { name })).toBeNull();
+		},
+	);
+
+	it("waits for approval even when the desktop vaults are open", async () => {
+		const link = linked();
+		link.pickSession.mockResolvedValue("confirm");
+		const entries = vi.fn();
+		await mount(null, { ...link, entries });
+		fireEvent.click(screen.getByRole("button", { name: "Unlock browser vaults" }));
+		await screen.findByText("Approve access in the desktop app.");
+		expect(screen.getByText("Locked")).toBeTruthy();
+		expect(link.unlockGroup).toHaveBeenCalledOnce();
+		expect(entries).not.toHaveBeenCalled();
+		expect(link.pickLogin).not.toHaveBeenCalled();
+		expect(h.unlock).not.toHaveBeenCalled();
+	});
+
+	it("keeps the browser locked when the desktop declines the request", async () => {
+		const link = linked();
+		link.pickSession.mockResolvedValue("unlockAll");
+		link.unlockGroup.mockRejectedValueOnce(new Error("offline"));
+		await mount(null, link);
+		await act(async () => {
+			fireEvent.click(
+				screen.getByRole("button", { name: "Unlock all vaults with common password" }),
+			);
+		});
+		expect(h.show).toHaveBeenCalledWith(expect.objectContaining({ variant: "error" }));
+		expect(screen.getByText("Locked")).toBeTruthy();
+		expect(link.pickLogin).not.toHaveBeenCalled();
+	});
+
+	it("discards a late desktop list after the approved group locks", async () => {
+		const link = linked();
+		link.pickSession.mockResolvedValue("manage:one");
+		let finish!: (value: unknown) => void;
+		const entries = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					finish = resolve;
+				}),
+		);
+		await mount(null, { ...link, entries });
+		await screen.findByText("All vaults");
+		expect(entries).toHaveBeenCalledWith("manage:one", { kind: "list" });
+		link.pickSession.mockResolvedValue("approved");
+		fireEvent.focus(window);
+		await screen.findByText("Locked");
+		await act(async () =>
+			finish({ kind: "list", vaults: [{ id: "v1", name: "Hidden family", rows: [] }] }),
+		);
+		expect(screen.queryByText("Hidden family")).toBeNull();
+		expect(screen.queryByText("All vaults")).toBeNull();
+	});
+
+	it("can fill from an authorized session without opening the browser copy", async () => {
+		const link = linked();
+		link.pickSession.mockResolvedValueOnce("approved");
+		await mount(null, link);
+		expect(screen.getByText("Locked")).toBeTruthy();
+		fireEvent.focus(window);
+		await screen.findByText("Unlocked on this computer");
+		expect(document.querySelector('input[type="password"]')).toBeNull();
+		expect(link.pickLogin).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole("button", { name: "Fill from desktop" }));
+		expect(link.pickLogin).toHaveBeenCalledOnce();
+		link.pickSession.mockResolvedValue("approved");
+		fireEvent.focus(window);
+		await screen.findByText("Locked");
+		expect(document.querySelector('input[type="password"]')).toBeTruthy();
+		expect(h.unlock).not.toHaveBeenCalled();
+	});
+
+	it("ends the browser grant, locks the local copy and ignores a late open reply", async () => {
+		const link = linked();
+		await mount(null, link);
+		let resolve!: (value: DesktopPickSession) => void;
+		link.pickSession.mockReturnValueOnce(
+			new Promise((done) => {
+				resolve = done;
+			}),
+		);
+		fireEvent.focus(window);
+		fireEvent.click(screen.getByRole("button", { name: "Lock browser vaults" }));
+		await screen.findByText("Locked");
+		await act(async () => resolve("open"));
+		expect(link.lockGroup).toHaveBeenCalledOnce();
+		expect(h.lock).toHaveBeenCalledOnce();
+		expect(screen.queryByText("Unlocked on this computer")).toBeNull();
+	});
+
+	it("reports a local lock failure even when the desktop revoked access", async () => {
+		const link = linked();
+		await mount(null, link);
+		h.lock.mockRejectedValueOnce(new Error("locked storage"));
+		fireEvent.click(screen.getByRole("button", { name: "Lock browser vaults" }));
+		await screen.findByText("Locked");
+		expect(link.lockGroup).toHaveBeenCalledOnce();
+		expect(h.show).toHaveBeenCalledWith({
+			message: "Could not lock the browser vaults. Try again.",
+			variant: "error",
+		});
+	});
+
+	it.each([true, false])(
+		"retries a late desktop connection only while paired (%s)",
+		async (paired) => {
+			vi.useFakeTimers();
+			try {
+				const link = linked();
+				link.status.mockResolvedValue({ paired, permitted: true });
+				link.pickSession.mockResolvedValueOnce("unavailable");
+				await mount(null, link);
+				expect(screen.getByText("Locked")).toBeTruthy();
+				await act(async () => {
+					await vi.advanceTimersByTimeAsync(4100);
+				});
+				expect(link.pickSession).toHaveBeenCalledTimes(paired ? 2 : 1);
+				expect(Boolean(screen.queryByText("Unlocked on this computer"))).toBe(paired);
+				expect(link.pickLogin).not.toHaveBeenCalled();
+			} finally {
+				vi.useRealTimers();
+			}
+		},
+	);
+
+	it("keeps the original unlock methods available", async () => {
+		await mount(null, linked());
+		fireEvent.click(screen.getByRole("button", { name: "Unlock browser vault separately" }));
+		expect(screen.getByText("Locked")).toBeTruthy();
+		expect(document.querySelector('input[type="password"]')).toBeTruthy();
+	});
+
+	it("hides desktop actions when access ends or the link goes away", async () => {
+		const link = linked();
+		await mount(null, link);
+		link.pickSession.mockRejectedValue(new Error("offline"));
+		fireEvent.focus(window);
+		await screen.findByText("Locked");
+		expect(screen.queryByText("Fill from desktop")).toBeNull();
+	});
+
+	it("never asks for a session with severalVaults off", async () => {
+		const link = linked();
+		setOverride("severalVaults", false);
+		await mount(null, link);
+		expect(link.pickSession).not.toHaveBeenCalled();
+		expect(screen.queryByText("Fill from desktop")).toBeNull();
+	});
+});
 
 const pressUnlock = () =>
 	act(async () => {

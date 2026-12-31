@@ -347,6 +347,14 @@ msgstr "{count, plural, one {#টি পরিবর্তন দেখান} o
 msgid "{count} at risk"
 msgstr "{count} ঝুঁকিতে"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "{count} of {total} unlocked"
+msgstr "{total}টির মধ্যে {count}টি খোলা হয়েছে"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "{count} of {total} unlocked. Use the other vaults' master passwords to open them."
+msgstr "{total}টির মধ্যে {count}টি খোলা হয়েছে। বাকি ভল্টগুলো খুলতে সেগুলোর নিজস্ব মাস্টার পাসওয়ার্ড ব্যবহার করুন।"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "{count} other logins use this password"
 msgstr "{count}টি অন্য লগইন এই পাসওয়ার্ডটি ব্যবহার করে"
@@ -440,6 +448,7 @@ msgstr "{label} এই ডিভাইসের সাথে সিঙ্ক হ
 msgid "{label} wants to sync"
 msgstr "{label} সিঙ্ক করতে চায়"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "{label}, switch vault"
 msgstr "{label}, ভল্ট বদলান"
@@ -731,6 +740,10 @@ msgstr "একটি টোকেনে কমপক্ষে ১৬টি ব�
 #: packages/core/src/app/components/VaultFileCards.tsx
 msgid "A two-factor unlock method that no longer opened this vault was removed."
 msgstr "যে দুই-ফ্যাক্টর আনলক পদ্ধতিটি আর এই ভল্টটি খুলতে পারছিল না, সেটি সরানো হয়েছে।"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "A vault or browser link changed. Open each vault individually and set up the common password again."
+msgstr "কোনো ভল্ট বা ব্রাউজারের সংযোগ বদলেছে। প্রতিটি ভল্ট আলাদাভাবে খুলে আবার সাধারণ পাসওয়ার্ড সেট করুন।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "A wrong code was entered on another device."
@@ -1092,6 +1105,11 @@ msgstr "সব"
 msgid "All {vaultCount} vaults get the master password you set here, and one emergency code."
 msgstr "আপনি এখানে যে মাস্টার পাসওয়ার্ড সেট করেছেন, সব {vaultCount}টি ভল্টই সেটি পায়, এবং একটি জরুরি কোডও পায়।"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/components/VaultSwitcher.tsx
+msgid "All vaults"
+msgstr "সব ভল্ট"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "all your devices"
 msgstr "আপনার সব ডিভাইসে"
@@ -1108,6 +1126,10 @@ msgstr "আবার অনুমতি দিন"
 msgid "Allow and continue"
 msgstr "অনুমতি দিন ও চালিয়ে যান"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+#~ msgid "Allow fills from the selected vaults in these linked browsers. You'll pick the login in Bramble on this computer."
+#~ msgstr "এই সংযুক্ত ব্রাউজারগুলোতে নির্বাচিত ভল্ট থেকে স্বয়ংক্রিয়ভাবে তথ্য পূরণের অনুমতি দিন। এই কম্পিউটারে Bramble থেকে লগইন বেছে নিন।"
+
 #: packages/core/src/app/components/ScreenshotBlockedToast.tsx
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
 msgid "Allow for 10 minutes"
@@ -1116,6 +1138,15 @@ msgstr "১০ মিনিটের জন্য অনুমতি দিন"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Allow passcode fallback"
 msgstr "বিকল্প হিসেবে পাসকোড ব্যবহারের অনুমতি দিন"
+
+#. placeholder {0}: request.browser
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Allow this browser ({0}) to view, add and edit entries in these vaults until you lock the browser or desktop?"
+msgstr "ব্রাউজার বা ডেস্কটপ অ্যাপ লক না করা পর্যন্ত এই ব্রাউজারকে ({0}) এই ভল্টগুলোতে এন্ট্রি দেখা, যোগ করা ও সম্পাদনার অনুমতি দেবেন?"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Allow this browser to view, add and edit entries, including passwords, while these vaults are unlocked."
+msgstr "এই ভল্টগুলো আনলক থাকা অবস্থায় এই ব্রাউজারকে পাসওয়ার্ডসহ এন্ট্রি দেখা, যোগ করা ও সম্পাদনার অনুমতি দিন।"
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Allow this use of {keyName}?"
@@ -1149,6 +1180,10 @@ msgstr "আপনার অন্যান্য ডিভাইসে ইতি
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Also stop using a server its owner runs:"
 msgstr "ডিভাইসের মালিক যে সার্ভার চালান, সেটির ব্যবহারও বন্ধ করুন:"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Also unlock selected vaults with {method}"
+msgstr "{method} দিয়েও নির্বাচিত ভল্ট খুলুন"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "An account number is 25 digits"
@@ -1202,6 +1237,10 @@ msgstr "অন্য একটি লগইন এই পাসওয়ার�
 msgid "Another save dialog was already open. Try again."
 msgstr "আরেকটি সেভ ডায়ালগ আগে থেকেই খোলা ছিল। আবার চেষ্টা করুন।"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Anyone who knows this password can open all selected vaults from your account on this computer. Vaults with a second factor must be unlocked separately."
+msgstr "এই পাসওয়ার্ড জানলে যে কেউ এই কম্পিউটারে আপনার অ্যাকাউন্ট থেকে নির্বাচিত সব ভল্ট খুলতে পারবে। দ্বিতীয় ধাপে যাচাই প্রয়োজন এমন ভল্ট আলাদাভাবে খুলতে হবে।"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Anywhere on the site"
 msgstr "সাইটের যেকোনো জায়গায়"
@@ -1222,13 +1261,19 @@ msgstr "অ্যাপিয়ারেন্স"
 msgid "Apple"
 msgstr "আপেল"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Apple Watch"
 msgstr "Apple Watch"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "Approve"
 msgstr "অনুমোদন করুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Approve access in the desktop app."
+msgstr "ডেস্কটপ অ্যাপে অ্যাক্সেসের অনুমোদন দিন।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -1404,9 +1449,15 @@ msgstr "অটো-রিনিউ বন্ধ হয়েছে: আপনা�
 msgid "Auto-submit after fill"
 msgstr "পূরণের পর নিজে থেকেই সাবমিট হবে"
 
+#: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Autofill"
 msgstr "অটোফিল"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+#~ msgid "Autofill in these browsers unlocks and locks with the selected vaults. You'll choose each login in Bramble on this computer."
+#~ msgstr "এই ব্রাউজারগুলোতে অটোফিল নির্বাচিত ভল্টগুলোর সঙ্গেই আনলক ও লক হয়। প্রতিবার এই কম্পিউটারে Bramble থেকে লগইন বেছে নেবেন।"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Autofill menu rows"
@@ -1428,6 +1479,7 @@ msgstr "AutoFill সাজেশন"
 msgid "Avoid look-alike characters (0 O l 1)"
 msgstr "দেখতে একই রকম অক্ষর বাদ দিন (0 O l 1)"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 #: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
@@ -1899,6 +1951,10 @@ msgstr "কি যাচাই করুন"
 msgid "Check passwords for breaches"
 msgstr "পাসওয়ার্ড ফাঁস হয়েছে কিনা চেক করুন"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Check that your keyring is unlocked and this computer supports TPM 2.0 and systemd credentials. You can still use each vault's master password."
+msgstr "কিরিং খোলা আছে এবং এই কম্পিউটারে TPM 2.0 ও systemd credentials সমর্থিত কি না দেখুন। আপনি প্রতিটি ভল্টের নিজস্ব মাস্টার পাসওয়ার্ডও ব্যবহার করতে পারেন।"
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Check the digits; that isn't a valid card number."
 msgstr "সংখ্যাগুলো আবার দেখুন; এটি সঠিক কার্ড নম্বর নয়।"
@@ -1910,6 +1966,10 @@ msgstr "সংখ্যাগুলো আবার দেখুন; এটি �
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Check the key first."
 msgstr "প্রথমে কীটি পরীক্ষা করুন।"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Check the master password for each selected vault."
+msgstr "নির্বাচিত প্রতিটি ভল্টের মাস্টার পাসওয়ার্ড যাচাই করুন।"
 
 #. placeholder {0}: linkPending.label
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
@@ -1981,6 +2041,10 @@ msgstr "একটি মাস্টার পাসওয়ার্ড বে
 msgid "Choose a password for the exported file."
 msgstr "এক্সপোর্ট করা ফাইলের জন্য একটি পাসওয়ার্ড বেছে নিন।"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Choose a vault"
+msgstr "একটি ভল্ট বেছে নিন"
+
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose a vault to delete"
 msgstr "মুছে ফেলতে একটি ভল্ট নির্বাচন করুন"
@@ -1998,6 +2062,10 @@ msgstr "অন্য একটি ফাইল বেছে নিন"
 #~ msgid "Choose built-in"
 #~ msgstr "বিল্ট-ইন আইকন বেছে নিন"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose how to unlock in the desktop app."
+msgstr "ডেস্কটপ অ্যাপে কীভাবে ভল্ট খুলবেন তা বেছে নিন।"
+
 #: packages/core/src/app/components/SecondFactorFields.tsx
 msgid "Choose key file"
 msgstr "কি ফাইল বেছে নিন"
@@ -2014,6 +2082,10 @@ msgstr "এই আইটেমগুলো কোন ভল্টে যাব�
 msgid "Choose the vault's name at the top."
 msgstr "উপরে ভল্টের নামটি বেছে নিন।"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose vaults with a master password and no second factor."
+msgstr "মাস্টার পাসওয়ার্ড আছে এবং দ্বিতীয় ধাপে যাচাই লাগে না এমন ভল্ট বেছে নিন।"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Choose where to save this 2FA code."
 #~ msgstr "এই 2FA কোড কোথায় সেভ করবেন, বেছে নিন।"
@@ -2029,6 +2101,10 @@ msgstr "এনক্রিপ্ট করা ব্যাকআপ সংরক
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 #~ msgid "Choose where to store your encrypted vault and pick a master password."
 #~ msgstr "Choose where to store your encrypted vault and pick a master password."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose which linked browsers can request a fill for each vault."
+msgstr "প্রতিটি ভল্টের জন্য কোন সংযুক্ত ব্রাউজারগুলো পূরণ করার অনুরোধ করতে পারবে তা বেছে নিন।"
 
 #: packages/core/src/app/components/SecondFactorFields.tsx
 msgid "Choose your key file."
@@ -2132,6 +2208,14 @@ msgstr "শিগগিরই আসছে"
 msgid "Comma (,)"
 msgstr "কমা (,)"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Common password"
+msgstr "সাধারণ পাসওয়ার্ড"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Common password saved. Use it the next time you unlock."
+msgstr "সাধারণ পাসওয়ার্ড সংরক্ষণ করা হয়েছে। পরের বার ভল্ট খুলতে এটি ব্যবহার করুন।"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Compact"
 msgstr "কমপ্যাক্ট"
@@ -2154,6 +2238,10 @@ msgstr "কম্পিউটার"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Confirm"
 msgstr "নিশ্চিত করুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Confirm common password"
+msgstr "সাধারণ পাসওয়ার্ড নিশ্চিত করুন"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Confirm disconnect"
@@ -2463,6 +2551,12 @@ msgstr "আপনার ডেস্কটপ অ্যাপের ভল্ট
 msgid "Corn"
 msgstr "ভুট্টা"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Could not lock the browser vaults. Try again."
+msgstr "ব্রাউজারের ভল্টগুলো লক করা যায়নি। আবার চেষ্টা করুন।"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "Could not reach the desktop app."
 msgstr "ডেস্কটপ অ্যাপের সাথে কানেক্ট করা যায়নি।"
@@ -2555,6 +2649,10 @@ msgstr "2FA কোডটি সংরক্ষণ করা যায়নি�
 msgid "Couldn't save the master password. Please try again."
 msgstr "মাস্টার পাসওয়ার্ড সেভ করা যায়নি। দয়া করে আবার চেষ্টা করুন।"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Couldn't set up quick unlock. Try again or save with the common password alone."
+msgstr "দ্রুত খোলার পদ্ধতি সেট আপ করা যায়নি। আবার চেষ্টা করুন বা শুধু সাধারণ পাসওয়ার্ড সংরক্ষণ করুন।"
+
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "Couldn't switch vaults."
 msgstr "ভল্ট পরিবর্তন করা যায়নি।"
@@ -2562,6 +2660,10 @@ msgstr "ভল্ট পরিবর্তন করা যায়নি।"
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Couldn't unlock the vault."
 msgstr "ভল্ট আনলক করা যায়নি।"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Couldn't verify your identity. Use the common password or try again."
+msgstr "আপনার পরিচয় যাচাই করা যায়নি। সাধারণ পাসওয়ার্ড ব্যবহার করুন বা আবার চেষ্টা করুন।"
 
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "Couldn't verify your key."
@@ -2683,6 +2785,10 @@ msgstr "ক্রেডিট বা ডেবিট কার্ড"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Current code"
 msgstr "বর্তমান কোড"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Current common password"
+msgstr "বর্তমান সাধারণ পাসওয়ার্ড"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Current emergency code"
@@ -2845,6 +2951,10 @@ msgstr "ডিভাইসের নাম"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Device passcode"
 msgstr "ডিভাইসের পাসকোড"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Device protection is unavailable. You can still use each vault's master password."
+msgstr "ডিভাইসের সুরক্ষা উপলভ্য নেই। আপনি এখনও প্রতিটি ভল্টের মাস্টার পাসওয়ার্ড ব্যবহার করতে পারেন।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Device sync"
@@ -3138,6 +3248,10 @@ msgstr "শুধু সার্ভারের ঠিকানা লিখু
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter master password"
 msgstr "মাস্টার পাসওয়ার্ড লিখুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Enter the common password in the desktop app."
+msgstr "ডেস্কটপ অ্যাপে সাধারণ পাসওয়ার্ডটি লিখুন।"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Enter the day, month and year"
@@ -3447,6 +3561,10 @@ msgstr "{LIMIT_MB} MB-এর চেয়ে বড় ফাইল সংযু
 #: packages/core/src/app/components/EntryRow.tsx
 #~ msgid "Fill"
 #~ msgstr "পূরণ করুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Fill from desktop"
+msgstr "ডেস্কটপ অ্যাপ থেকে পূরণ করুন"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Fill logins from the Bramble extension without unlocking twice."
@@ -3792,6 +3910,10 @@ msgstr "এই ভল্টটিতে আইকন"
 msgid "Identity"
 msgstr "পরিচয়"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Idle timers are off until you lock the vaults or quit Bramble. Screen lock settings still apply."
+msgstr "ভল্ট লক করা বা Bramble বন্ধ করা পর্যন্ত নিষ্ক্রিয়তার টাইমার বন্ধ থাকবে। স্ক্রিন লকের সেটিংস প্রযোজ্য থাকবে।"
+
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 #~ msgid "If the numbers differ, someone else is trying to join. Reject it there and start again with a new code."
 #~ msgstr "If the numbers differ, someone else is trying to join. Reject it there and start again with a new code."
@@ -3886,6 +4008,10 @@ msgstr "Autofill ট্যাবে আপনার ব্রাউজারে�
 #~ msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app. Both screens will then show the same symbols."
 #~ msgstr "Bramble এক্সটেনশনে, প্রথম স্ক্রিনে লিংক করুন চাপুন, অথবা সেটিংস → সিঙ্ক → ডেস্কটপ অ্যাপ খুলুন। এরপর উভয় স্ক্রিনে একই প্রতীক দেখানো হবে।"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "In the desktop app, go to Settings › Security › Common password to select vaults and approve this browser."
+msgstr "ডেস্কটপ অ্যাপে সেটিংস › নিরাপত্তা › সাধারণ পাসওয়ার্ডে গিয়ে ভল্টগুলো বেছে নিন এবং এই ব্রাউজারকে অনুমোদন দিন।"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then press Link here."
@@ -3902,6 +4028,10 @@ msgstr "ব্যবহার করা হচ্ছে:"
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Include a number"
 msgstr "একটি সংখ্যা যোগ করুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Incorrect common password."
+msgstr "সাধারণ পাসওয়ার্ড ভুল।"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -4140,6 +4270,10 @@ msgstr "ডিভাইস যুক্ত করা শেষ না হওয�
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you're locked out."
 msgstr "এটি কোনো নিরাপদ ও অফলাইন জায়গায় রাখুন। এই কোডটি থাকলে যে কেউ আপনার ভল্ট আনলক করতে পারে, এবং আপনি লক আউট হয়ে গেলে ফিরে আসার একমাত্র উপায় এটি।"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Keep unlocked until Bramble quits"
+msgstr "Bramble বন্ধ করা পর্যন্ত খোলা রাখুন"
 
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "KeePass master password"
@@ -4387,6 +4521,10 @@ msgstr "লিংক করা শেষ হয়নি। আবার লি�
 msgid "Lion"
 msgstr "সিংহ"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Loading…"
+msgstr "লোড হচ্ছে…"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Lock"
 msgstr "তালা"
@@ -4404,6 +4542,10 @@ msgstr "{label} লক করুন"
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Lock all vaults"
 msgstr "সব ভল্ট লক করুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Lock browser vaults"
+msgstr "ব্রাউজারের ভল্টগুলো লক করুন"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Lock the vault and require autofill auth after inactivity"
@@ -4425,6 +4567,7 @@ msgstr "কিছুক্ষণ ব্যবহার না করলে ভ�
 msgid "Lock when the screen locks"
 msgstr "স্ক্রিন লক হলে ভল্ট লক করুন"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Locked"
@@ -4521,6 +4664,10 @@ msgstr "ডিফল্ট করুন"
 #~ msgid "Make text larger or smaller than your system's"
 #~ msgstr "আপনার সিস্টেমের তুলনায় টেক্সট বড় বা ছোট করুন"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Manage"
+msgstr "পরিচালনা করুন"
+
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Manage auto-renew"
 msgstr "অটো-রিনিউ পরিচালনা করুন"
@@ -4559,6 +4706,10 @@ msgstr "ব্যবহৃত হিসেবে চিহ্নিত করু
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Master password"
 msgstr "মাস্টার পাসওয়ার্ড"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Master password for {name}"
+msgstr "{name} এর মাস্টার পাসওয়ার্ড"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Master password set."
@@ -4620,6 +4771,7 @@ msgstr "মাস ১ থেকে ১২ পর্যন্ত হয়।"
 msgid "Moon"
 msgstr "চাঁদ"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
@@ -4717,6 +4869,10 @@ msgstr "নতুন"
 msgid "New {modeLabel}"
 msgstr "নতুন {modeLabel}"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "New common password"
+msgstr "নতুন সাধারণ পাসওয়ার্ড"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "New login"
 msgstr "নতুন লগইন"
@@ -4790,6 +4946,7 @@ msgstr "এই ডেটাবেসে ইমপোর্ট করার ম�
 msgid "No importable items were found in this file."
 msgstr "এই ফাইলে ইমপোর্ট করার মতো কোনো আইটেম পাওয়া যায়নি।"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "No items found matching your search."
 msgstr "সার্চের সাথে মেলে এমন কোনো আইটেম পাওয়া যায়নি।"
@@ -5258,6 +5415,10 @@ msgstr "একটি Bramble ব্যাকআপ খুলুন, বা অ�
 #~ msgid "Open an encrypted .bramble backup and make it the vault on this device."
 #~ msgstr "এনক্রিপ্ট করা একটি .bramble ব্যাকআপ খুলে এই ডিভাইসের ভল্ট হিসেবে ব্যবহার করুন।"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Open an HTTPS sign-in page to fill from desktop."
+msgstr "ডেস্কটপ অ্যাপ থেকে পূরণ করতে একটি HTTPS লগইন পৃষ্ঠা খুলুন।"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Open attachment"
 msgstr "সংযুক্তি খুলুন"
@@ -5269,6 +5430,10 @@ msgstr "ওই ডিভাইসে Bramble খুলুন এবং সেখ
 #: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Open Bramble on the other computer and choose {path}"
 msgstr "অন্য কম্পিউটারে Bramble খুলে {path} নির্বাচন করুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Open Bramble on this computer and approve this browser under Security › Common password."
+msgstr "এই কম্পিউটারে Bramble খুলুন এবং নিরাপত্তা › সাধারণ পাসওয়ার্ড থেকে এই ব্রাউজারকে অনুমোদন দিন।"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #~ msgid "Open Bramble on this computer, go to Settings → Sync → Browsers and choose Connect a browser, then press Link. Both screens will show the same symbols."
@@ -5314,6 +5479,7 @@ msgstr "ইমেইল সুরক্ষার সেটিংস খুলু
 msgid "Open file"
 msgstr "ফাইল খুলুন"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/layouts/AppLayout.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -5568,6 +5734,7 @@ msgstr "পাসওয়ার্ড"
 msgid "passwords don't match"
 msgstr "পাসওয়ার্ড মিলছে না"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Passwords don't match"
@@ -5936,6 +6103,10 @@ msgstr "একটি ট্যাগ সরান"
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Remove attachment"
 msgstr "সংযুক্তি সরান"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Remove common password"
+msgstr "সাধারণ পাসওয়ার্ড সরান"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Remove field"
@@ -6307,6 +6478,10 @@ msgstr "তবুও সংরক্ষণ করুন"
 msgid "Save attachment"
 msgstr "সংযুক্তি সেভ করুন"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Save common password"
+msgstr "সাধারণ পাসওয়ার্ড সংরক্ষণ করুন"
+
 #: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 msgid "Save file"
 msgstr "ফাইল সংরক্ষণ করুন"
@@ -6379,6 +6554,7 @@ msgstr "আপনি একটি ফিল্ডে ক্লিক করল�
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "সেভ হয়েছে। {0} শুধু একটি বিকল্প নাম তৈরি করেই যাচাই করা যায়।"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
@@ -6567,6 +6743,7 @@ msgstr "সিকিউরিটি কি দিয়ে আনলক হয�
 msgid "Select {name}"
 msgstr "{name} সিলেক্ট করুন"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Select all"
 msgstr "সব বাছাই করুন"
@@ -6655,6 +6832,10 @@ msgstr "কোনো পলিসি বা অন্য এক্সটেন�
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Set password"
 msgstr "পাসওয়ার্ড সেট করুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Set up"
+msgstr "সেট আপ করুন"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Set up {brand} on this device to use this."
@@ -7528,6 +7709,7 @@ msgstr "ডেস্কটপ অ্যাপ ভল্ট পাঠায়ন
 #~ msgid "The desktop app is showing the same symbols and waiting for you to approve there. Approve only if they match."
 #~ msgstr "ডেস্কটপ অ্যাপ একই চিহ্নগুলো দেখাচ্ছে এবং সেখানে আপনার অনুমোদনের অপেক্ষায় আছে। চিহ্নগুলো মিললেই শুধু অনুমোদন করুন।"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "The desktop app is still linked, but this browser's permission to talk to it was turned off."
 msgstr "ডেস্কটপ অ্যাপ এখনো লিংক করা আছে, তবে এর সাথে যোগাযোগ করার জন্য এই ব্রাউজারের অনুমতি বন্ধ করা হয়েছে।"
@@ -7854,6 +8036,10 @@ msgstr "এই ব্রাউজারে আছে {browserName} ({browserEntr
 msgid "This browser has {browserName} ({browserEntries} entries). The desktop app has {desktopName}."
 msgstr "এই ব্রাউজারে আছে {browserName} ({browserEntries}টি এন্ট্রি)। ডেস্কটপ অ্যাপে আছে {desktopName}।"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This browser is approved. Choose “Fill from desktop” on a sign-in page."
+msgstr "এই ব্রাউজার অনুমোদিত। লগইন পৃষ্ঠায় ‘ডেস্কটপ অ্যাপ থেকে পূরণ করুন’ বেছে নিন।"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "this browser only"
 msgstr "শুধু এই ব্রাউজারে"
@@ -8017,6 +8203,10 @@ msgstr "এই ডোমেইন ও সাবডোমেইন"
 msgid "This entry has as many tags as it can hold."
 msgstr "এই এন্ট্রিতে আর ট্যাগ যোগ করা যাবে না।"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "This entry has changed. Reopen it before editing."
+msgstr "এই এন্ট্রি বদলে গেছে। সম্পাদনার আগে আবার খুলুন।"
+
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "This entry was changed on two devices before they synced."
 msgstr "সিঙ্ক হওয়ার আগে এই এন্ট্রি দুটি ডিভাইসে বদলানো হয়েছে।"
@@ -8092,9 +8282,21 @@ msgstr "এই পাসওয়ার্ডটি দুর্বল। এই
 msgid "This password is weak. Anyone who gets your vault file could crack it offline."
 msgstr "এই পাসওয়ার্ডটি দুর্বল। আপনার ভল্ট ফাইল পেলে যে কেউ এটি অফলাইনে ক্র্যাক করতে পারে।"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This password is weak. It protects all selected vaults."
+msgstr "এই পাসওয়ার্ডটি দুর্বল। এটি নির্বাচিত সব ভল্ট সুরক্ষিত রাখে।"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This removes the common password and browser approvals on this computer and locks all vaults. Your vaults and their master passwords stay the same."
+msgstr "এই কম্পিউটার থেকে সাধারণ পাসওয়ার্ড ও ব্রাউজারের অনুমোদন সরিয়ে সব ভল্ট লক করা হবে। ভল্ট ও সেগুলোর মাস্টার পাসওয়ার্ড অপরিবর্তিত থাকবে।"
+
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 #~ msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
 #~ msgstr "এতে এই ডিভাইস থেকে ভল্ট সরিয়ে ফেলা হবে। আপনার অন্য ডিভাইসে সিঙ্ক করা কপিগুলোতে কোনো প্রভাব পড়বে না, আর এটি এখান থেকে আর ফিরিয়ে আনা যাবে না। চালিয়ে যেতে নিশ্চিত করুন।"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This skips the selected vaults' idle timers. Screen lock settings and Lock all vaults still apply."
+msgstr "নির্বাচিত ভল্টের নিষ্ক্রিয়তার টাইমার উপেক্ষা করা হবে। স্ক্রিন লকের সেটিংস ও সব ভল্ট লক করার বিকল্প কার্যকর থাকবে।"
 
 #: packages/core/src/hooks/useSecondFactorMessage.tsx
 msgid "This unlock method is damaged. Use another one, or your emergency code."
@@ -8332,6 +8534,10 @@ msgstr "অনেকবার চেষ্টা করা হয়েছে।
 msgid "Too many wrong tries. The code below has changed."
 msgstr "অনেকবার ভুল চেষ্টা হয়েছে। নিচের কোডটি বদলে গেছে।"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Too much data to send. Open Bramble on this computer."
+msgstr "পাঠানোর জন্য ডেটার পরিমাণ খুব বেশি। এই কম্পিউটারে Bramble খুলুন।"
+
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "Total Items"
 #~ msgstr "মোট আইটেম"
@@ -8344,6 +8550,7 @@ msgstr "স্পর্শ ১/২"
 msgid "Touch 2 of 2"
 msgstr "স্পর্শ ২/২"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Touch ID"
 msgstr "Touch ID"
@@ -8356,6 +8563,7 @@ msgstr "আপনার ব্রাউজারের জন্য Touch ID"
 msgid "Touch ID for your browser is set up"
 msgstr "আপনার ব্রাউজারের জন্য Touch ID সেট আপ করা হয়েছে"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Touch ID or Apple Watch"
 msgstr "Touch ID বা Apple Watch"
@@ -8411,6 +8619,8 @@ msgstr "ট্রফি"
 msgid "Trumpet"
 msgstr "ট্রাম্পেট"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/ErrorBoundary.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
@@ -8514,6 +8724,27 @@ msgstr "ইউনিকর্ন"
 msgid "Unlock"
 msgstr "আনলক করুন"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults on desktop"
+msgstr "ডেস্কটপ অ্যাপে সব ভল্ট খুলুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults with {method}"
+msgstr "{method} দিয়ে সব ভল্ট খুলুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults with common password"
+msgstr "সাধারণ পাসওয়ার্ড দিয়ে সব ভল্ট খুলুন"
+
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock browser vault separately"
+msgstr "ব্রাউজারের ভল্ট আলাদাভাবে খুলুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock browser vaults"
+msgstr "ব্রাউজারের ভল্টগুলো আনলক করুন"
+
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock in a window"
 msgstr "উইন্ডোতে আনলক করুন"
@@ -8522,6 +8753,34 @@ msgstr "উইন্ডোতে আনলক করুন"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Unlock on open"
 msgstr "খোলার সময় আনলক"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock on this computer"
+msgstr "এই কম্পিউটারে আনলক করুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults"
+msgstr "নির্বাচিত ভল্ট খুলুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults on desktop"
+msgstr "ডেস্কটপ অ্যাপে নির্বাচিত ভল্ট খুলুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults with {method}"
+msgstr "{method} দিয়ে নির্বাচিত ভল্ট খুলুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults with common password"
+msgstr "সাধারণ পাসওয়ার্ড দিয়ে নির্বাচিত ভল্ট খুলুন"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock several vaults at once. Each keeps its own master password."
+msgstr "একসঙ্গে একাধিক ভল্ট খুলুন। প্রতিটির নিজস্ব মাস্টার পাসওয়ার্ড থাকবে।"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock the selected vaults together on this computer."
+msgstr "এই কম্পিউটারে নির্বাচিত ভল্ট একসঙ্গে খুলুন।"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before adding a key."
@@ -8692,10 +8951,17 @@ msgstr "পাসকোড ব্যবহার করে আপনার ভ�
 msgid "Unlocked"
 msgstr "আনলক করা হয়েছে"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
+msgid "Unlocked on this computer"
+msgstr "এই কম্পিউটারে আনলক করা হয়েছে"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Unlocking counts as confirming it's you until the vault locks."
 msgstr "ভল্ট লক না হওয়া পর্যন্ত আনলক করাকেই আপনার পরিচয় নিশ্চিত করা হিসেবে ধরা হবে।"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Unlocking…"
@@ -8802,6 +9068,10 @@ msgstr "YubiKey-এর মতো একটি নিরাপত্তা কী
 #: packages/core/src/app/hooks/usePasswordFloor.tsx
 msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
 msgstr "কমপক্ষে {MIN_PASSWORD_LENGTH} অক্ষর ব্যবহার করুন।"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Use at least 12 characters for the common password."
+msgstr "সাধারণ পাসওয়ার্ডে অন্তত ১২টি অক্ষর ব্যবহার করুন।"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."
@@ -9152,6 +9422,7 @@ msgstr "Windows আপনার সিকিউরিটি কি-এর PIN �
 msgid "Windows asks for your key's PIN in its own window."
 msgstr "Windows তার নিজস্ব উইন্ডোতে আপনার সিকিউরিটি কি-এর PIN চায়।"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Windows Hello"
 msgstr "Windows Hello"

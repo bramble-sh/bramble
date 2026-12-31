@@ -147,6 +147,10 @@
 		"message": "Cofre bloqueado",
 		"description": "Autofill dropdown row shown when the vault is locked."
 	},
+	"fillFromDesktop": {
+		"message": "Preencher pelo aplicativo para computador",
+		"description": "Autofill action on the locked row and field icon. Opens the desktop app to choose a login."
+	},
 	"vaultLockedUnlockHint": {
 		"message": "Clique para desbloquear em uma janela",
 		"description": "Sub-text under 'Vault locked' in the autofill dropdown."

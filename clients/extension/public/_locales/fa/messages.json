@@ -147,6 +147,10 @@
 		"message": "گاوصندوق قفل است",
 		"description": "Autofill dropdown row shown when the vault is locked."
 	},
+	"fillFromDesktop": {
+		"message": "تکمیل از برنامهٔ دسکتاپ",
+		"description": "Autofill action on the locked row and field icon. Opens the desktop app to choose a login."
+	},
 	"vaultLockedUnlockHint": {
 		"message": "کلیک کنید تا در یک پنجره باز شود",
 		"description": "Sub-text under 'Vault locked' in the autofill dropdown."

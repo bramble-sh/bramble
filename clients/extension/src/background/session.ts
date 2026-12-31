@@ -16,7 +16,7 @@ import { SyncVaultMsgSchema } from "../sync/messages";
 import { clearIndex, forgetVault } from "./autofill-index";
 import { runDueBackups } from "./backup";
 import { CAPTURE_KEY_PREFIX } from "./corner-prompt";
-import { retargetLink } from "./desktop-link";
+import { lockDesktopSession, retargetLink } from "./desktop-link";
 import { flagsHydration } from "./flags";
 import { mailboxDriver, retargetMailboxToOpenVault } from "./mailbox";
 import { sendToOffscreen } from "./offscreen-client";
@@ -172,6 +172,7 @@ onBeforeDispatch((message, sender) => {
 	if (message?.type !== "CRYPTO_LOCK" || !isExtensionSender(sender)) {
 		return;
 	}
+	void lockDesktopSession();
 	beginAutofillLockTransition();
 	vekStore.beginVekMutation();
 	prestartedCryptoLocks++;
@@ -305,6 +306,7 @@ async function removeHandoffKeys(): Promise<void> {
  * services. The idle auto-lock alarm, the lock-vault command, OS screen-lock, and view-lock's
  * last-view-close all land here. */
 export async function clearSession(): Promise<void> {
+	void lockDesktopSession();
 	// This is synchronous on entry, before any VEK/session cleanup await. A caller may
 	// already have begun a wider CRYPTO_LOCK transition; the counter keeps that safe.
 	beginAutofillLockTransition();

@@ -9,7 +9,7 @@ two are CI-safe.
 | `extension/transport-race/` | `pnpm test:transport-race` | `FIREFOX_BINARY` for the Firefox project | the browser's own request/reply primitive |
 | `sync/` | `pnpm test:e2e:sync` | a CLI build for `cli-pair` (servers auto-start) | two peers pairing over real WebRTC, or the relay |
 | `android/` | `pnpm test:e2e:android` | a device attached | the **shipped** app: uniffi Rust core, native storage |
-| `desktop-link/` | `pnpm test:e2e:desktop-link` | macOS (builds the desktop app) | the real desktop app and extension, linked over native messaging |
+| `desktop-link/` | `pnpm test:e2e:desktop-link` on macOS, [Linux instructions](../docs/unlock-selected-vaults-plan.md#linux-end-to-end-test) | macOS and selected specs on Linux | the real desktop app and extension, linked over native messaging |
 
 `ios/maestro/` and `android/maestro/` hold [Maestro](https://docs.maestro.dev) flows instead, because
 Playwright can't drive the iOS app, or Android's autofill in another app. They are run by hand; see
@@ -367,9 +367,20 @@ The script builds the extension and the desktop app (`cargo build`, a few minute
 the config starts the local relay (port 7400, or `BRAMBLE_E2E_RELAY_PORT`) and the desktop's Vite
 dev server on port 1420. Neither
 is reused if something already holds the port: the debug build loads its window from 1420, so a dev
-server already there is someone else's. macOS only; the tests skip elsewhere.
+server already there is someone else's. The command above runs the macOS suite.
 
-**What it touches.** The desktop app runs with `HOME` and `CFFIXED_USER_HOME` pointed at a scratch
+On Linux, build the desktop and extension first, then use the
+[Linux harness](../docs/unlock-selected-vaults-plan.md#linux-end-to-end-test).
+It starts a private X display, session bus and keyring for the run. The desktop
+fixture refuses to use the normal login session. To check that a common password
+and autofill work only for the two browser vaults out of three on the desktop,
+run the following command.
+
+```sh
+bash e2e/desktop-link/linux.sh common-password.spec.ts
+```
+
+**What it touches on macOS.** The desktop app runs with `HOME` and `CFFIXED_USER_HOME` pointed at a scratch
 directory under `/tmp`, with a throwaway keychain as its default, so its data, socket,
 native-messaging manifests and keychain items stay out of your own install. The fixture refuses to
 start if `security` would still read your keychain settings under the scratch HOME, and fails the run
@@ -416,7 +427,7 @@ from the window, so the debug build saves exports into `BRAMBLE_E2E_SAVE_DIR` in
   `ownApp` to its own name, `test.use({ ownApp: "bramble-file" })`, and gets an app of its own. Two
   specs with the same value share one.
 
-**Not covered:** Firefox, Windows and Linux, and an older build on either side. To try main's
+**Coverage limits.** Firefox, Windows and older builds on either side remain untested here. To try main's
 extension against this app, build it in a worktree and load its `dist-chromium` by hand.
 
 ---

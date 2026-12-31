@@ -111,8 +111,14 @@ pub fn storage_write_vault(
     app: AppHandle,
     blob: Vec<u8>,
     vault_id: Option<String>,
+    entry_ticket: Option<u64>,
 ) -> CmdResult<()> {
-    ops::write_vault(&data_dir(&app)?, &blob, vault_id.as_deref())
+    let root = data_dir(&app)?;
+    let write = || ops::write_vault(&root, &blob, vault_id.as_deref());
+    if let Some(ticket) = entry_ticket {
+        return crate::socket::entries::write(ticket, vault_id.as_deref(), write);
+    }
+    write()
 }
 
 #[tauri::command]
@@ -142,11 +148,15 @@ pub fn storage_write_quarantine(
 
 #[tauri::command]
 pub fn storage_restore_vault_backup(app: AppHandle, vault_id: Option<String>) -> CmdResult<bool> {
+    if let Some(id) = &vault_id {
+        crate::local_unlock::revoke(id)?;
+    }
     ops::restore_vault_backup(&data_dir(&app)?, vault_id.as_deref())
 }
 
 #[tauri::command]
 pub fn storage_delete_vault(app: AppHandle, vault_id: String) -> CmdResult<()> {
+    crate::local_unlock::revoke(&vault_id)?;
     ops::delete_vault(&data_dir(&app)?, &vault_id)
 }
 
@@ -179,6 +189,9 @@ pub(crate) fn get_meta(dir: &Path, key: &str) -> CmdResult<Option<Value>> {
 
 /// What the window writes. The app acts on some of it, and goes by its own copy from then on.
 pub(crate) fn set_meta(dir: &Path, key: String, value: Value) -> CmdResult<()> {
+    if key == crate::pairing::VAULT_REGISTRY_KEY {
+        return crate::local_unlock::update_registry(dir, || ops::set_meta(dir, key, value));
+    }
     let opened =
         (key == crate::pairing::ACTIVE_VAULT_KEY).then(|| value.as_str().map(str::to_string));
     crate::autolock::pref_written(&key, Some(&value));
@@ -192,6 +205,9 @@ pub(crate) fn set_meta(dir: &Path, key: String, value: Value) -> CmdResult<()> {
 }
 
 pub(crate) fn remove_meta(dir: &Path, key: &str) -> CmdResult<()> {
+    if key == crate::pairing::VAULT_REGISTRY_KEY {
+        return crate::local_unlock::update_registry(dir, || ops::remove_meta(dir, key));
+    }
     crate::autolock::pref_written(key, None);
     ops::remove_meta(dir, key)?;
     if key == crate::pairing::ACTIVE_VAULT_KEY {
@@ -224,10 +240,7 @@ pub async fn shell_choose_save(
     let app = window.app_handle().clone();
     // The blocking panel must not run on the main thread.
     let picked = tauri::async_runtime::spawn_blocking(move || {
-        app.dialog()
-            .file()
-            .set_file_name(name)
-            .blocking_save_file()
+        app.dialog().file().set_file_name(name).blocking_save_file()
     })
     .await
     .map_err(|e| format!("save dialog: {e}"))?;

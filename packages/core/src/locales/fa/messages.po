@@ -260,6 +260,14 @@ msgstr "{count, plural, one {نمایش # تغییر} other {نمایش # تغی
 msgid "{count} at risk"
 msgstr "{count} در معرض خطر"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "{count} of {total} unlocked"
+msgstr "{count} از {total} قفل شده"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "{count} of {total} unlocked. Use the other vaults' master passwords to open them."
+msgstr "{count} از {total} قفل شده. از رمز عبور اصلی گاوصندوق‌های دیگر برای باز کردن آن‌ها استفاده کنید."
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "{count} other logins use this password"
 msgstr "{count} اطلاعات ورود دیگر از این رمز عبور استفاده می‌کنند"
@@ -333,6 +341,7 @@ msgstr "{label} در انتظار همگام‌سازی با این دستگاه
 msgid "{label} wants to sync"
 msgstr "{label} می‌خواهد همگام‌سازی شود"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "{label}, switch vault"
 msgstr "{label}، تغییر گاوصندوق"
@@ -560,6 +569,10 @@ msgstr "توکن دست‌کم ۱۶ حرف، رقم، خط تیره یا زیر�
 #: packages/core/src/app/components/VaultFileCards.tsx
 msgid "A two-factor unlock method that no longer opened this vault was removed."
 msgstr "یک روش بازکردن دو عاملی که دیگر این گاوصندوق را باز نمی‌کرد، حذف شد."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "A vault or browser link changed. Open each vault individually and set up the common password again."
+msgstr "یک گاوصندوق یا لینک مرورگر تغییر کرد. هر گاوصندوق را به‌طور جداگانه باز کنید و دوباره رمز عبور مشترک را تنظیم کنید."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "A wrong code was entered on another device."
@@ -858,6 +871,11 @@ msgstr "همه"
 msgid "All {vaultCount} vaults get the master password you set here, and one emergency code."
 msgstr "همه {vaultCount} گاوصندوق، رمز عبور اصلی‌ای را که اینجا تنظیم می‌کنید، به همراه یک کد اضطراری دریافت می‌کنند."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/components/VaultSwitcher.tsx
+msgid "All vaults"
+msgstr "همهٔ گاوصندوق‌ها"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "all your devices"
 msgstr "همه دستگاه‌های شما"
@@ -874,6 +892,10 @@ msgstr "اجازه دادن دوباره"
 msgid "Allow and continue"
 msgstr "اجازه دادن و ادامه"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+#~ msgid "Allow fills from the selected vaults in these linked browsers. You'll pick the login in Bramble on this computer."
+#~ msgstr "از گاوصندوق‌های انتخاب شده در این مرورگرهای پیوندشده پر کردن خودکار را امکان‌پذیر کنید. در این رایانه، رمز ورود را در Bramble انتخاب کنید."
+
 #: packages/core/src/app/components/ScreenshotBlockedToast.tsx
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
 msgid "Allow for 10 minutes"
@@ -882,6 +904,15 @@ msgstr "اجازه دادن به مدت ۱۰ دقیقه"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Allow passcode fallback"
 msgstr "اجازه بازگشت به کد عبور"
+
+#. placeholder {0}: request.browser
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Allow this browser ({0}) to view, add and edit entries in these vaults until you lock the browser or desktop?"
+msgstr "تا وقتی مرورگر یا برنامهٔ دسکتاپ را قفل نکرده‌اید، این مرورگر ({0}) اجازه داشته باشد ورودی‌های این گاوصندوق‌ها را ببیند، اضافه و ویرایش کند؟"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Allow this browser to view, add and edit entries, including passwords, while these vaults are unlocked."
+msgstr "تا وقتی قفل این گاوصندوق‌ها باز است، به این مرورگر اجازه دهید ورودی‌ها، از جمله گذرواژه‌ها را ببیند، اضافه و ویرایش کند."
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Allow this use of {keyName}?"
@@ -902,6 +933,10 @@ msgstr "از قبل از آن در دستگاه‌های دیگر خود است�
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Also stop using a server its owner runs:"
 msgstr "همچنین توقف استفاده از سروری که صاحب دستگاه اداره می‌کند:"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Also unlock selected vaults with {method}"
+msgstr "باز کردن قفل گاوصندوق‌های انتخاب‌شده با {method} نیز ممکن باشد"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "An account number is 25 digits"
@@ -947,6 +982,10 @@ msgstr "اطلاعات ورود دیگری از این رمز عبور استف�
 msgid "Another save dialog was already open. Try again."
 msgstr "یک پنجرهٔ ذخیرهٔ دیگر از قبل باز بود. دوباره تلاش کنید."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Anyone who knows this password can open all selected vaults from your account on this computer. Vaults with a second factor must be unlocked separately."
+msgstr "هر کسی که این رمز عبور را بداند، می‌تواند همهٔ گاوصندوق‌های انتخاب شده را از حساب شما در این رایانه باز کند. گاوصندوق‌هایی که یک عامل دوم دارند، باید جداگانه قفل شوند."
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Anywhere on the site"
 msgstr "در هر جای سایت"
@@ -967,13 +1006,19 @@ msgstr "ظاهر"
 msgid "Apple"
 msgstr "سیب"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Apple Watch"
 msgstr "Apple Watch"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "Approve"
 msgstr "تأیید"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Approve access in the desktop app."
+msgstr "دسترسی را در برنامهٔ دسکتاپ تأیید کنید."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -1105,9 +1150,15 @@ msgstr "توقف تمدید خودکار: کارت شما رد شد"
 msgid "Auto-submit after fill"
 msgstr "ارسال خودکار پس از پر کردن"
 
+#: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Autofill"
 msgstr "تکمیل خودکار"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+#~ msgid "Autofill in these browsers unlocks and locks with the selected vaults. You'll choose each login in Bramble on this computer."
+#~ msgstr "در این مرورگرها، قفل تکمیل خودکار هم‌زمان با گاوصندوق‌های انتخاب‌شده باز و بسته می‌شود. هر بار اطلاعات ورود را در Bramble روی این رایانه انتخاب می‌کنید."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Autofill menu rows"
@@ -1125,6 +1176,7 @@ msgstr "پیشنهادهای تکمیل خودکار"
 msgid "Avoid look-alike characters (0 O l 1)"
 msgstr "پرهیز از نویسه‌های مشابه (0 O l 1)"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 #: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
@@ -1511,6 +1563,10 @@ msgstr "بررسی کلید"
 msgid "Check passwords for breaches"
 msgstr "بررسی رمزهای عبور از نظر نشت"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Check that your keyring is unlocked and this computer supports TPM 2.0 and systemd credentials. You can still use each vault's master password."
+msgstr "بررسی کنید که گنجشین شما قفل نشده و این رایانه از TPM 2.0 و اعتبارات systemd پشتیبانی می‌کند. هنوز می‌توانید از رمز عبور اصلی هر گاوصندوق استفاده کنید."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Check the digits; that isn't a valid card number."
 msgstr "ارقام را بررسی کنید؛ این شماره کارت معتبر نیست."
@@ -1518,6 +1574,10 @@ msgstr "ارقام را بررسی کنید؛ این شماره کارت معت�
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Check the key first."
 msgstr "ابتدا کلید را بررسی کنید."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Check the master password for each selected vault."
+msgstr "رمز عبور اصلی هر گاوصندوق انتخاب شده را بررسی کنید."
 
 #. placeholder {0}: linkPending.label
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
@@ -1585,6 +1645,10 @@ msgstr "انتخاب یک رمز عبور اصلی"
 msgid "Choose a password for the exported file."
 msgstr "برای فایل برون‌بری‌شده یک رمز عبور انتخاب کنید."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Choose a vault"
+msgstr "یک گاوصندوق انتخاب کنید"
+
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 msgid "Choose a vault to delete"
 msgstr "انتخاب یک گاوصندوق برای حذف"
@@ -1597,6 +1661,10 @@ msgstr "انتخاب یک گاوصندوق برای باز کردن"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Choose another file"
 msgstr "انتخاب یک فایل دیگر"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose how to unlock in the desktop app."
+msgstr "روش باز کردن قفل را در برنامهٔ دسکتاپ انتخاب کنید."
 
 #: packages/core/src/app/components/SecondFactorFields.tsx
 msgid "Choose key file"
@@ -1614,9 +1682,17 @@ msgstr "گاوصندوقی را که این موارد باید به آن وار
 msgid "Choose the vault's name at the top."
 msgstr "نام گاوصندوق را در بالا انتخاب کنید."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose vaults with a master password and no second factor."
+msgstr "گاوصندوق‌هایی را انتخاب کنید که دارای رمز عبور اصلی و بدون عامل دوم هستند."
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Choose where to store encrypted backups."
 msgstr "محل ذخیره نسخه‌های پشتیبان رمزگذاری‌شده را انتخاب کنید."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Choose which linked browsers can request a fill for each vault."
+msgstr "برای هر گاوصندوق، مرورگرهای پیوندی مجاز به درخواست پر کردن را انتخاب کنید."
 
 #: packages/core/src/app/components/SecondFactorFields.tsx
 msgid "Choose your key file."
@@ -1707,6 +1783,14 @@ msgstr "به‌زودی"
 msgid "Comma (,)"
 msgstr "ویرگول (,)"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Common password"
+msgstr "رمز عبور مشترک"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Common password saved. Use it the next time you unlock."
+msgstr "رمز عبور مشترک ذخیره شد. در باراً باز کردن، از آن استفاده کنید."
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Compact"
 msgstr "فشرده"
@@ -1729,6 +1813,10 @@ msgstr "رایانه"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Confirm"
 msgstr "تأیید"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Confirm common password"
+msgstr "تایید رمز عبور مشترک"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -1993,6 +2081,12 @@ msgstr "در حال کپی کردن گاوصندوق برنامه دسکتاپ �
 msgid "Corn"
 msgstr "ذرت"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Could not lock the browser vaults. Try again."
+msgstr "قفل کردن گاوصندوق‌های مرورگر ممکن نشد. دوباره تلاش کنید."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "Could not reach the desktop app."
 msgstr "دسترسی به برنامه دسکتاپ ممکن نشد."
@@ -2085,6 +2179,10 @@ msgstr "ذخیره کد 2FA ممکن نشد. دوباره تلاش کنید."
 msgid "Couldn't save the master password. Please try again."
 msgstr "ذخیره رمز عبور اصلی ممکن نشد. لطفاً دوباره تلاش کنید."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Couldn't set up quick unlock. Try again or save with the common password alone."
+msgstr "راه‌اندازی قفل‌گشایی سریع ممکن نشد. دوباره تلاش کنید یا فقط رمز عبور مشترک را ذخیره کنید."
+
 #: packages/core/src/app/components/VaultSwitcher.tsx
 msgid "Couldn't switch vaults."
 msgstr "تغییر گاوصندوق ممکن نشد."
@@ -2092,6 +2190,10 @@ msgstr "تغییر گاوصندوق ممکن نشد."
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Couldn't unlock the vault."
 msgstr "باز کردن قفل گاوصندوق ممکن نشد."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Couldn't verify your identity. Use the common password or try again."
+msgstr "تأیید هویت شما ممکن نشد. از رمز عبور مشترک استفاده کنید یا دوباره تلاش کنید."
 
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "Couldn't verify your key."
@@ -2184,6 +2286,10 @@ msgstr "کارت اعتباری یا نقدی"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Current code"
 msgstr "کد فعلی"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Current common password"
+msgstr "رمز عبور مشترک فعلی"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Current emergency code"
@@ -2325,6 +2431,10 @@ msgstr "نام دستگاه"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Device passcode"
 msgstr "کد عبور دستگاه"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Device protection is unavailable. You can still use each vault's master password."
+msgstr "محافظت دستگاه در دسترس نیست. همچنان می‌توانید از رمز عبور اصلی هر گاوصندوق استفاده کنید."
 
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Devices"
@@ -2583,6 +2693,10 @@ msgstr "فقط نشانی سرور را وارد کنید، مانند https://m
 msgid "Enter master password"
 msgstr "رمز عبور اصلی را وارد کنید"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Enter the common password in the desktop app."
+msgstr "رمز عبور مشترک را در برنامه دسکتاپ وارد کنید."
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Enter the day, month and year"
 msgstr "روز، ماه و سال را وارد کنید"
@@ -2819,6 +2933,10 @@ msgstr "فایل ذخیره شد. پس از پایان کار با آن، آن �
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Files over {LIMIT_MB} MB can't be attached."
 msgstr "فایل‌های بیش از {LIMIT_MB} مگابایت قابل پیوست نیستند."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Fill from desktop"
+msgstr "تکمیل از برنامهٔ دسکتاپ"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Fills the username box"
@@ -3112,6 +3230,10 @@ msgstr "نمادها در این گاوصندوق"
 msgid "Identity"
 msgstr "هویت"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Idle timers are off until you lock the vaults or quit Bramble. Screen lock settings still apply."
+msgstr "تا زمانی که گاوصندوق‌ها را قفل کنید یا از Bramble خارج شوید، شمارنده‌های ایستایی خاموش هستند. تنظیمات قفل صفحه هنوز اعمال می‌شوند."
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "If the site asks for a code to finish setting up, enter this one."
 msgstr "اگر سایت برای پایان راه‌اندازی کدی خواست، این کد را وارد کنید."
@@ -3190,6 +3312,10 @@ msgstr "در برگه Autofill، ابزارهای توسعه‌دهنده مرو
 #~ msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app."
 #~ msgstr "در افزونه Bramble، در صفحه اول «پیوند دادن» را بزنید، یا تنظیمات ← همگام‌سازی ← برنامه دسکتاپ را باز کنید."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "In the desktop app, go to Settings › Security › Common password to select vaults and approve this browser."
+msgstr "در برنامهٔ دسکتاپ، به تنظیمات › امنیت › رمز عبور مشترک بروید تا گاوصندوق‌ها را انتخاب و این مرورگر را تأیید کنید."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then press Link here."
@@ -3206,6 +3332,10 @@ msgstr "در حال استفاده:"
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Include a number"
 msgstr "شامل یک عدد"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Incorrect common password."
+msgstr "رمز عبور مشترک نادرست."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -3401,6 +3531,10 @@ msgstr "این صفحه را تا پایان جفت‌سازی باز نگه د�
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you're locked out."
 msgstr "این را در جایی امن و آفلاین نگه دارید. هر کسی که این کد را داشته باشد می‌تواند گاوصندوق شما را باز کند، و اگر نتوانید وارد گاوصندوق شوید، تنها راه بازگشت است."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Keep unlocked until Bramble quits"
+msgstr "تا خروج از Bramble باز بماند"
 
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "KeePass master password"
@@ -3611,6 +3745,10 @@ msgstr "پیوند کامل نشد. دوباره پیوند دهید."
 msgid "Lion"
 msgstr "شیر"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Loading…"
+msgstr "در حال بارگیری…"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Lock"
 msgstr "قفل"
@@ -3628,6 +3766,10 @@ msgstr "قفل {label}"
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Lock all vaults"
 msgstr "قفل همهٔ گاوصندوق‌ها"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Lock browser vaults"
+msgstr "قفل کردن گاوصندوق‌های مرورگر"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Lock the vault and require autofill auth after inactivity"
@@ -3649,6 +3791,7 @@ msgstr "قفل کردن گاوصندوق پس از عدم فعالیت"
 msgid "Lock when the screen locks"
 msgstr "قفل کردن هنگام قفل شدن صفحه"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Locked"
@@ -3713,6 +3856,10 @@ msgstr "Bramble را به مدیر رمز عبور پیش‌فرض خود تبد
 msgid "Make default"
 msgstr "پیش‌فرض کردن"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Manage"
+msgstr "مدیریت"
+
 #: packages/core/src/app/components/MailboxExpiryCard.tsx
 msgid "Manage auto-renew"
 msgstr "مدیریت تمدید خودکار"
@@ -3751,6 +3898,10 @@ msgstr "علامت‌گذاری به‌عنوان استفاده‌شده"
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Master password"
 msgstr "رمز عبور اصلی"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Master password for {name}"
+msgstr "رمز عبور اصلی برای {name}"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Master password set."
@@ -3812,6 +3963,7 @@ msgstr "ماه‌ها از ۱ تا ۱۲ هستند."
 msgid "Moon"
 msgstr "ماه"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
@@ -3901,6 +4053,10 @@ msgstr "جدید"
 msgid "New {modeLabel}"
 msgstr "{modeLabel} جدید"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "New common password"
+msgstr "رمز عبور مشترک جدید"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "New login"
 msgstr "اطلاعات ورود جدید"
@@ -3958,6 +4114,7 @@ msgstr "هیچ مورد قابل درون‌ریزی در این پایگاه د
 msgid "No importable items were found in this file."
 msgstr "در این فایل هیچ مورد قابل درون‌ریزی پیدا نشد."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "No items found matching your search."
 msgstr "هیچ موردی مطابق جستجوی شما یافت نشد."
@@ -4332,6 +4489,10 @@ msgstr "باز کردن <0>{0}</0> به‌عنوان گاوصندوق روی ا�
 msgid "Open a Bramble backup, or bring your passwords from another app."
 msgstr "یک نسخه پشتیبان Bramble را باز کنید یا رمزهای عبور خود را از برنامه دیگری وارد کنید."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Open an HTTPS sign-in page to fill from desktop."
+msgstr "برای تکمیل از برنامهٔ دسکتاپ، صفحهٔ ورود با پروتکل HTTPS را باز کنید."
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Open attachment"
 msgstr "باز کردن پیوست"
@@ -4343,6 +4504,10 @@ msgstr "Bramble را روی آن دستگاه باز کنید و رمز عبور
 #: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Open Bramble on the other computer and choose {path}"
 msgstr "Bramble را روی رایانه دیگر باز کنید و {path} را انتخاب کنید"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Open Bramble on this computer and approve this browser under Security › Common password."
+msgstr "Bramble را در این رایانه باز کنید و این مرورگر را در امنیت › رمز عبور مشترک تأیید کنید."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on your other device and scan the code, or enter it there."
@@ -4368,6 +4533,7 @@ msgstr "باز کردن تنظیمات Email Protection"
 msgid "Open file"
 msgstr "باز کردن فایل"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/layouts/AppLayout.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -4558,6 +4724,7 @@ msgstr "رمزهای عبور"
 msgid "passwords don't match"
 msgstr "رمزهای عبور مطابقت ندارند"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Passwords don't match"
@@ -4862,6 +5029,10 @@ msgstr "حذف برچسب"
 msgid "Remove attachment"
 msgstr "حذف پیوست"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Remove common password"
+msgstr "حذف رمز عبور مشترک"
+
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Remove field"
 msgstr "حذف فیلد"
@@ -5164,6 +5335,10 @@ msgstr "ذخیره در هر حال"
 msgid "Save attachment"
 msgstr "ذخیره پیوست"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Save common password"
+msgstr "ذخیره رمز عبور مشترک"
+
 #: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 msgid "Save file"
 msgstr "ذخیرهٔ فایل"
@@ -5224,6 +5399,7 @@ msgstr "اطلاعات ورود ذخیره‌شده به محض کلیک در ی
 msgid "Saved. {0} can only be checked by creating an alias."
 msgstr "ذخیره شد. {0} فقط با ایجاد یک نام مستعار قابل بررسی است."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
@@ -5384,6 +5560,7 @@ msgstr "باز کردن قفل با کلید امنیتی ناموفق بود (�
 msgid "Select {name}"
 msgstr "انتخاب {name}"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "Select all"
 msgstr "انتخاب همه"
@@ -5452,6 +5629,10 @@ msgstr "تنظیم‌شده توسط یک خط‌مشی یا افزونه‌ای
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Set password"
 msgstr "تنظیم رمز عبور"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Set up"
+msgstr "تنظیم کنید"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Set up {brand} on this device to use this."
@@ -6169,6 +6350,7 @@ msgstr "مرورگر متصل نشد."
 msgid "The desktop app didn't send its vault."
 msgstr "برنامه دسکتاپ گاوصندوق خود را نفرستاد."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "The desktop app is still linked, but this browser's permission to talk to it was turned off."
 msgstr "برنامه دسکتاپ هنوز پیوند دارد، اما اجازه این مرورگر برای ارتباط با آن خاموش شده است."
@@ -6407,6 +6589,10 @@ msgstr "این مرورگر {browserName} را دارد ({browserEntries} مور
 msgid "This browser has {browserName} ({browserEntries} entries). The desktop app has {desktopName}."
 msgstr "این مرورگر {browserName} را دارد ({browserEntries} مورد). برنامه دسکتاپ {desktopName} را دارد."
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This browser is approved. Choose “Fill from desktop” on a sign-in page."
+msgstr "این مرورگر تأیید شده است. در صفحهٔ ورود، «تکمیل از برنامهٔ دسکتاپ» را انتخاب کنید."
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "this browser only"
 msgstr "فقط این مرورگر"
@@ -6521,6 +6707,10 @@ msgstr "این دامنه و زیردامنه‌ها"
 msgid "This entry has as many tags as it can hold."
 msgstr "این مورد به حداکثر تعداد برچسب‌هایی که می‌تواند داشته باشد رسیده است."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "This entry has changed. Reopen it before editing."
+msgstr "این ورودی تغییر کرده است. پیش از ویرایش، دوباره آن را باز کنید."
+
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "This entry was changed on two devices before they synced."
 msgstr "این مورد پیش از همگام‌سازی، روی دو دستگاه تغییر کرد."
@@ -6591,6 +6781,18 @@ msgstr "این رمز عبور ضعیف است. هر کسی که این فایل
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "This password is weak. Anyone who gets your vault file could crack it offline."
 msgstr "این رمز عبور ضعیف است. هر کسی که فایل گاوصندوق شما را به دست آورد، می‌تواند آن را به‌صورت آفلاین بشکند."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This password is weak. It protects all selected vaults."
+msgstr "این رمز عبور ضعیف است. تمام گاوصندوق‌های انتخاب شده را حفظ می‌کند."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This removes the common password and browser approvals on this computer and locks all vaults. Your vaults and their master passwords stay the same."
+msgstr "این عمل، رمز عبور مشترک و تأییدات مرورگر را در این رایانه حذف می‌کند و همهٔ گاوصندوق‌ها را قفل می‌کند. گاوصندوق‌های شما و رمز عبور اصلی آن‌ها همچنان همانند پیش می‌مانند."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "This skips the selected vaults' idle timers. Screen lock settings and Lock all vaults still apply."
+msgstr "این عمل، شمارنده‌های ایستایی گاوصندوق‌های انتخاب شده را نادیده می‌گیرد. تنظیمات قفل صفحه و قفل همهٔ گاوصندوق‌ها هنوز اعمال می‌شوند."
 
 #: packages/core/src/hooks/useSecondFactorMessage.tsx
 msgid "This unlock method is damaged. Use another one, or your emergency code."
@@ -6807,6 +7009,10 @@ msgstr "تلاش‌های بیش از حد. یک دقیقه صبر کنید و �
 msgid "Too many wrong tries. The code below has changed."
 msgstr "تلاش‌های اشتباه بیش از حد. کد زیر تغییر کرده است."
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+msgid "Too much data to send. Open Bramble on this computer."
+msgstr "حجم داده‌ها برای ارسال بیش از حد زیاد است. Bramble را در این رایانه باز کنید."
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Touch 1 of 2"
 msgstr "لمس ۱ از ۲"
@@ -6815,6 +7021,7 @@ msgstr "لمس ۱ از ۲"
 msgid "Touch 2 of 2"
 msgstr "لمس ۲ از ۲"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Touch ID"
 msgstr "Touch ID"
@@ -6827,6 +7034,7 @@ msgstr "Touch ID برای مرورگر شما"
 msgid "Touch ID for your browser is set up"
 msgstr "Touch ID برای مرورگر شما راه‌اندازی شد"
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Touch ID or Apple Watch"
 msgstr "Touch ID یا Apple Watch"
@@ -6878,6 +7086,8 @@ msgstr "جام"
 msgid "Trumpet"
 msgstr "شیپور"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+#: packages/core/src/app/components/DesktopVaults.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/ErrorBoundary.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
@@ -6972,6 +7182,27 @@ msgstr "تک‌شاخ"
 msgid "Unlock"
 msgstr "باز کردن قفل"
 
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults on desktop"
+msgstr "باز کردن قفل همهٔ گاوصندوق‌ها در برنامهٔ دسکتاپ"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults with {method}"
+msgstr "باز کردن قفل همهٔ گاوصندوق‌ها با {method}"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock all vaults with common password"
+msgstr "باز کردن قفل همهٔ گاوصندوق‌ها با رمز عبور مشترک"
+
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock browser vault separately"
+msgstr "باز کردن جداگانهٔ قفل گاوصندوق مرورگر"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock browser vaults"
+msgstr "باز کردن قفل گاوصندوق‌های مرورگر"
+
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock in a window"
 msgstr "باز کردن در یک پنجره"
@@ -6980,6 +7211,34 @@ msgstr "باز کردن در یک پنجره"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Unlock on open"
 msgstr "باز کردن قفل هنگام باز شدن"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock on this computer"
+msgstr "باز کردن در این رایانه"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults"
+msgstr "گاوصندوق‌های انتخاب شده را باز کنید"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults on desktop"
+msgstr "باز کردن قفل گاوصندوق‌های انتخاب‌شده در برنامهٔ دسکتاپ"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults with {method}"
+msgstr "باز کردن قفل گاوصندوق‌های انتخاب‌شده با {method}"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock selected vaults with common password"
+msgstr "باز کردن قفل گاوصندوق‌های انتخاب‌شده با رمز عبور مشترک"
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock several vaults at once. Each keeps its own master password."
+msgstr "همزمان چند گاوصندوق را باز کنید. هر گاوصندوق دارای رمز عبور اصلی خاص خود است."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Unlock the selected vaults together on this computer."
+msgstr "در این رایانه گاوصندوق‌های انتخاب شده را با هم باز کنید."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before adding a key."
@@ -7098,10 +7357,17 @@ msgstr "باز کردن قفل گاوصندوق با کد عبور"
 msgid "Unlocked"
 msgstr "باز شده"
 
+#: packages/core/src/app/components/DesktopVaults.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
+msgid "Unlocked on this computer"
+msgstr "قفل روی این رایانه باز شده است"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Unlocking counts as confirming it's you until the vault locks."
 msgstr "باز کردن قفل تا زمان قفل شدن گاوصندوق، به‌منزله تأیید هویت شما محسوب می‌شود."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Unlocking…"
@@ -7192,6 +7458,10 @@ msgstr "استفاده از کلید امنیتی، مانند YubiKey"
 #: packages/core/src/app/hooks/usePasswordFloor.tsx
 msgid "Use at least {MIN_PASSWORD_LENGTH} characters."
 msgstr "دست‌کم {MIN_PASSWORD_LENGTH} نویسه وارد کنید."
+
+#: packages/core/src/app/components/CommonPassword.tsx
+msgid "Use at least 12 characters for the common password."
+msgstr "برای رمز عبور مشترک حداقل 12 کاراکتر استفاده کنید."
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Use at least 4 characters."
@@ -7502,6 +7772,7 @@ msgstr "Windows دو بار پین کلید و یک لمس را از شما می
 msgid "Windows asks for your key's PIN in its own window."
 msgstr "Windows در پنجره خودش پین کلید را از شما می‌خواهد."
 
+#: packages/core/src/app/components/CommonPassword.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Windows Hello"
 msgstr "Windows Hello"

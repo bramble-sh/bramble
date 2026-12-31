@@ -59,7 +59,7 @@ interface EntryRowProps {
 	onSelect: (id: string) => void;
 	// Absent for an entry this build can only show (a type a newer build made).
 	onEdit?: (id: string) => void;
-	onDelete: (id: string) => Promise<void>;
+	onDelete?: (id: string) => Promise<void>;
 	/** Open a new entry seeded from this one (#259). */
 	onDuplicate?: (id: string) => void;
 	/** Attach a file to this entry (#260). Absent where files can't be added. */
@@ -196,7 +196,7 @@ export const EntryRow = memo(function EntryRow({
 
 	const handleDelete = async () => {
 		try {
-			await onDelete(id);
+			await onDelete?.(id);
 		} finally {
 			setConfirmingDelete(false);
 			setMoreOpen(false);
@@ -500,13 +500,15 @@ export const EntryRow = memo(function EntryRow({
 															{archived ? <Trans>Restore</Trans> : <Trans>Archive</Trans>}
 														</MenuItem>
 													)}
-													<MenuItem
-														icon={<Trash2 className="w-3 h-3 text-destructive" />}
-														destructive
-														onClick={arm}
-													>
-														<Trans>Delete</Trans>
-													</MenuItem>
+													{onDelete && (
+														<MenuItem
+															icon={<Trash2 className="w-3 h-3 text-destructive" />}
+															destructive
+															onClick={arm}
+														>
+															<Trans>Delete</Trans>
+														</MenuItem>
+													)}
 												</>
 											)}
 										/>
