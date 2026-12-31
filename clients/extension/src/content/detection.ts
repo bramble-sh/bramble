@@ -35,7 +35,8 @@ export const USERNAME_HINT_RE = alternation([
 	"email",
 	"e-mail",
 	"\\bmail\\b",
-	"user",
+	// Not WaniKani's `user-response` answer box.
+	"user(?![-_]?response)",
 	"login",
 	"account",
 	"signin",

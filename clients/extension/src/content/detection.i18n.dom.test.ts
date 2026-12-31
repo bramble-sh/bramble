@@ -32,6 +32,7 @@ function twoStep(attrs: string, label = ""): HTMLInputElement | null {
 describe("identifier-first page, matched on attributes", () => {
 	it.each([
 		["en", 'name="username"'],
+		["en bare user", 'name="user"'],
 		["en bare mail", 'name="mail"'],
 		["de", 'name="benutzername"'],
 		["de Kundennummer", 'name="kundennummer"'],
@@ -93,6 +94,7 @@ describe("does not claim look-alike fields", () => {
 		["cardholder", 'name="ccname" autocomplete="cc-name"', "Name on card"],
 		["postal code", 'name="postcode"', "Post code"],
 		["company", 'name="company"', "Company"],
+		["quiz response", 'name="user-response" autocomplete="off"', ""],
 	])("leaves the %s field alone", (_what, attrs, label) => {
 		expect(twoStep(attrs, label)).toBeNull();
 	});
