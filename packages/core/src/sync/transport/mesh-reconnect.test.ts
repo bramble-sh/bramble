@@ -164,7 +164,8 @@ describe("the relay connection", () => {
 			sockets[0]?.open();
 			sockets[0]?.drop();
 			await tick(1100);
-			expect(opened).toHaveLength(2);
+			// The new socket waits on real async crypto (see tick), so it is waited for, not counted here.
+			await vi.waitFor(() => expect(opened).toHaveLength(2));
 			expect(opened.every((u) => u.startsWith("wss://relay.invalid"))).toBe(true);
 		} finally {
 			setRelaySocketOpener((url) => new WebSocket(url) as unknown as SocketLike);
