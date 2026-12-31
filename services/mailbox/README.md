@@ -114,7 +114,8 @@ mailbox settings, never in the URL, so it cannot end up in a proxy's access log.
 The one exception is a server reached over [Yggdrasil](https://yggdrasil-network.github.io/): a
 `200::/7` address is derived from the node's key, so the overlay already authenticates the host
 and encrypts the link, and Android takes `http://[2xx:…]:7401` (and `ws://` for the relay) as it
-is. The check is on the address literal, never on a name that resolves to one.
+is. The Yggdrasil app has to be running on the phone: the request goes over its VPN or isn't sent.
+The check is on the address literal, never on a name that resolves to one.
 
 The app keeps the address and token as one synced setting of the vault, so every device in the vault
 gets both from whichever device set them, and a removed device keeps them. To shut a removed device

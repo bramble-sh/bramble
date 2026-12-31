@@ -28,6 +28,9 @@ class NativeWebSocketPlugin : Plugin() {
     // The signalling client pings on its own schedule, so OkHttp adds none.
     private val client = OkHttpClient.Builder()
         .cookieJar(CookieJar.NO_COOKIES)
+        // A redirect would leave for a host YggdrasilCleartext never judged.
+        .followRedirects(false)
+        .followSslRedirects(false)
         .connectTimeout(20, TimeUnit.SECONDS)
         .build()
 
@@ -37,8 +40,10 @@ class NativeWebSocketPlugin : Plugin() {
     @PluginMethod
     fun connect(call: PluginCall) {
         val url = call.getString("url") ?: return call.reject("Missing url")
-        if (!YggdrasilCleartext.allows(url)) {
-            return call.reject("CLEARTEXT communication to this host is not permitted", "https_required")
+        val permitted = try {
+            YggdrasilCleartext.clientFor(context, client, url)
+        } catch (e: CleartextRefused) {
+            return call.reject(e.message, e.code)
         }
         val request = try {
             Request.Builder().url(url).build()
@@ -46,7 +51,7 @@ class NativeWebSocketPlugin : Plugin() {
             return call.reject("Bad relay URL: ${e.message}")
         }
         val id = nextId.getAndIncrement()
-        sockets[id] = client.newWebSocket(request, Listener(id))
+        sockets[id] = permitted.newWebSocket(request, Listener(id))
         call.resolve(JSObject().put("id", id))
     }
 

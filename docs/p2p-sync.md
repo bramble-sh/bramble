@@ -441,9 +441,12 @@ connection over the local network or the mobile one. The other devices need noth
 **A relay at a Yggdrasil address opens natively on Android.** Some WebViews (CalyxOS, after Bromite)
 refuse `new WebSocket` to an IP literal from the app's page. The mesh opens its socket through
 `setRelaySocketOpener` (`mesh.ts`), and the Android app hands a relay in `200::/7` to an OkHttp
-socket instead (`clients/mobile/src/relay-socket.ts`). Such an address is the node's key, so the
-overlay authenticates and encrypts the link and `ws://` is accepted there; cleartext to any other
-host is still refused (`YggdrasilCleartext.kt`, the mailbox's `https_required`).
+socket instead (`clients/mobile/src/relay-socket.ts`). Such an address is derived from the node's
+key, so the overlay authenticates and encrypts the link and `ws://` is accepted there, but only while
+Yggdrasil is up: the socket is bound to the network of the VPN that has an address in `200::/7` and
+routes that range, and refused when there is none, or a hotspot could answer for the address.
+Cleartext to any other host but the phone itself is refused (`YggdrasilCleartext.kt`, the mailbox's
+`https_required`).
 
 **A device turned away is left alone, and told so.** A device that isn't in the roster and isn't
 heard now (declined, revoked, a full line, a wait after its last hearing, or a session that holds no

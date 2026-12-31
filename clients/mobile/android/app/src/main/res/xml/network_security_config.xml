@@ -4,7 +4,8 @@
      in for them.
 
      Cleartext is permitted for a server at a Yggdrasil address, a range this file can't name.
-     YggdrasilCleartext.kt refuses it to every other host. -->
+     YggdrasilCleartext.kt sends it over Yggdrasil only, and refuses it to every other host but
+     the phone itself. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
